@@ -65,6 +65,13 @@
   }
 }
 
+/* Not a class. Two rules of ui-scroller share it. */
+@utility ui-scroller-cover-start {
+  margin-inline-start: calc(var(--ak-frame-margin) + clamp(0px, (var(--ak-frame-margin) + var(--ak-frame-border)) * -1, var(--scrollbar-size)));
+  margin-inline-end: var(--ak-frame-margin);
+  --scrollbar-room: 0px;
+}
+
 @utility ui-scroller {
   /* A gray with a contrast of 3:1 against the surface, or 4.5:1 at increased
      contrast. It is darker than a light surface and lighter than a dark one. y
@@ -79,10 +86,11 @@
   --scrollbar-size: 10px;
   --scrollbar-room: 0px;
   --scroller-nested: none;
+  /* The side of the bar, for the covering frames in the area. */
+  --scroller-direction: ltr;
 
-  @container style(--popover-overscroll: contain) {
-    /* For the areas in this one. */
-    --popover-overscroll: nested;
+  &:dir(rtl) {
+    --scroller-direction: rtl;
   }
 
   @container style(--popover-overscroll: nested) {
@@ -199,6 +207,20 @@
           & .ak-frame-cover {
             margin-inline-end: calc(var(--ak-frame-margin) + clamp(0px, (var(--ak-frame-margin) + var(--ak-frame-border)) * -1, var(--scrollbar-size)));
             padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
+          }
+
+          /* The bar is at the start of a frame with another direction than the
+             area. Its content moves by the width of the bar. */
+          @container style(--scroller-direction: ltr) {
+            & .ak-frame-cover:dir(rtl) {
+              @apply ui-scroller-cover-start;
+            }
+          }
+
+          @container style(--scroller-direction: rtl) {
+            & .ak-frame-cover:dir(ltr) {
+              @apply ui-scroller-cover-start;
+            }
           }
         }
       }

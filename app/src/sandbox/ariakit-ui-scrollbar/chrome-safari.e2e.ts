@@ -71,6 +71,33 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       .toBe(0);
   });
 
+  for (const [dir, other] of [
+    ["ltr", "rtl"],
+    ["rtl", "ltr"],
+  ]) {
+    test(`ends covering ${other} content at the scrollbar of an ${dir} area`, async ({
+      page,
+    }) => {
+      const area = getArea(page, "Cover");
+      const nav = area.getByRole("navigation");
+      await area.evaluate(
+        (node, value) => node.setAttribute("dir", value),
+        dir,
+      );
+      await nav.evaluate(
+        (node, value) => node.setAttribute("dir", value),
+        other,
+      );
+      // The width without the scrollbar.
+      const width = await area.evaluate((node) => node.clientWidth);
+      await test.expect
+        .poll(() => nav.evaluate((node) => node.getBoundingClientRect().width))
+        .toBe(width);
+      const scrollWidth = await area.evaluate((node) => node.scrollWidth);
+      test.expect(scrollWidth).toBe(width);
+    });
+  }
+
   test("ends an area at the scrollbar of the area around it", async ({
     page,
   }) => {
