@@ -4,8 +4,3 @@
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
-
-# Remove this with the first beta, together with the `robots` tag of
-# `src/pages/install.astro`.
-/install.md
-  X-Robots-Tag: noindex

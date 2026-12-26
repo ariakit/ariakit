@@ -107,8 +107,8 @@ test("a major changeset ends the beta", () => {
   expect(release({ ariakit: "minor" })).toEqual(["3.1.0", "0.4.20"]);
 });
 
-// Without `privatePackages` in our settings, a changeset for the CLI would stop
-// the releases of all packages while the CLI is private.
+// Without `privatePackages` in our settings, a changeset for a private package
+// that is not in `ignore` would stop the releases of all packages.
 test("a changeset for a private package does not stop the others", () => {
   using repository = createRepository({
     version: "3.0.0-beta.0",

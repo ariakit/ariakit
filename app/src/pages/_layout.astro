@@ -81,6 +81,7 @@ import {
   getGalleryTiles,
 } from "#app/lib/gallery-tiles.ts";
 import { getEntryExamples } from "#app/lib/gallery.ts";
+import { INSTALL_PATH } from "#app/lib/paths.ts";
 import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "#app/lib/styles.ts";
 import { serializeStructuredData } from "#app/lib/trail.ts";
 
@@ -231,6 +232,9 @@ const sections = (
 // The drawer lists the sections with the entries, where the entry link marks
 // the page, so only one link in the menu is the page.
 const drawerSections = sections.map((link) => ({ ...link, current: false }));
+
+const installLink = getLink(INSTALL_PATH, "Install");
+const siteLinks = [...sections, installLink];
 
 const getEntryLinks = async (type: EntrySection) => {
   const recipes = await getCachedCollection("recipes");
@@ -531,7 +535,7 @@ const hasSidebar = sidebar && navigation.length > 0;
           <AppSectionNavigation
             client:load
             transition:persist="section-navigation"
-            links={sections}
+            links={siteLinks}
             {pathname}
           />
           <ShellEnd>
@@ -639,7 +643,7 @@ const hasSidebar = sidebar && navigation.length > 0;
             <AppNavigation
               client:load
               transition:persist={`drawer-navigation-${section ?? "site"}`}
-              links={drawerSections}
+              links={[...drawerSections, installLink]}
               groups={navigation}
               collapsible={collapsibleNavigation}
               {pathname}
@@ -811,7 +815,7 @@ const hasSidebar = sidebar && navigation.length > 0;
               $p="none"
               buttons={false}
             >
-              {sections.map((link) => (
+              {siteLinks.map((link) => (
                 <NavLink href={link.href}>{link.label}</NavLink>
               ))}
             </Nav>
