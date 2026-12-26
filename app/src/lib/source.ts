@@ -10,7 +10,7 @@
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import { basename, dirname, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve as resolveImportMeta } from "import-meta-resolve";
 import { format } from "oxfmt";
@@ -30,7 +30,8 @@ import {
   isNextjsConventionFile,
 } from "./nextjs.ts";
 import { isInDirectory } from "./path.ts";
-import { getPreviewIdFromDir } from "./preview-discovery.ts";
+import { getPreviewCodeLines } from "./preview-code.ts";
+import { getPreviewIdFromDir, isPlusPreview } from "./preview-discovery.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
 import {
   CSS_ENTRY_FILE_NAME,
@@ -122,6 +123,12 @@ export interface SourceFile {
    * shared module, and the code panel from one shared page.
    */
   sharedId?: string;
+  /**
+   * The number of lines of a file whose code needs Ariakit Plus. Such a file
+   * has no `content`, so no part of the site can have its code by accident. The
+   * code panel asks the server for it.
+   */
+  plusLines?: number;
 }
 
 export interface Source {
@@ -1185,6 +1192,19 @@ export async function collectSource({
 }
 
 /**
+ * Takes the code of an example out of its source, and keeps the names of its
+ * files. The shared files stay, because everybody can have them.
+ */
+function hidePlusCode(source: Source): Source {
+  const files = Object.entries(source.files).map(([name, file]) => {
+    if (file.sharedId) return [name, file] as const;
+    const plusLines = getPreviewCodeLines(file.content);
+    return [name, { ...file, content: "", plusLines }] as const;
+  });
+  return { ...source, sources: {}, files: Object.fromEntries(files) };
+}
+
+/**
  * Custom plugin to extract source code and dependencies using Vite's module
  * graph. The source name of an entry in one of the preview `roots` is its
  * preview id.
@@ -1229,11 +1249,12 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
       }
       if (!id.endsWith(queryString)) return;
       const entry = id.replace(queryString, "");
-      const source = await collectSource({ entry, context: this });
-      return getSourceModuleCode({
-        name: getSourceName(dirname(id)),
-        ...source,
-      });
+      const collected = await collectSource({ entry, context: this });
+      const source = { name: getSourceName(dirname(id)), ...collected };
+      // Its mark decides if the module can have the code.
+      this.addWatchFile(join(dirname(entry), "preview.json"));
+      const isPlus = await isPlusPreview(roots, source.name);
+      return getSourceModuleCode(isPlus ? hidePlusCode(source) : source);
     },
   };
   return plugin;
