@@ -198,7 +198,7 @@
     "@shikijs/langs": "4.8.2",
     "@shikijs/themes": "4.8.2",
     "clava": "0.7.5",
-    "lucide-react": "1.95.0",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shiki": "4.8.2",
