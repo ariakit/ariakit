@@ -10,7 +10,7 @@ import {
   DialogDisclosure,
   DialogHeading,
   DialogProvider,
-  DialogScroll,
+  DialogScroller,
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import {
   Shell,
@@ -36,7 +36,7 @@ export default function Example() {
       {/* The end placement fills the height of the window at its end edge,
           and the dialog slides in from that edge. */}
       <Dialog $placement="end" $p="none" $maxWidth={96}>
-        <DialogScroll>
+        <DialogScroller>
           <Shell>
             {/* Account for the close button's negative margin to center its
                 hover surface in the corner. Match the main padding to align the
@@ -89,7 +89,7 @@ export default function Example() {
               </ShellEnd>
             </ShellFooter>
           </Shell>
-        </DialogScroll>
+        </DialogScroller>
       </Dialog>
     </DialogProvider>
   );

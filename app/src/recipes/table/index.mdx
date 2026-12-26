@@ -199,7 +199,7 @@ A closed details row is hidden, so it isn't an edge of the table. The last visib
 
 ## Accessibility
 
-Give each table a name with a heading and `aria-labelledby`, with `aria-label`, or with a `caption`. A caption is part of the table, so it scrolls sideways with the columns. A heading above the scroller stays in view.
+Give each table a name with a heading and `aria-labelledby`, with `aria-label`, or with a `caption`. A caption is part of the table, so it scrolls sideways with the columns. A heading above the scroller stays in view. While the table is wider than its scroller and holds no control, the scroller is a tab stop with the same name, so keyboard users can scroll it in every browser, including Safari.
 
 Set `header="row"` on the cell that names each row. A screen reader then reads the row header with the other cells of the row, such as the name of a person with their role.
 

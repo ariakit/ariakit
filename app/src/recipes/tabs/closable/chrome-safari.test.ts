@@ -46,7 +46,7 @@ test("drops the scroll state of the strip when closing a tab stops it from scrol
     .not.toBeInTheDocument();
   await expect
     .poll(() =>
-      getProgress(strip.element(), "--carousel-start", "--carousel-end"),
+      getProgress(strip.element(), "--scroller-start", "--scroller-end"),
     )
     .toEqual(["0", "0"]);
   // The panel corners belong to the element around the tab panels.

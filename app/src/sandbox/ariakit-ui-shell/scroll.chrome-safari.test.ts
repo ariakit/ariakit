@@ -1,10 +1,11 @@
 import { expect, test, beforeEach } from "vitest";
 import { page, commands } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
 import { selectScenario } from "./browser.test-helper.ts";
 
 beforeEach(() => page.viewport(1440, 900));
 
-test("continues scrolling the page at the sidebar body's scroll limit", async () => {
+test("keeps the page still at the sidebar body's scroll limit", async () => {
   await selectScenario("parts");
   const body = page
     .getByRole("navigation", { name: "Part navigation" })
@@ -15,5 +16,7 @@ test("continues scrolling the page at the sidebar body's scroll limit", async ()
     .toBeInViewport();
   await body.hover();
   await commands.wheel(0, 500);
-  await expect.poll(() => window.scrollY).toBeGreaterThan(0);
+  // The page would scroll with the wheel, before the next frames.
+  await flushFrames(4);
+  expect(window.scrollY).toBe(0);
 });

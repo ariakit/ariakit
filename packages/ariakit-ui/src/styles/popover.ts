@@ -1,7 +1,7 @@
 import { cv } from "clava";
 import { button } from "./button.ts";
 import { floatingFrame } from "./floating-frame.ts";
-import { frameBase } from "./frame.ts";
+import { scroller } from "./scroller.ts";
 import { hasSelectedSurface } from "./selected.ts";
 
 /**
@@ -75,13 +75,15 @@ export const popoverDismiss = cv({
 });
 
 /**
- * A scrollable viewport that uses the popover surface without painting its own.
+ * The scroll area of a popover, on the popover surface. It covers the padding
+ * of the popover. It takes every `scroller` variant, and it scrolls in both
+ * directions by default, so wide content stays reachable.
  */
-export const popoverScroll = cv({
-  extend: [frameBase],
-  class: "ui-popover-scroll",
+export const popoverScroller = cv({
+  extend: [scroller],
   defaultVariants: {
     $cover: true,
+    $scrollAxis: "both",
   },
 });
 

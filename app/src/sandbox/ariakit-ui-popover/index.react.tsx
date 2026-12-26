@@ -18,7 +18,7 @@ import {
   PopoverDismiss,
   PopoverHeading,
   PopoverProvider,
-  PopoverScroll,
+  PopoverScroller,
 } from "@ariakit/ui/components/popover.ariakit.react";
 import {
   Example,
@@ -351,12 +351,12 @@ export default function PopoverExamples() {
           <PopoverProvider defaultOpen>
             <PopoverDisclosure $kind="bevel">Release notes</PopoverDisclosure>
             <Popover>
-              <PopoverScroll>
+              <PopoverScroller>
                 <PopoverHeading>Release notes</PopoverHeading>
                 <PopoverDescription>…</PopoverDescription>
                 <PopoverDescription>…</PopoverDescription>
                 <PopoverDescription>…</PopoverDescription>
-              </PopoverScroll>
+              </PopoverScroller>
             </Popover>
           </PopoverProvider>
         `}
@@ -368,12 +368,12 @@ export default function PopoverExamples() {
               {...openPopoverProps}
               className="flex max-h-48 max-w-72 flex-col"
             >
-              <PopoverScroll className="grid gap-2">
+              <PopoverScroller className="grid gap-2">
                 <PopoverHeading>Release notes</PopoverHeading>
                 {releaseNotes.map((note) => (
                   <PopoverDescription key={note}>{note}</PopoverDescription>
                 ))}
-              </PopoverScroll>
+              </PopoverScroller>
             </Popover>
           </PopoverProvider>
         </ExampleStage>

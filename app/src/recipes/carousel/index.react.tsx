@@ -3,7 +3,7 @@ import {
   CarouselSlide,
   CarouselTab,
   CarouselTabList,
-  CarouselViewport,
+  CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import type { CarouselButtonProps } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
@@ -57,7 +57,7 @@ export default function Example() {
       nextButton={button}
       className="w-[28rem] max-w-full"
     >
-      <CarouselViewport>
+      <CarouselScroller>
         {tips.map((tip) => (
           <CarouselSlide key={tip.id} id={tip.id}>
             <Frame
@@ -73,7 +73,7 @@ export default function Example() {
             </Frame>
           </CarouselSlide>
         ))}
-      </CarouselViewport>
+      </CarouselScroller>
       <CarouselTabList>
         {tips.map((tip) => (
           <CarouselTab key={tip.id} />

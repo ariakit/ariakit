@@ -802,7 +802,7 @@ function StickyOverflowTabs({ name, fade }: StickyOverflowTabsProps) {
         <TabRow $sticky>
           <TabList
             aria-label={name}
-            $fade={fade}
+            $scrollFade={fade}
             tabs={Object.fromEntries(
               stickyOverflowLabels.map((label, index) => [
                 `${id}-${index}`,
@@ -3550,7 +3550,7 @@ export default function TabsExamples() {
         description="Without fades, the tabs show up to the ends of the strip, so the panel squares a corner while tabs extend past it. At rest, the tabs past the end square the end corner."
         code={`
           <Tabs>
-            <TabList $fade={false} tabs={[…]} />
+            <TabList $scrollFade={false} tabs={[…]} />
             <TabPanels>
               <TabPanel single>
                 …
@@ -3562,7 +3562,7 @@ export default function TabsExamples() {
         <Tabs defaultSelectedId="no-fades-usage">
           <TabList
             aria-label="Overflowing strip without fades"
-            $fade={false}
+            $scrollFade={false}
             tabs={{
               "no-fades-overview": "Overview",
               "no-fades-getting-started": "Getting started",
@@ -4247,7 +4247,7 @@ export default function TabsExamples() {
             </TabPanels>
           </Tabs>
 
-          <TabList $fade={false} tabs={…} />
+          <TabList $scrollFade={false} tabs={…} />
         `}
       >
         <StickyOverflowTabs name="Sticky strip with fades" fade />

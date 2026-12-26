@@ -1,7 +1,8 @@
-/* The CSS of the shell style recipe in shell.ts. Import this file after ui.css
-   in the CSS file that imports Tailwind CSS:
+/* For the style recipe in shell.ts, import these files in order after Tailwind
+   CSS.
 
    @import "./ui.css";
+   @import "./scroller.css";
    @import "./shell.css"; */
 
 /* Query the header's :has() result from children. Disabling inheritance limits
@@ -2819,7 +2820,6 @@
 @utility ui-shell-sidebar-body {
   min-height: 0;
   flex: auto;
-  overflow-y: auto;
   border-radius: 0 !important;
   /* Scrollers clip at the padding box. Extend flush bodies over the facing edge
      with matching padding so covering navigation bars can reach it. Persistent

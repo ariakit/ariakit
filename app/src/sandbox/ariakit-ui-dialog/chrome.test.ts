@@ -62,16 +62,19 @@ test("keeps the saved name when the form is canceled", async () => {
     .toHaveValue("Ariakit UI");
 });
 
-// Initial focus lands on the action after the body, and the body must not
-// scroll to reach it, so the first section stays readable.
-test("focuses the action after a long body without scrolling the body", async () => {
+// The body holds only text, so it's the first tab stop, and people can read it
+// with the keyboard before the action.
+test("focuses a long body before the action without scrolling the body", async () => {
   await page.getByRole("button", { name: "Terms of service" }).click();
   const dialog = page.getByRole("dialog", { name: "Terms of service" });
+  const body = dialog.getByRole("group", { name: "Terms of service" });
+  await expect.element(body).toHaveFocus();
+  expect(body.element().scrollTop).toBe(0);
+  await userEvent.tab();
   await expect
     .element(dialog.getByRole("button", { name: "Agree" }))
     .toHaveFocus();
-  const body = dialog.getByCss("p").first().element().parentElement;
-  expect(body?.scrollTop).toBe(0);
+  expect(body.element().scrollTop).toBe(0);
 });
 
 test("closes the nested dialog first on Escape", async () => {

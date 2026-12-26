@@ -14,6 +14,7 @@ import { frame } from "./frame.ts";
 import { gliderFollower, gliderHolder } from "./glider.ts";
 import { hover } from "./hover.ts";
 import { hasLayerBackground } from "./layer.ts";
+import { scrollerBase } from "./scroller.ts";
 import { isSegmentedKind, segmentKindClasses } from "./segment.ts";
 import { hasSelectedSurface, selectedHoverClass } from "./selected.ts";
 import { slotFrame } from "./slot-frame.ts";
@@ -425,7 +426,7 @@ const tabStrip = cx(
  * segmented control with `$kind="segmented"`.
  */
 export const tabList = cv({
-  extend: [buttonGroup],
+  extend: [buttonGroup, scrollerBase],
   variants: {
     /**
      * Sets `strip` for a list that joins the panels, or `segmented` for a list
@@ -457,7 +458,7 @@ export const tabList = cv({
      * below the tabs, fades with them. A segmented list without padding doesn't
      * scroll, so it has no fades. Defaults to `true`.
      */
-    $fade: {
+    $scrollFade: {
       true: "ui-carousel-faded ui-tab-list--fade-true",
       false: "ui-carousel-no-fade",
     },
@@ -472,7 +473,7 @@ export const tabList = cv({
   defaultVariants: {
     $kind: "strip",
     // Replaces the static false default that the map's false key sets.
-    $fade: true,
+    $scrollFade: true,
     $joined(defaultValue, variants) {
       if (variants.$kind === "segmented") return defaultValue;
       return false;

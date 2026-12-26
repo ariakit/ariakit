@@ -4,6 +4,7 @@ import { splitProps } from "clava";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { hasContent } from "../react-utils/create-render.react.ts";
+import { useScroller } from "../react-utils/use-scroller.react.ts";
 import {
   dialog,
   dialogClose,
@@ -14,7 +15,7 @@ import {
   dialogHeaderContent,
   dialogHeaderSlot,
   dialogHeading,
-  dialogScroll,
+  dialogScroller,
 } from "../styles/dialog.ts";
 import { ButtonSlot } from "./button.ariakit.react.tsx";
 
@@ -259,23 +260,26 @@ export function DialogHeaderContent(props: DialogHeaderContentProps) {
   return <ak.Role.div {...dialogHeaderContent.jsx(variantProps)} {...rest} />;
 }
 
-export interface DialogScrollProps
-  extends ComponentProps<"div">, VariantProps<typeof dialogScroll> {}
+export interface DialogScrollerProps
+  extends ComponentProps<"div">, VariantProps<typeof dialogScroller> {}
 
 /**
- * Renders a scrollable viewport for long dialog content. Give the dialog a flex
- * column layout so the viewport can shrink within its maximum height.
+ * Renders the scroll area of a dialog with long content. Give the dialog a flex
+ * column layout so the area can shrink within its maximum height. While it
+ * overflows and holds only text, keyboard users can focus it to scroll it, with
+ * the name of the dialog unless it has one of its own.
  * @example
  * <DialogProvider defaultOpen>
  *   <Dialog aria-label="Terms" className="flex flex-col">
- *     <DialogScroll>
+ *     <DialogScroller>
  *       <p>Read the terms before you continue.</p>
- *     </DialogScroll>
+ *     </DialogScroller>
  *     <DialogDismiss>Close</DialogDismiss>
  *   </Dialog>
  * </DialogProvider>
  */
-export function DialogScroll(props: DialogScrollProps) {
-  const [variantProps, rest] = splitProps(props, dialogScroll);
-  return <div {...dialogScroll.jsx(variantProps)} {...rest} />;
+export function DialogScroller(props: DialogScrollerProps) {
+  const [variantProps, rest] = splitProps(props, dialogScroller);
+  const scrollerProps = useScroller(rest, { name: "dialog" });
+  return <div {...dialogScroller.jsx(variantProps)} {...scrollerProps} />;
 }

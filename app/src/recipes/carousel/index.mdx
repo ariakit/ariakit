@@ -12,18 +12,18 @@ The gallery starts with a classic carousel that shows one slide at a time, with 
 
 ## Components
 
-`Carousel` holds the parts and sets the kind. Without `$kind`, it's a classic carousel of slides. `$kind="row"` makes a row of content that scrolls freely, such as chips, thumbnails, or cards. `CarouselViewport` is the part that scrolls, and it renders a previous button before it and a next button after it. Put `CarouselSlide` elements in the viewport of a classic carousel, and any elements in a row.
+`Carousel` holds the parts and sets the kind. Without `$kind`, it's a classic carousel of slides. `$kind="row"` makes a row of content that scrolls freely, such as chips, thumbnails, or cards. `CarouselScroller` is the part that scrolls, and it renders a previous button before it and a next button after it. Put `CarouselSlide` elements in the viewport of a classic carousel, and any elements in a row.
 
 `$kind` sets the other variants, and each of them can change on its own:
 
-| Variant                       | `slides`    | `row`     |
-| ----------------------------- | ----------- | --------- |
-| `$snap` on `CarouselViewport` | `mandatory` | `none`    |
-| `$fade` on `CarouselViewport` | `false`     | `true`    |
-| `$buttons` on `Carousel`      | `always`    | `pointer` |
-| `$gap` on `CarouselViewport`  | `3`         | `2`       |
+| Variant                             | `slides`    | `row`     |
+| ----------------------------------- | ----------- | --------- |
+| `$snap` on `CarouselScroller`       | `mandatory` | `none`    |
+| `$scrollFade` on `CarouselScroller` | `false`     | `true`    |
+| `$buttons` on `Carousel`            | `always`    | `pointer` |
+| `$gap` on `CarouselScroller`        | `3`         | `2`       |
 
-With `$fade`, the ends of the row fade while more content lies that way. While a button shows, the content is fully faded behind it, and the fade runs between the button and the content. The fade grows from each end as the row scrolls away from it. The fades and the buttons come from scroll-driven animations, so they are right on the first paint, before script runs. Browsers without scroll-driven animations show no fades and no row buttons. The row still scrolls by touch, wheel, and keyboard focus.
+With `$scrollFade`, the ends of the row fade while more content lies that way. While a button shows, the content is fully faded behind it, and the fade runs between the button and the content. The fade grows from each end as the row scrolls away from it. The fades and the buttons come from scroll-driven animations, so they are right on the first paint, before script runs. Browsers without scroll-driven animations show no fades and no row buttons. The row still scrolls by touch, wheel, and keyboard focus.
 
 Row buttons show only with a fine pointer, such as a mouse or a trackpad, and only while the row can scroll toward their side. They fade and grow in over the first part of the scroll, as long as the button. A hovered button stays until the pointer leaves, disabled at the end of the row, so quick clicks past the end don't land on the content under it. Touch screens scroll the row directly. Carousel buttons show on every device and dim at the ends. `buttons={false}` on `Carousel` removes both buttons, and `previousButton` and `nextButton` take props, such as another label or a layer color.
 
@@ -31,7 +31,7 @@ Each button is a round `Button` with the `carouselButton` style recipe, so a neu
 
 The viewport clips its content on both axes, so focus rings, borders drawn as rings, and items that grow on hover need room inside it. `$bleed` on `Carousel` makes the viewport reach past the carousel on each side, with the same padding inside, so the items stay in line with the content around the carousel. A row has a bleed of `1` for focus rings. The Thumbnail Row example raises it for the thumbnails that grow, and the Multiple Slides per View example sets it for the card borders.
 
-`$step` on `CarouselViewport` sets how far a row button scrolls: `view` moves by the visible width less the fades and buttons, and `item` moves to the next item. No press moves the row by less than the fade and button cover: `item` skips items closer than that, and a step that would leave less than that goes on to the end. Slide buttons move one slide at a time, even at the end of a row with several slides per view.
+`$step` on `CarouselScroller` sets how far a row button scrolls: `view` moves by the visible width less the fades and buttons, and `item` moves to the next item. No press moves the row by less than the fade and button cover: `item` skips items closer than that, and a step that would leave less than that goes on to the end. Slide buttons move one slide at a time, even at the end of a row with several slides per view.
 
 `selectedId` and `setSelectedId` on `Carousel` follow the `CarouselSlide` at the start of the row, by its `id`. With several slides per view, the last slides all show at the end of the row, where the selection stays on the slide that a dot or a button picked, or goes to the last slide after a scroll. Setting `selectedId` scrolls to that slide. In the Carousel example, they give the buttons the color of the tip that shows, because the buttons sit beside the slides and take their colors from the carousel. `defaultSelectedId` starts the carousel at another slide. It scrolls there at once when script runs, so server-rendered HTML shows the first slide until then. A carousel that mounts hidden, such as in a tab panel that isn't selected, keeps its selection and shows that slide once it shows.
 
@@ -53,8 +53,10 @@ A slide fills the row by default. Give it a `basis-*` class to show more slides 
 
 A classic carousel is a region with the "carousel" role description, so it needs a name, such as `aria-label`. Its slides are groups with the "slide" role description, named by their position, such as "2 of 5". A hidden status announces a change in the slides that show, after the carousel stops scrolling. The dots are tabs, so the Tab key stops on the selected one, the arrow keys move between them, and moving selects the slide.
 
-A row adds no carousel semantics, because screen readers would call a chip row or a shelf of links a carousel. Give `CarouselViewport` a role and a name that fit its content, such as `toolbar`, a list, or the group of the Filter Chip Row example.
+A row adds no carousel semantics, because screen readers would call a chip row or a shelf of links a carousel. Give `CarouselScroller` a role and a name that fit its content, such as `toolbar`, a list, or the group of the Filter Chip Row example.
 
 The buttons are named and keyboard focusable. They come before and after the viewport, so the Tab order follows the reading order. A pointer press on a button keeps focus where it was. When a focused row button reaches its end, focus moves to the other button before the first one hides. Carousel buttons stay focusable at the ends and get `aria-disabled`.
+
+When a row or a carousel overflows and holds no link or control, `CarouselScroller` is a tab stop, so the arrow keys scroll it. Slides then take the name of the carousel. Otherwise, it is no tab stop of its own.
 
 Slides out of view stay reachable. The Tab key moves into the next slide, and the browser scrolls it into view, clear of the fades and buttons. There is no autoplay and no loop.

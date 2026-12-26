@@ -32,8 +32,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const mask = await row.evaluate((node) => {
       const style = getComputedStyle(node);
       return {
-        start: style.getPropertyValue("--carousel-start"),
-        end: style.getPropertyValue("--carousel-end"),
+        start: style.getPropertyValue("--scroller-start"),
+        end: style.getPropertyValue("--scroller-end"),
       };
     });
     test.expect(Number(mask.start)).toBe(0);

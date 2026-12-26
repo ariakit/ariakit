@@ -2,25 +2,13 @@
    Tailwind CSS.
 
    @import "./ui.css";
+   @import "./scroller.css";
    @import "./active.css";
    @import "./segment.css";
    @import "./slot-frame.css";
    @import "./control.css";
    @import "./button.css";
    @import "./carousel.css"; */
-
-/* How far the carousel content is faded at each end, from 0 at rest to 1. */
-@property --carousel-start {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --carousel-end {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
 
 /* Resolve carousel lengths where they are set, so the buttons, the fade mask,
    and the slides agree whatever their fonts. */
@@ -73,24 +61,6 @@
 @property --carousel-step {
   syntax: "*";
   inherits: false;
-}
-
-@keyframes ui-carousel-start {
-  from {
-    --carousel-start: 0;
-  }
-  to {
-    --carousel-start: 1;
-  }
-}
-
-@keyframes ui-carousel-end {
-  from {
-    --carousel-end: 1;
-  }
-  to {
-    --carousel-end: 0;
-  }
 }
 
 /* Each button switches halfway through a range that is 4px long, so the last
@@ -163,20 +133,20 @@
     --carousel-mask-end: var(--carousel-cover-end, var(--carousel-mask-inset));
     mask-image: linear-gradient(
       var(--carousel-mask-direction, to right),
-      transparent calc(var(--carousel-mask-start) * var(--carousel-start)),
+      transparent calc(var(--carousel-mask-start) * var(--scroller-start)),
       #000
         calc(
           (var(--carousel-mask-start) + var(--carousel-fade-size)) *
-            var(--carousel-start)
+            var(--scroller-start)
         ),
       #000
         calc(
           100% - (var(--carousel-mask-end) + var(--carousel-fade-size)) *
-            var(--carousel-end)
+            var(--scroller-end)
         ),
-      transparent calc(100% - var(--carousel-mask-end) * var(--carousel-end))
+      transparent calc(100% - var(--carousel-mask-end) * var(--scroller-end))
     );
-    animation-name: ui-carousel-start, ui-carousel-end;
+    animation-name: ui-scroller-start, ui-scroller-end;
     animation-timing-function: linear;
     animation-fill-mode: both;
     animation-timeline: --carousel, --carousel;
@@ -190,6 +160,10 @@
        browsers can keep the last progress of the fades. */
     [data-carousel-fits] > & {
       animation-name: none;
+    }
+    &:focus-visible {
+      /* The mask would hide the focus ring of a viewport that is a tab stop. */
+      mask-image: none;
     }
   }
 }
@@ -348,14 +322,13 @@
   --carousel-button-space: 0px;
 }
 
-@utility ui-carousel-viewport {
+@utility ui-carousel-scroller {
   grid-row-start: 1;
   grid-column-start: 1;
   display: flex;
   min-width: 0;
   overflow-x: auto;
   overflow-y: clip;
-  overscroll-behavior-x: contain;
   scrollbar-width: none;
   scroll-timeline: --carousel inline;
   /* Reach past the root by the bleed of the root, with the same padding, so
@@ -372,11 +345,11 @@
     gap: var(--carousel-gap);
   }
 
-  &:where(.ui-carousel-viewport--snap-proximity) {
+  &:where(.ui-carousel-scroller--snap-proximity) {
     @apply snap-x snap-proximity;
   }
 
-  &:where(.ui-carousel-viewport--snap-mandatory) {
+  &:where(.ui-carousel-scroller--snap-mandatory) {
     @apply snap-x snap-mandatory;
   }
 }

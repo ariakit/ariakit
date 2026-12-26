@@ -1,0 +1,4 @@
+{
+  "title": "Scroll Area",
+  "description": "An activity panel with a fixed maximum height, built with Scroller and its $maxHeight and $scrollFade variants. The area holds only text, so while it overflows it is a tab stop that the heading names, and keyboard users can scroll it in every browser. The content fades at an edge while more content lies past it. Use it as the starting point for any panel that scrolls inside a page."
+}

@@ -2,6 +2,7 @@
    Tailwind CSS.
 
    @import "./ui.css";
+   @import "./scroller.css";
    @import "./active.css";
    @import "./segment.css";
    @import "./slot-frame.css";
@@ -105,6 +106,10 @@
     --table-cover-gutter-s: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-s, 0) * 1px));
     --table-cover-gutter-e: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-e, 0) * 1px));
   }
+
+  &:has(> .ui-table-scroller:focus-visible) {
+    @apply outline-2;
+  }
 }
 
 @utility ui-table-caption {
@@ -117,21 +122,14 @@
 }
 
 @utility ui-table-scroller {
-  max-height: inherit;
-  overflow: auto;
-  /* Sticky groups stick to the edges of the scroller, not below the sticky
-     headers of the page. */
-  --scrollport-start: 0px;
-  --scrollport-end: 0px;
-
-  @variant ak-dark {
-    /* Scrollbars follow the surface even when the theme differs from the system
-       scheme. */
-    color-scheme: dark;
+  .ui-table-container > & {
+    /* The container shows the focus ring. */
+    @apply outline-none;
   }
 
-  @variant ak-light {
-    color-scheme: light;
+  @variant ui-base {
+    /* Zero specificity lets $maxHeight win. */
+    max-height: inherit;
   }
 }
 

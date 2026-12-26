@@ -1,0 +1,62 @@
+---
+title: Scroll Area
+category: layout
+icon: move-vertical
+---
+
+## Overview
+
+These examples build areas that scroll inside a page with the Ariakit UI `Scroller` component. It uses the scrollbars of the browser, so touch, wheels, trackpads, and the keyboard scroll it as people expect, and it closes the gaps that browsers leave: keyboard access in Safari, a name for screen readers, and a sign that more content is hidden.
+
+The gallery starts with an activity panel. Then it shows a wide table that scrolls sideways, a card where only the body scrolls, a list with sticky section headers, a list of links in a popover, a guide with a long code block, and a chat log that stays at its latest message.
+
+## Components
+
+`Scroller` is the element that scrolls. There is no wrapper inside it, so sticky headers, flex layouts, and widths work as in any element. Limit its height with `$maxHeight`, or let a flex column around it do that, as in the Scroll Area That Fills a Card example. These variants set how it scrolls:
+
+| Variant       | Default | Values                                                                                                 |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `$scrollAxis` | `y`     | `y`, `x`, or `both`. Content past the other axis is clipped.                                           |
+| `$scrollFade` | `false` | `true` fades the content at an edge while more content lies past it.                                   |
+| `$scrollbar`  | `true`  | `true` paints only the thumb, `thin` makes it thinner, and `false` hides it. Hide it only with a fade. |
+| `$maxHeight`  | None    | A CSS length, or a number of spacing steps.                                                            |
+
+`Scroller` also takes the frame variants, such as `$p` and `$rounded`. In a `Frame`, `$cover` makes it reach the edges of the frame, so its scrollbar sits there and its corners match.
+
+The fades come from scroll-driven animations, so they are right before script runs. They leave the border and the scrollbar alone, and they turn off while the area itself has keyboard focus, because they would hide its focus ring. Focused content scrolls into view clear of them. Browsers without scroll-driven animations show no fades. Leave the fades out when the area has sticky content, because they fade that content too.
+
+The scrollbar takes its color from the surface around the area, with a contrast of at least 3:1. A border on the `Scroller` gets the same color, so put the border on a `Frame` around it.
+
+When an area overflows and people reach its end, the page behind it stays still. The page still scrolls over an area whose content fits.
+
+`$maxHeight` also publishes the height of the area to its content. A `CodeBlock` inside then fits in view, as in the Code Block That Fits in a Scroll Area example.
+
+`stickToEnd` keeps the area at its end while its content grows, as in the Chat Log That Stays at the End example. When people scroll away to read, the area stops following, and it follows again when they come back to the end. While it follows, the area has the `data-at-end` attribute, so CSS can hide a button that goes to the latest message:
+
+```tsx
+<div className="group/chat relative">
+  <Scroller ref={ref} role="log" aria-label="Messages" stickToEnd>
+    {messages}
+  </Scroller>
+  <Button
+    className="absolute group-has-data-at-end/chat:hidden"
+    onClick={() => {
+      ref.current?.scrollTo({ top: ref.current.scrollHeight });
+      // The button hides at the end, so focus goes to the log.
+      ref.current?.focus({ preventScroll: true });
+    }}
+  >
+    Jump to latest
+  </Button>
+</div>
+```
+
+Other components scroll with the same rules, so use them in place of a `Scroller`: `Table`, `PopoverScroller`, `DialogScroller`, and `ShellSidebarBody`. They take the same variants, and `Table` takes them in its `scroller` prop. Rows of controls that scroll sideways, such as tabs and filter chips, use `CarouselScroller`. See the Carousel recipe.
+
+## Accessibility
+
+Keyboard users can scroll an area only when focus is in it. While an area overflows and holds only text, `Scroller` makes it a tab stop, and then the arrow keys, Page Down, Space, Home, and End scroll it. When the area holds a link or a control, focus there scrolls the area too, so the area is not a tab stop of its own. When the content fits, there is nothing to scroll, and the tab stop goes away. An area that has focus keeps it, even when its content becomes shorter.
+
+An area that is a tab stop needs a name. Pass `aria-label` or `aria-labelledby`, and screen readers announce it with the `group` role. The role and the name are there only while the area is a tab stop. In development, the console shows a warning when the name is missing. `Table` uses its caption, and `DialogScroller` and `PopoverScroller` use the name of their popup. An explicit `role`, such as `log`, or an explicit `tabIndex` replaces the default.
+
+A chat log needs `role="log"`, so that screen readers announce new messages while focus stays in the message field.

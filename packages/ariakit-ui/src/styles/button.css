@@ -8,8 +8,8 @@
    @import "./control.css";
    @import "./button.css";
 
-   ButtonGroup in button-group.ariakit.react.tsx also needs carousel.css. Its
-   style recipe is in button.ts. */
+   ButtonGroup in button-group.ariakit.react.tsx also needs scroller.css and
+   carousel.css. Its style recipe is in button.ts. */
 
 @utility ui-button {
   &:not(:is(button)) {

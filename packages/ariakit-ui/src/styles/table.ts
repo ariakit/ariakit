@@ -12,6 +12,7 @@ import type { EdgeColorValues } from "./edge.ts";
 import { frame } from "./frame.ts";
 import { hover } from "./hover.ts";
 import { getStructuralLayer, hasLayerBackground, layer } from "./layer.ts";
+import { scroller } from "./scroller.ts";
 import {
   slotFrame,
   slotFrameContent,
@@ -250,6 +251,8 @@ export const tableContainer = cv({
   extend: [frame],
   class: [
     "ui-table-container",
+    // The focus ring of the scroller.
+    "ak-outline ak-outline-brand outline-offset-1",
     // Use separate width classes so the border style from `frameBase` sorts
     // after them.
     "border-s-[calc(var(--table-border-s,0)*1px)]",
@@ -295,9 +298,20 @@ export const tableCaption = cv({
   class: "ui-table-caption",
 });
 
-/** A scrollable table viewport with scrollbars that follow its color scheme. */
+/**
+ * The scroll area of a table. It takes every `scroller` variant, and it scrolls
+ * in both directions by default. The container draws its focus ring, because it
+ * clips the area.
+ */
 export const tableScroller = cv({
+  extend: [scroller],
   class: "ui-table-scroller",
+  defaultVariants: {
+    // The table takes its corners from the container.
+    $frame: false,
+    $scrollAxis: "both",
+    $focus: false,
+  },
 });
 
 /** A row group with optional sticky positioning and table edge flags. */

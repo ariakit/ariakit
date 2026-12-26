@@ -6,6 +6,7 @@ import {
   createRender,
   prependOptionalSeparator,
 } from "../react-utils/create-render.react.ts";
+import { useScroller } from "../react-utils/use-scroller.react.ts";
 import {
   breadcrumb,
   breadcrumbCurrent,
@@ -39,8 +40,9 @@ export interface BreadcrumbProps
  */
 export function Breadcrumb({ list, children, ...props }: BreadcrumbProps) {
   const [variantProps, rest] = splitProps(props, breadcrumb);
+  const scrollerProps = useScroller(rest, { enabled: !!variantProps.$scroll });
   return (
-    <ak.Role.nav {...breadcrumb.jsx(variantProps)} {...rest}>
+    <ak.Role.nav {...breadcrumb.jsx(variantProps)} {...scrollerProps}>
       {createRender(BreadcrumbList, list, { children })}
     </ak.Role.nav>
   );

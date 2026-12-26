@@ -5,6 +5,7 @@ import { getGapLength, getSpacingValue } from "../utils/styles.ts";
 import { button, buttonLabel, buttonSlot } from "./button.ts";
 import { controlSeparator } from "./control.ts";
 import type { hover } from "./hover.ts";
+import { scrollerBarClass } from "./scroller.ts";
 
 /**
  * A navigation region for a trail of steps. Long trails wrap. With `$scroll`,
@@ -18,7 +19,7 @@ export const breadcrumb = cv({
      * end of the trail, so the current step shows without script. Labels with
      * `$truncate` stay whole, because the row has all the room it needs.
      */
-    $scroll: "ui-breadcrumb--scroll",
+    $scroll: ["ui-breadcrumb--scroll ui-scroller-base", scrollerBarClass],
     /**
      * Sets the space between steps. Numbers scale the spacing token. By
      * default, and with `auto` or `true`, it is one spacing step. `false` and

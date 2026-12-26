@@ -1,0 +1,4 @@
+{
+  "title": "Link List in a Popover Scroll Area",
+  "description": "A Popover with a heading that stays in view and a long list of links in a PopoverScroller. The links are tab stops, so the scroll area adds none of its own, and focus on a link scrolls it into view, clear of the fades of $scrollFade. Use it for a switcher or a menu of links that can be taller than the space for the popup."
+}

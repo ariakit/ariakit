@@ -13,7 +13,8 @@
    @import "./list.css";
    @import "./nav.css";
 
-   The component in nav.ariakit.react.tsx also needs carousel.css. */
+   The component in nav.ariakit.react.tsx also needs scroller.css and
+   carousel.css. */
 
 @custom-variant ui-nav-vertical {
   @container style(--nav-layout: vertical) {
@@ -302,11 +303,9 @@
        carousel, even inside a column that has a border. */
     --nav-edge-start: 0px;
     --nav-edge-end: 0px;
-    /* A row with no overflow stays still under a sideways swipe. */
     display: flex;
     align-items: flex-start;
     overflow-x: auto;
-    overscroll-behavior-x: none;
 
     /* Share the .ui-control subject for ui-hit-area. Keep selector-specific
        precedence for the remaining declarations below. */

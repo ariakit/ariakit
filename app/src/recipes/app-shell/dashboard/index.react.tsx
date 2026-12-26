@@ -62,6 +62,7 @@ export default function Example() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [range, setRange] = useState("30d");
   const sidebarId = useId();
+  const ordersId = useId();
   return (
     <Shell>
       <ShellSidebar
@@ -213,11 +214,18 @@ export default function Example() {
             </div>
             <Frame $layer $rounded="xl" $p={4} $border>
               <HeadingLevel level={2}>
-                <ak.Heading className="mb-3 text-base font-semibold">
+                <ak.Heading
+                  id={ordersId}
+                  className="mb-3 text-base font-semibold"
+                >
                   Recent orders
                 </ak.Heading>
               </HeadingLevel>
-              <Table $borderBlock container={{ $cover: true }}>
+              <Table
+                aria-labelledby={ordersId}
+                $borderBlock
+                container={{ $cover: true }}
+              >
                 <TableRowGroup group="head">
                   <TableRow>
                     <TableCell header>Order</TableCell>

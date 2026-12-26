@@ -1,0 +1,4 @@
+{
+  "title": "Sticky Section Headers in a Scroll Area",
+  "description": "A contact list grouped by letter in a Scroller, where each section header sticks to the top of the area while its items scroll under it. The headers paint the surface of the card with Layer, and the area sets no fade, which would fade the headers too. Use it for a long list with groups, when people must know which group they see."
+}

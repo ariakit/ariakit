@@ -1,0 +1,237 @@
+/* The CSS of the scroller style recipe in scroller.ts. Import this file after
+   ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./scroller.css"; */
+
+/* How far the content fades at each edge, from 0 at rest to 1. They don't
+   inherit, so a scroll restyles only the area. */
+@property --scroller-top {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --scroller-bottom {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --scroller-start {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --scroller-end {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The space that classic scrollbars take in the area, which script measures.
+   Overlay scrollbars take none. */
+@property --scroller-gutter-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroller-gutter-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroller-gutter-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes ui-scroller-top {
+  from {
+    --scroller-top: 0;
+  }
+  to {
+    --scroller-top: 1;
+  }
+}
+
+@keyframes ui-scroller-bottom {
+  from {
+    --scroller-bottom: 1;
+  }
+  to {
+    --scroller-bottom: 0;
+  }
+}
+
+@keyframes ui-scroller-start {
+  from {
+    --scroller-start: 0;
+  }
+  to {
+    --scroller-start: 1;
+  }
+}
+
+@keyframes ui-scroller-end {
+  from {
+    --scroller-end: 1;
+  }
+  to {
+    --scroller-end: 0;
+  }
+}
+
+@utility ui-scroller-base {
+  /* An area with nothing to scroll is always at its end, so browsers apply the
+     containment there too, and the page would not scroll over it. */
+  &:where([data-scroller-overflow~="x"]) {
+    overscroll-behavior-x: contain;
+  }
+
+  &:where([data-scroller-overflow~="y"]) {
+    overscroll-behavior-y: contain;
+  }
+}
+
+@utility ui-scroller-bar {
+  scrollbar-color: var(--scroller-thumb, var(--ak-edge)) transparent;
+
+  @variant ak-dark {
+    /* Browsers that ignore scrollbar-color, such as Safari before 26.2, still
+       follow the surface when the theme differs from the system scheme. */
+    color-scheme: dark;
+  }
+
+  @variant ak-light {
+    color-scheme: light;
+  }
+}
+
+@utility ui-scroller {
+  /* Sticky content sticks to the edges of the area, not below the sticky
+     headers of the page. */
+  --scrollport-start: 0px;
+  --scrollport-end: 0px;
+
+  &[data-at-end] {
+    /* The browser would keep the visible lines in place when old lines go away,
+       and so move an area that follows its end away from it. */
+    overflow-anchor: none;
+  }
+
+  &:where(.ui-scroller--axis-y) {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  &:where(.ui-scroller--axis-x) {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  &:where(.ui-scroller--axis-both) {
+    overflow: auto;
+  }
+
+  &:where(.ui-scroller--scrollbar-thin) {
+    scrollbar-width: thin;
+  }
+
+  &:where(.ui-scroller--scrollbar-false) {
+    scrollbar-width: none;
+  }
+
+  &:where(.ui-scroller--max-height) {
+    max-height: var(--scroller-max-height);
+    /* Content such as code blocks fits inside the padding and the border. */
+    --scrollport-height: calc(var(--scroller-max-height) - 2 * (var(--ak-frame-padding,0px) + var(--ak-frame-border,0px)));
+  }
+
+  &:where(.ui-scroller--fade) {
+    --scroller-fade-size: --spacing(6);
+    /* Reset the values that an area around this one sets. */
+    --scroller-fade-y: none;
+    --scroller-fade-x: none;
+    --scroller-fade-direction: to right;
+
+    &:where(.ui-scroller--axis-y, .ui-scroller--axis-both) {
+      /* Focused content stays clear of the fades. */
+      scroll-padding-block: var(--scroller-fade-size);
+    }
+
+    &:where(.ui-scroller--axis-x, .ui-scroller--axis-both) {
+      scroll-padding-inline: var(--scroller-fade-size);
+    }
+
+    @supports (animation-timeline: scroll()) {
+      /* The fades are holes in a solid mask. They cover only the content, so
+         the border and a classic scrollbar keep their color. */
+      mask-image: linear-gradient(#000 0 0), var(--scroller-fade-y), var(--scroller-fade-x);
+      mask-composite: exclude, add, add;
+      mask-origin: border-box, padding-box, padding-box;
+      mask-clip: border-box, padding-box, padding-box;
+      mask-repeat: no-repeat;
+      mask-position:
+        0 0,
+        var(--scroller-gutter-left) 0,
+        var(--scroller-gutter-left) 0;
+      mask-size:
+        100% 100%,
+        calc(100% - var(--scroller-gutter-left) - var(--scroller-gutter-right)) calc(100% - var(--scroller-gutter-bottom)),
+        calc(100% - var(--scroller-gutter-left) - var(--scroller-gutter-right)) calc(100% - var(--scroller-gutter-bottom));
+      /* Use longhands because the animation shorthand resets the timeline and
+         the range. */
+      animation-name: ui-scroller-top, ui-scroller-bottom;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(self y), scroll(self y);
+      /* Chromium can stop scrolling up to 1px before the end of the timeline,
+         so the last 2px at each edge count as the edge. */
+      animation-range:
+        2px calc(var(--scroller-fade-size) + 2px),
+        calc(100% - var(--scroller-fade-size) - 2px) calc(100% - 2px);
+
+      &:where(.ui-scroller--axis-x) {
+        animation-name: ui-scroller-start, ui-scroller-end;
+        animation-timeline: scroll(self x), scroll(self x);
+      }
+
+      &:where(.ui-scroller--axis-both) {
+        animation-name: ui-scroller-top, ui-scroller-bottom, ui-scroller-start, ui-scroller-end;
+        animation-timeline: scroll(self y), scroll(self y), scroll(self x), scroll(self x);
+      }
+    }
+
+    &:where(.ui-scroller--axis-y, .ui-scroller--axis-both) {
+      --scroller-fade-y: linear-gradient(to bottom, #000, #0000 calc(var(--scroller-top) * var(--scroller-fade-size)), #0000 calc(100% - var(--scroller-bottom) * var(--scroller-fade-size)), #000);
+    }
+
+    &:where(.ui-scroller--axis-x, .ui-scroller--axis-both) {
+      --scroller-fade-x: linear-gradient(var(--scroller-fade-direction), #000, #0000 calc(var(--scroller-start) * var(--scroller-fade-size)), #0000 calc(100% - var(--scroller-end) * var(--scroller-fade-size)), #000);
+    }
+
+    &:dir(rtl) {
+      --scroller-fade-direction: to left;
+    }
+
+    /* Content with nothing to scroll has an inactive scroll timeline, where
+       browsers can keep the last progress of the fades. */
+    &[data-scroller-overflow]:not([data-scroller-overflow~="y"]) {
+      --scroller-fade-y: none;
+    }
+
+    &[data-scroller-overflow]:not([data-scroller-overflow~="x"]) {
+      --scroller-fade-x: none;
+    }
+
+    &:focus-visible {
+      /* The mask would hide the focus ring. */
+      mask-image: none;
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Code Block That Fits in a Scroll Area",
+  "description": "A setup guide in a Scroller, where $maxHeight publishes the height of the area and the long CodeBlock inside limits itself to that height. The whole block, with its title and copy button, fits in view, and its code scrolls inside it. Use it for a help panel or a side panel that mixes text with long code."
+}

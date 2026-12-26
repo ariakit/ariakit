@@ -10,8 +10,9 @@
    @import "./check-mark.css";
    @import "./choice.css";
 
-   The Radio component in radio.ariakit.react.tsx also needs carousel.css. The
-   radio.ts style recipe uses choice.css and has no separate stylesheet. */
+   The Radio component in radio.ariakit.react.tsx also needs scroller.css and
+   carousel.css. The radio.ts style recipe uses choice.css and has no separate
+   stylesheet. */
 
 /* Match not-ui-choice-on specificity but name the element. Tailwind's not-
    variant generates `:where(…) *` around the host check, so :has() before *

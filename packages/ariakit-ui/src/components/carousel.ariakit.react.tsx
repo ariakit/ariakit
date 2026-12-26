@@ -17,6 +17,7 @@ import {
 } from "react";
 import type * as React from "react";
 import { createOptionalRender } from "../react-utils/create-render.react.ts";
+import { useScroller } from "../react-utils/use-scroller.react.ts";
 import {
   carousel,
   carouselButton,
@@ -25,8 +26,8 @@ import {
   carouselSlide,
   carouselTab,
   carouselTabList,
-  carouselViewport,
-  carouselViewportBase,
+  carouselScroller,
+  carouselScrollerBase,
 } from "../styles/carousel.ts";
 import { controlGroup } from "../styles/control.ts";
 import { frame } from "../styles/frame.ts";
@@ -431,7 +432,7 @@ function useCarousel({
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof win.Element)) return;
-      // Firefox can focus the viewport itself, which holds every item.
+      // The viewport can take focus itself, and it holds every item.
       if (target === viewport) return;
       if (pressing) return;
       if (!target.matches(":focus-visible")) return;
@@ -720,6 +721,8 @@ interface CarouselContextValue {
   nextButton: CarouselButtonRender;
   collection: ak.CollectionStore;
   state: CarouselState;
+  /** The name of the carousel. */
+  name: Pick<React.AriaAttributes, "aria-label" | "aria-labelledby">;
 }
 
 const CarouselContext = createContext<CarouselContextValue | null>(null);
@@ -792,7 +795,7 @@ export type CarouselProps<
   };
 
 /**
- * Renders a horizontal carousel around a `CarouselViewport`. Without `$kind`,
+ * Renders a horizontal carousel around a `CarouselScroller`. Without `$kind`,
  * it's a classic carousel of `CarouselSlide` elements: a region that screen
  * readers announce as a carousel, with buttons on every device and slide
  * position text. With `$kind="row"`, it adds no semantics, and its buttons show
@@ -800,10 +803,10 @@ export type CarouselProps<
  * freely.
  * @example
  * <Carousel aria-label="Featured projects">
- *   <CarouselViewport>
+ *   <CarouselScroller>
  *     <CarouselSlide>Dashboard</CarouselSlide>
  *     <CarouselSlide>Mobile app</CarouselSlide>
- *   </CarouselViewport>
+ *   </CarouselScroller>
  *   <CarouselTabList>
  *     <CarouselTab />
  *     <CarouselTab />
@@ -811,10 +814,10 @@ export type CarouselProps<
  * </Carousel>
  * @example
  * <Carousel $kind="row">
- *   <CarouselViewport aria-label="Filters" render={<div role="toolbar" />}>
+ *   <CarouselScroller aria-label="Filters" render={<div role="toolbar" />}>
  *     <Button>Recent</Button>
  *     <Button>Popular</Button>
- *   </CarouselViewport>
+ *   </CarouselScroller>
  * </Carousel>
  * @example
  * const [selectedId, setSelectedId] = useState("dashboard");
@@ -823,10 +826,10 @@ export type CarouselProps<
  *   selectedId={selectedId}
  *   setSelectedId={setSelectedId}
  * >
- *   <CarouselViewport>
+ *   <CarouselScroller>
  *     <CarouselSlide id="dashboard">Dashboard</CarouselSlide>
  *     <CarouselSlide id="mobile-app">Mobile app</CarouselSlide>
- *   </CarouselViewport>
+ *   </CarouselScroller>
  * </Carousel>
  */
 export function Carousel<
@@ -840,6 +843,8 @@ export function Carousel<
   defaultSelectedId,
   setSelectedId,
   children,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
   ...props
 }: CarouselProps<R>) {
   const styles = recipe ?? carousel;
@@ -862,12 +867,15 @@ export function Carousel<
     nextButton,
     collection,
     state,
+    name: { "aria-label": label, "aria-labelledby": labelledBy },
   };
   return (
     <CarouselContext.Provider value={context}>
       <ak.Role
         role={slides ? "region" : undefined}
         aria-roledescription={slides ? "carousel" : undefined}
+        aria-label={label}
+        aria-labelledby={labelledBy}
         {...styles.jsx(variantProps)}
         {...rest}
         data-carousel-fits={state.fits || undefined}
@@ -883,15 +891,15 @@ export function Carousel<
   );
 }
 
-export type CarouselViewportProps<
-  R extends RecipeLike<typeof carouselViewportBase, R> =
-    typeof carouselViewport,
+export type CarouselScrollerProps<
+  R extends RecipeLike<typeof carouselScrollerBase, R> =
+    typeof carouselScroller,
 > = ak.RoleProps &
   VariantProps<R> & {
     /**
-     * The style recipe applied in place of `carouselViewport`, such as one for
-     * a tab strip. It must supply the `$fade` and `$step` variants. The kind of
-     * the `Carousel` sets only the defaults of `carouselViewport`.
+     * The style recipe applied in place of `carouselScroller`, such as one for
+     * a tab strip. It must supply the `$scrollFade` and `$step` variants. The
+     * kind of the `Carousel` sets only the defaults of `carouselScroller`.
      */
     recipe?: R;
     /**
@@ -910,17 +918,19 @@ export type CarouselViewportProps<
  * Renders the part of a `Carousel` that scrolls, with the previous and next
  * buttons before and after it. It takes the kind of its `Carousel`. Give a row
  * of plain content a name and a role, such as `toolbar` for a row of buttons.
+ * While it overflows and holds no link or control, keyboard users can focus it
+ * to scroll it. Slides then take the name of the `Carousel`.
  * @example
  * <Carousel $kind="row">
- *   <CarouselViewport aria-label="Filters" render={<div role="toolbar" />}>
+ *   <CarouselScroller aria-label="Filters" render={<div role="toolbar" />}>
  *     <Button>Recent</Button>
  *     <Button>Popular</Button>
- *   </CarouselViewport>
+ *   </CarouselScroller>
  * </Carousel>
  */
-export function CarouselViewport<
-  R extends RecipeLike<typeof carouselViewportBase, R> =
-    typeof carouselViewport,
+export function CarouselScroller<
+  R extends RecipeLike<typeof carouselScrollerBase, R> =
+    typeof carouselScroller,
 >({
   recipe,
   ref,
@@ -928,17 +938,21 @@ export function CarouselViewport<
   previousButton,
   nextButton,
   ...props
-}: CarouselViewportProps<R>) {
-  const context = useCarouselContext("CarouselViewport");
+}: CarouselScrollerProps<R>) {
+  const context = useCarouselContext("CarouselScroller");
   const showButtons = buttons ?? context.showButtons;
   const previousRender = previousButton ?? context.previousButton;
   const nextRender = nextButton ?? context.nextButton;
-  const styles = recipe ?? carouselViewport;
+  const styles = recipe ?? carouselScroller;
   const [variantProps, rest] = splitProps(props, styles);
   const defaultId = useId();
   const id = props.id ?? defaultId;
   const mergedRef = useMergeRefs(ref, context.state.setViewport);
   const slides = context.kind === "slides";
+  const scrollerProps = useScroller(
+    { ...rest, id, ref: mergedRef },
+    { name: slides ? context.name : undefined },
+  );
   const getButtonProps = (side: "start" | "end") =>
     getCarouselButtonProps({
       state: context.state,
@@ -964,12 +978,10 @@ export function CarouselViewport<
     <>
       {previous}
       <ak.Role
-        ref={mergedRef}
         {...(recipe
           ? styles.jsx(variantProps)
-          : carouselViewport.jsx({ $kind: context.kind, ...variantProps }))}
-        {...rest}
-        id={id}
+          : carouselScroller.jsx({ $kind: context.kind, ...variantProps }))}
+        {...scrollerProps}
       />
       {next}
     </>
@@ -1055,9 +1067,9 @@ export function CarouselFrame<
       className={className}
       style={style}
     >
-      <CarouselViewport
-        recipe={carouselViewportBase}
-        $fade
+      <CarouselScroller
+        recipe={carouselScrollerBase}
+        $scrollFade
         {...styles.jsx(variantProps)}
         {...rest}
       />
@@ -1069,14 +1081,14 @@ export interface CarouselSlideProps
   extends ak.CollectionItemProps, VariantProps<typeof carouselSlide> {}
 
 /**
- * Renders a slide in a `CarouselViewport`. In a classic carousel, screen
+ * Renders a slide in a `CarouselScroller`. In a classic carousel, screen
  * readers announce it as a slide named by its position, such as "2 of 5".
  * @example
  * <Carousel aria-label="Featured projects">
- *   <CarouselViewport>
+ *   <CarouselScroller>
  *     <CarouselSlide>Dashboard</CarouselSlide>
  *     <CarouselSlide>Mobile app</CarouselSlide>
- *   </CarouselViewport>
+ *   </CarouselScroller>
  * </Carousel>
  */
 export function CarouselSlide(props: CarouselSlideProps) {
@@ -1124,11 +1136,11 @@ function getTabId(baseId: string, index: number) {
  * render on the server, where the first one is selected.
  * @example
  * <Carousel aria-label="Featured projects">
- *   <CarouselViewport>
+ *   <CarouselScroller>
  *     {projects.map((project) => (
  *       <CarouselSlide key={project.id}>{project.title}</CarouselSlide>
  *     ))}
- *   </CarouselViewport>
+ *   </CarouselScroller>
  *   <CarouselTabList>
  *     {projects.map((project) => (
  *       <CarouselTab key={project.id} />
@@ -1229,14 +1241,14 @@ export interface CarouselButtonProps extends Omit<
 /**
  * Renders a round button that scrolls a carousel toward its side, in an area at
  * that end of the row. The button takes the pointer over the whole area.
- * `CarouselViewport` renders one on each side. Children replace the chevron,
+ * `CarouselScroller` renders one on each side. Children replace the chevron,
  * and the button keeps the label of its side, so give text children an
  * `aria-label` with the same text.
  * @example
  * <Carousel previousButton={{ "aria-label": "Earlier filters" }}>
- *   <CarouselViewport>
+ *   <CarouselScroller>
  *     <CarouselSlide>Dashboard</CarouselSlide>
- *   </CarouselViewport>
+ *   </CarouselScroller>
  * </Carousel>
  */
 export function CarouselButton({ children, ...props }: CarouselButtonProps) {

@@ -13,7 +13,7 @@ import type { CarouselButtonProps } from "@ariakit/ui/components/carousel.ariaki
 import {
   Carousel,
   CarouselSlide,
-  CarouselViewport,
+  CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
@@ -318,7 +318,7 @@ function AppNavigationExamples({
         >
           {/* The viewport clips the slides to its corners, so the corners stay
               in place while the slides scroll past them. */}
-          <CarouselViewport $gap={0} render={<AppNavigationFrame />}>
+          <CarouselScroller $gap={0} render={<AppNavigationFrame />}>
             {examples.map((example, index) => {
               const id = getSlideId(index);
               return (
@@ -329,7 +329,7 @@ function AppNavigationExamples({
                 </CarouselSlide>
               );
             })}
-          </CarouselViewport>
+          </CarouselScroller>
         </Carousel>
       )}
     </div>

@@ -43,10 +43,8 @@
 }
 
 @utility ui-segment-group-scroll {
-  /* A group with no overflow stays still under a sideways swipe. */
   overflow-x: auto;
   overflow-y: clip;
-  overscroll-behavior-x: none;
 
   & > .ui-control {
     /* Segments keep their width, so the group scrolls instead of truncating

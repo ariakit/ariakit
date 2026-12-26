@@ -1,0 +1,4 @@
+{
+  "title": "Wide Table That Scrolls Sideways",
+  "description": "A Table whose columns are wider than its container, so its scroll area scrolls sideways and fades at the edges with $scrollFade on the scroller prop. While the table overflows, the area is a tab stop named by the caption, so keyboard users can reach every column in every browser. Use it when a table can be wider than the place where it shows."
+}

@@ -4,7 +4,7 @@ import {
   CarouselSlide,
   CarouselTab,
   CarouselTabList,
-  CarouselViewport,
+  CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 
@@ -31,7 +31,7 @@ export default function Example() {
       <Carousel aria-label="Templates" $bleed={1}>
         {/* With fades, each page shows whole cards between the buttons, and
             the cards beside it fade at the ends. */}
-        <CarouselViewport $fade>
+        <CarouselScroller $scrollFade>
           {templates.map((template) => (
             <CarouselSlide key={template.title} className={slideWidth}>
               <Frame
@@ -51,7 +51,7 @@ export default function Example() {
               </Frame>
             </CarouselSlide>
           ))}
-        </CarouselViewport>
+        </CarouselScroller>
         <CarouselTabList>
           {templates.map((template) => (
             <CarouselTab key={template.title} />

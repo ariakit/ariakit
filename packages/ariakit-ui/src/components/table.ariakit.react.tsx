@@ -8,6 +8,7 @@ import {
   createRender,
 } from "../react-utils/create-render.react.ts";
 import { isIterable } from "../react-utils/is-iterable.ts";
+import { useScroller } from "../react-utils/use-scroller.react.ts";
 import {
   table,
   tableCaption,
@@ -78,6 +79,15 @@ interface TableCellContextType {
   numeric: boolean;
   sort?: TableSortValue;
 }
+
+interface TableNameContextType {
+  /** The id of the caption. */
+  captionId?: string;
+  /** The name of the table, which its scroll area takes too. */
+  name?: Pick<React.AriaAttributes, "aria-label" | "aria-labelledby">;
+}
+
+const TableNameContext = React.createContext<TableNameContextType>({});
 
 const TableCellContext = React.createContext<TableCellContextType>({
   numeric: false,
@@ -167,8 +177,22 @@ export function Table<K extends string | number>({
   ...props
 }: TableProps<K>) {
   const [variantProps, rest] = splitProps(props, table);
-  const captionEl = createOptionalRender(TableCaption, caption);
+  const defaultCaptionId = React.useId();
+  const captionEl = createOptionalRender(TableCaption, caption, {
+    id: defaultCaptionId,
+  });
+  // A caption can have an id of its own.
+  const captionId = captionEl?.props.id ?? defaultCaptionId;
   const containerEl = createRender(TableContainer, container);
+  const label = rest["aria-label"];
+  const labelledBy = rest["aria-labelledby"];
+  const nameContext: TableNameContextType = {
+    captionId,
+    name: {
+      "aria-label": label,
+      "aria-labelledby": label ? labelledBy : (labelledBy ?? captionId),
+    },
+  };
   const scrollerEl = createRender(TableScroller, scroller);
   const headEl = createRender(TableRowGroup, head, { group: "head" });
   const bodyEl = createRender(TableRowGroup, body);
@@ -261,33 +285,35 @@ export function Table<K extends string | number>({
 
   return (
     <ak.Role render={containerEl}>
-      <ak.Role render={scrollerEl}>
-        <table {...table.jsx(variantProps)} {...rest}>
-          {captionEl}
-          {rows?.length ? (
-            <>
-              {!!headRows?.length && (
-                <ak.Role render={headEl}>
-                  {headRows.map((row, index) => renderRow(row, index))}
-                </ak.Role>
-              )}
-              {!!(bodyRows?.length || children) && (
-                <ak.Role render={bodyEl}>
-                  {bodyRows?.map((row, index) => renderRow(row, index))}
-                  {children}
-                </ak.Role>
-              )}
-              {!!footRows?.length && (
-                <ak.Role render={footEl}>
-                  {footRows.map((row, index) => renderRow(row, index))}
-                </ak.Role>
-              )}
-            </>
-          ) : (
-            children
-          )}
-        </table>
-      </ak.Role>
+      <TableNameContext.Provider value={nameContext}>
+        <ak.Role render={scrollerEl}>
+          <table {...table.jsx(variantProps)} {...rest}>
+            {captionEl}
+            {rows?.length ? (
+              <>
+                {!!headRows?.length && (
+                  <ak.Role render={headEl}>
+                    {headRows.map((row, index) => renderRow(row, index))}
+                  </ak.Role>
+                )}
+                {!!(bodyRows?.length || children) && (
+                  <ak.Role render={bodyEl}>
+                    {bodyRows?.map((row, index) => renderRow(row, index))}
+                    {children}
+                  </ak.Role>
+                )}
+                {!!footRows?.length && (
+                  <ak.Role render={footEl}>
+                    {footRows.map((row, index) => renderRow(row, index))}
+                  </ak.Role>
+                )}
+              </>
+            ) : (
+              children
+            )}
+          </table>
+        </ak.Role>
+      </TableNameContext.Provider>
     </ak.Role>
   );
 }
@@ -308,7 +334,10 @@ export interface TableCaptionProps
  */
 export function TableCaption(props: TableCaptionProps) {
   const [variantProps, rest] = splitProps(props, tableCaption);
-  return <caption {...tableCaption.jsx(variantProps)} {...rest} />;
+  const { captionId } = React.useContext(TableNameContext);
+  return (
+    <caption id={captionId} {...tableCaption.jsx(variantProps)} {...rest} />
+  );
 }
 
 export interface TableContainerProps
@@ -335,7 +364,10 @@ export interface TableScrollerProps
   extends React.ComponentProps<"div">, VariantProps<typeof tableScroller> {}
 
 /**
- * Renders a scrollable viewport around a table.
+ * Renders the scroll area around a table. While the table overflows and holds
+ * no control, keyboard users can focus the area to scroll it. `Table` names it
+ * after the table, so set `aria-label` or `aria-labelledby` only on an area
+ * around a table of your own.
  * @example
  * <Table
  *   caption="People"
@@ -348,7 +380,9 @@ export interface TableScrollerProps
  */
 export function TableScroller(props: TableScrollerProps) {
   const [variantProps, rest] = splitProps(props, tableScroller);
-  return <div {...tableScroller.jsx(variantProps)} {...rest} />;
+  const { name } = React.useContext(TableNameContext);
+  const scrollerProps = useScroller(rest, { name });
+  return <div {...tableScroller.jsx(variantProps)} {...scrollerProps} />;
 }
 
 export interface TableRowGroupProps

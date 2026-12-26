@@ -8,6 +8,7 @@ import {
 import { frame, frameBase, getFramePaddingClass } from "./frame.ts";
 import type { FramePaddingValue } from "./frame.ts";
 import { layer } from "./layer.ts";
+import { scroller } from "./scroller.ts";
 
 export type ShellWidth = string | number;
 
@@ -602,9 +603,11 @@ export const shellSidebarHeader = cv({
  * body's height.
  */
 export const shellSidebarBody = cv({
-  extend: [frameBase],
-  class: "ui-shell-sidebar-body",
-  defaultVariants: { $p: 3 },
+  extend: [scroller],
+  // The sidebar can touch the edge of the window, so the focus ring goes inside
+  // the body.
+  class: "ui-shell-sidebar-body -outline-offset-2",
+  defaultVariants: { $p: 3, $scrollAxis: "both", $focusOffset: "unset" },
 });
 
 /** A fixed footer below the scrollable sidebar body. */

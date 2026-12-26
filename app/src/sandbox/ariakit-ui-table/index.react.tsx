@@ -50,6 +50,7 @@ function TableCellLayer({ colored = false }: { colored?: boolean }) {
       </label>
       <Table
         role="grid"
+        aria-label={colored ? "Colored cell layers" : "Cell layers"}
         $border
         className="min-w-[40rem]"
         container={{

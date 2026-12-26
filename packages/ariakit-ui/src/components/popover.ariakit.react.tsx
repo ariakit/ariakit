@@ -5,6 +5,7 @@ import { XIcon } from "lucide-react";
 import { useMemo } from "react";
 import type { ComponentProps, HTMLAttributes } from "react";
 import { hasContent } from "../react-utils/create-render.react.ts";
+import { useScroller } from "../react-utils/use-scroller.react.ts";
 import {
   popover,
   popoverDescription,
@@ -12,7 +13,7 @@ import {
   popoverDismiss,
   popoverHeading,
   popoverPositioner,
-  popoverScroll,
+  popoverScroller,
 } from "../styles/popover.ts";
 import { ButtonSlot } from "./button.ariakit.react.tsx";
 
@@ -212,12 +213,14 @@ export function PopoverDismiss({ children, ...props }: PopoverDismissProps) {
   );
 }
 
-export interface PopoverScrollProps
-  extends ComponentProps<"div">, VariantProps<typeof popoverScroll> {}
+export interface PopoverScrollerProps
+  extends ComponentProps<"div">, VariantProps<typeof popoverScroller> {}
 
 /**
- * Renders a scrollable viewport for long popover content. Give the popover a
- * maximum height and a flex column layout so the viewport can shrink.
+ * Renders the scroll area of a popover with long content. Give the popover a
+ * maximum height and a flex column layout so the area can shrink. While it
+ * overflows and holds only text, keyboard users can focus it to scroll it, with
+ * the name of the popover unless it has one of its own.
  * @example
  * <PopoverProvider>
  *   <PopoverDisclosure>Details</PopoverDisclosure>
@@ -225,13 +228,14 @@ export interface PopoverScrollProps
  *     aria-label="Project details"
  *     className="flex flex-col max-h-(--popover-available-height)"
  *   >
- *     <PopoverScroll>
+ *     <PopoverScroller>
  *       <p>The project is ready.</p>
- *     </PopoverScroll>
+ *     </PopoverScroller>
  *   </Popover>
  * </PopoverProvider>
  */
-export function PopoverScroll(props: PopoverScrollProps) {
-  const [variantProps, rest] = splitProps(props, popoverScroll);
-  return <div {...popoverScroll.jsx(variantProps)} {...rest} />;
+export function PopoverScroller(props: PopoverScrollerProps) {
+  const [variantProps, rest] = splitProps(props, popoverScroller);
+  const scrollerProps = useScroller(rest, { name: "dialog" });
+  return <div {...popoverScroller.jsx(variantProps)} {...scrollerProps} />;
 }

@@ -1,0 +1,4 @@
+{
+  "title": "Chat Log That Stays at the End",
+  "description": "A chat log in a Scroller with stickToEnd, which starts at the last message and stays there while new messages arrive. When the person scrolls away to read, the log stops following, and a button to jump to the latest message shows through CSS, because the log has the data-at-end attribute only while it follows. Use it for a chat, a console, or a build log."
+}

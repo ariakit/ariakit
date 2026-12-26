@@ -1,0 +1,4 @@
+{
+  "title": "Scroll Area That Fills a Card",
+  "description": "A card with a fixed height where only the body scrolls, between a heading and a row of buttons that stay in view. Scroller takes the free height of a flex column, and $cover puts its scrollbar at the edge of the card. Use it for a card, a panel, or a form with long content and actions that must stay in reach. For a popup, use DialogScroller or PopoverScroller."
+}

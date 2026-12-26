@@ -2,6 +2,7 @@
    Tailwind CSS.
 
    @import "./ui.css";
+   @import "./scroller.css";
    @import "./active.css";
    @import "./segment.css";
    @import "./slot-frame.css";
@@ -26,7 +27,6 @@
     flex-direction: row-reverse;
     overflow-x: auto;
     overflow-y: hidden;
-    overscroll-behavior-x: none;
     /* The scroll container clips, so the padding keeps room for focus rings,
        and the first step and the list stay inside it. */
     --breadcrumb-pull: 0;

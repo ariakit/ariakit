@@ -137,7 +137,7 @@ describe("the version of this repository", () => {
     const names = items.flatMap(([name, { own }]) =>
       own.some((id) => id.endsWith(".server.ts")) ? name : [],
     );
-    expect(names).toHaveLength(13);
+    expect(names).toHaveLength(14);
     for (const name of names) {
       const { note, readOnly } = result.manifest.items[name] ?? {};
       if (name === "code-block/files-loaded-on-tab-change") {
@@ -1119,7 +1119,7 @@ describe("a name that is gone", () => {
   };
 
   test("needs an entry, and an old entry keeps its version", async () => {
-    const { manifest: previous } = await build({ files });
+    const { manifest: previous } = await build({ files, gone: [] });
     expect(previous.gone).toEqual([]);
     await expect(build({ previous })).rejects.toThrow(
       /These names are gone\..*\n- cardName of components\/card\.tsx$/,
@@ -1155,6 +1155,7 @@ describe("a name that is gone", () => {
     };
     const { manifest: previous } = await build({
       files: { ...files, [example]: moved[example] },
+      gone: [],
     });
     const { manifest } = await build({
       files: { ...moved, [example]: repository[example] ?? "" },

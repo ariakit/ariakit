@@ -6,6 +6,7 @@ import {
   LandmarkContext,
   useNestedLandmarks,
 } from "../react-utils/landmark.react.ts";
+import { useScroller } from "../react-utils/use-scroller.react.ts";
 import {
   shell,
   shellContent,
@@ -637,7 +638,9 @@ export interface ShellSidebarBodyProps
   extends ak.RoleProps<"div">, VariantProps<typeof shellSidebarBody> {}
 
 /**
- * The scrollable center between a sidebar's optional header and footer.
+ * The scrollable center between a sidebar's optional header and footer. While
+ * it overflows and holds only text, keyboard users can focus it to scroll it,
+ * so give it a name with `aria-label`.
  * @example
  * <Shell>
  *   <ShellSidebar landmark="nav" aria-label="Docs">
@@ -647,7 +650,10 @@ export interface ShellSidebarBodyProps
  */
 export function ShellSidebarBody(props: ShellSidebarBodyProps) {
   const [variantProps, rest] = splitProps(props, shellSidebarBody);
-  return <ak.Role.div {...shellSidebarBody.jsx(variantProps)} {...rest} />;
+  const scrollerProps = useScroller(rest);
+  return (
+    <ak.Role.div {...shellSidebarBody.jsx(variantProps)} {...scrollerProps} />
+  );
 }
 
 export interface ShellSidebarFooterProps

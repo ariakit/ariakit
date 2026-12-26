@@ -2,6 +2,7 @@
    Tailwind CSS.
 
    @import "./ui.css";
+   @import "./scroller.css";
    @import "./active.css";
    @import "./segment.css";
    @import "./slot-frame.css";

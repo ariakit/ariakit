@@ -2,6 +2,7 @@
    CSS.
 
    @import "./ui.css";
+   @import "./scroller.css";
    @import "./active.css";
    @import "./segment.css";
    @import "./slot-frame.css";
@@ -742,7 +743,6 @@
   border-bottom-left-radius: 0 !important;
   overflow-x: auto;
   overflow-y: clip;
-  overscroll-behavior-x: contain;
   scrollbar-width: none;
   /* The panel follows --tabs-scroll from the root. The scroll buttons follow
      --carousel from tabListCarousel, which hides that name from the panel. */
