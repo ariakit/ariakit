@@ -18,6 +18,7 @@ import {
 } from "#app/test-utils/preview.ts";
 import { scrollbarsTakeRoom } from "#app/test-utils/style.ts";
 import {
+  getBackButton,
   getCard,
   getCommand,
   openCode,
@@ -80,10 +81,15 @@ test("the command in the row keeps no room for its hidden scrollbar", async ({
     (node) => node.scrollWidth - node.clientWidth,
   );
   expect(overflow).toBeGreaterThan(0);
+  // Until the old label in the bar leaves, the bar also has this name.
+  await expect(getBackButton(card)).toBeVisible();
   const button = card.getByRole("button", { name: "Copy prompt" });
   const buttonBox = await button.boundingBox();
   const commandBox = await command.locator("..").boundingBox();
-  expect(commandBox?.height).toBe(buttonBox?.height);
+  if (!buttonBox || !commandBox) throw new Error("The row is not visible");
+  // The browser rounds the edges of each box, so the heights can differ by a
+  // tiny fraction of a pixel.
+  expect(commandBox.height).toBeCloseTo(buttonBox.height, 2);
 });
 
 test("the offer has the scrollbar of Ariakit UI", async ({ page }) => {
