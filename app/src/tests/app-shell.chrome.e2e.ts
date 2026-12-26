@@ -1262,6 +1262,38 @@ test("table of contents lists the gallery examples", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("table of contents says once that all examples need Ariakit Plus", async ({
+  page,
+}) => {
+  test.skip(...withoutPlus);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  const heading = toc.getByRole("link", { name: "Examples" });
+  const examples = toc
+    .getByRole("listitem")
+    .filter({ has: page.locator(":scope > a").filter({ hasText: "Examples" }) })
+    .last()
+    .getByRole("list")
+    .getByRole("link");
+
+  // The badge takes the place of the number of examples.
+  await gotoAndSettle(page, "/react/recipes/pattern/");
+  await expect(heading).toHaveText("Examples Plus", {
+    useInnerText: true,
+  });
+  await expect(heading).toHaveAccessibleDescription("Plus");
+  await expect(examples).not.toHaveCount(0);
+  await expect(examples.filter({ hasText: /Plus$/ })).toHaveCount(0);
+
+  // Only some examples of this page need it.
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  await expect(heading).toHaveText(/^\s*Examples\s*\d+$/);
+  await expect(heading).toHaveAccessibleDescription("");
+  const sticky = examples.filter({ hasText: "Sticky Tab Row" });
+  await expect(sticky).toHaveAccessibleDescription("Plus");
+  await expect(examples.filter({ hasText: /Plus$/ })).toHaveCount(1);
+});
+
 test("table of contents marks the second tile of a gallery row", async ({
   page,
 }) => {
