@@ -5,6 +5,23 @@ import { splitProps } from "clava";
 import * as React from "react";
 import { scrollerThumb } from "../styles/scroller.ts";
 
+// Only Firefox reports lines. It scrolls the height of a line of text for each
+// one, which is about this with the default font.
+const WHEEL_LINE_HEIGHT = 20;
+
+/**
+ * Returns a delta of a wheel event in pixels. Firefox reports pages when the
+ * system scrolls by them, and lines when a script reads `deltaMode` before the
+ * deltas, so read the delta first.
+ */
+function getWheelPixels(delta: number, pageSize: number, event: WheelEvent) {
+  if (event.deltaMode === event.DOM_DELTA_LINE) {
+    return delta * WHEEL_LINE_HEIGHT;
+  }
+  if (event.deltaMode === event.DOM_DELTA_PAGE) return delta * pageSize;
+  return delta;
+}
+
 export interface ScrollerThumbProps
   extends React.ComponentProps<"div">, VariantProps<typeof scrollerThumb> {
   /** The scroll area that the thumb scrolls. */
@@ -95,8 +112,14 @@ export function ScrollerThumb({
       // Firefox can report a wheel with Shift, which scrolls sideways, as a
       // vertical one.
       const shifted = event.shiftKey && !event.deltaX;
-      const deltaX = shifted ? event.deltaY : event.deltaX;
-      const deltaY = shifted ? 0 : event.deltaY;
+      const deltaX = getWheelPixels(
+        shifted ? event.deltaY : event.deltaX,
+        scroller.clientWidth,
+        event,
+      );
+      const deltaY = shifted
+        ? 0
+        : getWheelPixels(event.deltaY, scroller.clientHeight, event);
       const { scrollLeft, scrollTop } = scroller;
       const style = getWindow(scroller).getComputedStyle(scroller);
       // A script can scroll hidden overflow, but people can't.

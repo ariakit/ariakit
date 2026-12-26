@@ -163,6 +163,24 @@ test("keeps the focus and the selection during a drag", async () => {
   expect(getSelection()?.isCollapsed ?? true).toBe(true);
 });
 
+test("scrolls by lines and pages of the wheel", async () => {
+  const area = getArea("Overlay both ways");
+  await area.hover();
+  const thumb = getThumb(area).element();
+  const node = area.element();
+  // Firefox can report these with a mouse, and the tests can't send them.
+  const wheel = (init: WheelEventInit) =>
+    thumb.dispatchEvent(
+      new WheelEvent("wheel", { ...init, bubbles: true, cancelable: true }),
+    );
+  wheel({ deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE });
+  await expect.poll(() => node.scrollTop).toBe(60);
+  wheel({ deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+  await expect.poll(() => node.scrollTop).toBe(0);
+  wheel({ deltaY: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+  await expect.poll(() => node.scrollTop).toBe(node.clientHeight);
+});
+
 test("takes the wheel in place of the page", async () => {
   const area = getArea("Overlay");
   await area.hover();
