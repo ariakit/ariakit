@@ -2107,7 +2107,8 @@ describe("a file that needs Ariakit Plus now", () => {
     const { config, texts, versions } = await stay({ [path]: edit });
     const plan = await runUpdate({ config, texts, versions });
     expect(plan.texts[path]).toBe(edit.replace("1", "2"));
-    expect(plan.conflicts).toEqual([]);
+    // Everybody expects its version, so there is no note about it.
+    expect(plan).toMatchObject({ conflicts: [], notes: [] });
   });
 
   test("is new when the person deleted it and added it again", async () => {
@@ -2128,6 +2129,107 @@ describe("a file that needs Ariakit Plus now", () => {
     });
     expect(plan.texts[path]).toBe(newest["components/card.ts"]);
     expect(plan).toMatchObject({ conflicts: [], kept: [], notes: [] });
+  });
+
+  test.each([
+    {
+      edit: "an undone change",
+      first: [1, 1],
+      second: [2, 2],
+      file: [1, 2],
+      isMine: false,
+    },
+    {
+      edit: "an undone change",
+      first: [1, 1],
+      second: [2, 2],
+      file: [2, 1],
+      isMine: true,
+    },
+    {
+      edit: "a deleted line",
+      first: [1],
+      second: [2, 3],
+      file: [2],
+      isMine: false,
+    },
+    {
+      edit: "an edit in the only line that we changed",
+      first: [1],
+      second: [2],
+      file: [9],
+      isMine: false,
+    },
+  ])("keeps $edit, and says so (in mine: $isMine)", async (params) => {
+    const id: FileId = "components/card.ts";
+    const getText = (values: number[]) =>
+      values
+        .map((value, index) => `export const n${index} = ${value};\n`)
+        .join("\n// The same line.\n\n");
+    const first = { [id]: getText(params.first) };
+    const second = { [id]: getText(params.second) };
+    const text = getText(params.file);
+    // Such as after a Git merge with a person who has Ariakit Plus.
+    const config = {
+      ...createConfig(first),
+      version: "2",
+      earlier: ["1"],
+      pinned: { [id]: "1" },
+      mine: params.isMine ? [id] : [],
+    };
+    const texts = { [path]: text };
+    const plan = await runUpdate({ config, texts, versions: [first, second] });
+    expect(plan.texts[path]).toBe(text);
+    expect(plan.conflicts).toEqual([]);
+    const message = `${path} stayed in the version 1, but it also looks like our file of the version 2, so the update starts there. It can keep old lines of ours, or lose an edit of yours, so compare its result with your text in Git.`;
+    expect(plan.notes).toEqual([{ code: "EARLIER", path, message }]);
+  });
+
+  test("updates a file that is newer than the project", async () => {
+    const getFiles = (first: number, second: number) => ({
+      "components/card.ts": `export const a = ${first};\n\n// The same line.\n\nexport const b = ${second};\n`,
+    });
+    const newer = getFiles(3, 3);
+    // As the message about a Git conflict in `ariakit.json` says.
+    const config = {
+      ...createConfig(newer),
+      version: "2",
+      earlier: ["1"],
+      pinned: { "components/card.ts": "3" },
+    };
+    const versions = [getFiles(1, 1), getFiles(2, 2), newer, getFiles(4, 3)];
+    const texts = { [path]: newer["components/card.ts"] };
+    const unedited = await runUpdate({ config, texts, versions });
+    expect(unedited.texts[path]).toBe(getFiles(4, 3)["components/card.ts"]);
+    expect(unedited).toMatchObject({ conflicts: [], notes: [] });
+  });
+
+  test.each([
+    ["with an edit", `${card}export const mine = 0;\n`],
+    ["without an edit", card],
+  ])("is quiet about a version with the same text (%s)", async (_, text) => {
+    const config = {
+      ...createConfig(old),
+      version: "3",
+      earlier: ["1", "2"],
+      pinned: { "components/card.ts": "1" },
+    };
+    const texts = { [path]: text, "src/ui/box.ts": card };
+    const plan = await runUpdate({ config, texts, versions: [old, old, next] });
+    expect(plan.texts[path]).toBe(text.replace("1", "2"));
+    expect(plan).toMatchObject({ conflicts: [], notes: [] });
+  });
+
+  test("starts at its version when the person chose their side", async () => {
+    const edit = `${card}export const mine = 0;\n`;
+    const { config, texts, versions } = await stay({ [path]: edit });
+    const plan = await runUpdate({
+      config: { ...config, mine: ["components/card.ts"] },
+      texts,
+      versions,
+    });
+    expect(plan.texts[path]).toBe(edit.replace("1", "2"));
+    expect(plan.conflicts).toEqual([]);
   });
 
   test.each(["cli", "mcp"] as const)(

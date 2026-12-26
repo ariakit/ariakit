@@ -314,14 +314,16 @@ export interface ProjectConfig {
   /**
    * The files in which the person chose their own lines in a conflict, sorted,
    * and only the ones that look like an earlier version now. `update` compares
-   * them only with our text of `version`. Without this list, the same conflict
-   * would come back with each update. Not there when it is empty.
+   * them only with our text of `version`, and of the version in `pinned`.
+   * Without this list, the same conflict would come back with each update. Not
+   * there when it is empty.
    */
   mine?: FileId[];
   /**
    * The files that stayed in an earlier version, because they need Ariakit Plus
    * since then and the person has none, with that version. When the person gets
-   * Ariakit Plus, `update` compares them with it. Not there when it is empty.
+   * Ariakit Plus, `update` compares them with it too. Not there when it is
+   * empty.
    */
   pinned?: Record<FileId, string>;
 }
@@ -829,7 +831,8 @@ export type NoteCode =
   /**
    * A file looks like the one of an earlier version. The person can also have
    * undone our later changes, so the message always has the file and the
-   * version.
+   * version. Or a file that stayed for Ariakit Plus also looks like the one of
+   * another version.
    */
   | "EARLIER"
   /** Only the format differs, and the program found no formatter. */

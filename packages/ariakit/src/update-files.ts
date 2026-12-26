@@ -400,9 +400,8 @@ export async function updateFiles({
       ]),
   );
   const getPinned = (id: FileId) => pinnedByName.get(pinned.get(id) ?? "");
-  const placeCurrent = place(current, config);
-  const getCurrentText = (id: FileId) =>
-    getPinned(id)?.getText(id) ?? placeCurrent(id);
+  const getCurrentText = place(current, config);
+  const chosenIds = new Set(config.mine);
 
   const loadEarlier = async () => {
     const versions = await getEarlier();
@@ -416,30 +415,40 @@ export async function updateFiles({
     earlierVersions ??= loadEarlier();
     return earlierVersions;
   };
-  const getEarlierTexts = async (id: FileId) =>
-    [
-      ...(await getEarlierVersions()),
-      // The person can delete a file that stayed, and add it again later.
-      ...(pinned.has(id) ? [{ ...current, getText: placeCurrent }] : []),
-    ].flatMap(({ version, getText }) => {
-      const text = getText(id);
-      return text == null ? [] : [{ version, text } satisfies VersionText];
-    });
+  const getEarlierTexts = async (id: FileId, isChosen = false) => {
+    // The person chose their own lines in such a file, so its text does not
+    // show its version. Then only the one of its entry can be an earlier one.
+    const versions = isChosen ? [] : await getEarlierVersions();
+    // The last one counts when two are equally close, so the entry comes first.
+    // When it is in `versions` too, its place there counts.
+    const own = getPinned(id);
+    return [...(own ? [own] : []), ...versions].flatMap(
+      ({ version, getText }) => {
+        const text = getText(id);
+        return text == null ? [] : [{ version, text } satisfies VersionText];
+      },
+    );
+  };
+
+  /** Our text that a file is from, with the version that its merge found. */
+  const getOriginText = async (id: FileId, earlier: string | undefined) => {
+    if (!earlier) return getCurrentText(id);
+    const texts = await getEarlierTexts(id);
+    return texts.find(({ version }) => version === earlier)?.text;
+  };
 
   // ---------------------------------------------------------------------------
   // The merge of each file
   // ---------------------------------------------------------------------------
 
-  const chosenIds = new Set(config.mine);
   const merge = (file: ProjectFile, nextText: string, path = file.path) => {
     const text = getCurrentText(file.id);
     const isChosen = chosenIds.has(file.id);
-    const baseVersion = pinned.get(file.id) ?? current.version;
     return mergeFile({
       path,
       mine: file.text,
-      base: text == null ? undefined : { version: baseVersion, text },
-      getEarlier: isChosen ? undefined : () => getEarlierTexts(file.id),
+      base: text == null ? undefined : { version: current.version, text },
+      getEarlier: () => getEarlierTexts(file.id, isChosen),
       next: nextText,
       formatters,
     });
@@ -461,11 +470,9 @@ export async function updateFiles({
     // The merge can also be fine with an edit, such as one that only removes
     // lines. The file goes away all the same, so the person must see the edit.
     const onlyFormat = !result.ok && result.onlyFormat;
-    const earlierTexts = await getEarlierTexts(file.id);
     const ourText =
-      earlierTexts.find(({ version }) => version === earlier)?.text ??
-      getCurrentText(file.id) ??
-      earlierTexts.at(-1)?.text;
+      (await getOriginText(file.id, earlier)) ??
+      (await getEarlierTexts(file.id)).at(-1)?.text;
     // Without any text of ours, each line can be an edit.
     const texts = [ourText ?? ""];
     const formats = await Promise.all(
@@ -591,12 +598,13 @@ export async function updateFiles({
    * own format, or one from a day with other options.
    */
   const findProjectFormatter = async () => {
-    const files = updates.flatMap(({ file, result }) => {
+    const uneditedFiles = updates.map(async ({ file, result }) => {
       if (!result.ok || result.edited) return [];
-      const text = getCurrentText(file.id);
+      const text = await getOriginText(file.id, result.earlier);
       if (text == null) return [];
       return [{ path: file.path, text, mine: getText(file.text) }];
     });
+    const files = (await Promise.all(uneditedFiles)).flat();
     let most = files.filter(({ text, mine }) => text === mine).length;
     let found: Formatter | undefined;
     // The rules that need types take long, and a new file never has their
@@ -625,9 +633,24 @@ export async function updateFiles({
   // text here, but then nobody writes the plan.
   const texts = new Map(code);
   const kept: string[] = [];
-  const addEarlierNote = (path: string, version: string | undefined) => {
-    // A file that stayed, and that the person added again, has this version.
-    if (!version || version === current.version) return;
+  const addEarlierNote = async (
+    { id, path }: ProjectFile,
+    version: string | undefined,
+    isEdited: boolean,
+  ) => {
+    const own = getPinned(id);
+    // The update starts with the text that stayed, as everybody expects. Later
+    // versions can have the same one.
+    if (own && (await getOriginText(id, version)) === own.getText(id)) return;
+    if (own && isEdited) {
+      const start = version ?? current.version;
+      // The text does not show if our old lines are an edit of the person, so
+      // they stay.
+      const message = `${path} stayed in the version ${own.version}, but it also looks like our file of the version ${start}, so the update starts there. It can keep old lines of ours, or lose an edit of yours, so compare its result with your text in Git.`;
+      addNote("EARLIER", path, message);
+      return;
+    }
+    if (!version) return;
     // The text alone does not show which of the two reasons it is.
     const message = `${path} looks like our file of the version ${version}, so the update starts there. If you took out our later changes by hand, this edit is lost, but Git has your text.`;
     addNote("EARLIER", path, message);
@@ -651,11 +674,7 @@ export async function updateFiles({
   const formatter = await findProjectFormatter();
   const getUneditedText = async ({ file, id, path, result }: FileUpdate) => {
     const nextText = getNextText(id);
-    const { earlier } = result;
-    const earlierTexts = earlier ? await getEarlierTexts(file.id) : [];
-    const oldText = earlier
-      ? earlierTexts.find(({ version }) => version === earlier)?.text
-      : getCurrentText(file.id);
+    const oldText = await getOriginText(file.id, result.earlier);
     if (!formatter || nextText == null || oldText == null) return;
     // Another program ran on this one, such as a linter with the types.
     const oldFormat = await formatter.format(file.path, oldText);
@@ -672,7 +691,7 @@ export async function updateFiles({
     const newText = uneditedText ?? getConflictText(update, side ?? "new");
     texts.delete(file.path);
     texts.set(path, newText);
-    addEarlierNote(file.path, result.earlier);
+    await addEarlierNote(file, result.earlier, isEdited);
     if (result.ok) {
       if (!result.edited) continue;
       kept.push(path);
@@ -707,7 +726,7 @@ export async function updateFiles({
     ]),
   );
   for (const { file, isEdited, onlyFormat, earlier } of removedFiles) {
-    addEarlierNote(file.path, earlier);
+    await addEarlierNote(file, earlier, isEdited);
     if (onlyFormat) {
       addFormatNote(file.path);
     }
