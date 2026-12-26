@@ -10,7 +10,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import { hasPlusExamples } from "./plus-folder.ts";
 import { previewConfig } from "./preview-config.ts";
 import {
@@ -18,6 +25,11 @@ import {
   isPlusPreview,
   resolvePreviewRoots,
 } from "./preview-discovery.ts";
+
+beforeEach(() => {
+  // CI sets it for all tests.
+  vi.stubEnv("ARIAKIT_PLUS", undefined);
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
