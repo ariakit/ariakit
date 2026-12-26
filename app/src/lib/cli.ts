@@ -33,9 +33,6 @@ export const MCP_COMMAND = ["npx", "-y", CLI_PACKAGE, "mcp"] as const;
  */
 export const isCliPublic: boolean = true;
 
-/** Whether the MCP server needs Ariakit Plus. */
-export const mcpNeedsPlus: boolean = false;
-
 /**
  * Returns the system of a program from a header such as
  * `User-Agent: ariakit/3.0.0 (macOS)`. People read it before they allow a

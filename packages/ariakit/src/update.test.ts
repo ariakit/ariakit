@@ -9,9 +9,9 @@ import type {
   Result,
   UpdateOptions,
 } from "./protocol.ts";
-import { getVersion } from "./test-utils/fixtures.ts";
+import { getVersion, TEST_NOTICE } from "./test-utils/fixtures.ts";
 import { createFolder } from "./test-utils/project.ts";
-import { startSignInServer } from "./test-utils/sign-in.ts";
+import { startSignedInServer as startSignedIn } from "./test-utils/sign-in.ts";
 import {
   addFakePrettier,
   createUpdateProject,
@@ -35,12 +35,6 @@ const FORMAT_TIMEOUT = 60_000;
 
 const oldVersion = "2026-12-01";
 const newVersion = "2026-12-15";
-
-async function startSignedIn() {
-  const context = await startSignInServer();
-  context.writeLogin({ token: context.server.addLogin() });
-  return context;
-}
 
 type Context = Awaited<ReturnType<typeof startSignedIn>>;
 
@@ -307,7 +301,8 @@ test("an update follows the settings of the project", async () => {
 });
 
 test("a person chooses a side for a conflict", async () => {
-  await using _context = await startSignedIn();
+  await using context = await startSignedIn({ plus: true });
+  context.server.notice = TEST_NOTICE;
   using project = createUpdateProject({ version: oldVersion, ids });
   const app = `import { ButtonGroup } from "./components/ui/button.tsx";\n`;
   project.write("src/App.tsx", app);
@@ -325,7 +320,7 @@ test("a person chooses a side for a conflict", async () => {
 
   expect(await plan(project, { client: "mcp" })).toMatchObject({
     code: "CONFLICT",
-    notice: expect.any(String),
+    notice: TEST_NOTICE,
   });
 
   const mine = getValue(await plan(project, { mine: ["button.tsx"] }));
@@ -365,7 +360,8 @@ test("has no plan that nobody can write", async () => {
 });
 
 test("refuses a side that fits no conflict", async () => {
-  await using _context = await startSignedIn();
+  await using context = await startSignedIn({ plus: true });
+  context.server.notice = TEST_NOTICE;
   using project = createUpdateProject({ version: oldVersion, ids });
   const path = editGroup(project);
   const options = [
@@ -375,8 +371,11 @@ test("refuses a side that fits no conflict", async () => {
   ];
   for (const option of options) {
     const result = await plan(project, { client: "mcp", ...option });
-    const notice = expect.any(String);
-    expect(result).toMatchObject({ ok: false, code: "REQUEST", notice });
+    expect(result).toMatchObject({
+      ok: false,
+      code: "REQUEST",
+      notice: TEST_NOTICE,
+    });
   }
 });
 
@@ -457,7 +456,7 @@ import { ButtonGroup } from "./components/ui/button-group";
 });
 
 test("an agent changes the imports itself", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedIn({ plus: true });
   using project = createUpdateProject({ version: oldVersion, ids });
   const app = `import { edge } from "./components/ui/edge";
 import { ButtonGroup } from "./components/ui/button";
@@ -917,7 +916,7 @@ test("says when only the format differs", async () => {
 });
 
 test("raises old packages, and stops for old Tailwind CSS", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedIn({ plus: true });
   using project = createUpdateProject({ version: oldVersion, ids });
   const packageJson = JSON.parse(project.read("package.json"));
   Object.assign(packageJson.dependencies, {
@@ -1098,7 +1097,8 @@ test.each([
 });
 
 test("returns the errors of the project and of the server", async () => {
-  await using context = await startSignedIn();
+  await using context = await startSignedIn({ plus: true });
+  context.server.notice = TEST_NOTICE;
   using project = createUpdateProject({ version: newVersion, ids });
   // An old plan never moves a project back.
   expect(await plan(project, { version: oldVersion })).toMatchObject({
@@ -1107,7 +1107,7 @@ test("returns the errors of the project and of the server", async () => {
   });
   expect(
     await planUpdate({ client: "mcp", project: project.path }),
-  ).toMatchObject({ ok: true, notice: expect.any(String) });
+  ).toMatchObject({ ok: true, notice: TEST_NOTICE });
 
   const config = { ...project.readConfig(), earlier: [oldVersion] };
   project.write("ariakit.json", JSON.stringify(config));

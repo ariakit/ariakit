@@ -8,6 +8,8 @@ import {
   versionListSchema,
 } from "../protocol.ts";
 
+export const TEST_NOTICE = "This is a local version of Ariakit.";
+
 export const fixturesPath = join(import.meta.dirname, "../../fixtures");
 
 const versionsPath = join(fixturesPath, "versions");

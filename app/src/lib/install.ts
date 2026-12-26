@@ -9,7 +9,7 @@
  */
 import type { HighlightLanguage } from "@ariakit/ui/utils/highlight.server";
 import { CLI_PACKAGE, getCliCommand, MCP_COMMAND } from "./cli.ts";
-import { INSTALL_MARKDOWN_PATH } from "./paths.ts";
+import { ACCOUNT_PATH, INSTALL_MARKDOWN_PATH } from "./paths.ts";
 
 // The install page for people, `/install/`, and the one for agents,
 // `/install.md`, both come from this data.
@@ -233,7 +233,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
         id: "agent",
         title: "With your coding agent",
         blocks: [
-          "Give this to your agent:",
+          `The MCP server needs [Ariakit Plus](${ACCOUNT_PATH}). Give this prompt to your agent.`,
           {
             type: "code",
             language: "text",
@@ -264,7 +264,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
         id: "mcp-server",
         title: "MCP server",
         blocks: [
-          "With the Ariakit MCP server, your agent finds an example, reads its docs and its source, and adds the UI components to your project. It runs on your machine, for all of your projects.",
+          `The MCP server needs [Ariakit Plus](${ACCOUNT_PATH}). It runs on your machine for all your projects. Your agent can find an example, read its docs and source, and add its UI components to your project.`,
         ],
         tabs: editors,
         parts: [otherEditors],
@@ -289,7 +289,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
         id: "sign-in",
         title: "Sign in",
         blocks: [
-          "You need an Ariakit account, which is free. The first command, or the first request of your agent, shows a link and a code:",
+          "A free Ariakit account works for the command line. For the MCP server, sign in with an account that has Ariakit Plus. The first command or tool call shows a link and a code.",
           {
             type: "list",
             ordered: true,

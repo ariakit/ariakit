@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { SessionAnswer } from "../../src/protocol.ts";
 import type { Machine } from "./machine.ts";
 import { allowCode, signUp } from "./person.ts";
 import { getSignIn, runWhenAllowed } from "./results.ts";
@@ -18,7 +19,7 @@ export async function signIn({
   path,
   hasAccount = false,
 }: SignInParams) {
-  const login = () => machine.runJson(path, "login");
+  const login = () => machine.runJson<SessionAnswer>(path, "login");
   const { url, userCode } = getSignIn(await login());
   if (hasAccount) {
     await page.goto(url);
@@ -26,5 +27,5 @@ export async function signIn({
     await signUp(page, url);
   }
   await allowCode(page, userCode);
-  await runWhenAllowed(login);
+  return runWhenAllowed(login);
 }

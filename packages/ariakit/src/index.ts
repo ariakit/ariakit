@@ -46,7 +46,7 @@ const commands: Record<string, CommandEntry> = {
     load: () => import("./update-command.ts"),
   },
   mcp: {
-    summary: "Start the MCP server, which editors run",
+    summary: "Start the MCP server for your editor (requires Ariakit Plus)",
     load: () => import("./mcp/command.ts"),
   },
 };

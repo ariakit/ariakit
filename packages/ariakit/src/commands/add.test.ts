@@ -494,8 +494,7 @@ test("does not change a stylesheet that is not UTF-8", async () => {
 });
 
 test("says which license is for an example of Ariakit Plus", async () => {
-  await using context = await startSignedInServer();
-  context.server.plus = true;
+  await using _context = await startSignedInServer({ plus: true });
   using project = createProject("vite");
   const args = ["dialog/wizard", "dialog"];
   const dryRun = await add(project, ...args, "--dry-run");
@@ -624,7 +623,7 @@ test("an app gets the path of the shared package with Tailwind CSS", async () =>
 });
 
 test("a later add works without Tailwind CSS in the project", async () => {
-  await using _context = await startSignedInServer();
+  await using _context = await startSignedInServer({ plus: true });
   using folder = createFolder();
   using source = createProject("vite");
   const app = { dependencies: { "@acme/ui": "workspace:*", react: "19.0.0" } };
@@ -706,7 +705,7 @@ test("an app gets the path of the shared package with Tailwind CSS", async () =>
 });
 
 test("a later add works without Tailwind CSS in the project", async () => {
-  await using _context = await startSignedInServer();
+  await using _context = await startSignedInServer({ plus: true });
   using folder = createFolder();
   using source = createProject("vite");
   const app = { dependencies: { "@acme/ui": "workspace:*", react: "19.0.0" } };

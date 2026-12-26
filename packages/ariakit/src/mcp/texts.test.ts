@@ -7,7 +7,8 @@ import type {
   Name,
   ProjectConfig,
 } from "../protocol.ts";
-import { BETA_NOTICE, CLIENT_HEADER } from "../protocol.ts";
+import { CLIENT_HEADER } from "../protocol.ts";
+import { TEST_NOTICE } from "../test-utils/fixtures.ts";
 import { startServer } from "../test-utils/server.ts";
 import { getCall, getUpdateSuggestion } from "./answer.ts";
 import { getErrorText } from "./error-texts.ts";
@@ -26,6 +27,7 @@ const siteUrl = "https://next.ariakit.com";
 /** The answers of the stand-in of the site for a signed-in agent. */
 async function ask(path: string) {
   await using server = await startServer();
+  server.plus = true;
   const authorization = `Bearer ${server.addLogin()}`;
   const response = await fetch(`${server.url}/api/cli/v1/${path}`, {
     headers: { authorization, [CLIENT_HEADER]: "mcp" },
@@ -91,7 +93,7 @@ test("a person reads who starts the server", () => {
 describe("list", () => {
   test("all names", async () => {
     const answer = await getShortList();
-    const text = getListText({ answer, notice: BETA_NOTICE });
+    const text = getListText({ answer, notice: TEST_NOTICE });
     expect(text).toMatchInlineSnapshot(`
       "Ariakit 2026-12-15: 3 examples and 1 UI component, as "name: title".
       Call list with a group, such as "dialog", to see when to use each one.
@@ -101,13 +103,13 @@ describe("list", () => {
       tabs/nextjs: Tabs with the Next.js App Router (only to read)
       ui/button: Button
 
-      The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
+      This is a local version of Ariakit."
     `);
   });
 
   test("one group", async () => {
     const answer = await getList("?group=dialog");
-    const text = getListText({ answer, group: "dialog", notice: BETA_NOTICE });
+    const text = getListText({ answer, group: "dialog", notice: TEST_NOTICE });
     expect(text).toMatchInlineSnapshot(`
       "Ariakit 2026-12-15. The group "dialog":
 
@@ -120,7 +122,7 @@ describe("list", () => {
 
       To read one: read({ "name": "dialog" })
 
-      The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
+      This is a local version of Ariakit."
     `);
   });
 
@@ -177,14 +179,14 @@ describe("list", () => {
     }));
     const text = getListText({
       answer: { ...answer, items },
-      notice: BETA_NOTICE,
+      notice: TEST_NOTICE,
     });
     expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
     expect(getByteLength(text)).toBeGreaterThan(MAX_ANSWER_BYTES - 200);
     expect(text.split("\n").slice(-3).join("\n")).toMatchInlineSnapshot(`
       "The list is longer than one answer. Call list with a group to see the rest: code-block, dialog, navigation, tabs, ui
 
-      The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
+      This is a local version of Ariakit."
     `);
   });
 });
@@ -205,7 +207,7 @@ test("a group that is too long names the call for all names", async () => {
 
 describe("read", () => {
   test("the docs of an example", async () => {
-    const answer = await read("dialog", { notice: BETA_NOTICE });
+    const answer = await read("dialog", { notice: TEST_NOTICE });
     expect(answer.isError).toBeUndefined();
     expect(answer.text).toMatchInlineSnapshot(`
       "Ariakit 2026-12-15. The docs of the example "dialog".
@@ -220,7 +222,7 @@ describe("read", () => {
       This example is only to read, and add does not write it. To get the UI components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })
       The code: read({ "name": "dialog", "part": "source" })
 
-      The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
+      This is a local version of Ariakit."
     `);
   });
 
@@ -449,10 +451,16 @@ describe("read", () => {
   });
 
   test("the source of an example that needs Ariakit Plus", async () => {
-    const answer = await read("dialog/wizard", { part: "source" });
+    const docs = await getDocs("dialog/wizard");
+    const answer = getReadText({
+      answer: { ...docs, source: null },
+      part: "source",
+      page: 1,
+      siteUrl,
+    });
     expect(answer.isError).toBe(true);
     expect(answer.text).toMatchInlineSnapshot(`
-      "The source of "dialog/wizard" needs Ariakit Plus. Its docs are free: read({ "name": "dialog/wizard" })
+      "The source of "dialog/wizard" needs Ariakit Plus. To read its docs, call read({ "name": "dialog/wizard" })
 
       This example is only to read, and add does not write it. To get the UI components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })"
     `);
@@ -498,7 +506,7 @@ describe("a long text", () => {
           siteUrl,
           // The server puts it into the first answer.
           suggestion: page === 1 ? suggestion : undefined,
-          notice: BETA_NOTICE,
+          notice: TEST_NOTICE,
         });
         const hasSuggestion = !!suggestion && text.includes(suggestion);
         expect(hasSuggestion).toBe(!!isOlder && page === 1);
@@ -510,7 +518,7 @@ describe("a long text", () => {
           ? next.index
           : text.indexOf("\nThis example is only to read");
         parts.push(text.slice(header.length + 2, footer));
-        expect(blocks.at(-1)).toBe(BETA_NOTICE);
+        expect(blocks.at(-1)).toBe(TEST_NOTICE);
         page = next ? Number(next[1]) : undefined;
       }
       expect(parts.length).toBeGreaterThan(2);
@@ -762,13 +770,13 @@ describe("the errors", () => {
       Sign in to your Ariakit account.
       Show this to the user:
       Open https://next.ariakit.com/device?user_code=BCDFGHJK and check that the page shows the code BCDFGHJK.
-      An account is free. The link works for 30 minutes. Call this tool again after the user allowed it, and not before.
+      The MCP server needs Ariakit Plus. The link works for 30 minutes. Call this tool again after the user allowed it, and not before.
 
       SIGN_IN, just before the end
       Sign in to your Ariakit account.
       Show this to the user:
       Open https://next.ariakit.com/device?user_code=BCDFGHJK and check that the page shows the code BCDFGHJK.
-      An account is free. The link works for 1 minute. Call this tool again after the user allowed it, and not before.
+      The MCP server needs Ariakit Plus. The link works for 1 minute. Call this tool again after the user allowed it, and not before.
 
       UPGRADE
       This version of ariakit is too old.

@@ -15,7 +15,6 @@ import type {
   SessionAnswer,
 } from "ariakit/protocol";
 import {
-  BETA_NOTICE,
   CLIENT_HEADER,
   clientSchema,
   MAX_REQUESTS_PER_MINUTE,
@@ -32,7 +31,7 @@ import {
 import { CliError } from "./cli-error.ts";
 import { countRequest } from "./cli-limit.ts";
 import { endCliSession, getCliUser } from "./cli-user.ts";
-import { getCliCommand, isCliPublic, mcpNeedsPlus } from "./cli.ts";
+import { getCliCommand, isCliPublic } from "./cli.ts";
 import { logError } from "./log-error.ts";
 import { hasPlus } from "./plus.ts";
 import { privateJson } from "./private-route.ts";
@@ -46,8 +45,6 @@ export interface CliApi {
   store: VersionStore;
   /** A test can change the constant of `cli.ts`. */
   isPublic?: boolean;
-  /** A test can change the constant of `cli.ts`. */
-  needsPlusForMCP?: boolean;
 }
 
 function getVersionAnswer(
@@ -69,7 +66,7 @@ function getVersionAnswer(
 /** The checks have the order of `serverCodes`, which names the exceptions. */
 async function getAnswer(
   request: Request,
-  { database, store, needsPlusForMCP = mcpNeedsPlus }: CliApi,
+  { database, store }: CliApi,
 ): Promise<ListAnswer | DocsAnswer | FilesAnswer | SessionAnswer> {
   const user = await getCliUser(database, request);
   if (!user) {
@@ -89,14 +86,18 @@ async function getAnswer(
   }
   const { pathname, searchParams: search } = new URL(request.url);
   const address = `${request.method} ${pathname}`;
-  const askPlus = () => hasPlus(database, user.id);
+  // The files and the MCP server can both ask in the same request.
+  let plus: Promise<boolean> | undefined;
+  const askPlus = () => {
+    plus ??= hasPlus(database, user.id);
+    return plus;
+  };
   if (address === `GET ${API_PATH}session`) {
     return { email: user.email, plus: await askPlus() };
   }
   const params = { store, search, hasPlus: askPlus };
   const answer = await getVersionAnswer(address, params);
   if (client.data === "cli") return answer;
-  if (!needsPlusForMCP) return { ...answer, notice: BETA_NOTICE };
   // After the answer, because all other errors come first.
   if (await askPlus()) return answer;
   throw new CliError({

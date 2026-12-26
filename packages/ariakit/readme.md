@@ -16,7 +16,7 @@ The first time, it asks you to sign in. An Ariakit account is free. Then it copi
 
 ## With your coding agent
 
-This package is also an MCP server, so that your agent can find an example, read it, and add the components. Give this to your agent:
+The MCP server requires [Ariakit Plus](https://next.ariakit.com/plus/). Your agent can find an example, read it, and add the components. Give this prompt to your agent.
 
 ```text
 Install the Ariakit MCP server for me. Follow https://next.ariakit.com/install.md

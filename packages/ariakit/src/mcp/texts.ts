@@ -205,7 +205,7 @@ export function getReadText({
     part === "docs" ? removeControls(docs) : getSource(answer, imports);
   if (content == null) {
     const docsCall = getCall("read", { name, project: path });
-    const message = `The source of "${name}" needs Ariakit Plus. Its docs are free: ${docsCall}`;
+    const message = `The source of "${name}" needs Ariakit Plus. To read its docs, call ${docsCall}`;
     const text = removeControls(addNotice(joinBlocks(message, hint), notice));
     return { text, isError: true };
   }

@@ -53,7 +53,7 @@ export function createSignInWindow({
       const { userCode, url } = result.data;
       if (shownCodes.has(userCode)) return result;
       shownCodes.add(userCode);
-      const message = `Sign in to Ariakit. The page must show the code ${userCode}.`;
+      const message = `Sign in with an account that has Ariakit Plus. The page must show the code ${userCode}.`;
       if (isModern) {
         const request = inputRequired.elicitUrl({ message, url });
         return inputRequired({ inputRequests: { [REQUEST_KEY]: request } });

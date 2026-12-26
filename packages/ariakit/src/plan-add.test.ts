@@ -40,7 +40,7 @@ test.each([
 ] as const)(
   "says how to use our %s in place of the one that is there",
   async (name, list, change) => {
-    await using _context = await startSignedInServer();
+    await using _context = await startSignedInServer({ plus: true });
     using project = createProject("vite");
     project.write("src/components/ui/button.tsx", "");
     project.write("src/components/ui/dialog.tsx", "");
@@ -133,7 +133,7 @@ test("forgets the version of a file that it writes again", async () => {
 });
 
 test("an example of the MCP server is only for its components", async () => {
-  await using _context = await startSignedInServer();
+  await using _context = await startSignedInServer({ plus: true });
   using project = createProject("vite");
   const names = ["dialog", "code-block"];
   const plan = await getPlan(project, { client: "mcp", names });
@@ -162,7 +162,7 @@ test("says how to use an example with the framework", async () => {
 });
 
 test("our own stylesheet cannot get our styles", async () => {
-  await using _context = await startSignedInServer();
+  await using _context = await startSignedInServer({ plus: true });
   using project = createProject("vite");
   const options = { client: "cli" as const, names: ["ui/button"] };
   for (const { path, text } of (await getPlan(project, options)).write) {
