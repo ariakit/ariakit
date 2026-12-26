@@ -632,7 +632,7 @@ import { RollingNumber } from "#app/plus/ui/components/rolling-number.ariakit.re
 - **The site itself can use their components**, such as `CodeBlock` for the code on its pages. In a checkout without access, each one shows only its content. Import them by name, and take a type from `ComponentProps`, because a missing file has no types. A test that needs the real component starts with `test.skip(...withoutPlus)`.
 - **Add each new CSS file to `app/src/plus/ui/index.css`.** The site and the CLI import its files after the free ones, in this order.
 - **The other files are private too.** The `componentDescription` of `ui/rolling-number` is in `app/src/plus/recipes/rolling-number/preview.json`, and its sandbox is in `app/src/plus/sandbox`.
-- **The compiled CSS and JavaScript of a preview are public**, because each browser needs them. So everybody can see the class names and the rules of a style recipe. Their docs are public too: `ariakit docs` shows the comments of the components and their props. A check after each build makes sure that the source is in no file of the site.
+- **The compiled CSS and JavaScript of a preview are public**, because each browser needs them. So everybody can see the class names and the rules of a style recipe. Their docs are public too: `ariakit docs` shows the comments of the components and their props. A check after each build searches the files of the site for the source. It can miss an excerpt that is short, or that has no comment, import, export, or type.
 - **To move a free one here**, also move its examples, its sandbox, and its tests. The versions that are public already keep the MIT license. In a project of a person without Ariakit Plus, `ariakit update` keeps the last free file, and says why.
 
 <div align="right">

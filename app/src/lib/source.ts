@@ -338,7 +338,6 @@ interface CachedFileData {
 
 // The files that one `?source` module collects.
 interface SourceCollection {
-  entry: string;
   source: CollectedSource;
   graph: Map<string, CachedFileData>;
 }
@@ -699,17 +698,7 @@ async function processFile({
   const data = await loadSourceFileCached(context, id);
   collection.source.sources[id] = data.file;
   collection.graph.set(id, data);
-  const { entry } = collection;
   for (const depId of data.localDeps) {
-    // The site itself can import a private part, but its code would show with
-    // the entry, which everybody can read.
-    const freeId = isFreeFile(id) ? id : !isPlusFile(entry) && entry;
-    if (freeId && isPlusFile(depId)) {
-      const through = freeId === id ? "" : ` through ${id}`;
-      throw new Error(
-        `${freeId} is free, but it imports ${depId}${through}, which needs Ariakit Plus`,
-      );
-    }
     if (!processedModules.has(depId)) {
       await processFile({ context, collection, id: depId, processedModules });
     }
@@ -1155,6 +1144,37 @@ export interface CollectSourceParams {
 }
 
 /**
+ * Stops when a free file leads to one that needs Ariakit Plus. The site itself
+ * can import a private part, so a path through it counts too. When the entry is
+ * not private, everybody can read all of its files.
+ */
+function assertNoPlusImport({ graph }: SourceCollection, entry: string) {
+  const isFree = isPlusFile(entry)
+    ? isFreeFile
+    : (id: string) => !isPlusFile(id);
+  for (const start of [...graph.keys()].filter(isFree)) {
+    const visited = new Set([start]);
+    // The set grows while the loop reads it.
+    for (const id of visited) {
+      const imports = graph.get(id)?.localDeps ?? [];
+      const plusId = imports.find(isPlusFile);
+      if (plusId) {
+        const through = id === start ? "" : ` through ${id}`;
+        throw new Error(
+          `${start} is free, but it imports ${plusId}${through}, which needs Ariakit Plus`,
+        );
+      }
+      for (const depId of imports) {
+        // Another free file has a turn of its own, so the error names the one
+        // with the mistake.
+        if (isFreeFile(depId)) continue;
+        visited.add(depId);
+      }
+    }
+  }
+}
+
+/**
  * Collects the files and packages of an example. The Vite plugin uses it for
  * the code panel, and a plain Node.js script can call it too.
  */
@@ -1169,7 +1189,7 @@ export async function collectSource({
     devDependencies: {},
     files: {},
   };
-  const collection: SourceCollection = { entry, source, graph: new Map() };
+  const collection: SourceCollection = { source, graph: new Map() };
 
   // Process the entry file first
   await processFile({ context, collection, id: entry });
@@ -1201,6 +1221,7 @@ export async function collectSource({
     entry,
     options,
   });
+  assertNoPlusImport(collection, entry);
   source.sources = Object.fromEntries(
     Object.entries(source.sources).filter(([id]) => !isInlinedFile(id)),
   );

@@ -23,7 +23,7 @@ import { findPlusCode } from "./plus-check.ts";
 import { plusStylesPlugin } from "./plus-folder.ts";
 import { previewConfig } from "./preview-config.ts";
 import { resolvePreviewRoots } from "./preview-discovery.ts";
-import { sourcePlugin } from "./source.ts";
+import { collectSource, sourcePlugin } from "./source.ts";
 
 const gauge = "#app/plus/ui/components/gauge.ariakit.react.tsx";
 
@@ -191,6 +191,42 @@ test.each(["recipes", "docs/components", "sandbox"])(
     );
   },
 );
+
+test("a free helper of a private example cannot import it through the site", async () => {
+  const speed = "#app/components/speed.react.tsx";
+  const { srcDir } = createCheckout({
+    "app/src/components/speed.react.tsx": `export { Gauge } from "${gauge}";\n`,
+    "app/src/recipes/free/marks.ts": `export { Gauge } from "${speed}";\n`,
+    // The private example can use the same file of the site, and does it first.
+    "app/src/plus/recipes/speed/index.react.tsx": `import { Gauge } from "${speed}";\nimport { Gauge as Other } from "#app/recipes/free/marks.ts";\nexport default [Gauge, Other];\n`,
+  });
+  await expect(loadSource(srcDir, "plus/recipes/speed")).rejects.toThrow(
+    /free\/marks\.ts is free, but it imports \S+gauge\S+ through \S+speed\.react\.tsx, which/,
+  );
+});
+
+test("the error names the free file that is nearest to the private one", async () => {
+  const { srcDir } = createCheckout({
+    "app/src/components/speed.react.tsx": `export { Gauge } from "${gauge}";\n`,
+    "app/src/recipes/free/preview.json": metadata,
+    "app/src/recipes/free/marks.ts": `export { Gauge } from "#app/components/speed.react.tsx";\n`,
+    "app/src/recipes/free/index.react.tsx": `import { Gauge } from "./marks.ts";\nexport default Gauge;\n`,
+  });
+  await expect(loadSource(srcDir, "recipes/free")).rejects.toThrow(
+    "recipes/free/marks.ts is free, but it imports",
+  );
+});
+
+test("a sibling of a page in no known folder cannot import it", async () => {
+  const { srcDir } = createCheckout({
+    "app/src/guides/free/page.tsx": "export default function Page() {}\n",
+    "app/src/guides/free/layout.tsx": `export { Gauge as default } from "${gauge}";\n`,
+  });
+  const entry = join(srcDir, "guides/free/page.tsx");
+  await expect(collectSource({ entry })).rejects.toThrow(
+    "guides/free/layout.tsx is free, but it imports",
+  );
+});
 
 test("an entry in no known folder cannot import it", async () => {
   const { srcDir } = createCheckout({
