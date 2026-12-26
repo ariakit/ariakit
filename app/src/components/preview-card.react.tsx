@@ -614,9 +614,9 @@ function usePreviewCardPanel({
     if (open) return module;
     try {
       const module = await loadPreviewCardPanel();
-      module.prefetchPreviewCardPanel({ code, cliName });
-      // The panel shows other parts to a person without Ariakit Plus.
-      await module.loadPlusAccess();
+      // The panel shows other parts to a person without Ariakit Plus, and for
+      // an example that the last release doesn't have.
+      await module.preparePreviewCardPanel({ code, cliName });
       setModule(module);
       return module;
     } catch {

@@ -251,6 +251,32 @@ test("the panel says when an example comes with the next release", async ({
   await expect(copyPrompt).toBeFocused();
 });
 
+test("a press waits to know if the last release has the example", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  await page.route("**/api/cli/v1/names", async (route) => {
+    await released;
+    const names = { "code-block": "add" };
+    return route.fulfill({ json: { version: "1", commit: null, names } });
+  });
+  await gotoAndSettle(page, "/react/recipes/code-block/");
+  const card = await getCard(page, "File Tabs");
+  await page.evaluate(() => navigator.clipboard.writeText("Before"));
+  const access = page.waitForResponse("**/api/plus/access");
+  await card.getByRole("button", { name: "Copy prompt" }).click();
+  await access;
+  // Without the wait, the copy would follow the access, which no state reports.
+  await flushFrames(page);
+  release();
+  await expect(card.getByText(newExampleNote)).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "Before",
+  );
+});
+
 // In a card of a full row, the code has a column of its own beside the row that
 // stays.
 for (const name of ["File Tabs", "Code Blocks in Prose"]) {

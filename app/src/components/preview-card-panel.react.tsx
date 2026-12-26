@@ -165,34 +165,32 @@ function isLocked(access?: PlusAccess) {
   return access === "none" || access === "signedOut";
 }
 
-// How long a panel waits for the access before it opens, in milliseconds.
-const PLUS_ACCESS_WAIT = 2000;
+// How long a panel waits for its answers before it opens, in milliseconds.
+const ANSWERS_WAIT = 2000;
 
-/**
- * Loads whether the person has Ariakit Plus, if it can. A slow answer doesn't
- * hold the panel, which changes when the answer comes.
- */
-export async function loadPlusAccess() {
-  const wait = new Promise((resolve) => setTimeout(resolve, PLUS_ACCESS_WAIT));
-  await Promise.race([queryClient.prefetchQuery(plusAccessQuery), wait]);
-}
-
-export interface PrefetchPreviewCardPanelParams {
+export interface PreparePreviewCardPanelParams {
   code: PreviewCode;
   cliName?: string;
 }
 
 /**
- * Starts to load what a panel shows before it opens, such as when the pointer
- * moves over a button that opens it. After a failed request, it asks again.
+ * Loads what a panel shows, such as when the pointer moves over a button that
+ * opens it. After a failed request, it asks again. Resolves once it has the
+ * answers that decide if the person can use the prompt: their access, and the
+ * names of the last release. A slow answer doesn't hold the panel, which
+ * changes when the answer comes.
  */
-export function prefetchPreviewCardPanel({
+export async function preparePreviewCardPanel({
   code,
   cliName,
-}: PrefetchPreviewCardPanelParams) {
+}: PreparePreviewCardPanelParams) {
   void queryClient.prefetchQuery(codeQuery(code.url));
-  if (!cliName) return;
-  void queryClient.prefetchQuery(cliNamesQuery);
+  const answers = Promise.all([
+    queryClient.prefetchQuery(plusAccessQuery),
+    cliName && queryClient.prefetchQuery(cliNamesQuery),
+  ]);
+  const wait = new Promise((resolve) => setTimeout(resolve, ANSWERS_WAIT));
+  await Promise.race([answers, wait]);
 }
 
 /**
