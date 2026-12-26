@@ -18,6 +18,7 @@ import {
   resolvePreviewFrameworks,
 } from "./preview-discovery.ts";
 import { FrameworkSchema } from "./schemas.ts";
+import type { Framework } from "./schemas.ts";
 
 interface GenerateIdOptions {
   entry: string;
@@ -115,10 +116,11 @@ function withInferredFrameworks({
         const { filePath } = options;
         invariant(filePath, `Cannot infer frameworks for ${options.id}`);
         const dir = dirname(filePath);
-        const inferredFrameworks = await resolvePreviewFrameworks(
-          dir,
-          options.id,
-        );
+        // The examples of a Plus recipe are in the private folder, which can be
+        // empty, and they have only React.
+        const inferredFrameworks: Framework[] = options.data.plus
+          ? ["react"]
+          : await resolvePreviewFrameworks(dir, options.id);
         invariant(
           inferredFrameworks.length > 0,
           `Missing framework entry file for ${options.id}`,

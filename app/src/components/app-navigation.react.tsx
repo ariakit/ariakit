@@ -19,6 +19,7 @@ import {
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import { useId, useState } from "react";
+import { PlusBadge } from "#app/components/plus-badge.react.tsx";
 import type { AppLink, AppNavigationGroup } from "#app/lib/app.ts";
 import { APP_SECTION_NAVIGATION_ID, isCurrentLink } from "#app/lib/app.ts";
 import { recipeCategories } from "#app/lib/recipe-categories.ts";
@@ -239,13 +240,13 @@ interface AppNavigationLinkProps {
 }
 
 function AppNavigationLink({ link }: AppNavigationLinkProps) {
-  const countId = useId();
+  const endId = useId();
   const Icon = link.icon ? recipeIcons[link.icon] : undefined;
   return (
     <NavLink
       href={link.href}
       aria-current={link.current ? "page" : undefined}
-      aria-describedby={link.count != null ? countId : undefined}
+      aria-describedby={link.plus || link.count != null ? endId : undefined}
     >
       {Icon && (
         <NavSlot>
@@ -253,16 +254,22 @@ function AppNavigationLink({ link }: AppNavigationLinkProps) {
         </NavSlot>
       )}
       <NavLinkLabel>{link.label}</NavLinkLabel>
-      {link.count != null && (
-        // A text slot keeps the count at the end of the first line. The count
-        // describes the link, so it stays out of the name, which is the page
-        // title. A hidden element still describes the link.
-        <NavSlot $kind="text" $ink={50} id={countId} aria-hidden>
-          {link.count}
-          <span className="sr-only">
-            {link.count === 1 ? " example" : " examples"}
-          </span>
+      {/* The end of the link describes it, so it stays out of the name, which is
+          the page title. A hidden element still describes the link. */}
+      {link.plus ? (
+        <NavSlot $kind="box" id={endId} aria-hidden>
+          <PlusBadge />
         </NavSlot>
+      ) : (
+        link.count != null && (
+          // A text slot keeps the count at the end of the first line.
+          <NavSlot $kind="text" $ink={50} id={endId} aria-hidden>
+            {link.count}
+            <span className="sr-only">
+              {link.count === 1 ? " example" : " examples"}
+            </span>
+          </NavSlot>
+        )
       )}
     </NavLink>
   );

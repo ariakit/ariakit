@@ -12,6 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { manifestSchema } from "ariakit/protocol";
 import { buildVersion } from "../../../app/src/lib/cli-version.ts";
 import type { Version } from "../../../app/src/lib/cli-version.ts";
+import { hasPlusExamples } from "../../../app/src/lib/plus-folder.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../..");
 
@@ -78,6 +79,8 @@ export async function runCLIVersion({
   if (!/^\d{4}-\d{2}-\d{2}(?:-\d+)?$/.test(version)) {
     throw new Error("--version needs a date, such as 2027-01-14");
   }
+  // It throws when a release would miss them.
+  hasPlusExamples(join(source, "app/src"));
   const previousManifest = previous ? readManifest(previous) : undefined;
   const commit = getCommit(source);
   // Before the version, which can be in the checkout.

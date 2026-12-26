@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
+import { invariant } from "@ariakit/utils";
 import type { GetStaticPaths } from "astro";
 import { getCollection, render } from "astro:content";
 import {
@@ -43,6 +44,10 @@ const { Content: Gallery, remarkPluginFrontmatter } = gallery
   ? await render(gallery)
   : {};
 const examples = await getGalleryExamples(remarkPluginFrontmatter, framework);
+invariant(
+  !entry.data.plus || examples.every((example) => example.plus),
+  `The recipe ${entry.id} needs Ariakit Plus, but it has a free example`,
+);
 const { Content: Description } = description ? await render(description) : {};
 Astro.locals.framework = framework;
 // The tiles of a recipe gallery have bounding boxes. See preview-card.astro.

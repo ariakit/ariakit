@@ -408,7 +408,8 @@ async function getComponentTexts(source: string, stem: string) {
 /** Fails for a text that is in no file of a component, so nobody reads it. */
 async function assertComponentTexts(source: string, stems: string[]) {
   const paths = stems.map(getPreviewPath);
-  const pattern = "app/src/{recipes,docs/components}/**/preview.json";
+  const pattern =
+    "app/src/{recipes,plus/recipes,docs/components}/**/preview.json";
   for (const file of fs.globSync(pattern, { cwd: source })) {
     const path = toPosixPath(file);
     if (paths.includes(path)) continue;
@@ -740,7 +741,7 @@ export async function buildVersion({
       type: "example",
       title,
       group,
-      use: getUse(description, `description in ${getPreviewPath(name)}`),
+      use: getUse(description, `description of the example ${name}`),
       ...(plus ? { plus: true } : {}),
       ...(readOnly ? { readOnly } : {}),
       ...(hasNote && !readOnly ? { note: serverFileNote } : {}),

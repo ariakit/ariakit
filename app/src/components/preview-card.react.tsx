@@ -52,6 +52,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { PlusBadge } from "#app/components/plus-badge.react.tsx";
 import {
   PreviewLoader,
   usePreviewLoading,
@@ -157,6 +158,11 @@ export interface PreviewCardProps {
   previewId: string;
   title: string;
   /**
+   * Whether the code of the example needs Ariakit Plus, which a badge after the
+   * title says.
+   */
+  plus?: boolean;
+  /**
    * The URL of the preview page.
    */
   href: string;
@@ -250,6 +256,7 @@ export function PreviewCard({
   headingLevel = 2,
   previewId,
   title,
+  plus,
   href,
   inline,
   fullscreen,
@@ -461,6 +468,8 @@ export function PreviewCard({
                   {title}
                 </a>
               )}
+              {/* Outside a tile, the title is no flex container. */}
+              {plus && <PlusBadge className={tile ? "flex-none" : "ms-2"} />}
             </TextFrame>
             {browser && (
               <PreviewCardBrowserControls frame={frame} tile={tile} />

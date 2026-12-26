@@ -19,9 +19,13 @@ const roots = resolvePreviewRoots({ ...previewConfig, srcDir });
 const tooltipGallery = join(srcDir, "recipes/tooltip/gallery.mdx");
 
 // Compiles the MDX through the processor that the app uses for content.
-async function compile(content: string, filePath = tooltipGallery) {
+async function compile(
+  content: string,
+  filePath = tooltipGallery,
+  hasPlus = true,
+) {
   const processor = unified({
-    remarkPlugins: [[remarkGalleryExamples, { roots, srcDir }]],
+    remarkPlugins: [[remarkGalleryExamples, { roots, srcDir, hasPlus }]],
   });
   const renderer = await processor.createMdxRenderer?.({}, { optimize: false });
   if (!renderer) throw new Error("The processor renders no MDX");
@@ -91,6 +95,45 @@ import { source as s2 } from "#app/recipes/combobox-group/preview.astro";
   });
   expect(code.match(/gallery: true/g)).toHaveLength(3);
   expect(code.match(/tile: true/g)).toHaveLength(2);
+});
+
+const plusGallery = `
+import PreviewCard from "#app/components/preview-card.astro";
+import PreviewGrid from "#app/components/preview-grid.astro";
+import { source as s0 } from "./preview.astro";
+import P1, { source as s1 } from "../../plus/recipes/tooltip/steps/preview.astro";
+import { source as s2 } from "#app/plus/recipes/tooltip/wide/preview.astro";
+
+<PreviewCard source={s2} class="col-span-full" />
+
+<PreviewGrid>
+  <PreviewCard source={s0} />
+  <PreviewCard source={s1}>
+    <P1 />
+  </PreviewCard>
+</PreviewGrid>
+`;
+
+test("lists the examples of the Plus folder with their recipe", async () => {
+  const code = await compile(plusGallery);
+  expect(getFrontmatter(code)).toEqual({
+    examples: ["tooltip/wide", "tooltip", "tooltip/steps"],
+    tileExamples: ["tooltip", "tooltip/steps"],
+    wideExamples: ["tooltip/wide"],
+  });
+});
+
+test("leaves out the examples of the Plus folder without access", async () => {
+  const code = await compile(plusGallery, tooltipGallery, false);
+  expect(getFrontmatter(code)).toEqual({
+    examples: ["tooltip"],
+    tileExamples: ["tooltip"],
+    wideExamples: [],
+  });
+  // Without the imports too, because nothing can resolve them.
+  expect(code).not.toContain("plus/");
+  expect(code).not.toContain("P1");
+  expect(code.match(/gallery: true/g)).toHaveLength(1);
 });
 
 test("reads galleries with Windows paths", async () => {

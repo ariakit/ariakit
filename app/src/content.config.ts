@@ -83,6 +83,9 @@ const recipes = defineCollection({
       // The Lucide icon before the recipe label in the site navigation.
       icon: z.enum(keys(recipeIcons)),
       components: z.array(reference("components")).default([]),
+      // Whether all examples of the recipe need Ariakit Plus. They are in
+      // src/plus/recipes, and the page is here, because everybody can read it.
+      plus: z.boolean().default(false),
     }),
   ),
 });

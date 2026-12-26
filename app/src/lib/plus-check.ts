@@ -10,7 +10,8 @@
 import { existsSync, globSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ts } from "ts-morph";
-import { toPosixPath } from "./path.ts";
+import { isInDirectory, toPosixPath } from "./path.ts";
+import { PLUS_DIR } from "./plus-folder.ts";
 import {
   COMPONENTS_PREVIEW_KIND,
   previewConfig,
@@ -138,7 +139,10 @@ function getPieces(name: string, code: string) {
 function createSearch(pieces: Iterable<string>) {
   const piecesByPart = new Map<string, Set<string>>();
   for (const piece of pieces) {
-    for (let i = 0; i + PART_LENGTH <= piece.length; i++) {
+    // The search reads one part of the text after the other, so one of them
+    // starts in the first part of a piece. More parts would take minutes for a
+    // file with a long list.
+    for (let i = 0; i < PART_LENGTH; i++) {
       const part = piece.slice(i, i + PART_LENGTH);
       const others = piecesByPart.get(part) ?? new Set();
       piecesByPart.set(part, others.add(piece));
@@ -158,23 +162,27 @@ function createSearch(pieces: Iterable<string>) {
   };
 }
 
-/** Returns the own files of an example, and not the shared ones. */
-async function getOwnFiles({ id, entryFiles }: DiscoveredPreview) {
-  const entries = Object.values(entryFiles);
-  const sources = await Promise.all(
-    entries.map((entry) => collectSource({ entry })),
-  );
-  return sources.flatMap(({ files, sources }) =>
-    Object.entries(files)
-      .filter(([, file]) => !file.sharedId)
-      .map(([name, file]) => ({
-        preview: id,
-        name,
-        path: file.id,
+/** Collects the files that the site shows for the examples. */
+async function collectFiles(previews: DiscoveredPreview[]) {
+  const own: Array<PlusFile & { path: string; texts: string[] }> = [];
+  // Many examples show the same file of `@ariakit/ui`.
+  const shared = new Map<string, string>();
+  const collect = async ({ id, entryFiles }: DiscoveredPreview) => {
+    for (const entry of Object.values(entryFiles)) {
+      const { files, sources } = await collectSource({ entry });
+      for (const [name, file] of Object.entries(files)) {
+        if (file.sharedId) {
+          shared.set(file.sharedId, file.content);
+          continue;
+        }
         // The code as we write it, and as the site shows it.
-        texts: [sources[file.id]?.content ?? "", file.content],
-      })),
-  );
+        const texts = [sources[file.id]?.content ?? "", file.content];
+        own.push({ preview: id, name, path: file.id, texts });
+      }
+    }
+  };
+  await Promise.all(previews.map(collect));
+  return { own, shared: Array.from(shared.values()) };
 }
 
 export interface FindPlusCodeParams {
@@ -222,11 +230,11 @@ export async function findPlusCode({
     ({ source, metadata }) =>
       !metadata.plus && exampleKinds.some((kind) => kind === source),
   );
-  const freeFiles = (await Promise.all(freePreviews.map(getOwnFiles))).flat();
-  const freePaths = new Set(freeFiles.map(({ path }) => path));
-  const plusFiles = (await Promise.all(plusPreviews.map(getOwnFiles))).flat();
+  const free = await collectFiles(freePreviews);
+  const plus = await collectFiles(plusPreviews);
+  const freePaths = new Set(free.own.map(({ path }) => path));
   // A free example can have the same helper.
-  const ownFiles = plusFiles.filter(({ path }) => !freePaths.has(path));
+  const ownFiles = plus.own.filter(({ path }) => !freePaths.has(path));
   const filesByPiece = new Map<string, PlusFile>();
   for (const { preview, name, texts } of ownFiles) {
     for (const piece of texts.flatMap((text) => getPieces(name, text))) {
@@ -236,12 +244,18 @@ export async function findPlusCode({
 
   // Many examples start with the same lines, and a page can show a free one.
   const searchPublic = createSearch(filesByPiece.keys());
-  const publicTexts = freeFiles.flatMap(({ texts }) => texts);
+  const publicTexts = [
+    ...free.own.flatMap(({ texts }) => texts),
+    ...free.shared,
+    ...plus.shared,
+  ];
   const plusPaths = new Set(ownFiles.map(({ path }) => path));
   for (const dir of [srcDir, ...publicDirs]) {
     for (const file of globSync("**/*.{ts,tsx,astro,mdx}", { cwd: dir })) {
       const path = join(dir, file);
       if (plusPaths.has(path)) continue;
+      // The private repository also has files that no page shows.
+      if (isInDirectory(path, join(srcDir, PLUS_DIR))) continue;
       publicTexts.push(readFileSync(path, "utf8"));
     }
   }

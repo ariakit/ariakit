@@ -141,3 +141,19 @@ test("removes the oldest versions", async () => {
     versions: ids.slice(2).map((id) => ({ id })),
   });
 });
+
+test("builds a version when a Plus example changed", async () => {
+  using checkout = createCheckout();
+  const { store, write, path } = checkout;
+  // A checkout without access has the folder, but not the files.
+  const plusDir = join(path, "app/src/plus");
+  fs.mkdirSync(plusDir);
+  const first = await store.prepare();
+  execFileSync("git", ["init", "-q"], { cwd: plusDir });
+  const example = "app/src/plus/recipes/dialog/steps/index.react.tsx";
+  write(example, "first");
+  const second = await store.prepare();
+  write(example, "second");
+  const third = await store.prepare();
+  expect(new Set([first, second, third]).size).toBe(3);
+});
