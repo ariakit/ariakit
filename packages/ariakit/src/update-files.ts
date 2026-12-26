@@ -259,6 +259,8 @@ export interface UpdateFilesParams {
   next: Version;
   /** Returns the versions before `current`, from the oldest to the newest. */
   getEarlier: () => Promise<Version[]>;
+  /** Returns undefined for a version that the server has no more. */
+  getVersion: (version: string) => Promise<Version | undefined>;
   formatters: Formatter[];
   /** The files whose conflicts get one side, as in `UpdateOptions`. */
   sides: Record<Side, string[]>;
@@ -273,6 +275,7 @@ export interface UpdatedFiles extends Pick<
   /** As in `ProjectConfig`, after the update. */
   files: FileId[];
   mine: FileId[];
+  pinned: Record<FileId, string>;
   /** Without the files that the person deleted, which `files` still has. */
   presentFiles: FileId[];
   /** The CSS files that `index.css` must import, and the ones that go away. */
@@ -310,6 +313,7 @@ export async function updateFiles({
   current,
   next,
   getEarlier,
+  getVersion,
   formatters,
   sides: sideOptions,
   isShown = () => true,
@@ -375,8 +379,30 @@ export async function updateFiles({
 
   const place = (version: Version, settings: ImportConfig) =>
     placeVersion({ version, settings, packages, existing });
-  const getCurrentText = place(current, config);
   const getNextText = place(next, settings);
+
+  // A file that can go on now still has the text of the version where it
+  // stayed.
+  const pinned = new Map(
+    getIds(config.pinned ?? {})
+      .filter((id) => existing[id] != null && !plusOnlyIds.has(id))
+      .map((id) => [id, config.pinned?.[id] ?? ""]),
+  );
+  const pinnedVersions = await Promise.all(
+    Array.from(new Set(pinned.values()), getVersion),
+  );
+  const pinnedByName = new Map(
+    pinnedVersions
+      .flatMap((version) => version ?? [])
+      .map((version) => [
+        version.version,
+        { ...version, getText: place(version, config) },
+      ]),
+  );
+  const getPinned = (id: FileId) => pinnedByName.get(pinned.get(id) ?? "");
+  const placeCurrent = place(current, config);
+  const getCurrentText = (id: FileId) =>
+    getPinned(id)?.getText(id) ?? placeCurrent(id);
 
   const loadEarlier = async () => {
     const versions = await getEarlier();
@@ -391,7 +417,11 @@ export async function updateFiles({
     return earlierVersions;
   };
   const getEarlierTexts = async (id: FileId) =>
-    (await getEarlierVersions()).flatMap(({ version, getText }) => {
+    [
+      ...(await getEarlierVersions()),
+      // The person can delete a file that stayed, and add it again later.
+      ...(pinned.has(id) ? [{ ...current, getText: placeCurrent }] : []),
+    ].flatMap(({ version, getText }) => {
       const text = getText(id);
       return text == null ? [] : [{ version, text } satisfies VersionText];
     });
@@ -404,10 +434,11 @@ export async function updateFiles({
   const merge = (file: ProjectFile, nextText: string, path = file.path) => {
     const text = getCurrentText(file.id);
     const isChosen = chosenIds.has(file.id);
+    const baseVersion = pinned.get(file.id) ?? current.version;
     return mergeFile({
       path,
       mine: file.text,
-      base: text == null ? undefined : { version: current.version, text },
+      base: text == null ? undefined : { version: baseVersion, text },
       getEarlier: isChosen ? undefined : () => getEarlierTexts(file.id),
       next: nextText,
       formatters,
@@ -490,7 +521,12 @@ export async function updateFiles({
     await getEarlierVersions();
   }
 
-  const versions = [...((await earlierVersions) ?? []), current];
+  // A file that stayed has the names of its version, which can move later.
+  const versions = [
+    ...pinnedVersions.flatMap((version) => version ?? []),
+    ...((await earlierVersions) ?? []),
+    current,
+  ];
   const nameMoves = findNameMoves(versions, manifest);
 
   // An edited file that only has another name now. The edits go there.
@@ -590,7 +626,8 @@ export async function updateFiles({
   const texts = new Map(code);
   const kept: string[] = [];
   const addEarlierNote = (path: string, version: string | undefined) => {
-    if (!version) return;
+    // A file that stayed, and that the person added again, has this version.
+    if (!version || version === current.version) return;
     // The text alone does not show which of the two reasons it is.
     const message = `${path} looks like our file of the version ${version}, so the update starts there. If you took out our later changes by hand, this edit is lost, but Git has your text.`;
     addNote("EARLIER", path, message);
@@ -992,7 +1029,8 @@ export async function updateFiles({
     addFile(id);
   }
   for (const { file, id, path } of updates) {
-    const before = getNeededFiles(file.id, current.manifest);
+    const { manifest: oldManifest } = getPinned(file.id) ?? current;
+    const before = getNeededFiles(file.id, oldManifest);
     const text = texts.get(path) ?? "";
     const imported = getImportedFiles(path, text, findNewImported);
     for (const other of getNeededFiles(id, manifest)) {
@@ -1130,6 +1168,13 @@ export async function updateFiles({
         ]),
       ].sort(),
       mine: mine.sort(),
+      pinned: Object.fromEntries(
+        plusOnlyFiles.flatMap(({ id }) => {
+          const version = config.pinned?.[id] ?? config.version;
+          // Without an entry, a file has the version of the project.
+          return version === next.version ? [] : [[id, version]];
+        }),
+      ),
       presentFiles: [...allIds],
       addedStyles: newIds.filter(isStyle),
       removedStyles: ourFiles

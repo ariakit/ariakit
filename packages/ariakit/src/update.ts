@@ -134,6 +134,7 @@ async function planOtherFiles({
     endings: settings.endings,
     files: updated.files,
     mine: updated.mine,
+    pinned: updated.pinned,
   };
   // The person can write this file in another format.
   const text = formatConfig(newConfig);
@@ -198,17 +199,29 @@ async function makePlan({
       : ({ ok: true, value: {} } as const);
   if (!requirements.ok) return { ...requirements, notice };
 
+  const loadVersion = async (name: string) => {
+    const answer = await getAllFiles({ version: name });
+    if (answer.ok) return answer.value;
+    // A person can edit `ariakit.json`, and the other versions still help.
+    if (answer.code === "VERSION") return;
+    throw new RequestError(answer);
+  };
+  // Each answer has the texts of all files.
+  const versions = new Map<string, Promise<Version | undefined>>([
+    [config.version, Promise.resolve(current.value)],
+    [next.value.version, Promise.resolve(next.value)],
+  ]);
+  const getVersion = (name: string) => {
+    const version = versions.get(name) ?? loadVersion(name);
+    versions.set(name, version);
+    return version;
+  };
   const getEarlier = async () => {
     const answers = config.earlier
       .filter((earlier) => earlier !== config.version)
       .slice(-MAX_EARLIER)
-      .map((earlier) => getAllFiles({ version: earlier }));
-    return (await Promise.all(answers)).flatMap((answer) => {
-      if (answer.ok) return [answer.value];
-      // A person can edit `ariakit.json`, and the other versions still help.
-      if (answer.code === "VERSION") return [];
-      throw new RequestError(answer);
-    });
+      .map(getVersion);
+    return (await Promise.all(answers)).flatMap((answer) => answer ?? []);
   };
 
   const settings: ImportConfig = {
@@ -235,6 +248,7 @@ async function makePlan({
       current: current.value,
       next: next.value,
       getEarlier,
+      getVersion,
       formatters,
       sides: { mine, new: newSide },
       isShown,

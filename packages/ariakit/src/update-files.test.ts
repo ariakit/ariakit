@@ -146,7 +146,11 @@ async function runUpdate({
     current,
     next,
     getEarlier: async () =>
-      versions.filter(({ version }) => config.earlier.includes(version)),
+      versions
+        .filter(({ version }) => config.earlier.includes(version))
+        .slice(-10),
+    getVersion: async (name) =>
+      versions.find(({ version }) => version === name),
     formatters,
     sides,
     isShown,
@@ -165,11 +169,11 @@ async function runUpdate({
     version === config.version
       ? config.earlier
       : [...config.earlier, config.version];
-  const { files, mine } = plan;
+  const { files, mine, pinned } = plan;
   return {
     ...plan,
     texts,
-    config: { ...config, version, earlier, files, mine },
+    config: { ...config, version, earlier, files, mine, pinned },
   };
 }
 
@@ -2013,9 +2017,9 @@ test("the kept lines import no name that the file declares now", async () => {
 });
 
 describe("a file that needs Ariakit Plus now", () => {
-  const card = `export const card = 1;\n`;
+  const card = `export const card = 1;\n\nexport const gap = 4;\n`;
   const old = { "components/card.ts": card, "components/box.ts": card };
-  const next = { ...old, "components/card.ts": `export const card = 2;\n` };
+  const next = { ...old, "components/card.ts": card.replace("1", "2") };
   const locked: FileId[] = ["components/card.ts"];
   const path = "src/ui/card.ts";
   const message = `${path} needs Ariakit Plus now, so the last free version stays.`;
@@ -2065,6 +2069,120 @@ describe("a file that needs Ariakit Plus now", () => {
     expect(plan.texts["src/app.ts"]).toContain("./ui/box");
     expect(plan.notes).toMatchObject([{ code: "GONE", path: "src/app.ts" }]);
     expect(plan.texts[path]).toBeUndefined();
+  });
+
+  /** Updates the project of a person without Ariakit Plus 20 times. */
+  async function stay(texts: Record<string, string> = {}) {
+    let { config, texts: project } = await update({
+      old,
+      next,
+      locked,
+      project: texts,
+    });
+    const versions = [old, next];
+    while (versions.length < 21) {
+      versions.push(next);
+      const plan = await runUpdate({
+        config,
+        texts: project,
+        versions,
+        locked,
+      });
+      ({ config, texts: project } = plan);
+    }
+    return { config, texts: project, versions };
+  }
+
+  test("remembers its version after many updates", async () => {
+    const { config, texts, versions } = await stay();
+    expect(config.pinned).toEqual({ "components/card.ts": "1" });
+    const plan = await runUpdate({ config, texts, versions });
+    expect(plan.texts[path]).toBe(next["components/card.ts"]);
+    expect(plan).toMatchObject({ conflicts: [], kept: [] });
+    expect(plan.config.pinned).toEqual({});
+  });
+
+  test("keeps an edit after many updates", async () => {
+    const edit = `${card}export const mine = 0;\n`;
+    const { config, texts, versions } = await stay({ [path]: edit });
+    const plan = await runUpdate({ config, texts, versions });
+    expect(plan.texts[path]).toBe(edit.replace("1", "2"));
+    expect(plan.conflicts).toEqual([]);
+  });
+
+  test("is new when the person deleted it and added it again", async () => {
+    const { config, texts, versions } = await stay();
+    const getFiles = (value: string) => {
+      const text = card.replace("1", value);
+      return { ...next, "components/card.ts": text };
+    };
+    // With Ariakit Plus, `add` writes the text of the version of the project,
+    // which no earlier version has.
+    const current = getFiles("5");
+    texts[path] = current["components/card.ts"];
+    const newest = getFiles("6");
+    const plan = await runUpdate({
+      config,
+      texts,
+      versions: [...versions.slice(0, -1), current, newest],
+    });
+    expect(plan.texts[path]).toBe(newest["components/card.ts"]);
+    expect(plan).toMatchObject({ conflicts: [], kept: [], notes: [] });
+  });
+
+  test.each(["cli", "mcp"] as const)(
+    "finds a name that moved while it stayed (%s)",
+    async (client) => {
+      const app = "src/app.ts";
+      const project = { [app]: `import { gap } from "./ui/card";\n` };
+      const { config, texts, versions } = await stay(project);
+      const moved = {
+        ...next,
+        "components/card.ts": `export const card = 2;\n`,
+        "utils/gap.ts": `export const gap = 4;\n`,
+      };
+      // The name is not in the version of the project any more.
+      const plan = await runUpdate({
+        client,
+        config,
+        texts,
+        versions: [...versions.slice(0, -1), moved, moved],
+      });
+      expect(plan.texts["src/ui/utils/gap.ts"]).toBe(moved["utils/gap.ts"]);
+      // An agent changes the code of the person itself.
+      const code = `import { gap } from "./ui/utils/gap";\n`;
+      expect(plan.texts[app]).toBe(client === "cli" ? code : project[app]);
+      expect(plan.notes).toMatchObject([{ code: "MOVED" }]);
+    },
+  );
+
+  test("has no version of its own without a new version", async () => {
+    const config = createConfig(old);
+    const texts = { [path]: card, "src/ui/box.ts": card };
+    const plan = await runUpdate({ config, texts, versions: [old], locked });
+    expect(plan.config.pinned).toEqual({});
+  });
+
+  test("gets a stylesheet that only its new version needs", async () => {
+    const edge = { "styles/edge.css": "edge {}\n" };
+    const other = `export const box = \`className="edge"\`;\n`;
+    const first = { ...old, "components/box.ts": other, ...edge };
+    const second = {
+      ...first,
+      "components/card.ts": `${card}export const line = \`className="edge"\`;\n`,
+    };
+    const { config, texts } = await update({
+      old: first,
+      next: second,
+      locked,
+    });
+    // Nothing uses the stylesheet now.
+    delete texts["src/ui/box.ts"];
+    delete texts["src/ui/edge.css"];
+    const versions = [first, second];
+    const plan = await runUpdate({ config, texts, versions });
+    expect(plan.texts[path]).toBe(second["components/card.ts"]);
+    expect(plan.texts["src/ui/edge.css"]).toBe(edge["styles/edge.css"]);
   });
 
   test("gets the new text with Ariakit Plus", async () => {

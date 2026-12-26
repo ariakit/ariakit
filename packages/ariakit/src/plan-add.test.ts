@@ -1,9 +1,13 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { formatConfig } from "./config.ts";
 import { planAdd } from "./plan-add.ts";
 import type { AddOptions } from "./protocol.ts";
 import { createProject, readAll } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
+import { createUpdateProject } from "./test-utils/update-project.ts";
 
 /** Makes a plan that must work, and checks that nothing changes. */
 async function getPlan(
@@ -71,6 +75,28 @@ test("needs one request, and asks for the version of the project", async () => {
   const second = await getPaths();
   expect(second.paths).toEqual([`${files}version=2026-12-15&${search}`]);
   expect(second.plan).toMatchObject({ from: "2026-12-15", write: [] });
+});
+
+test("forgets the version of a file that it writes again", async () => {
+  await using _context = await startSignedInServer();
+  const button = "components/button.tsx";
+  const separator = "components/separator.tsx";
+  const version = "2026-12-15";
+  using project = createUpdateProject({ version, ids: [button, separator] });
+  const pinned = { [button]: "2026-12-01", [separator]: "2026-12-01" };
+  const config = formatConfig({ ...project.readConfig(), pinned });
+  project.write("ariakit.json", config);
+  const getConfig = async () => {
+    const names = ["ui/button"];
+    const plan = await getPlan(project, { client: "cli", names });
+    return plan.write.find(({ path }) => path === "ariakit.json")?.text;
+  };
+  expect(await getConfig()).toBeUndefined();
+  rmSync(join(project.path, project.getPath(button)));
+  expect(JSON.parse((await getConfig()) ?? "")).toMatchObject({
+    pinned: { [separator]: "2026-12-01" },
+  });
+  expect(await getConfig()).not.toContain(`"${button}": "2026-12-01"`);
 });
 
 test("an example of the MCP server is only for its components", async () => {

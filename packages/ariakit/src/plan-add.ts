@@ -176,12 +176,19 @@ async function planSettings(
   });
 
   const { configText: configBefore } = project;
+  // A file that is not there gets the text of this version now.
+  const pins = Object.entries(config.pinned ?? {});
+  const pinned = Object.fromEntries(
+    pins.filter(([id]) => Object.hasOwn(ownFiles, id)),
+  );
   // A formatter can have another format, so only a new list is a change.
   const isConfigSame =
-    configBefore != null && ids.every((id) => config.files.includes(id));
+    configBefore != null &&
+    ids.every((id) => config.files.includes(id)) &&
+    pins.every(([id]) => Object.hasOwn(pinned, id));
   const configText = isConfigSame
     ? configBefore
-    : formatConfig({ ...config, files: ids });
+    : formatConfig({ ...config, files: ids, pinned });
 
   // The options of a formatter can allow what we cannot read, such as a comma
   // after the last value.

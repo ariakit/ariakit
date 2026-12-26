@@ -318,6 +318,12 @@ export interface ProjectConfig {
    * would come back with each update. Not there when it is empty.
    */
   mine?: FileId[];
+  /**
+   * The files that stayed in an earlier version, because they need Ariakit Plus
+   * since then and the person has none, with that version. When the person gets
+   * Ariakit Plus, `update` compares them with it. Not there when it is empty.
+   */
+  pinned?: Record<FileId, string>;
 }
 
 /**
@@ -381,6 +387,7 @@ export const projectConfigSchema = z.strictObject({
   useClient: z.boolean(),
   files: z.array(projectFileIdSchema),
   mine: z.array(projectFileIdSchema).optional(),
+  pinned: z.record(projectFileIdSchema, z.string()).optional(),
 }) satisfies z.ZodType<ProjectConfig>;
 
 /**

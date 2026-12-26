@@ -561,6 +561,27 @@ test("a file that needs Ariakit Plus now stays, and gets an update with it", asy
   expect(getValue(await plan(project))).toMatchObject({ write: [], notes: [] });
 });
 
+test("asks once for the version of a file that stayed", async () => {
+  await using context = await startSignedIn();
+  const { server } = context;
+  const id = "components/button.tsx";
+  server.lockedIds = [id];
+  using project = createUpdateProject({ version: oldVersion, ids: [id] });
+  project.apply(getValue(await plan(project)));
+  expect(project.readConfig().pinned).toEqual({ [id]: oldVersion });
+
+  server.plus = true;
+  // An edited file also needs the earlier versions, and this is one of them.
+  const path = project.getPath(id);
+  project.write(path, `// Mine.\n${project.read(path)}`);
+  const before = getFileRequests(context).length;
+  project.apply(getValue(await plan(project)));
+  const requests = getFileRequests(context).slice(before);
+  const old = requests.filter((url) => url.includes(`version=${oldVersion}`));
+  expect(old).toHaveLength(1);
+  expect(project.readConfig().pinned).toBeUndefined();
+});
+
 test("a removed file with an edit is a conflict", async () => {
   await using _context = await startSignedIn();
   using project = createUpdateProject({ version: oldVersion, ids });
