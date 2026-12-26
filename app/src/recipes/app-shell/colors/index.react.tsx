@@ -300,7 +300,10 @@ export default function Example() {
                   aria-label={isPlaying ? "Pause" : "Play"}
                   onClick={() => setIsPlaying(!isPlaying)}
                 >
-                  <ButtonSlot>{isPlaying ? <Pause /> : <Play />}</ButtonSlot>
+                  <ButtonSlot $stack>
+                    <Play data-show={!isPlaying} />
+                    <Pause data-show={isPlaying} />
+                  </ButtonSlot>
                 </Button>
                 <Button
                   aria-label="Next track"

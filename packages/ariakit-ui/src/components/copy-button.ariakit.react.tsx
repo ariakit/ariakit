@@ -66,15 +66,22 @@ export function CopyButton({
   ...props
 }: CopyButtonProps) {
   // A fresh object restarts the full feedback timer even on consecutive copies.
-  const [feedback, setFeedback] = React.useState<{ failed: boolean }>();
+  // The result stays after that time, so its text doesn't change as it leaves.
+  const [feedback, setFeedback] = React.useState({
+    shown: false,
+    failed: false,
+  });
+  const { shown, failed } = feedback;
   const hasLabel = hasContent(children);
-  const feedbackLabel = feedback?.failed ? failedLabel : copiedLabel;
-  const name = feedback ? feedbackLabel : label;
-  const Icon = feedback ? (feedback.failed ? XIcon : CheckIcon) : CopyIcon;
+  const feedbackLabel = failed ? failedLabel : copiedLabel;
+  const name = shown ? feedbackLabel : label;
 
   React.useEffect(() => {
-    if (!feedback) return;
-    const timeout = setTimeout(() => setFeedback(undefined), feedbackDuration);
+    if (!feedback.shown) return;
+    const timeout = setTimeout(
+      () => setFeedback({ ...feedback, shown: false }),
+      feedbackDuration,
+    );
     return () => clearTimeout(timeout);
   }, [feedback, feedbackDuration]);
 
@@ -82,9 +89,9 @@ export function CopyButton({
     try {
       const text = typeof value === "function" ? value() : value;
       await getWindow(element).navigator.clipboard.writeText(text);
-      setFeedback({ failed: false });
+      setFeedback({ shown: true, failed: false });
     } catch {
-      setFeedback({ failed: true });
+      setFeedback({ shown: true, failed: true });
     }
   };
 
@@ -99,17 +106,19 @@ export function CopyButton({
           void copy(event.currentTarget);
         }}
       >
-        <ButtonSlot aria-hidden>
-          <Icon />
+        <ButtonSlot $stack aria-hidden>
+          <CopyIcon data-show={!shown} />
+          <CheckIcon data-show={shown && !failed} />
+          <XIcon data-show={shown && failed} />
         </ButtonSlot>
         {hasLabel && (
           // Only the visible label contributes to the accessible name.
           <ButtonLabel $stack>
-            <span data-show={!feedback}>
+            <span data-show={!shown}>
               {/* Children with several elements stay one text. */}
               <span>{children}</span>
             </span>
-            <span data-show={!!feedback}>{feedbackLabel}</span>
+            <span data-show={shown}>{feedbackLabel}</span>
           </ButtonLabel>
         )}
       </Button>

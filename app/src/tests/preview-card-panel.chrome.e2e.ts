@@ -196,6 +196,8 @@ test("the panel has the prompt when the access doesn't load", async ({
   await gotoAndSettle(page, "/react/recipes/dialog/");
   const card = await getCard(page, "Side Sheet");
   await getCodeButton(card).click();
+  // Until the old label in the bar leaves, the bar also has this name.
+  await expect(getBackButton(card)).toBeVisible();
   await expect(card.getByRole("button", { name: "Copy prompt" })).toBeVisible();
   await expect(
     card.getByRole("link", { name: "Get Ariakit Plus" }),
