@@ -93,6 +93,12 @@
     --scroller-direction: rtl;
   }
 
+  &:where(.ui-scroller--none) {
+    /* The padding gives room for this size, also while the bar is hidden. */
+    --scrollbar-size: 0px;
+    scrollbar-width: none;
+  }
+
   @container style(--popover-overscroll: nested) {
     /* Only these areas need the animation. In the other ones, it would follow
        the page, and restyle elements when the height of the page changes. */

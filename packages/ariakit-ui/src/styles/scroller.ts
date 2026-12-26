@@ -15,12 +15,15 @@ export const scroller = cv({
      * system, because it can't tell the two apart. `always` shows the pill
      * whenever there is more content to scroll to. `hover` shows it while the
      * pointer or the focus is in the area, and keeps its room the rest of the
-     * time.
+     * time. `none` never shows it and keeps no room for it, for an area that
+     * shows in another way that there is more, such as content that fades out
+     * at its end.
      */
     $scrollbar: {
       auto: "",
       always: "ui-scroller--always",
       hover: "ui-scroller--hover",
+      none: "ui-scroller--none",
     },
   },
   defaultVariants: {

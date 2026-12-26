@@ -10,6 +10,7 @@
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { scroller } from "@ariakit/ui/styles/scroller";
 import { isObject } from "@ariakit/utils";
 import {
   focusManager,
@@ -546,7 +547,7 @@ function Command({ name, html, docked }: CommandProps) {
         $leading={docked ? "calc(1.25rem - 2px)" : undefined}
         // The row has no room for a scrollbar. The end of a long command fades
         // out, which shows that there is more.
-        className={docked ? "*:scrollbar-none" : undefined}
+        $scrollbar={docked ? "none" : undefined}
         aria-label="Command"
       />
     </CodeBlock>
@@ -718,11 +719,13 @@ function PanelContent({
       ref={scrollRef}
       tabIndex={-1}
       onScroll={updateRow}
-      className={cx(
-        "@container-size/panel size-full overflow-auto outline-none",
-        "motion-safe:scroll-smooth",
-        released ? "[--panel-row:3.5rem]" : "[--panel-row:0px]",
-      )}
+      {...scroller.jsx({
+        className: cx(
+          "@container-size/panel size-full overflow-auto outline-none",
+          "motion-safe:scroll-smooth",
+          released ? "[--panel-row:3.5rem]" : "[--panel-row:0px]",
+        ),
+      })}
     >
       {/* In a card of a full row, the code has a column of its own. The other
           one is at the end, under the buttons in the bar that it answers to. */}
@@ -736,7 +739,12 @@ function PanelContent({
           // In one column, only the row stays at the top of the panel, so it
           // must not end with the parts around it. A column of its own stays
           // whole, and scrolls when the panel is too short for it.
-          <div className="contents @3xl/panel:sticky @3xl/panel:top-0 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:flex @3xl/panel:h-[100cqh] @3xl/panel:flex-col @3xl/panel:overflow-y-auto">
+          <div
+            {...scroller.jsx({
+              className:
+                "contents @3xl/panel:sticky @3xl/panel:top-0 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:flex @3xl/panel:h-[100cqh] @3xl/panel:flex-col @3xl/panel:overflow-y-auto",
+            })}
+          >
             <Frame
               {...raisedProps}
               className={cx(

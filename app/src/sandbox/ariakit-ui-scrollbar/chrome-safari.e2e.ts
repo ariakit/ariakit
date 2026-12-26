@@ -8,6 +8,7 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 import { test as base } from "#app/test-utils/fixtures.ts";
 import { flushFrames } from "#app/test-utils/preview.ts";
+import { scrollbarsTakeRoom } from "#app/test-utils/style.ts";
 
 // Headless Chrome hides every scrollbar without this.
 base.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
@@ -234,20 +235,32 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   });
 
   test("follows the scrollbar setting of the system", async ({ page }) => {
-    // Scrollbars take room on Linux and Windows, and on macOS only when the
-    // system always shows them. Playwright's WebKit never gives them room.
-    const takesRoom = await page.evaluate(() => {
-      const probe = document.createElement("div");
-      probe.style.cssText = "position: fixed; width: 50px; overflow: scroll";
-      document.body.append(probe);
-      const width = probe.offsetWidth - probe.clientWidth;
-      probe.remove();
-      return width > 0;
-    });
+    const takesRoom = await scrollbarsTakeRoom(page);
     const fits = await measure(getArea(page, "Fits"));
     await test.expect
       .poll(() => measure(getArea(page, "Auto")))
       .toEqual({ bar: takesRoom ? BAR : 0, end: fits.end, overflow: 0 });
+  });
+
+  test("keeps no room for a scrollbar that never shows", async ({ page }) => {
+    const fits = await measure(getArea(page, "Fits"));
+    const none = getArea(page, "None");
+    await test.expect(none).toHaveCSS("scrollbar-width", "none");
+    // The style recipe finds the scrollbars of the system some frames after the
+    // first paint. Nothing shows it on this area, so the wait is for another.
+    const bar = (await scrollbarsTakeRoom(page)) ? BAR : 0;
+    await test.expect
+      .poll(() => measure(getArea(page, "Auto")))
+      .toEqual({ bar, end: fits.end, overflow: 0 });
+    await flushFrames(page);
+    const { scrollHeight, clientHeight } = await none.evaluate((node) => ({
+      scrollHeight: node.scrollHeight,
+      clientHeight: node.clientHeight,
+    }));
+    test.expect(scrollHeight).toBeGreaterThan(clientHeight);
+    test
+      .expect(await measure(none))
+      .toEqual({ bar: 0, end: fits.end, overflow: 0 });
   });
 
   // Not a capture of the whole page: in Chrome, a capture of more than the
