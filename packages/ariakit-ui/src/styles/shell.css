@@ -1,7 +1,8 @@
-/* The CSS of the shell style recipe in shell.ts. Import this file after ui.css
-   in the CSS file that imports Tailwind CSS:
+/* For the style recipe in shell.ts, import these files in order after Tailwind
+   CSS.
 
    @import "./ui.css";
+   @import "./scrollbar.css";
    @import "./shell.css"; */
 
 /* Query the header's :has() result from children. Disabling inheritance limits
@@ -2828,8 +2829,6 @@
      body margin. Reset both sides for nested shells. */
   --shell-seam-left: 0px;
   --shell-seam-right: 0px;
-  /* The seam at the side of the scrollbar, which only start sidebars have. */
-  --shell-seam-end: 0px;
 
   &:has(> .ui-nav--fill) {
     /* A flex column fits a filling navigation to the body's height. */
@@ -2863,17 +2862,23 @@
     margin-left: calc(var(--ak-frame-margin) - var(--shell-seam-left));
     padding-right: calc(var(--ak-frame-padding) + var(--shell-seam-right));
     padding-left: calc(var(--ak-frame-padding) + var(--shell-seam-left));
-    padding-inline-end: max(0px, var(--ak-frame-padding) + var(--shell-seam-end) - var(--scrollbar-room));
+  }
+
+  .ui-shell-sidebar-panel > &:has(> .ui-nav.ui-vertical.ak-frame-cover):dir(ltr) {
+    /* The scrollbar takes its room from the end padding. */
+    padding-right: max(0px, var(--ak-frame-padding) + var(--shell-seam-right) - var(--scrollbar-room));
+  }
+
+  .ui-shell-sidebar-panel > &:has(> .ui-nav.ui-vertical.ak-frame-cover):dir(rtl) {
+    padding-left: max(0px, var(--ak-frame-padding) + var(--shell-seam-left) - var(--scrollbar-room));
   }
 
   .ui-shell-sidebar--side-start:dir(ltr) > .ui-shell-sidebar-panel > & {
     --shell-seam-right: calc(var(--shell-facing-border,0px) * (1 - abs(sign(var(--shell-panel-padding,0px) + var(--ak-frame-margin)))));
-    --shell-seam-end: var(--shell-seam-right);
   }
 
   .ui-shell-sidebar--side-start:dir(rtl) > .ui-shell-sidebar-panel > & {
     --shell-seam-left: calc(var(--shell-facing-border,0px) * (1 - abs(sign(var(--shell-panel-padding,0px) + var(--ak-frame-margin)))));
-    --shell-seam-end: var(--shell-seam-left);
   }
 }
 
