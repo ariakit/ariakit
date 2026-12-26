@@ -45,7 +45,6 @@ import { goneNames } from "./cli-version-gone.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
 import { toPosixPath } from "./path.ts";
-import { hasPlusExamples } from "./plus-folder.ts";
 import { discoverPreviews, readPreviewMetadata } from "./preview-discovery.ts";
 import type { DiscoveredPreview } from "./preview-discovery.ts";
 import {
@@ -363,8 +362,6 @@ function getNextjsEntry(source: string, name: string) {
 }
 
 async function getExamples(source: string) {
-  // It throws when a release misses them.
-  hasPlusExamples(join(source, "app/src"));
   const previews = await discoverPreviews({
     srcDir: join(source, "app/src"),
     roots: examplePreviewConfig.roots,
