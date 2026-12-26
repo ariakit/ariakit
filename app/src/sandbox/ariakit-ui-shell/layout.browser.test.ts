@@ -5,6 +5,7 @@ import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 import {
   expectCentered,
   getSidebar,
+  openSidebar,
   selectScenario,
 } from "./browser.test-helper.ts";
 
@@ -168,10 +169,10 @@ test("keeps the wide band centered on the content beside an open start sidebar w
 // https://github.com/ariakit/ariakit/issues/7532
 test("collapses an open sidebar at 3xl with the fold and compensation together", async () => {
   await page.viewport(800, 900);
-  await page.getByRole("button", { name: "Toggle layout navigation" }).click();
   const sidebar = getSidebar("Layout navigation");
   const link = sidebar.getByRole("link", { name: "Layout section" });
   const toggle = page.getByRole("button", { name: "Toggle layout navigation" });
+  await openSidebar(sidebar, toggle);
   await expect.element(sidebar).toHaveStyle("width: 192px");
   link.element().focus();
   await expect.element(link).toHaveFocus();

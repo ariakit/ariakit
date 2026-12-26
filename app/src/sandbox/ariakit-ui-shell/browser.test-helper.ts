@@ -27,6 +27,30 @@ export function getSidebar(name: string) {
   return page.getByCss(".ui-shell-sidebar").filter({ has: getPanel(name) });
 }
 
+/**
+ * Opens the sidebar and waits until its fold ends. The end of the fold is so
+ * slow that the column reaches its final width a few milliseconds before the
+ * transition ends. A close at that time cancels the opening transition. An
+ * empty `getAnimations()` list can also come before the browser settles the
+ * transition, so only its end event shows that the column is at rest.
+ */
+export async function openSidebar(sidebar: Locator, toggle: Locator) {
+  const column = sidebar.element();
+  let ended = false;
+  const onTransitionEnd = (event: Event) => {
+    if (event.target !== column) return;
+    if (!(event instanceof TransitionEvent)) return;
+    if (event.propertyName !== "width") return;
+    ended = true;
+  };
+  column.addEventListener("transitionend", onTransitionEnd);
+  await toggle.click();
+  await expect
+    .poll(() => ended, { message: "Expected the sidebar to end its fold" })
+    .toBe(true);
+  column.removeEventListener("transitionend", onTransitionEnd);
+}
+
 /** The first rendered child of main, which sits in the content column. */
 export function getContent() {
   return page

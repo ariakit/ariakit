@@ -1,7 +1,11 @@
 import { expect, test, beforeEach } from "vitest";
 import { page, server } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
-import { getSidebar, selectScenario } from "./browser.test-helper.ts";
+import {
+  getSidebar,
+  openSidebar,
+  selectScenario,
+} from "./browser.test-helper.ts";
 
 beforeEach(() => page.viewport(800, 900));
 
@@ -103,7 +107,7 @@ for (const control of ["button", "breakpoint"]) {
     });
     await expect.element(body).toHaveStyle("display: none");
     expect(body.element().getClientRects()).toHaveLength(0);
-    await toggle.click();
+    await openSidebar(column, toggle);
     await expect.element(column).toHaveStyle("width: 192px");
 
     for (const open of [false, true]) {
