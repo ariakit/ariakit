@@ -48,6 +48,7 @@ export function ScrollerThumb({
   const [variantProps, rest] = splitProps(props, scrollerThumb);
   const thumbRef = React.useRef<HTMLDivElement>(null);
   const mergedRef = useMergeRefs(ref, thumbRef);
+  const horizontal = variantProps.$orientation === "horizontal";
 
   React.useEffect(() => {
     const thumb = thumbRef.current;
@@ -59,7 +60,6 @@ export function ScrollerThumb({
       const scroller = scrollerRef.current;
       if (!scroller) return;
       if (event.button !== 0) return;
-      const horizontal = thumb.offsetWidth > thumb.offsetHeight;
       // How far the area scrolls for each pixel that the thumb moves. It can
       // change during a drag, such as in a list that loads more items.
       const getRatio = () => {
@@ -143,7 +143,7 @@ export function ScrollerThumb({
     // React adds passive listeners, which can't keep the page in place.
     thumb.addEventListener("wheel", onWheel, { signal, passive: false });
     return () => controller.abort();
-  }, [scrollerRef]);
+  }, [scrollerRef, horizontal]);
 
   return (
     <div

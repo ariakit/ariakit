@@ -363,8 +363,9 @@
       --scroller-thumb-corner: 0px;
       --scroller-thumb-inset-end: max(var(--scrollbar-inset), var(--scroller-thumb-corner));
       --scroller-thumb-track: (100% - var(--scrollbar-inset) - var(--scroller-thumb-inset-end));
-      /* Long content would make the pill too short to grab. */
-      --scroller-thumb-length: max(28px, (1 - var(--scroller-before) - var(--scroller-after)) * var(--scroller-thumb-track));
+      /* Long content would make the pill too short to grab. In a very small
+         area, it leaves half of the track free for a drag. */
+      --scroller-thumb-length: max(min(28px, var(--scroller-thumb-track) / 2), (1 - var(--scroller-before) - var(--scroller-after)) * var(--scroller-thumb-track));
       --scroller-thumb-start: calc(var(--scroller-thumb-progress) * (var(--scroller-thumb-track) - var(--scroller-thumb-length)));
 
       &:where(.ui-scroller-thumb--vertical) {

@@ -119,6 +119,36 @@ test("scrolls the area to its end with a drag", async () => {
   expect(end - node.scrollTop).toBeLessThan(1);
 });
 
+for (const orientation of ["vertical", "horizontal"] as const) {
+  test(`fits and drags in a very small area, ${orientation}`, async () => {
+    const area = getArea("Overlay both ways");
+    const node = area.element();
+    const frame = node.parentElement;
+    if (!(node instanceof HTMLElement)) throw new Error("Not an element");
+    if (!frame) throw new Error("Missing frame");
+    const isVertical = orientation === "vertical";
+    // The track is 12px long, so the scrollbar is shorter than it is thick.
+    if (isVertical) {
+      node.style.height = "28px";
+    } else {
+      frame.style.width = "28px";
+    }
+    await area.hover();
+    const thumb = getThumb(area, orientation);
+    await expect.element(thumb).toBeVisible();
+    expect(getSpace(area, orientation)).toEqual({ start: 6, end: 16 });
+    await drag(thumb, isVertical ? 0 : 16, isVertical ? 16 : 0);
+    await expect
+      .poll(() =>
+        isVertical
+          ? node.scrollHeight - node.clientHeight - node.scrollTop
+          : node.scrollWidth - node.clientWidth - node.scrollLeft,
+      )
+      .toBeLessThan(1);
+    await expect.poll(() => getSpace(area, orientation).end).toBe(10);
+  });
+}
+
 test("stays under the pointer when the content grows during a drag", async () => {
   const area = getArea("Overlay");
   await area.hover();
