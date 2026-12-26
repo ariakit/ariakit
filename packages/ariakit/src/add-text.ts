@@ -34,7 +34,7 @@ function getInstallText({ plan, isDryRun, canInstall }: PlanOutcome) {
   return [getTitle(), ...plan.install.commands].join("\n");
 }
 
-/** Our other files are free, so only Plus needs a line. */
+/** Most of our files are free, so only Plus needs a line. */
 function getLicenseText({ items }: Plan) {
   const names = items
     .filter(({ license }) => license === "Ariakit Plus")

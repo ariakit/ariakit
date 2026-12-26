@@ -12,14 +12,18 @@ import { expect } from "@playwright/test";
 import type { NamesAnswer } from "ariakit/protocol";
 import { getCliCommand } from "#app/lib/cli.ts";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+
+// The command is with the code, which comes from Code Block.
+test.skip(...withoutPlus);
 
 const newExampleNote = "The CLI gets this example with the next release.";
 
 const names: NamesAnswer["names"] = {
-  "code-block": "add",
-  "code-block/file-tabs": "read",
-  "ui/code-block": "add",
+  navigation: "add",
+  "navigation/custom-current-link": "read",
+  "ui/nav": "add",
 };
 
 // The names depend on the last release, so the test answers in place of the
@@ -70,26 +74,26 @@ test("the code of an example has a button that copies its command", async ({
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const requests = await routeNames(page, names);
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = getCard(page, "Navigation");
   await openCode(card);
-  const command = getCliCommand("add code-block");
+  const command = getCliCommand("add navigation");
   await card.getByRole("button", { name: `Copy ${command}` }).click();
   await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe(command);
 
   // The CLI only shows the docs of this example.
-  const fileTabs = getCard(page, "File Tabs");
-  await fileTabs.scrollIntoViewIfNeeded();
+  const readOnly = getCard(page, "Custom Current Link");
+  await readOnly.scrollIntoViewIfNeeded();
   await expect(
-    fileTabs.getByRole("button", { name: "Copy link" }),
+    readOnly.getByRole("button", { name: "Copy link" }),
   ).toBeVisible();
-  await expect(getCommand(fileTabs)).toHaveCount(0);
-  await expect(fileTabs.getByText(newExampleNote)).toHaveCount(0);
+  await expect(getCommand(readOnly)).toHaveCount(0);
+  await expect(readOnly.getByText(newExampleNote)).toHaveCount(0);
 
   // This one came after the last release.
-  const newExample = getCard(page, "Collapsed Long Code");
+  const newExample = getCard(page, "Compact Rows");
   await newExample.scrollIntoViewIfNeeded();
   await expect(newExample.getByText(newExampleNote)).toBeVisible();
   await expect(getCommand(newExample)).toHaveCount(0);
@@ -128,8 +132,8 @@ test("the code dialog loads the names again after a failure", async ({
 
 test("the code has no command before the first release", async ({ page }) => {
   const requests = await routeNames(page, {});
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = getCard(page, "Navigation");
   await openCodeWithNames(page, card);
   await expect(getCommand(card)).toHaveCount(0);
   await expect(card.getByText(newExampleNote)).toHaveCount(0);
@@ -140,15 +144,15 @@ test("the command shows as soon as the names load after a failure", async ({
   page,
 }) => {
   await routeNames(page, null);
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = getCard(page, "Navigation");
   await openCodeWithNames(page, card);
   await expect(getCommand(card)).toHaveCount(0);
   await expect(card.getByText(newExampleNote)).toHaveCount(0);
 
   await routeNames(page, names);
   // The names load again when the person wants the code of another example.
-  const button = await getCodeButton(getCard(page, "File Tabs"));
+  const button = await getCodeButton(getCard(page, "Custom Current Link"));
   await button.hover();
   await expect(getCommand(card)).toBeVisible();
 });

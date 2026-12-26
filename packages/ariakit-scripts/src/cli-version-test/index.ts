@@ -27,11 +27,8 @@ function readVersion(dir: string): TestVersion {
   const read = (path: string) =>
     JSON.parse(fs.readFileSync(join(dir, path), "utf8"));
   const manifest = manifestSchema.parse(read("manifest.json"));
-  const plus = Object.entries(manifest.items).filter(([, item]) => item.plus);
-  const files = Object.assign(
-    read("files.json"),
-    ...plus.map(([name]) => read(`plus/${name}.json`)),
-  );
+  const plusFiles = fs.globSync("plus/**/*.json", { cwd: dir });
+  const files = Object.assign(read("files.json"), ...plusFiles.map(read));
   return { manifest, files: versionFilesSchema.parse(files) };
 }
 

@@ -9,7 +9,7 @@
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import { basename, join, posix, relative } from "node:path";
+import { basename, dirname, join, posix, relative } from "node:path";
 import { placeFiles, placePath } from "ariakit/place-files";
 import { manifestSchema, nameSchema } from "ariakit/protocol";
 import type {
@@ -45,6 +45,7 @@ import { goneNames } from "./cli-version-gone.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
 import { toPosixPath } from "./path.ts";
+import { isPlusFile, PLUS_DIR, PLUS_STYLES } from "./plus-folder.ts";
 import { discoverPreviews, readPreviewMetadata } from "./preview-discovery.ts";
 import type { DiscoveredPreview } from "./preview-discovery.ts";
 import {
@@ -57,6 +58,12 @@ import { collectSource, FORMAT_OPTIONS } from "./source.ts";
 import type { CollectedSource, SourceFile } from "./source.ts";
 
 const BASE_STYLE: FileId = "styles/ui.css";
+
+/** The folders with our components, the free ones first. */
+const uiDirs = ["packages/ariakit-ui/src", `app/src/${PLUS_DIR}/ui`];
+
+/** The start of the imports of these folders in our repository. */
+const uiPaths = ["@ariakit/ui", `#app/${PLUS_DIR}/ui`];
 
 // A person writes these ranges. The ones of the installed packages would refuse
 // a new Next.js project.
@@ -81,7 +88,10 @@ export interface Version {
   /** The files that everybody gets. */
   files: VersionFiles;
   docs: VersionDocs;
-  /** The own files of each Plus example. They are nowhere else. */
+  /**
+   * The own files of each Plus example, and as `ui` the components, styles, and
+   * helpers with Ariakit Plus. They are nowhere else.
+   */
   plus: Record<Name, VersionFiles>;
 }
 
@@ -283,17 +293,18 @@ export class VersionFileSet {
 
   /**
    * Returns the import paths that our files have in most projects, by the ones
-   * in our private package.
+   * in our repository.
    */
   getPackagePaths() {
-    const sourceDir = join(this.#source, "packages/ariakit-ui/src");
     const paths = new Map<string, string>();
     for (const [id, { source }] of this.files) {
       if (id.startsWith("examples/")) continue;
       const target = placePath({ id, manifest: { items: {} }, folders });
+      const i = isPlusFile(source) ? 1 : 0;
+      const sourceDir = join(this.#source, uiDirs[i] ?? "");
       for (const file of this.#getSources(source)) {
         const path = removeTsEnding(toPosixPath(relative(sourceDir, file)));
-        paths.set(`@ariakit/ui/${path}`, removeTsEnding(target));
+        paths.set(`${uiPaths[i]}/${path}`, removeTsEnding(target));
       }
     }
     return paths;
@@ -389,25 +400,36 @@ async function getExamples(source: string) {
   return examples;
 }
 
+function getComponentStem(file: string) {
+  return basename(file, ".ariakit.react.tsx");
+}
+
+/** The path of the texts of a component, in the folder with its license. */
+function getComponentTextsPath(file: string) {
+  const path = getPreviewPath(getComponentStem(file));
+  if (!isPlusFile(file)) return path;
+  return path.replace("/recipes/", `/${PLUS_DIR}/recipes/`);
+}
+
 /**
  * Reads the texts of a component. They are in the folder of the recipe with its
  * name, also when it has no recipe.
  */
-async function getComponentTexts(source: string, stem: string) {
-  const path = getPreviewPath(stem);
+async function getComponentTexts(source: string, file: string) {
+  const path = getComponentTextsPath(file);
   const metadata = await readPreviewMetadata(join(source, path), path);
   const { title, componentDescription } = metadata ?? {};
   if (title && componentDescription) {
     return { title, description: componentDescription };
   }
   throw new Error(
-    `${path} needs a "title" and a "componentDescription" for the component ui/${stem}`,
+    `${path} needs a "title" and a "componentDescription" for the component ui/${getComponentStem(file)}`,
   );
 }
 
 /** Fails for a text that is in no file of a component, so nobody reads it. */
-async function assertComponentTexts(source: string, stems: string[]) {
-  const paths = stems.map(getPreviewPath);
+async function assertComponentTexts(source: string, components: string[]) {
+  const paths = components.map(getComponentTextsPath);
   const pattern =
     "app/src/{recipes,plus/recipes,docs/components}/**/preview.json";
   for (const file of fs.globSync(pattern, { cwd: source })) {
@@ -422,23 +444,25 @@ async function assertComponentTexts(source: string, stems: string[]) {
 }
 
 async function getComponents(source: string) {
-  const sourceDir = join(source, "packages/ariakit-ui/src");
-  const pattern = "components/*.ariakit.react.tsx";
-  const files = fs.globSync(pattern, { cwd: sourceDir });
-  const getStem = (file: string) => basename(file, ".ariakit.react.tsx");
-  await assertComponentTexts(source, files.map(getStem));
+  const files = uiDirs.flatMap((dir) => {
+    const cwd = join(source, dir);
+    const paths = fs.globSync("components/*.ariakit.react.tsx", { cwd });
+    return paths.map((path) => join(cwd, path));
+  });
+  await assertComponentTexts(source, files);
   const components: Component[] = [];
-  for (const file of files.sort(compare)) {
-    const stem = getStem(file);
-    const texts = await getComponentTexts(source, stem);
-    const entry = join(sourceDir, file);
-    const styles = join(sourceDir, "styles", `${stem}.ts`);
+  const compareStems = (a: string, b: string) =>
+    compare(getComponentStem(a), getComponentStem(b));
+  for (const entry of files.sort(compareStems)) {
+    const stem = getComponentStem(entry);
+    const texts = await getComponentTexts(source, entry);
+    const styles = join(dirname(entry), "../styles", `${stem}.ts`);
     components.push({
       name: `ui/${stem}`,
       ...texts,
       use: getUse(
         texts.description,
-        `componentDescription in ${getPreviewPath(stem)}`,
+        `componentDescription in ${getComponentTextsPath(entry)}`,
       ),
       own: fs.existsSync(styles) ? [entry, styles] : [entry],
       source: await collectSource({ entry, separateFiles: true }),
@@ -503,10 +527,18 @@ function getGroupTitle(source: string, group: string) {
   throw new Error(`The recipe ${group} has no page`);
 }
 
+const baseStyles = "app/src/styles/base.css";
+const plusStyles = `app/src/${PLUS_STYLES}`;
+
 /** Returns all CSS files in the order in which the site imports them. */
 function getStyleOrder(source: string): FileId[] {
-  const css = fs.readFileSync(join(source, "app/src/styles/base.css"), "utf8");
-  const imports = css.matchAll(/^@import "@ariakit\/ui\/styles\/([^"]+)"/gm);
+  const paths = [baseStyles, plusStyles].map((path) => join(source, path));
+  const css = paths
+    .filter((path) => fs.existsSync(path))
+    .map((path) => fs.readFileSync(path, "utf8"));
+  const imports = css
+    .join("\n")
+    .matchAll(/^@import "(?:@ariakit\/ui|\.)\/styles\/([^"]+)"/gm);
   return Array.from(imports, ([, name]) => `styles/${name}` as const);
 }
 
@@ -516,12 +548,13 @@ function replacePackagePaths(
   paths: Map<string, string>,
 ) {
   const result = text.replace(
-    /@ariakit\/ui\/[\w./-]+/g,
-    (path) => paths.get(path) ?? path,
+    /(?:@ariakit\/ui|#app\/plus\/ui)\/[\w./-]+/g,
+    (path) => paths.get(removeTsEnding(path)) ?? path,
   );
-  // The reader has only our files, not the packages of this repository.
-  if (!result.includes("@ariakit/ui")) return result;
-  throw new Error(`The docs of ${name} name the private package @ariakit/ui`);
+  // The reader has only our files, not the folders of this repository.
+  const uiPath = uiPaths.find((path) => result.includes(path));
+  if (!uiPath) return result;
+  throw new Error(`The docs of ${name} name the private package ${uiPath}`);
 }
 
 interface ExportedName {
@@ -605,18 +638,20 @@ function assertAliases(items: Manifest["items"]) {
 }
 
 function assertStyleOrder({ files, styleOrder }: Manifest) {
-  const styles = Object.keys(files).filter((id) => id.endsWith(".css"));
-  const order: string[] = styleOrder;
-  const missing = styles.filter((id) => !order.includes(id));
-  if (missing.length) {
+  // The keys of a record are strings for TypeScript.
+  const ids = Object.keys(files) as FileId[];
+  const styles = ids.filter((id) => id.endsWith(".css"));
+  const missing = styles.filter((id) => !styleOrder.includes(id));
+  if (missing[0]) {
+    const isFree = files[missing[0]]?.license === "MIT";
     throw new Error(
-      `app/src/styles/base.css does not import ${missing.join(", ")}`,
+      `${isFree ? baseStyles : plusStyles} does not import ${missing.join(", ")}`,
     );
   }
-  const extra = order.filter((id) => !styles.includes(id));
+  const extra = styleOrder.filter((id) => !styles.includes(id));
   if (extra.length) {
     throw new Error(
-      `app/src/styles/base.css imports files that no item needs: ${extra.join(", ")}`,
+      `The site imports styles that no item needs: ${extra.join(", ")}`,
     );
   }
 }
@@ -676,6 +711,21 @@ function assertServerFiles({ files }: Manifest, texts: VersionFiles) {
         `${id} needs ${target}, which is for the client. Move the code that it needs to another file.`,
       );
     }
+  }
+}
+
+/**
+ * Fails when a component with Ariakit Plus has its style recipe in a file of
+ * its own. The site shows both as one file, but `plus-code.server.ts` reads
+ * only the one of the component.
+ */
+function assertPlusStyles({ files }: Manifest) {
+  for (const [id, { license }] of Object.entries(files)) {
+    if (license !== "Ariakit Plus") continue;
+    if (!/^components\/.+\.styles\.ts$/.test(id)) continue;
+    throw new Error(
+      `The code panel of the site cannot show ${id}, which needs Ariakit Plus. A server file uses this style recipe, so move what it needs to another file.`,
+    );
   }
 }
 
@@ -769,6 +819,7 @@ export async function buildVersion({
       title,
       group: "ui",
       use,
+      ...(isPlusFile(own[0]) ? { plus: true } : {}),
       ...(url ? { url } : {}),
       ...fileSet.getItemFiles(own),
     };
@@ -804,9 +855,11 @@ export async function buildVersion({
   for (const id of ids) {
     const file = fileSet.files.get(id);
     if (!file) continue;
-    // Our components are free. An own file of a Plus example is free only when
-    // a free example has it too.
-    const isPlus = id.startsWith("examples/") && !freeFiles.has(id);
+    // The folder of a component decides. An own file of a Plus example is free
+    // only when a free example has it too.
+    const isPlus = id.startsWith("examples/")
+      ? !freeFiles.has(id)
+      : isPlusFile(file.source);
     files[id] = { ...file.info, license: isPlus ? "Ariakit Plus" : "MIT" };
     texts[id] = file.text;
   }
@@ -832,12 +885,19 @@ export async function buildVersion({
   assertAliases(items);
   assertStyleOrder(manifest);
   assertServerFiles(manifest, texts);
+  assertPlusStyles(manifest);
   assertPlaces(manifest, texts);
 
   const plus: Version["plus"] = {};
   for (const [name, item] of Object.entries(manifest.items)) {
-    if (!item.plus) continue;
+    if (!item.plus || item.type !== "example") continue;
     plus[name] = pickFiles(texts, item.own, (id) => !freeFiles.has(id));
+  }
+  const plusParts = ids.filter(
+    (id) => !id.startsWith("examples/") && files[id]?.license !== "MIT",
+  );
+  if (plusParts.length) {
+    plus.ui = pickFiles(texts, plusParts, () => true);
   }
   return {
     manifest,

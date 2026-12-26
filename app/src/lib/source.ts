@@ -30,6 +30,12 @@ import {
   isNextjsConventionFile,
 } from "./nextjs.ts";
 import { isInDirectory } from "./path.ts";
+import {
+  isFreeFile,
+  isPlusFile,
+  isSandboxFile,
+  PLUS_DIR,
+} from "./plus-folder.ts";
 import { getPreviewCodeLines } from "./preview-code.ts";
 import { getPreviewIdFromDir, isPlusPreview } from "./preview-discovery.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
@@ -333,6 +339,8 @@ interface CachedFileData {
   localDeps: string[];
   /** The local files that the import specifiers of the file resolve to. */
   imports: Record<string, string>;
+  /** An import of a private part that this checkout does not have. */
+  missingPlus?: string;
 }
 
 // The files that one `?source` module collects.
@@ -574,6 +582,9 @@ async function resolveImport(
   }
   const resolved = await context.resolve(id, importer);
   if (!resolved) return null;
+  // The module of a plugin, such as the replacement of a missing private part,
+  // has no file.
+  if (resolved.id.startsWith("\0")) return null;
   return {
     id: resolved.id,
     external: false,
@@ -659,7 +670,12 @@ async function loadSourceFile(
   const imports = getImportPaths(content);
   for (const importPath of imports) {
     const resolved = await resolveImport(context, importPath, id);
-    if (!resolved) continue;
+    if (!resolved) {
+      if (importPath.startsWith(`#app/${PLUS_DIR}/`)) {
+        data.missingPlus = importPath;
+      }
+      continue;
+    }
     const { resolvedPath } = resolved;
     // The code panel shows the files of the inlined package as local files.
     const inlined = !!resolvedPath && isInlinedFile(resolvedPath);
@@ -837,6 +853,14 @@ async function buildInlinedCodeFiles(
     if (options.separateFiles && previous) {
       throw new Error(
         `Duplicate filename: ${fileName} (from ${previous.id} and ${id})`,
+      );
+    }
+    // A shown file is either free or private, so it cannot have code of both
+    // kinds.
+    const other = parts.find((part) => isPlusFile(part.id) !== isPlusFile(id));
+    if (other) {
+      throw new Error(
+        `Only one of ${other.id} and ${id} needs Ariakit Plus, but both show as ${fileName}`,
       );
     }
     parts.push({ id, content: data.file.content, imports: data.imports });
@@ -1135,6 +1159,36 @@ export interface CollectSourceParams {
 }
 
 /**
+ * Stops when a free file leads to one that needs Ariakit Plus. The site itself
+ * and a sandbox can import a private part, so a path through them counts too.
+ * Everybody can read all files of any other entry that is not private.
+ */
+function assertNoPlusImport({ graph }: SourceCollection, entry: string) {
+  const canImport = isPlusFile(entry) || isSandboxFile(entry);
+  const isFree = canImport ? isFreeFile : (id: string) => !isPlusFile(id);
+  for (const start of [...graph.keys()].filter(isFree)) {
+    const visited = new Set([start]);
+    // The set grows while the loop reads it.
+    for (const id of visited) {
+      const imports = graph.get(id)?.localDeps ?? [];
+      const plusId = imports.find(isPlusFile) ?? graph.get(id)?.missingPlus;
+      if (plusId) {
+        const through = id === start ? "" : ` through ${id}`;
+        throw new Error(
+          `${start} is free, but it imports ${plusId}${through}, which needs Ariakit Plus`,
+        );
+      }
+      for (const depId of imports) {
+        // Another free file has a turn of its own, so the error names the one
+        // with the mistake.
+        if (isFreeFile(depId)) continue;
+        visited.add(depId);
+      }
+    }
+  }
+}
+
+/**
  * Collects the files and packages of an example. The Vite plugin uses it for
  * the code panel, and a plain Node.js script can call it too.
  */
@@ -1181,6 +1235,7 @@ export async function collectSource({
     entry,
     options,
   });
+  assertNoPlusImport(collection, entry);
   source.sources = Object.fromEntries(
     Object.entries(source.sources).filter(([id]) => !isInlinedFile(id)),
   );
@@ -1193,13 +1248,15 @@ export async function collectSource({
 
 /**
  * Takes the code of an example out of its source, and keeps the names of its
- * files. The shared files stay, because everybody can have them.
+ * files. The shared files of the free `@ariakit/ui` stay, because everybody can
+ * have them.
  */
 function hidePlusCode(source: Source): Source {
   const files = Object.entries(source.files).map(([name, file]) => {
-    if (file.sharedId) return [name, file] as const;
+    if (file.sharedId && !isPlusFile(file.id)) return [name, file] as const;
+    const { sharedId, ...rest } = file;
     const plusLines = getPreviewCodeLines(file.content);
-    return [name, { ...file, content: "", plusLines }] as const;
+    return [name, { ...rest, content: "", plusLines }] as const;
   });
   return { ...source, sources: {}, files: Object.fromEntries(files) };
 }
@@ -1251,9 +1308,12 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
       const entry = id.replace(queryString, "");
       const collected = await collectSource({ entry, context: this });
       const source = { name: getSourceName(dirname(id)), ...collected };
-      // Its mark decides if the module can have the code.
+      // Its mark or a private file in it decides if the module can have the
+      // code.
       this.addWatchFile(join(dirname(entry), "preview.json"));
-      const isPlus = await isPlusPreview(roots, source.name);
+      const isPlus =
+        Object.values(source.files).some((file) => isPlusFile(file.id)) ||
+        (await isPlusPreview(roots, source.name));
       return getSourceModuleCode(isPlus ? hidePlusCode(source) : source);
     },
   };

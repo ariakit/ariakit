@@ -25,6 +25,7 @@ import type {
   Client,
   FileId,
   FilesAnswer,
+  Item,
   Name,
   Plan,
   PlanAdd,
@@ -176,12 +177,19 @@ async function planSettings(
   });
 
   const { configText: configBefore } = project;
+  // A file that is not there gets the text of this version now.
+  const pins = Object.entries(config.pinned ?? {});
+  const pinned = Object.fromEntries(
+    pins.filter(([id]) => Object.hasOwn(ownFiles, id)),
+  );
   // A formatter can have another format, so only a new list is a change.
   const isConfigSame =
-    configBefore != null && ids.every((id) => config.files.includes(id));
+    configBefore != null &&
+    ids.every((id) => config.files.includes(id)) &&
+    pins.every(([id]) => Object.hasOwn(pinned, id));
   const configText = isConfigSame
     ? configBefore
-    : formatConfig({ ...config, files: ids });
+    : formatConfig({ ...config, files: ids, pinned });
 
   // The options of a formatter can allow what we cannot read, such as a comma
   // after the last value.
@@ -206,27 +214,45 @@ async function planSettings(
   return { ok: true, value };
 }
 
-function getItems(
-  { manifest, files }: FilesAnswer,
-  config: ProjectConfig,
-): PlanItem[] {
-  return Object.entries(manifest.items).map(([name, item]) => {
+/**
+ * Whether the answer to `ui/*` leaves out a component, without Ariakit Plus.
+ */
+function isLeftOut({ files }: FilesAnswer, item: Item) {
+  return item.type === "component" && item.files.some((id) => !files[id]);
+}
+
+function getItems(answer: FilesAnswer, config: ProjectConfig): PlanItem[] {
+  const { manifest, files } = answer;
+  const items = Object.entries(manifest.items).filter(
+    ([, item]) => !isLeftOut(answer, item),
+  );
+  return items.map(([name, item]) => {
     // Without the file, the example is not a part of this project.
     const hasExample = item.type === "example" && !!files[item.entry];
-    const licenses = item.own.map((id) => manifest.files[id]?.license);
+    const licenses = item.files
+      .filter((id) => files[id] != null)
+      .map((id) => manifest.files[id]?.license);
     const { folders } = config;
     return {
       name,
-      license:
-        hasExample && licenses.includes("Ariakit Plus")
-          ? "Ariakit Plus"
-          : "MIT",
+      license: licenses.includes("Ariakit Plus") ? "Ariakit Plus" : "MIT",
       url: item.url && new URL(item.url, getOrigin()).href,
       example: hasExample
         ? placePath({ id: item.entry, manifest, folders, example: name })
         : undefined,
     };
   });
+}
+
+function getPlusNotes(answer: FilesAnswer): Plan["notes"] {
+  const names = Object.entries(answer.manifest.items).flatMap(([name, item]) =>
+    isLeftOut(answer, item) ? name : [],
+  );
+  if (!names.length) return [];
+  const [verb, rest] =
+    names.length === 1 ? ["needs", "it is"] : ["need", "they are"];
+  const message = `${names.join(", ")} ${verb} Ariakit Plus, so ${rest} left out.`;
+  return [{ code: "PLUS", message }];
 }
 
 function getNotes({ manifest, files }: FilesAnswer, project: Project) {
@@ -367,6 +393,7 @@ async function makePlan({
     ...packages.value,
     notes: [
       ...notes,
+      ...getPlusNotes(answer),
       ...getNotes(answer, project),
       ...(formatMessage
         ? [{ code: "FORMAT", message: formatMessage } as const]

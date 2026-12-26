@@ -142,7 +142,10 @@ test("removes the oldest versions", async () => {
   });
 });
 
-test("builds a version when a Plus example changed", async () => {
+test.each([
+  ["example", "recipes/dialog/steps/index.react.tsx"],
+  ["component", "ui/components/steps.ariakit.react.tsx"],
+])("builds a version when a Plus %s changed", async (_, file) => {
   using checkout = createCheckout();
   const { store, write, path } = checkout;
   // A checkout without access has the folder, but not the files.
@@ -150,10 +153,9 @@ test("builds a version when a Plus example changed", async () => {
   fs.mkdirSync(plusDir);
   const first = await store.prepare();
   execFileSync("git", ["init", "-q"], { cwd: plusDir });
-  const example = "app/src/plus/recipes/dialog/steps/index.react.tsx";
-  write(example, "first");
+  write(`app/src/plus/${file}`, "first");
   const second = await store.prepare();
-  write(example, "second");
+  write(`app/src/plus/${file}`, "second");
   const third = await store.prepare();
   expect(new Set([first, second, third]).size).toBe(3);
 });

@@ -39,8 +39,29 @@ function splitPath(path: string) {
   };
 }
 
+/** Whether a file of a version needs Ariakit Plus. */
+function isPlusId({ files }: Manifest, id: FileId) {
+  return files[id]?.license === "Ariakit Plus";
+}
+
+/** The files with Ariakit Plus that an example has from our components. */
+function getPlusParts(manifest: Manifest, { files }: Item) {
+  const styles = files.flatMap((id) => manifest.files[id]?.styles ?? []);
+  return [...files, ...styles].filter(
+    (id) => !id.startsWith("examples/") && isPlusId(manifest, id),
+  );
+}
+
+interface FindFileIdParams {
+  manifest: Manifest;
+  name: Name;
+  item: Item;
+  file: string;
+}
+
 /** Finds the file of a version by the name that the site shows. */
-function findFileId(name: Name, { own, entry }: Item, file: string) {
+function findFileId({ manifest, name, item, file }: FindFileIdParams) {
+  const { own, entry } = item;
   // `getFileId` writes `dialog/index.tsx` as `dialog.tsx`.
   const id = `examples/${name}/${file}`.replace(
     /\/index((?:\.server)?\.tsx?)$/,
@@ -53,29 +74,36 @@ function findFileId(name: Name, { own, entry }: Item, file: string) {
     if (ownId.startsWith(`examples/${name}/`)) return false;
     return splitPath(ownId).base === file;
   };
-  return own.find((ownId) => ownId === id) ?? own.find(isHelper);
+  return (
+    own.find((ownId) => ownId === id) ??
+    own.find(isHelper) ??
+    getPlusParts(manifest, item).find(
+      (partId) => splitPath(partId).base === file,
+    )
+  );
+}
+
+interface GetShownNameParams extends Omit<FindFileIdParams, "file"> {
+  id: FileId;
 }
 
 /** The name that the site shows for a file of a version. */
-function getShownName(name: Name, { entry }: Item, id: FileId) {
-  if (id === entry) return "index.tsx";
+function getShownName({ manifest, name, item, id }: GetShownNameParams) {
+  if (id === item.entry) return "index.tsx";
   if (id === `examples/${name}.server.ts`) return "index.server.ts";
   const start = `examples/${name}/`;
   if (id.startsWith(start)) return id.slice(start.length);
   const { base } = splitPath(id);
-  // The site has all helpers in one file, and a component in one file with its
-  // style recipe. See `getInlinedFileName`.
-  if (id.startsWith("utils/") && !base.includes(".server.")) return "utils.ts";
+  // The site has all free helpers in one file, and a component in one file with
+  // its style recipe. See `getInlinedFileName`.
+  const isFreeHelper = id.startsWith("utils/") && !isPlusId(manifest, id);
+  if (isFreeHelper && !base.includes(".server.")) return "utils.ts";
   if (!id.startsWith("components/")) return base;
   return base.replace(/\.styles\.ts$/, ".tsx");
 }
 
-interface ReplaceImportsParams {
-  manifest: Manifest;
-  name: Name;
-  item: Item;
+interface ReplaceImportsParams extends FindFileIdParams {
   id: FileId;
-  file: string;
 }
 
 // The formatter of a version writes all imports with these spaces and quotes.
@@ -92,7 +120,8 @@ function replaceImports(
   return code.replace(importPattern, (text, start: string, path: string) => {
     const target = Object.hasOwn(imports, path) && imports[path];
     if (!target) return text;
-    return `${start}"${folder}${getShownName(name, item, target)}"`;
+    const shownName = getShownName({ manifest, name, item, id: target });
+    return `${start}"${folder}${shownName}"`;
   });
 }
 
@@ -106,14 +135,14 @@ async function readCode(store: VersionStore, name: Name, file: string) {
   const manifest = await readManifest(store, list.latest);
   const item = Object.hasOwn(manifest.items, name) && manifest.items[name];
   if (!item) return null;
-  const id = findFileId(name, item, file);
+  const id = findFileId({ manifest, name, item, file });
   if (!id) return null;
   // A Plus example can have a helper of a free one. The example can also be
   // free in the saved version, and need Plus since then.
-  const isFree = manifest.files[id]?.license === "MIT";
-  const files = isFree
-    ? await readFiles(store, list.latest)
-    : await readPlusFiles(store, list.latest, name);
+  const plusName = id.startsWith("examples/") ? name : "ui";
+  const files = isPlusId(manifest, id)
+    ? await readPlusFiles(store, list.latest, plusName)
+    : await readFiles(store, list.latest);
   const code = files[id];
   if (code == null) return null;
   return replaceImports(code, { manifest, name, item, id, file });

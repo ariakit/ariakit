@@ -18,11 +18,10 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import separator from "#app/docs/components/separator/index.react.tsx?source";
 import separatorSolid from "#app/docs/components/separator/index.solid.tsx?source";
-import fileTabs from "#app/recipes/code-block/file-tabs/index.react.tsx?source";
-import codeBlock from "#app/recipes/code-block/index.react.tsx?source";
+import settings from "#app/recipes/dialog/settings/index.react.tsx?source";
 import {
   getInlinedCompanionFiles,
   getInlinedFileName,
@@ -188,11 +187,11 @@ test("shows the style recipe files of an example without style components apart"
 });
 
 test("imports the shown CSS files from one entry in the order they need", () => {
-  const entry = codeBlock.files["index.css"]?.content ?? "";
+  const entry = settings.files["index.css"]?.content ?? "";
   const imports = [...entry.matchAll(/^@import "(.+)";$/gm)].map(
     ([, path]) => path,
   );
-  const cssNames = Object.keys(codeBlock.files).filter(
+  const cssNames = Object.keys(settings.files).filter(
     (name) => name.endsWith(".css") && name !== "index.css",
   );
   expect(imports).toEqual([
@@ -201,7 +200,7 @@ test("imports the shown CSS files from one entry in the order they need", () => 
   ]);
   // Each CSS file comes after the files that its first comment lists.
   for (const [position, name] of cssNames.entries()) {
-    const content = codeBlock.files[name]?.content ?? "";
+    const content = settings.files[name]?.content ?? "";
     for (const before of getCssImportsInComment(content)) {
       if (before === name) continue;
       expect(cssNames.slice(0, position), `before ${name}`).toContain(before);
@@ -210,15 +209,32 @@ test("imports the shown CSS files from one entry in the order they need", () => 
 });
 
 test("a script without Vite collects the same source", async () => {
-  // The code that this example shows in a string looks like an import of a file
-  // that does not exist.
-  const entry = join(RECIPES_DIR, "code-block/file-tabs/index.react.tsx");
+  const entry = join(RECIPES_DIR, "dialog/settings/index.react.tsx");
   const source = await collectSource({ entry });
   const getContents = (files: Source["files"]) =>
     Object.entries(files).map(([name, file]) => [name, file.content]);
-  expect(getContents(source.files)).toEqual(getContents(fileTabs.files));
-  expect(source.dependencies).toEqual(fileTabs.dependencies);
-  expect(source.devDependencies).toEqual(fileTabs.devDependencies);
+  expect(getContents(source.files)).toEqual(getContents(settings.files));
+  expect(source.dependencies).toEqual(settings.dependencies);
+  expect(source.devDependencies).toEqual(settings.devDependencies);
+});
+
+test("takes no code in a string for an import", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ariakit-source-collection-"));
+  onTestFinished(() => rm(root, { recursive: true }));
+  // The fixture resolves its packages like the app.
+  const modules = join(APP_SRC_DIR, "../node_modules");
+  await symlink(modules, join(root, "node_modules"));
+  const entry = join(root, "index.react.tsx");
+  // The file does not exist, so its import would be an error.
+  const content = `const code = \`import { useToggle } from "./use-toggle.ts";\`;
+
+export default function Example() {
+  return code;
+}
+`;
+  await writeFile(entry, content);
+  const { files } = await collectSource({ entry });
+  expect(Object.keys(files)).toEqual(["index.tsx"]);
 });
 
 test("keeps the utils and the style recipes of server files apart with separateFiles", async () => {

@@ -16,6 +16,7 @@ import {
   COMPONENTS_PREVIEW_KIND,
   previewConfig,
   RECIPES_PREVIEW_KIND,
+  SANDBOX_PREVIEW_KIND,
 } from "./preview-config.ts";
 import { discoverPreviews } from "./preview-discovery.ts";
 import type {
@@ -94,34 +95,37 @@ function getTexts(content: string) {
   return texts;
 }
 
-/** Returns whether a place in the code is in a string or a template. */
-function createStringTest(name: string, code: string) {
+/** Returns the places of the strings and the templates in the code. */
+function getStringRanges(name: string, code: string) {
   const strings: Array<{ start: number; end: number }> = [];
-  if (/\.tsx?$/.test(name)) {
-    const file = parseCode(name, code);
-    const visit = (node: ts.Node) => {
-      if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
-        // Without the comments before it, which are no part of the string.
-        strings.push({ start: node.getStart(file), end: node.end });
-        return;
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(file);
-  }
-  return (place: number) =>
-    strings.some(({ start, end }) => start < place && place < end);
+  if (!/\.tsx?$/.test(name)) return strings;
+  const file = parseCode(name, code);
+  const visit = (node: ts.Node) => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
+      // Without the comments before it, which are no part of the string.
+      strings.push({ start: node.getStart(file), end: node.end });
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return strings;
 }
 
 /** Returns pieces of code that only its source can have. */
 function getPieces(name: string, code: string) {
   // An example can show code as its content, which is in the live preview too.
-  const isInString = createStringTest(name, code);
+  const strings = getStringRanges(name, code);
   let place = 0;
   const lines = code.split("\n").map((line) => {
-    const isSource = sourceOnlyLine.test(line) && !isInString(place);
+    const text = normalize(line);
+    const isInString = strings.some(
+      ({ start, end }) => start < place && place < end,
+    );
     place += line.length + 1;
-    return { text: normalize(line), isSource };
+    // The end of a comment has no words, so it would mark the code after it.
+    const isSource = !!text && !isInString && sourceOnlyLine.test(line);
+    return { text, isSource };
   });
   return lines.flatMap((_, start) => {
     let piece = "";
@@ -162,16 +166,31 @@ function createSearch(pieces: Iterable<string>) {
   };
 }
 
+interface CollectedFile extends PlusFile {
+  path: string;
+  texts: string[];
+}
+
+/** Reads the components, the style recipes, and the helpers with Plus. */
+function readPlusParts(srcDir: string) {
+  const cwd = join(srcDir, PLUS_DIR, "ui");
+  return globSync("**/*.{css,ts,tsx}", { cwd }).map((file): CollectedFile => {
+    const path = join(cwd, file);
+    const texts = [readFileSync(path, "utf8")];
+    return { preview: "ui", name: toPosixPath(file), path, texts };
+  });
+}
+
 /** Collects the files that the site shows for the examples. */
-async function collectFiles(previews: DiscoveredPreview[]) {
-  const own: Array<PlusFile & { path: string; texts: string[] }> = [];
-  // Many examples show the same file of `@ariakit/ui`.
+async function collectFiles(srcDir: string, previews: DiscoveredPreview[]) {
+  const own: CollectedFile[] = [];
+  // Many examples show the same free file of `@ariakit/ui`.
   const shared = new Map<string, string>();
   const collect = async ({ id, entryFiles }: DiscoveredPreview) => {
     for (const entry of Object.values(entryFiles)) {
       const { files, sources } = await collectSource({ entry });
       for (const [name, file] of Object.entries(files)) {
-        if (file.sharedId) {
+        if (file.sharedId && !isInDirectory(file.id, join(srcDir, PLUS_DIR))) {
           shared.set(file.sharedId, file.content);
           continue;
         }
@@ -196,9 +215,10 @@ export interface FindPlusCodeParams {
 }
 
 /**
- * Searches a build of the site for the code of the examples that need Ariakit
- * Plus. Returns a line for each file that has some, without the code, because
- * everybody can read the logs of CI.
+ * Searches a build of the site for the code of the examples and the components
+ * that need Ariakit Plus. Returns a line for each file that has some, without
+ * the code, because everybody can read the logs of CI. The compiled CSS and
+ * JavaScript of the previews are public, because each browser needs them.
  */
 export async function findPlusCode({
   roots,
@@ -230,11 +250,13 @@ export async function findPlusCode({
     ({ source, metadata }) =>
       !metadata.plus && exampleKinds.some((kind) => kind === source),
   );
-  const free = await collectFiles(freePreviews);
-  const plus = await collectFiles(plusPreviews);
+  const free = await collectFiles(srcDir, freePreviews);
+  const plus = await collectFiles(srcDir, plusPreviews);
   const freePaths = new Set(free.own.map(({ path }) => path));
   // A free example can have the same helper.
-  const ownFiles = plus.own.filter(({ path }) => !freePaths.has(path));
+  const ownFiles = [...plus.own, ...readPlusParts(srcDir)].filter(
+    ({ path }) => !freePaths.has(path),
+  );
   const filesByPiece = new Map<string, PlusFile>();
   for (const { preview, name, texts } of ownFiles) {
     for (const piece of texts.flatMap((text) => getPieces(name, text))) {
@@ -249,9 +271,17 @@ export async function findPlusCode({
     ...free.shared,
     ...plus.shared,
   ];
+  // A sandbox can show the code of its example next to it.
+  for (const { name, texts } of ownFiles) {
+    for (const text of texts) {
+      for (const { start, end } of getStringRanges(name, text)) {
+        publicTexts.push(text.slice(start, end));
+      }
+    }
+  }
   const plusPaths = new Set(ownFiles.map(({ path }) => path));
   for (const dir of [srcDir, ...publicDirs]) {
-    for (const file of globSync("**/*.{ts,tsx,astro,mdx}", { cwd: dir })) {
+    for (const file of globSync("**/*.{css,ts,tsx,astro,mdx}", { cwd: dir })) {
       const path = join(dir, file);
       if (plusPaths.has(path)) continue;
       // The private repository also has files that no page shows.
@@ -283,7 +313,10 @@ export async function findPlusCode({
       problems.add(`${name} has code of ${file.preview} (${file.name})`);
     }
   }
-  return { examples: plusPreviews.length, problems: [...problems] };
+  const examples = plusPreviews.filter(
+    ({ source }) => source !== SANDBOX_PREVIEW_KIND,
+  );
+  return { examples: examples.length, problems: [...problems] };
 }
 
 if (import.meta.main) {
@@ -303,5 +336,7 @@ if (import.meta.main) {
     console.error(problems.join("\n"));
     process.exit(1);
   }
-  console.log(`The build has no code of the ${examples} Plus examples.`);
+  console.log(
+    `The build has no code of the ${examples} Plus examples and their components.`,
+  );
 }

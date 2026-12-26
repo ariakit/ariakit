@@ -123,6 +123,9 @@ export async function getFiles({
       version,
       from,
       examples: examples ? undefined : "false",
+      // An update keeps the files whose texts need Ariakit Plus, and `add`
+      // leaves out their components.
+      partial: names.includes("ui/*") ? "true" : undefined,
     },
     schema: filesAnswerSchema,
     signal,

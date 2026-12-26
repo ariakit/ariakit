@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { Manifest } from "ariakit/protocol";
+import { getVersion, lockFiles } from "ariakit/test-utils/fixtures";
 import { expect, test } from "vitest";
 import { answerPlusCode } from "./plus-code.server.ts";
 import type { PlusCodeParams } from "./plus-code.server.ts";
@@ -152,6 +153,39 @@ test("writes the names that the site gives to shared files", async () => {
     'import "./layer.tsx";',
     'import "./dialog.tsx";',
   ]);
+});
+
+test("reads the files of a component that needs Ariakit Plus", async () => {
+  const store = createTestStore();
+  const helper = "utils/use-description.ts";
+  const { manifest, files, plus } = lockFiles(getVersion(latest), [
+    "components/dialog.tsx",
+    "components/dialog.styles.ts",
+    "styles/dialog.css",
+    helper,
+  ]);
+  const folder = `versions/${latest}`;
+  store.files[`${folder}/manifest.json`] = manifest;
+  store.files[`${folder}/files.json`] = files;
+  store.files[`${folder}/plus/ui.json`] = plus;
+  const component = await ask("dialog/wizard", "dialog.tsx", { store });
+  expect(component.status).toBe(200);
+  expect(component.code).toContain("export function Dialog(");
+  // The free helpers are in one file on the site, but this one is alone.
+  expect(component.code).toContain('from "./use-description.ts"');
+  for (const file of ["dialog.css", "use-description.ts"]) {
+    expect(await ask("dialog/wizard", file, { store })).toMatchObject({
+      status: 200,
+    });
+  }
+  // The site has a page for each free file, so nobody asks here.
+  const free = await ask("dialog/wizard", "button.tsx", { store });
+  expect(free.status).toBe(404);
+  const locked = await ask("dialog/wizard", "dialog.tsx", {
+    store,
+    hasPlus: async () => false,
+  });
+  expect(locked.status).toBe(403);
 });
 
 test("writes the imports of a file in a folder from there", async () => {

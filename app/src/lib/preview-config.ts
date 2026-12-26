@@ -67,6 +67,12 @@ export const previewConfig = {
       metadataRequired: false,
     },
     {
+      kind: SANDBOX_PREVIEW_KIND,
+      dir: `${PLUS_DIR}/sandbox`,
+      metadataRequired: false,
+      plus: true,
+    },
+    {
       // The figures of the Styles pages, in the folders of their pages.
       kind: STYLES_PREVIEW_KIND,
       dir: "docs/styles",

@@ -8,10 +8,10 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { HighlightLanguage } from "@ariakit/ui/utils/highlight.server";
-import type { FileIconData } from "#app/recipes/code-block/file-icons.ts";
+import type { FileIconData } from "#app/lib/file-icons.ts";
 import type { Framework } from "./schemas.ts";
 
-/** The route with the code of the examples that need Ariakit Plus. */
+/** The route with the code that needs Ariakit Plus. */
 export const PLUS_CODE_PATH = "/api/plus/code";
 
 const languagesByExtension: Record<string, HighlightLanguage> = {

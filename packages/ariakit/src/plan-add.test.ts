@@ -1,9 +1,13 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { formatConfig } from "./config.ts";
 import { planAdd } from "./plan-add.ts";
-import type { AddOptions } from "./protocol.ts";
+import type { AddOptions, FileId } from "./protocol.ts";
 import { createProject, readAll } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
+import { createUpdateProject } from "./test-utils/update-project.ts";
 
 /** Makes a plan that must work, and checks that nothing changes. */
 async function getPlan(
@@ -73,6 +77,61 @@ test("needs one request, and asks for the version of the project", async () => {
   expect(second.plan).toMatchObject({ from: "2026-12-15", write: [] });
 });
 
+test.each([
+  ["ui/separator", ["ui/separator"], "needs Ariakit Plus, so it is left out"],
+  [
+    "both",
+    ["ui/dialog", "ui/separator"],
+    "need Ariakit Plus, so they are left out",
+  ],
+])("says what it leaves out of all components (%s)", async (_, names, text) => {
+  await using context = await startSignedInServer();
+  const { server } = context;
+  using project = createProject("vite");
+  const getItems = async () => {
+    const names = ["ui/*"];
+    const plan = await getPlan(project, { client: "cli", names });
+    const { items, notes } = plan;
+    return { names: items.map((item) => item.name), notes };
+  };
+  const all = await getItems();
+  expect(all.names).toEqual(expect.arrayContaining(names));
+  expect(all.notes).toEqual([]);
+
+  server.lockedIds = names.map(
+    (name): FileId => `components/${name.slice(3)}.tsx`,
+  );
+  const free = await getItems();
+  expect(free.names).toEqual(all.names.filter((name) => !names.includes(name)));
+  const message = `${names.join(", ")} ${text}.`;
+  expect(free.notes).toEqual([{ code: "PLUS", message }]);
+
+  server.plus = true;
+  expect(await getItems()).toEqual(all);
+});
+
+test("forgets the version of a file that it writes again", async () => {
+  await using _context = await startSignedInServer();
+  const button = "components/button.tsx";
+  const separator = "components/separator.tsx";
+  const version = "2026-12-15";
+  using project = createUpdateProject({ version, ids: [button, separator] });
+  const pinned = { [button]: "2026-12-01", [separator]: "2026-12-01" };
+  const config = formatConfig({ ...project.readConfig(), pinned });
+  project.write("ariakit.json", config);
+  const getConfig = async () => {
+    const names = ["ui/button"];
+    const plan = await getPlan(project, { client: "cli", names });
+    return plan.write.find(({ path }) => path === "ariakit.json")?.text;
+  };
+  expect(await getConfig()).toBeUndefined();
+  rmSync(join(project.path, project.getPath(button)));
+  expect(JSON.parse((await getConfig()) ?? "")).toMatchObject({
+    pinned: { [separator]: "2026-12-01" },
+  });
+  expect(await getConfig()).not.toContain(`"${button}": "2026-12-01"`);
+});
+
 test("an example of the MCP server is only for its components", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("vite");
@@ -137,6 +196,38 @@ test("the license says if an example needs Plus", async () => {
   const { items } = await getPlan(project, { ...options, client: "cli" });
   expect(items).toMatchObject([
     { name: "dialog/wizard", license: "Ariakit Plus" },
+    { name: "ui/dialog", license: "MIT" },
+  ]);
+});
+
+test("a component that needs Plus is refused, also for an agent", async () => {
+  await using context = await startSignedInServer();
+  const { server } = context;
+  server.lockedIds = [
+    "components/separator.tsx",
+    "components/separator.styles.ts",
+  ];
+  using project = createProject("vite");
+  const options = {
+    names: ["ui/separator", "ui/dialog"],
+    project: project.path,
+    client: "cli" as const,
+  };
+  expect(await planAdd(options)).toMatchObject({
+    ok: false,
+    code: "PLUS",
+    data: { command: "npx ariakit@latest add ui/dialog" },
+  });
+  // It gets no file of the example, but the component of it.
+  const agent = { names: ["dialog/side-sheet"], client: "mcp" as const };
+  expect(await planAdd({ ...options, ...agent })).toMatchObject({
+    ok: false,
+    code: "PLUS",
+  });
+  server.plus = true;
+  const { items } = await getPlan(project, options);
+  expect(items).toMatchObject([
+    { name: "ui/separator", license: "Ariakit Plus" },
     { name: "ui/dialog", license: "MIT" },
   ]);
 });

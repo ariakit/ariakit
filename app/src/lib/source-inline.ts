@@ -12,13 +12,15 @@ import fs from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { ts } from "ts-morph";
 import { removeFrameworkSuffix } from "./framework.ts";
+import { isPlusFile } from "./plus-folder.ts";
 
 // The code panel shows the files of the private package @ariakit/ui as files of
 // the example, so that people can copy all the code that the example needs. The
+// ones that need Ariakit Plus have the same folders in app/src/plus/ui. The
 // folder comes from the path of a file, because a version for the CLI can come
 // from another checkout.
 const INLINED_SOURCE_PATTERN =
-  /^(?<sourceDir>.*[\\/]packages[\\/]ariakit-ui[\\/]src)[\\/]/;
+  /^(?<sourceDir>(?<rootDir>.*[\\/])(?:packages[\\/]ariakit-ui[\\/]src|app[\\/]src[\\/]plus[\\/]ui))[\\/]/;
 const STYLE_COMPONENT_SUFFIX = ".ariakit.react.tsx";
 const UTILS_FILE_NAME = "utils.ts";
 
@@ -54,15 +56,21 @@ export function isInlinedFile(id: string) {
   return INLINED_SOURCE_PATTERN.test(id);
 }
 
+function getInlinedDirs(id: string) {
+  const { sourceDir, rootDir } = INLINED_SOURCE_PATTERN.exec(id)?.groups ?? {};
+  if (!sourceDir || !rootDir) {
+    throw new Error(`${id} is not a file of @ariakit/ui`);
+  }
+  return { sourceDir, freeDir: join(rootDir, "packages/ariakit-ui/src") };
+}
+
 function getInlinedSourceDir(id: string) {
-  const sourceDir = INLINED_SOURCE_PATTERN.exec(id)?.groups?.sourceDir;
-  if (!sourceDir) throw new Error(`${id} is not a file of @ariakit/ui`);
-  return sourceDir;
+  return getInlinedDirs(id).sourceDir;
 }
 
 /** The CSS file that every example with style recipes needs first. */
 export function getInlinedBaseCssFile(id: string) {
-  return join(getInlinedSourceDir(id), "styles/ui.css");
+  return join(getInlinedDirs(id).freeDir, "styles/ui.css");
 }
 
 /**
@@ -101,6 +109,9 @@ function getStyleRecipeFile(sourceDir: string, stem: string) {
  * - `utils/highlight.server.ts` → `highlight.server.ts`
  * - `styles/button.css` → `button.css`
  *
+ * The utils that need Ariakit Plus keep their own names, so that `utils.ts` has
+ * only free ones.
+ *
  * With `separateFiles`, the utils keep their own names, such as `keys.ts`, and
  * the style recipe file of a component that a server file needs becomes
  * `layer.styles.ts`.
@@ -119,6 +130,7 @@ export function getInlinedFileName(id: string, options: InlineOptions) {
   if (options.separateFiles) return removeFrameworkSuffix(name);
   // Server-only utils stay apart, so that browser code never imports them.
   if (/\.server\.tsx?$/.test(name)) return name;
+  if (isPlusFile(id)) return removeFrameworkSuffix(name);
   if (folder === "utils" || folder === "react-utils") return UTILS_FILE_NAME;
   return name;
 }
@@ -202,12 +214,16 @@ export function getInlinedCssContent(
   content: string,
   options: InlineOptions,
 ) {
-  const { sourceDir } = parseInlinedPath(id);
+  // The comment of a private file can also name a free one.
+  const { sourceDir, freeDir } = getInlinedDirs(id);
   const result = content
     .replace(/\b([\w-]+)\.ariakit\.react\.tsx\b/g, "$1.tsx")
     .replace(/\b([\w-]+)\.ts\b/g, (match, stem: string) => {
-      const file = getStyleRecipeFile(sourceDir, stem);
-      if (!fs.existsSync(file)) return match;
+      const [file] = existingFiles(
+        getStyleRecipeFile(sourceDir, stem),
+        getStyleRecipeFile(freeDir, stem),
+      );
+      if (!file) return match;
       return getInlinedFileName(file, options);
     });
   return result.replace(/^\/\*[\s\S]*?\*\//, wrapLongCommentParagraphs);

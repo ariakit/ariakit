@@ -8,10 +8,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Callout } from "@ariakit/ui/components/callout.ariakit.react";
-import {
-  CodeBlock,
-  CodeBlockCode,
-} from "@ariakit/ui/components/code-block.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
@@ -29,6 +25,10 @@ import {
   Example,
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
+import {
+  CodeBlock,
+  CodeBlockCode,
+} from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 import type { load } from "./index.server.ts";
 
 // The short column each box that changes one Prose setting reuses, so the

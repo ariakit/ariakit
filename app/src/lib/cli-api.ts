@@ -32,14 +32,7 @@ import {
 import { CliError } from "./cli-error.ts";
 import { countRequest } from "./cli-limit.ts";
 import { endCliSession, getCliUser } from "./cli-user.ts";
-import {
-  CLI_PACKAGE,
-  getCliCommand,
-  isCliPublic,
-  isOlderCli,
-  mcpNeedsPlus,
-  OLDEST_CLI,
-} from "./cli.ts";
+import { getCliCommand, isCliPublic, mcpNeedsPlus } from "./cli.ts";
 import { logError } from "./log-error.ts";
 import { hasPlus } from "./plus.ts";
 import { privateJson } from "./private-route.ts";
@@ -73,18 +66,11 @@ function getVersionAnswer(
   throw new CliError({ code: "REQUEST", message });
 }
 
-/** The checks have the order of `serverCodes`. */
+/** The checks have the order of `serverCodes`, which names the exceptions. */
 async function getAnswer(
   request: Request,
   { database, store, needsPlusForMCP = mcpNeedsPlus }: CliApi,
 ): Promise<ListAnswer | DocsAnswer | FilesAnswer | SessionAnswer> {
-  if (isOlderCli(request.headers.get("user-agent"), OLDEST_CLI)) {
-    throw new CliError({
-      code: "UPGRADE",
-      message: "This version of ariakit is too old.",
-      command: `npx ${CLI_PACKAGE}`,
-    });
-  }
   const user = await getCliUser(database, request);
   if (!user) {
     const message = "Sign in to your Ariakit account.";

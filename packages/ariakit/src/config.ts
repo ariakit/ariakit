@@ -33,7 +33,7 @@ function getConfigFailure(line: number, problem: string) {
 
 /** Says how to solve the conflict, so that no file of ours stays old. */
 function getConflictFailure(line: number) {
-  const message = `${CONFIG_FILE} has a Git conflict in line ${line}. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.`;
+  const message = `${CONFIG_FILE} has a Git conflict in line ${line}. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.`;
   return { ok: false, code: "CONFIG", message } as const;
 }
 
@@ -106,10 +106,18 @@ export function readConfig(project: string) {
 }
 
 /** The text of `ariakit.json`. */
-export function formatConfig({ mine = [], ...config }: ProjectConfig) {
+export function formatConfig({
+  mine = [],
+  pinned = {},
+  ...config
+}: ProjectConfig) {
   const value: ProjectConfig = { ...config, files: [...config.files].sort() };
   if (mine.length) {
     value.mine = [...mine].sort();
+  }
+  const pins = Object.entries(pinned).sort(([a], [b]) => (a < b ? -1 : 1));
+  if (pins.length) {
+    value.pinned = Object.fromEntries(pins);
   }
   return `${JSON.stringify(value, null, 2)}\n`;
 }

@@ -51,12 +51,23 @@ function getEntries({ title, headings }: AppTocData) {
     }
     parents.push(entry);
   }
-  return entries;
+  return entries.map(movePlusToGallery);
 }
 
 // Whether the entry is the heading of the gallery, which holds the examples.
 function isGalleryEntry(entry: AppTocEntry) {
   return entry.children.some((child) => child.number != null);
+}
+
+// When all examples of a page need Ariakit Plus, their heading says it once.
+function movePlusToGallery(entry: AppTocEntry): AppTocEntry {
+  const plus =
+    isGalleryEntry(entry) && entry.children.every(({ plus }) => plus);
+  if (!plus) {
+    return { ...entry, children: entry.children.map(movePlusToGallery) };
+  }
+  const children = entry.children.map((child) => ({ ...child, plus: false }));
+  return { ...entry, plus, children };
 }
 
 // The icon of the layer that a row stands for in a design tool: the page is a
@@ -107,7 +118,7 @@ function Entries({ entries }: EntriesProps) {
             <PlusBadge />
           </NavSlot>
         )}
-        {gallery && (
+        {gallery && !entry.plus && (
           <NavSlot aria-hidden $kind="text" $ink={50}>
             {entry.children.length}
           </NavSlot>

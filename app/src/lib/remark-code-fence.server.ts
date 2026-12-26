@@ -13,13 +13,13 @@ import type {
   CodeFenceFile,
   CodeFenceProps,
 } from "#app/components/code-fence.react.tsx";
-import { getFileIcon } from "../recipes/code-block/file-icons.ts";
 import type { CodeFenceOptions } from "./code-fence.ts";
 import {
   getCodeLabel,
   getInstallCommands,
   parseCodeFence,
 } from "./code-fence.ts";
+import { getFileIcon } from "./file-icons.ts";
 
 interface MdastNode {
   type: string;

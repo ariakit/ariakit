@@ -11,6 +11,7 @@ import type { FrameLocator, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import {
   flushFrames,
   gotoAndSettle,
@@ -172,7 +173,7 @@ test("closed theme panel takes no space when the page is styled before its style
   // that script is in the theme panel, so the panel parses before the style.
   // Only a production build can show the bug, because the development server
   // has its styles inline.
-  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  await gotoAndSettle(page, "/react/recipes/avatar/");
   await expect(root).toHaveAttribute("data-theme-widths", "0");
 });
 
@@ -1125,6 +1126,7 @@ test("table of contents keeps the page content in place while the page loads", a
 });
 
 test("table of contents lists the gallery examples", async ({ page }) => {
+  test.skip(...withoutPlus);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
   const toc = page.getByRole("navigation", { name: "On this page" });
@@ -1196,9 +1198,10 @@ test("table of contents lists the gallery examples", async ({ page }) => {
   const current = page
     .getByRole("navigation", { name: "On this page" })
     .locator("[aria-current]");
-  // The name of a row starts with the number of its tile.
+  // The text of a row starts with the number of its tile, and ends with the
+  // badge of an example with Ariakit Plus.
   const getCurrentTitle = async () =>
-    (await current.textContent())?.replace(/^\d+ /, "");
+    (await current.textContent())?.replace(/^\d+ |Plus$/g, "");
   const visited = new Set<string | undefined>();
   await page.mouse.move(1100, 24);
   await expect
@@ -1257,6 +1260,38 @@ test("table of contents lists the gallery examples", async ({ page }) => {
   await title.click();
   await expect(title).toHaveAttribute("aria-current", "location");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("table of contents says once that all examples need Ariakit Plus", async ({
+  page,
+}) => {
+  test.skip(...withoutPlus);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  const heading = toc.getByRole("link", { name: "Examples" });
+  const examples = toc
+    .getByRole("listitem")
+    .filter({ has: page.locator(":scope > a").filter({ hasText: "Examples" }) })
+    .last()
+    .getByRole("list")
+    .getByRole("link");
+
+  // The badge takes the place of the number of examples.
+  await gotoAndSettle(page, "/react/recipes/pattern/");
+  await expect(heading).toHaveText("Examples Plus", {
+    useInnerText: true,
+  });
+  await expect(heading).toHaveAccessibleDescription("Plus");
+  await expect(examples).not.toHaveCount(0);
+  await expect(examples.filter({ hasText: /Plus$/ })).toHaveCount(0);
+
+  // Only some examples of this page need it.
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  await expect(heading).toHaveText(/^\s*Examples\s*\d+$/);
+  await expect(heading).toHaveAccessibleDescription("");
+  const sticky = examples.filter({ hasText: "Sticky Tab Row" });
+  await expect(sticky).toHaveAccessibleDescription("Plus");
+  await expect(examples.filter({ hasText: /Plus$/ })).toHaveCount(1);
 });
 
 test("table of contents marks the second tile of a gallery row", async ({

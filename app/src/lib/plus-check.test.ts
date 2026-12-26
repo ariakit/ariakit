@@ -262,6 +262,31 @@ import { Menu } from "./ui/menu.tsx";`;
   expect(await findPlusCode(app)).toEqual({ examples: 1, problems: [] });
 });
 
+test("allows the code after the end of a comment", async () => {
+  const items = `const items = ["one step of the list", "two steps of the list"];
+const others = ["three steps of the list", "four steps of the list"];`;
+  const app = createApp({ "live.js": items });
+  const file = join(app.srcDir, "recipes/steps/saved/index.react.tsx");
+  writeFileSync(file, `/**\n * The steps.\n */\n${items}\n${plusCode}`);
+  const { problems } = await findPlusCode(app);
+  expect(problems).toEqual([]);
+});
+
+test("allows code that an example shows and also uses", async () => {
+  const shown = `<Steps className="flex gap-4" aria-label="The steps of the person">
+  <li>The first step of the person</li>
+</Steps>`;
+  const app = createApp({ "live.js": JSON.stringify({ code: shown }) });
+  const file = join(app.srcDir, "recipes/steps/saved/index.react.tsx");
+  const element = `export const steps = (\n${shown}\n);`;
+  const code = `export const code = ${JSON.stringify(shown)};`;
+  writeFileSync(file, `${plusCode}\n${element}`);
+  const { problems } = await findPlusCode(app);
+  expect(problems).toEqual(["live.js has code of steps/saved (index.tsx)"]);
+  writeFileSync(file, `${plusCode}\n${code}\n${element}`);
+  expect((await findPlusCode(app)).problems).toEqual([]);
+});
+
 test("does not pass without a build", async () => {
   const app = createApp({});
   const params = { ...app, buildDir: join(app.buildDir, "missing") };

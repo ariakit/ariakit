@@ -105,6 +105,19 @@ function placeVersion({
     Object.hasOwn(files, id) ? texts[getPath(id, settings)] : undefined;
 }
 
+/**
+ * The files of the new version whose text this person does not get, because
+ * they need Ariakit Plus. The project can have them from before that.
+ */
+function getPlusOnlyIds({ manifest, files }: Version) {
+  const ids = getIds(manifest.files).filter(
+    (id) =>
+      manifest.files[id]?.license === "Ariakit Plus" &&
+      !Object.hasOwn(files, id),
+  );
+  return new Set(ids);
+}
+
 /** The files that a file needs, without the ones that these need. */
 function getNeededFiles(id: FileId, manifest: Manifest) {
   const info = manifest.files[id];
@@ -246,6 +259,8 @@ export interface UpdateFilesParams {
   next: Version;
   /** Returns the versions before `current`, from the oldest to the newest. */
   getEarlier: () => Promise<Version[]>;
+  /** Returns undefined for a version that the server has no more. */
+  getVersion: (version: string) => Promise<Version | undefined>;
   formatters: Formatter[];
   /** The files whose conflicts get one side, as in `UpdateOptions`. */
   sides: Record<Side, string[]>;
@@ -260,6 +275,7 @@ export interface UpdatedFiles extends Pick<
   /** As in `ProjectConfig`, after the update. */
   files: FileId[];
   mine: FileId[];
+  pinned: Record<FileId, string>;
   /** Without the files that the person deleted, which `files` still has. */
   presentFiles: FileId[];
   /** The CSS files that `index.css` must import, and the ones that go away. */
@@ -297,11 +313,22 @@ export async function updateFiles({
   current,
   next,
   getEarlier,
+  getVersion,
   formatters,
   sides: sideOptions,
   isShown = () => true,
 }: UpdateFilesParams): Promise<Result<UpdatedFiles>> {
-  const { manifest } = next;
+  // For this person, a file without its text is not in the new version.
+  const plusOnlyIds = getPlusOnlyIds(next);
+  const manifest: Manifest = {
+    ...next.manifest,
+    files: Object.fromEntries(
+      Object.entries(next.manifest.files).filter(
+        // The keys of a record are strings for TypeScript.
+        ([id]) => !plusOnlyIds.has(id as FileId),
+      ),
+    ),
+  };
   const notes: Plan["notes"] = [];
   const addNote = (code: NoteCode, path: string, message: string) => {
     if (notes.some((note) => note.message === message)) return;
@@ -352,8 +379,29 @@ export async function updateFiles({
 
   const place = (version: Version, settings: ImportConfig) =>
     placeVersion({ version, settings, packages, existing });
-  const getCurrentText = place(current, config);
   const getNextText = place(next, settings);
+
+  // A file that can go on now still has the text of the version where it
+  // stayed.
+  const pinned = new Map(
+    getIds(config.pinned ?? {})
+      .filter((id) => existing[id] != null && !plusOnlyIds.has(id))
+      .map((id) => [id, config.pinned?.[id] ?? ""]),
+  );
+  const pinnedVersions = await Promise.all(
+    Array.from(new Set(pinned.values()), getVersion),
+  );
+  const pinnedByName = new Map(
+    pinnedVersions
+      .flatMap((version) => version ?? [])
+      .map((version) => [
+        version.version,
+        { ...version, getText: place(version, config) },
+      ]),
+  );
+  const getPinned = (id: FileId) => pinnedByName.get(pinned.get(id) ?? "");
+  const getCurrentText = place(current, config);
+  const chosenIds = new Set(config.mine);
 
   const loadEarlier = async () => {
     const versions = await getEarlier();
@@ -367,17 +415,32 @@ export async function updateFiles({
     earlierVersions ??= loadEarlier();
     return earlierVersions;
   };
-  const getEarlierTexts = async (id: FileId) =>
-    (await getEarlierVersions()).flatMap(({ version, getText }) => {
-      const text = getText(id);
-      return text == null ? [] : [{ version, text } satisfies VersionText];
-    });
+  const getEarlierTexts = async (id: FileId, isChosen = false) => {
+    // The person chose their own lines in such a file, so its text does not
+    // show its version. Then only the one of its entry can be an earlier one.
+    const versions = isChosen ? [] : await getEarlierVersions();
+    // The last one counts when two are equally close, so the entry comes first.
+    // When it is in `versions` too, its place there counts.
+    const own = getPinned(id);
+    return [...(own ? [own] : []), ...versions].flatMap(
+      ({ version, getText }) => {
+        const text = getText(id);
+        return text == null ? [] : [{ version, text } satisfies VersionText];
+      },
+    );
+  };
+
+  /** Our text that a file is from, with the version that its merge found. */
+  const getOriginText = async (id: FileId, earlier: string | undefined) => {
+    if (!earlier) return getCurrentText(id);
+    const texts = await getEarlierTexts(id);
+    return texts.find(({ version }) => version === earlier)?.text;
+  };
 
   // ---------------------------------------------------------------------------
   // The merge of each file
   // ---------------------------------------------------------------------------
 
-  const chosenIds = new Set(config.mine);
   const merge = (file: ProjectFile, nextText: string, path = file.path) => {
     const text = getCurrentText(file.id);
     const isChosen = chosenIds.has(file.id);
@@ -385,7 +448,7 @@ export async function updateFiles({
       path,
       mine: file.text,
       base: text == null ? undefined : { version: current.version, text },
-      getEarlier: isChosen ? undefined : () => getEarlierTexts(file.id),
+      getEarlier: () => getEarlierTexts(file.id, isChosen),
       next: nextText,
       formatters,
     });
@@ -407,11 +470,9 @@ export async function updateFiles({
     // The merge can also be fine with an edit, such as one that only removes
     // lines. The file goes away all the same, so the person must see the edit.
     const onlyFormat = !result.ok && result.onlyFormat;
-    const earlierTexts = await getEarlierTexts(file.id);
     const ourText =
-      earlierTexts.find(({ version }) => version === earlier)?.text ??
-      getCurrentText(file.id) ??
-      earlierTexts.at(-1)?.text;
+      (await getOriginText(file.id, earlier)) ??
+      (await getEarlierTexts(file.id)).at(-1)?.text;
     // Without any text of ours, each line can be an edit.
     const texts = [ourText ?? ""];
     const formats = await Promise.all(
@@ -421,9 +482,14 @@ export async function updateFiles({
     return { file, edits, isEdited: true, onlyFormat, earlier };
   };
 
+  // They stay as they are, also in `ariakit.json`. So an update brings the new
+  // ones when the person has Ariakit Plus one day.
+  const plusOnlyFiles = ourFiles.filter(({ id }) => plusOnlyIds.has(id));
+
   const updates: FileUpdate[] = [];
   const goneFiles: GoneFile[] = [];
-  const results = ourFiles.map(async (file) => {
+  const updatable = ourFiles.filter((file) => !plusOnlyFiles.includes(file));
+  const results = updatable.map(async (file) => {
     const nextText = getNextText(file.id);
     if (nextText == null) return readGoneFile(file);
     const { id, path } = file;
@@ -462,7 +528,12 @@ export async function updateFiles({
     await getEarlierVersions();
   }
 
-  const versions = [...((await earlierVersions) ?? []), current];
+  // A file that stayed has the names of its version, which can move later.
+  const versions = [
+    ...pinnedVersions.flatMap((version) => version ?? []),
+    ...((await earlierVersions) ?? []),
+    current,
+  ];
   const nameMoves = findNameMoves(versions, manifest);
 
   // An edited file that only has another name now. The edits go there.
@@ -527,12 +598,13 @@ export async function updateFiles({
    * own format, or one from a day with other options.
    */
   const findProjectFormatter = async () => {
-    const files = updates.flatMap(({ file, result }) => {
+    const uneditedFiles = updates.map(async ({ file, result }) => {
       if (!result.ok || result.edited) return [];
-      const text = getCurrentText(file.id);
+      const text = await getOriginText(file.id, result.earlier);
       if (text == null) return [];
       return [{ path: file.path, text, mine: getText(file.text) }];
     });
+    const files = (await Promise.all(uneditedFiles)).flat();
     let most = files.filter(({ text, mine }) => text === mine).length;
     let found: Formatter | undefined;
     // The rules that need types take long, and a new file never has their
@@ -561,7 +633,23 @@ export async function updateFiles({
   // text here, but then nobody writes the plan.
   const texts = new Map(code);
   const kept: string[] = [];
-  const addEarlierNote = (path: string, version: string | undefined) => {
+  const addEarlierNote = async (
+    { id, path }: ProjectFile,
+    version: string | undefined,
+    isEdited: boolean,
+  ) => {
+    const own = getPinned(id);
+    // The update starts with the text that stayed, as everybody expects. Later
+    // versions can have the same one.
+    if (own && (await getOriginText(id, version)) === own.getText(id)) return;
+    if (own && isEdited) {
+      const start = version ?? current.version;
+      // The text does not show if our old lines are an edit of the person, so
+      // they stay.
+      const message = `${path} stayed in the version ${own.version}, but it also looks like our file of the version ${start}, so the update starts there. It can keep old lines of ours, or lose an edit of yours, so compare its result with your text in Git.`;
+      addNote("EARLIER", path, message);
+      return;
+    }
     if (!version) return;
     // The text alone does not show which of the two reasons it is.
     const message = `${path} looks like our file of the version ${version}, so the update starts there. If you took out our later changes by hand, this edit is lost, but Git has your text.`;
@@ -586,11 +674,7 @@ export async function updateFiles({
   const formatter = await findProjectFormatter();
   const getUneditedText = async ({ file, id, path, result }: FileUpdate) => {
     const nextText = getNextText(id);
-    const { earlier } = result;
-    const earlierTexts = earlier ? await getEarlierTexts(file.id) : [];
-    const oldText = earlier
-      ? earlierTexts.find(({ version }) => version === earlier)?.text
-      : getCurrentText(file.id);
+    const oldText = await getOriginText(file.id, result.earlier);
     if (!formatter || nextText == null || oldText == null) return;
     // Another program ran on this one, such as a linter with the types.
     const oldFormat = await formatter.format(file.path, oldText);
@@ -607,7 +691,7 @@ export async function updateFiles({
     const newText = uneditedText ?? getConflictText(update, side ?? "new");
     texts.delete(file.path);
     texts.set(path, newText);
-    addEarlierNote(file.path, result.earlier);
+    await addEarlierNote(file, result.earlier, isEdited);
     if (result.ok) {
       if (!result.edited) continue;
       kept.push(path);
@@ -633,7 +717,7 @@ export async function updateFiles({
 
   // The files that go away when nothing imports them.
   const unused = new Set<string>();
-  const ownedPaths = new Set<string>();
+  const ownedPaths = new Set(plusOnlyFiles.map(({ path }) => path));
   // The file that an import without its ending means in the new version.
   const nextImports = new Map(
     getIds(manifest.files).map((id) => [
@@ -642,7 +726,7 @@ export async function updateFiles({
     ]),
   );
   for (const { file, isEdited, onlyFormat, earlier } of removedFiles) {
-    addEarlierNote(file.path, earlier);
+    await addEarlierNote(file, earlier, isEdited);
     if (onlyFormat) {
       addFormatNote(file.path);
     }
@@ -964,7 +1048,8 @@ export async function updateFiles({
     addFile(id);
   }
   for (const { file, id, path } of updates) {
-    const before = getNeededFiles(file.id, current.manifest);
+    const { manifest: oldManifest } = getPinned(file.id) ?? current;
+    const before = getNeededFiles(file.id, oldManifest);
     const text = texts.get(path) ?? "";
     const imported = getImportedFiles(path, text, findNewImported);
     for (const other of getNeededFiles(id, manifest)) {
@@ -976,6 +1061,12 @@ export async function updateFiles({
       if (isUseless) continue;
       addFile(other);
     }
+  }
+  if (plusOnlyFiles.length) {
+    const paths = plusOnlyFiles.map(({ path }) => path).join(", ");
+    const isOne = plusOnlyFiles.length === 1;
+    const message = `${paths} ${isOne ? "needs" : "need"} Ariakit Plus now, so the last free ${isOne ? "version stays" : "versions stay"}.`;
+    notes.push({ code: "PLUS", message });
   }
   for (const id of missing) {
     if (allIds.has(id)) continue;
@@ -1073,6 +1164,9 @@ export async function updateFiles({
     if (texts.has(path)) continue;
     remove.push({ path, before });
   }
+  mine.push(
+    ...plusOnlyFiles.flatMap(({ id }) => (chosenIds.has(id) ? id : [])),
+  );
   const isStyle = (id: FileId) => id.startsWith("styles/");
   const missingIds = [...missing].filter((id) =>
     Object.hasOwn(manifest.files, id),
@@ -1085,8 +1179,21 @@ export async function updateFiles({
       kept: kept.sort(),
       conflicts: conflicts.filter(({ path }) => !sides.has(path)),
       notes,
-      files: [...new Set([...allIds, ...missingIds])].sort(),
+      files: [
+        ...new Set([
+          ...allIds,
+          ...missingIds,
+          ...plusOnlyFiles.map(({ id }) => id),
+        ]),
+      ].sort(),
       mine: mine.sort(),
+      pinned: Object.fromEntries(
+        plusOnlyFiles.flatMap(({ id }) => {
+          const version = config.pinned?.[id] ?? config.version;
+          // Without an entry, a file has the version of the project.
+          return version === next.version ? [] : [[id, version]];
+        }),
+      ),
       presentFiles: [...allIds],
       addedStyles: newIds.filter(isStyle),
       removedStyles: ourFiles
