@@ -18,7 +18,19 @@ Set the text to copy in `value`. A function runs on each click, for text that on
 
 Without children, the button shows only an icon. `label` names it and goes in its tooltip, and it defaults to "Copy". Set `tooltip` to pass props to the `Tooltip`, such as `placement`.
 
-Children become a visible label, and the button has no tooltip. The feedback shows in place of the label. Both texts share one grid cell, so the button keeps its width after a copy. A failed copy can change the width, because its text takes the place of the copied text in the cell. Both texts are centered in the cell, so a label shorter than the copied text, such as "Copy", keeps room for that text on both sides.
+Children become a visible label, and the button has no tooltip. The feedback shows in place of the label. The `$stack` variant of `ButtonLabel` keeps both texts in one place, so the button keeps its width after a copy. A failed copy can change the width, because its text takes the place of the copied text.
+
+The shorter text has free space around it. `$stack` keeps the icon still, and the spaces on both sides of the text grow by the same factor. The button then keeps the proportions that it has around the longer text. In a much wider button, the text stops in the middle. Use `$stack` in your own buttons when the label changes. Put each text in an element, and set `data-show` on the one that applies now:
+
+```tsx
+<Button onClick={save}>
+  <ButtonSlot>{saved ? <CheckIcon /> : <SaveIcon />}</ButtonSlot>
+  <ButtonLabel $stack>
+    <span data-show={!saved}>Save changes</span>
+    <span data-show={saved}>Saved</span>
+  </ButtonLabel>
+</Button>
+```
 
 The icon changes to a check after a copy and to an X after a failed copy. `copiedLabel` and `failedLabel` set the feedback text, and `feedbackDuration` sets how long it stays. Each copy restarts this time.
 

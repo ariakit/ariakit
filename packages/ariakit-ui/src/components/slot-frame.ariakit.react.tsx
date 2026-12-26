@@ -76,11 +76,19 @@ export interface SlotFrameTextProps
   extends ak.RoleProps<"span">, VariantProps<typeof slotFrameText> {}
 
 /**
- * The text of a `SlotFrame`. Use `$truncate` to keep it on one line and `$grow`
- * to push the slots after it to the end of the row.
+ * The text of a `SlotFrame`. Use `$truncate` to keep it on one line, `$grow` to
+ * push the slots after it to the end of the row, and `$stack` to keep the width
+ * when the text changes.
  * @example
  * <SlotFrame $p={2}>
  *   <SlotFrameText $truncate $grow>Field Notes</SlotFrameText>
+ * </SlotFrame>
+ * @example
+ * <SlotFrame $p={2}>
+ *   <SlotFrameText $stack>
+ *     <span data-show={!saved}>Save</span>
+ *     <span data-show={saved}>Saved</span>
+ *   </SlotFrameText>
  * </SlotFrame>
  */
 export function SlotFrameText(props: SlotFrameTextProps) {

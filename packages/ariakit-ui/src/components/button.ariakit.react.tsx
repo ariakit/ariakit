@@ -153,10 +153,18 @@ export interface ButtonLabelProps
 
 /**
  * The main text of a button. Truncates to one line by default; set
- * `$truncate={false}` to let it wrap.
+ * `$truncate={false}` to let it wrap. Set `$stack` to keep the width of a
+ * button whose label changes.
  * @example
  * <Button>
  *   <ButtonLabel>Save changes</ButtonLabel>
+ * </Button>
+ * @example
+ * <Button onClick={save}>
+ *   <ButtonLabel $stack>
+ *     <span data-show={!saved}>Save</span>
+ *     <span data-show={saved}>Saved</span>
+ *   </ButtonLabel>
  * </Button>
  * @example
  * <ButtonGroup aria-label="Pages" $kind="segmented">

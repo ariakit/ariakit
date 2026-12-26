@@ -27,7 +27,13 @@ import {
   ButtonSeparator,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
+import type { ButtonLabelProps } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import {
+  Input,
+  InputGroup,
+  InputSlot,
+} from "@ariakit/ui/components/input.ariakit.react";
 import { Kbd } from "@ariakit/ui/components/kbd.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { button, buttonGroup } from "@ariakit/ui/styles/button";
@@ -94,6 +100,87 @@ function AvatarShape() {
       <Button aria-pressed={round} onClick={() => setRound(!round)}>
         Round avatar
       </Button>
+    </div>
+  );
+}
+
+/** A label that shows the shorter of its two texts. */
+function StackedLabel(props: ButtonLabelProps) {
+  return (
+    <ButtonLabel $stack {...props}>
+      <span>Copy address</span>
+      <span data-show>Copied</span>
+    </ButtonLabel>
+  );
+}
+
+function StackedLabels() {
+  const icon = (
+    <ButtonSlot>
+      <FileText />
+    </ButtonSlot>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button $border>
+        {icon}
+        <StackedLabel />
+      </Button>
+      <Button $border>
+        <StackedLabel />
+        {icon}
+      </Button>
+      <Button $border>
+        {icon}
+        <StackedLabel />
+        {icon}
+      </Button>
+      <Button $border>
+        <StackedLabel />
+      </Button>
+      <Button $border>
+        <ButtonSlot hidden>
+          <FileText />
+        </ButtonSlot>
+        <StackedLabel />
+      </Button>
+      <Button $border $rounded="full">
+        {icon}
+        <StackedLabel />
+      </Button>
+      <Button $border className="w-56">
+        {icon}
+        <StackedLabel $grow />
+      </Button>
+      <Button $p="none">
+        {icon}
+        <StackedLabel />
+      </Button>
+      <Badge>
+        <BadgeSlot>
+          <FileText />
+        </BadgeSlot>
+        <BadgeLabel $stack>
+          <span>Copy address</span>
+          <span data-show>Copied</span>
+        </BadgeLabel>
+      </Badge>
+      <div dir="rtl">
+        <Button $border>
+          {icon}
+          <StackedLabel />
+        </Button>
+      </div>
+      {/* The round ends of the field must not move the text of its button. */}
+      <InputGroup $rounded="full" className="w-full">
+        <Input aria-label="Address" readOnly value="ariakit.com" />
+        <InputSlot $kind="box" $size="2xl">
+          <Button $size="sm" $border>
+            {icon}
+            <StackedLabel />
+          </Button>
+        </InputSlot>
+      </InputGroup>
     </div>
   );
 }
@@ -3299,6 +3386,22 @@ export default function ButtonExamples() {
             Bevel
           </Button>
         </div>
+      </Example>
+
+      <Example
+        title="Stacked labels"
+        description="The longer text sets the width of each label. Around the shorter text, the spaces grow by the same factor."
+        code={`
+          <Button $border>
+            <ButtonSlot><FileText /></ButtonSlot>
+            <ButtonLabel $stack>
+              <span data-show={!copied}>Copy address</span>
+              <span data-show={copied}>Copied</span>
+            </ButtonLabel>
+          </Button>
+        `}
+      >
+        <StackedLabels />
       </Example>
 
       {/*
