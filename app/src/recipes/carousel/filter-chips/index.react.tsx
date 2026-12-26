@@ -1,7 +1,7 @@
 import * as ak from "@ariakit/react";
 import {
   Carousel,
-  CarouselViewport,
+  CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import {
   CheckboxCard,
@@ -46,7 +46,7 @@ export default function Example() {
       <CheckboxGroup label="Filter by team">
         <Carousel $kind="row">
           {/* The chips stay on one row that scrolls sideways. */}
-          <CarouselViewport>
+          <CarouselScroller>
             <ak.CheckboxProvider value={selected} setValue={setSelected}>
               {teams.map((team) => (
                 <CheckboxCard
@@ -62,7 +62,7 @@ export default function Example() {
                 </CheckboxCard>
               ))}
             </ak.CheckboxProvider>
-          </CarouselViewport>
+          </CarouselScroller>
         </Carousel>
       </CheckboxGroup>
       <p role="status" className="text-sm font-medium">

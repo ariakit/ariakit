@@ -99,7 +99,7 @@
     pointer-events: none;
   }
 
-  .ui-code-block-scroll--wrap-true > & {
+  .ui-code-block-scroller--wrap-true > & {
     /* Wrapped code isn't a scroll area, so the frame would stick to the scroll
        area around the block instead. */
     position: relative;
@@ -148,7 +148,7 @@
   /* Draw the scroll area's focus ring on the panel so the gutter, marks and
      copy button can't obscure it. Raise the panel to the strip layer to cross
      the selected tab. */
-  &:has(> .ui-code-block-scroll:focus-visible) {
+  &:has(> .ui-code-block-scroller:focus-visible) {
     z-index: 2;
 
     /* Like tab panels, it goes up to the tabs after a strip that has no
@@ -168,31 +168,31 @@
   }
 
   &:where(.ui-code-block-code--focus-1) {
-    &:has(> .ui-code-block-scroll:focus-visible) {
+    &:has(> .ui-code-block-scroller:focus-visible) {
       @apply outline;
     }
   }
 
   &:where(.ui-code-block-code--focus-true) {
-    &:has(> .ui-code-block-scroll:focus-visible) {
+    &:has(> .ui-code-block-scroller:focus-visible) {
       @apply outline-2;
     }
   }
 
   &:where(.ui-code-block-code--focus-2) {
-    &:has(> .ui-code-block-scroll:focus-visible) {
+    &:has(> .ui-code-block-scroller:focus-visible) {
       @apply outline-2;
     }
   }
 
   &:where(.ui-code-block-code--focus-3) {
-    &:has(> .ui-code-block-scroll:focus-visible) {
+    &:has(> .ui-code-block-scroller:focus-visible) {
       @apply outline-3;
     }
   }
 }
 
-@utility ui-code-block-scroll {
+@utility ui-code-block-scroller {
   /* The panel shows the focus ring. */
   @apply outline-none;
   /* Share a code-width cell so Copy sticks during horizontal scrolling. Avoid a
@@ -261,7 +261,7 @@
   /* Use counters so numbers stay out of selections and copies. Empty
      alternative text hides them from screen readers. Reserve the widest number
      plus a gap outside the text so wrapped lines align. */
-  &:where(.ui-code-block-scroll--line-numbers) {
+  &:where(.ui-code-block-scroller--line-numbers) {
     --code-block-gutter: calc(var(--code-block-digits,2) * 1ch + 2ch);
     --code-block-start: calc(var(--code-block-px) + var(--code-block-gutter));
 
@@ -304,14 +304,14 @@
     }
   }
 
-  &:where(.ui-code-block-scroll--wrap-true) {
+  &:where(.ui-code-block-scroller--wrap-true) {
     & > code {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
   }
 
-  &:where(.ui-code-block-scroll--wrap-false) {
+  &:where(.ui-code-block-scroller--wrap-false) {
     overflow-x: auto;
     overscroll-behavior-x: contain;
 
@@ -322,7 +322,7 @@
     }
   }
 
-  &:where(.ui-code-block-scroll--prompt) {
+  &:where(.ui-code-block-scroller--prompt) {
     & .line {
       padding-inline-start: calc(var(--code-block-px) + 2ch);
 
@@ -403,7 +403,7 @@
     margin-inline-start: calc(var(--code-block-start) - 2ch - var(--code-block-token-length) * 1ch);
     margin-inline-end: 2ch;
 
-    .ui-code-block-scroll:not(.ui-code-block-scroll--line-numbers) & {
+    .ui-code-block-scroller:not(.ui-code-block-scroller--line-numbers) & {
       /* The selector outranks the display of the token. */
       display: none;
     }

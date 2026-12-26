@@ -11,9 +11,9 @@ import { text } from "./text.ts";
  * file tabs, or a `tabListCarousel` around file tabs that scroll, and then one
  * or more `codeBlockCode` parts. A static block, with a title or no header,
  * shows only the edges of the title and the code. Each `codeBlockCode` panel
- * holds a `codeBlockScroll` part with the code, and a `codeBlockCopy` after the
- * code in it sticks to the top end corner of the panel. A `codeBlockExpand` in
- * the panel covers collapsed code, and a `codeBlockCollapse` goes in a row
+ * holds a `codeBlockScroller` part with the code, and a `codeBlockCopy` after
+ * the code in it sticks to the top end corner of the panel. A `codeBlockExpand`
+ * in the panel covers collapsed code, and a `codeBlockCollapse` goes in a row
  * under the panel.
  */
 export const codeBlock = cv({
@@ -42,7 +42,7 @@ export const codeBlock = cv({
       // Check only visible panels. Wrapped code has no tab stop for keyboard
       // scrolling.
       const limit =
-        "not-has-[>.ui-code-block-code:not([hidden])>.ui-code-block-scroll--wrap-true]:max-h-(--code-block-max-height)";
+        "not-has-[>.ui-code-block-code:not([hidden])>.ui-code-block-scroller--wrap-true]:max-h-(--code-block-max-height)";
       if (value === true) return limit;
       return { class: limit, style: { "--code-block-max-height": value } };
     },
@@ -125,7 +125,7 @@ export const codeBlockTitle = cv({
 });
 
 /**
- * The frame of the copy button in the top end corner of a `codeBlockScroll`,
+ * The frame of the copy button in the top end corner of a `codeBlockScroller`,
  * after the code. It sticks there while the code scrolls, under the scrollbars
  * of the scroll area. It inherits the text of the code, so the button lines up
  * with the first line. It takes the layer of the panel, so the code doesn't
@@ -171,13 +171,13 @@ export const codeBlockCollapse = cv({
 });
 
 const lineNumbers = cx(
-  "ui-code-block-scroll--line-numbers",
+  "ui-code-block-scroller--line-numbers",
   "[&_.line]:before:ak-ink-0",
 );
 
 /**
  * The panel of the code below the header, half a step lighter than the page. It
- * holds a `codeBlockScroll`, which covers its padding, with the lines and a
+ * holds a `codeBlockScroller`, which covers its padding, with the lines and a
  * `codeBlockCopy` in it, and the buttons over it, such as a `codeBlockExpand`.
  * The buttons inherit its layer.
  */
@@ -220,10 +220,10 @@ export const codeBlockCode = cv({
  * styles marked lines and text with `codeBlockMarkedLine` and
  * `codeBlockMarkedText`.
  */
-export const codeBlockScroll = cv({
+export const codeBlockScroller = cv({
   extend: [frameBase, text, scrollbar],
   class: [
-    "ui-code-block-scroll",
+    "ui-code-block-scroller",
     // This class overlays the copy button in the code's grid cell while
     // preserving Tailwind's order with child utilities.
     "*:[grid-area:1/1]",
@@ -252,8 +252,8 @@ export const codeBlockScroll = cv({
     $wrap: {
       // The block reads the marker, so it doesn't limit the height of wrapped
       // code.
-      true: "ui-code-block-scroll--wrap-true",
-      false: "ui-code-block-scroll--wrap-false",
+      true: "ui-code-block-scroller--wrap-true",
+      false: "ui-code-block-scroller--wrap-false",
     },
     /**
      * Shows this many lines, and fades out the last ones into the layer of the
@@ -282,7 +282,7 @@ export const codeBlockScroll = cv({
      * not selected or copied. Don't combine it with `$lineNumbers`, which takes
      * the same space before each line.
      */
-    $prompt: "ui-code-block-scroll--prompt [&_.line]:before:ak-ink-0",
+    $prompt: "ui-code-block-scroller--prompt [&_.line]:before:ak-ink-0",
   },
   defaultVariants: {
     $font: "mono",

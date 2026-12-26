@@ -19,8 +19,8 @@ import {
   NavLinkBar,
   NavList,
 } from "@ariakit/ui/components/nav.ariakit.react";
-import type { PopoverScrollProps } from "@ariakit/ui/components/popover.ariakit.react";
-import { PopoverScroll } from "@ariakit/ui/components/popover.ariakit.react";
+import type { PopoverScrollerProps } from "@ariakit/ui/components/popover.ariakit.react";
+import { PopoverScroller } from "@ariakit/ui/components/popover.ariakit.react";
 import {
   Table,
   TableCell,
@@ -48,7 +48,7 @@ const projects = [
 
 const releases = ["1.0", "1.1", "1.2", "2.0", "2.1", "2.2", "3.0", "3.1"];
 
-interface ProjectListProps extends Pick<PopoverScrollProps, "$scrollbar"> {
+interface ProjectListProps extends Pick<PopoverScrollerProps, "$scrollbar"> {
   label: string;
   /** The padding around the rows, in spacing steps. */
   padding?: number;
@@ -85,7 +85,7 @@ function ProjectList({
   );
   return (
     <Frame $layer $border $rounded="xl" $p={padding} className="w-56" dir={dir}>
-      <PopoverScroll
+      <PopoverScroller
         {...props}
         role="group"
         aria-label={label}
@@ -99,7 +99,7 @@ function ProjectList({
             </NavGroup>
           )}
         </Nav>
-      </PopoverScroll>
+      </PopoverScroller>
     </Frame>
   );
 }
@@ -111,9 +111,9 @@ export default function ScrollbarExamples() {
         title="Values"
         description="The scrollbar of the system setting, one that always shows, and one that shows with the pointer or the focus in the area."
         code={`
-          <PopoverScroll>
-          <PopoverScroll $scrollbar="always">
-          <PopoverScroll $scrollbar="hover">
+          <PopoverScroller>
+          <PopoverScroller $scrollbar="always">
+          <PopoverScroller $scrollbar="hover">
         `}
         wide
       >
@@ -124,7 +124,7 @@ export default function ScrollbarExamples() {
       <Example
         title="Room"
         description="A padding of 12px has room for the scrollbar, so the rows of a list that scrolls end where the rows of a list that fits end. A padding of 4px grows to the width of the bar."
-        code={`<PopoverScroll $scrollbar="always">`}
+        code={`<PopoverScroller $scrollbar="always">`}
         wide
       >
         <ProjectList label="Fits" $scrollbar="always" count={3} />
@@ -135,10 +135,10 @@ export default function ScrollbarExamples() {
         title="Covering content"
         description="A navigation or a table that covers the padding ends at the scrollbar, and its text stays in place. The bar of the current link stays visible."
         code={`
-          <PopoverScroll $scrollbar="always">
+          <PopoverScroller $scrollbar="always">
             <Nav $cover />
             <Table container={{ $cover: true }} />
-          </PopoverScroll>
+          </PopoverScroller>
         `}
         wide
       >
@@ -156,7 +156,7 @@ export default function ScrollbarExamples() {
           dir="rtl"
         />
         <Frame $layer $border $rounded="xl" $p={4} className="w-56">
-          <PopoverScroll
+          <PopoverScroller
             role="group"
             aria-label="Hours"
             $scrollbar="always"
@@ -172,28 +172,28 @@ export default function ScrollbarExamples() {
                 ))}
               </TableRowGroup>
             </Table>
-          </PopoverScroll>
+          </PopoverScroller>
         </Frame>
       </Example>
       <Example
         title="An area in an area"
         description="The inner area covers the padding of the outer one, so it ends at the scrollbar of the outer one. Areas side by side share the width."
         code={`
-          <PopoverScroll $scrollbar="always">
-            <PopoverScroll $scrollbar="always" />
-          </PopoverScroll>
+          <PopoverScroller $scrollbar="always">
+            <PopoverScroller $scrollbar="always" />
+          </PopoverScroller>
         `}
         wide
       >
         <Frame $layer $border $rounded="xl" $p={4} className="w-72">
-          <PopoverScroll
+          <PopoverScroller
             role="group"
             aria-label="Team"
             $scrollbar="always"
             className="grid h-48 gap-3"
           >
             <p>The members of the team can open these projects.</p>
-            <PopoverScroll
+            <PopoverScroller
               role="group"
               aria-label="Team projects"
               $scrollbar="always"
@@ -209,12 +209,12 @@ export default function ScrollbarExamples() {
                   </NavLink>
                 ))}
               </Nav>
-            </PopoverScroll>
+            </PopoverScroller>
             <p>An owner of the team can add and remove projects.</p>
-          </PopoverScroll>
+          </PopoverScroller>
         </Frame>
         <Frame $layer $border $rounded="xl" $p={4} className="w-96">
-          <PopoverScroll
+          <PopoverScroller
             role="group"
             aria-label="Move projects"
             $scrollbar="always"
@@ -223,7 +223,7 @@ export default function ScrollbarExamples() {
             <Frame $orientation="horizontal" $cover>
               <div className="flex">
                 {["From", "To"].map((label) => (
-                  <PopoverScroll
+                  <PopoverScroller
                     key={label}
                     role="group"
                     aria-label={label}
@@ -233,11 +233,11 @@ export default function ScrollbarExamples() {
                     {projects.map((project) => (
                       <p key={project}>{project}</p>
                     ))}
-                  </PopoverScroll>
+                  </PopoverScroller>
                 ))}
               </div>
             </Frame>
-          </PopoverScroll>
+          </PopoverScroller>
         </Frame>
       </Example>
       <Example
@@ -254,7 +254,7 @@ export default function ScrollbarExamples() {
             $p={3}
             className="w-56"
           >
-            <PopoverScroll
+            <PopoverScroller
               role="group"
               aria-label={`On ${layer}`}
               $scrollbar="always"
@@ -265,7 +265,7 @@ export default function ScrollbarExamples() {
                   <span key={project}>{project}</span>
                 ))}
               </div>
-            </PopoverScroll>
+            </PopoverScroller>
           </Frame>
         ))}
       </Example>

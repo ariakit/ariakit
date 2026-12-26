@@ -7,7 +7,7 @@ import {
   popover,
   popoverDescription,
   popoverDismiss,
-  popoverScroll,
+  popoverScroller,
 } from "./popover.ts";
 import {
   getGapYClass,
@@ -64,8 +64,8 @@ export const dialog = cv({
      * Sets a height that doesn't follow the content, such as for a dialog that
      * changes its content but not its size. The maximum height still applies.
      * Numbers scale the spacing token; strings are CSS lengths. The dialog is
-     * then a flex column, so a `DialogScroll` fills it. By default, the dialog
-     * fits its content.
+     * then a flex column, so a `DialogScroller` fills it. By default, the
+     * dialog fits its content.
      */
     $height(value?: string | number) {
       if (value == null) return;
@@ -187,9 +187,9 @@ export const dialogHeaderContent = cv({
  * also a size container, so a sticky shell sidebar inside it fits its height,
  * not the height of the window.
  */
-export const dialogScroll = cv({
-  extend: [popoverScroll],
-  class: "ui-dialog-scroll",
+export const dialogScroller = cv({
+  extend: [popoverScroller],
+  class: "ui-dialog-scroller",
 });
 
 /**

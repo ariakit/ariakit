@@ -6,7 +6,7 @@ import {
   DialogDismiss,
   DialogHeading,
   DialogProvider,
-  DialogScroll,
+  DialogScroller,
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import {
   Heading,
@@ -121,7 +121,7 @@ export default function Example() {
         {/* The dialog has a set height, so it doesn't change size between
             sections. */}
         <Dialog $p="none" $height={136} $maxWidth={208}>
-          <DialogScroll>
+          <DialogScroller>
             <Shell $size="md">
               <ShellSidebar
                 $width="sm"
@@ -222,7 +222,7 @@ export default function Example() {
                 </ShellFooter>
               </Shell>
             </Shell>
-          </DialogScroll>
+          </DialogScroller>
         </Dialog>
       </DialogProvider>
       <p role="status">{saved && "Settings saved"}</p>

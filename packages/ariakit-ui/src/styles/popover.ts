@@ -78,9 +78,9 @@ export const popoverDismiss = cv({
 /**
  * A scrollable viewport that uses the popover surface without painting its own.
  */
-export const popoverScroll = cv({
+export const popoverScroller = cv({
   extend: [frameBase, scrollbar],
-  class: "ui-popover-scroll",
+  class: "ui-popover-scroller",
   defaultVariants: {
     $cover: true,
   },

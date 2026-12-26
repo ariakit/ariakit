@@ -38,9 +38,9 @@
     --dialog-height: fit-content;
   }
 
-  &:has(> .ui-dialog-scroll) {
+  &:has(> .ui-dialog-scroller) {
     /* In rounded iframes Chrome can paint blurred sticky headers outside
-       DialogScroll corners. Make the dialog the backdrop root. Doing this on
+       DialogScroller corners. Make the dialog the backdrop root. Doing this on
        the scroller would prevent blurring the content underneath. */
     filter: blur(0px);
   }
@@ -112,7 +112,7 @@
   }
 }
 
-/* A size container can't size itself from its contents. Let DialogScroll
+/* A size container can't size itself from its contents. Let DialogScroller
    fill the fixed-height flex column and allow caller layout classes to
    override it. */
 @utility ui-dialog-fixed-height {
@@ -122,7 +122,7 @@
   }
 }
 
-@utility ui-dialog-scroll {
+@utility ui-dialog-scroller {
   flex-grow: 1;
 
   .ui-dialog-fixed-height > & {

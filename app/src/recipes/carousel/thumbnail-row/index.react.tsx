@@ -1,6 +1,6 @@
 import {
   Carousel,
-  CarouselViewport,
+  CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 
@@ -27,7 +27,7 @@ export default function Example() {
       {/* The bleed leaves room around a thumbnail that grows, and the buttons
           center on the thumbnails, below that room, not on their titles. */}
       <Carousel $kind="row" $bleed={3} $buttonCenter="calc(11em * 9 / 32)">
-        <CarouselViewport aria-labelledby="continue-watching" render={<ul />}>
+        <CarouselScroller aria-labelledby="continue-watching" render={<ul />}>
           {episodes.map((episode, index) => (
             <li key={episode.id} className="shrink-0">
               <a
@@ -46,7 +46,7 @@ export default function Example() {
               </a>
             </li>
           ))}
-        </CarouselViewport>
+        </CarouselScroller>
       </Carousel>
     </section>
   );

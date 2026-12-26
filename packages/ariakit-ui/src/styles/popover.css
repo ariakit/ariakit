@@ -109,7 +109,7 @@
   }
 }
 
-@utility ui-popover-scroll {
+@utility ui-popover-scroller {
   overflow: auto;
   overscroll-behavior: contain;
 }

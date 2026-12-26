@@ -16,7 +16,7 @@ import {
   DialogDismiss,
   DialogHeading,
   DialogProvider,
-  DialogScroll,
+  DialogScroller,
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import { Input } from "@ariakit/ui/components/input.ariakit.react";
 import { useState } from "react";
@@ -194,11 +194,11 @@ export default function DialogExamples() {
             <DialogDisclosure $kind="bevel">Release notes</DialogDisclosure>
             <Dialog>
               <DialogHeading>Release notes</DialogHeading>
-              <DialogScroll>
+              <DialogScroller>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
-              </DialogScroll>
+              </DialogScroller>
               <DialogDismiss $kind="bevel">Done</DialogDismiss>
             </Dialog>
           </DialogProvider>
@@ -208,11 +208,11 @@ export default function DialogExamples() {
           <DialogDisclosure $kind="bevel">Release notes</DialogDisclosure>
           <Dialog className="flex max-h-64 flex-col">
             <DialogHeading>Release notes</DialogHeading>
-            <DialogScroll className="grid gap-3">
+            <DialogScroller className="grid gap-3">
               {releaseNotes.map((note) => (
                 <DialogDescription key={note}>{note}</DialogDescription>
               ))}
-            </DialogScroll>
+            </DialogScroller>
             <div className="flex justify-end gap-2">
               <DialogDismiss $kind="bevel">Done</DialogDismiss>
             </div>
@@ -228,7 +228,7 @@ export default function DialogExamples() {
             <DialogDisclosure $kind="bevel">Terms of service</DialogDisclosure>
             <Dialog>
               <DialogHeading>Terms of service</DialogHeading>
-              <DialogScroll>
+              <DialogScroller>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
@@ -241,7 +241,7 @@ export default function DialogExamples() {
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
-              </DialogScroll>
+              </DialogScroller>
               <DialogDismiss $kind="bevel">Agree</DialogDismiss>
             </Dialog>
           </DialogProvider>
@@ -251,11 +251,11 @@ export default function DialogExamples() {
           <DialogDisclosure $kind="bevel">Terms of service</DialogDisclosure>
           <Dialog className="flex flex-col">
             <DialogHeading>Terms of service</DialogHeading>
-            <DialogScroll className="grid gap-3">
+            <DialogScroller className="grid gap-3">
               {termsSections.map((section) => (
                 <DialogDescription key={section}>{section}</DialogDescription>
               ))}
-            </DialogScroll>
+            </DialogScroller>
             <div className="flex justify-end gap-2">
               <DialogDismiss $kind="bevel">Agree</DialogDismiss>
             </div>

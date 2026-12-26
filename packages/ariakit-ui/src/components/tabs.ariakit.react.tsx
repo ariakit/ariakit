@@ -55,7 +55,7 @@ import {
 import {
   Carousel,
   CarouselButton,
-  CarouselViewport,
+  CarouselScroller,
 } from "./carousel.ariakit.react.tsx";
 import type {
   CarouselButtonRender,
@@ -980,14 +980,14 @@ export function TabList({
         )}
         style={style}
       >
-        <CarouselViewport
+        <CarouselScroller
           ref={listRef}
           recipe={tabList}
           {...listProps}
           render={<ak.TabList {...rest} />}
         >
           {items}
-        </CarouselViewport>
+        </CarouselScroller>
       </Carousel>
     );
   }
@@ -995,7 +995,7 @@ export function TabList({
     // The row stays mounted for adjacent controls. Hide the scroll buttons with
     // the list.
     return (
-      <CarouselViewport
+      <CarouselScroller
         ref={listRef}
         recipe={tabList}
         {...variantProps}
@@ -1004,20 +1004,20 @@ export function TabList({
         render={<ak.TabList {...rest} />}
       >
         {items}
-      </CarouselViewport>
+      </CarouselScroller>
     );
   }
   // Keep scroll buttons outside the tablist role and hide them with the strip.
   return (
     <Carousel recipe={tabListCarousel} {...buttonProps} hidden={rest.hidden}>
-      <CarouselViewport
+      <CarouselScroller
         ref={listRef}
         recipe={tabList}
         {...variantProps}
         render={<ak.TabList {...rest} />}
       >
         {items}
-      </CarouselViewport>
+      </CarouselScroller>
     </Carousel>
   );
 }

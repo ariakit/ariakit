@@ -23,7 +23,7 @@ import {
   codeBlockCopy,
   codeBlockExpand,
   codeBlockHeader,
-  codeBlockScroll,
+  codeBlockScroller,
   codeBlockSkeletonToken,
   codeBlockTab,
   codeBlockTabSeparator,
@@ -37,7 +37,7 @@ import type { CarouselButtonRender } from "./carousel.ariakit.react.tsx";
 import {
   Carousel,
   CarouselButton,
-  CarouselViewport,
+  CarouselScroller,
 } from "./carousel.ariakit.react.tsx";
 import type { CopyButtonProps } from "./copy-button.ariakit.react.tsx";
 import { CopyButton } from "./copy-button.ariakit.react.tsx";
@@ -519,7 +519,7 @@ export function CodeBlockTabList({
       nextButton={getTabListButton(nextButton, "Next tabs")}
       hidden={rest.hidden}
     >
-      <CarouselViewport
+      <CarouselScroller
         ref={ref}
         recipe={codeBlockHeader}
         {...variantProps}
@@ -888,7 +888,7 @@ export interface CodeBlockCodeProps
   extends
     ak.RoleProps<"div">,
     VariantProps<typeof codeBlockCode>,
-    VariantProps<typeof codeBlockScroll> {
+    VariantProps<typeof codeBlockScroller> {
   /**
    * The HTML of the lines, such as the `html` of `highlight`. It renders as is,
    * so it must come from a trusted highlighter that escapes the code, as Shiki
@@ -985,7 +985,7 @@ export function CodeBlockCode({
 }: CodeBlockCodeProps) {
   const context = React.useContext(CodeBlockContext);
   const [variantProps, scrollAndRest] = splitProps(props, codeBlockCode);
-  const [scrollProps, rest] = splitProps(scrollAndRest, codeBlockScroll);
+  const [scrollProps, rest] = splitProps(scrollAndRest, codeBlockScroller);
   const scrollable = !scrollProps.$wrap;
   const lineCount = getLineCount(html, children);
   const blockMaxLines = context?.maxLines;
@@ -1103,7 +1103,7 @@ export function CodeBlockCode({
           {...(region && { role: "region" })}
           {...codeName}
           {...(!role && description)}
-          {...codeBlockScroll.jsx({
+          {...codeBlockScroller.jsx({
             ...scrollProps,
             $lineNumbers: lineNumbers,
             $maxLines: maxLines ?? undefined,
@@ -1141,7 +1141,7 @@ export interface CodeBlockPanelProps
     Omit<TabPanelProps, "render">,
     Pick<CodeBlockCodeProps, "html" | "copy">,
     VariantProps<typeof codeBlockCode>,
-    VariantProps<typeof codeBlockScroll> {}
+    VariantProps<typeof codeBlockScroller> {}
 
 /**
  * Renders the code of a file tab as a `CodeBlockCode`, whose panel is the panel
