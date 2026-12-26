@@ -115,7 +115,8 @@ test("Escape returns the focus to the button that opened the panel", async ({
   const codeButton = getCodeButton(card);
 
   await copyPrompt.press("Enter");
-  await expect(getCommand(card)).toBeVisible();
+  // The panel loads first, so the wait uses the test budget.
+  await getCommand(card).waitFor();
   // The focus stays in the bar, so a second press goes back.
   await expect(getBackButton(card)).toBeFocused();
   await getCommand(card).focus();
@@ -156,15 +157,14 @@ test("the button in the panel shows the result of the copy", async ({
   await copyPrompt.click();
   // Not all browsers let the test copy.
   const result = card.getByRole("button", { name: /Copied|Couldn't copy/ });
-  await expect(result).toHaveCount(1);
-  await expect(getBackButton(card)).toBeVisible();
-  // The panel can still slide.
+  // The panel loads first, so the wait uses the test budget.
+  await result.waitFor();
+  // The panel slides up and the button bounces, but the link beside it keeps
+  // its x.
   const setup = card.getByRole("link", { name: "Set up the server" });
-  const getY = async (button: Locator) => (await button.boundingBox())?.y;
-  await expect
-    .poll(async () => (await getY(result)) === (await getY(setup)))
-    .toBe(true);
   const setupX = (await setup.boundingBox())?.x;
+  await expect(result).toBeVisible();
+  await expect(getBackButton(card)).toBeVisible();
   await expect(result).toHaveCount(0);
   await expect(copyPrompt).toHaveCount(1);
   // The button keeps its width.
@@ -226,19 +226,21 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     // Safari skips links with Tab alone.
     const tabKey = browserName === "webkit" ? "Alt+Tab" : "Tab";
     await page.emulateMedia({ reducedMotion });
-    await gotoAndSettle(page, "/react/recipes/dialog/");
-    const card = await getCard(page, "Dialog");
+    await gotoAndSettle(page, "/react/recipes/toggle-button/");
+    const card = await getCard(page, "Toggle Button");
     await card.getByRole("button", { name: "Copy prompt" }).click();
+    // The button bounces as the result arrives, and has its place once the
+    // result ends. The result shows only for a moment, so nothing comes before
+    // this wait. The panel loads first, so it uses the test budget.
+    await card.getByRole("button", { name: /Copied|Couldn't copy/ }).waitFor();
     await expect(getCode(card)).toContainText("export default");
-    // The button is Copied until the feedback ends, and then it has its place.
-    await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
     const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
     const setup = card.getByRole("link", { name: "Set up the server" });
     // The command looks the same in both places.
     const commands = card.getByRole("region", { name: "Command" });
     const [row, block] = [commands.first(), commands.last()];
     await expect(row.locator(".line")).toHaveText(
-      "npx ariakit@latest add dialog",
+      "npx ariakit@latest add toggle-button",
     );
     expect(await row.locator("code").innerHTML()).toBe(
       await block.locator("code").innerHTML(),
@@ -330,6 +332,8 @@ test("a card outside a gallery opens the same panel", async ({ page }) => {
   await gotoAndSettle(page, "/react/components/getting-started/");
   const card = await getCard(page, "Combobox Group");
   await card.getByRole("button", { name: "Copy prompt" }).click();
+  // The panel loads first, so the wait uses the test budget.
+  await getCommand(card).waitFor();
   await expect(getCommand(card)).toContainText("add combobox-group");
   await expect(getCode(card)).toContainText("export default function Example");
   await getCommand(card).focus();

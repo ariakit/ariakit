@@ -147,13 +147,14 @@ for (const { access, copied } of [
     await card.getByRole("button", { name: "Copy prompt" }).click();
     await expect(getBackButton(card)).toBeVisible();
     release();
+    if (access === "plus") {
+      // The result shows only for a moment, so nothing comes before this wait.
+      await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+    }
     await expect(getCommand(card)).toBeVisible();
     await expect(
       card.getByRole("link", { name: "Get Ariakit Plus" }),
     ).toHaveCount(access === "plus" ? 0 : 1);
-    if (access === "plus") {
-      await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
-    }
     expect(await page.evaluate(() => navigator.clipboard.readText())).toEqual(
       typeof copied === "string" ? copied : expect.stringMatching(copied),
     );

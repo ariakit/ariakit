@@ -46,6 +46,8 @@ export function getCode(card: Locator) {
 /** Opens the panel of a card at its code, and waits for the code. */
 export async function openCode(card: Locator) {
   await getCodeButton(card).click();
+  // The panel loads first, so the wait uses the test budget, as in `getCard`.
+  await getCode(card).waitFor();
   await expect(getCode(card)).toContainText("export default");
 }
 
