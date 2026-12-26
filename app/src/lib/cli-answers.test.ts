@@ -134,7 +134,11 @@ function getPaths() {
     ...versions.map((version) => `files?names=ui/*&from=${version}`),
     "files?names=ui/*&from=2020-01-01",
   ];
-  return paths.flatMap((path) =>
+  // An old program does not say that it can read an answer without some texts.
+  const allPaths = paths.flatMap((path) =>
+    path.includes("ui/*") ? [path, `${path}&partial=true`] : path,
+  );
+  return allPaths.flatMap((path) =>
     versionOptions.map((version) => `${path}${version}`),
   );
 }
@@ -281,7 +285,7 @@ test("no answer for a free person has the text of a Plus component", async () =>
   const plusPath = `versions/${newVersion}/plus/ui.json`;
   // The server never even read it.
   expect(store.paths).not.toContain(plusPath);
-  const free = await get("files?names=ui/*");
+  const free = await get("files?names=ui/*&partial=true");
   expect(free.status).toBe(200);
   // An update sees that the files are there, and why it has no text of them.
   const info = { license: "Ariakit Plus" };
@@ -300,20 +304,18 @@ test("an old program updates before it can remove a file that needs Plus", async
   using client = new DatabaseSync(":memory:");
   const api = await createCliApi(client);
   const { send } = api;
-  const request = { ...files.request, path: "/api/cli/v1/files?names=ui/*" };
-  const old = { "user-agent": "ariakit/3.0.0-beta.1 (macOS)" };
-  const { status, answer } = errorExamples.UPGRADE;
+  const { request, status, answer } = errorExamples.UPGRADE;
   // Nothing needs Ariakit Plus yet.
-  expect((await send(request, old)).status).toBe(200);
+  expect((await send(request)).status).toBe(200);
   lockComponents(api, plusComponents);
-  expect(await send(request, old)).toEqual({ status, answer });
-  const next = { "user-agent": "ariakit/3.0.0-beta.2 (macOS)" };
-  expect((await send(request, next)).status).toBe(200);
+  expect(await send(request)).toEqual({ status, answer });
+  const next = { ...request, path: `${request.path}&partial=true` };
+  expect((await send(next)).status).toBe(200);
   // It can still add what is free, and a person with Plus gets all files.
   const button = { ...request, path: "/api/cli/v1/files?names=ui/button" };
-  expect((await send(button, old)).status).toBe(200);
+  expect((await send(button)).status).toBe(200);
   await givePlus(api);
-  expect((await send(request, old)).status).toBe(200);
+  expect((await send(request)).status).toBe(200);
 });
 
 test("no address answers with a cookie or a token", async () => {

@@ -364,7 +364,10 @@ export async function startServer(): Promise<TestServer> {
     const ids = new Set(items.flatMap((item) => item.files));
     if (hasAll) {
       for (const id of getComponentFiles(manifest)) {
-        if (!state.plus && isPlusPart(manifest, id)) continue;
+        if (!state.plus && isPlusPart(manifest, id)) {
+          if (search.get("partial") === "true") continue;
+          throw new ServerError(errorExamples.UPGRADE.answer);
+        }
         ids.add(id);
       }
     }

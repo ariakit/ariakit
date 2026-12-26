@@ -254,14 +254,18 @@ export const apiExamples = {
 
 /**
  * One request and answer for each error. The request alone does not lead to
- * `UPGRADE`, `LIMIT`, and `SERVER`: the first needs a program that is too old,
- * and the second needs many requests.
+ * `UPGRADE`, `LIMIT`, and `SERVER`: the first needs a component with Ariakit
+ * Plus, and the second needs many requests.
  */
 export const errorExamples: {
   [Code in ServerCode]: ApiExample<ErrorAnswer & { code: Code }>;
 } = {
   UPGRADE: {
-    request: session.request,
+    request: {
+      method: "GET",
+      path: "/api/cli/v1/files?names=ui/*",
+      signedIn: true,
+    },
     status: 426,
     answer: {
       code: "UPGRADE",

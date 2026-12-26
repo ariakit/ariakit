@@ -29,16 +29,10 @@ import {
   getListAnswer,
   getNamesAnswer,
 } from "./cli-answers.ts";
-import { CliError, getUpgradeError } from "./cli-error.ts";
+import { CliError } from "./cli-error.ts";
 import { countRequest } from "./cli-limit.ts";
 import { endCliSession, getCliUser } from "./cli-user.ts";
-import {
-  getCliCommand,
-  isCliPublic,
-  isOlderCli,
-  mcpNeedsPlus,
-  OLDEST_CLI,
-} from "./cli.ts";
+import { getCliCommand, isCliPublic, mcpNeedsPlus } from "./cli.ts";
 import { logError } from "./log-error.ts";
 import { hasPlus } from "./plus.ts";
 import { privateJson } from "./private-route.ts";
@@ -77,8 +71,6 @@ async function getAnswer(
   request: Request,
   { database, store, needsPlusForMCP = mcpNeedsPlus }: CliApi,
 ): Promise<ListAnswer | DocsAnswer | FilesAnswer | SessionAnswer> {
-  const userAgent = request.headers.get("user-agent");
-  if (isOlderCli(userAgent, OLDEST_CLI)) throw getUpgradeError();
   const user = await getCliUser(database, request);
   if (!user) {
     const message = "Sign in to your Ariakit account.";
@@ -101,7 +93,7 @@ async function getAnswer(
   if (address === `GET ${API_PATH}session`) {
     return { email: user.email, plus: await askPlus() };
   }
-  const params = { store, search, userAgent, hasPlus: askPlus };
+  const params = { store, search, hasPlus: askPlus };
   const answer = await getVersionAnswer(address, params);
   if (client.data === "cli") return answer;
   if (!needsPlusForMCP) return { ...answer, notice: BETA_NOTICE };

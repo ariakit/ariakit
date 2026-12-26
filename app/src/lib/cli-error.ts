@@ -8,7 +8,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { ErrorAnswer } from "ariakit/protocol";
-import { CLI_PACKAGE } from "./cli.ts";
 
 /** Ends a request of a program with an error of the contract. */
 export class CliError extends Error {
@@ -20,13 +19,4 @@ export class CliError extends Error {
     this.answer = answer;
     this.headers = headers;
   }
-}
-
-/** The error for an old program, which must update before it can go on. */
-export function getUpgradeError() {
-  return new CliError({
-    code: "UPGRADE",
-    message: "This version of ariakit is too old.",
-    command: `npx ${CLI_PACKAGE}`,
-  });
 }

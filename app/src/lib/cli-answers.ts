@@ -19,13 +19,9 @@ import type {
   VersionFiles,
 } from "ariakit/protocol";
 import { MAX_NAMES } from "ariakit/protocol";
-import { CliError, getUpgradeError } from "./cli-error.ts";
+import { CliError } from "./cli-error.ts";
 import { getSimilar } from "./cli-names.ts";
-import {
-  getCliCommand,
-  isOlderCli,
-  OLDEST_CLI_WITH_PLUS_PARTS,
-} from "./cli.ts";
+import { CLI_PACKAGE, getCliCommand } from "./cli.ts";
 import type { VersionStore } from "./versions.ts";
 import {
   findManifest,
@@ -39,8 +35,6 @@ import {
 export interface AnswerParams {
   store: VersionStore;
   search: URLSearchParams;
-  /** The header with the version of the program. */
-  userAgent?: string | null;
   /** Asks whether the person has Ariakit Plus. */
   hasPlus: () => Promise<boolean>;
 }
@@ -375,9 +369,14 @@ export async function getFilesAnswer(
     // A project can have a file from the time when it was free. So this is no
     // error, and the program sees in the manifest why the text is missing.
     const canHaveAll = !allFiles.some(isPlusId) || (await params.hasPlus());
-    const { userAgent = null } = params;
-    if (!canHaveAll && isOlderCli(userAgent, OLDEST_CLI_WITH_PLUS_PARTS)) {
-      throw getUpgradeError();
+    // An old program would take a file without its text for one that is gone,
+    // and remove it.
+    if (!canHaveAll && search.get("partial") !== "true") {
+      throw new CliError({
+        code: "UPGRADE",
+        message: "This version of ariakit is too old.",
+        command: `npx ${CLI_PACKAGE}`,
+      });
     }
     files.push(...allFiles.filter((id) => canHaveAll || !isPlusId(id)));
   }
