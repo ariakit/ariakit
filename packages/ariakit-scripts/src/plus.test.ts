@@ -4,6 +4,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
@@ -395,6 +396,33 @@ test("stops a commit with a private file, also in a worktree", () => {
     write(join(checkout, "public.txt"), publicFile);
     commit(checkout, "Record it");
   }
+});
+
+// Lefthook stages the changes of the formatter only after its last job.
+test("stops a commit whose files become private ones in the hook", () => {
+  const { root, git, write } = createRepositories();
+  setUpPlus(root);
+  const copies = ["copy of it.tsx", "código.tsx"];
+  for (const name of [...copies, "public.tsx", "deleted.tsx"]) {
+    write(join(root, name), `${getExample("first")}\n// ${name}\n`);
+  }
+  // The text of a link is only the path of its file.
+  symlinkSync("copy of it.tsx", join(root, "link.tsx"));
+  git(root, "add", "--all");
+  rmSync(join(root, "deleted.tsx"));
+  checkStagedFiles(root);
+  for (const name of copies) {
+    write(join(root, name), getExample("first"));
+  }
+  expect(() => checkStagedFiles(root)).toThrow(
+    /Unstage them:\ncopy of it\.tsx\ncódigo\.tsx$/,
+  );
+  // The commit gets the staged text, also when the folder has no file.
+  git(root, "add", "--all");
+  for (const name of copies) {
+    rmSync(join(root, name));
+  }
+  expect(() => checkStagedFiles(root)).toThrow("copy of it.tsx");
 });
 
 test("stops a commit with the private work of another branch", () => {

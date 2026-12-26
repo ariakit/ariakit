@@ -10,10 +10,6 @@ pre-commit:
   # so it has to finish first, and a failed job has to stop the ones after it.
   piped: true
   jobs:
-    # A copy of a private file would be public with the next push.
-    - name: plus
-      run: pnpm exec node packages/ariakit-scripts/src/plus.ts check
-
     - name: clean
       glob: "**/package.json"
       run: pnpm -r run --if-present clean
@@ -38,3 +34,8 @@ pre-commit:
           - name: oxfmt
             run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
             stage_fixed: true
+
+    # A copy of a private file would be public with the next push. The jobs
+    # above change staged files, so this one checks what the commit gets.
+    - name: plus
+      run: pnpm exec node packages/ariakit-scripts/src/plus.ts check

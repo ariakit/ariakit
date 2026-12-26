@@ -1,10 +1,13 @@
 // Works with the Plus examples in `app/src/plus`, which are in a private
 // repository. `pnpm plus --help` lists the commands. It needs no packages, so
 // it also runs before `pnpm install`.
+import { createHash } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempDisposableSync,
+  readFileSync,
   renameSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -335,21 +338,35 @@ export function revertCommit(root: string, ref: string) {
   });
 }
 
+/** Returns the hash that Git gives to a file, or null when there is no file. */
+function getFileHash(path: string) {
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return null;
+  const content = readFileSync(path);
+  return createHash("sha1")
+    .update(`blob ${content.length}\0`)
+    .update(content)
+    .digest("hex");
+}
+
 /** Fails when a staged file is the same as a private one. */
 function assertNoPrivateFiles(root: string) {
   const privateFiles = getFilesByHash(join(root, PLUS_DIR), "HEAD");
   // A private example can have a copy of a public file.
   const publicFiles = getFilesByHash(root, "HEAD");
+  const isPrivate = (hash: string | null | undefined) =>
+    !!hash && privateFiles.has(hash) && !publicFiles.has(hash);
   const args = ["diff", "--cached", "--raw", "--no-abbrev", "--diff-filter=d"];
-  const paths = git(root, args)
-    .split("\n")
-    .flatMap((line) => {
-      const [info = "", ...names] = line.split("\t");
-      const hash = info.split(" ")[3] ?? "";
-      if (!privateFiles.has(hash)) return [];
-      if (publicFiles.has(hash)) return [];
-      return names.at(-1) ?? "";
-    });
+  // Each file has two parts: its modes and hashes, and its path.
+  const parts = git(root, [...args, "--no-renames", "-z"]).split("\0");
+  const paths = parts.filter((path, i) => {
+    if (i % 2 === 0) return false;
+    // Lefthook formats the files before this check, but it stages the result
+    // only after its last job. Until then, only the folder has the new text.
+    return (
+      isPrivate(parts[i - 1]?.split(" ")[3]) ||
+      isPrivate(getFileHash(join(root, path)))
+    );
+  });
   if (!paths.length) return;
   throw new PlusError(
     `These files are the same as a private one in ${PLUS_DIR}, and this repository is public. Unstage them:\n${paths.join("\n")}`,
