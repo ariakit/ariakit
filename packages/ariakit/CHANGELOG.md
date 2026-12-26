@@ -1,5 +1,13 @@
 # ariakit
 
+## 3.0.0-beta.2
+
+### UI components with Ariakit Plus
+
+Some UI components now need Ariakit Plus, as some examples do. `list` marks them, and `add` says what you can add without it.
+
+When a file in your project needs Ariakit Plus in a new version, `update` keeps your last free file and says so.
+
 ## 3.0.0-beta.1
 
 ### Ariakit CLI and MCP server
