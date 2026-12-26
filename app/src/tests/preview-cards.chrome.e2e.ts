@@ -94,7 +94,8 @@ test("inline preview cards reload their example from its initial state", async (
 }) => {
   await gotoAndSettle(page, "/react/recipes/skeleton/");
   const card = page.getByRole("region", { name: "Timing" });
-  const status = card.getByRole("status");
+  // The bar of the card has a status of its own.
+  const status = card.locator("[data-preview-stage]").getByRole("status");
   await card.getByRole("radio", { name: "Medium" }).scrollIntoViewIfNeeded();
   // The server HTML only shows the loading status, so the loaded status means
   // the example hydrated.

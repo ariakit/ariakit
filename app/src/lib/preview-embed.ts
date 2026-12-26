@@ -139,9 +139,8 @@ export interface PreviewSizeMessage {
 
 /**
  * Reports an Escape that a preview page doesn't handle, so the card makes the
- * page inactive, and the docs page closes what it shows over the card, such as
- * the code sidebar. Frames deployed before this message, such as a Next.js
- * preview from an older deploy, do not send it.
+ * page inactive. Frames deployed before this message, such as a Next.js preview
+ * from an older deploy, do not send it.
  */
 export interface PreviewEscapeMessage {
   type: typeof PREVIEW_MESSAGE_TYPE;
@@ -258,9 +257,9 @@ export function setupPreviewEmbed() {
     return target.value;
   };
   // An Escape that the page doesn't handle goes to the docs page, which makes
-  // the page inactive and closes the code sidebar. An Ariakit popup stops the
-  // Escape that closes it on the document, so this listener on the window
-  // doesn't get that one. Each Escape closes one layer.
+  // the page inactive. An Ariakit popup stops the Escape that closes it on the
+  // document, so this listener on the window doesn't get that one. Each Escape
+  // closes one layer.
   window.addEventListener("keydown", (event) => {
     if (!event.isTrusted) return;
     if (event.key !== "Escape") return;

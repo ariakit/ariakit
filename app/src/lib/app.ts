@@ -201,5 +201,5 @@ export const APP_SECTION_NAVIGATION_ID = "app-section-navigation";
 export const APP_PLUS_LINK_ID = "app-plus-link";
 export const APP_DRAWER_ID = "app-drawer";
 export const THEME_PANEL_ID = "app-theme";
-// The code sidebar of a gallery hides the panel of the table of contents.
+// The styles of the rulers and of the table of contents use this id.
 export const APP_TOC_ID = "app-toc";

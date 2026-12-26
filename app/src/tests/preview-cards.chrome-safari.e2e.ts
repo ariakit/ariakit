@@ -121,25 +121,27 @@ test("Next.js preview cards show the loading state while their frame reloads", a
 });
 
 // Only browser chrome follows the width of its bar, so the address keeps the
-// room of the code label in a narrow card.
-test("Next.js preview cards hide the code label in narrow browser chrome", async ({
+// room of the label in a narrow card.
+test("Next.js preview cards hide the prompt label in narrow browser chrome", async ({
   page,
 }) => {
   await gotoAndSettle(page, "/react/recipes/tabs/");
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
   });
-  const label = card
-    .getByRole("button", { name: "Get code" })
-    .getByText("Get code");
-  const getLabelWidth = async () => (await label.boundingBox())?.width;
-  await expect.poll(getLabelWidth).toBeGreaterThan(1);
-  // A small phone viewport makes the bar of the tile narrower than 24rem.
-  await page.setViewportSize({ width: 360, height: 800 });
-  await expect.poll(getLabelWidth).toBeLessThanOrEqual(1);
+  const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
+  // Without its label, the button is as wide as it is high.
+  const getLabelRoom = async () => {
+    const box = await copyPrompt.boundingBox();
+    return box && box.width - box.height;
+  };
+  await expect.poll(getLabelRoom).toBeGreaterThan(1);
+  // A phone viewport makes the bar of the tile narrower than 32rem.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect.poll(getLabelRoom).toBeLessThanOrEqual(1);
   // The bar widens again, so the label shows again.
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect.poll(getLabelWidth).toBeGreaterThan(1);
+  await expect.poll(getLabelRoom).toBeGreaterThan(1);
 });
 
 // In Firefox on CI, the other frame didn't take focus from the card when the

@@ -135,28 +135,6 @@ test("selects the bounding box of an active tile in place of the ring", async ({
     });
 });
 
-test("hides the bounding boxes while the code sidebar is open", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await gotoAndSettle(page, "/react/recipes/table/");
-  const tile = page.getByRole("region", { name: "Table", exact: true });
-  const boundingBox = tile.locator("[data-tile-bounding-box]");
-  const getCode = tile.getByRole("button", { name: "Get code" });
-  await expect(boundingBox).toHaveAttribute("aria-hidden", "true");
-  await expect(boundingBox).toHaveCSS("visibility", "visible");
-  // Astro removes the ssr attribute once the island hydrates, and the button
-  // ignores clicks before that.
-  await expect(tile.locator("astro-island").first()).not.toHaveAttribute("ssr");
-  await getCode.click();
-  await expect(boundingBox).toHaveCSS("visibility", "hidden");
-  // The rows draw their own lines, and the grid isn't a stacking context, as
-  // the code sidebar requires.
-  await expect(page.locator(".preview-grid")).toHaveCSS("z-index", "auto");
-  await getCode.click();
-  await expect(boundingBox).toHaveCSS("visibility", "visible");
-});
-
 test("leaves the tiles of a component gallery without bounding boxes", async ({
   page,
 }) => {

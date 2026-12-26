@@ -1232,20 +1232,6 @@ export default function Example() {
       "utils/mark.server.ts needs utils/use-tone.ts, which is for the client",
     ],
     [
-      "a private style recipe that a server file uses",
-      {
-        ...gaugeRepository,
-        files: {
-          ...gaugeRepository.files,
-          "app/src/plus/ui/utils/mark.server.ts": `import { gaugeClass } from "../styles/gauge.ts";
-
-export const mark = \`<p class="\${gaugeClass}"></p>\`;
-`,
-        },
-      },
-      "cannot show components/gauge.styles.ts, which needs Ariakit Plus",
-    ],
-    [
       "docs that name the private package",
       {
         files: {

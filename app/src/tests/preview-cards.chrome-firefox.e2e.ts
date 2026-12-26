@@ -78,12 +78,14 @@ test("Escape keeps inline previews active while it clears a search field", async
   const article = page.getByRole("region", {
     name: "Whole-Step Select for Switching Neighbors",
   });
-  // The card hydrates as it comes near the viewport. Astro removes the ssr
-  // attribute of the island once it hydrates.
   await article.scrollIntoViewIfNeeded();
-  await expect(article.locator("astro-island").first()).not.toHaveAttribute(
-    "ssr",
-  );
+  // Astro removes the ssr attribute of the island before React finishes the
+  // hydration, which drops the fields that the test adds to the viewport. The
+  // card measures the range of its resize handle only after that.
+  await article
+    .getByRole("separator", { name: "Resize preview", includeHidden: true })
+    .and(page.locator(":not([aria-valuemax='0'])"))
+    .waitFor({ state: "attached" });
   const viewport = await getPreviewViewport(article);
   const inactiveEdge = await getViewportEdge(viewport);
   await addSearchFields(viewport);

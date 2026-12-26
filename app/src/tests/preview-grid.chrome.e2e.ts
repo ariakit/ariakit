@@ -20,7 +20,9 @@ test("gallery tiles in a row share its height", async ({ page }) => {
     page.getByRole("region", { name: title }).first();
   const article = getTile("Paragraph Lines");
   await article.scrollIntoViewIfNeeded();
-  await expect(article.getByRole("status")).toHaveText("Article loaded");
+  // The bar of the card has a status of its own.
+  const status = article.locator("[data-preview-stage]").getByRole("status");
+  await expect(status).toHaveText("Article loaded");
   // Each pair shares a row, and the shorter example doesn't make its tile
   // shorter.
   for (const [first, second] of [

@@ -12,20 +12,15 @@ import fs from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { ts } from "ts-morph";
 import { removeFrameworkSuffix } from "./framework.ts";
-import { isPlusFile } from "./plus-folder.ts";
 
-// The code panel shows the files of the private package @ariakit/ui as files of
-// the example, so that people can copy all the code that the example needs. The
-// ones that need Ariakit Plus have the same folders in app/src/plus/ui. The
-// folder comes from the path of a file, because a version for the CLI can come
-// from another checkout.
+// An example shows the files of the private package @ariakit/ui as its own
+// files, so that people can have all the code that it needs. The ones that need
+// Ariakit Plus have the same folders in app/src/plus/ui. The folder comes from
+// the path of a file, because a version for the CLI can come from another
+// checkout.
 const INLINED_SOURCE_PATTERN =
   /^(?<sourceDir>(?<rootDir>.*[\\/])(?:packages[\\/]ariakit-ui[\\/]src|app[\\/]src[\\/]plus[\\/]ui))[\\/]/;
 const STYLE_COMPONENT_SUFFIX = ".ariakit.react.tsx";
-const UTILS_FILE_NAME = "utils.ts";
-
-/** The name of the generated CSS file that imports all the shown CSS. */
-export const CSS_ENTRY_FILE_NAME = "index.css";
 
 export interface InlineOptions {
   /**
@@ -34,12 +29,10 @@ export interface InlineOptions {
    */
   styleComponents: boolean;
   /**
-   * Whether each util stays a file of its own, as the CLI copies them into a
-   * project. Then two examples never have different files with the same name. A
-   * style recipe that our server code calls also stays apart, because the file
-   * of its component is for the client.
+   * Whether an import of a file has the folder of the file, such as
+   * `./ui/button.tsx`.
    */
-  separateFiles?: boolean;
+  folders?: boolean;
 }
 
 interface InlinedPath {
@@ -99,22 +92,18 @@ function getStyleRecipeFile(sourceDir: string, stem: string) {
 }
 
 /**
- * Returns the name that the code panel shows for a file of the inlined package.
- * All files are flat, next to the example files:
+ * Returns the name of a file of the inlined package in an example. All files
+ * are flat, next to the example files:
  *
  * - `components/button.ariakit.react.tsx` and `styles/button.ts` →
  *   `button.tsx`, or `button.ts` for the style recipe file of an example
  *   without style components
- * - `utils/keys.ts` and `react-utils/is-iterable.ts` → `utils.ts`
- * - `utils/highlight.server.ts` → `highlight.server.ts`
+ * - `styles/layer.ts` → `layer.styles.ts`, for the style recipe of a component
+ *   that a server file needs, because the file of the component is for the
+ *   client
+ * - `utils/keys.ts` → `keys.ts`
+ * - `react-utils/is-iterable.react.ts` → `is-iterable.ts`
  * - `styles/button.css` → `button.css`
- *
- * The utils that need Ariakit Plus keep their own names, so that `utils.ts` has
- * only free ones.
- *
- * With `separateFiles`, the utils keep their own names, such as `keys.ts`, and
- * the style recipe file of a component that a server file needs becomes
- * `layer.styles.ts`.
  */
 export function getInlinedFileName(id: string, options: InlineOptions) {
   const { sourceDir, folder, name, stem } = parseInlinedPath(id);
@@ -122,17 +111,24 @@ export function getInlinedFileName(id: string, options: InlineOptions) {
   if (folder === "styles" && name.endsWith(".ts")) {
     if (!options.styleComponents) return name;
     if (!fs.existsSync(getStyleComponentFile(sourceDir, stem))) return name;
-    if (options.separateFiles && getServerFiles(sourceDir).has(id)) {
-      return `${stem}.styles.ts`;
-    }
+    if (getServerFiles(sourceDir).has(id)) return `${stem}.styles.ts`;
     return `${stem}.tsx`;
   }
-  if (options.separateFiles) return removeFrameworkSuffix(name);
-  // Server-only utils stay apart, so that browser code never imports them.
-  if (/\.server\.tsx?$/.test(name)) return name;
-  if (isPlusFile(id)) return removeFrameworkSuffix(name);
-  if (folder === "utils" || folder === "react-utils") return UTILS_FILE_NAME;
-  return name;
+  return removeFrameworkSuffix(name);
+}
+
+/**
+ * Returns the path of a file of the inlined package from the folder of an
+ * example. With `folders`, it has the same folders as in a new project with the
+ * CLI, such as `ui/button.tsx` or `ui/utils/keys.ts`. They are always next to
+ * the example, also when the CLI gives the example a folder of its own.
+ */
+export function getInlinedFilePath(id: string, options: InlineOptions) {
+  const fileName = getInlinedFileName(id, options);
+  if (!options.folders) return fileName;
+  const { folder } = parseInlinedPath(id);
+  const isUtil = folder !== "components" && folder !== "styles";
+  return isUtil ? `ui/utils/${fileName}` : `ui/${fileName}`;
 }
 
 /** Whether an import or export disappears when the types do. */
@@ -271,20 +267,6 @@ function wrapLongCommentParagraphs(comment: string) {
       return wrapped.join("\n");
     })
     .join("\n\n");
-}
-
-/**
- * Returns the generated CSS file that imports Tailwind CSS and then the given
- * shown CSS files, in the order in which they can use each other.
- */
-export function getCssEntryContent(cssFileNames: string[]) {
-  return [
-    "/* The styles of this example. Import this file in your app. If your app",
-    '   already imports "tailwindcss", put the other imports after that one. */',
-    '@import "tailwindcss";',
-    ...cssFileNames.map((name) => `@import "./${name}";`),
-    "",
-  ].join("\n");
 }
 
 export interface InlinedPart {
@@ -454,7 +436,7 @@ export function parseCode(fileName: string, content: string) {
 
 /**
  * Joins the import declarations that import from the same module into one
- * declaration, or one for types and one for values. After the code panel points
+ * declaration, or one for types and one for values. After an example points
  * imports to the shown files, an example that imported a style recipe and its
  * style component can import twice from `./button.tsx`.
  */
@@ -537,10 +519,10 @@ interface MergeInlinedFilesParams {
 }
 
 /**
- * Merges the source files of the inlined package that the code panel shows as
- * one file, such as a style recipe file and its style component file. Imports
- * point to the shown files, and imports between the merged parts go away.
- * Throws when two parts declare the same top-level name.
+ * Merges the source files of the inlined package that an example shows as one
+ * file, such as a style recipe file and its style component file. Imports point
+ * to the shown files, and imports between the merged parts go away. Throws when
+ * two parts declare the same top-level name.
  */
 export function mergeInlinedFiles({
   fileName,
@@ -556,11 +538,6 @@ export function mergeInlinedFiles({
     return `./${getFileName(target)}`;
   };
   for (const part of orderParts(parts)) {
-    if (fileName === UTILS_FILE_NAME && part.id.endsWith(".tsx")) {
-      throw new Error(
-        `The shown file ${fileName} can't contain JSX from ${part.id}. Move the JSX to a style component file.`,
-      );
-    }
     const file = parseCode(part.id, part.content);
     const owner = relative(getInlinedSourceDir(part.id), part.id);
     let body = "";
@@ -578,7 +555,7 @@ export function mergeInlinedFiles({
       );
       if (leadingComments?.length) {
         throw new Error(
-          `The code panel would drop the comment above an import in ${owner}. Move the comment below the imports.`,
+          `The shown file would drop the comment above an import in ${owner}. Move the comment below the imports.`,
         );
       }
       const specifier = getModuleSpecifier(statement);
@@ -638,7 +615,7 @@ function assertPlainSelfImport(statement: ts.ImportDeclaration, owner: string) {
       bindings.elements.some((element) => element.propertyName));
   if (!renamed) return;
   throw new Error(
-    `${owner} imports a file that the code panel merges with it under another name. Import the names as they are.`,
+    `${owner} imports a file that an example shows merged with it under another name. Import the names as they are.`,
   );
 }
 

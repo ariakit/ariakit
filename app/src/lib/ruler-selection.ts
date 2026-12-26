@@ -29,9 +29,7 @@ export function setupRulerSelection() {
     const header = selection?.parentElement;
     const ruler = document.querySelector('[data-app-ruler="top"]');
     if (!selection || !header || !ruler) return;
-    // The code sidebar rings the tile inside its box instead.
-    const ringedTile = tile?.closest("[data-code-open]") ? null : tile;
-    const tileRect = ringedTile?.getBoundingClientRect();
+    const tileRect = tile?.getBoundingClientRect();
     const rulerRect = ruler.getBoundingClientRect();
     // Less than a pixel past the edge is a fraction of a scroll position.
     const gap = tileRect ? tileRect.top - rulerRect.bottom : Number.NaN;
@@ -57,10 +55,10 @@ export function setupRulerSelection() {
   };
 
   // A tile becomes active as it takes the focus or a click, before or after the
-  // page scrolls to it. The code sidebar can open and close on an active tile.
+  // page scrolls to it.
   new MutationObserver(updateTile).observe(document.documentElement, {
     subtree: true,
-    attributeFilter: ["data-preview-active", "data-code-open"],
+    attributeFilter: ["data-preview-active"],
   });
   document.addEventListener("astro:after-swap", updateTile);
   document.addEventListener(

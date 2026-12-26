@@ -21,7 +21,7 @@ import { resolvePreviewRoots } from "./preview-discovery.ts";
 import { getInlinedFileName, isInlinedFile } from "./source-inline.ts";
 
 /** A version has only the React components. */
-export const inlineOptions = { styleComponents: true, separateFiles: true };
+export const inlineOptions = { styleComponents: true };
 
 const exampleKinds: string[] = [RECIPES_PREVIEW_KIND, COMPONENTS_PREVIEW_KIND];
 

@@ -15,23 +15,23 @@ import { getCollection } from "astro:content";
 import { getFrameworkByFilename } from "#app/lib/framework.ts";
 import {
   getPreviewCode,
-  getPreviewCodeFileUrl,
+  getPreviewCodeUrl,
   getPreviewCodeLanguage,
 } from "#app/lib/preview-code.ts";
 import { SANDBOX_PREVIEW_KIND } from "#app/lib/preview-config.ts";
 import type { Framework } from "#app/lib/schemas.ts";
-import type { Source, SourceFile } from "#app/lib/source.ts";
+import type { Source } from "#app/lib/source.ts";
 
 export const partial = true;
 
 interface Props {
-  name: string;
-  file: SourceFile;
+  fileName: string;
+  code: string;
 }
 
-// Writes the highlighted lines of each file that a preview card shows, so the
-// code dialog of the card loads them when their tabs show, without Shiki in the
-// browser or in the Worker.
+// Writes the highlighted lines of the entry file of each preview card, so the
+// panel of the card loads them when it opens, without Shiki in the browser or in
+// the Worker.
 export const getStaticPaths = (async () => {
   // The sources that preview cards show, which the source plugin builds like
   // the `?source` imports of the cards. Astro hoists this function out of the
@@ -66,32 +66,23 @@ export const getStaticPaths = (async () => {
   }
   const paths = await Promise.all(
     loaders.map(async ([framework, load]) => {
-      const source = await load();
-      return Object.entries(source.files).flatMap(([name, file]) => {
-        // The code of an example that needs Ariakit Plus is in no page.
-        if (file.plusLines != null) return [];
-        const url = getPreviewCodeFileUrl({
-          framework,
-          sourceName: source.name,
-          fileName: name,
-          sharedId: file.sharedId,
-        });
-        // The folder of this route is the partials path.
-        const params = { source: url.replace(/^\/partials\//, "") };
-        return [{ params, props: { name, file } }];
-      });
+      const { name, fileName, code, plusLines } = await load();
+      // The code of an example that needs Ariakit Plus is in no page.
+      if (plusLines != null) return [];
+      const url = getPreviewCodeUrl({ framework, sourceName: name, fileName });
+      // The folder of this route is the partials path.
+      const params = { source: url.replace(/^\/partials\//, "") };
+      return [{ params, props: { fileName, code } }];
     }),
   );
-  // Many sources show the same shared file, which has one page.
-  const pathsBySource = new Map(
-    paths.flat().map((path) => [path.params.source, path]),
-  );
-  return [...pathsBySource.values()];
+  return paths.flat();
 }) satisfies GetStaticPaths;
 
-const { name, file } = Astro.props;
-const code = getPreviewCode(file.content);
-const { html } = highlight(code, getPreviewCodeLanguage(name));
+const { fileName, code } = Astro.props;
+const { html } = highlight(
+  getPreviewCode(code),
+  getPreviewCodeLanguage(fileName),
+);
 ---
 
 <Fragment set:html={html} />

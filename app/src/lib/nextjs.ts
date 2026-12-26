@@ -170,6 +170,12 @@ export function isNextjsConventionFile(
   return NEXTJS_CONVENTION_FILES.includes(filename as NextjsConventionFile);
 }
 
+/** Returns the page or the layout that shows a Next.js example. */
+export function getNextjsEntryFile(dir: string) {
+  const files = ["layout.tsx", "page.tsx"].map((file) => join(dir, file));
+  return files.find((file) => fs.existsSync(file));
+}
+
 /**
  * Finds sibling Next.js convention files in the same directory as the given
  * file. Returns absolute paths to existing convention files, excluding the
