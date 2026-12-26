@@ -334,6 +334,27 @@ test("site navigation shows the link of the page when the page loads", async ({
   }
 });
 
+test("site navigation shows the link of the page before it hydrates", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  // Without module scripts, no island hydrates.
+  await page.route("**/*", (route) => {
+    if (route.request().resourceType() === "script") return route.abort();
+    return route.fallback();
+  });
+  for (const path of [
+    "/react/recipes/truncated-text/",
+    "/tailwind/styles/variants/",
+  ]) {
+    await page.goto(path);
+    const sidebar = page.locator("#app-navigation");
+    await expect(sidebar.locator("astro-island[ssr]")).toBeAttached();
+    await expect(sidebar.locator("[aria-current='page']")).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
 test("site navigation shows the link of the page when it opens", async ({
   page,
 }) => {
@@ -885,6 +906,26 @@ test("phone menu opens a navigation drawer", async ({ page }) => {
   await expect(
     page.getByRole("navigation", { name: "Menu" }),
   ).not.toBeVisible();
+});
+
+test("phone menu opens at its top on a page with a link further down", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, "/react/recipes/truncated-text/");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  const link = menu.getByRole("link", { name: "Truncated Text" });
+  await expect(link).toHaveAttribute("aria-current", "page");
+  // A list that scrolls to the link gets there when the open group has grown.
+  await expect(link).toBeVisible();
+  await expect
+    .poll(() =>
+      menu.evaluate((menu) => menu.getAnimations({ subtree: true }).length),
+    )
+    .toBe(0);
+  await expect(menu.getByRole("link", { name: "Recipes" })).toBeInViewport();
+  await expect(link).not.toBeInViewport();
 });
 
 test("phone menu marks only the page entry on a recipe page", async ({

@@ -70,6 +70,10 @@ export interface AppNavigationProps {
    * its links when they need more space. Use it only with collapsible groups.
    */
   fill?: boolean;
+  /**
+   * Whether the list scrolls to the link of the page. Defaults to `true`.
+   */
+  scrollToCurrent?: boolean;
 }
 
 /**
@@ -84,6 +88,7 @@ export function AppNavigation({
   links,
   collapsible = true,
   fill,
+  scrollToCurrent,
 }: AppNavigationProps) {
   const nextPathname = useNextPathname(pathname);
   const groups = groupsProp.map((group) => {
@@ -110,6 +115,7 @@ export function AppNavigation({
       // Span the sidebar body padding, so the groups meet the sidebar edges.
       $cover
       $fill={fill}
+      scrollToCurrent={scrollToCurrent}
     >
       {!!links?.length && (
         <NavList>
