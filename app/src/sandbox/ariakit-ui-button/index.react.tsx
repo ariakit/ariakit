@@ -3394,7 +3394,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Larger padding"
-        description="Beyond the default padding, the gaps in the row grow by half as much as the padding, so the icon and the count stay with the label."
+        description="Beyond the default padding, the gaps in the row grow by half as much as the padding, so the icon and the count stay with the label. In the last button, only the padding above and below is larger, and the lines keep their small gap."
         code={`
           <Button $border $p={4}>
             <ButtonSlot><FileText /></ButtonSlot>
@@ -3413,6 +3413,13 @@ export default function ButtonExamples() {
               <ButtonSlot $kind="text">12</ButtonSlot>
             </Button>
           ))}
+          <Button $border $p={4} $px="0.25rem" $gapY="auto">
+            <ButtonContent>
+              <ButtonLabel>Drafts</ButtonLabel>
+              <ButtonDescription>Not sent yet</ButtonDescription>
+            </ButtonContent>
+            <ButtonSlot $kind="text">12</ButtonSlot>
+          </Button>
         </div>
       </Example>
 
