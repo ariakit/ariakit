@@ -99,3 +99,14 @@ test("a missing part shows its code, and scrolls the long lines", () => {
     `<div><pre class="overflow-x-auto">${html}</pre></div>`,
   );
 });
+
+test("a missing install block shows the first command", () => {
+  const commands = [
+    { packageManager: "npm", html: "npm install react", text: "" },
+    { packageManager: "pnpm", html: "pnpm add react", text: "" },
+  ];
+  const element = createElement(MissingPart, { commands });
+  expect(renderToStaticMarkup(element)).toBe(
+    '<div><pre class="overflow-x-auto">npm install react</pre></div>',
+  );
+});
