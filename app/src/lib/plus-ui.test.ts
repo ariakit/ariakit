@@ -18,9 +18,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { highlight } from "@ariakit/ui/utils/highlight.server";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { findPlusCode } from "./plus-check.ts";
 import { plusStylesPlugin } from "./plus-folder.ts";
+import { missingPlusPlugin } from "./plus-missing.ts";
 import { previewConfig } from "./preview-config.ts";
 import { resolvePreviewRoots } from "./preview-discovery.ts";
 import { collectSource, sourcePlugin } from "./source.ts";
@@ -100,14 +101,20 @@ function createCheckout(files: Record<string, string> = {}) {
 async function loadSource(srcDir: string, dir: string) {
   const roots = resolvePreviewRoots({ ...previewConfig, srcDir });
   const { load } = sourcePlugin(roots);
-  if (typeof load !== "function") throw new TypeError("Expected a function");
+  const { resolveId } = missingPlusPlugin(srcDir);
+  if (typeof load !== "function" || typeof resolveId !== "function") {
+    throw new TypeError("Expected functions");
+  }
   const context = {
     addWatchFile() {},
-    resolve: (path: string, importer: string) => ({
-      id: path.startsWith("#app/")
+    resolve(path: string, importer: string) {
+      const missing: unknown = Reflect.apply(resolveId, null, [path, importer]);
+      if (typeof missing === "string") return { id: missing };
+      const id = path.startsWith("#app/")
         ? join(srcDir, path.slice("#app/".length))
-        : join(dirname(importer), path),
-    }),
+        : join(dirname(importer), path);
+      return { id };
+    },
   };
   const id = join(srcDir, dir, "index.react.tsx?source");
   const code: string = await Reflect.apply(load, context, [id]);
@@ -155,7 +162,7 @@ test("the source of an example has no code of the component", async () => {
   }
 });
 
-test.each(["recipes", "docs/components", "sandbox"])(
+test.each(["recipes", "docs/components"])(
   "nothing in the free folder %s can import it",
   async (folder) => {
     const { srcDir } = createCheckout({
@@ -178,7 +185,7 @@ test("nothing in the free package can import it", async () => {
   );
 });
 
-test.each(["recipes", "docs/components", "sandbox"])(
+test.each(["recipes", "docs/components"])(
   "nothing in the free folder %s can import it through the site",
   async (folder) => {
     const { srcDir } = createCheckout({
@@ -191,6 +198,67 @@ test.each(["recipes", "docs/components", "sandbox"])(
     );
   },
 );
+
+test("a sandbox can import it, but its source has no code of it", async () => {
+  const { srcDir } = createCheckout({
+    "app/src/components/speed.react.tsx": `export { Gauge } from "${gauge}";\n`,
+    "app/src/sandbox/direct/index.react.tsx": exampleCode,
+    "app/src/sandbox/site/index.react.tsx": `import { Gauge } from "#app/components/speed.react.tsx";\nexport default Gauge;\n`,
+  });
+  for (const name of ["sandbox/direct", "sandbox/site"]) {
+    const source = await loadSource(srcDir, name);
+    // Without the text, and also without a module that has it.
+    expect(source).toMatch(/"gauge\.tsx":\{[^}]*"content":""/);
+    expect(source).not.toContain("GaugeProps");
+  }
+});
+
+test("a sandbox that imports it also has a source without the folder", async () => {
+  vi.stubEnv("ARIAKIT_PLUS", "");
+  const { srcDir } = createCheckout({
+    "app/src/sandbox/direct/index.react.tsx": exampleCode,
+  });
+  rmSync(join(srcDir, "plus"), { recursive: true });
+  const source = await loadSource(srcDir, "sandbox/direct");
+  expect(source).toContain(`"index.tsx":`);
+  expect(source).not.toContain(`"gauge.tsx":`);
+});
+
+test.each([
+  [
+    "",
+    gauge,
+    /free\/index\.react\.tsx is free, but it imports \S+gauge\S+, which/,
+  ],
+  [
+    " through the site",
+    "#app/components/speed.react.tsx",
+    /free\/index\.react\.tsx is free, but it imports \S+gauge\S+ through \S+speed\.react\.tsx, which/,
+  ],
+])(
+  "a free example cannot import it%s without the folder",
+  async (_, path, message) => {
+    vi.stubEnv("ARIAKIT_PLUS", "");
+    const { srcDir } = createCheckout({
+      "app/src/components/speed.react.tsx": `export { Gauge } from "${gauge}";\n`,
+      "app/src/recipes/free/preview.json": metadata,
+      "app/src/recipes/free/index.react.tsx": `import { Gauge } from "${path}";\nexport default Gauge;\n`,
+    });
+    rmSync(join(srcDir, "plus"), { recursive: true });
+    await expect(loadSource(srcDir, "recipes/free")).rejects.toThrow(message);
+  },
+);
+
+test("a free example cannot import it through a sandbox", async () => {
+  const { srcDir } = createCheckout({
+    "app/src/sandbox/speed/speed.react.tsx": `export { Gauge } from "${gauge}";\n`,
+    "app/src/recipes/free/preview.json": metadata,
+    "app/src/recipes/free/index.react.tsx": `import { Gauge } from "#app/sandbox/speed/speed.react.tsx";\nexport default Gauge;\n`,
+  });
+  await expect(loadSource(srcDir, "recipes/free")).rejects.toThrow(
+    /free\/index\.react\.tsx is free, but it imports \S+gauge\S+ through \S+speed\.react\.tsx, which/,
+  );
+});
 
 test("a free helper of a private example cannot import it through the site", async () => {
   const speed = "#app/components/speed.react.tsx";

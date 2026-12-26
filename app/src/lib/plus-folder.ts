@@ -40,7 +40,7 @@ export function isPlusFile(path: string) {
 }
 
 const freeDirs =
-  /[\\/](?:packages[\\/]ariakit-ui[\\/]src|app[\\/]src[\\/](?:recipes|docs|sandbox)|nextjs[\\/]app)[\\/]/;
+  /[\\/](?:packages[\\/]ariakit-ui[\\/]src|app[\\/]src[\\/](?:recipes|docs)|nextjs[\\/]app)[\\/]/;
 
 /**
  * Whether a file is in a folder whose files are free, or work for everybody.
@@ -48,6 +48,15 @@ const freeDirs =
  */
 export function isFreeFile(path: string) {
   return freeDirs.test(path);
+}
+
+/**
+ * Whether a file is in a public sandbox. Nobody copies it, so it can use a
+ * private part, as the site can. A sandbox for Next.js cannot, because only
+ * Vite has the replacement for a checkout without the private folder.
+ */
+export function isSandboxFile(path: string) {
+  return /[\\/]app[\\/]src[\\/]sandbox[\\/]/.test(path);
 }
 
 /** The CSS file that imports the style recipes with Ariakit Plus in order. */

@@ -26,6 +26,7 @@ import {
   Example,
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
+import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
 
 const files = [
   "Budget 2027.xlsx",
@@ -122,6 +123,7 @@ export default function FloatingFrameExamples() {
           $rounded="2xl"
           className="relative h-56 overflow-hidden"
         >
+          <Pattern $kind="graph" className="absolute inset-0" />
           <FloatingFrame $p={1} className="absolute inset-e-3 top-3">
             <ak.Toolbar
               aria-label="Zoom"

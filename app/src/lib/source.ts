@@ -30,7 +30,12 @@ import {
   isNextjsConventionFile,
 } from "./nextjs.ts";
 import { isInDirectory } from "./path.ts";
-import { isFreeFile, isPlusFile } from "./plus-folder.ts";
+import {
+  isFreeFile,
+  isPlusFile,
+  isSandboxFile,
+  PLUS_DIR,
+} from "./plus-folder.ts";
 import { getPreviewCodeLines } from "./preview-code.ts";
 import { getPreviewIdFromDir, isPlusPreview } from "./preview-discovery.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
@@ -334,6 +339,8 @@ interface CachedFileData {
   localDeps: string[];
   /** The local files that the import specifiers of the file resolve to. */
   imports: Record<string, string>;
+  /** An import of a private part that this checkout does not have. */
+  missingPlus?: string;
 }
 
 // The files that one `?source` module collects.
@@ -575,6 +582,9 @@ async function resolveImport(
   }
   const resolved = await context.resolve(id, importer);
   if (!resolved) return null;
+  // The module of a plugin, such as the replacement of a missing private part,
+  // has no file.
+  if (resolved.id.startsWith("\0")) return null;
   return {
     id: resolved.id,
     external: false,
@@ -660,7 +670,12 @@ async function loadSourceFile(
   const imports = getImportPaths(content);
   for (const importPath of imports) {
     const resolved = await resolveImport(context, importPath, id);
-    if (!resolved) continue;
+    if (!resolved) {
+      if (importPath.startsWith(`#app/${PLUS_DIR}/`)) {
+        data.missingPlus = importPath;
+      }
+      continue;
+    }
     const { resolvedPath } = resolved;
     // The code panel shows the files of the inlined package as local files.
     const inlined = !!resolvedPath && isInlinedFile(resolvedPath);
@@ -1145,19 +1160,18 @@ export interface CollectSourceParams {
 
 /**
  * Stops when a free file leads to one that needs Ariakit Plus. The site itself
- * can import a private part, so a path through it counts too. When the entry is
- * not private, everybody can read all of its files.
+ * and a sandbox can import a private part, so a path through them counts too.
+ * Everybody can read all files of any other entry that is not private.
  */
 function assertNoPlusImport({ graph }: SourceCollection, entry: string) {
-  const isFree = isPlusFile(entry)
-    ? isFreeFile
-    : (id: string) => !isPlusFile(id);
+  const canImport = isPlusFile(entry) || isSandboxFile(entry);
+  const isFree = canImport ? isFreeFile : (id: string) => !isPlusFile(id);
   for (const start of [...graph.keys()].filter(isFree)) {
     const visited = new Set([start]);
     // The set grows while the loop reads it.
     for (const id of visited) {
       const imports = graph.get(id)?.localDeps ?? [];
-      const plusId = imports.find(isPlusFile);
+      const plusId = imports.find(isPlusFile) ?? graph.get(id)?.missingPlus;
       if (plusId) {
         const through = id === start ? "" : ` through ${id}`;
         throw new Error(
@@ -1294,10 +1308,12 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
       const entry = id.replace(queryString, "");
       const collected = await collectSource({ entry, context: this });
       const source = { name: getSourceName(dirname(id)), ...collected };
-      // Its folder or its mark decides if the module can have the code.
+      // Its mark or a private file in it decides if the module can have the
+      // code.
       this.addWatchFile(join(dirname(entry), "preview.json"));
       const isPlus =
-        isPlusFile(entry) || (await isPlusPreview(roots, source.name));
+        Object.values(source.files).some((file) => isPlusFile(file.id)) ||
+        (await isPlusPreview(roots, source.name));
       return getSourceModuleCode(isPlus ? hidePlusCode(source) : source);
     },
   };
