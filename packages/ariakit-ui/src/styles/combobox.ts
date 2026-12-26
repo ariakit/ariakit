@@ -25,6 +25,7 @@ import {
   optionSlot,
 } from "./option.ts";
 import { popover } from "./popover.ts";
+import { scrollbar } from "./scrollbar.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
@@ -71,7 +72,7 @@ export const comboboxErrorText = controlFieldErrorText;
 
 /** A scrollable combobox popup constrained to its available space. */
 export const comboboxPopover = cv({
-  extend: [popover],
+  extend: [popover, scrollbar],
   class: "ui-combobox-popover",
   defaultVariants: {
     // The options keep their lg radius: the popup adds its padding and border
@@ -84,6 +85,7 @@ export const comboboxPopover = cv({
 
 /** A scrollable list of combobox options. */
 export const comboboxList = cv({
+  extend: [scrollbar],
   class: "ui-combobox-list",
 });
 

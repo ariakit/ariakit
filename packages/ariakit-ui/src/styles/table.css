@@ -103,7 +103,8 @@
        with the frame. Retain the gutter even between horizontal frames where
        cover doesn't extend. Clamp at zero for large margins or borders. */
     --table-cover-gutter-s: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-s, 0) * 1px));
-    --table-cover-gutter-e: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-e, 0) * 1px));
+    /* The scrollbar of an area around the table is in this gutter. */
+    --table-cover-gutter-e: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-e, 0) * 1px - var(--scrollbar-room)));
   }
 }
 

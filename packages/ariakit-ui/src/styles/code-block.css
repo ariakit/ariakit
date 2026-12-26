@@ -209,6 +209,8 @@
      textFrame (frame padding plus half the leading around capitals) minus a
      sixth of a character for monospace side bearings. */
   padding-inline: 0;
+  /* The horizontal scrollbar takes its room from the padding below the code. */
+  padding-block-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room-x));
   --code-block-px: calc(var(--ak-frame-padding,0px) + (1lh - 1cap) * 0.5 - 1ch / 6);
 
   & .line {

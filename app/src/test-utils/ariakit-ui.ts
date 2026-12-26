@@ -267,14 +267,20 @@ export async function tabInto(page: Page, box: Locator) {
 /**
  * Counts the animations running on an overlay and its content. Ariakit renders
  * the backdrop of a dialog as the element right before it, so a dialog passes
- * `withBackdrop` to count the backdrop too.
+ * `withBackdrop` to count the backdrop too. It leaves out animations that
+ * follow a scroll position, such as those of the scrollbar style recipe, which
+ * run as long as their element.
  */
 export function countAnimations(overlay: Locator, withBackdrop = false) {
   return overlay.evaluate((node, backdrop) => {
-    const count = node.getAnimations({ subtree: true }).length;
+    const countTimed = (animations: Animation[]) =>
+      animations.filter(
+        (animation) => animation.timeline instanceof DocumentTimeline,
+      ).length;
+    const count = countTimed(node.getAnimations({ subtree: true }));
     if (!backdrop) return count;
     const element = node.previousElementSibling;
     if (!element) return Number.NaN;
-    return count + element.getAnimations().length;
+    return count + countTimed(element.getAnimations());
   }, withBackdrop);
 }

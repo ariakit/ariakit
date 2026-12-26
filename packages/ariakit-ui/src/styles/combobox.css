@@ -42,6 +42,12 @@
   .ui-combobox-input + & {
     margin-top: var(--spacing);
   }
+
+  .ui-combobox-popover > & {
+    /* Reach the end of the popup, so the scrollbar goes in its padding. */
+    margin-inline-end: calc(var(--ak-frame-padding) * -1);
+    padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
+  }
 }
 
 @utility ui-combobox-item {

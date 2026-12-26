@@ -12,6 +12,7 @@ import type { EdgeColorValues } from "./edge.ts";
 import { frame } from "./frame.ts";
 import { hover } from "./hover.ts";
 import { getStructuralLayer, hasLayerBackground, layer } from "./layer.ts";
+import { scrollbar } from "./scrollbar.ts";
 import {
   slotFrame,
   slotFrameContent,
@@ -297,6 +298,7 @@ export const tableCaption = cv({
 
 /** A scrollable table viewport with scrollbars that follow its color scheme. */
 export const tableScroller = cv({
+  extend: [scrollbar],
   class: "ui-table-scroller",
 });
 

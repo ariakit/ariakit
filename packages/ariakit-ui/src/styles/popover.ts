@@ -2,6 +2,7 @@ import { cv } from "clava";
 import { button } from "./button.ts";
 import { floatingFrame } from "./floating-frame.ts";
 import { frameBase } from "./frame.ts";
+import { scrollbar } from "./scrollbar.ts";
 import { hasSelectedSurface } from "./selected.ts";
 
 /**
@@ -78,7 +79,7 @@ export const popoverDismiss = cv({
  * A scrollable viewport that uses the popover surface without painting its own.
  */
 export const popoverScroll = cv({
-  extend: [frameBase],
+  extend: [frameBase, scrollbar],
   class: "ui-popover-scroll",
   defaultVariants: {
     $cover: true,

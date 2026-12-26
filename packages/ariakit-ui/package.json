@@ -151,6 +151,7 @@
     "./styles/radio": "./src/styles/radio.ts",
     "./styles/rolling-number": "./src/styles/rolling-number.ts",
     "./styles/rolling-number.css": "./src/styles/rolling-number.css",
+    "./styles/scrollbar": "./src/styles/scrollbar.ts",
     "./styles/segment": "./src/styles/segment.ts",
     "./styles/segment.css": "./src/styles/segment.css",
     "./styles/selected": "./src/styles/selected.ts",

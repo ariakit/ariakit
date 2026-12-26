@@ -1,5 +1,6 @@
 import { cv, cx } from "clava";
 import { frame, frameBase } from "./frame.ts";
+import { scrollbar } from "./scrollbar.ts";
 import { skeletonLine } from "./skeleton.ts";
 import { tab, tabList, tabPanels, tabSeparator, tabs } from "./tabs.ts";
 import { text } from "./text.ts";
@@ -220,7 +221,7 @@ export const codeBlockCode = cv({
  * `codeBlockMarkedText`.
  */
 export const codeBlockScroll = cv({
-  extend: [frameBase, text],
+  extend: [frameBase, text, scrollbar],
   class: [
     "ui-code-block-scroll",
     // This class overlays the copy button in the code's grid cell while

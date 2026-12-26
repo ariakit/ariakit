@@ -1,7 +1,10 @@
 import { expect, test, beforeEach } from "vitest";
 import { commands, page } from "vitest/browser";
 import { setChecked } from "#app/test-utils/browser.ts";
-import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
+import {
+  countTimedAnimations,
+  getBox,
+} from "#app/test-utils/browser/ariakit-ui.ts";
 import {
   expectAligned,
   expectCentered,
@@ -503,7 +506,9 @@ test("keeps areas on the column throughout a fold", async () => {
   await expect.element(getSidebar("Start sidebar")).toHaveStyle("width: 320px");
   // A new shell can animate its lengths in some browsers, which could start a
   // part's motion before the fold that this samples.
-  await expect.poll(() => document.getAnimations().length).toBe(0);
+  await expect
+    .poll(() => countTimedAnimations(document.getAnimations()))
+    .toBe(0);
   const input = page.getByRole("checkbox", { name: "Start sidebar" }).element();
   if (!(input instanceof HTMLInputElement)) {
     throw new Error("Missing toggle");

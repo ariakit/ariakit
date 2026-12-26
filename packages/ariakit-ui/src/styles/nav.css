@@ -119,6 +119,8 @@
   isolation: isolate;
   /* Bars in top-level rows reach the navigation padding edge. */
   --nav-bar-gap: var(--ak-frame-padding);
+  /* A navigation that covers a scroll area ends at its scrollbar. */
+  --nav-bar-gap-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
   /* Extend hit areas into the preceding row gap, excluding any extra space
      before a group. Touching rows need no extension. */
   --nav-row-hit-gap: max(0px, var(--list-gap));
@@ -613,8 +615,8 @@
          its own padding. */
       margin-inline-start: calc(var(--disclosure-body-ps) * -1);
       padding-inline-start: var(--disclosure-body-ps);
-      margin-inline-end: calc(var(--ak-frame-padding) * -1);
-      padding-inline-end: var(--ak-frame-padding);
+      padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
+      margin-inline-end: calc(max(0px, var(--ak-frame-padding) - var(--scrollbar-room)) * -1);
       margin-top: calc(var(--nav-group-gap) / 2 - var(--list-gap));
       padding-top: calc(var(--nav-group-gap) / 2);
     }
@@ -631,9 +633,10 @@
       @apply border-t;
       /* The group reads the navigation's inherited frame padding. Its margins
          reach past that padding, and its own padding keeps the rows in
-         place. */
-      margin-inline: calc(var(--ak-frame-padding) * -1);
-      padding-inline: var(--ak-frame-padding);
+         place. The end padding of a navigation that covers a scroll area is
+         smaller by the room of the scrollbar. */
+      margin-inline: calc(var(--ak-frame-padding) * -1) calc(max(0px, var(--ak-frame-padding) - var(--scrollbar-room)) * -1);
+      padding-inline: var(--ak-frame-padding) max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
       margin-top: calc(var(--nav-group-gap) / 2 - var(--list-gap));
       padding-top: calc(var(--nav-group-gap) / 2);
     }
@@ -843,6 +846,7 @@
     &.ui-nav-link-bar--side-end {
       inset-inline-start: calc(100% + var(--control-border, 0px) + var(--bar-offset));
       --bar-edge: var(--nav-edge-end,0px);
+      --bar-gap: var(--nav-bar-gap-end,0px);
     }
   }
 
@@ -854,7 +858,7 @@
     &.ui-nav-link-bar--side-end {
       /* End bars of nested rows measure from the navigation padding, so the bar
          follows a row that a padded body insets. */
-      --bar-gap: var(--nav-bar-gap,0px);
+      --bar-gap: var(--nav-bar-gap-end,0px);
     }
 
     &.ui-nav-link-bar--guide:not(.ui-nav-link-bar--side-end) {
