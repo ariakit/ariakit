@@ -29,6 +29,7 @@ import {
   NavBarTravelContext,
   useNavBarTravel,
 } from "../react-utils/use-nav-bar-travel.react.ts";
+import { useScrollToCurrent } from "../react-utils/use-scroll-to-current.react.ts";
 import { carouselViewportBase } from "../styles/carousel.ts";
 import { isNamedBarOffset } from "../styles/control.ts";
 import { frame } from "../styles/frame.ts";
@@ -261,6 +262,16 @@ export interface NavProps
    */
   landmark?: boolean;
   /**
+   * Whether a vertical navigation brings its current link into view when it
+   * first shows and when the current link changes. It scrolls the nearest
+   * scroll container around the link, such as a sidebar or the open section of
+   * a filled `NavDisclosureGroup`, but never the page or a container with the
+   * main content. A link that is already in view stays where it is. Set `false`
+   * for a list that renders only the rows in view, where the link can appear
+   * while the person scrolls. Defaults to `true`.
+   */
+  scrollToCurrent?: boolean;
+  /**
    * Renders scroll buttons before and after a horizontal navigation, outside
    * the landmark. They show with a fine pointer while the navigation can scroll
    * toward their side. Defaults to `true`.
@@ -336,6 +347,7 @@ export function Nav({
   guide,
   marker,
   landmark,
+  scrollToCurrent = true,
   ref,
   buttons,
   previousButton,
@@ -382,6 +394,10 @@ export function Nav({
   // A bar that is not on the guide travels from the last current link to the
   // new one.
   const barTravel = useNavBarTravel({ rootRef });
+  useScrollToCurrent({
+    rootRef,
+    enabled: scrollToCurrent && variants.$layout !== "horizontal",
+  });
   const navigation = () => {
     // A render prop from the caller still decides the element.
     const element = isLandmark ? undefined : <div />;

@@ -236,6 +236,33 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   });
 }
 
+test("the active page part glides from its last place when the navigation scrolls to the next link", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await gotoAndSettle(page, "/react/recipes/truncated-text/");
+  // The part stays where its glide starts.
+  const session = await page.context().newCDPSession(page);
+  await session.send("Animation.enable");
+  await session.send("Animation.setPlaybackRate", { playbackRate: 0 });
+  const from = await getBox(page, "#app-navigation [aria-current]");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Recipes" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "App Shell", level: 1 }),
+  ).toBeVisible({ timeout: 0 });
+  await expect
+    .poll(
+      async () => (await getBox(page, "#app-navigation [aria-current]")).top,
+    )
+    .toBeLessThan(from.top);
+  await expect
+    .poll(async () => (await getBox(page, '[data-app-ruler-part="start"]')).top)
+    .toBeCloseTo(from.top, 0);
+});
+
 test("a scroll ends the glide of the active page part", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gotoAndSettle(page, recipePath);

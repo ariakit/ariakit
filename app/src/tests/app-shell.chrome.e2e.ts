@@ -318,6 +318,105 @@ test("site navigation fills the sidebar with the open group", async ({
   expect(guides.y + guides.height).toBeCloseTo(sidebar.y + sidebar.height, -1);
 });
 
+test("site navigation shows the link of the page when the page loads", async ({
+  page,
+}) => {
+  // The body of the group scrolls the recipes, and the sidebar the styles.
+  await page.setViewportSize({ width: 1280, height: 480 });
+  for (const path of [
+    "/react/recipes/truncated-text/",
+    "/tailwind/styles/variants/",
+  ]) {
+    await page.goto(path);
+    const navigation = page.getByRole("navigation", { name: "Site" });
+    await expect(navigation.locator("[aria-current='page']")).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
+test("site navigation shows the link of the page before it hydrates", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  // Without module scripts, no island hydrates.
+  await page.route("**/*", (route) => {
+    if (route.request().resourceType() === "script") return route.abort();
+    return route.fallback();
+  });
+  for (const path of [
+    "/react/recipes/truncated-text/",
+    "/tailwind/styles/variants/",
+  ]) {
+    await page.goto(path);
+    const sidebar = page.locator("#app-navigation");
+    await expect(sidebar.locator("astro-island[ssr]")).toBeAttached();
+    await expect(sidebar.locator("[aria-current='page']")).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
+test("site navigation shows the link of the page when it opens", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("app-panel:app-navigation", "false");
+  });
+  await gotoAndSettle(page, "/react/recipes/truncated-text/");
+  await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Site" })
+      .getByRole("link", { name: "Truncated Text" }),
+  ).toBeInViewport();
+});
+
+test("site navigation keeps the link of the next page in place while its group opens", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/components/getting-started/");
+  // Records each place of the link once it's the link of the page.
+  await page.evaluate(() => {
+    const places = document.createElement("output");
+    places.id = "link-places";
+    places.hidden = true;
+    // The client router replaces the body, not the root.
+    document.documentElement.append(places);
+    const tops = new Set<number>();
+    const record = () => {
+      const link = document.querySelector(
+        "#app-navigation [href='/react/components/separator/'][aria-current]",
+      );
+      if (link) {
+        tops.add(Math.round(link.getBoundingClientRect().top));
+        places.value = [...tops].join(" ");
+      }
+      requestAnimationFrame(record);
+    };
+    record();
+  });
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Components" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Separator", level: 1 }),
+  ).toBeVisible({ timeout: 0 });
+  const navigation = page.getByRole("navigation", { name: "Site" });
+  // The open group fills the sidebar once it's done, so the closed one after it
+  // reaches the bottom.
+  await expect
+    .poll(async () => {
+      const sidebar = await navigation.boundingBox();
+      const guides = await navigation
+        .getByRole("button", { name: "Guides" })
+        .boundingBox();
+      if (!sidebar || !guides) return null;
+      return sidebar.y + sidebar.height - (guides.y + guides.height);
+    })
+    .toBeLessThan(2);
+  await expect(page.locator("#link-places")).toHaveText(/^\d+$/);
+});
+
 test("site navigation links take the lg radius of an option", async ({
   page,
 }) => {
@@ -807,6 +906,26 @@ test("phone menu opens a navigation drawer", async ({ page }) => {
   await expect(
     page.getByRole("navigation", { name: "Menu" }),
   ).not.toBeVisible();
+});
+
+test("phone menu opens at its top on a page with a link further down", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, "/react/recipes/truncated-text/");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  const link = menu.getByRole("link", { name: "Truncated Text" });
+  await expect(link).toHaveAttribute("aria-current", "page");
+  // A list that scrolls to the link gets there when the open group has grown.
+  await expect(link).toBeVisible();
+  await expect
+    .poll(() =>
+      menu.evaluate((menu) => menu.getAnimations({ subtree: true }).length),
+    )
+    .toBe(0);
+  await expect(menu.getByRole("link", { name: "Recipes" })).toBeInViewport();
+  await expect(link).not.toBeInViewport();
 });
 
 test("phone menu marks only the page entry on a recipe page", async ({

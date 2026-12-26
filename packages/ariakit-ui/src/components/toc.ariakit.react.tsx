@@ -35,6 +35,11 @@ import {
   tocLinkMarker,
   tocList,
 } from "../styles/toc.ts";
+import {
+  getScrollPadding,
+  isScrollContainer,
+  isVisible,
+} from "../utils/scroll-container.ts";
 
 // The end of the page slides the activation line to this distance above the
 // bottom of the scroll container, so the last heading can still pass it.
@@ -122,10 +127,6 @@ function getTarget(doc: Document, href?: string) {
   return id ? doc.getElementById(id) : null;
 }
 
-function isVisible(element: Element) {
-  return element.getClientRects().length > 0;
-}
-
 /**
  * Checks whether a link's target is visible. Hidden content can keep its boxes,
  * such as closed details or a panel that collapses with a transition and hides
@@ -137,14 +138,6 @@ function isTargetVisible(target: Element) {
   }
   if (!isVisible(target)) return false;
   return getWindow(target).getComputedStyle(target).visibility === "visible";
-}
-
-function isScrollContainer(element: Element) {
-  const { overflowY } = getWindow(element).getComputedStyle(element);
-  if (!/auto|scroll|overlay/.test(overflowY)) return false;
-  // A container that clips another axis also computes a scrollable value here,
-  // but only one with overflowing content moves its headings.
-  return element.scrollHeight > element.clientHeight + 1;
 }
 
 /**
@@ -178,17 +171,6 @@ function getScrollContainer(element: Element) {
     parent = parent.parentElement;
   }
   return null;
-}
-
-/**
- * Resolves percentage scroll padding against the container height and scales
- * fixed lengths by the element's zoom.
- */
-function getScrollPadding(value: string, height: number, zoom = 1) {
-  if (value.endsWith("%")) {
-    return (Number.parseFloat(value) / 100) * height;
-  }
-  return (Number.parseFloat(value) || 0) * zoom;
 }
 
 interface GetSectionsParams {

@@ -1,6 +1,7 @@
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
 import { getDocument, getWindow, isNode } from "@ariakit/utils";
 import * as React from "react";
+import { isVisible } from "../utils/scroll-container.ts";
 
 /**
  * The elements of a link that the bar range measures. Refs, not elements, so
@@ -78,10 +79,6 @@ export function isViewTransitionAnimation(event: Event) {
   const { pseudoElement } = event;
   if (typeof pseudoElement !== "string") return false;
   return pseudoElement.startsWith("::view-transition");
-}
-
-function isVisible(element: Element) {
-  return element.getClientRects().length > 0;
 }
 
 // A piece with this inline duration takes a new range at once.

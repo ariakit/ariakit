@@ -612,6 +612,34 @@ const hasSidebar = sidebar && navigation.length > 0;
                 {pathname}
                 fill={collapsibleNavigation}
               />
+              {/* The navigation scrolls to the link of the page only once it
+                    hydrates. Until then, this script does it, so the list
+                    doesn't move after the first paint. */}
+              <script is:inline data-astro-rerun>
+                (() => {
+                  const island =
+                    document.currentScript?.parentElement?.querySelector(
+                      "astro-island[ssr]",
+                    );
+                  const link = island?.querySelector("[aria-current='page']");
+                  if (!link) return;
+                  const linkRect = link.getBoundingClientRect();
+                  let list = link.parentElement;
+                  while (list && list !== document.body) {
+                    const { overflowY } = getComputedStyle(list);
+                    if (overflowY === "auto" || overflowY === "scroll") {
+                      // scrollIntoView would also scroll the page.
+                      const rect = list.getBoundingClientRect();
+                      const middle = linkRect.top + linkRect.height / 2;
+                      if (middle < rect.bottom) return;
+                      const top = middle - (rect.top + rect.height / 2);
+                      list.scrollBy({ top, behavior: "instant" });
+                      return;
+                    }
+                    list = list.parentElement;
+                  }
+                })();
+              </script>
             </ShellSidebarBody>
             <div data-app-ruler-part="start" aria-hidden="true" />
           </ShellSidebar>
@@ -641,6 +669,7 @@ const hasSidebar = sidebar && navigation.length > 0;
             </TooltipButton>
           </ShellSidebarHeader>
           <ShellSidebarBody>
+            {/* The menu opens at its top, where the section links are. */}
             <AppNavigation
               client:load
               transition:persist={`drawer-navigation-${section ?? "site"}`}
@@ -648,6 +677,7 @@ const hasSidebar = sidebar && navigation.length > 0;
               groups={navigation}
               collapsible={collapsibleNavigation}
               {pathname}
+              scrollToCurrent={false}
             />
             <div class="grid gap-6 px-3 pt-6 pb-3">
               <span class="ak-ink-70 text-xs font-medium">Theme</span>
