@@ -29,8 +29,8 @@ export interface InlineOptions {
    */
   styleComponents: boolean;
   /**
-   * Whether an import of a file has the folder of the file, as the CLI writes
-   * it into a new project, such as `./ui/button.tsx`.
+   * Whether an import of a file has the folder of the file, such as
+   * `./ui/button.tsx`.
    */
   folders?: boolean;
 }
@@ -119,8 +119,9 @@ export function getInlinedFileName(id: string, options: InlineOptions) {
 
 /**
  * Returns the path of a file of the inlined package from the folder of an
- * example. With `folders`, it's the path that the CLI gives it in a new
- * project, such as `ui/button.tsx` or `ui/utils/keys.ts`.
+ * example. With `folders`, it has the same folders as in a new project with the
+ * CLI, such as `ui/button.tsx` or `ui/utils/keys.ts`. They are always next to
+ * the example, also when the CLI gives the example a folder of its own.
  */
 export function getInlinedFilePath(id: string, options: InlineOptions) {
   const fileName = getInlinedFileName(id, options);

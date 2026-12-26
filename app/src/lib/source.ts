@@ -132,8 +132,9 @@ export interface Source {
   /** The name of the entry file as it shows, such as `index.tsx`. */
   fileName: string;
   /**
-   * The code of the entry file. It imports the UI components as the CLI writes
-   * them into a project, such as `./ui/button.tsx`.
+   * The code of the entry file. It imports the UI components from a folder next
+   * to it, such as `./ui/button.tsx`. The CLI can write other paths, which
+   * depend on the example and on the project.
    */
   code: string;
   /**

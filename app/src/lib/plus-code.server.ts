@@ -40,7 +40,8 @@ function getShownPath(name: Name, id: FileId) {
   // The site shows a helper from another folder, such as the one of the recipe,
   // by its name alone.
   if (id.startsWith("examples/")) return base;
-  // The folders of our components in a new project. See `getInlinedFilePath`.
+  // The folders of our components, next to the example, as in
+  // `getInlinedFilePath`.
   return id.startsWith("utils/") ? `ui/utils/${base}` : `ui/${base}`;
 }
 

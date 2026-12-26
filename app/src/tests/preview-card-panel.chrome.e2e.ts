@@ -53,7 +53,7 @@ test("the panel shows the code of the entry file and copies it", async ({
   expect(requests).toEqual([]);
 
   await openCode(card);
-  // The components are where the command puts them.
+  // The components are in a folder next to the example.
   await expect(getCode(card)).toContainText('from "./ui/nav.tsx";');
   expect(requests).toHaveLength(1);
   await getCode(card).getByRole("button", { name: "Copy code" }).click();
