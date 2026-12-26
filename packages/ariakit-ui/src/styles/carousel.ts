@@ -148,9 +148,9 @@ export const carouselFrame = cv({
 
 /**
  * The variants that every carousel viewport style recipe supplies, so that
- * `CarouselViewport` can take another style recipe, such as a tab strip.
+ * `CarouselScroller` can take another style recipe, such as a tab strip.
  */
-export const carouselViewportBase = cv({
+export const carouselScrollerBase = cv({
   variants: {
     /**
      * Fades each end while more content lies that way. While a button shows,
@@ -182,9 +182,9 @@ function getCarouselGap(variants: { $kind?: unknown }) {
  * buttons. It hides its scrollbar, and its scroll-padding keeps focused items
  * clear of the fades and the buttons.
  */
-export const carouselViewport = cv({
-  extend: [carouselViewportBase],
-  class: "ui-carousel-viewport",
+export const carouselScroller = cv({
+  extend: [carouselScrollerBase],
+  class: "ui-carousel-scroller",
   variants: {
     /**
      * Sets `row` or `slides`, like the root. It's a preset for `$snap`,
@@ -202,8 +202,8 @@ export const carouselViewport = cv({
      */
     $snap: {
       none: "",
-      proximity: "ui-carousel-viewport--snap-proximity",
-      mandatory: "ui-carousel-viewport--snap-mandatory",
+      proximity: "ui-carousel-scroller--snap-proximity",
+      mandatory: "ui-carousel-scroller--snap-mandatory",
     },
     /**
      * Sets the space between items. Numbers multiply the spacing token. Slides

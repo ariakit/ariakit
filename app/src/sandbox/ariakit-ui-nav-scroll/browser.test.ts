@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { addStyle, flushFrames } from "#app/test-utils/browser.ts";
+import { countTimedAnimations } from "#app/test-utils/browser/ariakit-ui.ts";
 import { Docs } from "./index.react.tsx";
 
 function getNav(name: string) {
@@ -123,7 +124,8 @@ for (const label of ["Filled", "Plain", "Lazy"]) {
             ? link.element().closest(".ui-disclosure-content-body")
             : nav.parentElement;
         if (!list) return null;
-        if (nav.getAnimations({ subtree: true }).length) return null;
+        const animations = nav.getAnimations({ subtree: true });
+        if (countTimedAnimations(animations)) return null;
         return Math.abs(getMiddle(list) - getMiddle(link.element()));
       })
       .toBeLessThan(2);

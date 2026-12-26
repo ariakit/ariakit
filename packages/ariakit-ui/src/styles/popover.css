@@ -7,6 +7,7 @@
    @import "./slot-frame.css";
    @import "./control.css";
    @import "./button.css";
+   @import "./scroller.css";
    @import "./popover.css";
 
    The hovercard.ts style recipe shares this stylesheet. The components in
@@ -52,6 +53,9 @@
   --scrollport-end: 0px;
 
   @variant ui-base {
+    /* A scroll area in a popup keeps the scroll at its end, so the page behind
+       the popup stays in place. */
+    --popover-overscroll: contain;
     /* Reset the scale on each popup so nested ones don't inherit it. Zero
        specificity lets extenders set --popover-hidden-scale. */
     --popover-hidden-scale: 95%;
@@ -109,7 +113,15 @@
   }
 }
 
-@utility ui-popover-scroll {
+@utility ui-popover-scroller {
   overflow: auto;
-  overscroll-behavior: contain;
+  @container style(--popover-overscroll: contain) {
+    overscroll-behavior: contain;
+    /* The areas in this one can pass the scroll on to it. */
+    --popover-overscroll: nested;
+  }
+
+  @container style(--popover-overscroll: nested) {
+    overscroll-behavior: var(--scroller-overscroll);
+  }
 }

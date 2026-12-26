@@ -13,11 +13,11 @@ import {
   CarouselSlide,
   CarouselTab,
   CarouselTabList,
-  CarouselViewport,
+  CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import type {
   CarouselProps,
-  CarouselViewportProps,
+  CarouselScrollerProps,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Input } from "@ariakit/ui/components/input.ariakit.react";
@@ -63,7 +63,7 @@ const projects = [
 
 interface FilterRowProps extends Omit<CarouselProps, "children" | "recipe"> {
   label: string;
-  viewport?: CarouselViewportProps;
+  viewport?: CarouselScrollerProps;
   count?: number;
   /** Makes each filter half as wide as the row, through a class. */
   wide?: boolean;
@@ -73,7 +73,7 @@ function FilterRow({ label, viewport, count, wide, ...props }: FilterRowProps) {
   const items = count == null ? filters : filters.slice(0, count);
   return (
     <Carousel $kind="row" {...props}>
-      <CarouselViewport
+      <CarouselScroller
         aria-label={label}
         render={<div role="toolbar" />}
         {...viewport}
@@ -88,7 +88,7 @@ function FilterRow({ label, viewport, count, wide, ...props }: FilterRowProps) {
             {filter}
           </Button>
         ))}
-      </CarouselViewport>
+      </CarouselScroller>
     </Carousel>
   );
 }
@@ -122,7 +122,7 @@ function ProjectCarousel({
   const items = count == null ? projects : projects.slice(0, count);
   return (
     <Carousel {...props}>
-      <CarouselViewport>
+      <CarouselScroller>
         {items.map((project) => (
           <CarouselSlide
             key={project.title}
@@ -141,7 +141,7 @@ function ProjectCarousel({
             </Frame>
           </CarouselSlide>
         ))}
-      </CarouselViewport>
+      </CarouselScroller>
       <CarouselTabList>
         {items.map((project) => (
           <CarouselTab key={project.title} />
@@ -225,7 +225,7 @@ function TabbedSlides() {
 function NestedRows() {
   return (
     <Carousel $kind="row">
-      <CarouselViewport
+      <CarouselScroller
         aria-label="Cards"
         render={<div role="group" />}
         $step="item"
@@ -245,7 +245,7 @@ function NestedRows() {
             {project.title}
           </Frame>
         ))}
-      </CarouselViewport>
+      </CarouselScroller>
     </Carousel>
   );
 }
@@ -311,9 +311,9 @@ export default function CarouselExamples() {
         description="A row of chips that scrolls freely. The ends fade while more chips lie that way, and buttons show with a fine pointer."
         code={`
           <Carousel $kind="row">
-            <CarouselViewport aria-label="Filters" render={<div role="toolbar" />}>
+            <CarouselScroller aria-label="Filters" render={<div role="toolbar" />}>
               <Button>All</Button>
-            </CarouselViewport>
+            </CarouselScroller>
           </Carousel>
         `}
         stretch
@@ -324,7 +324,7 @@ export default function CarouselExamples() {
       <Example
         title="Row steps"
         description="Buttons scroll to the next item."
-        code={`<CarouselViewport $step="item" />`}
+        code={`<CarouselScroller $step="item" />`}
         stretch
       >
         <FilterRow label="Filters by item" viewport={{ $step: "item" }} />
@@ -333,7 +333,7 @@ export default function CarouselExamples() {
       <Example
         title="Nested rows"
         description="A row of cards that steps by item holds a row of filters, which keeps the view step."
-        code={`<CarouselViewport $step="item"><Card><CarouselViewport /></Card></CarouselViewport>`}
+        code={`<CarouselScroller $step="item"><Card><CarouselScroller /></Card></CarouselScroller>`}
         stretch
       >
         <NestedRows />
@@ -342,7 +342,7 @@ export default function CarouselExamples() {
       <Example
         title="Row without fades"
         description="The buttons cover the chips, and nothing fades."
-        code={`<CarouselViewport $fade={false} />`}
+        code={`<CarouselScroller $fade={false} />`}
         stretch
       >
         <FilterRow label="Filters without fades" viewport={{ $fade: false }} />
@@ -369,7 +369,7 @@ export default function CarouselExamples() {
       <Example
         title="Growing row"
         description="The end button shows once added or wider items overflow the row, and wider gaps enable it again at the end."
-        code={`<CarouselViewport>{items}</CarouselViewport>`}
+        code={`<CarouselScroller>{items}</CarouselScroller>`}
         stretch
       >
         <GrowingRow />
@@ -389,9 +389,9 @@ export default function CarouselExamples() {
         description="A classic carousel with one slide per view, buttons on every device, and slide tabs."
         code={`
           <Carousel aria-label="Projects">
-            <CarouselViewport>
+            <CarouselScroller>
               <CarouselSlide>Dashboard</CarouselSlide>
-            </CarouselViewport>
+            </CarouselScroller>
             <CarouselTabList>
               <CarouselTab />
             </CarouselTabList>
@@ -487,12 +487,12 @@ export default function CarouselExamples() {
       <Example
         title="Slides with fades"
         description="Two slides per view with fades. The fade ends before the buttons."
-        code={`<CarouselViewport $fade><CarouselSlide className="basis-[…]" /></CarouselViewport>`}
+        code={`<CarouselScroller $fade><CarouselSlide className="basis-[…]" /></CarouselScroller>`}
         wide
         stretch
       >
         <Carousel aria-label="Projects with fades">
-          <CarouselViewport $fade>
+          <CarouselScroller $fade>
             {projects.map((project) => (
               <CarouselSlide key={project.title} className={halfSlide}>
                 <Frame
@@ -507,7 +507,7 @@ export default function CarouselExamples() {
                 </Frame>
               </CarouselSlide>
             ))}
-          </CarouselViewport>
+          </CarouselScroller>
           <CarouselTabList>
             {projects.map((project) => (
               <CarouselTab key={project.title} />
@@ -519,11 +519,11 @@ export default function CarouselExamples() {
       <Example
         title="Row with fields"
         description="Text fields of a fixed width, and the third field ends under the fade beside the Scroll forward button. A press on a field focuses it without scrolling the row, so the caret stays where the press lands."
-        code={`<CarouselViewport><Input /></CarouselViewport>`}
+        code={`<CarouselScroller><Input /></CarouselScroller>`}
         wide
       >
         <Carousel $kind="row" className="w-[30rem] max-w-full">
-          <CarouselViewport aria-label="Fields" render={<div role="group" />}>
+          <CarouselScroller aria-label="Fields" render={<div role="group" />}>
             {["Name", "Email", "Company", "Role", "City"].map((label) => (
               <Input
                 key={label}
@@ -532,18 +532,18 @@ export default function CarouselExamples() {
                 className="w-40 shrink-0"
               />
             ))}
-          </CarouselViewport>
+          </CarouselScroller>
         </Carousel>
       </Example>
 
       <Example
         title="Row that snaps"
         description="Links of a fixed width snap to their starts, and the row scrolls smoothly. The third link ends a little past the space between the fades and the buttons, and when it takes keyboard focus, it scrolls to its own snap position, so the snap doesn't pull the row back."
-        code={`<CarouselViewport $snap="proximity" className="scroll-smooth"><a className="snap-start" /></CarouselViewport>`}
+        code={`<CarouselScroller $snap="proximity" className="scroll-smooth"><a className="snap-start" /></CarouselScroller>`}
         wide
       >
         <Carousel $kind="row" className="w-[34.25rem] max-w-full">
-          <CarouselViewport
+          <CarouselScroller
             aria-label="Snapping links"
             $snap="proximity"
             render={<nav />}
@@ -568,7 +568,7 @@ export default function CarouselExamples() {
                 {project.title}
               </Frame>
             ))}
-          </CarouselViewport>
+          </CarouselScroller>
         </Carousel>
       </Example>
 
@@ -582,7 +582,7 @@ export default function CarouselExamples() {
           aria-label="Projects with links"
           className="w-[25.02rem] max-w-full"
         >
-          <CarouselViewport $fade>
+          <CarouselScroller $fade>
             {projects.map((project) => (
               <CarouselSlide key={project.title}>
                 <Frame
@@ -604,7 +604,7 @@ export default function CarouselExamples() {
                 </Frame>
               </CarouselSlide>
             ))}
-          </CarouselViewport>
+          </CarouselScroller>
           <CarouselTabList>
             {projects.map((project) => (
               <CarouselTab key={project.title} />

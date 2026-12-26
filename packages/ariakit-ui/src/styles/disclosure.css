@@ -8,6 +8,7 @@
    @import "./control.css";
    @import "./button.css";
    @import "./prose.css";
+   @import "./scroller.css";
    @import "./disclosure.css"; */
 
 @custom-variant ui-disclosure-open {
@@ -111,8 +112,10 @@
     & > * > .ui-disclosure-content > * {
       /* The body scrolls, so the content keeps clipping its rounded corners.
          Overscroll chains to the page, so the body does not trap the wheel. */
+      @apply ui-scroller;
       height: 100%;
       overflow-y: auto;
+      padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
     }
 
     & > [data-open] > .ui-disclosure-content {

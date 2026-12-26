@@ -1,0 +1,229 @@
+/* The CSS of the scroller style recipe in scroller.ts. Import this file after
+   ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./scroller.css"; */
+
+/* The width that the pill takes, or 0 while the system draws the bar. */
+@property --scrollbar-lane {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The width that the vertical bar takes now, which is 0 while the content fits.
+   It inherits, because frames that cover the padding of the area read it. */
+@property --scrollbar-room {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The height that the horizontal bar takes now. */
+@property --scrollbar-room-x {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* What an area in another area of a popup does at its end. */
+@property --scroller-overscroll {
+  syntax: "auto | contain";
+  inherits: false;
+  initial-value: contain;
+}
+
+/* These animations set only custom properties. WebKit would let the normal
+   declarations of the area win over the other properties. */
+@keyframes ui-scroller-pill {
+  from,
+  to {
+    /* Any other scrollbar-color makes browsers ignore ::-webkit-scrollbar. */
+    --scrollbar-color: auto;
+    --scrollbar-lane: var(--scrollbar-size);
+  }
+}
+
+@keyframes ui-scroller-room {
+  from,
+  to {
+    --scrollbar-room: var(--scrollbar-lane);
+  }
+}
+
+@keyframes ui-scroller-room-x {
+  from,
+  to {
+    --scrollbar-room-x: var(--scrollbar-lane);
+  }
+}
+
+@keyframes ui-scroller-nested {
+  from,
+  to {
+    --scroller-overscroll: auto;
+  }
+}
+
+/* Not a class. Two rules of ui-scroller share it. */
+@utility ui-scroller-cover-start {
+  margin-inline-start: calc(var(--ak-frame-margin) + clamp(0px, (var(--ak-frame-margin) + var(--ak-frame-border)) * -1, var(--scrollbar-size)));
+  margin-inline-end: var(--ak-frame-margin);
+  --scrollbar-room: 0px;
+}
+
+@utility ui-scroller {
+  /* A gray with a contrast of 3:1 against the surface, or 4.5:1 at increased
+     contrast. It is darker than a light surface and lighter than a dark one. y
+     is the luminance of the surface. At 0.18, black and white have the same
+     contrast with it. */
+  --scrollbar-contrast: calc(3.1 + var(--contrast, 0) * 0.015);
+  --scrollbar-y: (clamp(0, (y - 0.18) * 9999, 1) * ((y + 0.05) / var(--scrollbar-contrast) - 0.05) + clamp(0, (0.18 - y) * 9999, 1) * ((y + 0.05) * var(--scrollbar-contrast) - 0.05));
+  --scrollbar-thumb: color(from var(--ak-layer) xyz-d65 calc(var(--scrollbar-y) * 0.95) calc(var(--scrollbar-y)) calc(var(--scrollbar-y) * 1.09));
+  --scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-color: var(--scrollbar-color);
+  /* The pill is 6px wide, with 2px on each side. */
+  --scrollbar-size: 10px;
+  --scrollbar-room: 0px;
+  --scroller-nested: none;
+  /* The side of the bar, for the covering frames in the area. */
+  --scroller-direction: ltr;
+
+  &:dir(rtl) {
+    --scroller-direction: rtl;
+  }
+
+  @container style(--popover-overscroll: nested) {
+    /* Only these areas need the animation. In the other ones, it would follow
+       the page, and restyle elements when the height of the page changes. */
+    --scroller-nested: ui-scroller-nested;
+  }
+
+  @variant ui-base {
+    &:where(.ak-frame) {
+      /* The bar takes its room from the padding. Zero specificity lets an area
+         with another padding set its own. */
+      padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
+    }
+  }
+
+  /* Leave out Firefox and iOS, which can't draw the pill, browsers that would
+     always show it, touch screens, and forced colors, which would hide it. */
+  @supports selector(::-webkit-scrollbar) and (scrollbar-color: auto) and (animation-timeline: scroll()) and (not (-webkit-touch-callout: none)) {
+    @media (pointer: fine) and (not (forced-colors: active)) {
+      /* A scroll timeline runs only while its box overflows. The one of the
+         hidden box below runs where scrollbars take room, and the ones of the
+         area run while it has more content. The last one is of the area around
+         this one, which takes the scroll only while it scrolls. WebKit ignores
+         overscroll-behavior on an area that doesn't scroll. Use longhands
+         because the animation shorthand resets the timeline. */
+      timeline-scope: --ui-scroller-system;
+      animation-name: ui-scroller-pill, ui-scroller-room, ui-scroller-room-x, var(--scroller-nested);
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --ui-scroller-system, scroll(self), scroll(self x), scroll(nearest);
+      /* Past the end of the scroll, so the animations never progress. Their
+         values apply anyway, and scrolling doesn't restyle the area. */
+      animation-range: 200% 300%;
+
+      &::before {
+        /* The content is as wide as this box, so it overflows sideways only if
+           scrollbars take room. When the system setting changes, Chrome updates
+           only scroll containers that overflow and can take the pointer. So the
+           content is taller than the box, and a clip hides the box, not
+           visibility or pointer-events. Without interactivity: inert, Chrome
+           would make the box a tab stop. The box is above the area, where it
+           can't make a small area overflow. */
+        content: "";
+        display: grid;
+        grid-template: 40px / 20px;
+        position: absolute;
+        top: -20px;
+        inset-inline-start: 0;
+        width: 20px;
+        height: 20px;
+        overflow: scroll;
+        scroll-timeline: --ui-scroller-system x;
+        clip-path: inset(50%);
+        interactivity: inert;
+      }
+
+      &:where(.ui-scroller--always, .ui-scroller--hover) {
+        --scrollbar-color: auto;
+        --scrollbar-lane: var(--scrollbar-size);
+      }
+
+      &:where(.ui-scroller--hover:not(:hover, :focus-within)) {
+        /* Chrome repaints the pill only when a style of the area changes. */
+        --scrollbar-thumb: transparent;
+      }
+
+      &::-webkit-scrollbar {
+        width: var(--scrollbar-size);
+        height: var(--scrollbar-size);
+      }
+
+      &::-webkit-scrollbar-corner {
+        background: transparent;
+      }
+
+      &::-webkit-scrollbar-track {
+        /* Keep the ends of the pill out of round corners. */
+        margin: max(2px, var(--ak-frame-radius) / 2);
+      }
+
+      &::-webkit-scrollbar-thumb {
+        /* The transparent border is the 2px on each side of the pill. */
+        background: var(--scrollbar-thumb) padding-box;
+        border: 2px solid transparent;
+        border-radius: calc(var(--scrollbar-size) / 2);
+        /* Long content would make the pill too short to grab. */
+        min-width: 28px;
+        min-height: 28px;
+      }
+
+      &::-webkit-scrollbar-thumb:hover, &::-webkit-scrollbar-thumb:active {
+        background-color: color-mix(in oklab, var(--scrollbar-thumb), currentcolor 40%);
+      }
+
+      &:where(.ak-frame-row) {
+        /* Frames in a row take their end margin from the full padding, so the
+           bar adds to it. */
+        animation-name: ui-scroller-pill, none, none, var(--scroller-nested);
+      }
+
+      /* A covering frame reaches the padding edge of the area, so it needs the
+         smaller end padding too. The query reads the room of the parent, so a
+         frame keeps its own margin while the area has no bar. A row keeps its
+         padding for the frames in it. In this layer, a class on the frame
+         wins. */
+      @layer ak {
+        & .ak-frame:not(.ak-frame-cover),
+        & .ak-frame-row {
+          --scrollbar-room: 0px;
+        }
+
+        @container not style(--scrollbar-room: 0px) {
+          & .ak-frame-cover {
+            margin-inline-end: calc(var(--ak-frame-margin) + clamp(0px, (var(--ak-frame-margin) + var(--ak-frame-border)) * -1, var(--scrollbar-size)));
+            padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
+          }
+
+          /* The bar is at the start of a frame with another direction than the
+             area. Its content moves by the width of the bar. */
+          @container style(--scroller-direction: ltr) {
+            & .ak-frame-cover:dir(rtl) {
+              @apply ui-scroller-cover-start;
+            }
+          }
+
+          @container style(--scroller-direction: rtl) {
+            & .ak-frame-cover:dir(ltr) {
+              @apply ui-scroller-cover-start;
+            }
+          }
+        }
+      }
+    }
+  }
+}

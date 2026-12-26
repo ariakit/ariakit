@@ -118,13 +118,23 @@ export async function tabInto(box: Locator) {
   await userEvent.tab();
 }
 
+/**
+ * Counts animations that end, not the ones that follow a scroll position, such
+ * as those of the scroller style recipe, which run as long as their element.
+ */
+export function countTimedAnimations(animations: Animation[]) {
+  return animations.filter(
+    (animation) => animation.timeline instanceof DocumentTimeline,
+  ).length;
+}
+
 export function countAnimations(overlay: Locator, withBackdrop = false) {
   const node = overlay.element();
-  const count = node.getAnimations({ subtree: true }).length;
+  const count = countTimedAnimations(node.getAnimations({ subtree: true }));
   if (!withBackdrop) return count;
   const backdrop = node.previousElementSibling;
   if (!backdrop) return Number.NaN;
-  return count + backdrop.getAnimations().length;
+  return count + countTimedAnimations(backdrop.getAnimations());
 }
 
 interface GetCoveredWidthParams {

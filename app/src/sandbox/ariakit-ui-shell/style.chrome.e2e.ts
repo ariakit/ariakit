@@ -36,7 +36,13 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const sidebar = page.getByRole("navigation", { name: "Documentation" });
     const limit = await page.getByRole("main").locator("*").count();
     const countAnimations = () =>
-      page.evaluate(() => document.getAnimations().length);
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(({ timeline }) => timeline instanceof DocumentTimeline)
+            .length,
+      );
     for (let i = 1; i <= 20; i++) {
       const closing = await largestStyleRecalculation(page, () =>
         toggle.click(),

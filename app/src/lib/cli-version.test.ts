@@ -473,7 +473,7 @@ interface BuildParams extends CreateRepositoryParams {
   gone?: GoneEntry[];
 }
 
-function build({ previous, gone, ...params }: BuildParams = {}) {
+function build({ previous, gone = [], ...params }: BuildParams = {}) {
   const source = createRepository(params);
   return buildVersion({ version, commit, source, previous, gone });
 }
@@ -725,7 +725,12 @@ export default function Example() {
     const source = createRepository();
     const link = join(dirname(source), "link");
     fs.symlinkSync(source, link, "junction");
-    const third = await buildVersion({ version, commit, source: link });
+    const third = await buildVersion({
+      version,
+      commit,
+      source: link,
+      gone: [],
+    });
     expect(JSON.stringify(third)).toBe(JSON.stringify(first));
   });
 

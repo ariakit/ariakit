@@ -348,7 +348,7 @@
   --carousel-button-space: 0px;
 }
 
-@utility ui-carousel-viewport {
+@utility ui-carousel-scroller {
   grid-row-start: 1;
   grid-column-start: 1;
   display: flex;
@@ -372,11 +372,11 @@
     gap: var(--carousel-gap);
   }
 
-  &:where(.ui-carousel-viewport--snap-proximity) {
+  &:where(.ui-carousel-scroller--snap-proximity) {
     @apply snap-x snap-proximity;
   }
 
-  &:where(.ui-carousel-viewport--snap-mandatory) {
+  &:where(.ui-carousel-scroller--snap-mandatory) {
     @apply snap-x snap-mandatory;
   }
 }

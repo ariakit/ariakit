@@ -6,13 +6,17 @@ import {
 } from "#app/test-utils/style.ts";
 
 // The transitions of a tab change, such as the travel of the glider and the
-// fade of the panels, restyle elements on each frame until they end.
+// fade of the panels, restyle elements on each frame until they end. An
+// animation that follows a scroll position never ends.
 function countRunningAnimations(page: Page) {
   return page.evaluate(
     () =>
       document
         .getAnimations()
-        .filter((animation) => animation.playState === "running").length,
+        .filter(
+          ({ playState, timeline }) =>
+            playState === "running" && timeline instanceof DocumentTimeline,
+        ).length,
   );
 }
 

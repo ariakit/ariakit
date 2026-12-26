@@ -1,7 +1,7 @@
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   Carousel,
-  CarouselViewport,
+  CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 
@@ -18,7 +18,7 @@ export default function Example() {
   return (
     <Carousel $kind="row" className="w-[34rem] max-w-full">
       {/* Each step moves to the next card, and a swipe settles near one. */}
-      <CarouselViewport
+      <CarouselScroller
         aria-label="Integrations"
         render={<ul />}
         $step="item"
@@ -43,7 +43,7 @@ export default function Example() {
             </Frame>
           </li>
         ))}
-      </CarouselViewport>
+      </CarouselScroller>
     </Carousel>
   );
 }

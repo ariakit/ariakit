@@ -1,7 +1,8 @@
-/* The CSS of the shell style recipe in shell.ts. Import this file after ui.css
-   in the CSS file that imports Tailwind CSS:
+/* For the style recipe in shell.ts, import these files in order after Tailwind
+   CSS.
 
    @import "./ui.css";
+   @import "./scroller.css";
    @import "./shell.css"; */
 
 /* Query the header's :has() result from children. Disabling inheritance limits
@@ -2861,6 +2862,15 @@
     margin-left: calc(var(--ak-frame-margin) - var(--shell-seam-left));
     padding-right: calc(var(--ak-frame-padding) + var(--shell-seam-right));
     padding-left: calc(var(--ak-frame-padding) + var(--shell-seam-left));
+  }
+
+  .ui-shell-sidebar-panel > &:has(> .ui-nav.ui-vertical.ak-frame-cover):dir(ltr) {
+    /* The scrollbar takes its room from the end padding. */
+    padding-right: max(0px, var(--ak-frame-padding) + var(--shell-seam-right) - var(--scrollbar-room));
+  }
+
+  .ui-shell-sidebar-panel > &:has(> .ui-nav.ui-vertical.ak-frame-cover):dir(rtl) {
+    padding-left: max(0px, var(--ak-frame-padding) + var(--shell-seam-left) - var(--scrollbar-room));
   }
 
   .ui-shell-sidebar--side-start:dir(ltr) > .ui-shell-sidebar-panel > & {

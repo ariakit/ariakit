@@ -141,6 +141,8 @@
     "./styles/prose": "./src/styles/prose.ts",
     "./styles/prose.css": "./src/styles/prose.css",
     "./styles/radio": "./src/styles/radio.ts",
+    "./styles/scroller": "./src/styles/scroller.ts",
+    "./styles/scroller.css": "./src/styles/scroller.css",
     "./styles/segment": "./src/styles/segment.ts",
     "./styles/segment.css": "./src/styles/segment.css",
     "./styles/selected": "./src/styles/selected.ts",

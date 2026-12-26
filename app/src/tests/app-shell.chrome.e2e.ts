@@ -10,6 +10,7 @@
 import type { FrameLocator, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
+import { countAnimations } from "#app/test-utils/ariakit-ui.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import {
@@ -920,11 +921,7 @@ test("phone menu opens at its top on a page with a link further down", async ({
   await expect(link).toHaveAttribute("aria-current", "page");
   // A list that scrolls to the link gets there when the open group has grown.
   await expect(link).toBeVisible();
-  await expect
-    .poll(() =>
-      menu.evaluate((menu) => menu.getAnimations({ subtree: true }).length),
-    )
-    .toBe(0);
+  await expect.poll(() => countAnimations(menu)).toBe(0);
   await expect(menu.getByRole("link", { name: "Recipes" })).toBeInViewport();
   await expect(link).not.toBeInViewport();
 });

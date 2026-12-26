@@ -30,7 +30,7 @@ import {
   useNavBarTravel,
 } from "../react-utils/use-nav-bar-travel.react.ts";
 import { useScrollToCurrent } from "../react-utils/use-scroll-to-current.react.ts";
-import { carouselViewportBase } from "../styles/carousel.ts";
+import { carouselScrollerBase } from "../styles/carousel.ts";
 import { isNamedBarOffset } from "../styles/control.ts";
 import { frame } from "../styles/frame.ts";
 import {
@@ -58,7 +58,7 @@ import {
 import { isCurrentPage } from "../utils/is-current-page.ts";
 import type { ButtonProps } from "./button.ariakit.react.tsx";
 import { Button } from "./button.ariakit.react.tsx";
-import { Carousel, CarouselViewport } from "./carousel.ariakit.react.tsx";
+import { Carousel, CarouselScroller } from "./carousel.ariakit.react.tsx";
 import type { CarouselButtonRender } from "./carousel.ariakit.react.tsx";
 import type {
   DisclosureButtonProps,
@@ -436,14 +436,14 @@ export function Nav({
         )}
         style={style}
       >
-        <CarouselViewport
-          recipe={carouselViewportBase}
+        <CarouselScroller
+          recipe={carouselScrollerBase}
           $fade
           {...nav.jsx({ ...navProps, $ordered: !!ordered })}
           render={<ak.Role.nav ref={navRef} render={element} {...rest} />}
         >
           {rows}
-        </CarouselViewport>
+        </CarouselScroller>
       </Carousel>
     );
   };

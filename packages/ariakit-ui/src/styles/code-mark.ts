@@ -6,10 +6,10 @@ import { edge } from "./edge.ts";
 // Plus.
 
 /**
- * A marked line in a `codeBlockScroll`, which `highlight` applies to the lines
- * it marks. The line is a layer, so the tokens on it adapt to its background. A
- * bar at the start marks it without color alone. Its brand edge keeps 3:1
- * against the code, or 4.5:1 and a wider bar in high contrast mode.
+ * A marked line in a `codeBlockScroller`, which `highlight` applies to the
+ * lines it marks. The line is a layer, so the tokens on it adapt to its
+ * background. A bar at the start marks it without color alone. Its brand edge
+ * keeps 3:1 against the code, or 4.5:1 and a wider bar in high contrast mode.
  */
 export const codeBlockMarkedLine = cv({
   extend: [edge],
@@ -27,8 +27,8 @@ export const codeBlockMarkedLine = cv({
 });
 
 /**
- * Marked text in a `codeBlockScroll`, which `highlight` applies to the text it
- * marks. The mark is a layer with a ring, a step off the line. A negative
+ * Marked text in a `codeBlockScroller`, which `highlight` applies to the text
+ * it marks. The mark is a layer with a ring, a step off the line. A negative
  * margin takes back its padding, so the text doesn't move.
  */
 export const codeBlockMarkedText = cv({

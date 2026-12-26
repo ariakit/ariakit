@@ -6,7 +6,10 @@ const GLIDE_DURATION = 200;
 
 function getAnimationCount(nav: Locator) {
   return nav.evaluate((element) => {
-    return element.getAnimations({ subtree: true }).length;
+    // Animations that follow a scroll position never end.
+    return element
+      .getAnimations({ subtree: true })
+      .filter(({ timeline }) => timeline instanceof DocumentTimeline).length;
   });
 }
 

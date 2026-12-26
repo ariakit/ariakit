@@ -524,6 +524,14 @@ function areScrollAnimationsCurrent() {
   for (const animation of document.getAnimations()) {
     const { timeline } = animation;
     if (!(timeline instanceof ScrollTimeline)) continue;
+    // The scroller of this animation is a pseudo-element of the scroll area,
+    // which never scrolls. The timeline reports the area as its source.
+    if (
+      animation instanceof CSSAnimation &&
+      animation.animationName === "ui-scroller-pill"
+    ) {
+      continue;
+    }
     if (timeline.source) {
       sources.add(timeline.source);
     }

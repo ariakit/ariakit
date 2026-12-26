@@ -8,6 +8,7 @@
    @import "./control.css";
    @import "./button.css";
    @import "./input.css";
+   @import "./scroller.css";
    @import "./popover.css";
    @import "./combobox.css";
 
@@ -19,6 +20,8 @@
   @apply outline-none;
   overflow: auto;
   overscroll-behavior: contain;
+  /* The list can pass the scroll on to the popup. */
+  --popover-overscroll: nested;
   max-height: min(var(--popover-available-height), 20rem);
   max-width: var(--popover-available-width);
   min-width: min(var(--popover-anchor-width), var(--popover-available-width));
@@ -37,10 +40,30 @@
   @apply outline-none;
   min-height: 0;
   overflow: auto;
-  overscroll-behavior: contain;
+
+  @container style(--popover-overscroll: contain) {
+    overscroll-behavior: contain;
+    --popover-overscroll: nested;
+  }
+
+  @container style(--popover-overscroll: nested) {
+    overscroll-behavior: var(--scroller-overscroll);
+  }
 
   .ui-combobox-input + & {
     margin-top: var(--spacing);
+  }
+
+  .ui-combobox-popover > & {
+    /* Reach the end of the popup, so the scrollbar goes in its padding. */
+    margin-inline-end: calc(var(--ak-frame-padding) * -1);
+    padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
+
+    @container not style(--scrollbar-room: 0px) {
+      /* The popup scrolls too, so the list ends at the scrollbar of the
+         popup. */
+      margin-inline-end: calc(max(0px, var(--ak-frame-padding) - var(--scrollbar-size)) * -1);
+    }
   }
 }
 

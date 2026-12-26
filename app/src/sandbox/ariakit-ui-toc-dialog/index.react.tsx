@@ -4,7 +4,7 @@ import {
   DialogDismiss,
   DialogHeading,
   DialogProvider,
-  DialogScroll,
+  DialogScroller,
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
@@ -69,7 +69,7 @@ export default function Example() {
             viewport is a size container, and the sidebar fits the viewport
             instead of the window. The viewport scrolls smoothly with CSS. */}
         <Dialog $p="none" $maxWidth="52rem" $height="var(--dialog-max-height)">
-          <DialogScroll className="motion-safe:scroll-smooth">
+          <DialogScroller className="motion-safe:scroll-smooth">
             <Shell>
               {/* The dismiss button keeps the inset of the header, which keeps
                   it concentric with the corner of the dialog. The title lines
@@ -130,7 +130,7 @@ export default function Example() {
                 </ShellSidebarBody>
               </ShellSidebar>
             </Shell>
-          </DialogScroll>
+          </DialogScroller>
         </Dialog>
       </DialogProvider>
     </div>

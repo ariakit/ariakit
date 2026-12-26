@@ -241,6 +241,33 @@ describe("desktop", () => {
     }
   }
 
+  // https://github.com/ariakit/ariakit/pull/9190#discussion_r5059669688
+  test("keeps a covering navigation inside the seam when the body has another direction", async () => {
+    await page
+      .getByRole("button", { name: "Toggle table of contents" })
+      .click();
+    for (const [name, seamOnRight] of [
+      ["Documentation", true],
+      ["On this page", false],
+    ] as const) {
+      const panel = page.getByRole("navigation", { name });
+      const body = panel.getByCss(".ui-shell-sidebar-body");
+      const nav = body.getByCss(".ui-nav");
+      for (const dir of ["ltr", "rtl"]) {
+        body.element().setAttribute("dir", dir);
+        // The seam is 1px wide, and only the side that faces main has one.
+        await expect
+          .poll(() => {
+            const [frame, box] = [getBox(panel), getBox(nav)];
+            const left = box.x - frame.x;
+            const right = frame.x + frame.width - box.x - box.width;
+            return [left, right].map(Math.round);
+          })
+          .toEqual(seamOnRight ? [0, 1] : [1, 0]);
+      }
+    }
+  });
+
   test("lands a fragment link below the sticky header", async () => {
     await page
       .getByRole("button", { name: "Toggle table of contents" })

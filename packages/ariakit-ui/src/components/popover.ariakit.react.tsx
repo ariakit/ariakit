@@ -12,7 +12,7 @@ import {
   popoverDismiss,
   popoverHeading,
   popoverPositioner,
-  popoverScroll,
+  popoverScroller,
 } from "../styles/popover.ts";
 import { ButtonSlot } from "./button.ariakit.react.tsx";
 
@@ -212,8 +212,8 @@ export function PopoverDismiss({ children, ...props }: PopoverDismissProps) {
   );
 }
 
-export interface PopoverScrollProps
-  extends ComponentProps<"div">, VariantProps<typeof popoverScroll> {}
+export interface PopoverScrollerProps
+  extends ComponentProps<"div">, VariantProps<typeof popoverScroller> {}
 
 /**
  * Renders a scrollable viewport for long popover content. Give the popover a
@@ -225,13 +225,13 @@ export interface PopoverScrollProps
  *     aria-label="Project details"
  *     className="flex flex-col max-h-(--popover-available-height)"
  *   >
- *     <PopoverScroll>
+ *     <PopoverScroller>
  *       <p>The project is ready.</p>
- *     </PopoverScroll>
+ *     </PopoverScroller>
  *   </Popover>
  * </PopoverProvider>
  */
-export function PopoverScroll(props: PopoverScrollProps) {
-  const [variantProps, rest] = splitProps(props, popoverScroll);
-  return <div {...popoverScroll.jsx(variantProps)} {...rest} />;
+export function PopoverScroller(props: PopoverScrollerProps) {
+  const [variantProps, rest] = splitProps(props, popoverScroller);
+  return <div {...popoverScroller.jsx(variantProps)} {...rest} />;
 }

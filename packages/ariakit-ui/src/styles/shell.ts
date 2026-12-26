@@ -8,6 +8,7 @@ import {
 import { frame, frameBase, getFramePaddingClass } from "./frame.ts";
 import type { FramePaddingValue } from "./frame.ts";
 import { layer } from "./layer.ts";
+import { scroller } from "./scroller.ts";
 
 export type ShellWidth = string | number;
 
@@ -602,7 +603,7 @@ export const shellSidebarHeader = cv({
  * body's height.
  */
 export const shellSidebarBody = cv({
-  extend: [frameBase],
+  extend: [frameBase, scroller],
   class: "ui-shell-sidebar-body",
   defaultVariants: { $p: 3 },
 });
