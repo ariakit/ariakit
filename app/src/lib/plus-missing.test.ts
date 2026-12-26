@@ -81,10 +81,25 @@ test.each([
   expect(importFrom(code, source)).toBeUndefined();
 });
 
-test("asks for names in place of a default import", () => {
-  const code = `import Gauge from "${gauge}";\n`;
-  expect(() => importFrom(code)).toThrow(`Import the parts of ${gauge}`);
+test("reads the names between comments", () => {
+  const code = `export const prerender = false
+import {
+  Gauge, // The scale's marks; with a "quote"
+  /* The text below, */ GaugeLabel,
+} from "${gauge}";
+`;
+  expect(importFrom(code)).toContain(
+    "{ MissingPart as Gauge, MissingPart as GaugeLabel }",
+  );
 });
+
+test.each(["Gauge", "Gauge, { GaugeLabel }", "* as gauge"])(
+  "asks for names in place of %s",
+  (clause) => {
+    const code = `import ${clause} from "${gauge}";\n`;
+    expect(() => importFrom(code)).toThrow(`Import the parts of ${gauge}`);
+  },
+);
 
 test("a missing part shows its content without its own props", () => {
   const props = {

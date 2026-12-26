@@ -20,15 +20,19 @@ const missingId = "\0ariakit-missing-plus:";
  * without the types.
  */
 function getImportedNames(code: string, source: string) {
-  const imports = code.matchAll(
-    /^(?:import|export)\s+(type\s)?\s*(?:\{([^}]*)\}|([^{}"']+?))\s*from\s*["']([^"']+)["']/gm,
+  // Each `from` belongs to the nearest statement before it.
+  const statements = code.matchAll(
+    /^(?:import|export)\s+((?:(?!^(?:import|export)\s)[^])*?)\s*from\s*["']([^"']+)["']/gm,
   );
-  return Array.from(imports).flatMap(([, type, list, other, from]) => {
-    if (from !== source || type) return [];
-    if (other) {
+  return Array.from(statements).flatMap(([, clause = "", from]) => {
+    if (from !== source) return [];
+    const text = clause.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "").trim();
+    if (/^type\s/.test(text)) return [];
+    const [, list] = /^\{([^}]*)\}$/.exec(text) ?? [];
+    if (list == null) {
       throw new Error(`Import the parts of ${source} by their names`);
     }
-    return (list ?? "")
+    return list
       .split(",")
       .map((name) => name.trim().split(/\s+as\s+/)[0] ?? "")
       .filter((name) => name && !name.startsWith("type "));
