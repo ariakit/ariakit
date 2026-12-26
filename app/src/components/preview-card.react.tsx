@@ -7,17 +7,17 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import {
+  DisclosureContent,
+  useDisclosureStore,
+  useStoreState,
+} from "@ariakit/react";
 import { BoundingBox } from "@ariakit/ui/components/bounding-box.ariakit.react";
 import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
-  ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import {
-  DialogDisclosure,
-  DialogProvider,
-} from "@ariakit/ui/components/dialog.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
   Input,
@@ -42,32 +42,21 @@ import type {
   ReactNode,
   RefObject,
 } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { createPortal } from "react-dom";
+  CopyPromptButton,
+  copyPromptMessages,
+  useCopyPrompt,
+} from "#app/components/copy-prompt-button.react.tsx";
 import { PlusBadge } from "#app/components/plus-badge.react.tsx";
+import type { PreviewCardPanelProps } from "#app/components/preview-card-panel.react.tsx";
 import {
   PreviewLoader,
   usePreviewLoading,
 } from "#app/components/preview-loader.react.tsx";
 import { subscribeAppTheme } from "#app/lib/app-theme.ts";
-import type { FileIconData } from "#app/lib/file-icons.ts";
-import {
-  closeCodeSidebar,
-  prepareCodeRows,
-  pressCodeSidebar,
-  registerCodeRow,
-  setCodeSidebarReady,
-  toggleCodeSidebar,
-  useCodeSidebar,
-} from "#app/lib/preview-code-sidebar.react.ts";
-import type { PreviewCodeFile } from "#app/lib/preview-code.ts";
+import { getExamplePrompt } from "#app/lib/example-prompt.ts";
+import type { PreviewCode } from "#app/lib/preview-code.ts";
 import type {
   PreviewCommandMessage,
   PreviewScrollMessage,
@@ -94,47 +83,13 @@ const MIN_VIEWPORT_WIDTH = 320;
 // Shift.
 const RESIZE_STEP = 16;
 
-// The code dialog and the code of the code sidebar bring TanStack Query and the
-// code block, which a page with cards needs only when someone wants the code,
-// so their module loads then.
-function loadPreviewCardCode() {
-  return import("#app/components/preview-card-code.react.tsx");
+// The panel brings TanStack Query and the code block, which a page with cards
+// needs only when someone wants an example, so its module loads then.
+function loadPreviewCardPanel() {
+  return import("#app/components/preview-card-panel.react.tsx");
 }
 
-type PreviewCardCodeModule = Awaited<ReturnType<typeof loadPreviewCardCode>>;
-
-// The cards of a page share the module once one of them loads it, so the rows
-// of the code sidebar render their code when any card loads it, such as after a
-// failed request.
-let loadedCodeModule: PreviewCardCodeModule | undefined;
-const codeModuleListeners = new Set<() => void>();
-
-async function loadCodeModule() {
-  if (loadedCodeModule) return loadedCodeModule;
-  const code = await loadPreviewCardCode();
-  loadedCodeModule = code;
-  for (const listener of codeModuleListeners) {
-    listener();
-  }
-  setCodeSidebarReady();
-  return code;
-}
-
-function subscribeCodeModule(listener: () => void) {
-  codeModuleListeners.add(listener);
-  return () => {
-    codeModuleListeners.delete(listener);
-  };
-}
-
-/** Returns the code module once a card of the page has loaded it. */
-function useCodeModule() {
-  return useSyncExternalStore(
-    subscribeCodeModule,
-    () => loadedCodeModule,
-    () => undefined,
-  );
-}
+type PreviewCardPanelModule = Awaited<ReturnType<typeof loadPreviewCardPanel>>;
 
 export interface PreviewCardProps {
   /**
@@ -211,33 +166,22 @@ export interface PreviewCardProps {
    * The inline preview.
    */
   children?: ReactNode;
+  /** The code of the entry file, which the panel of the card loads. */
+  code: PreviewCode;
   /**
-   * The source files that the "Get code" button shows: in the code sidebar of
-   * the page for a tile, or in a dialog. Each file names its icon in
-   * `fileIcons`.
-   */
-  files: PreviewCardFile[];
-  /**
-   * The icons of the file tabs, by the names that the files give.
-   */
-  fileIcons?: Map<string, FileIconData>;
-  /**
-   * The name of the example in the CLI, for the command that shows with the
-   * code. A preview that never gets into the CLI has none.
+   * The name of the example in the CLI, such as `dialog/side-sheet`, for the
+   * prompt and the command in the panel. A preview that never gets into the CLI
+   * has none, and its panel shows only the code.
    */
   cliName?: string;
-}
-
-/** A file of `PreviewCardProps`, with the name of its icon. */
-export interface PreviewCardFile extends Omit<PreviewCodeFile, "icon"> {
-  icon?: string;
+  /** The highlighted command that adds the example, if the CLI can. */
+  commandHtml?: string;
 }
 
 /**
  * Returns the id of the title in the heading of a card, which labels the
  * section around the card. The heading also has the number of a tile, which
- * stays out of the name, also while the code sidebar covers the card and the
- * heading doesn't render. See code-sidebar.css.
+ * stays out of the name.
  */
 export function getPreviewCardTitleId(headingId: string) {
   return `${headingId}-text`;
@@ -246,9 +190,9 @@ export function getPreviewCardTitleId(headingId: string) {
 /**
  * A card that renders a preview in a window-like chrome. The top bar shows the
  * title, or browser controls for previews that navigate between routes, and
- * buttons to open the code, to reload the preview, and to open the preview page
- * in a new tab. A tile opens the code sidebar of the page, and renders its code
- * in its row. Other cards open the code in a dialog.
+ * buttons to copy the prompt of the example, to show its code, to reload the
+ * preview, and to open the preview page in a new tab. The first two open a
+ * panel over the preview, which stays mounted under it.
  */
 export function PreviewCard({
   sectionId,
@@ -267,52 +211,16 @@ export function PreviewCard({
   resizable = true,
   boundingBox,
   children,
-  files: fileProps,
-  fileIcons,
+  code,
   cliName,
+  commandHtml,
 }: PreviewCardProps) {
-  const files = useMemo(
-    () =>
-      fileProps.map(({ icon, ...file }) => ({
-        ...file,
-        icon: icon ? fileIcons?.get(icon) : undefined,
-      })),
-    [fileProps, fileIcons],
-  );
   // Whether the preview scrolls with the wheel and touches instead of the page.
   const [active, setActive] = useState(false);
   // An app shell fills its frame, so a fullscreen frame keeps its height.
   const fitContent = !fullscreen;
   const frame = usePreviewFrame(href, setActive, fitContent);
-  const [codeOpen, setCodeOpen] = useState(false);
-  // The code dialog renders once its module loads, and it stays, so it keeps
-  // its selected tab and can animate out when it closes.
-  const [codeModule, setCodeModule] = useState<PreviewCardCodeModule>();
-  const loadCode = async () => {
-    try {
-      const code = await loadCodeModule();
-      setCodeModule(code);
-      return code;
-    } catch {
-      // A failed request, such as offline, closes the dialog and keeps the
-      // card. The next open tries again. The code sidebar stays open, with the
-      // rows without their code.
-      setCodeOpen(false);
-      return null;
-    }
-  };
-  // A pointer over the button that opens the code, or focus on it, is a sign of
-  // intent, so the code and the first file can start to load before the click.
-  // Nothing renders until the code opens.
-  const prepareCode = async () => {
-    const code = await loadCode();
-    if (!code) return;
-    if (cliName) {
-      code.prefetchCliNames();
-    }
-    if (!files[0]) return;
-    code.prefetchPreviewCodeFile(files[0]);
-  };
+  const panel = usePreviewCardPanel({ title, code, cliName });
   // An inline example renders again from its initial state, and a frame loads
   // its current page again.
   const reload = () => {
@@ -330,8 +238,8 @@ export function PreviewCard({
     // spacing context, so an inline example gets the same spacing as in its
     // own page, whatever the text size of the page around the card.
     <div
-      // The code sidebar passes a height to the card of a tile through the
-      // wrapper. See code-sidebar.css.
+      // The tile passes values to its bounding box through the wrapper. See
+      // gallery.css.
       data-preview-tile-root={tile || undefined}
       className="ui-spacing-em grid grid-cols-1 text-base"
       style={
@@ -346,397 +254,450 @@ export function PreviewCard({
           : undefined
       }
     >
-      <DialogProvider
-        open={codeOpen}
-        setOpen={(open) => {
-          setCodeOpen(open);
-          if (!open) return;
-          // The keyboard opens the code without a pointer over the button.
-          void prepareCode();
+      <Frame
+        // An interaction anywhere in the window, such as a click on its top
+        // bar, lets the preview scroll. A click on the window moves focus to
+        // it, so focus stays in the window.
+        data-preview-card
+        data-preview-tile={tile || undefined}
+        // An active tile paints above the tiles around it, whose bounding boxes
+        // share its corners, so its selected bounding box stays whole. See
+        // gallery.css.
+        data-preview-active={(tile && active) || undefined}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (!panel.wanted) return;
+          if (event.key !== "Escape") return;
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          panel.close();
         }}
+        // A tile is the window, on the surface of the gallery, between the
+        // lines of the grid.
+        $border={!tile}
+        // The viewport corners take this radius, so they match the macOS
+        // browser window (20px at the default radius). The card adds its
+        // padding and border to it, and stays sharp when the theme radius is
+        // zero.
+        $rounded={tile ? "none" : "calc(var(--radius) * 5)"}
+        $innerRounded={!tile}
+        $forceRounded={!tile}
+        $lighten={tile ? undefined : 0.3}
+        $orientation="vertical"
+        $p={tile ? 0 : 1}
+        className={cx(
+          "relative grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)]",
+          // TODO: Remove h-full once WebKit keeps a stretched grid item's
+          // height when toggling an absolute child's display.
+          tile && "h-full",
+          // The preview of a card outside a gallery can be shorter than a
+          // panel needs. A tile always has the room.
+          panel.open && !tile && "min-h-[28rem]",
+          getMaxHeight({ inline, popupRoom: frame.popupRoom }),
+        )}
       >
         <Frame
-          // An interaction anywhere in the window, such as a click on its top
-          // bar, lets the preview scroll. A click on the window moves focus to
-          // it, so focus stays in the window.
-          data-preview-card
-          data-preview-tile={tile || undefined}
-          // An active tile paints above the tiles around it, whose bounding
-          // boxes share its corners, so its selected bounding box stays whole.
-          // See gallery.css.
-          data-preview-active={(tile && active) || undefined}
-          tabIndex={-1}
-          // A tile is the window, on the surface of the gallery, between the
-          // lines of the grid.
-          $border={!tile}
-          // The viewport corners take this radius, so they match the macOS
-          // browser window (20px at the default radius). The card adds its
-          // padding and border to it, and stays sharp when the theme radius is
-          // zero.
-          $rounded={tile ? "none" : "calc(var(--radius) * 5)"}
-          $innerRounded={!tile}
-          $forceRounded={!tile}
-          $lighten={tile ? undefined : 0.3}
-          $orientation="vertical"
-          $p={tile ? 0 : 1}
+          // TODO: Make the bar a size container again, and remove
+          // preview-card-bars.ts, once Chrome Stable fixes the layout bugs that
+          // its query hit.
+          // https://issues.chromium.org/issues/578117951
+          // https://github.com/ariakit/ariakit/issues/8283
+          // A page script marks narrow browser chrome, for the label below. It
+          // can mark the bar before the card hydrates. See
+          // preview-card-bars.ts.
+          data-preview-bar={browser || undefined}
+          data-tile-bar={tile || undefined}
+          suppressHydrationWarning={browser}
+          $cover={!tile}
+          // Slightly more than the card padding, to suit the rounder corners. A
+          // tile bar has no rules, and its parts set their own space.
+          $p={tile ? 0 : 1.5}
           className={cx(
-            "grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)]",
-            // TODO: Remove h-full once WebKit keeps a stretched grid item's
-            // height when toggling an absolute child's display.
-            tile && "relative h-full",
-            getMaxHeight({ inline, popupRoom: frame.popupRoom }),
+            "flex items-center text-sm",
+            // The tile sets the minimum height of its example from the
+            // height of its bar.
+            tile ? "h-(--tile-bar-height)" : "gap-2",
+            browser && "group/bar",
+            // A line separates the bar from the panel, from a page that fills
+            // its tile, as in a window, and from a preview with a handle,
+            // which would otherwise have no edge at its top. It's a shadow, so
+            // the bar keeps its height.
+            tile &&
+              (fullscreen || resizable || panel.open) &&
+              "shadow-[inset_0_-1px_0_var(--tile-edge)]",
           )}
         >
-          <Frame
-            // TODO: Make the bar a size container again, and remove
-            // preview-card-bars.ts, once Chrome Stable fixes the layout bugs
-            // that its query hit.
-            // https://issues.chromium.org/issues/578117951
-            // https://github.com/ariakit/ariakit/issues/8283
-            // A page script marks narrow browser chrome, for the label below.
-            // It can mark the bar before the card hydrates. See
-            // preview-card-bars.ts.
-            data-preview-bar={browser || undefined}
-            // The code sidebar moves the parts of a tile bar. See
-            // preview-code-sidebar.react.ts.
-            data-tile-bar={tile || undefined}
-            suppressHydrationWarning={browser}
-            $cover={!tile}
-            // Slightly more than the card padding, to suit the rounder corners.
-            // A tile bar has no rules, and its parts set their own space.
-            $p={tile ? 0 : 1.5}
+          <TextFrame
+            id={headingId}
+            render={headingLevel === 3 ? <h3 /> : <h2 />}
+            $p={tile ? 0 : 2}
+            $layer="transparent"
             className={cx(
-              "flex items-center text-sm",
-              // The tile sets the minimum height of its example from the
-              // height of its bar.
-              tile ? "h-(--tile-bar-height)" : "gap-2",
-              browser && "group/bar",
-              // A line separates the bar from a page that fills its tile, as
-              // in a window, and from a preview with a handle, which would
-              // otherwise have no edge at its top. It's a shadow, so the bar
-              // keeps its height.
-              tile &&
-                (fullscreen || resizable) &&
-                "shadow-[inset_0_-1px_0_var(--tile-edge)]",
+              // Browser controls replace the visible title. A tile keeps
+              // its number.
+              !tile && (browser ? "sr-only" : "min-w-0 flex-1 truncate"),
+              // The title starts as far from the start line as the last
+              // icon of the toolbar ends from the end line.
+              tile && "flex items-baseline gap-2.5 ps-[1rem] text-[0.8125rem]",
+              tile && (browser ? "flex-none pe-2.5" : "min-w-0 flex-1 pe-3"),
+              "font-medium",
             )}
           >
-            <TextFrame
-              id={headingId}
-              render={headingLevel === 3 ? <h3 /> : <h2 />}
-              $p={tile ? 0 : 2}
-              $layer="transparent"
-              className={cx(
-                // Browser controls replace the visible title. A tile keeps
-                // its number.
-                !tile && (browser ? "sr-only" : "min-w-0 flex-1 truncate"),
-                // The title starts as far from the start line as the last
-                // icon of the toolbar ends from the end line.
-                tile && "flex items-baseline gap-2.5 ps-4 text-[0.8125rem]",
-                tile && (browser ? "flex-none pe-2.5" : "min-w-0 flex-1 pe-3"),
-                "font-medium",
-              )}
-            >
-              {/* The number is decoration, so the title names the section. */}
-              {number && (
-                <span
-                  aria-hidden
-                  className="flex-none font-mono text-[0.6875rem] font-normal ak-ink-60"
-                >
-                  {number}
-                </span>
-              )}
-              {/* A hidden title has no link, which would take focus without
-                  showing it. */}
-              {browser ? (
-                <span
-                  id={getPreviewCardTitleId(headingId)}
-                  className={tile ? "sr-only" : undefined}
-                >
-                  {title}
-                </span>
-              ) : (
-                <a
-                  id={getPreviewCardTitleId(headingId)}
-                  href={`#${sectionId}`}
-                  // A long title truncates, so a tooltip shows the full text.
-                  title={title}
-                  className={cx(
-                    "hover:underline hover:decoration-1 hover:underline-offset-[0.25em]",
-                    tile && "truncate",
-                  )}
-                >
-                  {title}
-                </a>
-              )}
-              {/* Outside a tile, the title is no flex container. */}
-              {plus && <PlusBadge className={tile ? "flex-none" : "ms-2"} />}
-            </TextFrame>
-            {browser && (
-              <PreviewCardBrowserControls frame={frame} tile={tile} />
+            {/* The number is decoration, so the title names the section. */}
+            {number && (
+              <span
+                aria-hidden
+                className="flex-none font-mono text-[0.6875rem] font-normal ak-ink-60"
+              >
+                {number}
+              </span>
             )}
-            <ButtonGroup
-              $rounded="xl"
-              // A tile has square corners and no padding, which would square
-              // the nested corners too, so the controls of its bar keep their
-              // own corners.
-              $forceRounded={tile}
-              $p={0}
-              $joined={false}
-              $gap="xs"
-              $layer="transparent"
-              // The toolbar has the same space on its top, end, and bottom.
-              className={tile ? "m-1.5 flex-none" : undefined}
-            >
-              {tile ? (
-                <PreviewCardSidebarButton
-                  sectionId={sectionId}
-                  browser={browser}
-                  onPrepare={prepareCode}
-                />
-              ) : (
-                <DialogDisclosure $ink={80} onPointerEnter={prepareCode}>
-                  <PreviewCardCodeButtonContent browser={browser} />
-                </DialogDisclosure>
-              )}
-              {/* Browser chrome has its own reload button. */}
-              {!browser && (
-                <Tooltip text="Reload preview">
-                  <Button
-                    aria-label="Reload preview"
-                    onClick={reload}
-                    $ink={80}
-                  >
-                    <ButtonSlot>
-                      <RotateCwIcon />
-                    </ButtonSlot>
-                  </Button>
-                </Tooltip>
-              )}
-              <Tooltip text="Open preview in a new tab">
-                <Button
-                  render={
-                    <a href={frame.location} target="_blank" rel="noreferrer" />
+            {/* A hidden title has no link, which would take focus without
+                showing it. */}
+            {browser ? (
+              <span
+                id={getPreviewCardTitleId(headingId)}
+                className={tile ? "sr-only" : undefined}
+              >
+                {title}
+              </span>
+            ) : (
+              <a
+                id={getPreviewCardTitleId(headingId)}
+                href={`#${sectionId}`}
+                // A long title truncates, so a tooltip shows the full text.
+                title={title}
+                className={cx(
+                  "hover:underline hover:decoration-1 hover:underline-offset-[0.25em]",
+                  tile && "truncate",
+                )}
+              >
+                {title}
+              </a>
+            )}
+            {/* Outside a tile, the title is no flex container. */}
+            {plus && <PlusBadge className={tile ? "flex-none" : "ms-2"} />}
+          </TextFrame>
+          {browser && (
+            <PreviewCardBrowserControls
+              frame={frame}
+              tile={tile}
+              // The panel would cover the page that the buttons show.
+              onNavigate={panel.close}
+            />
+          )}
+          <ButtonGroup
+            $rounded="xl"
+            // A tile has square corners and no padding, which would square the
+            // nested corners too, so the controls of its bar keep their own
+            // corners.
+            $forceRounded={tile}
+            $p={0}
+            $joined={false}
+            $gap="xs"
+            $layer="transparent"
+            // The toolbar has the same space on its top, end, and bottom.
+            className={tile ? "m-1.5 flex-none" : undefined}
+          >
+            {cliName && (
+              <Tooltip
+                text={
+                  browser
+                    ? panel.wanted
+                      ? "Show preview"
+                      : "Copy prompt"
+                    : null
+                }
+              >
+                <CopyPromptButton
+                  ref={panel.promptButtonRef}
+                  open={panel.wanted}
+                  // The panel shows the result, unless it can't load.
+                  feedback={panel.wanted ? undefined : panel.promptFeedback}
+                  // The address needs the room in narrow browser chrome.
+                  // Without scripts, nothing marks a narrow bar, and nothing
+                  // can copy, so the label hides.
+                  labelClassName={
+                    browser
+                      ? "group-data-narrow/bar:sr-only noscript:sr-only"
+                      : undefined
                   }
-                  aria-label="Open preview in a new tab"
+                  onPointerEnter={panel.prepare}
+                  onFocus={panel.prepare}
+                  onClick={panel.wanted ? panel.close : panel.copyPrompt}
+                  $ink={80}
+                />
+              </Tooltip>
+            )}
+            {cliName && (
+              // Announces the result, which can show away from the focus. The
+              // element is always there, because screen readers can miss the
+              // text of a new one.
+              <span role="status" className="sr-only">
+                {!panel.travels &&
+                  panel.promptFeedback &&
+                  copyPromptMessages[panel.promptFeedback]}
+              </span>
+            )}
+            <Tooltip text="Code">
+              <Button
+                ref={panel.codeButtonRef}
+                aria-label="Code"
+                aria-pressed={panel.wanted && panel.start === "code"}
+                onPointerEnter={panel.prepare}
+                onFocus={panel.prepare}
+                onClick={panel.toggleCode}
+                $ink={80}
+                $selectedInvert
+              >
+                <ButtonSlot>
+                  <CodeIcon />
+                </ButtonSlot>
+              </Button>
+            </Tooltip>
+            {/* Browser chrome has its own reload button. */}
+            {!browser && (
+              <Tooltip text="Reload preview">
+                <Button
+                  aria-label="Reload preview"
+                  onClick={() => {
+                    // The panel would cover the result.
+                    panel.close();
+                    reload();
+                  }}
                   $ink={80}
                 >
                   <ButtonSlot>
-                    <ExternalLinkIcon />
+                    <RotateCwIcon />
                   </ButtonSlot>
                 </Button>
               </Tooltip>
-            </ButtonGroup>
-          </Frame>
-          {inline ? (
-            <PreviewCardInline
-              active={active}
-              onActiveChange={setActive}
-              tile={tile}
-              resizable={resizable}
-            >
-              {children}
-            </PreviewCardInline>
-          ) : (
-            <PreviewCardViewport
-              active={active}
-              frame={frame}
-              title={title}
-              href={href}
-              fullscreen={fullscreen}
-              minHeight={minHeight}
-              tile={tile}
-              resizable={resizable}
-            />
-          )}
-          {tile && boundingBox && (
-            // The squares mark the corners of the whole tile, and the lines of
-            // the grid are its outline. While the preview scrolls instead of the
-            // page, the bounding box is selected: it draws its outline in brand on the
-            // lines of the grid, with brand squares, in place of the ring below.
-            // It always renders, as the ring does. See gallery.css.
-            <BoundingBox
-              data-tile-bounding-box
-              data-selected={active || undefined}
-              $corners
-              $outline={false}
-            />
-          )}
-          {tile && (
-            // While the preview scrolls instead of the page, the brand edge
-            // rings the whole tile, above the bar and the preview. It stays in
-            // the tile, where the sidebars can't cover it. It always renders,
-            // so the page doesn't restyle as elements come and go.
-            <span
-              aria-hidden
-              data-preview-ring
-              data-active={active || undefined}
-              className="pointer-events-none absolute inset-0 z-2 not-data-active:hidden ring-1 ring-brand ring-inset"
-            />
-          )}
+            )}
+            <Tooltip text="Open preview in a new tab">
+              <Button
+                render={
+                  <a href={frame.location} target="_blank" rel="noreferrer" />
+                }
+                aria-label="Open preview in a new tab"
+                $ink={80}
+              >
+                <ButtonSlot>
+                  <ExternalLinkIcon />
+                </ButtonSlot>
+              </Button>
+            </Tooltip>
+          </ButtonGroup>
         </Frame>
-        {tile ? (
-          <PreviewCardCodeCell
-            sectionId={sectionId}
-            title={title}
-            files={files}
-            cliName={cliName}
-          />
+        {inline ? (
+          <PreviewCardInline
+            active={active}
+            covered={panel.open}
+            onActiveChange={setActive}
+            tile={tile}
+            resizable={resizable}
+          >
+            {children}
+          </PreviewCardInline>
         ) : (
-          codeModule && (
-            <codeModule.PreviewCardCode
-              title={title}
-              files={files}
-              cliName={cliName}
-            />
-          )
+          <PreviewCardViewport
+            active={active}
+            covered={panel.open}
+            frame={frame}
+            title={title}
+            href={href}
+            fullscreen={fullscreen}
+            minHeight={minHeight}
+            tile={tile}
+            resizable={resizable}
+          />
         )}
-      </DialogProvider>
+        {panel.mounted && panel.module && (
+          // The panel slides inside the place of the preview, which clips it.
+          <Frame
+            // A tile is the window, so its panel has no edge or corners, as its
+            // viewport.
+            $border={!tile}
+            $borderType="ring"
+            // The edge of the preview, which it covers.
+            $edge={active && !tile ? "brand" : undefined}
+            $edgeRaw={active && !tile}
+            $rounded={tile ? "none" : undefined}
+            $p="none"
+            className="pointer-events-none absolute inset-0 isolate col-[1/2] row-[2/3] overflow-clip"
+          >
+            <DisclosureContent
+              ref={panel.contentRef}
+              store={panel.disclosure}
+              data-panel-slide
+              inert={!panel.open}
+              render={<Frame $layer $p="none" $rounded="none" />}
+              className={cx(
+                "pointer-events-auto size-full ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+                "transition-[translate] duration-220 not-data-enter:translate-y-full data-enter:duration-320",
+              )}
+            >
+              <panel.module.PreviewCardPanel
+                sectionId={sectionId}
+                plus={plus}
+                code={code}
+                cliName={cliName}
+                commandHtml={commandHtml}
+                headingLevel={headingLevel === 3 ? 4 : 3}
+                start={panel.start}
+                onCopyPrompt={panel.copyPrompt}
+                promptFeedback={panel.promptFeedback}
+                promptSourceRef={panel.travels ? panel.promptButtonRef : null}
+                onPromptArrive={panel.arrive}
+              />
+            </DisclosureContent>
+          </Frame>
+        )}
+        {tile && boundingBox && (
+          // The squares mark the corners of the whole tile, and the lines of
+          // the grid are its outline. While the preview scrolls instead of the
+          // page, the bounding box is selected: it draws its outline in brand on the
+          // lines of the grid, with brand squares, in place of the ring below.
+          // It always renders, as the ring does. See gallery.css.
+          <BoundingBox
+            data-tile-bounding-box
+            data-selected={active || undefined}
+            $corners
+            $outline={false}
+          />
+        )}
+        {tile && (
+          // While the preview scrolls instead of the page, the brand edge
+          // rings the whole tile, above the bar and the preview. It stays in
+          // the tile, where the sidebars can't cover it. It always renders,
+          // so the page doesn't restyle as elements come and go.
+          <span
+            aria-hidden
+            data-preview-ring
+            data-active={active || undefined}
+            className="pointer-events-none absolute inset-0 z-2 not-data-active:hidden ring-1 ring-brand ring-inset"
+          />
+        )}
+      </Frame>
     </div>
   );
 }
 
-interface PreviewCardCodeButtonContentProps {
-  /** Whether the button is in browser chrome. */
-  browser?: boolean;
-}
-
-function PreviewCardCodeButtonContent({
-  browser,
-}: PreviewCardCodeButtonContentProps) {
-  return (
-    <>
-      <ButtonSlot>
-        <CodeIcon />
-      </ButtonSlot>
-      <ButtonLabel
-        // The address needs the room in narrow browser chrome. Without scripts,
-        // nothing marks a narrow bar, and the code can't open, so the label
-        // hides.
-        className={
-          browser ? "group-data-narrow/bar:sr-only noscript:sr-only" : undefined
-        }
-      >
-        Get code
-      </ButtonLabel>
-    </>
-  );
-}
-
-interface PreviewCardSidebarButtonProps extends PreviewCardCodeButtonContentProps {
-  /** The id of the row of the card in the gallery. */
-  sectionId: string;
-  /** Called on a sign of intent to open the code, and when it opens. */
-  onPrepare: () => void;
-}
-
-/**
- * The button of a tile that opens and closes the code sidebar of the page. It's
- * pressed while the sidebar is open, on each tile, and its own state renders
- * again only then.
- */
-function PreviewCardSidebarButton({
-  sectionId,
-  browser,
-  onPrepare,
-}: PreviewCardSidebarButtonProps) {
-  const open = useCodeSidebar((state) => state.open);
-  // The code of the rows that show beside this one when the sidebar opens
-  // starts to load too, so the sidebar can open with it.
-  const prepare = () => {
-    onPrepare();
-    const row = document.getElementById(sectionId);
-    if (!row) return;
-    prepareCodeRows(row);
-  };
-  return (
-    <Button
-      $ink={80}
-      aria-pressed={open}
-      $selectedPush
-      // The code sidebar moves the focus here when it closes with the focus in
-      // the code of the row.
-      data-code-toggle
-      onPointerEnter={prepare}
-      onFocus={prepare}
-      onPointerDown={(event) => {
-        // A mouse button goes down long enough before the click for the page to
-        // prepare the motion.
-        if (event.pointerType !== "mouse") return;
-        if (event.button !== 0) return;
-        const row = document.getElementById(sectionId);
-        if (!row) return;
-        pressCodeSidebar(row, event.currentTarget);
-      }}
-      onClick={() => {
-        const row = document.getElementById(sectionId);
-        if (!row) return;
-        // A click without a sign of intent before it, such as after a failed
-        // request, loads the code too.
-        if (!open) {
-          onPrepare();
-        }
-        toggleCodeSidebar(row);
-      }}
-    >
-      <PreviewCardCodeButtonContent browser={browser} />
-    </Button>
-  );
-}
-
-/** Returns the cell of the code of a tile, which preview-card.astro renders. */
-function getCodeCell(sectionId: string) {
-  const row = document.getElementById(sectionId);
-  return row?.querySelector<HTMLElement>(":scope > [data-code-cell]") ?? null;
-}
-
-interface PreviewCardCodeCellProps {
-  sectionId: string;
+interface UsePreviewCardPanelParams {
   title: string;
-  files: PreviewCodeFile[];
+  code: PreviewCode;
   cliName?: string;
 }
 
 /**
- * Renders the code of a tile in the cell of its row, once the code sidebar
- * gives the row its code. The cell is outside the island, in the row of the
- * gallery grid, so the code renders in a portal.
+ * Opens the panel of a card at its prompt or at its code. The panel shows once
+ * its module loads, which starts on a sign of intent, such as a pointer over a
+ * button that opens it.
  */
-function PreviewCardCodeCell({
-  sectionId,
+function usePreviewCardPanel({
   title,
-  files,
+  code,
   cliName,
-}: PreviewCardCodeCellProps) {
-  const hasPanel = useCodeSidebar((state) => state.panels.has(sectionId));
-  const codeModule = useCodeModule();
-  // The file of the row starts to load once the sidebar queues the row, so it
-  // can arrive before the row renders its code. A failed request shows in the
-  // code.
-  useEffect(() => {
-    const prepare = () => {
-      return loadCodeModule().then(
-        (code) => code.prefetchSidebarCode(files),
-        () => {},
-      );
-    };
-    return registerCodeRow(sectionId, prepare);
-  }, [sectionId, files]);
-  // The rows get their code once the module has loaded. A failed request leaves
-  // them without it until the next sign of intent loads it.
-  if (!hasPanel) return null;
-  if (!codeModule) return null;
-  // The server renders no code, so the page has the cell by then.
-  const cell = getCodeCell(sectionId);
-  if (!cell) return null;
-  return createPortal(
-    <codeModule.PreviewCardCodePanel
-      sectionId={sectionId}
-      title={title}
-      files={files}
-      cliName={cliName}
-    />,
-    cell,
-  );
+}: UsePreviewCardPanelParams) {
+  const promptButtonRef = useRef<HTMLButtonElement>(null);
+  const codeButtonRef = useRef<HTMLButtonElement>(null);
+  const [module, setModule] = useState<PreviewCardPanelModule>();
+  const [wanted, setWanted] = useState(false);
+  const [start, setStart] = useState<PreviewCardPanelProps["start"]>("prompt");
+  const contentRef = useRef<HTMLDivElement>(null);
+  const getPrompt = () =>
+    getExamplePrompt({
+      title,
+      name: cliName ?? "",
+      site: window.location.origin,
+    });
+  const open = wanted && !!module;
+  const promptCopy = useCopyPrompt(getPrompt, wanted);
+  const disclosure = useDisclosureStore({ open });
+  const mounted = useStoreState(disclosure, "mounted");
+
+  const prepare = async () => {
+    // An open panel loads its own parts. Another request would replace a
+    // failure that it shows.
+    if (open) return module;
+    try {
+      const module = await loadPreviewCardPanel();
+      // The panel shows other parts to a person without Ariakit Plus, and for
+      // an example that the last release doesn't have.
+      await module.preparePreviewCardPanel({ code, cliName });
+      setModule(module);
+      return module;
+    } catch {
+      // A failed request, such as offline, keeps the preview. The next press
+      // tries again.
+      setWanted(false);
+      return null;
+    }
+  };
+
+  const canCopyPrompt = async () => {
+    const module = await prepare();
+    // Without the panel, nothing tells whether the last release has the
+    // example, so the bar still copies.
+    return !module || module.hasPrompt(cliName ?? "");
+  };
+
+  const openAt = (start: PreviewCardPanelProps["start"]) => {
+    setStart(start);
+    setWanted(true);
+    // The person can press a button without a sign of intent before it.
+    void prepare();
+  };
+
+  const close = () => {
+    promptCopy.reset();
+    setWanted(false);
+    // The panel takes no focus as it goes. The buttons in the bar keep theirs.
+    const content = contentRef.current;
+    if (!content?.contains(content.ownerDocument.activeElement)) return;
+    const buttonRef = start === "prompt" ? promptButtonRef : codeButtonRef;
+    buttonRef.current?.focus({ preventScroll: true });
+  };
+
+  const copyPrompt = () => {
+    // The button in an open panel shows its own result.
+    const travels = !open;
+    // The panel says when the MCP server doesn't have the example yet, or what
+    // Ariakit Plus gives.
+    if (!module) {
+      void promptCopy.copy({ travels, allowed: canCopyPrompt() });
+    } else if (module.hasPrompt(cliName ?? "")) {
+      void promptCopy.copy({ travels });
+    }
+    if (open) return;
+    openAt("prompt");
+  };
+
+  const toggleCode = () => {
+    if (wanted && start === "code") {
+      close();
+      return;
+    }
+    openAt("code");
+  };
+
+  return {
+    promptButtonRef,
+    codeButtonRef,
+    module,
+    wanted,
+    open,
+    start,
+    mounted,
+    disclosure,
+    contentRef,
+    travels: promptCopy.travels,
+    arrive: promptCopy.arrive,
+    promptFeedback: promptCopy.feedback,
+    prepare,
+    close,
+    copyPrompt,
+    toggleCode,
+  };
 }
 
 interface GetMaxHeightParams {
@@ -821,17 +782,8 @@ function usePreviewFrame(
         setPopupRoom(event.data.popupRoom);
         return;
       }
-      // An Escape that the example doesn't handle closes the code sidebar, as
-      // on the docs page. The row of the frame stays in place.
-      if (event.data.action === "escape") {
-        closeCodeSidebar(
-          iframe.closest<HTMLElement>(
-            "[data-code-gallery] .preview-grid > section",
-          ),
-        );
-        return;
-      }
       // The card effect below follows the activity of the page.
+      if (event.data.action === "escape") return;
       if (event.data.action === "active") return;
       if (event.data.action === "activate") return;
       // Each new document in the frame reports its location while it parses, so
@@ -1041,13 +993,20 @@ interface PreviewCardBrowserControlsProps {
   frame: PreviewFrame;
   /** Whether the controls are in the top bar of a tile. */
   tile?: boolean;
+  /** Called before a button goes to a page of the preview or reloads it. */
+  onNavigate: () => void;
 }
 
 function PreviewCardBrowserControls({
   frame,
   tile,
+  onNavigate,
 }: PreviewCardBrowserControlsProps) {
-  const { history, send } = frame;
+  const { history } = frame;
+  const send: PreviewFrame["send"] = (action) => {
+    onNavigate();
+    frame.send(action);
+  };
   return (
     <>
       <ButtonGroup
@@ -1125,6 +1084,8 @@ interface PreviewCardViewportProps {
    * Whether the preview scrolls instead of the page.
    */
   active: boolean;
+  /** Whether the panel of the card covers the preview. */
+  covered: boolean;
   frame: PreviewFrame;
   title: string;
   href: string;
@@ -1157,6 +1118,7 @@ function getFallbackHeight({
 
 function PreviewCardViewport({
   active,
+  covered,
   frame,
   title,
   href,
@@ -1178,6 +1140,7 @@ function PreviewCardViewport({
   const loading = shown ? reloading : !ready;
   return (
     <PreviewCardStage
+      covered={covered}
       measuring={near}
       onResize={activate}
       tile={tile}
@@ -1288,6 +1251,8 @@ interface PreviewCardInlineProps {
    * Whether the example scrolls instead of the page.
    */
   active: boolean;
+  /** Whether the panel of the card covers the example. */
+  covered: boolean;
   children?: ReactNode;
   /**
    * Called when the example starts or stops scrolling instead of the page.
@@ -1302,6 +1267,7 @@ interface PreviewCardInlineProps {
 /** Renders an example directly in the card, without an iframe. */
 function PreviewCardInline({
   active,
+  covered,
   children,
   onActiveChange,
   tile,
@@ -1311,7 +1277,12 @@ function PreviewCardInline({
   const activate = useInactiveScroll(viewportRef, onActiveChange);
   useScrollportHeight(viewportRef);
   return (
-    <PreviewCardStage onResize={activate} tile={tile} resizable={resizable}>
+    <PreviewCardStage
+      covered={covered}
+      onResize={activate}
+      tile={tile}
+      resizable={resizable}
+    >
       {({ viewportId }) => (
         // The card text matches the font size of the preview page. It also makes
         // the em-based padding reach the 1rem frame cap, so the example keeps
@@ -1361,6 +1332,8 @@ interface PreviewCardStageState {
 
 interface PreviewCardStageProps {
   children: (state: PreviewCardStageState) => ReactNode;
+  /** Whether the panel of the card covers the stage. */
+  covered: boolean;
   /**
    * Whether the stage follows the card width. See `usePreviewResize`.
    * @default true
@@ -1386,6 +1359,7 @@ interface PreviewCardStageProps {
  */
 function PreviewCardStage({
   children,
+  covered,
   measuring = true,
   onResize,
   tile,
@@ -1412,8 +1386,18 @@ function PreviewCardStage({
       // See preview-inline-widths.ts.
       data-preview-stage
       suppressHydrationWarning
+      // Parts of an example can show in a hidden stage, such as the buttons of
+      // a carousel, which set their own visibility.
+      inert={covered}
       // The rows pass a limited window height down to the viewport.
-      className="relative grid grid-cols-1 grid-rows-[minmax(0,1fr)]"
+      className={cx(
+        "relative grid grid-cols-1 grid-rows-[minmax(0,1fr)]",
+        // The preview keeps its state and its size under the panel, out of the
+        // focus order and of the accessibility tree. It hides once the panel
+        // has slid over it.
+        covered &&
+          "invisible isolate transition-[visibility] delay-320 motion-reduce:transition-none",
+      )}
     >
       {tile && resizable && (
         // The room that a narrower preview leaves is a darker canvas with

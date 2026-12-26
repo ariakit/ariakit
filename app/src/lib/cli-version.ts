@@ -44,6 +44,7 @@ import {
 import { goneNames } from "./cli-version-gone.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
+import { getNextjsEntryFile } from "./nextjs.ts";
 import { toPosixPath } from "./path.ts";
 import { isPlusFile, PLUS_DIR, PLUS_STYLES } from "./plus-folder.ts";
 import { discoverPreviews, readPreviewMetadata } from "./preview-discovery.ts";
@@ -363,11 +364,8 @@ function getHash(text: string) {
   return createHash("sha256").update(text).digest("hex");
 }
 
-/** Returns the page or the layout that shows the example. */
 function getNextjsEntry(source: string, name: string) {
-  const dir = join(getNextjsExamplesDir(source), name);
-  const files = ["layout.tsx", "page.tsx"].map((file) => join(dir, file));
-  const entry = files.find((file) => fs.existsSync(file));
+  const entry = getNextjsEntryFile(join(getNextjsExamplesDir(source), name));
   if (entry) return entry;
   throw new Error(`The example ${name} has no entry file`);
 }
@@ -388,7 +386,7 @@ async function getExamples(source: string) {
       throw new Error(`${name} is no name for an example`);
     }
     const entry = preview.entryFiles.react ?? getNextjsEntry(source, name);
-    const collected = await collectSource({ entry, separateFiles: true });
+    const collected = await collectSource({ entry });
     const others = Object.keys(collected.sources).filter((id) => id !== entry);
     examples.push({
       name,
@@ -465,7 +463,7 @@ async function getComponents(source: string) {
         `componentDescription in ${getComponentTextsPath(entry)}`,
       ),
       own: fs.existsSync(styles) ? [entry, styles] : [entry],
-      source: await collectSource({ entry, separateFiles: true }),
+      source: await collectSource({ entry }),
     });
   }
   return components;
@@ -714,21 +712,6 @@ function assertServerFiles({ files }: Manifest, texts: VersionFiles) {
   }
 }
 
-/**
- * Fails when a component with Ariakit Plus has its style recipe in a file of
- * its own. The site shows both as one file, but `plus-code.server.ts` reads
- * only the one of the component.
- */
-function assertPlusStyles({ files }: Manifest) {
-  for (const [id, { license }] of Object.entries(files)) {
-    if (license !== "Ariakit Plus") continue;
-    if (!/^components\/.+\.styles\.ts$/.test(id)) continue;
-    throw new Error(
-      `The code panel of the site cannot show ${id}, which needs Ariakit Plus. A server file uses this style recipe, so move what it needs to another file.`,
-    );
-  }
-}
-
 /** Fails when a program could not write a file into a project. */
 function assertPlaces(manifest: Manifest, files: VersionFiles) {
   const items = Object.entries(manifest.items);
@@ -885,7 +868,6 @@ export async function buildVersion({
   assertAliases(items);
   assertStyleOrder(manifest);
   assertServerFiles(manifest, texts);
-  assertPlusStyles(manifest);
   assertPlaces(manifest, texts);
 
   const plus: Version["plus"] = {};

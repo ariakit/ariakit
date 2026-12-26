@@ -27,6 +27,7 @@ import {
 import {
   findNestedRouteFiles,
   findSiblingConventionFiles,
+  getNextjsEntryFile,
   isNextjsConventionFile,
 } from "./nextjs.ts";
 import { isInDirectory } from "./path.ts";
@@ -40,14 +41,13 @@ import { getPreviewCodeLines } from "./preview-code.ts";
 import { getPreviewIdFromDir, isPlusPreview } from "./preview-discovery.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
 import {
-  CSS_ENTRY_FILE_NAME,
   findImportCycle,
-  getCssEntryContent,
   getInlinedCompanionFiles,
   getInlinedBaseCssFile,
   getInlinedCssContent,
   getInlinedCssFile,
   getInlinedFileName,
+  getInlinedFilePath,
   isInlinedFile,
   isInlinedStyleFile,
   mergeDuplicateImports,
@@ -123,23 +123,30 @@ export interface SourceFile {
    * file, keyed by package name with the resolved version as value.
    */
   devDependencies?: Record<string, string>;
+}
+
+/** The code of a `?source` module, which the panel of a preview card shows. */
+export interface Source {
+  /** The preview id, such as `dialog/side-sheet`. */
+  name: string;
+  /** The name of the entry file as it shows, such as `index.tsx`. */
+  fileName: string;
   /**
-   * The id of a shown file that many sources can show with the same content,
-   * such as a file of the inlined package. These sources load the file from one
-   * shared module, and the code panel from one shared page.
+   * The code of the entry file. It imports the UI components from a folder next
+   * to it, such as `./ui/button.tsx`. The CLI can write other paths, which
+   * depend on the example and on the project.
    */
-  sharedId?: string;
+  code: string;
   /**
-   * The number of lines of a file whose code needs Ariakit Plus. Such a file
-   * has no `content`, so no part of the site can have its code by accident. The
-   * code panel asks the server for it.
+   * The number of lines of code that needs Ariakit Plus. Then `code` is empty,
+   * so no part of the site can have it by accident. The panel asks the server
+   * for it.
    */
   plusLines?: number;
 }
 
-export interface Source {
-  /** The name of the source. */
-  name: string;
+/** All files of an example and their packages, for a version of the CLI. */
+export interface CollectedSource {
   /**
    * Dependencies of the source. The key is the name of the dependency and the
    * value is the version.
@@ -161,8 +168,6 @@ export interface Source {
    */
   files: Record<string, SourceFile>;
 }
-
-export type CollectedSource = Omit<Source, "name">;
 
 export type ImportPathType =
   | "import"
@@ -343,14 +348,14 @@ interface CachedFileData {
   missingPlus?: string;
 }
 
-// The files that one `?source` module collects.
+// The files that one example collects.
 interface SourceCollection {
   source: CollectedSource;
   graph: Map<string, CachedFileData>;
 }
 
-// The cache holds promises, so that `?source` modules that load at the same
-// time never read a file whose imports are still being collected.
+// The cache holds promises, so that examples that load at the same time never
+// read a file whose imports are still being collected.
 const fileProcessCache = new Map<string, Promise<CachedFileData>>();
 
 // Cache generated flattened file contents keyed by abs id + content hash. The
@@ -360,13 +365,6 @@ const flattenedFileCache = new Map<string, SourceFile>();
 // Cache the shown files that merge files of the inlined package, keyed by the
 // shown name + the ids and content hash of the merged files.
 const inlinedFileCache = new Map<string, SourceFile>();
-
-// Every source that uses a file of the inlined package would hold its own copy
-// of the file, which takes too much memory across all previews. The `?source`
-// modules import these files from shared virtual modules instead.
-const SHARED_FILE_PREFIX = "virtual:ariakit-source-file/";
-const RESOLVED_SHARED_FILE_PREFIX = `\0${SHARED_FILE_PREFIX}`;
-const sharedFiles = new Map<string, SourceFile>();
 
 /** What the source collection needs from Vite. */
 interface SourceContext {
@@ -677,7 +675,7 @@ async function loadSourceFile(
       continue;
     }
     const { resolvedPath } = resolved;
-    // The code panel shows the files of the inlined package as local files.
+    // The files of the inlined package show as local files.
     const inlined = !!resolvedPath && isInlinedFile(resolvedPath);
     if (resolved.external && !inlined) {
       collectDependencyFromResolved(fileRef, resolved);
@@ -775,20 +773,17 @@ interface BuildFilesParams {
   context: SourceContext;
   collection: SourceCollection;
   baseDir: string;
-  entry: string;
   options: InlineOptions;
 }
 
 /**
- * Build the files that the code panel shows: the example files, then the files
- * of the inlined package, then the CSS files. Throws when two files get the
- * same name.
+ * Build the files of an example: the example files, then the files of the
+ * inlined package, then the CSS files. Throws when two files get the same name.
  */
 async function buildFiles({
   context,
   collection,
   baseDir,
-  entry,
   options,
 }: BuildFilesParams) {
   const files: Record<string, SourceFile> = {};
@@ -823,7 +818,6 @@ async function buildFiles({
   const cssFiles = await buildInlinedCssFiles({
     context,
     collection,
-    entry,
     options,
   });
   for (const [key, file] of cssFiles) {
@@ -850,17 +844,9 @@ async function buildInlinedCodeFiles(
     const parts = groups.get(fileName) ?? [];
     const companions = getInlinedCompanionFiles(id, options);
     const previous = parts.find((part) => !companions.includes(part.id));
-    if (options.separateFiles && previous) {
+    if (previous) {
       throw new Error(
         `Duplicate filename: ${fileName} (from ${previous.id} and ${id})`,
-      );
-    }
-    // A shown file is either free or private, so it cannot have code of both
-    // kinds.
-    const other = parts.find((part) => isPlusFile(part.id) !== isPlusFile(id));
-    if (other) {
-      throw new Error(
-        `Only one of ${other.id} and ${id} needs Ariakit Plus, but both show as ${fileName}`,
       );
     }
     parts.push({ id, content: data.file.content, imports: data.imports });
@@ -947,48 +933,14 @@ async function generateInlinedFileCached({
   }
   const { deps, devDeps } = computeTopLevelDependencies(partFiles);
   const [mainPart] = parts.filter((part) => part.id.endsWith(".tsx"));
-  const generated = shareFile(fileName, {
+  const generated: SourceFile = {
     id: (mainPart ?? parts[0])?.id ?? fileName,
     content: await formatCode(code, fileName),
     dependencies: deps,
     devDependencies: devDeps,
-  });
+  };
   inlinedFileCache.set(cacheKey, generated);
   return generated;
-}
-
-/**
- * Gives a shown file of the inlined package an id from its name and content, so
- * that all the sources that show it share one module and one page.
- */
-function shareFile(fileName: string, file: SourceFile) {
-  const sharedId = hashContent(`${fileName}\0${JSON.stringify(file)}`).slice(
-    0,
-    16,
-  );
-  const shared: SourceFile = { ...file, sharedId };
-  sharedFiles.set(sharedId, shared);
-  return shared;
-}
-
-/**
- * Returns the code of a `?source` module. The shown files of the inlined
- * package come from shared modules.
- */
-function getSourceModuleCode(source: Source) {
-  const { files, ...rest } = source;
-  const imports: string[] = [];
-  const entries = Object.entries(files).map(([name, file]) => {
-    const key = JSON.stringify(name);
-    if (!file.sharedId) return `${key}:${JSON.stringify(file)}`;
-    const binding = `file${imports.length}`;
-    const specifier = JSON.stringify(`${SHARED_FILE_PREFIX}${file.sharedId}`);
-    imports.push(`import ${binding} from ${specifier};`);
-    return `${key}:${binding}`;
-  });
-  // The JSON of the other fields without its closing brace, then the files.
-  const body = `${JSON.stringify(rest).slice(0, -1)},"files":{${entries.join(",")}}}`;
-  return `${imports.join("\n")}\nexport default ${body};\n`;
 }
 
 /**
@@ -1001,46 +953,28 @@ function getShownInlinedImports(
 ) {
   return Object.entries(imports)
     .filter(([, target]) => isInlinedFile(target))
-    .map(([path, target]) => `${path}=${getInlinedFileName(target, options)}`)
+    .map(([path, target]) => `${path}=${getInlinedFilePath(target, options)}`)
     .join("\n");
 }
 
 interface BuildInlinedCssFilesParams {
   context: SourceContext;
   collection: SourceCollection;
-  entry: string;
   options: InlineOptions;
 }
 
 /**
- * Build the shown CSS files: a generated entry file that imports the others in
- * order, then the CSS files of the inlined package in that order. With
- * `separateFiles`, there is no entry file.
+ * Build the CSS files of the inlined package, in the order that their styles
+ * need.
  */
 async function buildInlinedCssFiles({
   context,
   collection,
-  entry,
   options,
 }: BuildInlinedCssFilesParams) {
   const cssIds = getInlinedCssFiles(collection);
   if (!cssIds.length) return [];
   const files: Array<readonly [string, SourceFile]> = [];
-  // The CLI makes one entry file for all the examples and components of a
-  // project.
-  if (!options.separateFiles) {
-    const entryFile: SourceFile = {
-      id: CSS_ENTRY_FILE_NAME,
-      content: getCssEntryContent(
-        cssIds.map((id) => getInlinedFileName(id, options)),
-      ),
-    };
-    await addDependency({ context, file: entryFile, id: "tailwindcss", entry });
-    files.push([
-      CSS_ENTRY_FILE_NAME,
-      shareFile(CSS_ENTRY_FILE_NAME, entryFile),
-    ]);
-  }
   for (const id of cssIds) {
     await processFile({ context, collection, id });
     const original = collection.source.sources[id];
@@ -1053,8 +987,7 @@ async function buildInlinedCssFiles({
       const tailwind = "@ariakit/tailwind";
       await addDependency({ context, file, id: tailwind, entry: id });
     }
-    const fileName = getInlinedFileName(id, options);
-    files.push([fileName, shareFile(fileName, file)]);
+    files.push([getInlinedFileName(id, options), file]);
   }
   return files;
 }
@@ -1126,7 +1059,7 @@ async function generateFlattenedFileCached({
   let content = replaceImportPaths(file.content, (path) => {
     const target = imports[path];
     if (target && isInlinedFile(target)) {
-      const shownTarget = getInlinedFileName(target, options);
+      const shownTarget = getInlinedFilePath(target, options);
       return getShownImportPath(filename, shownTarget);
     }
     if (!nested) return normalizeImportPath(path);
@@ -1153,9 +1086,11 @@ async function generateFlattenedFileCached({
 export interface CollectSourceParams {
   /** The absolute path of the entry file, such as `index.react.tsx`. */
   entry: string;
-  /** Resolves imports like Node.js by default. */
-  context?: SourceContext;
-  separateFiles?: InlineOptions["separateFiles"];
+  /**
+   * Whether the files of the example import the components from the folder that
+   * the site shows, such as `./ui/button.tsx`.
+   */
+  folders?: boolean;
 }
 
 /**
@@ -1188,15 +1123,8 @@ function assertNoPlusImport({ graph }: SourceCollection, entry: string) {
   }
 }
 
-/**
- * Collects the files and packages of an example. The Vite plugin uses it for
- * the code panel, and a plain Node.js script can call it too.
- */
-export async function collectSource({
-  entry,
-  context = nodeContext,
-  separateFiles,
-}: CollectSourceParams) {
+/** Reads the entry file of an example, and all local files that it leads to. */
+async function collectGraph(context: SourceContext, entry: string) {
   const source: CollectedSource = {
     sources: {},
     dependencies: {},
@@ -1210,21 +1138,25 @@ export async function collectSource({
 
   // If this is a Next.js convention file, auto-include siblings and nested
   // routes
-  const entryFilename = basename(entry);
-  if (isNextjsConventionFile(entryFilename)) {
+  if (isNextjsConventionFile(basename(entry))) {
     const siblingFiles = await findSiblingConventionFiles(entry);
     const nestedFiles = await findNestedRouteFiles(dirname(entry));
     for (const id of [...siblingFiles, ...nestedFiles]) {
       await processFile({ context, collection, id });
     }
   }
+  return collection;
+}
 
-  // Only React has style components. A Next.js page is a React entry.
-  const framework = getFrameworkByFilename(entryFilename) ?? "react";
-  const options: InlineOptions = {
-    styleComponents: framework === "react",
-    separateFiles,
-  };
+/**
+ * Collects the files and packages of an example for a version of the CLI. A
+ * plain Node.js script can call it.
+ */
+export async function collectSource({ entry, folders }: CollectSourceParams) {
+  const context = nodeContext;
+  const collection = await collectGraph(context, entry);
+  const { source } = collection;
+  const options = { ...getInlineOptions(entry), folders };
   await addInlinedCompanionFiles(context, collection, options);
 
   // Build files by normalizing paths
@@ -1232,7 +1164,6 @@ export async function collectSource({
     context,
     collection,
     baseDir: dirname(entry),
-    entry,
     options,
   });
   assertNoPlusImport(collection, entry);
@@ -1246,25 +1177,30 @@ export async function collectSource({
   return source;
 }
 
-/**
- * Takes the code of an example out of its source, and keeps the names of its
- * files. The shared files of the free `@ariakit/ui` stay, because everybody can
- * have them.
- */
-function hidePlusCode(source: Source): Source {
-  const files = Object.entries(source.files).map(([name, file]) => {
-    if (file.sharedId && !isPlusFile(file.id)) return [name, file] as const;
-    const { sharedId, ...rest } = file;
-    const plusLines = getPreviewCodeLines(file.content);
-    return [name, { ...rest, content: "", plusLines }] as const;
+function getInlineOptions(entry: string): InlineOptions {
+  // Only React has style components. A Next.js page is a React entry.
+  const framework = getFrameworkByFilename(basename(entry)) ?? "react";
+  return { styleComponents: framework === "react" };
+}
+
+/** Collects only the entry file of an example, for the panel of its card. */
+async function collectEntryFile(context: SourceContext, id: string) {
+  // The page of a Next.js example renders in its layout, which shows more.
+  const entry = getNextjsEntryFile(dirname(id)) ?? id;
+  context.addWatchFile(entry);
+  const { file, imports } = await loadSourceFileCached(context, entry);
+  const { key, file: shown } = await generateFlattenedFileCached({
+    baseDir: dirname(entry),
+    file,
+    imports,
+    options: { ...getInlineOptions(entry), folders: true },
   });
-  return { ...source, sources: {}, files: Object.fromEntries(files) };
+  return { fileName: key, code: shown.content };
 }
 
 /**
- * Custom plugin to extract source code and dependencies using Vite's module
- * graph. The source name of an entry in one of the preview `roots` is its
- * preview id.
+ * Custom plugin that gives the code of an example to the panel of its card. The
+ * source name of an entry in one of the preview `roots` is its preview id.
  */
 export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
   const queryString = "?source";
@@ -1281,40 +1217,29 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
     name: "vite-plugin-source",
 
     // Vitest keeps modules between runs, keyed by the id and the content of the
-    // file. A `?source` module depends on many files and imports shared modules
-    // that live only in the memory of the plugin, so it must load in each run.
+    // file. The code of a `?source` module also depends on the files that its
+    // entry imports, so it must load in each run.
     configureVitest({ defineCacheKeyGenerator }) {
       defineCacheKeyGenerator(({ id }) => {
         if (id.endsWith(queryString)) return false;
-        if (id.includes(SHARED_FILE_PREFIX)) return false;
         return;
       });
     },
 
-    resolveId(id) {
-      if (!id.startsWith(SHARED_FILE_PREFIX)) return;
-      return `\0${id}`;
-    },
-
     async load(id) {
-      if (id.startsWith(RESOLVED_SHARED_FILE_PREFIX)) {
-        const sharedId = id.slice(RESOLVED_SHARED_FILE_PREFIX.length);
-        const file = sharedFiles.get(sharedId);
-        // The `?source` module that imports the file adds it first.
-        if (!file) throw new Error(`Unknown shared source file: ${sharedId}`);
-        return `export default ${JSON.stringify(file)};`;
-      }
       if (!id.endsWith(queryString)) return;
       const entry = id.replace(queryString, "");
-      const collected = await collectSource({ entry, context: this });
-      const source = { name: getSourceName(dirname(id)), ...collected };
-      // Its mark or a private file in it decides if the module can have the
-      // code.
+      const { fileName, code } = await collectEntryFile(this, entry);
+      // The other files are not in the module, but people copy them too.
+      assertNoPlusImport(await collectGraph(this, entry), entry);
+      const name = getSourceName(dirname(entry));
+      // Its folder or its mark decides if the module can have the code.
       this.addWatchFile(join(dirname(entry), "preview.json"));
-      const isPlus =
-        Object.values(source.files).some((file) => isPlusFile(file.id)) ||
-        (await isPlusPreview(roots, source.name));
-      return getSourceModuleCode(isPlus ? hidePlusCode(source) : source);
+      const isPlus = isPlusFile(entry) || (await isPlusPreview(roots, name));
+      const source: Source = isPlus
+        ? { name, fileName, code: "", plusLines: getPreviewCodeLines(code) }
+        : { name, fileName, code };
+      return `export default ${JSON.stringify(source)};`;
     },
   };
   return plugin;

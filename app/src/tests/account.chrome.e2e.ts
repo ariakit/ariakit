@@ -66,6 +66,12 @@ function addTeam(name: string, [email, ...members]: [string, ...string[]]) {
   throw new Error("The account is in no local database");
 }
 
+/** The cards of the examples ask this before they show the prompt. */
+async function readAccess(page: Page) {
+  const response = await page.request.get("/api/plus/access");
+  return response.json();
+}
+
 test("create an account, sign out, sign in, and delete it", async ({
   page,
 }) => {
@@ -390,6 +396,7 @@ test("the owner of a team passes it to a member and leaves", async ({
   const memberPage = await context.newPage();
   const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
   addTeam("The first team", [ownerEmail, memberEmail]);
+  expect(await readAccess(page)).toEqual({ access: "plus" });
   await page.reload();
   await page.getByRole("link", { name: /^Manage the team/ }).click();
   const makeOwner = `Make owner… (${memberEmail})`;
@@ -420,6 +427,7 @@ test("the owner of a team passes it to a member and leaves", async ({
   await expect(
     page.getByText("You do not have Ariakit Plus yet."),
   ).toBeVisible();
+  expect(await readAccess(page)).toEqual({ access: "none" });
 });
 
 test("the team page shows the result and the list of the last action", async ({

@@ -9,30 +9,26 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
-import {
-  Button,
-  ButtonSlot,
-} from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { ShellWide } from "@ariakit/ui/components/shell.ariakit.react";
+import { highlight } from "@ariakit/ui/utils/highlight.server";
 import { invariant } from "@ariakit/utils";
 import { getEntry } from "astro:content";
-import { XIcon } from "lucide-react";
 import { createElement } from "react";
 import {
   getPreviewCardTitleId,
   PreviewCard,
 } from "#app/components/preview-card.react.tsx";
-import type { FileIconData } from "#app/lib/file-icons.ts";
-import { getFileIcon } from "#app/lib/file-icons.ts";
+import { readOnlyExamples } from "#app/lib/cli-version-notes.ts";
+import { getCliCommand, isCliPublic } from "#app/lib/cli.ts";
 import {
   formatGalleryNumber,
   getGalleryTileStyle,
 } from "#app/lib/gallery-tiles.ts";
 import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import {
-  getPreviewCodeFileUrl,
   getPreviewCodeLines,
+  getPreviewCodeUrl,
 } from "#app/lib/preview-code.ts";
 import {
   COMPONENTS_PREVIEW_KIND,
@@ -75,7 +71,7 @@ const {
   class: className,
 } = Astro.props;
 invariant(framework, "Framework is required");
-const source = "files" in sources ? sources : sources[framework];
+const source = "fileName" in sources ? sources : sources[framework];
 if (!source) return null;
 // A card in the page gallery is an example under the examples heading, and
 // the table of contents links to it with the id that the layout picked.
@@ -125,35 +121,25 @@ const resizable = tile ? !!(wide || fullscreen) : undefined;
 // needs the build tools.
 const kind = preview?.data.source;
 const isCliExample =
+  isCliPublic &&
   framework === "react" &&
   (kind === RECIPES_PREVIEW_KIND || kind === COMPONENTS_PREVIEW_KIND);
-// The page gets only the icons of its files. An example can show dozens of
-// files in a few languages, so the card gets each icon once, and each file
-// names its icon. Files of a language share the object of their icon.
-const fileIcons = new Map<string, FileIconData>();
-const iconNames = new Map<FileIconData, string>();
-// The code dialog of the card loads each file from its partial page.
-const files = Object.entries(source.files).map(([name, file]) => {
-  const iconData = getFileIcon(name);
-  let icon = iconData && iconNames.get(iconData);
-  if (iconData && !icon) {
-    icon = `${iconNames.size}`;
-    iconNames.set(iconData, icon);
-    fileIcons.set(icon, iconData);
-  }
-  return {
-    name,
-    url: getPreviewCodeFileUrl({
-      framework,
-      sourceName: source.name,
-      fileName: name,
-      sharedId: file.sharedId,
-      plus: file.plusLines != null,
-    }),
-    lines: file.plusLines ?? getPreviewCodeLines(file.content),
-    icon,
-  };
-});
+const cliName = isCliExample ? source.name : undefined;
+// The panel of the card loads the code from its partial page as it opens. The
+// command is one short line, so it comes with the card.
+const code = {
+  url: getPreviewCodeUrl({
+    framework,
+    sourceName: source.name,
+    fileName: source.fileName,
+    plus: source.plusLines != null,
+  }),
+  lines: source.plusLines ?? getPreviewCodeLines(source.code),
+};
+const commandHtml =
+  cliName && !Object.hasOwn(readOnlyExamples, cliName)
+    ? highlight(getCliCommand(`add ${cliName}`), "bash").html
+    : undefined;
 ---
 
 {/* Astro renders the script once, at the first card. Before the card markup,
@@ -202,12 +188,10 @@ const files = Object.entries(source.files).map(([name, file]) => {
     data-tile-card={tile ? "" : undefined}
     className="grid grid-cols-1 py-0! [.ui-prose>.ui-shell-wide>&]:px-0! [.preview-grid>.ui-shell-wide>&]:px-0!"
   >
-    {/* The island gets only the names of the files, and its code dialog
-        loads their highlighted lines when they show. A card hydrates as it
-        comes near the viewport, so an inline example, which hydrates after its
-        card, starts as the person reaches it. Hydrating a little early lets a
-        frame that loaded before its card hydrated show as the card scrolls
-        into view, not after a loader. */}
+    {/* A card hydrates as it comes near the viewport, so an inline example,
+        which hydrates after its card, starts as the person reaches it.
+        Hydrating a little early lets a frame that loaded before its card
+        hydrated show as the card scrolls into view, not after a loader. */}
     <PreviewCard
       client:visible={{ rootMargin: PREVIEW_FRAME_MARGIN }}
       sectionId={id}
@@ -225,9 +209,9 @@ const files = Object.entries(source.files).map(([name, file]) => {
       number={tile && formatGalleryNumber(tile.number)}
       {resizable}
       {boundingBox}
-      {files}
-      {fileIcons}
-      cliName={isCliExample ? source.name : undefined}
+      {code}
+      {cliName}
+      {commandHtml}
     >
       {
         /* An example with a size container gets a width in pixels before the
@@ -245,28 +229,4 @@ const files = Object.entries(source.files).map(([name, file]) => {
     </PreviewCard>
     {inline && <script is:inline set:html={inlineWidthScript} />}
   </Frame>
-  {
-    /* The cell of the code of the tile, in the code sidebar of the page. The
-      card renders the code in it. See code-sidebar.css. Where the sidebar
-      covers the page, it covers the Get code button of the card, and a phone
-      has no Escape key, so the cell has a close button, at the end of the top
-      line of the code. It renders without hydration, before the code. The
-      code sidebar script wires it. See preview-code-sidebar.react.ts. */
-    tile && (
-      <Frame data-code-cell $p="none" $darken={0.25} className="rounded-none!">
-        <div class="pointer-events-none absolute inset-x-0 top-0 flex h-(--tile-bar-height) items-center justify-end px-3 code-wide:hidden">
-          <Button
-            tabIndex={0}
-            aria-label="Close code"
-            data-code-sidebar-close
-            className="pointer-events-auto"
-          >
-            <ButtonSlot>
-              <XIcon />
-            </ButtonSlot>
-          </Button>
-        </div>
-      </Frame>
-    )
-  }
 </ShellWide>

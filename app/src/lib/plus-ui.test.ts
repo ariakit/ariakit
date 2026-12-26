@@ -24,6 +24,7 @@ import { plusStylesPlugin } from "./plus-folder.ts";
 import { missingPlusPlugin } from "./plus-missing.ts";
 import { previewConfig } from "./preview-config.ts";
 import { resolvePreviewRoots } from "./preview-discovery.ts";
+import type { Source } from "./source.ts";
 import { collectSource, sourcePlugin } from "./source.ts";
 
 const gauge = "#app/plus/ui/components/gauge.ariakit.react.tsx";
@@ -97,7 +98,7 @@ function createCheckout(files: Record<string, string> = {}) {
   return { srcDir, buildDir: join(dir, "build"), roots: previewConfig.roots };
 }
 
-/** Returns the code of the `?source` module of a preview. */
+/** Loads the `?source` module of a preview. */
 async function loadSource(srcDir: string, dir: string) {
   const roots = resolvePreviewRoots({ ...previewConfig, srcDir });
   const { load } = sourcePlugin(roots);
@@ -118,7 +119,10 @@ async function loadSource(srcDir: string, dir: string) {
   };
   const id = join(srcDir, dir, "index.react.tsx?source");
   const code: string = await Reflect.apply(load, context, [id]);
-  return code;
+  const source: Source = JSON.parse(
+    code.replace(/^export default /, "").replace(/;$/, ""),
+  );
+  return source;
 }
 
 test.each([
@@ -145,21 +149,25 @@ test("allows the CSS and the JavaScript that a browser needs", async () => {
   expect(await findPlusCode(app)).toEqual({ examples: 1, problems: [] });
 });
 
-test("the source of an example has no code of the component", async () => {
+test("the source of an example in the private folder has no code", async () => {
   const { srcDir } = createCheckout();
-  const source = await loadSource(srcDir, "plus/recipes/gauge");
-  // The free helpers are in another file, which everybody can read.
-  for (const name of ["gauge.tsx", "gauge-marks.ts", "gauge.css", "utils.ts"]) {
-    expect(source).toContain(`"${name}":`);
-  }
-  expect(source).toMatch(/"utils\.ts":file\d+/);
-  expect(source).not.toMatch(/"gauge(?:-marks)?\.\w+":file\d+/);
-  expect(source).toContain(
-    `"plusLines":${cssCode.trimEnd().split("\n").length}`,
-  );
-  for (const text of ["GaugeProps", "The marks", "round scale", "rotate"]) {
-    expect(source).not.toContain(text);
-  }
+  expect(await loadSource(srcDir, "plus/recipes/gauge")).toEqual({
+    name: "gauge",
+    fileName: "index.tsx",
+    code: "",
+    plusLines: exampleCode.trimEnd().split("\n").length,
+  });
+});
+
+test("the source of a private sandbox without a mark has no code", async () => {
+  // A sandbox needs no preview.json, so only its folder can mark it.
+  const { srcDir } = createCheckout({
+    "app/src/plus/sandbox/gauge-sizes/index.react.tsx": exampleCode,
+  });
+  expect(await loadSource(srcDir, "plus/sandbox/gauge-sizes")).toMatchObject({
+    code: "",
+    plusLines: exampleCode.trimEnd().split("\n").length,
+  });
 });
 
 test.each(["recipes", "docs/components"])(
@@ -206,10 +214,9 @@ test("a sandbox can import it, but its source has no code of it", async () => {
     "app/src/sandbox/site/index.react.tsx": `import { Gauge } from "#app/components/speed.react.tsx";\nexport default Gauge;\n`,
   });
   for (const name of ["sandbox/direct", "sandbox/site"]) {
-    const source = await loadSource(srcDir, name);
-    // Without the text, and also without a module that has it.
-    expect(source).toMatch(/"gauge\.tsx":\{[^}]*"content":""/);
-    expect(source).not.toContain("GaugeProps");
+    const { code } = await loadSource(srcDir, name);
+    expect(code).toContain("import { Gauge } from");
+    expect(code).not.toContain("GaugeProps");
   }
 });
 
@@ -219,9 +226,8 @@ test("a sandbox that imports it also has a source without the folder", async () 
     "app/src/sandbox/direct/index.react.tsx": exampleCode,
   });
   rmSync(join(srcDir, "plus"), { recursive: true });
-  const source = await loadSource(srcDir, "sandbox/direct");
-  expect(source).toContain(`"index.tsx":`);
-  expect(source).not.toContain(`"gauge.tsx":`);
+  const { code } = await loadSource(srcDir, "sandbox/direct");
+  expect(code).toContain("export default function Example()");
 });
 
 test.each([
@@ -312,8 +318,9 @@ test("a private part cannot show in the file of a free one", async () => {
     // The free one comes first, so its name would hide the private one.
     "app/src/plus/recipes/gauge/index.react.tsx": `import { FreeGauge } from "../../../../../packages/ariakit-ui/src/components/gauge.ariakit.react.tsx";\n${exampleCode}export const free = FreeGauge;\n`,
   });
-  await expect(loadSource(srcDir, "plus/recipes/gauge")).rejects.toThrow(
-    /Only one of \S+ariakit-ui\S+ and \S+plus\S+ needs Ariakit Plus, but both show as gauge\.tsx/,
+  const entry = join(srcDir, "plus/recipes/gauge/index.react.tsx");
+  await expect(collectSource({ entry })).rejects.toThrow(
+    /Duplicate filename: gauge\.tsx \(from \S+ariakit-ui\S+ and \S+plus\S+\)/,
   );
 });
 
@@ -324,8 +331,7 @@ test("a private example can import it through the site", async () => {
     "app/src/plus/recipes/speed/index.react.tsx": `import { Gauge } from "#app/components/speed.react.tsx";\nexport default Gauge;\n`,
   });
   const source = await loadSource(srcDir, "plus/recipes/speed");
-  expect(source).toContain(`"gauge.tsx":`);
-  expect(source).not.toContain("GaugeProps");
+  expect(source).toMatchObject({ code: "", plusLines: 2 });
 });
 
 test("the site gets the private styles after the free ones", () => {

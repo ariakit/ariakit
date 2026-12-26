@@ -81,9 +81,7 @@
     grid-column: span var(--tile-span, 1);
     /* The tiles drop the band gutters, so the band needs no subgrid. Safari
        places a tile in only the first column of a subgrid that spans the
-       columns. The rule outranks the subgrid of the band without !important,
-       so the code sidebar can lay out a row in its own columns. See
-       code-sidebar.css. */
+       columns. */
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     background-color: var(--ak-layer);
@@ -219,24 +217,6 @@
   [data-preview-tile][data-preview-active] {
     outline: none;
   }
-}
-
-/* With the code sidebar open, and while it moves, the tiles are rows that
-   draw their own lines, so the bounding boxes hide, and the ring marks an
-   active tile again. They keep their boxes, so the tiles don't lay out again.
-   The grid then isn't a stacking context, as the code sidebar requires. See
-   code-sidebar.css. */
-[data-code-open] [data-code-gallery] [data-tile-bounding-box],
-:root[data-code-motion] [data-tile-bounding-box] {
-  visibility: hidden;
-}
-
-[data-code-open] [data-code-gallery] [data-preview-ring] {
-  visibility: visible;
-}
-
-[data-code-open] [data-code-gallery] .preview-grid {
-  z-index: auto;
 }
 
 /* -------------------------------------------------------------------------- */

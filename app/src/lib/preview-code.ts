@@ -8,7 +8,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { HighlightLanguage } from "@ariakit/ui/utils/highlight.server";
-import type { FileIconData } from "#app/lib/file-icons.ts";
 import type { Framework } from "./schemas.ts";
 
 /** The route with the code that needs Ariakit Plus. */
@@ -31,57 +30,42 @@ const languagesByExtension: Record<string, HighlightLanguage> = {
   tsx: "tsx",
 };
 
-/**
- * A source file of a preview that the code dialog of its card loads when its
- * tab shows.
- */
-export interface PreviewCodeFile {
-  /** The path of the file in the source, such as `index.tsx`. */
-  name: string;
+/** The code of a preview, which the panel of its card loads as it opens. */
+export interface PreviewCode {
   /**
-   * The URL of the highlighted lines of the file. It is a partial page, or a
+   * The URL of the highlighted lines of the code. It is a partial page, or a
    * route that asks for Ariakit Plus first.
    */
   url: string;
   /** The number of lines, so the placeholder can take the final height. */
   lines: number;
-  /** The icon of the file tab, from `getFileIcon` on the server. */
-  icon?: FileIconData;
 }
 
-export interface GetPreviewCodeFileUrlParams {
+export interface GetPreviewCodeUrlParams {
   framework: Framework;
   /** The name of the source, which is the preview id for most previews. */
   sourceName: string;
-  /** The path of the file in the source, such as `index.tsx`. */
+  /** The name of the entry file as it shows, such as `index.tsx`. */
   fileName: string;
-  /** The `sharedId` of a file that many sources show, from the source. */
-  sharedId?: string;
-  /** Whether the code of the file needs Ariakit Plus. */
+  /** Whether the code needs Ariakit Plus. */
   plus?: boolean;
 }
 
 /**
- * Returns the URL of the partial page with the highlighted lines of a source
- * file. A `files` segment separates the source name from the file path, so the
- * file `b/c.tsx` of the source `a` and the file `c.tsx` of the source `a/b` get
- * different URLs. A file that many sources show, such as `button.tsx` of
- * `@ariakit/ui`, has one page for all of them. A file that needs Ariakit Plus
- * has no page, but a route that checks who asks.
+ * Returns the URL of the partial page with the highlighted lines of the entry
+ * file of a source. Code that needs Ariakit Plus has no page, but a route that
+ * checks who asks.
  */
-export function getPreviewCodeFileUrl({
+export function getPreviewCodeUrl({
   framework,
   sourceName,
   fileName,
-  sharedId,
   plus,
-}: GetPreviewCodeFileUrlParams) {
+}: GetPreviewCodeUrlParams) {
   if (plus) {
-    const params = new URLSearchParams({ name: sourceName, file: fileName });
-    return `${PLUS_CODE_PATH}?${params}`;
+    return `${PLUS_CODE_PATH}?${new URLSearchParams({ name: sourceName })}`;
   }
-  if (sharedId) return `/partials/shared/${sharedId}/${fileName}/`;
-  return `/partials/${framework}/previews/${sourceName}/files/${fileName}/`;
+  return `/partials/${framework}/previews/${sourceName}/${fileName}/`;
 }
 
 /**
