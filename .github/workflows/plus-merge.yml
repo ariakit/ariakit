@@ -33,6 +33,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          # The newest commit, also when somebody starts an old run again.
+          ref: main
           persist-credentials: false
 
       - name: Set up Node

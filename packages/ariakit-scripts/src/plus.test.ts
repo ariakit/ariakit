@@ -314,6 +314,26 @@ test("brings in main without the private files when nobody needs them", () => {
   expect(existsSync(join(clone, "link.tsx"))).toBe(true);
 });
 
+test("reverts a commit whose private part changes nothing", () => {
+  const { root, plus, git, write, commit, squash } = createRepositories();
+  git(root, "switch", "--quiet", "--create", "my-change");
+  setUpPlus(root);
+  const example = join(plus, "recipes/steps/index.react.tsx");
+  write(example, getExample("second"));
+  commit(plus, "Update the steps");
+  write(example, getExample("first"));
+  commit(plus, "Restore the steps");
+  write(join(root, "button.tsx"), "export const button = 2;\n");
+  commit(root, "Update the button");
+  git(root, "push", "--quiet", "--set-upstream", "origin", "my-change");
+  const merged = squash("my-change");
+
+  git(root, "switch", "--quiet", "--create", "my-revert");
+  revertCommit(root, merged);
+  expect(git(root, "show", "HEAD:button.tsx")).toContain("button = 1");
+  expect(git(root, "status", "--porcelain")).toBe("");
+});
+
 test("asks for the history that a clone does not have", () => {
   const { dir, root, publicOrigin, git, write, commit } = createRepositories();
   git(root, "switch", "--quiet", "--create", "my-change");

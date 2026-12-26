@@ -12,7 +12,7 @@ pre-commit:
   jobs:
     # A copy of a private file would be public with the next push.
     - name: plus
-      run: node packages/ariakit-scripts/src/plus.ts check
+      run: pnpm exec node packages/ariakit-scripts/src/plus.ts check
 
     - name: clean
       glob: "**/package.json"

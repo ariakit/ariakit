@@ -317,7 +317,8 @@ export function revertCommit(root: string, ref: string) {
         `Solve the conflicts in ${PLUS_DIR}, and commit there. Then run "git add ${PLUS_DIR}" and "git commit" here.`,
       );
     }
-    git(plus, ["commit", "--quiet", "-m", message]);
+    // The private commits can end with the same files that they started with.
+    git(plus, ["commit", "--quiet", "--allow-empty", "-m", message]);
   }
   finish(root, {
     hasPlusPart: hasPlusFiles(root),

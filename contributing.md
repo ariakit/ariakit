@@ -573,7 +573,9 @@ A new component needs this file even when it has no example. A folder with only 
 
 The recipes and the examples that need Ariakit Plus are in a private repository, `ariakit/plus`. It is a Git submodule in the folder `app/src/plus`. Without access to it, the folder is empty, and everything else works: the site leaves out the cards of these examples, and all other tests run.
 
-With access, get the folder in each checkout and in each worktree:
+With access, work in a clone of this repository, and not of a fork. In a fork, `pnpm plus` does not find the private repository, and the CI of its pull requests gets no private files.
+
+Get the folder in each checkout and in each worktree:
 
 ```sh
 pnpm plus
@@ -602,7 +604,7 @@ Open one pull request, here. It shows the private part as one changed line, and 
 - **Before you remove a worktree**, run `pnpm plus remove` in it. Git refuses to remove a worktree with these files, and with `--force` it also deletes private changes that have no commit. The private branches stay, because all worktrees share one clone.
 - **After you change a private commit that you pushed already**, such as with `git commit --amend`, first run `git -C app/src/plus push --force-with-lease`.
 
-Never copy a private file to another folder of this repository, and never paste private code into a pull request, a comment, or an issue. A hook before each commit and a check in CI find exact copies only. In the logs of CI, whole lines of private code are hidden, but parts of a line are not.
+Never copy a private file to another folder of this repository, and never paste private code into a pull request, a comment, or an issue. A hook before each commit and a check in CI find exact copies only, and no files of less than 100 bytes. In the logs of CI, whole lines of private code are hidden, but parts of a line and very short lines, such as `return 42;`, are not.
 
 Everybody who can push a branch to this repository can read the private files through CI, also without access to `ariakit/plus`, because the tests of a pull request run its code next to these files. Give write access here only to people who may read them. A pull request from a fork gets no private files.
 
