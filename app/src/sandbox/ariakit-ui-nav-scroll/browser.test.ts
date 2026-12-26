@@ -156,6 +156,9 @@ test("shows the current link in a section that opens again without its button", 
   await expect.element(getLink("Plain", "Guide 28")).toBeInViewport();
   await button.click();
   await expect.element(getLink("Plain", "Guide 28")).not.toBeInTheDocument();
+  // Nothing else shows that the navigation saw the link go away. Its resize
+  // observer reports that in the next frame.
+  await flushFrames();
   const element = button.element() as HTMLElement;
   // The app opens the section, so the focus is not on its button.
   element.blur();
