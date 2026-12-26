@@ -57,6 +57,14 @@ import {
   );
 });
 
+test("gives a component for each name that a file exports from it", () => {
+  const code = importFrom(
+    `import { Gauge } from "${gauge}";\nexport { Gauge, GaugeLabel as Label } from "${gauge}";\nexport type { GaugeProps } from "${gauge}";\n`,
+  );
+  expect(code).toContain("{ MissingPart as Gauge, MissingPart as GaugeLabel }");
+  expect(code).not.toContain("GaugeProps");
+});
+
 test("does nothing when the private folder is there", () => {
   const code = `import { Gauge } from "${gauge}";\n`;
   expect(importFrom(code, gauge, true)).toBeUndefined();

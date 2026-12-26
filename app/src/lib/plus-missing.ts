@@ -15,10 +15,13 @@ import { hasPlusExamples, PLUS_DIR } from "./plus-folder.ts";
 const component = new RegExp(`^#app/${PLUS_DIR}/.+\\.react\\.tsx$`);
 const missingId = "\0ariakit-missing-plus:";
 
-/** Returns the names that a file imports from a module, without the types. */
+/**
+ * Returns the names that a file imports from a module, or exports from it,
+ * without the types.
+ */
 function getImportedNames(code: string, source: string) {
   const imports = code.matchAll(
-    /^import\s+(type\s)?\s*(?:\{([^}]*)\}|([^{}"']+?))\s*from\s*["']([^"']+)["']/gm,
+    /^(?:import|export)\s+(type\s)?\s*(?:\{([^}]*)\}|([^{}"']+?))\s*from\s*["']([^"']+)["']/gm,
   );
   return Array.from(imports).flatMap(([, type, list, other, from]) => {
     if (from !== source || type) return [];
@@ -47,7 +50,9 @@ export function missingPlusPlugin(srcDir: string): Plugin {
       if (hasPlus || !importer || !component.test(source)) return;
       // An Astro file has its parts as modules with a query.
       const code = readFileSync(importer.replace(/\?.*$/, ""), "utf8");
-      return missingId + getImportedNames(code, source).join(",");
+      // A file can import a name and also export it.
+      const names = new Set(getImportedNames(code, source));
+      return missingId + [...names].join(",");
     },
     load(id) {
       if (!id.startsWith(missingId)) return;
