@@ -153,6 +153,15 @@
         --_hit-right: var(--hit-inline-start, 0px);
       }
     }
+
+    @variant ui-active {
+      &::before {
+        /* Grow the sides in step with the press, so the ring never sticks out
+           of the control and makes a scroll area scroll sideways. */
+        transition: var(--active-duration) var(--default-transition-timing-function);
+        transition-property: left, right;
+      }
+    }
   }
 }
 

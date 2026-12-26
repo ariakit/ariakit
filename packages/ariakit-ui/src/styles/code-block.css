@@ -11,6 +11,7 @@
    @import "./carousel.css";
    @import "./glider.css";
    @import "./tabs.css";
+   @import "./scrollbar.css";
    @import "./code-block.css";
 
    The component in code-block.ariakit.react.tsx also needs popover.css and

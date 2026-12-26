@@ -8,6 +8,7 @@
    @import "./control.css";
    @import "./button.css";
    @import "./prose.css";
+   @import "./scrollbar.css";
    @import "./disclosure.css"; */
 
 @custom-variant ui-disclosure-open {

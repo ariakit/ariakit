@@ -34,6 +34,7 @@
          geometry. */
       scale: none;
       --active-transition: --none;
+      --active-duration: 0s;
       --active-scale-x: 1;
       --active-scale-y: 1;
     }

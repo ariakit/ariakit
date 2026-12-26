@@ -7,6 +7,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 import { test as base } from "#app/test-utils/fixtures.ts";
+import { flushFrames } from "#app/test-utils/preview.ts";
 
 // Headless Chrome hides every scrollbar without this.
 base.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
@@ -97,6 +98,114 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       .toBe(0);
   });
 
+  // https://github.com/ariakit/ariakit/pull/9190#discussion_r5059669682
+  test("ends the list of a popup that scrolls at the scrollbar of the popup", async ({
+    page,
+  }) => {
+    const popup = page.getByRole("dialog", { name: "Move to project" });
+    await test.expect
+      .poll(() =>
+        popup.evaluate((node) => {
+          const list = node.querySelector("[role=listbox]");
+          if (!list) return null;
+          const { right } = node.getBoundingClientRect();
+          // In dark mode, the popup has a border.
+          const border = node.clientLeft;
+          return {
+            overflow: node.scrollWidth - node.clientWidth,
+            end: right - border - list.getBoundingClientRect().right,
+          };
+        }),
+      )
+      .toEqual({ overflow: 0, end: BAR });
+  });
+
+  test("takes a press at the end of a row without a sideways scroll", async ({
+    page,
+  }) => {
+    const area = getArea(page, "Tight cover");
+    const link = area.getByRole("link", { name: "Mobile app" });
+    const box = await link.boundingBox();
+    if (!box) throw new Error("The row is not visible");
+    // The pressed row shrinks away from this point.
+    await link.hover({ position: { x: box.width - 0.4, y: box.height / 2 } });
+    // The row shrinks over a few frames.
+    const overflow = area.evaluate(async (node) => {
+      let overflow = 0;
+      for (let i = 0; i < 20; i++) {
+        await new Promise(requestAnimationFrame);
+        overflow = Math.max(overflow, node.scrollWidth - node.clientWidth);
+      }
+      return overflow;
+    });
+    await page.mouse.down();
+    test.expect(await overflow).toBe(0);
+    await page.mouse.up();
+    await test.expect(link).toHaveAttribute("aria-current", "page");
+  });
+
+  test("passes the scroll of an area at its end to the area around it", async ({
+    page,
+  }) => {
+    const outer = getArea(page, "Team");
+    const inner = getArea(page, "Team projects");
+    await inner.hover();
+    await inner.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+    const start = await outer.evaluate((node) => node.scrollTop);
+    await test.expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 40);
+        return outer.evaluate((node) => node.scrollTop);
+      })
+      .toBeGreaterThan(start);
+  });
+
+  test("keeps the page in place at the end of a popup", async ({ page }) => {
+    const popup = page.getByRole("dialog", { name: "Move to project" });
+    const list = popup.getByRole("listbox", { name: "Projects" });
+    await list.hover();
+    const pageStart = await page.evaluate(() => window.scrollY);
+    // The list passes the scroll to the popup, which keeps it.
+    await list.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+    await test.expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 40);
+        return popup.evaluate(
+          (node) => node.scrollHeight - node.clientHeight - node.scrollTop,
+        );
+      })
+      .toBeLessThan(1);
+    await page.mouse.wheel(0, 200);
+    await page.mouse.wheel(0, 200);
+    // A scroll of the page would show on one of the next frames.
+    await flushFrames(page, 10);
+    test.expect(await page.evaluate(() => window.scrollY)).toBe(pageStart);
+  });
+
+  test("keeps the page in place at the end of a list in a popup that fits", async ({
+    page,
+  }) => {
+    const popup = page.getByRole("dialog", { name: "Move to project" });
+    const list = popup.getByRole("listbox", { name: "Projects" });
+    // The list shrinks to the height of the popup, so only the list scrolls.
+    await list.evaluate((node) => {
+      node.style.minHeight = "0px";
+    });
+    await test.expect
+      .poll(() =>
+        popup.evaluate((node) => node.scrollHeight - node.clientHeight),
+      )
+      .toBe(0);
+    await list.hover();
+    const pageStart = await page.evaluate(() => window.scrollY);
+    await list.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+    await page.mouse.wheel(0, 200);
+    await page.mouse.wheel(0, 200);
+    // A scroll of the page would show on one of the next frames.
+    await flushFrames(page, 10);
+    test.expect(await page.evaluate(() => window.scrollY)).toBe(pageStart);
+  });
+
   test("follows the scrollbar setting of the system", async ({ page }) => {
     // Scrollbars take room on Linux and Windows, and on macOS only when the
     // system always shows them.
@@ -115,14 +224,17 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   });
 
   test("page @visual", async ({ page, visual }) => {
-    await forEachColorScheme(page, (colorScheme) =>
-      capturePage({
+    await forEachColorScheme(page, async (colorScheme) => {
+      // A capture of the whole page leaves out the scrollbar of the page. The
+      // page is wider then, which moves the cards.
+      await page.addStyleTag({ content: "html { scrollbar-width: none; }" });
+      await capturePage({
         page,
         visual,
         colorScheme,
         item: "ariakit-ui-scrollbar/page",
-      }),
-    );
+      });
+    });
   });
 
   test("shows the scrollbar while the pointer is in the area @visual", async ({

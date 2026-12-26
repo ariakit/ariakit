@@ -7,10 +7,19 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { ComboboxProvider } from "@ariakit/react";
 import {
   CodeBlock,
   CodeBlockCode,
 } from "@ariakit/ui/components/code-block.ariakit.react";
+import {
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxPopover,
+  ComboboxSelect,
+  ComboboxSelectLabel,
+} from "@ariakit/ui/components/combobox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
   Nav,
@@ -31,6 +40,8 @@ import * as React from "react";
 import {
   Example,
   ExampleGrid,
+  ExampleStage,
+  openPopoverProps,
 } from "#app/components/ariakit-ui-example.react.tsx";
 
 const projects = [
@@ -45,6 +56,11 @@ const projects = [
   "Status page",
   "Support inbox",
 ];
+
+// Shorter than the content of the popup, as in a small window.
+const smallPopupStyle = {
+  "--popover-available-height": "10rem",
+} as React.CSSProperties;
 
 const releases = ["1.0", "1.1", "1.2", "2.0", "2.1", "2.2", "3.0", "3.1"];
 
@@ -239,6 +255,44 @@ export default function ScrollbarExamples() {
             </Frame>
           </PopoverScroller>
         </Frame>
+      </Example>
+      <Example
+        title="Popup"
+        description="The list has room for the scrollbar in the padding of the popup. In a small window, the popup scrolls too, and the list ends at the scrollbar of the popup."
+        code={`
+          <ComboboxPopover $scrollbar="always">
+            <ComboboxInput />
+            <ComboboxList $scrollbar="always" />
+          </ComboboxPopover>
+        `}
+        wide
+      >
+        <ExampleStage anchor="start" height={56}>
+          <ComboboxProvider open defaultSelectedValue="Website redesign">
+            <div className="flex w-full flex-col items-start gap-2">
+              <ComboboxSelectLabel>Project</ComboboxSelectLabel>
+              <ComboboxSelect />
+            </div>
+            <ComboboxPopover
+              {...openPopoverProps}
+              aria-label="Move to project"
+              $scrollbar="always"
+              style={smallPopupStyle}
+            >
+              <ComboboxInput aria-label="Search projects" />
+              <ComboboxList
+                aria-label="Projects"
+                $scrollbar="always"
+                className="min-h-24"
+              >
+                {projects.map((project) => (
+                  <ComboboxItem key={project} value={project} />
+                ))}
+              </ComboboxList>
+              <p>An owner of the team can add projects.</p>
+            </ComboboxPopover>
+          </ComboboxProvider>
+        </ExampleStage>
       </Example>
       <Example
         title="Surfaces"
