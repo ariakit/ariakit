@@ -5,6 +5,7 @@ import {
   getCode,
   getCodeButton,
   getCommand,
+  leaveAndReturn,
   routeAccess,
   routeNames,
 } from "#app/tests/preview-card-panel.e2e-helper.ts";
@@ -71,6 +72,26 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .toBeVisible();
     await page.keyboard.press("Escape");
     await test.expect(getCodeButton(card)).toBeFocused();
+  });
+
+  test("a person who got Plus in another tab sees the panel", async ({
+    page,
+  }) => {
+    await routeAccess(page, "signedOut");
+    await routeNames(page, { "dialog/wizard": "add" });
+    const card = page.getByRole("region", { name: "Wizard" });
+    const offer = card.getByRole("heading", {
+      name: "Let your agent build it",
+    });
+    await getCodeButton(card).click();
+    await test.expect(offer).toBeVisible();
+
+    await routeAccess(page, "plus");
+    await leaveAndReturn(page);
+    await test
+      .expect(card.getByRole("button", { name: "Copy prompt" }))
+      .toBeVisible();
+    await test.expect(offer).toHaveCount(0);
   });
 
   test("a person with Plus sees the prompt, the command, and the code", async ({

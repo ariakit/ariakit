@@ -70,6 +70,24 @@ export async function routeAccess(page: Page, access: PlusAccess) {
 }
 
 /**
+ * Leaves the browser tab and comes back to it. A headless browser fires no
+ * visibilitychange event, so the page fakes one.
+ */
+export async function leaveAndReturn(page: Page) {
+  await page.evaluate(() => {
+    const setVisibility = (visibility: DocumentVisibilityState) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => visibility,
+      });
+      window.dispatchEvent(new Event("visibilitychange"));
+    };
+    setVisibility("hidden");
+    setVisibility("visible");
+  });
+}
+
+/**
  * Answers in place of the server, whose names depend on the last release.
  * Returns the requests, which the page adds to.
  */

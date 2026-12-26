@@ -56,6 +56,8 @@ export function useCopyPrompt(getPrompt: () => string, panelWanted: boolean) {
   const travels = panelWanted && !!result?.travels;
   const arrive = () =>
     setResult((result) => result && { ...result, travels: false });
+  // A copy that didn't end yet still changes the clipboard, so its result shows
+  // after a reset too.
   const reset = () => setResult(undefined);
 
   useEffect(() => {

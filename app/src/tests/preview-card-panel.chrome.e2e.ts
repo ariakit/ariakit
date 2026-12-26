@@ -19,6 +19,7 @@ import {
   getCode,
   getCodeButton,
   getCommand,
+  leaveAndReturn,
   openCode,
   routeAccess,
   routeNames,
@@ -514,19 +515,7 @@ test("the panel doesn't load failed code again on its own", async ({
   const tryAgain = card.getByRole("button", { name: "Try again" });
   await tryAgain.focus();
   const failedRequests = requests;
-  // The visitor leaves the browser tab and comes back to it. A headless browser
-  // fires no visibilitychange event, so the page fakes one.
-  await page.evaluate(() => {
-    const setVisibility = (visibility: DocumentVisibilityState) => {
-      Object.defineProperty(document, "visibilityState", {
-        configurable: true,
-        get: () => visibility,
-      });
-      window.dispatchEvent(new Event("visibilitychange"));
-    };
-    setVisibility("hidden");
-    setVisibility("visible");
-  });
+  await leaveAndReturn(page);
   // The network goes away and comes back.
   await context.setOffline(true);
   await context.setOffline(false);
