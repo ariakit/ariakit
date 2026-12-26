@@ -611,6 +611,80 @@ const hasSidebar = sidebar && navigation.length > 0;
                 {pathname}
                 fill={collapsibleNavigation}
               />
+              {/* A long list can hide the link of the page. This script brings
+                    it into view before the first paint, so the list doesn't
+                    move once the island hydrates. */}
+              <script is:inline data-astro-rerun>
+                (() => {
+                  const body = document.currentScript?.parentElement;
+                  if (!body) return;
+                  /** @param {Element} link */
+                  const getScroller = (link) => {
+                    let element = link.parentElement;
+                    while (element && body.contains(element)) {
+                      const { overflowY } = getComputedStyle(element);
+                      if (overflowY === "auto" || overflowY === "scroll") {
+                        return element;
+                      }
+                      element = element.parentElement;
+                    }
+                    return null;
+                  };
+                  /**
+                   * Returns how far to scroll to put the link in the middle, or
+                   * 0 when it's in view, such as after a click on it.
+                   * @param {Element} link
+                   * @param {Element} scroller
+                   */
+                  const getDistance = (link, scroller) => {
+                    const linkRect = link.getBoundingClientRect();
+                    const rect = scroller.getBoundingClientRect();
+                    const center = linkRect.top + linkRect.height / 2;
+                    if (center > rect.top && center < rect.bottom) return 0;
+                    return center - (rect.top + rect.height / 2);
+                  };
+                  const revealCurrentLink = () => {
+                    const link = body.querySelector("[aria-current='page']");
+                    if (!link?.checkVisibility()) return;
+                    const scroller = getScroller(link);
+                    if (!scroller) return;
+                    // The group of the page can be opening. The list scrolls at
+                    // its final size, and then the transitions go on.
+                    const transitions = body
+                      .getAnimations({ subtree: true })
+                      .filter(
+                        (animation) => animation instanceof CSSTransition,
+                      );
+                    const times = transitions.map(
+                      (transition) => transition.currentTime,
+                    );
+                    for (const transition of transitions) {
+                      const timing = transition.effect?.getComputedTiming();
+                      transition.currentTime = timing?.endTime ?? 0;
+                    }
+                    // scrollIntoView would also scroll the page.
+                    const top = getDistance(link, scroller);
+                    scroller.scrollBy({ top, behavior: "instant" });
+                    transitions.forEach((transition, index) => {
+                      transition.currentTime = times[index] ?? 0;
+                    });
+                  };
+                  // On a client navigation, the list scrolls before the next
+                  // frame, where the ruler glide starts. A later scroll would
+                  // end the glide.
+                  revealCurrentLink();
+                  // A closed sidebar has no layout, so its list scrolls when it
+                  // shows. The next page replaces the body and its observer.
+                  let visible = body.checkVisibility();
+                  new ResizeObserver(() => {
+                    const wasVisible = visible;
+                    visible = body.checkVisibility();
+                    if (visible && !wasVisible) {
+                      revealCurrentLink();
+                    }
+                  }).observe(body);
+                })();
+              </script>
             </ShellSidebarBody>
             <div data-app-ruler-part="start" aria-hidden="true" />
           </ShellSidebar>

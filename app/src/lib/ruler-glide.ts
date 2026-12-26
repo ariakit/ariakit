@@ -36,6 +36,23 @@ function getParts() {
 }
 
 /**
+ * Puts the parts at their links again. The navigation can scroll to the link of
+ * the page in this frame, and an anchored element follows a scroll only in the
+ * next frame, unless it gets a new box.
+ */
+function resetPartPlaces() {
+  const parts = document.querySelectorAll<HTMLElement>(PART_SELECTOR);
+  for (const part of parts) {
+    part.style.display = "none";
+  }
+  // Reading a box applies the styles, which removes the old boxes.
+  document.documentElement.getBoundingClientRect();
+  for (const part of parts) {
+    part.style.removeProperty("display");
+  }
+}
+
+/**
  * Glides the active parts of the top and the start rulers from the links of the
  * last page to the links of the next one. CSS anchors place the parts, so each
  * glide only moves a part from its old place, and no part falls behind its link
@@ -50,6 +67,7 @@ export function setupRulerGlide() {
     const lastParts = getParts();
     if (!lastParts.size) return;
     const glide = () => {
+      resetPartPlaces();
       const animations: Animation[] = [];
       for (const [ruler, { part, rect }] of getParts()) {
         const lastRect = lastParts.get(ruler)?.rect;

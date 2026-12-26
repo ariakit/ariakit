@@ -57,6 +57,31 @@ test("site navigation stays across pages and marks the next page", async ({
   );
 });
 
+test("site navigation shows the link of the next page", async ({ page }) => {
+  // One page load and two client navigations, as in the test below.
+  test.setTimeout(test.info().timeout * 2);
+  await gotoAndSettle(page, "/react/recipes/truncated-text/");
+  const navigation = page.getByRole("navigation", { name: "Site" });
+  const first = navigation.getByRole("link", { name: "App Shell" });
+  const last = navigation.getByRole("link", { name: "Truncated Text" });
+  await expect(last).toBeInViewport();
+  await expect(first).not.toBeInViewport();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Recipes" })
+    .click();
+  await expectNextPage(
+    page.getByRole("heading", { name: "App Shell", level: 1 }),
+  );
+  await expect(first).toBeInViewport();
+  await expect(last).not.toBeInViewport();
+  await page.goBack();
+  await expectNextPage(
+    page.getByRole("heading", { name: "Truncated Text", level: 1 }),
+  );
+  await expect(last).toBeInViewport();
+});
+
 test("Back after a link to a place on the page shows that page", async ({
   page,
 }) => {
