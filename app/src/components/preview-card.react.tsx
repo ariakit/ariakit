@@ -378,7 +378,14 @@ export function PreviewCard({
             {/* Outside a tile, the title is no flex container. */}
             {plus && <PlusBadge className={tile ? "flex-none" : "ms-2"} />}
           </TextFrame>
-          {browser && <PreviewCardBrowserControls frame={frame} tile={tile} />}
+          {browser && (
+            <PreviewCardBrowserControls
+              frame={frame}
+              tile={tile}
+              // The panel would cover the page that the buttons show.
+              onNavigate={panel.close}
+            />
+          )}
           <ButtonGroup
             $rounded="xl"
             // A tile has square corners and no padding, which would square the
@@ -986,13 +993,20 @@ interface PreviewCardBrowserControlsProps {
   frame: PreviewFrame;
   /** Whether the controls are in the top bar of a tile. */
   tile?: boolean;
+  /** Called before a button goes to a page of the preview or reloads it. */
+  onNavigate: () => void;
 }
 
 function PreviewCardBrowserControls({
   frame,
   tile,
+  onNavigate,
 }: PreviewCardBrowserControlsProps) {
-  const { history, send } = frame;
+  const { history } = frame;
+  const send: PreviewFrame["send"] = (action) => {
+    onNavigate();
+    frame.send(action);
+  };
   return (
     <>
       <ButtonGroup

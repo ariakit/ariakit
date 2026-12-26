@@ -23,6 +23,7 @@ import {
   routeAccess,
   routeNames,
 } from "./preview-card-panel.e2e-helper.ts";
+import { waitForShownFrame } from "./preview-cards.e2e-helper.ts";
 
 const codeFiles = "**/partials/react/previews/navigation/*/";
 const newExampleNote =
@@ -573,6 +574,35 @@ test("the card stays when the panel can't load, and the next press tries again",
   await expect(status).toHaveText("");
   failing = false;
   await openCode(card);
+});
+
+test("the browser buttons of a card go back to the preview", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  const title = "Tabs with the Next.js App Router";
+  const card = await getCard(page, title);
+  // A click on a tab link before Next.js hydrates the tabs loads a new
+  // document. The card shows the frame after its load event, which in practice
+  // comes after hydration.
+  const iframe = await waitForShownFrame(page, title);
+  const address = card.getByRole("textbox", { name: "Address" });
+  await iframe.contentFrame().getByRole("tab", { name: "Sent" }).click();
+  await expect(address).toHaveValue("/tabs/nextjs/sent");
+
+  await openCode(card);
+  await card.getByRole("button", { name: "Back" }).click();
+  await expect(getCode(card)).toHaveCount(0);
+  await expect(address).toHaveValue("/tabs/nextjs");
+
+  await openCode(card);
+  await card.getByRole("button", { name: "Forward" }).click();
+  await expect(getCode(card)).toHaveCount(0);
+  await expect(address).toHaveValue("/tabs/nextjs/sent");
+
+  await openCode(card);
+  await card.getByRole("button", { name: "Reload", exact: true }).click();
+  await expect(getCode(card)).toHaveCount(0);
 });
 
 test("a press doesn't open the panel after the person took it back", async ({
