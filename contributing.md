@@ -604,9 +604,12 @@ Open one pull request, here. It shows the private part as one changed line, and 
 - **Before you remove a worktree**, run `pnpm plus remove` in it. Git refuses to remove a worktree with these files, and with `--force` it also deletes private changes that have no commit. The private branches stay, because all worktrees share one clone.
 - **After you change a private commit that you pushed already**, such as with `git commit --amend`, first run `git -C app/src/plus push --force-with-lease`.
 
-Never copy a private file to another folder of this repository, and never paste private code into a pull request, a comment, or an issue. A hook before each commit and a check in CI find exact copies only, and no files of less than 100 bytes. In the logs of CI, whole lines of private code are hidden, but parts of a line and very short lines, such as `return 42;`, are not.
+Never copy a private file to another folder of this repository, and never paste private code into a pull request, a comment, or an issue. The checks can't find everything:
 
-Everybody who can push a branch to this repository can read the private files through CI, also without access to `ariakit/plus`, because the tests of a pull request run its code next to these files. Give write access here only to people who may read them. A pull request from a fork gets no private files.
+- A hook before each commit and a check in CI find exact copies only, and no files of less than 100 bytes. The hook does nothing when the folder is empty, and CI does not look for copies in a pull request from a fork.
+- The logs of CI hide a line of private code only when a tool prints it on a line of its own. Parts of a line, a line after other text, such as `Error:`, and very short lines, such as `return 42;`, stay visible.
+
+Everybody who can push a branch to this repository can read the private files through CI, also without access to `ariakit/plus`, because the tests of a pull request run its code next to these files. Give write access here only to people who may read them, and replace the key `PLUS_READ_KEY` when one of them loses it, because a run could have saved the key. A pull request from a fork gets no private files.
 
 A recipe can be free and have Plus examples. Then only the folder of the example is private, such as `app/src/plus/recipes/dialog/steps`, and the public gallery of the recipe imports it:
 
