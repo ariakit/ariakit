@@ -604,6 +604,8 @@ Open one pull request, here. It shows the private part as one changed line, and 
 
 Never copy a private file to another folder of this repository, and never paste private code into a pull request, a comment, or an issue. A hook before each commit and a check in CI find exact copies only. In the logs of CI, whole lines of private code are hidden, but parts of a line are not.
 
+Everybody who can push a branch to this repository can read the private files through CI, also without access to `ariakit/plus`, because the tests of a pull request run its code next to these files. Give write access here only to people who may read them. A pull request from a fork gets no private files.
+
 A recipe can be free and have Plus examples. Then only the folder of the example is private, such as `app/src/plus/recipes/dialog/steps`, and the public gallery of the recipe imports it:
 
 ```mdx
