@@ -356,6 +356,7 @@
      inherited minimum. */
   &:where(.ui-slot-frame--gap-length) {
     --slot-mx-min: 0px;
+    --text-room-min: 0px;
   }
 
   &:where(.ui-slot-frame--gap-y-auto) {
