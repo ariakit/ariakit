@@ -59,6 +59,28 @@ test("the panel has the scrollbar of Ariakit UI", async ({ page }) => {
   await expect.poll(() => getBarWidth(getPanel(card))).toBe(width);
 });
 
+test("the column of a wide card has the scrollbar of Ariakit UI", async ({
+  page,
+}) => {
+  await routeAccess(page, "plus");
+  // The column is taller than a card in a low window.
+  await page.setViewportSize({ width: 1440, height: 400 });
+  await gotoAndSettle(page, "/react/recipes/dialog/");
+  const card = await getCard(page, "Settings with Section Navigation");
+  await openCode(card);
+  const heading = page.getByRole("heading", { name: "Ariakit MCP" });
+  const column = getPanel(card)
+    .locator(":scope > * > *")
+    .filter({ has: heading });
+  // In a narrow card, the column has no box, so it can't scroll.
+  const overflow = await column.evaluate(
+    (node) => node.scrollHeight - node.clientHeight,
+  );
+  expect(overflow).toBeGreaterThan(0);
+  const width = await getUiBarWidth(page);
+  await expect.poll(() => getBarWidth(column)).toBe(width);
+});
+
 test("the command in the row keeps no room for its hidden scrollbar", async ({
   page,
 }) => {
