@@ -85,7 +85,7 @@ function getTexts(content: string) {
   const texts = [normalize(content)];
   let text = content;
   for (let i = 0; i < 3; i++) {
-    texts.push(normalize(text.replace(/<[^<>]*>/g, "")));
+    texts.push(normalize(text.split(/<[^<>]*>/).join("")));
     const decoded = decode(text);
     if (decoded === text) break;
     text = decoded;

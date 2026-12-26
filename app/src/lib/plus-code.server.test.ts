@@ -36,7 +36,8 @@ async function ask(
     body,
     // The code of the lines, without the elements of the highlighter.
     code: body
-      .replace(/<[^>]*>/g, "")
+      .split(/<[^>]*>/)
+      .join("")
       .replaceAll("&#x3C;", "<")
       .replaceAll("&#x26;", "&"),
   };
