@@ -26,6 +26,19 @@
   initial-value: 0px;
 }
 
+/* The parts of the content before and after what the area shows, from 0 to 1. */
+@property --scroller-before {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --scroller-after {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* What an area in another area of a popup does at its end. */
 @property --scroller-overscroll {
   syntax: "auto | contain";
@@ -65,6 +78,54 @@
   }
 }
 
+@keyframes ui-scroller-before {
+  from {
+    --scroller-before: 0;
+  }
+  to {
+    --scroller-before: 1;
+  }
+}
+
+@keyframes ui-scroller-after {
+  from {
+    --scroller-after: 1;
+  }
+  to {
+    --scroller-after: 0;
+  }
+}
+
+@keyframes ui-scroller-thumb-shows {
+  from,
+  to {
+    --scroller-thumb-visibility: visible;
+  }
+}
+
+@keyframes ui-scroller-thumb-corner {
+  from,
+  to {
+    --scroller-thumb-corner: var(--scrollbar-size);
+  }
+}
+
+/* Not a class. The area and the pill over the content share it. */
+@utility ui-scroller-color {
+  /* A gray with a contrast of 3:1 against the surface, or 4.5:1 at increased
+     contrast. It is darker than a light surface and lighter than a dark one. y
+     is the luminance of the surface. At 0.18, black and white have the same
+     contrast with it. */
+  --scrollbar-contrast: calc(3.1 + var(--contrast, 0) * 0.015);
+  --scrollbar-y: (clamp(0, (y - 0.18) * 9999, 1) * ((y + 0.05) / var(--scrollbar-contrast) - 0.05) + clamp(0, (0.18 - y) * 9999, 1) * ((y + 0.05) * var(--scrollbar-contrast) - 0.05));
+  --scrollbar-thumb: color(from var(--ak-layer) xyz-d65 calc(var(--scrollbar-y) * 0.95) calc(var(--scrollbar-y)) calc(var(--scrollbar-y) * 1.09));
+  --scrollbar-thumb-hover: color-mix(in oklab, var(--scrollbar-thumb), currentcolor 40%);
+  /* The pill is 6px wide, with 2px on each side. */
+  --scrollbar-size: 10px;
+  /* Keep the ends of the pill out of round corners. */
+  --scrollbar-inset: max(2px, var(--ak-frame-radius) / 2);
+}
+
 /* Not a class. Two rules of ui-scroller share it. */
 @utility ui-scroller-cover-start {
   margin-inline-start: calc(var(--ak-frame-margin) + clamp(0px, (var(--ak-frame-margin) + var(--ak-frame-border)) * -1, var(--scrollbar-size)));
@@ -73,17 +134,9 @@
 }
 
 @utility ui-scroller {
-  /* A gray with a contrast of 3:1 against the surface, or 4.5:1 at increased
-     contrast. It is darker than a light surface and lighter than a dark one. y
-     is the luminance of the surface. At 0.18, black and white have the same
-     contrast with it. */
-  --scrollbar-contrast: calc(3.1 + var(--contrast, 0) * 0.015);
-  --scrollbar-y: (clamp(0, (y - 0.18) * 9999, 1) * ((y + 0.05) / var(--scrollbar-contrast) - 0.05) + clamp(0, (0.18 - y) * 9999, 1) * ((y + 0.05) * var(--scrollbar-contrast) - 0.05));
-  --scrollbar-thumb: color(from var(--ak-layer) xyz-d65 calc(var(--scrollbar-y) * 0.95) calc(var(--scrollbar-y)) calc(var(--scrollbar-y) * 1.09));
+  @apply ui-scroller-color;
   --scrollbar-color: var(--scrollbar-thumb) transparent;
   scrollbar-color: var(--scrollbar-color);
-  /* The pill is 6px wide, with 2px on each side. */
-  --scrollbar-size: 10px;
   --scrollbar-room: 0px;
   --scroller-nested: none;
   /* The side of the bar, for the covering frames in the area. */
@@ -174,8 +227,7 @@
       }
 
       &::-webkit-scrollbar-track {
-        /* Keep the ends of the pill out of round corners. */
-        margin: max(2px, var(--ak-frame-radius) / 2);
+        margin: var(--scrollbar-inset);
       }
 
       &::-webkit-scrollbar-thumb {
@@ -189,7 +241,7 @@
       }
 
       &::-webkit-scrollbar-thumb:hover, &::-webkit-scrollbar-thumb:active {
-        background-color: color-mix(in oklab, var(--scrollbar-thumb), currentcolor 40%);
+        background-color: var(--scrollbar-thumb-hover);
       }
 
       &:where(.ak-frame-row) {
@@ -245,6 +297,108 @@
             }
           }
         }
+      }
+    }
+  }
+
+  /* Also in Firefox, as the pill over the content is an element. Touch screens
+     and forced colors keep the bar of the system. */
+  @supports (animation-timeline: scroll()) and (timeline-scope: none) {
+    @media (pointer: fine) and (not (forced-colors: active)) {
+      .ui-scroller-frame > &:where(.ui-scroller--overlay) {
+        scroll-timeline: --ui-scroller-y block, --ui-scroller-x inline;
+        --scrollbar-size: 0px;
+        scrollbar-width: none;
+
+        &::before {
+          /* It takes no room in any system, so it needs no box to find out. */
+          content: none;
+        }
+      }
+    }
+  }
+}
+
+@utility ui-scroller-frame {
+  position: relative;
+  /* Each frame has its own names, so an area in another area keeps its bar. */
+  timeline-scope: --ui-scroller-y, --ui-scroller-x, --ui-scroller-content-y, --ui-scroller-content-x;
+}
+
+@utility ui-scroller-content {
+  view-timeline: --ui-scroller-content-y block, --ui-scroller-content-x inline;
+  /* The pill shows the whole area, also the part under a scroll padding. */
+  view-timeline-inset: 0px;
+}
+
+@utility ui-scroller-thumb {
+  @apply ui-scroller-color;
+  display: none;
+
+  @supports (animation-timeline: scroll()) and (timeline-scope: none) {
+    @media (pointer: fine) and (not (forced-colors: active)) {
+      position: absolute;
+      z-index: 2;
+      /* The transparent border is the 2px on each side of the pill. */
+      background: var(--scrollbar-thumb) padding-box;
+      border: 2px solid transparent;
+      border-radius: calc(var(--scrollbar-size) / 2);
+      /* A drag moves the pill, not the page. */
+      touch-action: none;
+      opacity: 0;
+      /* Without a box, the pill costs nothing until it shows. */
+      transition: opacity 150ms, display 150ms allow-discrete;
+      /* The start of the content passes the start of the area from the first to
+         the last position, and its end passes the end of the area. Together they
+         give the part of the content that the area shows. The timelines of the
+         area run only while it has more content in their direction. */
+      animation-name: ui-scroller-before, ui-scroller-after, ui-scroller-thumb-shows, ui-scroller-thumb-corner;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-range: exit-crossing 0% exit-crossing 100%, entry-crossing 0% entry-crossing 100%, 200% 300%, 200% 300%;
+      --scroller-thumb-visibility: hidden;
+      visibility: var(--scroller-thumb-visibility);
+      --scroller-thumb-progress: (var(--scroller-before) / (var(--scroller-before) + var(--scroller-after)));
+      /* The other scrollbar takes the corner at the end of the track. */
+      --scroller-thumb-corner: 0px;
+      --scroller-thumb-inset-end: max(var(--scrollbar-inset), var(--scroller-thumb-corner));
+      --scroller-thumb-track: (100% - var(--scrollbar-inset) - var(--scroller-thumb-inset-end));
+      /* Long content would make the pill too short to grab. */
+      --scroller-thumb-length: max(28px, (1 - var(--scroller-before) - var(--scroller-after)) * var(--scroller-thumb-track));
+      --scroller-thumb-start: calc(var(--scroller-thumb-progress) * (var(--scroller-thumb-track) - var(--scroller-thumb-length)));
+
+      &:where(.ui-scroller-thumb--vertical) {
+        animation-timeline: --ui-scroller-content-y, --ui-scroller-content-y, --ui-scroller-y, --ui-scroller-x;
+        inset-block-start: var(--scroller-thumb-start);
+        inset-inline-end: 0;
+        width: var(--scrollbar-size);
+        height: var(--scroller-thumb-length);
+        margin-block: var(--scrollbar-inset) var(--scroller-thumb-inset-end);
+      }
+
+      &:where(.ui-scroller-thumb--horizontal) {
+        animation-timeline: --ui-scroller-content-x, --ui-scroller-content-x, --ui-scroller-x, --ui-scroller-y;
+        inset-inline-start: var(--scroller-thumb-start);
+        inset-block-end: 0;
+        width: var(--scroller-thumb-length);
+        height: var(--scrollbar-size);
+        margin-inline: var(--scrollbar-inset) var(--scroller-thumb-inset-end);
+      }
+
+      .ui-scroller-frame:hover > &,
+      .ui-scroller--overlay:focus-visible ~ &,
+      .ui-scroller--overlay:has(:focus-visible) ~ &,
+      &:active {
+        display: block;
+        opacity: 1;
+
+        @variant starting {
+          opacity: 0;
+        }
+      }
+
+      &:hover, &:active {
+        background-color: var(--scrollbar-thumb-hover);
       }
     }
   }

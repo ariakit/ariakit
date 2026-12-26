@@ -32,6 +32,12 @@ import {
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
+import { ScrollerThumb } from "@ariakit/ui/react-utils/scroller-thumb.react";
+import {
+  scroller,
+  scrollerContent,
+  scrollerFrame,
+} from "@ariakit/ui/styles/scroller";
 import * as React from "react";
 import {
   Example,
@@ -61,6 +67,19 @@ const projects = [
 const smallPopupStyle = {
   "--popover-available-height": "10rem",
 } as React.CSSProperties;
+
+const installCommand = `pnpm add @ariakit/react @ariakit/ui @ariakit/tailwind clava tailwindcss react react-dom`;
+
+const listCode = `import { useRef } from "react";
+import { ScrollerThumb } from "./ui/scroller-thumb.tsx";
+
+export function List({ children }) {
+  const ref = useRef(null);
+  return (
+    <div className="list">{children}</div>
+  );
+}
+`;
 
 const releases = ["1.0", "1.1", "1.2", "2.0", "2.1", "2.2", "3.0", "3.1"];
 
@@ -116,6 +135,63 @@ function ProjectList({
           )}
         </Nav>
       </PopoverScroller>
+    </Frame>
+  );
+}
+
+interface OverlayListProps {
+  label: string;
+  /** The number of projects. Three of them fit. */
+  count?: number;
+  /** Makes the rows wider than the area, so it also scrolls sideways. */
+  wide?: boolean;
+  dir?: "ltr" | "rtl";
+}
+
+/** Rows with a surface that reaches the edges of the area. */
+function OverlayList({
+  label,
+  count = projects.length,
+  wide = false,
+  dir,
+}: OverlayListProps) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  return (
+    <Frame
+      $layer
+      $border
+      $rounded="xl"
+      $p="none"
+      className="w-56 overflow-clip"
+      dir={dir}
+    >
+      <div {...scrollerFrame.jsx()}>
+        <div
+          ref={ref}
+          role="group"
+          aria-label={label}
+          tabIndex={0}
+          {...scroller.jsx({
+            $scrollbar: "overlay",
+            className: "h-48 overflow-auto -outline-offset-2",
+          })}
+        >
+          <div {...scrollerContent.jsx({ className: wide ? "w-96" : "" })}>
+            {projects.slice(0, count).map((project, index) => (
+              <Frame
+                key={project}
+                $layer={index === 0 ? "brand" : "transparent"}
+                $p={3}
+                $rounded="none"
+              >
+                {project}
+              </Frame>
+            ))}
+          </div>
+        </div>
+        <ScrollerThumb scrollerRef={ref} />
+        <ScrollerThumb scrollerRef={ref} $orientation="horizontal" />
+      </div>
     </Frame>
   );
 }
@@ -259,6 +335,42 @@ export default function ScrollbarExamples() {
         </Frame>
       </Example>
       <Example
+        title="Over the content"
+        description="A scrollbar that shows over the content with the pointer or the keyboard focus in the area. It takes no room, so a surface reaches the edge, and a long command is as tall as a short one. People can drag it."
+        code={`
+          <div {...scrollerFrame.jsx()}>
+            <div ref={ref} {...scroller.jsx({ $scrollbar: "overlay" })}>
+              <div {...scrollerContent.jsx()} />
+            </div>
+            <ScrollerThumb scrollerRef={ref} />
+          </div>
+          <CodeBlockCode />
+        `}
+        wide
+      >
+        <OverlayList label="Overlay" />
+        <OverlayList label="Overlay that fits" count={3} />
+        <OverlayList label="Overlay both ways" wide />
+        <OverlayList label="Overlay right to left" wide dir="rtl" />
+        <CodeBlock className="w-56">
+          <CodeBlockCode
+            aria-label="Long command"
+            copy="npm install @ariakit/react @ariakit/ui"
+            $prompt
+          >{`npm install @ariakit/react @ariakit/ui`}</CodeBlockCode>
+        </CodeBlock>
+        <CodeBlock className="w-56">
+          <CodeBlockCode aria-label="Short command" copy="npm test" $prompt>
+            {`npm test`}
+          </CodeBlockCode>
+        </CodeBlock>
+        <CodeBlock className="w-56">
+          <CodeBlockCode aria-label="First five lines" $maxLines={5}>
+            {listCode}
+          </CodeBlockCode>
+        </CodeBlock>
+      </Example>
+      <Example
         title="Popup"
         description="The list has room for the scrollbar in the padding of the popup. In a small window, the popup scrolls too, and the list ends at the scrollbar of the popup."
         code={`
@@ -338,8 +450,11 @@ export default function ScrollbarExamples() {
         <CodeBlock className="max-w-md">
           <CodeBlockCode
             aria-label="Install command"
+            copy={installCommand}
             $scrollbar="always"
-          >{`pnpm add @ariakit/react @ariakit/ui @ariakit/tailwind clava tailwindcss react react-dom`}</CodeBlockCode>
+          >
+            {installCommand}
+          </CodeBlockCode>
         </CodeBlock>
         <Table
           aria-label="Downloads"

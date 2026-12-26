@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
@@ -16,7 +16,6 @@ import {
   gotoAndHydrate,
   gotoAndSettle,
 } from "#app/test-utils/preview.ts";
-import { scrollbarsTakeRoom } from "#app/test-utils/style.ts";
 import {
   getBackButton,
   getCard,
@@ -28,38 +27,41 @@ import {
 // Headless Chrome hides every scrollbar without this.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
-/**
- * Returns the width of the scrollbar of the scroller style recipe. It takes
- * room only where the scrollbars of the system do.
- */
-async function getUiBarWidth(page: Page) {
-  return (await scrollbarsTakeRoom(page)) ? 10 : 0;
-}
-
 // The panel shows the command and the code in Code Block.
 test.skip(...withoutPlus);
 
+/** The scroll area of what the panel shows: its parts or the offer. */
 function getPanel(card: Locator) {
-  return card.locator("[data-panel-slide] > *");
+  return card.locator("[data-panel-slide] > * > .ui-scroller");
 }
 
-function getBarWidth(area: Locator) {
-  return area.evaluate((element) => {
+/** The scrollbar over an area. It has no role, as the area scrolls itself. */
+function getThumb(area: Locator) {
+  return area.locator("xpath=..").locator(":scope > .ui-scroller-thumb");
+}
+
+/** Expects that the content reaches the edges, also with the scrollbar. */
+async function expectScrollbarOverContent(area: Locator) {
+  // Even where the scrollbars of the system take room.
+  await expect(area).toHaveCSS("scrollbar-width", "none");
+  await area.hover();
+  await expect(getThumb(area)).toBeVisible();
+  const room = await area.evaluate((element) => {
     if (!(element instanceof HTMLElement)) return null;
     return element.offsetWidth - element.clientWidth;
   });
+  expect(room).toBe(0);
 }
 
-test("the panel has the scrollbar of Ariakit UI", async ({ page }) => {
+test("the scrollbar of the panel goes over the content", async ({ page }) => {
   await routeAccess(page, "plus");
   await gotoAndSettle(page, "/react/recipes/dialog/");
   const card = await getCard(page, "Side Sheet");
   await openCode(card);
-  const width = await getUiBarWidth(page);
-  await expect.poll(() => getBarWidth(getPanel(card))).toBe(width);
+  await expectScrollbarOverContent(getPanel(card));
 });
 
-test("the column of a wide card has the scrollbar of Ariakit UI", async ({
+test("the scrollbar of the column of a wide card goes over the content", async ({
   page,
 }) => {
   await routeAccess(page, "plus");
@@ -70,15 +72,19 @@ test("the column of a wide card has the scrollbar of Ariakit UI", async ({
   await openCode(card);
   const heading = page.getByRole("heading", { name: "Ariakit MCP" });
   const column = getPanel(card)
-    .locator(":scope > * > *")
+    .locator(".ui-scroller")
     .filter({ has: heading });
   // In a narrow card, the column has no box, so it can't scroll.
   const overflow = await column.evaluate(
     (node) => node.scrollHeight - node.clientHeight,
   );
   expect(overflow).toBeGreaterThan(0);
-  const width = await getUiBarWidth(page);
-  await expect.poll(() => getBarWidth(column)).toBe(width);
+  await expectScrollbarOverContent(column);
+  // The scrollbar of the panel is at the same edge.
+  const thumb = await getThumb(column).boundingBox();
+  const panelThumb = await getThumb(getPanel(card)).boundingBox();
+  if (!thumb || !panelThumb) throw new Error("The scrollbars are not visible");
+  expect(thumb.x + thumb.width).toBeLessThanOrEqual(panelThumb.x);
 });
 
 test("the command in the row keeps no room for its hidden scrollbar", async ({
@@ -94,11 +100,8 @@ test("the command in the row keeps no room for its hidden scrollbar", async ({
   const command = getCommand(card);
   await expect(command).toHaveCSS("scrollbar-width", "none");
   // The style recipe finds the scrollbars of the system with an animation,
-  // which starts some frames after the first paint. Nothing shows it on the
-  // command, so the wait is for the scrollbar of the panel.
-  const width = await getUiBarWidth(page);
-  await expect.poll(() => getBarWidth(getPanel(card))).toBe(width);
-  await flushFrames(page);
+  // which starts some frames after the first paint. Nothing shows it.
+  await flushFrames(page, 5);
   const overflow = await command.evaluate(
     (node) => node.scrollWidth - node.clientWidth,
   );
@@ -114,7 +117,7 @@ test("the command in the row keeps no room for its hidden scrollbar", async ({
   expect(commandBox.height).toBeCloseTo(buttonBox.height, 2);
 });
 
-test("the offer has the scrollbar of Ariakit UI", async ({ page }) => {
+test("the scrollbar of the offer goes over the content", async ({ page }) => {
   await routeAccess(page, "signedOut");
   // The offer is taller than a card in a small window.
   await page.setViewportSize({ width: 330, height: 900 });
@@ -123,6 +126,5 @@ test("the offer has the scrollbar of Ariakit UI", async ({ page }) => {
   // The panel loads first, so the wait uses the test budget.
   await page.getByRole("link", { name: "Get Ariakit Plus" }).waitFor();
   const card = page.getByRole("region", { name: "Wizard", exact: true });
-  const width = await getUiBarWidth(page);
-  await expect.poll(() => getBarWidth(getPanel(card))).toBe(width);
+  await expectScrollbarOverContent(getPanel(card));
 });

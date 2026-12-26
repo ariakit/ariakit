@@ -1,0 +1,133 @@
+import { useMergeRefs } from "@ariakit/react-utils";
+import { getWindow } from "@ariakit/utils";
+import type { VariantProps } from "clava";
+import { splitProps } from "clava";
+import * as React from "react";
+import { scrollerThumb } from "../styles/scroller.ts";
+
+export interface ScrollerThumbProps
+  extends React.ComponentProps<"div">, VariantProps<typeof scrollerThumb> {
+  /** The scroll area that the thumb scrolls. */
+  scrollerRef: React.RefObject<HTMLElement | null>;
+}
+
+/**
+ * Renders the scrollbar of a `scroller` with `$scrollbar="overlay"`, over the
+ * content. People can drag it, and the wheel works over it. Put it after the
+ * area. It's hidden from assistive technologies, which read the area itself.
+ * @example
+ * <div {...scrollerFrame.jsx()}>
+ *   <div ref={ref} {...scroller.jsx({ $scrollbar: "overlay" })}>
+ *     <div {...scrollerContent.jsx()}>{children}</div>
+ *   </div>
+ *   <ScrollerThumb scrollerRef={ref} />
+ * </div>
+ */
+export function ScrollerThumb({
+  ref,
+  scrollerRef,
+  ...props
+}: ScrollerThumbProps) {
+  const [variantProps, rest] = splitProps(props, scrollerThumb);
+  const thumbRef = React.useRef<HTMLDivElement>(null);
+  const mergedRef = useMergeRefs(ref, thumbRef);
+
+  React.useEffect(() => {
+    const thumb = thumbRef.current;
+    if (!thumb) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    const onPointerDown = (event: PointerEvent) => {
+      const scroller = scrollerRef.current;
+      if (!scroller) return;
+      if (event.button !== 0) return;
+      const horizontal = thumb.offsetWidth > thumb.offsetHeight;
+      // How far the area scrolls for each pixel that the thumb moves. It can
+      // change during a drag, such as in a list that loads more items.
+      const getRatio = () => {
+        const style = getWindow(thumb).getComputedStyle(thumb);
+        // The free space of the track, which the thumb crosses while the area
+        // scrolls from its start to its end.
+        const space = horizontal
+          ? parseFloat(style.left) + parseFloat(style.right)
+          : parseFloat(style.top) + parseFloat(style.bottom);
+        const distance = horizontal
+          ? scroller.scrollWidth - scroller.clientWidth
+          : scroller.scrollHeight - scroller.clientHeight;
+        return space > 0 ? distance / space : 0;
+      };
+      const ratio = getRatio();
+      if (!ratio) return;
+      // Where the pointer would be at the start of the scroll.
+      const startX = event.clientX - scroller.scrollLeft / ratio;
+      const startY = event.clientY - scroller.scrollTop / ratio;
+      const onPointerMove = ({ clientX, clientY }: PointerEvent) => {
+        const position = horizontal
+          ? { left: (clientX - startX) * getRatio() }
+          : { top: (clientY - startY) * getRatio() };
+        // The area can have a smooth scroll, which would lag behind.
+        scroller.scrollTo({ ...position, behavior: "instant" });
+      };
+      thumb.setPointerCapture(event.pointerId);
+      thumb.addEventListener("pointermove", onPointerMove, { signal });
+      const onEnd = () => {
+        thumb.removeEventListener("pointermove", onPointerMove);
+      };
+      thumb.addEventListener("lostpointercapture", onEnd, {
+        signal,
+        once: true,
+      });
+    };
+
+    // Keep the focus and the text selection, as a scrollbar does.
+    const onMouseDown = (event: MouseEvent) => event.preventDefault();
+
+    // The thumb isn't in the area, so the wheel would scroll what is around
+    // them. At the end of the area, it does, unless the area contains it.
+    const onWheel = (event: WheelEvent) => {
+      const scroller = scrollerRef.current;
+      if (!scroller) return;
+      // A pinch on a trackpad, which zooms the page.
+      if (event.ctrlKey) return;
+      // The page scrolls with the gesture already, so don't scroll twice.
+      if (!event.cancelable) return;
+      // Firefox can report a wheel with Shift, which scrolls sideways, as a
+      // vertical one.
+      const shifted = event.shiftKey && !event.deltaX;
+      const deltaX = shifted ? event.deltaY : event.deltaX;
+      const deltaY = shifted ? 0 : event.deltaY;
+      const { scrollLeft, scrollTop } = scroller;
+      const style = getWindow(scroller).getComputedStyle(scroller);
+      // A script can scroll hidden overflow, but people can't.
+      scroller.scrollBy({
+        left: style.overflowX === "hidden" ? 0 : deltaX,
+        top: style.overflowY === "hidden" ? 0 : deltaY,
+        behavior: "instant",
+      });
+      const sideways = Math.abs(deltaX) > Math.abs(deltaY);
+      const overscroll = sideways
+        ? style.overscrollBehaviorX
+        : style.overscrollBehaviorY;
+      const moved =
+        scroller.scrollLeft !== scrollLeft || scroller.scrollTop !== scrollTop;
+      if (!moved && overscroll === "auto") return;
+      event.preventDefault();
+    };
+
+    thumb.addEventListener("pointerdown", onPointerDown, { signal });
+    thumb.addEventListener("mousedown", onMouseDown, { signal });
+    // React adds passive listeners, which can't keep the page in place.
+    thumb.addEventListener("wheel", onWheel, { signal, passive: false });
+    return () => controller.abort();
+  }, [scrollerRef]);
+
+  return (
+    <div
+      aria-hidden
+      {...scrollerThumb.jsx(variantProps)}
+      {...rest}
+      ref={mergedRef}
+    />
+  );
+}
