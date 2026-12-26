@@ -14,9 +14,12 @@ import {
 
 const srcDir = path.resolve(import.meta.dirname, "..");
 const testsDir = path.join(srcDir, "tests");
-const previewDirs = previewConfig.roots.map(({ dir }) =>
-  path.join(srcDir, dir),
-);
+const previewDirs = previewConfig.roots
+  // A checkout without access has no Plus examples.
+  .filter(
+    (root) => !("plus" in root) || existsSync(path.join(srcDir, root.dir)),
+  )
+  .map(({ dir }) => path.join(srcDir, dir));
 
 test.each([
   ["chrome.test.ts", { engineName: "chrome", engines: ["chrome"] }],
