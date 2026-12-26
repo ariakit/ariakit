@@ -85,6 +85,12 @@ describe("add", () => {
       The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5"
     `,
     );
+    const message = "ui/pattern needs Ariakit Plus, so it is left out.";
+    const partialPlan = getTestPlan({
+      write: [],
+      notes: [{ code: "PLUS", message }],
+    });
+    expect(getAddText(partialPlan)).toContain(`\n\n${message}\n\n`);
     const items: Plan["items"] = [{ name: "dialog", license: "MIT" }];
     const examplePlan = getTestPlan({ write: [], items });
     expect(getAddText(examplePlan)).toMatchInlineSnapshot(`

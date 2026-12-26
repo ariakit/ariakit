@@ -25,6 +25,7 @@ import type {
   Client,
   FileId,
   FilesAnswer,
+  Item,
   Name,
   Plan,
   PlanAdd,
@@ -213,11 +214,19 @@ async function planSettings(
   return { ok: true, value };
 }
 
-function getItems(
-  { manifest, files }: FilesAnswer,
-  config: ProjectConfig,
-): PlanItem[] {
-  return Object.entries(manifest.items).map(([name, item]) => {
+/**
+ * Whether the answer to `ui/*` leaves out a component, without Ariakit Plus.
+ */
+function isLeftOut({ files }: FilesAnswer, item: Item) {
+  return item.type === "component" && item.files.some((id) => !files[id]);
+}
+
+function getItems(answer: FilesAnswer, config: ProjectConfig): PlanItem[] {
+  const { manifest, files } = answer;
+  const items = Object.entries(manifest.items).filter(
+    ([, item]) => !isLeftOut(answer, item),
+  );
+  return items.map(([name, item]) => {
     // Without the file, the example is not a part of this project.
     const hasExample = item.type === "example" && !!files[item.entry];
     const licenses = item.files
@@ -233,6 +242,17 @@ function getItems(
         : undefined,
     };
   });
+}
+
+function getPlusNotes(answer: FilesAnswer): Plan["notes"] {
+  const names = Object.entries(answer.manifest.items).flatMap(([name, item]) =>
+    isLeftOut(answer, item) ? name : [],
+  );
+  if (!names.length) return [];
+  const [verb, rest] =
+    names.length === 1 ? ["needs", "it is"] : ["need", "they are"];
+  const message = `${names.join(", ")} ${verb} Ariakit Plus, so ${rest} left out.`;
+  return [{ code: "PLUS", message }];
 }
 
 function getNotes({ manifest, files }: FilesAnswer, project: Project) {
@@ -373,6 +393,7 @@ async function makePlan({
     ...packages.value,
     notes: [
       ...notes,
+      ...getPlusNotes(answer),
       ...getNotes(answer, project),
       ...(formatMessage
         ? [{ code: "FORMAT", message: formatMessage } as const]

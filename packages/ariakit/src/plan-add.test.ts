@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { formatConfig } from "./config.ts";
 import { planAdd } from "./plan-add.ts";
-import type { AddOptions } from "./protocol.ts";
+import type { AddOptions, FileId } from "./protocol.ts";
 import { createProject, readAll } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
@@ -75,6 +75,39 @@ test("needs one request, and asks for the version of the project", async () => {
   const second = await getPaths();
   expect(second.paths).toEqual([`${files}version=2026-12-15&${search}`]);
   expect(second.plan).toMatchObject({ from: "2026-12-15", write: [] });
+});
+
+test.each([
+  ["ui/separator", ["ui/separator"], "needs Ariakit Plus, so it is left out"],
+  [
+    "both",
+    ["ui/dialog", "ui/separator"],
+    "need Ariakit Plus, so they are left out",
+  ],
+])("says what it leaves out of all components (%s)", async (_, names, text) => {
+  await using context = await startSignedInServer();
+  const { server } = context;
+  using project = createProject("vite");
+  const getItems = async () => {
+    const names = ["ui/*"];
+    const plan = await getPlan(project, { client: "cli", names });
+    const { items, notes } = plan;
+    return { names: items.map((item) => item.name), notes };
+  };
+  const all = await getItems();
+  expect(all.names).toEqual(expect.arrayContaining(names));
+  expect(all.notes).toEqual([]);
+
+  server.lockedIds = names.map(
+    (name): FileId => `components/${name.slice(3)}.tsx`,
+  );
+  const free = await getItems();
+  expect(free.names).toEqual(all.names.filter((name) => !names.includes(name)));
+  const message = `${names.join(", ")} ${text}.`;
+  expect(free.notes).toEqual([{ code: "PLUS", message }]);
+
+  server.plus = true;
+  expect(await getItems()).toEqual(all);
 });
 
 test("forgets the version of a file that it writes again", async () => {
@@ -167,7 +200,7 @@ test("the license says if an example needs Plus", async () => {
   ]);
 });
 
-test("a component can need Plus too, also for an agent", async () => {
+test("a component that needs Plus is refused, also for an agent", async () => {
   await using context = await startSignedInServer();
   const { server } = context;
   server.lockedIds = [
