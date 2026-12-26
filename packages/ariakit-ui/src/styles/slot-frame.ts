@@ -536,6 +536,20 @@ export const slotFrameText = cv({
     // Start-align growing labels even inside centered buttons.
     $grow: "ui-slot-frame-text--grow",
     /**
+     * Stacks the children, which are texts that take turns, such as "Copy" and
+     * "Copied". The longest one sets the width, so the element keeps its size
+     * when the text changes. Set `data-show` on the text that applies now. A
+     * text without it, or with `false`, keeps its room, but unlike with
+     * `$show={false}`, screen readers skip it too. Beside an icon, the spaces
+     * around a shorter text grow by the same factor, so the row keeps its
+     * proportions, until the text is in the middle of the frame. The slot of
+     * the icon must be next to the label, so swap icons inside one slot. With
+     * `$grow` or in a frame with `$p="none"`, every text starts at the same
+     * place. Long texts wrap, because `$truncate` has no effect here. Wrap a
+     * text that contains other elements in one more element.
+     */
+    $stack: "ui-slot-frame-text--stack",
+    /**
      * Shows the text from a size of the nearest size container up. Below that
      * size, the text is visually hidden, but it still names its control for
      * screen readers. `true` shows it at every width, and `false` hides it at
@@ -554,4 +568,9 @@ export const slotFrameText = cv({
     },
   },
   defaultVariants: { $show: true },
+  refine({ variants, setVariants }) {
+    if (!variants.$stack) return;
+    // An ellipsis needs a block with the text, and here it is in a flex row.
+    setVariants({ $truncate: false });
+  },
 });

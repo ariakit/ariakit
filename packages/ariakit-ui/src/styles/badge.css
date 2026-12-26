@@ -53,4 +53,10 @@
   @supports (text-box: cap alphabetic) {
     padding-block: calc((1lh - 1cap) / 2);
   }
+
+  &:where(.ui-slot-frame-text--stack) {
+    /* The grid of a stack can't be trimmed, so it needs no padding back. Its
+       texts lose the capital-height alignment. */
+    padding-block: 0;
+  }
 }

@@ -620,6 +620,82 @@
   }
 }
 
+/* The texts share one grid cell, so the longest text sets the width of the label
+   and the shorter ones have free space around them. */
+@utility ui-slot-frame-text--stack {
+  display: grid;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+
+  /* This also takes the text out of the accessible name. React writes a false
+     data attribute as text. */
+  & > :not([data-show]),
+  & > [data-show="false"] {
+    visibility: hidden;
+  }
+
+  /* A flush frame has no side padding to balance, so its texts line up with the
+     text around the frame. */
+  .ui-slot-frame--flush > & {
+    @variant ui-base {
+      text-align: start;
+    }
+  }
+
+  /* Around the longest text, the row has a gap to the icon and room at the other
+     side. Around a shorter text, both grow by the same factor, so the button
+     keeps its proportions. When that puts the text in the middle of the frame,
+     it stays there. Flex spacers do this, because only the browser knows the
+     length of the texts. */
+  .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) {
+    /* The space from the side of the frame to an icon of the default size. */
+    --stack-edge: calc(var(--py, 0px) + (1lh - 1em) / 2);
+    --stack-gap: calc(var(--gap, 0px) + max(var(--stack-edge) - var(--px, 0px), var(--slot-mx-min)));
+    --stack-room: var(--side-room, 0px);
+    /* The growth that puts the text in the middle, where gap * (1 + growth) +
+       icon + edge equals room * (1 + growth). A room that isn't larger than the
+       gap never gets there. tan(atan2(a,b)) gives a / b where calc() can't
+       divide lengths. */
+    --stack-growth: tan(atan2(var(--stack-edge) + 1em + var(--stack-gap) - var(--stack-room), max(var(--stack-room) - var(--stack-gap), 1px)));
+    /* With a slot on both sides or on none, both sides are equal. */
+    --stack-before: 0px;
+    --stack-after: 0px;
+  }
+
+  /* The label holds the result of each :has() for its texts. A :has() or a
+     [hidden] check before a universal selector makes Chrome restyle whole
+     subtrees elsewhere on the page. */
+  .ui-slot-frame > .ui-slot-frame-slot:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating, [hidden])) + &:where(:not(:has(+ .ui-slot-frame-slot:not(.ui-slot-frame-floating, [hidden])))) {
+    --stack-before: calc(var(--stack-gap) * var(--stack-growth));
+    --stack-after: calc(var(--stack-room) * var(--stack-growth));
+  }
+
+  .ui-slot-frame > &:where(:not(.ui-slot-frame-slot:not(.ui-slot-frame-floating, [hidden]) + &)):where(:has(+ .ui-slot-frame-slot:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating, [hidden]))) {
+    --stack-before: calc(var(--stack-room) * var(--stack-growth));
+    --stack-after: calc(var(--stack-gap) * var(--stack-growth));
+  }
+
+  .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > * {
+    display: flex;
+    justify-content: center;
+  }
+
+  /* Flex items shrink in proportion to their basis, so the spacers keep the
+     proportion of the row. They shrink before the text, which would wrap.
+     Centering divides the space beyond their basis. */
+  .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > *::before {
+    content: "";
+    flex: 0 99999 var(--stack-before);
+  }
+
+  .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > *::after {
+    content: "";
+    flex: 0 99999 var(--stack-after);
+  }
+}
+
 /* Keep the label accessible as the control's name. Positioned controls, badges
    and tooltips contain the absolute box. Without a size container these queries
    leave the label visible. */

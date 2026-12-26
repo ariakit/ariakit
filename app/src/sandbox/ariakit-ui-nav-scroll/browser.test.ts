@@ -160,6 +160,9 @@ test("shows the current link in a section that opens again without its button", 
   // observer reports that in the next frame.
   await flushFrames();
   const element = button.element() as HTMLElement;
+  // The navigation learns from a resize observer that the section closed. It
+  // runs at the end of the next frame, and nothing on the page shows it.
+  await flushFrames();
   // The app opens the section, so the focus is not on its button.
   element.blur();
   element.click();
@@ -351,7 +354,11 @@ for (const { action, name } of [
     await expect.element(nav.getByText("New chat").first()).toBeVisible();
     await click(action);
     await expect.element(row).toHaveAttribute("aria-current", "page");
-    await expect.element(row).toBeInViewport();
+    // The section still opens, so the list reaches its end only after that.
+    await expect
+      .poll(() => nav.element().getAnimations({ subtree: true }).length)
+      .toBe(0);
+    await expect.element(row).toBeInViewport({ ratio: 1 });
   });
 }
 

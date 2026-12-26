@@ -1,5 +1,4 @@
 import { getWindow } from "@ariakit/utils";
-import { cx } from "clava";
 import { CheckIcon, CopyIcon, XIcon } from "lucide-react";
 import * as React from "react";
 import { hasContent } from "../react-utils/create-render.react.ts";
@@ -104,16 +103,13 @@ export function CopyButton({
           <Icon />
         </ButtonSlot>
         {hasLabel && (
-          // Overlap both labels so feedback doesn't resize the button. Only the
-          // visible label contributes to its accessible name.
-          <ButtonLabel
-            $truncate={false}
-            className="grid text-center *:[grid-area:1/1]"
-          >
-            <span className={cx(feedback && "invisible")}>{children}</span>
-            <span className={cx(!feedback && "invisible")}>
-              {feedbackLabel}
+          // Only the visible label contributes to the accessible name.
+          <ButtonLabel $stack>
+            <span data-show={!feedback}>
+              {/* Children with several elements stay one text. */}
+              <span>{children}</span>
             </span>
+            <span data-show={!!feedback}>{feedbackLabel}</span>
           </ButtonLabel>
         )}
       </Button>

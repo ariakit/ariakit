@@ -145,8 +145,10 @@ function getLayoutTransitions(root: HTMLElement, link: HTMLElement) {
 function measureFinalLayout<T>(transitions: Animation[], measure: () => T) {
   const times = transitions.map((transition) => transition.currentTime);
   for (const transition of transitions) {
-    const endTime = transition.effect?.getComputedTiming().endTime;
-    transition.currentTime = endTime ?? 0;
+    const endTime = Number(transition.effect?.getComputedTiming().endTime ?? 0);
+    // At its end, Safari finishes the transition and starts another one from
+    // the current size, which `scrollToTop` wouldn't wait for.
+    transition.currentTime = Math.max(endTime - 0.01, 0);
   }
   const result = measure();
   transitions.forEach((transition, index) => {

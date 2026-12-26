@@ -143,7 +143,10 @@ export const badge = cv({
   },
 });
 
-/** Badge text with capital-height alignment. */
+/**
+ * Badge text with capital-height alignment. The texts of a `$stack` align by
+ * their line height instead, which can differ by less than a pixel.
+ */
 export const badgeLabel = cv({
   extend: [slotFrameText],
   class: "ui-badge-label",
