@@ -38,7 +38,10 @@ export default function Example() {
             $size="sm"
             onClick={() => setVisible((value) => !value)}
           >
-            <ButtonSlot>{visible ? <EyeOff /> : <Eye />}</ButtonSlot>
+            <ButtonSlot $stack>
+              <Eye data-show={!visible} />
+              <EyeOff data-show={visible} />
+            </ButtonSlot>
           </Button>
         </InputSlot>
       </InputGroup>

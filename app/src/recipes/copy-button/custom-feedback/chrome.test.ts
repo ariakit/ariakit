@@ -14,6 +14,19 @@ test("shows the custom text of a failed copy in the label", async () => {
   await expect.element(failed.getByText("Copy the test key")).not.toBeVisible();
 });
 
+test("keeps the text of a failed copy while it leaves", async () => {
+  await denyClipboardWrite();
+  const copy = page.getByRole("button", { name: "Copy the test key" });
+  await copy.click();
+  const failure = page.getByText("Couldn't copy the key");
+  await expect.element(failure).toBeVisible();
+  // The feedback lasts 4 seconds, and then its text leaves. A change of the
+  // text at that moment would show the text of a successful copy.
+  await expect.element(copy, { timeout: 5000 }).toBeVisible();
+  await expect.element(failure).not.toBeVisible();
+  await expect.element(page.getByText("Key copied")).toHaveLength(0);
+});
+
 testClipboard("keeps the custom feedback for its duration", async () => {
   const copy = page.getByRole("button", { name: "Copy the test key" });
   await copy.click();

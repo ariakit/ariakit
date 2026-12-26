@@ -350,6 +350,14 @@ export const slotFrameSlot = cv({
       };
     },
     /**
+     * Stacks the children, which are icons that take turns, such as a copy icon
+     * and a check. Set `data-show` on the icon that applies now. An icon
+     * without it, or with `false`, doesn't show, and screen readers skip it. A
+     * change animates both icons, unless the person prefers reduced motion. The
+     * `$stack` variant of the label does the same for the text beside it.
+     */
+    $stack: "ui-slot-frame-slot--stack",
+    /**
      * Moves the slot away from a round end of the frame, for an icon whose ink
      * reaches further into the corners of its box than a circle does. The slot
      * box is concentric with a round end, so a round icon is as far from the
@@ -543,10 +551,12 @@ export const slotFrameText = cv({
      * `$show={false}`, screen readers skip it too. Beside an icon, the spaces
      * around a shorter text grow by the same factor, so the row keeps its
      * proportions, until the text is in the middle of the frame. The slot of
-     * the icon must be next to the label, so swap icons inside one slot. With
-     * `$grow` or in a frame with `$p="none"`, every text starts at the same
-     * place. Long texts wrap, because `$truncate` has no effect here. Wrap a
-     * text that contains other elements in one more element.
+     * the icon must be next to the label, so swap icons inside one slot with
+     * its `$stack` variant. With `$grow` or in a frame with `$p="none"`, every
+     * text starts at the same place. One text leaves before the next one comes,
+     * unless the person prefers reduced motion. Long texts wrap, because
+     * `$truncate` has no effect here. Wrap a text that contains other elements
+     * in one more element.
      */
     $stack: "ui-slot-frame-text--stack",
     /**
