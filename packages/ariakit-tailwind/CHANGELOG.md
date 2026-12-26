@@ -1,5 +1,9 @@
 # @ariakit/tailwind
 
+## 0.3.1
+
+- Fixed `ak-text` having the wrong color, often white on a white layer, when the build rewrites `lch()` and `oklch()` colors for older browsers, as a new Next.js project does by default.
+
 ## 0.3.0
 
 ### Base styles of `ak-layer` and `ak-frame` in a nested layer

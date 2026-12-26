@@ -1,5 +1,11 @@
 # @ariakit/components
 
+## 0.1.18
+
+- Fixed [`Combobox`](https://ariakit.com/reference/combobox) with inline autocompletion keeping the previous text when the [`value`](https://ariakit.com/reference/combobox-item#value) of the active [`ComboboxItem`](https://ariakit.com/reference/combobox-item) changes.
+- Fixed [`Composite`](https://ariakit.com/reference/composite) losing the active item when the `id` of that item changes. This applies to all components built on [`Composite`](https://ariakit.com/reference/composite), such as [`Combobox`](https://ariakit.com/reference/combobox), [`Menu`](https://ariakit.com/reference/menu), and [`Toolbar`](https://ariakit.com/reference/toolbar). Thanks to [@mayank99](https://github.com/mayank99) and [@Pablo-aps](https://github.com/Pablo-aps).
+- Updated dependencies: `@ariakit/store@0.1.14`, `@ariakit/utils@0.2.5`
+
 ## 0.1.17
 
 ### Faster components

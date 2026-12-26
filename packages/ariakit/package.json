@@ -1,6 +1,6 @@
 {
   "name": "ariakit",
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "description": "Add Ariakit UI components and examples to your React project, from the terminal or with the MCP server for coding agents",
   "keywords": [
     "a11y",

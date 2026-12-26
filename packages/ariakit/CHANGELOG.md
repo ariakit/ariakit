@@ -1,8 +1,8 @@
----
-"ariakit": minor
----
+# ariakit
 
-Ariakit CLI and MCP server
+## 3.0.0-beta.1
+
+### Ariakit CLI and MCP server
 
 **BREAKING** if you import React components from this package. Most of them are now in `@ariakit/react`.
 
