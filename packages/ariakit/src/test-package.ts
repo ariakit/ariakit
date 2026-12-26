@@ -146,6 +146,7 @@ await check("update writes nothing with a conflict", async () => {
   project[Symbol.dispose]();
 });
 
+server.plus = true;
 for (const standard of standards) {
   await check(`mcp (${standard})`, async () => {
     const { child, exit } = start("mcp");
@@ -163,6 +164,7 @@ for (const standard of standards) {
   });
 }
 
+server.plus = false;
 const project = createFolder();
 const button = "src/components/ui/button.tsx";
 project.write(
