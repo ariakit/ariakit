@@ -12,6 +12,7 @@ import { join, relative } from "node:path";
 import { ts } from "ts-morph";
 import { isInDirectory, toPosixPath } from "./path.ts";
 import { PLUS_DIR } from "./plus-folder.ts";
+import { getPreviewCodeUrl } from "./preview-code.ts";
 import {
   COMPONENTS_PREVIEW_KIND,
   previewConfig,
@@ -22,7 +23,7 @@ import type {
   DiscoveredPreview,
   PreviewRootOptions,
 } from "./preview-discovery.ts";
-import { parseCode } from "./source-inline.ts";
+import { isInlinedFile, parseCode } from "./source-inline.ts";
 import { collectSource } from "./source.ts";
 
 // The search compares parts of this length, in one step for each part of the
@@ -162,27 +163,23 @@ function createSearch(pieces: Iterable<string>) {
   };
 }
 
-/** Collects the files that the site shows for the examples. */
-async function collectFiles(previews: DiscoveredPreview[]) {
-  const own: Array<PlusFile & { path: string; texts: string[] }> = [];
-  // Many examples show the same file of `@ariakit/ui`.
-  const shared = new Map<string, string>();
-  const collect = async ({ id, entryFiles }: DiscoveredPreview) => {
-    for (const entry of Object.values(entryFiles)) {
-      const { files, sources } = await collectSource({ entry });
-      for (const [name, file] of Object.entries(files)) {
-        if (file.sharedId) {
-          shared.set(file.sharedId, file.content);
-          continue;
-        }
+/** Returns the own files of an example, and not the ones of `@ariakit/ui`. */
+async function getOwnFiles({ id, entryFiles }: DiscoveredPreview) {
+  const entries = Object.values(entryFiles);
+  const sources = await Promise.all(
+    entries.map((entry) => collectSource({ entry, folders: true })),
+  );
+  return sources.flatMap(({ files, sources }) =>
+    Object.entries(files)
+      .filter(([, file]) => !isInlinedFile(file.id))
+      .map(([name, file]) => ({
+        preview: id,
+        name,
+        path: file.id,
         // The code as we write it, and as the site shows it.
-        const texts = [sources[file.id]?.content ?? "", file.content];
-        own.push({ preview: id, name, path: file.id, texts });
-      }
-    }
-  };
-  await Promise.all(previews.map(collect));
-  return { own, shared: Array.from(shared.values()) };
+        texts: [sources[file.id]?.content ?? "", file.content],
+      })),
+  );
 }
 
 export interface FindPlusCodeParams {
@@ -230,11 +227,11 @@ export async function findPlusCode({
     ({ source, metadata }) =>
       !metadata.plus && exampleKinds.some((kind) => kind === source),
   );
-  const free = await collectFiles(freePreviews);
-  const plus = await collectFiles(plusPreviews);
-  const freePaths = new Set(free.own.map(({ path }) => path));
+  const freeFiles = (await Promise.all(freePreviews.map(getOwnFiles))).flat();
+  const freePaths = new Set(freeFiles.map(({ path }) => path));
+  const plusFiles = (await Promise.all(plusPreviews.map(getOwnFiles))).flat();
   // A free example can have the same helper.
-  const ownFiles = plus.own.filter(({ path }) => !freePaths.has(path));
+  const ownFiles = plusFiles.filter(({ path }) => !freePaths.has(path));
   const filesByPiece = new Map<string, PlusFile>();
   for (const { preview, name, texts } of ownFiles) {
     for (const piece of texts.flatMap((text) => getPieces(name, text))) {
@@ -244,11 +241,7 @@ export async function findPlusCode({
 
   // Many examples start with the same lines, and a page can show a free one.
   const searchPublic = createSearch(filesByPiece.keys());
-  const publicTexts = [
-    ...free.own.flatMap(({ texts }) => texts),
-    ...free.shared,
-    ...plus.shared,
-  ];
+  const publicTexts = freeFiles.flatMap(({ texts }) => texts);
   const plusPaths = new Set(ownFiles.map(({ path }) => path));
   for (const dir of [srcDir, ...publicDirs]) {
     for (const file of globSync("**/*.{ts,tsx,astro,mdx}", { cwd: dir })) {
@@ -265,7 +258,11 @@ export async function findPlusCode({
 
   const problems = new Set<string>();
   const search = createSearch(filesByPiece.keys());
-  const pagesOfPlus = plusPreviews.map(({ id }) => `/previews/${id}/files/`);
+  const pagesOfPlus = plusPreviews.flatMap(({ id, frameworks }) =>
+    frameworks.map((framework) =>
+      getPreviewCodeUrl({ framework, sourceName: id, fileName: "index.tsx" }),
+    ),
+  );
   for (const entry of globSync("**/*", {
     cwd: buildDir,
     withFileTypes: true,
@@ -273,7 +270,7 @@ export async function findPlusCode({
     if (!entry.isFile()) continue;
     const path = join(entry.parentPath, entry.name);
     const name = toPosixPath(relative(buildDir, path));
-    if (pagesOfPlus.some((page) => name.includes(page))) {
+    if (pagesOfPlus.some((page) => `/${name}`.includes(page))) {
       problems.add(`${name} is a page with the code of a Plus example`);
     }
     if (/\.(?:png|jpg|ico|woff2|wasm)$/.test(name)) continue;

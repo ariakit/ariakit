@@ -7,7 +7,7 @@ import { gotoAndSettle } from "#app/test-utils/preview.ts";
 test.use({ javaScriptEnabled: false });
 
 // The address keeps the room of the code label in narrow browser chrome.
-test("Next.js preview cards hide the code label without scripts", async ({
+test("Next.js preview cards hide the prompt label without scripts", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 480, height: 800 });
@@ -15,9 +15,11 @@ test("Next.js preview cards hide the code label without scripts", async ({
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
   });
-  const label = card
-    .getByRole("button", { name: "Get code" })
-    .getByText("Get code");
-  const getLabelWidth = async () => (await label.boundingBox())?.width;
-  await expect.poll(getLabelWidth).toBeLessThanOrEqual(1);
+  const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
+  // Without its label, the button is as wide as it is high.
+  const getLabelRoom = async () => {
+    const box = await copyPrompt.boundingBox();
+    return box && box.width - box.height;
+  };
+  await expect.poll(getLabelRoom).toBeLessThanOrEqual(1);
 });

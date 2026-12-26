@@ -44,6 +44,7 @@ import {
 import { goneNames } from "./cli-version-gone.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
+import { getNextjsEntryFile } from "./nextjs.ts";
 import { toPosixPath } from "./path.ts";
 import { discoverPreviews, readPreviewMetadata } from "./preview-discovery.ts";
 import type { DiscoveredPreview } from "./preview-discovery.ts";
@@ -352,11 +353,8 @@ function getHash(text: string) {
   return createHash("sha256").update(text).digest("hex");
 }
 
-/** Returns the page or the layout that shows the example. */
 function getNextjsEntry(source: string, name: string) {
-  const dir = join(getNextjsExamplesDir(source), name);
-  const files = ["layout.tsx", "page.tsx"].map((file) => join(dir, file));
-  const entry = files.find((file) => fs.existsSync(file));
+  const entry = getNextjsEntryFile(join(getNextjsExamplesDir(source), name));
   if (entry) return entry;
   throw new Error(`The example ${name} has no entry file`);
 }
@@ -377,7 +375,7 @@ async function getExamples(source: string) {
       throw new Error(`${name} is no name for an example`);
     }
     const entry = preview.entryFiles.react ?? getNextjsEntry(source, name);
-    const collected = await collectSource({ entry, separateFiles: true });
+    const collected = await collectSource({ entry });
     const others = Object.keys(collected.sources).filter((id) => id !== entry);
     examples.push({
       name,
@@ -441,7 +439,7 @@ async function getComponents(source: string) {
         `componentDescription in ${getPreviewPath(stem)}`,
       ),
       own: fs.existsSync(styles) ? [entry, styles] : [entry],
-      source: await collectSource({ entry, separateFiles: true }),
+      source: await collectSource({ entry }),
     });
   }
   return components;

@@ -16,6 +16,7 @@ import {
   gotoAndSettle,
   waitForIslands,
 } from "#app/test-utils/preview.ts";
+import { largestStyleRecalculation } from "#app/test-utils/style.ts";
 
 const recipePath = "/react/recipes/app-shell/";
 
@@ -865,6 +866,22 @@ test("theme panel follows another tab after a failed write", async ({
     .getByRole("complementary", { name: "Theme" })
     .getByRole("button", { name: "Reset" })
     .click();
+});
+
+// At 1440px, the theme panel moves the page shell below 80rem. A style query of
+// main for that size styled each element of the examples that uses a style
+// query again: 854 elements, against 94 without it.
+test("theme panel opens without styling the examples again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  const theme = page.getByRole("button", { name: "Theme", exact: true });
+  const count = await largestStyleRecalculation(page, async () => {
+    await theme.click();
+    await expect(theme).toHaveAttribute("aria-expanded", "true");
+  });
+  expect(count).toBeLessThan(400);
 });
 
 test("theme button keeps its name when the panel narrows the page", async ({

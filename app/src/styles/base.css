@@ -130,3 +130,20 @@ astro-static-slot {
   overflow-y: hidden !important;
   overscroll-behavior-y: auto !important;
 }
+
+/* Moves the signals along the lines of the picture behind the MCP part of a
+   preview card panel, by the length of one signal and its gap. See
+   mcp-art.react.tsx. */
+@keyframes mcp-signal {
+  to {
+    stroke-dashoffset: -260;
+  }
+}
+
+/* A preview card panel with room for a larger text, as in a card of a full row
+   with a tall preview. See plus-offer.react.tsx. */
+@custom-variant large-panel {
+  @container panel (min-width: 48rem) and (min-height: 36rem) {
+    @slot;
+  }
+}

@@ -22,7 +22,7 @@ export const prerender = false;
 export const GET = privateRoute(async ({ request, url }) => {
   const { user, headers } = await getRequestUser(request);
   return answerPlusCode({
-    search: url.searchParams,
+    name: url.searchParams.get("name") ?? "",
     store: getVersionStore(),
     isSignedIn: !!user,
     hasPlus: async () => !!user && hasPlus(getDatabase(), user.id),

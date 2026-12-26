@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { getCard, getCode, openCode } from "./preview-card-panel.e2e-helper.ts";
 import {
   COMBOBOX_GROUP_GUIDE,
   routeExampleModules,
@@ -152,10 +153,7 @@ for (const framework of ["react", "solid"]) {
     await expect(
       card.getByRole("link", { name: "Open preview in a new tab" }),
     ).toHaveAttribute("href", `/${framework}/previews/components/separator/`);
-    // The code of the tile shows in its row of the code sidebar.
-    await card.getByRole("button", { name: "Get code" }).click();
-    await expect(card.getByRole("tabpanel")).toContainText(
-      `@ariakit/${framework}`,
-    );
+    await openCode(await getCard(page, "Separator"));
+    await expect(getCode(card)).toContainText(`@ariakit/${framework}`);
   });
 }

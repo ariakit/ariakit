@@ -122,6 +122,35 @@ export async function getViewportEdge(viewport: Locator) {
   });
 }
 
+// The brand token and the computed edge write the same color in different
+// formats, so an element with the brand color resolves the token as the browser
+// writes the edge. The site theme can change the brand color. A gallery tile
+// rings the whole tile instead of its viewport, with a layer that it marks
+// while the preview is active. A tile of a recipe gallery selects its bounding
+// box, which outlines the tile on the lines of the grid in place of the ring.
+export async function hasBrandEdge(viewport: Locator) {
+  return viewport.evaluate((element) => {
+    const doc = element.ownerDocument;
+    const probe = doc.createElement("div");
+    probe.style.color = "var(--color-brand)";
+    doc.body.append(probe);
+    const brand = getComputedStyle(probe).color;
+    probe.remove();
+    const tile = element.closest("[data-preview-tile]");
+    const edges: Element[] = tile
+      ? Array.from(
+          tile.querySelectorAll(
+            ":scope > [data-preview-ring][data-active], :scope > [data-tile-bounding-box][data-selected]",
+          ),
+        )
+      : [element];
+    return edges.some((edge) => {
+      const { visibility, boxShadow } = getComputedStyle(edge);
+      return visibility === "visible" && boxShadow.includes(brand);
+    });
+  });
+}
+
 // Routes the modules that the islands in preview frames import to hydrate their
 // examples. Returns the paths of the frames whose modules it routed, so a test
 // can check that it changed the example it asserts on.

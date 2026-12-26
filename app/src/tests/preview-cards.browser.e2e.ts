@@ -3,45 +3,23 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  getCard,
+  getCode,
+  getCodeButton,
+  openCode,
+} from "./preview-card-panel.e2e-helper.ts";
+import {
   COMBOBOX_GROUP_GUIDE,
   getExampleBox,
   getPreviewViewport,
   getViewportEdge,
+  hasBrandEdge,
   routeExampleModules,
   waitForArticle,
   waitForFrameHydration,
   waitForShownFrame,
   widenExample,
 } from "./preview-cards.e2e-helper.ts";
-
-// The brand token and the computed edge write the same color in different
-// formats, so an element with the brand color resolves the token as the browser
-// writes the edge. The site theme can change the brand color. A gallery tile
-// rings the whole tile instead of its viewport, with a layer that it marks
-// while the preview is active. A tile of a recipe gallery selects its bounding
-// box, which outlines the tile on the lines of the grid in place of the ring.
-async function hasBrandEdge(viewport: Locator) {
-  return viewport.evaluate((element) => {
-    const doc = element.ownerDocument;
-    const probe = doc.createElement("div");
-    probe.style.color = "var(--color-brand)";
-    doc.body.append(probe);
-    const brand = getComputedStyle(probe).color;
-    probe.remove();
-    const tile = element.closest("[data-preview-tile]");
-    const edges: Element[] = tile
-      ? Array.from(
-          tile.querySelectorAll(
-            ":scope > [data-preview-ring][data-active], :scope > [data-tile-bounding-box][data-selected]",
-          ),
-        )
-      : [element];
-    return edges.some((edge) => {
-      const { visibility, boxShadow } = getComputedStyle(edge);
-      return visibility === "visible" && boxShadow.includes(brand);
-    });
-  });
-}
 
 // The card shows the frame once the popup of its example has opened and the
 // frame has scrolled to it, so the frame does not show the closed combobox and
@@ -131,18 +109,15 @@ test("combobox preview cards work in their iframes", async ({ page }) => {
     await expect(preview.getByRole("option")).toHaveCount(0);
   }
 
-  // The code of a gallery tile shows in its row of the code sidebar.
-  const card = page.getByRole("region", { name: "Combobox Group" });
-  const getCode = card.getByRole("button", { name: "Get code" });
-  await getCode.click();
-  await expect(getCode).toHaveAttribute("aria-pressed", "true");
-  const panel = card.getByRole("tabpanel", { name: "index.tsx" });
-  // The panel is busy until its file shows. Before that, Firefox renders the
-  // code in a long task and the highlighted lines in another, which a slow
-  // runner can stretch past the assertion timeout, so the wait uses the test
-  // budget, like the frame waits in the helpers.
-  await panel.and(page.locator(":not([aria-busy])")).waitFor();
-  await expect(panel).toContainText("export default function Example");
+  const card = await getCard(page, "Combobox Group");
+  await getCodeButton(card).click();
+  const code = getCode(card);
+  // The code is busy until it shows. Before that, Firefox renders it in a long
+  // task and the highlighted lines in another, which a slow runner can stretch
+  // past the assertion timeout, so the wait uses the test budget, like the
+  // frame waits in the helpers.
+  await code.and(page.locator(":not([aria-busy])")).waitFor();
+  await expect(code).toContainText("export default function Example");
 });
 
 test("preview card frames do not scroll or take focus until activated", async ({
@@ -608,27 +583,17 @@ test("preview cards show the popup of their example open", async ({ page }) => {
     comboboxBox.y + comboboxBox.height,
   );
 
-  // Interactions on the docs page do not close the popup in the frame. The code
-  // sidebar opens beside the card, and its frame gets narrower.
-  const getCode = page
-    .getByRole("region", { name: "Combobox Group" })
-    .getByRole("button", { name: "Get code" });
-  const getFrameWidth = () => html.evaluate((element) => element.clientWidth);
-  const tileWidth = await getFrameWidth();
-  await getCode.click();
-  await expect(getCode).toHaveAttribute("aria-pressed", "true");
-  // The frame takes its new width once the motion of the sidebar ends.
-  await expect.poll(getFrameWidth).not.toBe(tileWidth);
-  // The popup would close in the render that follows the new width, which the
-  // width above does not wait for. The popup stays visible while it animates
-  // out, so the combobox state tells whether it closed.
-  await flushFrames(page);
+  // Interactions on the docs page do not close the popup in the frame, also
+  // while the panel of the card covers it.
+  const card = await getCard(page, "Combobox Group");
+  await openCode(card);
+  await expect(iframe).toBeHidden();
   expect(await combobox.getAttribute("aria-expanded")).toBe("true");
-  // Escape on the docs page closes the sidebar, and the frame doesn't get it.
+  // Escape on the docs page closes the panel, and the frame doesn't get it.
   await page.keyboard.press("Escape");
-  await expect(getCode).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(getFrameWidth).toBe(tileWidth);
-  // The popup would close in the render that follows the width, as above.
+  await expect(iframe).toBeVisible();
+  // A message to the frame would take a task, which no state reports. The popup
+  // stays visible while it animates out, so the combobox tells if it closed.
   await flushFrames(page);
   expect(await combobox.getAttribute("aria-expanded")).toBe("true");
 

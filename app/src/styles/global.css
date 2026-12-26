@@ -16,7 +16,6 @@
 @import "./rulers.css";
 @import "./contents.css";
 @import "./gallery.css";
-@import "./code-sidebar.css";
 
 /* Whether the shell is wide enough for the wide gutter and the side rulers: from
    its 3xl container size. Each part of the shell computes it from the count of

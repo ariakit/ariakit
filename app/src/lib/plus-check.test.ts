@@ -20,7 +20,7 @@ import { highlight } from "@ariakit/ui/utils/highlight.server";
 import { expect, onTestFinished, test } from "vitest";
 import { findPlusCode } from "./plus-check.ts";
 import type { PreviewRootOptions } from "./preview-discovery.ts";
-import { collectSource, sourcePlugin } from "./source.ts";
+import { sourcePlugin } from "./source.ts";
 
 const roots: PreviewRootOptions[] = [
   { kind: "recipes", dir: "recipes", metadataRequired: true },
@@ -210,7 +210,7 @@ export default function Example() {}
 });
 
 test("finds a page for the code of a Plus example", async () => {
-  const page = "partials/react/previews/steps/saved/files/index.tsx/index.html";
+  const page = "partials/react/previews/steps/saved/index.tsx/index.html";
   const { problems } = await findPlusCode(createApp({ [page]: "" }));
   expect(problems).toEqual([
     `${page} is a page with the code of a Plus example`,
@@ -225,7 +225,7 @@ test("allows the code of a free example, and the live preview", async () => {
     "shown.html": highlight(
       freeCode.replace(
         "@ariakit/ui/components/button.ariakit.react",
-        "./button.tsx",
+        "./ui/button.tsx",
       ),
       "tsx",
     ).html,
@@ -233,22 +233,6 @@ test("allows the code of a free example, and the live preview", async () => {
     "preview.js": `function a({children:b}){return c("ol",{className:"flex gap-4",children:b})}`,
     "preview.html": `<ol class="flex gap-4"><li><button>Step 1 &amp; more</button></li></ol>`,
   });
-  expect(await findPlusCode(app)).toEqual({ examples: 1, problems: [] });
-});
-
-test("allows the start of a free style component", async () => {
-  // The site shows the files of @ariakit/ui with other imports than they have.
-  const { files } = await collectSource({
-    entry: join(import.meta.dirname, "../recipes/dialog/index.react.tsx"),
-  });
-  const button = files["button.tsx"]?.content ?? "";
-  const app = createApp({ "button.html": highlight(button, "tsx").html });
-  const dir = join(app.srcDir, "recipes/steps/saved");
-  // A private style component starts with the same imports.
-  const start = button.slice(0, button.indexOf("\nexport "));
-  writeFileSync(join(dir, "step.react.tsx"), `${start}\nexport const a = 1;\n`);
-  const entry = `import { a } from "./step.react.tsx";\n${plusCode}\nalert(a);\n`;
-  writeFileSync(join(dir, "index.react.tsx"), entry);
   expect(await findPlusCode(app)).toEqual({ examples: 1, problems: [] });
 });
 
@@ -268,7 +252,7 @@ test("does not pass without a build", async () => {
   await expect(findPlusCode(params)).rejects.toThrow("There is no build");
 });
 
-test("the source of a Plus example has the names of its files only", async () => {
+test("the source of a Plus example has the number of its lines only", async () => {
   const { srcDir } = createApp({});
   const { load } = sourcePlugin([
     { kind: "recipes", dir: join(srcDir, "recipes"), metadataRequired: true },
@@ -288,7 +272,7 @@ test("the source of a Plus example has the names of its files only", async () =>
   expect(free).toContain("setStep(getNextStep(step, 9))");
   const plus = await loadSource("saved");
   expect(plus).toContain('"index.tsx"');
-  expect(plus).toContain('"steps.ts"');
+  expect(plus).toContain('"code":""');
   expect(plus).toContain(
     `"plusLines":${plusCode.trimEnd().split("\n").length}`,
   );
