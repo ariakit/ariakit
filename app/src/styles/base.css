@@ -14,7 +14,8 @@
 @import "tailwindcss";
 @import "@ariakit/ui/styles/ui.css";
 /* Each style recipe CSS file comes after the files that its first comment
-   lists, whose custom variants it can use. */
+   lists, whose custom variants it can use. The ones that need Ariakit Plus come
+   from app/src/plus/ui/index.css. See app/src/lib/plus-folder.ts. */
 @import "@ariakit/ui/styles/active.css";
 @import "@ariakit/ui/styles/blockquote.css";
 @import "@ariakit/ui/styles/bounding-box.css";
@@ -24,10 +25,8 @@
 @import "@ariakit/ui/styles/heading.css";
 @import "@ariakit/ui/styles/kbd.css";
 @import "@ariakit/ui/styles/link.css";
-@import "@ariakit/ui/styles/pattern.css";
 @import "@ariakit/ui/styles/progress.css";
 @import "@ariakit/ui/styles/prose.css";
-@import "@ariakit/ui/styles/rolling-number.css";
 @import "@ariakit/ui/styles/scroller.css";
 @import "@ariakit/ui/styles/segment.css";
 @import "@ariakit/ui/styles/separator.css";
@@ -52,10 +51,8 @@
 @import "@ariakit/ui/styles/dialog.css";
 @import "@ariakit/ui/styles/table.css";
 @import "@ariakit/ui/styles/tabs.css";
-@import "@ariakit/ui/styles/code-block.css";
 @import "@ariakit/ui/styles/toc.css";
 @import "@ariakit/ui/styles/tooltip.css";
-@import "@ariakit/ui/styles/truncated-text.css";
 
 @source "../../../packages/ariakit-ui/src/**";
 

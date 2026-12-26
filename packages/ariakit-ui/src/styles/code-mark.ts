@@ -2,7 +2,8 @@ import { cv } from "clava";
 import { edge } from "./edge.ts";
 
 // Server code calls these style recipes to write HTML, so they are apart from
-// the ones of the code block. Their CSS is in code-block.css.
+// the ones of Code Block. Their CSS comes with Code Block, which needs Ariakit
+// Plus.
 
 /**
  * A marked line in a `codeBlockScroller`, which `highlight` applies to the

@@ -23,4 +23,30 @@ export interface GoneEntry extends Omit<GoneNames, "since"> {
  * that moved to another file needs no entry. Keep the old entries, because a
  * project can skip versions.
  */
-export const goneNames: GoneEntry[] = [];
+export const goneNames: GoneEntry[] = [
+  {
+    file: "components/carousel.tsx",
+    names: [
+      "CarouselViewport",
+      "CarouselViewportProps",
+      "carouselViewport",
+      "carouselViewportBase",
+    ],
+    hint: "Use the names with Scroller in place of Viewport, such as CarouselScroller.",
+  },
+  {
+    file: "components/code-block.tsx",
+    names: ["codeBlockScroll"],
+    hint: "Use codeBlockScroller.",
+  },
+  {
+    file: "components/dialog.tsx",
+    names: ["DialogScroll", "DialogScrollProps", "dialogScroll"],
+    hint: "Use the names with Scroller in place of Scroll, such as DialogScroller.",
+  },
+  {
+    file: "components/popover.tsx",
+    names: ["PopoverScroll", "PopoverScrollProps", "popoverScroll"],
+    hint: "Use the names with Scroller in place of Scroll, such as PopoverScroller.",
+  },
+];

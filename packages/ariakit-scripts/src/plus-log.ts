@@ -18,7 +18,7 @@ const HIDDEN = "[a line of a Plus example]";
 
 /** Folders with the code that a Plus example can share lines with. */
 const publicPattern =
-  "{app/src/!(plus)/**,packages/ariakit-ui/src/**}/*.{ts,tsx,md,mdx}";
+  "{app/src/!(plus)/**,packages/ariakit-ui/src/**}/*.{css,ts,tsx,md,mdx}";
 
 /** Without the spaces, and without the quote that a difference can add. */
 function normalize(line: string) {

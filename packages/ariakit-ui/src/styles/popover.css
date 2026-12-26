@@ -56,6 +56,12 @@
     /* A scroll area in a popup keeps the scroll at its end, so the page behind
        the popup stays in place. */
     --popover-overscroll: contain;
+
+    &:where(.ui-scroller) {
+      /* The popup scrolls too, so it keeps the scroll of the areas in it. */
+      --popover-overscroll: nested;
+    }
+
     /* Reset the scale on each popup so nested ones don't inherit it. Zero
        specificity lets extenders set --popover-hidden-scale. */
     --popover-hidden-scale: 95%;
@@ -117,5 +123,9 @@
   overflow: auto;
   @container style(--popover-overscroll: contain) {
     overscroll-behavior: contain;
+  }
+
+  @container style(--popover-overscroll: nested) {
+    overscroll-behavior: var(--scroller-overscroll);
   }
 }

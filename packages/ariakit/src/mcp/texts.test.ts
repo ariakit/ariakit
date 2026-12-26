@@ -722,7 +722,7 @@ describe("the errors", () => {
         ok: false,
         code: "CONFIG",
         message:
-          'ariakit.json has a Git conflict in line 3. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.',
+          'ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.',
       },
     ],
     [
@@ -812,7 +812,7 @@ describe("the errors", () => {
       Look at the ariakit.json of the project. Without "project", this tool uses the newest version.
 
       CONFIG, a Git conflict
-      ariakit.json has a Git conflict in line 3. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.
+      ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.
       Ask the user before you change this file. If the versions were different, then call update({ "project": "/projects/shop" })
       After that, call this tool again.
 

@@ -43,6 +43,10 @@
     overscroll-behavior: contain;
   }
 
+  @container style(--popover-overscroll: nested) {
+    overscroll-behavior: var(--scroller-overscroll);
+  }
+
   .ui-combobox-input + & {
     margin-top: var(--spacing);
   }

@@ -13,17 +13,20 @@ import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import { expectTocBarStill } from "#app/test-utils/toc.ts";
 
-const recipePath = "/react/recipes/tooltip/";
+// These tests run without the private folder, so no example of this gallery can
+// need Ariakit Plus. It would leave the gallery and move the others.
+const recipePath = "/react/recipes/checkbox/";
 
 // The first example of each gallery row at 1600px, which becomes the current
 // link, and then the first section after the gallery. Each step moves the rows
 // on screen, so the active part of the end ruler moves too.
 const steps = [
-  { id: "disabled", link: "Disabled Action" },
-  { id: "sidebar", link: "Collapsed Sidebar" },
-  { id: "copy", link: "Copy Feedback" },
-  { id: "exact-timestamp", link: "Exact Timestamp" },
-  { id: "appearance", link: "Colors and Shapes" },
+  { id: "select-all", link: "Select All" },
+  { id: "floating-check", link: "Floating Check" },
+  { id: "card-badges", link: "Card Badges" },
+  { id: "selection-limit", link: "Selection Limit" },
+  { id: "error-message", link: "Error Message" },
+  { id: "switch", link: "12 Switch" },
   { id: "overview", link: "Overview" },
 ];
 
@@ -33,7 +36,7 @@ function getNav(page: Page) {
 
 // https://github.com/ariakit/ariakit/issues/8141
 test(
-  "scroll through the gallery of a recipe page",
+  "scroll through the gallery of the Checkbox page",
   { tag: "@ci" },
   async ({ page, perf }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });

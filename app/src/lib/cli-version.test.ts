@@ -10,13 +10,14 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { FileId, Manifest } from "ariakit/protocol";
 import { beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { readCode } from "./cli-version-code.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { buildVersion, VersionFileSet } from "./cli-version.ts";
 import type { Version } from "./cli-version.ts";
+import { hasPlusExamples } from "./plus-folder.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../..");
 const version = "2027-01-14";
@@ -75,6 +76,15 @@ function getExampleNames(dir: string, prefix = "") {
     .map((path) => prefix + dirname(path).replaceAll("\\", "/"));
 }
 
+function getComponents(dir: string) {
+  return fs
+    .globSync("components/*.ariakit.react.tsx", { cwd: join(rootDir, dir) })
+    .map((file) => `ui/${basename(file).split(".")[0]}`);
+}
+
+// A checkout without access has none.
+const plusComponents = getComponents("app/src/plus/ui");
+
 describe("the version of this repository", () => {
   let result: Version;
 
@@ -86,8 +96,10 @@ describe("the version of this repository", () => {
     expectComplete(result);
     expect(result.manifest).toMatchObject({ format: 1, version, commit });
     // Only the names, because everybody can read the logs of CI.
+    const { ui, ...examples } = result.plus;
     const plusNames = getExampleNames("app/src/plus/recipes");
-    expect(Object.keys(result.plus).sort()).toEqual(plusNames.sort());
+    expect(Object.keys(examples).sort()).toEqual(plusNames.sort());
+    expect(!!ui).toBe(plusComponents.length > 0);
   });
 
   test("has all React examples and all components", () => {
@@ -99,13 +111,15 @@ describe("the version of this repository", () => {
       ...getExampleNames("app/src/docs/components", "components/"),
       "tabs/nextjs",
     ];
-    const components = fs
-      .readdirSync(join(rootDir, "packages/ariakit-ui/src/components"))
-      .flatMap((file) =>
-        file.endsWith(".ariakit.react.tsx") ? `ui/${file.split(".")[0]}` : [],
-      );
-    expect(components.length).toBeGreaterThan(40);
-    expect(names).toEqual([...examples, ...components].sort());
+    const components = getComponents("packages/ariakit-ui/src");
+    expect(components.length).toBeGreaterThan(35);
+    expect(names).toEqual(
+      [...examples, ...components, ...plusComponents].sort(),
+    );
+    for (const name of [...components, ...plusComponents]) {
+      const isPlus = plusComponents.includes(name) || undefined;
+      expect(result.manifest.items[name]?.plus, name).toBe(isPlus);
+    }
   });
 
   test("has the CSS files in the order of the site", () => {
@@ -113,16 +127,19 @@ describe("the version of this repository", () => {
       join(rootDir, "app/src/styles/base.css"),
       "utf8",
     );
-    const { styleOrder } = result.manifest;
+    const { files, styleOrder } = result.manifest;
     expect(styleOrder[0]).toBe("styles/ui.css");
-    const places = styleOrder.map((id) =>
+    const freeOrder = styleOrder.filter((id) => files[id]?.license === "MIT");
+    const places = freeOrder.map((id) =>
       css.indexOf(`@import "@ariakit/ui/${id}";`),
     );
     expect(Math.min(...places)).toBeGreaterThan(-1);
     expect(places).toEqual(places.toSorted((a, b) => a - b));
     expect(css.split('@import "@ariakit/ui/styles/')).toHaveLength(
-      styleOrder.length + 1,
+      freeOrder.length + 1,
     );
+    // The ones with Ariakit Plus come after them.
+    expect(styleOrder.slice(0, freeOrder.length)).toEqual(freeOrder);
   });
 
   test("names nothing that only this repository has", () => {
@@ -137,10 +154,13 @@ describe("the version of this repository", () => {
 
   test("says how to use the examples with a server file", () => {
     const items = Object.entries(result.manifest.items);
-    const names = items.flatMap(([name, { own, plus }]) =>
-      !plus && own.some((id) => id.endsWith(".server.ts")) ? name : [],
+    const names = items.flatMap(([name, { own }]) =>
+      own.some((id) => id.endsWith(".server.ts")) ? name : [],
     );
-    expect(names).toHaveLength(13);
+    // All of them need Ariakit Plus.
+    expect(names).toHaveLength(
+      hasPlusExamples(join(rootDir, "app/src")) ? 13 : 0,
+    );
     for (const name of names) {
       const { note, readOnly } = result.manifest.items[name] ?? {};
       if (name === "code-block/files-loaded-on-tab-change") {
@@ -171,9 +191,10 @@ describe("the version of this repository", () => {
 
   test("has docs for each component with its exports and variants", () => {
     const { items } = result.manifest;
-    const dir = join(rootDir, "packages/ariakit-ui/src/components");
-    for (const [name, { type }] of Object.entries(items)) {
+    for (const [name, { type, plus }] of Object.entries(items)) {
       if (type !== "component") continue;
+      const uiDir = plus ? "app/src/plus/ui" : "packages/ariakit-ui/src";
+      const dir = join(rootDir, uiDir, "components");
       // The file of a version also has the exports of the style recipe.
       const file = `${name.replace("ui/", "")}.ariakit.react.tsx`;
       const code = fs.readFileSync(join(dir, file), "utf8");
@@ -347,6 +368,62 @@ export const cardClass = \`ui-card \${edgeClass}\`;
   "packages/ariakit-ui/src/styles/card.css": `/* The CSS of card.ts. */\n@utility ui-card {\n  color: red;\n}\n`,
 };
 
+const gauge = "app/src/plus/ui/components/gauge.ariakit.react.tsx";
+
+/** Adds a component that needs Ariakit Plus, and an example with it. */
+const gaugeRepository = {
+  files: {
+    "app/package.json": JSON.stringify({
+      type: "module",
+      imports: { "#app/*": "./src/*" },
+    }),
+    "app/src/recipes/card/index.mdx": `---
+title: Card
+---
+
+See \`#app/plus/ui/components/gauge.ariakit.react.tsx\`.
+`,
+    "app/src/plus/ui/index.css": `@import "./styles/gauge.css";\n`,
+    [gauge]: `import { edgeClass } from "@ariakit/ui/styles/edge";
+import { gaugeClass } from "../styles/gauge.ts";
+import { getMarks } from "../utils/marks.ts";
+
+export interface GaugeProps {
+  /** The speed. */
+  speed: number;
+}
+
+/** Renders a gauge. */
+export function Gauge({ speed }: GaugeProps) {
+  return <i className={gaugeClass + edgeClass}>{getMarks(speed)}</i>;
+}
+`,
+    "app/src/plus/ui/styles/gauge.ts": `export const gaugeClass = "ui-gauge";\n`,
+    "app/src/plus/ui/styles/gauge.css": `@utility ui-gauge {\n  color: blue;\n}\n`,
+    "app/src/plus/ui/utils/marks.ts": `export function getMarks(speed: number) {
+  return speed;
+}
+`,
+    "app/src/plus/recipes/card/gauge/index.react.tsx": `import { Gauge } from "#app/plus/ui/components/gauge.ariakit.react.tsx";
+
+export default function Example() {
+  return <Gauge speed={1} />;
+}
+`,
+  },
+  previews: {
+    // Its texts are private too.
+    "plus/recipes/gauge": {
+      title: "Gauge",
+      componentDescription: "Use it for a speed.",
+    },
+    "plus/recipes/card/gauge": {
+      title: "Gauge",
+      description: "A card. Use it for speed.",
+    },
+  },
+};
+
 interface CreateRepositoryParams {
   /** Files to change or, with null, to leave out. */
   files?: Record<string, string | null>;
@@ -396,7 +473,7 @@ interface BuildParams extends CreateRepositoryParams {
   gone?: GoneEntry[];
 }
 
-function build({ previous, gone, ...params }: BuildParams = {}) {
+function build({ previous, gone = [], ...params }: BuildParams = {}) {
   const source = createRepository(params);
   return buildVersion({ version, commit, source, previous, gone });
 }
@@ -593,6 +670,52 @@ export default function Example() {
     );
   });
 
+  test("a component in the private folder needs Ariakit Plus", async () => {
+    const { manifest, files, docs, plus } = await build(gaugeRepository);
+    expect(manifest.items["ui/gauge"]).toEqual({
+      type: "component",
+      title: "Gauge",
+      group: "ui",
+      use: "Use it for a speed.",
+      plus: true,
+      entry: "components/gauge.tsx",
+      own: ["components/gauge.tsx"],
+      files: ["components/edge.ts", "components/gauge.tsx", "utils/marks.ts"],
+    });
+    const ids = ["components/gauge.tsx", "styles/gauge.css", "utils/marks.ts"];
+    // Only its folder decides, and not the license of what it uses.
+    const plusIds = Object.entries(manifest.files)
+      .filter(([, { license }]) => license === "Ariakit Plus")
+      .map(([id]) => id);
+    expect(plusIds.filter((id) => !id.startsWith("examples/"))).toEqual(ids);
+    expect(Object.keys(plus.ui ?? {})).toEqual(ids);
+    expect(Object.keys(files).filter((id) => ids.includes(id))).toEqual([]);
+    expect(Object.keys(plus["card/gauge"] ?? {})).toEqual([
+      "examples/card/gauge.tsx",
+    ]);
+    // Its styles come after the free ones, and the free base is one of them.
+    expect(manifest.styleOrder).toEqual([
+      "styles/ui.css",
+      "styles/card.css",
+      "styles/gauge.css",
+    ]);
+    expect(manifest.files["components/gauge.tsx"]?.styles).toEqual([
+      "styles/ui.css",
+      "styles/gauge.css",
+    ]);
+    expect(plus.ui?.["components/gauge.tsx"]).toContain(
+      'import { edgeClass } from "./edge.ts";',
+    );
+    // Everybody can read its docs.
+    expect(docs["ui/gauge"]).toContain("- `speed` (`number`): The speed.");
+    expect(docs["ui/gauge"]).toContain("- `card/gauge`: Use it for speed.");
+    expect(docs.card).toContain("`@/components/ui/gauge`");
+  });
+
+  test("a version without such a component has no file for them", async () => {
+    expect((await build()).plus).not.toHaveProperty("ui");
+  });
+
   test("gives the same result in another folder", async () => {
     const first = await build();
     const second = await build({ dir: "a/deeper/folder" });
@@ -602,7 +725,12 @@ export default function Example() {
     const source = createRepository();
     const link = join(dirname(source), "link");
     fs.symlinkSync(source, link, "junction");
-    const third = await buildVersion({ version, commit, source: link });
+    const third = await buildVersion({
+      version,
+      commit,
+      source: link,
+      gone: [],
+    });
     expect(JSON.stringify(third)).toBe(JSON.stringify(first));
   });
 
@@ -961,6 +1089,35 @@ export const cardClass = \`ui-card \${other}\`;
       "app/src/styles/base.css does not import styles/card.css",
     ],
     [
+      "a private CSS file that the site does not import",
+      {
+        ...gaugeRepository,
+        files: { ...gaugeRepository.files, "app/src/plus/ui/index.css": "" },
+      },
+      "app/src/plus/ui/index.css does not import styles/gauge.css",
+    ],
+    [
+      "a private component without its texts",
+      {
+        files: {
+          ...gaugeRepository.files,
+          "app/src/plus/recipes/card/gauge/index.react.tsx": null,
+        },
+      },
+      'app/src/plus/recipes/gauge/preview.json needs a "title"',
+    ],
+    [
+      "a free component that needs a private file",
+      {
+        ...gaugeRepository,
+        files: {
+          ...gaugeRepository.files,
+          [card]: `${repository[card]}export { getMarks } from "../../../../app/src/plus/ui/utils/marks.ts";\n`,
+        },
+      },
+      "which needs Ariakit Plus",
+    ],
+    [
       "an export without names",
       {
         files: {
@@ -1073,6 +1230,20 @@ export default function Example() {
         },
       },
       "utils/mark.server.ts needs utils/use-tone.ts, which is for the client",
+    ],
+    [
+      "a private style recipe that a server file uses",
+      {
+        ...gaugeRepository,
+        files: {
+          ...gaugeRepository.files,
+          "app/src/plus/ui/utils/mark.server.ts": `import { gaugeClass } from "../styles/gauge.ts";
+
+export const mark = \`<p class="\${gaugeClass}"></p>\`;
+`,
+        },
+      },
+      "cannot show components/gauge.styles.ts, which needs Ariakit Plus",
     ],
     [
       "docs that name the private package",

@@ -95,6 +95,7 @@ test("asks for the files of an update", async () => {
   );
   expect(Object.fromEntries(searchParams)).toEqual({
     names: "ui/*,dialog",
+    partial: "true",
     version: "2026-12-15",
     from: "2026-12-01",
     examples: "false",

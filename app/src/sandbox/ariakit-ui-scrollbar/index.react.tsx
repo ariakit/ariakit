@@ -9,10 +9,6 @@
  */
 import { ComboboxProvider } from "@ariakit/react";
 import {
-  CodeBlock,
-  CodeBlockCode,
-} from "@ariakit/ui/components/code-block.ariakit.react";
-import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
@@ -43,6 +39,10 @@ import {
   ExampleStage,
   openPopoverProps,
 } from "#app/components/ariakit-ui-example.react.tsx";
+import {
+  CodeBlock,
+  CodeBlockCode,
+} from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 
 const projects = [
   "Website redesign",

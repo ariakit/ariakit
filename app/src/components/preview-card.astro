@@ -23,6 +23,8 @@ import {
   getPreviewCardTitleId,
   PreviewCard,
 } from "#app/components/preview-card.react.tsx";
+import type { FileIconData } from "#app/lib/file-icons.ts";
+import { getFileIcon } from "#app/lib/file-icons.ts";
 import {
   formatGalleryNumber,
   getGalleryTileStyle,
@@ -44,8 +46,6 @@ import {
 } from "#app/lib/preview-inline-width-script.ts";
 import type { Framework } from "#app/lib/schemas.ts";
 import type { Source } from "#app/lib/source.ts";
-import type { FileIconData } from "#app/recipes/code-block/file-icons.ts";
-import { getFileIcon } from "#app/recipes/code-block/file-icons.ts";
 
 interface Props {
   source: Source | Partial<Record<Framework, Source>>;

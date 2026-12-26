@@ -26,6 +26,13 @@
   initial-value: 0px;
 }
 
+/* What an area in another area of a popup does at its end. */
+@property --scroller-overscroll {
+  syntax: "auto | contain";
+  inherits: false;
+  initial-value: contain;
+}
+
 /* These animations set only custom properties. WebKit would let the normal
    declarations of the area win over the other properties. */
 @keyframes ui-scroller-pill {
@@ -41,9 +48,6 @@
   from,
   to {
     --scrollbar-room: var(--scrollbar-lane);
-    /* The areas in this one pass the scroll on to it only while it scrolls.
-       WebKit ignores overscroll-behavior on an area that doesn't scroll. */
-    --popover-overscroll: auto;
   }
 }
 
@@ -51,6 +55,13 @@
   from,
   to {
     --scrollbar-room-x: var(--scrollbar-lane);
+  }
+}
+
+@keyframes ui-scroller-nested {
+  from,
+  to {
+    --scroller-overscroll: auto;
   }
 }
 
@@ -67,6 +78,18 @@
   /* The pill is 6px wide, with 2px on each side. */
   --scrollbar-size: 10px;
   --scrollbar-room: 0px;
+  --scroller-nested: none;
+
+  @container style(--popover-overscroll: contain) {
+    /* For the areas in this one. */
+    --popover-overscroll: nested;
+  }
+
+  @container style(--popover-overscroll: nested) {
+    /* Only these areas need the animation. In the other ones, it would follow
+       the page, and restyle elements when the height of the page changes. */
+    --scroller-nested: ui-scroller-nested;
+  }
 
   @variant ui-base {
     &:where(.ak-frame) {
@@ -82,13 +105,15 @@
     @media (pointer: fine) and (not (forced-colors: active)) {
       /* A scroll timeline runs only while its box overflows. The one of the
          hidden box below runs where scrollbars take room, and the ones of the
-         area run while it has more content. Use longhands because the animation
-         shorthand resets the timeline. */
+         area run while it has more content. The last one is of the area around
+         this one, which takes the scroll only while it scrolls. WebKit ignores
+         overscroll-behavior on an area that doesn't scroll. Use longhands
+         because the animation shorthand resets the timeline. */
       timeline-scope: --ui-scroller-system;
-      animation-name: ui-scroller-pill, ui-scroller-room, ui-scroller-room-x;
+      animation-name: ui-scroller-pill, ui-scroller-room, ui-scroller-room-x, var(--scroller-nested);
       animation-timing-function: linear;
       animation-fill-mode: both;
-      animation-timeline: --ui-scroller-system, scroll(self), scroll(self x);
+      animation-timeline: --ui-scroller-system, scroll(self), scroll(self x), scroll(nearest);
       /* Past the end of the scroll, so the animations never progress. Their
          values apply anyway, and scrolling doesn't restyle the area. */
       animation-range: 200% 300%;
@@ -156,7 +181,7 @@
       &:where(.ak-frame-row) {
         /* Frames in a row take their end margin from the full padding, so the
            bar adds to it. */
-        animation-name: ui-scroller-pill;
+        animation-name: ui-scroller-pill, none, none, var(--scroller-nested);
       }
 
       /* A covering frame reaches the padding edge of the area, so it needs the

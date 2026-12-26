@@ -19,7 +19,6 @@ import {
 } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { FloatingFrame } from "@ariakit/ui/components/floating-frame.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
 import { TextFrame } from "@ariakit/ui/components/text-frame.ariakit.react";
 import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
@@ -27,6 +26,7 @@ import {
   Example,
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
+import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
 
 const files = [
   "Budget 2027.xlsx",

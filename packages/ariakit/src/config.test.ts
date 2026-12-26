@@ -72,6 +72,31 @@ test("writes and reads the files with the lines of the person", () => {
   });
 });
 
+test("writes and reads the files that stayed in an earlier version", () => {
+  using folder = createFolder();
+  expect(formatConfig({ ...config, pinned: {} })).toBe(text);
+  const pinned: ProjectConfig["pinned"] = {
+    "styles/ui.css": "2026-12-15",
+    "components/edge.ts": "2026-12-01",
+  };
+  const pinnedText = text.replace(
+    /\n}\n$/,
+    `,
+  "pinned": {
+    "components/edge.ts": "2026-12-01",
+    "styles/ui.css": "2026-12-15"
+  }
+}
+`,
+  );
+  expect(formatConfig({ ...config, pinned })).toBe(pinnedText);
+  folder.write("ariakit.json", pinnedText);
+  expect(readConfig(folder.path)).toEqual({
+    ok: true,
+    value: { ...config, pinned },
+  });
+});
+
 test("a project without ariakit.json is no error", () => {
   using folder = createFolder();
   expect(readConfig(folder.path)).toEqual({ ok: true, value: null });
@@ -125,7 +150,7 @@ test("says what to keep in a Git conflict", () => {
     ok: false,
     code: "CONFIG",
     message:
-      'ariakit.json has a Git conflict in line 3. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.',
+      'ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.',
   });
   expect(isGitConflict(failure)).toBe(true);
 });

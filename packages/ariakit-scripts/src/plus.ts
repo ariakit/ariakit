@@ -27,14 +27,14 @@ import {
   tryGit,
 } from "./plus-git.ts";
 
-const help = `The Plus examples are in ${PLUS_DIR}, a private repository inside this one.
+const help = `The Plus examples and components are in ${PLUS_DIR}, a private repository inside this one.
 
   pnpm plus                  Gets the folder, on the same branch as this checkout
   pnpm plus main             Brings the newest main into both repositories
   pnpm plus revert <commit>  Reverts a commit of main in both repositories
   pnpm plus remove           Empties the folder, before you remove the worktree
 
-To change an example, commit in ${PLUS_DIR} first, then commit here. One
+To change one, commit in ${PLUS_DIR} first, then commit here. One
 "git push" here sends both. The public commit has only the id of the private one.`;
 
 /** Something that the person must do first. It needs no stack. */

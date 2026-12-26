@@ -8,6 +8,7 @@ import type {
 } from "../protocol.ts";
 import {
   defaultImports,
+  getAddableComponents,
   getHelpers,
   isPlusSource,
   getSource,
@@ -137,9 +138,10 @@ function getExampleHint(
   item: Item,
   project?: VersionProject,
 ) {
-  const { name, components } = answer;
+  const { name, source } = answer;
+  const components = getAddableComponents(answer);
   const hint = "This example is only to read, and add does not write it.";
-  const helpers = getHelpers(answer, item);
+  const helpers = source ? getHelpers(answer, item) : [];
   // Only the name of the example brings its helpers, and add refuses an example
   // that is only to read.
   if (helpers.length && !item.readOnly) {
@@ -155,6 +157,7 @@ function getExampleHint(
 
 function getHint(answer: DocsAnswer, item: Item, project?: VersionProject) {
   if (item.type === "example") return getExampleHint(answer, item, project);
+  if (!answer.source) return;
   return `To get it: ${getAddCall([answer.name], project)}`;
 }
 

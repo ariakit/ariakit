@@ -131,19 +131,6 @@ test("an account can make 60 requests in a minute", async () => {
   expect((await send(request)).status).toBe(200);
 });
 
-test("a program that is too old learns how to update", async () => {
-  using client = new DatabaseSync(":memory:");
-  const { send, getSession } = await createCliApi(client);
-  const old = { "user-agent": "ariakit/2.0.4 (macOS)" };
-  const { status, answer } = errorExamples.UPGRADE;
-  expect(await send(request, old)).toEqual({ status, answer });
-  // Also without a sign-in.
-  const { request: signedOutRequest } = errorExamples.SIGN_IN;
-  expect(await send(signedOutRequest, old)).toEqual({ status, answer });
-  expect((await send(apiExamples.endSession.request, old)).status).toBe(204);
-  expect(await getSession("mac")).toBeUndefined();
-});
-
 test("each problem has an answer of the contract", async () => {
   using client = new DatabaseSync(":memory:");
   const { send, stop } = await createCliApi(client);

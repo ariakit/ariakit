@@ -100,6 +100,7 @@ export function getAddText(plan: Plan, notice?: string) {
   if (!write.length) {
     const text = joinBlocks(
       `Nothing to add. ${project} has ${names} already (Ariakit ${to}).`,
+      getNotes(plan.notes),
       getPackagesText(plan),
       getExampleText(plan),
     );
