@@ -629,7 +629,8 @@ function usePreviewCardPanel({
 
   const canCopyPrompt = async () => {
     const module = await prepare();
-    // Without the panel, the bar still copies.
+    // Without the panel, nothing tells whether the last release has the
+    // example, so the bar still copies.
     return !module || module.hasPrompt(cliName ?? "");
   };
 
