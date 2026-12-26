@@ -19,6 +19,7 @@ import {
   hasCommit,
   hasPlusFiles,
   isAncestor,
+  isGitError,
   PLUS_DIR,
   tryGit,
 } from "./plus-git.ts";
@@ -228,6 +229,20 @@ function assertAccess(hasAccess: boolean) {
   throw new PlusError("This needs access to the private repository.");
 }
 
+/** Finds a commit in the history, of which a clone can have only the end. */
+function findCommit(root: string, args: string[]) {
+  try {
+    return git(root, args);
+  } catch (cause) {
+    if (!isGitError(cause)) throw cause;
+    const reason = cause.stderr.trim();
+    throw new PlusError(
+      `Git does not find a commit that this needs. When this clone has only the newest commits, run "git fetch --unshallow".${reason && `\n${reason}`}`,
+      { cause },
+    );
+  }
+}
+
 /** Brings the newest main into both repositories. */
 export function mergeMain(root: string) {
   assertBranch(root);
@@ -238,7 +253,7 @@ export function mergeMain(root: string) {
   const main = git(root, ["rev-parse", "FETCH_HEAD"]);
   const recorded = getRecordedCommit(root, main);
   const own = getRecordedCommit(root);
-  const base = git(root, ["merge-base", "HEAD", main]);
+  const base = findCommit(root, ["merge-base", "HEAD", main]);
   const isChanged = own !== getRecordedCommit(root, base);
   // A branch from before the folder has no private part.
   const hasPlusPart = !!recorded && !!own && (isChanged || hasPlusFiles(root));
@@ -277,11 +292,12 @@ export function revertCommit(root: string, ref: string) {
   assertBranch(root);
   assertNoPlusChanges(root);
   assertNoChanges(root);
-  const commit = git(root, ["rev-parse", "--verify", `${ref}^{commit}`]);
+  const commit = findCommit(root, ["rev-parse", "--verify", `${ref}^{commit}`]);
+  const parent = findCommit(root, ["rev-parse", "--verify", `${commit}^`]);
   const subject = git(root, ["show", "--no-patch", "--format=%s", commit]);
   const message = `Revert "${subject}"`;
   const after = getRecordedCommit(root, commit);
-  const before = getRecordedCommit(root, `${commit}^`);
+  const before = getRecordedCommit(root, parent);
   const isPlusChange = !!after && !!before && after !== before;
   if (isPlusChange) {
     assertAccess(setUpPlus(root));

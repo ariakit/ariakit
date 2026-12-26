@@ -314,6 +314,31 @@ test("brings in main without the private files when nobody needs them", () => {
   expect(existsSync(join(clone, "link.tsx"))).toBe(true);
 });
 
+test("asks for the history that a clone does not have", () => {
+  const { dir, root, publicOrigin, git, write, commit } = createRepositories();
+  git(root, "switch", "--quiet", "--create", "my-change");
+  write(join(root, "link.tsx"), "export const link = 1;\n");
+  commit(root, "Add the link");
+  git(root, "push", "--quiet", "origin", "my-change");
+  git(root, "switch", "--quiet", "main");
+  write(join(root, "button.tsx"), "export const button = 2;\n");
+  commit(root, "Update the button");
+  git(root, "push", "--quiet", "origin", "main");
+
+  // A cloud session can start with the last commit of its branch only.
+  const clone = join(dir, "clone");
+  const url = `file://${publicOrigin}`;
+  const args = ["--quiet", "--depth=1", "--branch=my-change"];
+  git(dir, "clone", ...args, url, clone);
+  const message = 'run "git fetch --unshallow"';
+  expect(() => mergeMain(clone)).toThrow(message);
+  expect(() => revertCommit(clone, "HEAD")).toThrow(message);
+  git(clone, "fetch", "--quiet", "--unshallow");
+  mergeMain(clone);
+  expect(existsSync(join(clone, "link.tsx"))).toBe(true);
+  expect(git(clone, "show", "HEAD:button.tsx")).toContain("button = 2");
+});
+
 test("asks for a clean checkout and a branch first", () => {
   const { root, plus, git, write } = createRepositories();
   expect(() => mergeMain(root)).toThrow("Create a branch first");
