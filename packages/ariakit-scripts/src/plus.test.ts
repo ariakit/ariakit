@@ -438,7 +438,7 @@ test("hides the private lines of a log", () => {
     `${part}\n"A text of its own",\n`,
   );
   const filterAgain = createLogFilter(root);
-  const escaped = part.replace("%", "%25");
+  const escaped = part.replaceAll("%", "%25");
   expect(filterAgain(`::error::Failed%0A 1 | ${escaped}`)).toBe(
     `::error::Failed%0A${hidden}`,
   );
