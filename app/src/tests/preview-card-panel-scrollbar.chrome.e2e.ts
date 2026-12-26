@@ -1,0 +1,100 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import type { Locator, Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
+import {
+  flushFrames,
+  gotoAndHydrate,
+  gotoAndSettle,
+} from "#app/test-utils/preview.ts";
+import { scrollbarsTakeRoom } from "#app/test-utils/style.ts";
+import {
+  getCard,
+  getCommand,
+  openCode,
+  routeAccess,
+} from "./preview-card-panel.e2e-helper.ts";
+
+// Headless Chrome hides every scrollbar without this.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
+/**
+ * Returns the width of the scrollbar of the scroller style recipe. It takes
+ * room only where the scrollbars of the system do.
+ */
+async function getUiBarWidth(page: Page) {
+  return (await scrollbarsTakeRoom(page)) ? 10 : 0;
+}
+
+// The panel shows the command and the code in Code Block.
+test.skip(...withoutPlus);
+
+function getPanel(card: Locator) {
+  return card.locator("[data-panel-slide] > *");
+}
+
+function getBarWidth(area: Locator) {
+  return area.evaluate((element) => {
+    if (!(element instanceof HTMLElement)) return null;
+    return element.offsetWidth - element.clientWidth;
+  });
+}
+
+test("the panel has the scrollbar of Ariakit UI", async ({ page }) => {
+  await routeAccess(page, "plus");
+  await gotoAndSettle(page, "/react/recipes/dialog/");
+  const card = await getCard(page, "Side Sheet");
+  await openCode(card);
+  const width = await getUiBarWidth(page);
+  await expect.poll(() => getBarWidth(getPanel(card))).toBe(width);
+});
+
+test("the command in the row keeps no room for its hidden scrollbar", async ({
+  page,
+}) => {
+  await routeAccess(page, "plus");
+  // Only a command that is wider than its block would have a scrollbar.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/dialog/");
+  const card = await getCard(page, "Side Sheet");
+  // The code is under the row, which has the command then.
+  await openCode(card);
+  const command = getCommand(card);
+  await expect(command).toHaveCSS("scrollbar-width", "none");
+  // The style recipe finds the scrollbars of the system with an animation,
+  // which starts some frames after the first paint. Nothing shows it on the
+  // command, so the wait is for the scrollbar of the panel.
+  const width = await getUiBarWidth(page);
+  await expect.poll(() => getBarWidth(getPanel(card))).toBe(width);
+  await flushFrames(page);
+  const overflow = await command.evaluate(
+    (node) => node.scrollWidth - node.clientWidth,
+  );
+  expect(overflow).toBeGreaterThan(0);
+  const button = card.getByRole("button", { name: "Copy prompt" });
+  const buttonBox = await button.boundingBox();
+  const commandBox = await command.locator("..").boundingBox();
+  expect(commandBox?.height).toBe(buttonBox?.height);
+});
+
+test("the offer has the scrollbar of Ariakit UI", async ({ page }) => {
+  await routeAccess(page, "signedOut");
+  // The offer is taller than a card in a small window.
+  await page.setViewportSize({ width: 330, height: 900 });
+  await gotoAndHydrate(page, "/react/previews/preview-card-plus/");
+  await page.getByRole("button", { name: "Copy prompt" }).click();
+  // The panel loads first, so the wait uses the test budget.
+  await page.getByRole("link", { name: "Get Ariakit Plus" }).waitFor();
+  const card = page.getByRole("region", { name: "Wizard", exact: true });
+  const width = await getUiBarWidth(page);
+  await expect.poll(() => getBarWidth(getPanel(card))).toBe(width);
+});

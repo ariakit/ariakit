@@ -42,3 +42,19 @@ async function traceStyleRecalculations(
   }
   return counts;
 }
+
+/**
+ * Whether the scrollbars of the system take room. They do on Linux and Windows,
+ * and on macOS only when the system always shows them. Headless Chrome hides
+ * them without `ignoreDefaultArgs: ["--hide-scrollbars"]`.
+ */
+export function scrollbarsTakeRoom(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position: fixed; width: 50px; overflow: scroll";
+    document.body.append(probe);
+    const width = probe.offsetWidth - probe.clientWidth;
+    probe.remove();
+    return width > 0;
+  });
+}

@@ -10,6 +10,7 @@
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { scroller } from "@ariakit/ui/styles/scroller";
 import { cx } from "clava";
 import type { Ref } from "react";
 import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
@@ -72,14 +73,19 @@ export function PlusOffer({
 }: PlusOfferProps) {
   const Heading = headingLevel === 3 ? "h3" : "h4";
   return (
-    <div
+    <Frame
       ref={ref}
-      className="@container-size/panel size-full overflow-y-auto outline-none"
+      // The surface is here, so it's also behind the scrollbar.
+      $lighten={0.6}
+      $rounded="none"
+      $p="none"
       tabIndex={-1}
+      {...scroller.jsx({
+        className:
+          "@container-size/panel size-full overflow-y-auto outline-none",
+      })}
     >
       <Frame
-        $layer
-        $lighten={0.6}
         // Corners that don't show, which give the buttons theirs.
         $rounded="xl"
         $forceRounded
@@ -140,6 +146,6 @@ export function PlusOffer({
           </div>
         </div>
       </Frame>
-    </div>
+    </Frame>
   );
 }

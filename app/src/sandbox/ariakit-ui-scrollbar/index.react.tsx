@@ -125,17 +125,19 @@ export default function ScrollbarExamples() {
     <ExampleGrid>
       <Example
         title="Values"
-        description="The scrollbar of the system setting, one that always shows, and one that shows with the pointer or the focus in the area."
+        description="The scrollbar of the system setting, one that always shows, one that shows with the pointer or the focus in the area, and none."
         code={`
           <PopoverScroller>
           <PopoverScroller $scrollbar="always">
           <PopoverScroller $scrollbar="hover">
+          <PopoverScroller $scrollbar="none">
         `}
         wide
       >
         <ProjectList label="Auto" />
         <ProjectList label="Always" $scrollbar="always" />
         <ProjectList label="Hover" $scrollbar="hover" />
+        <ProjectList label="None" $scrollbar="none" />
       </Example>
       <Example
         title="Room"
