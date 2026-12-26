@@ -52,14 +52,26 @@ function readSource(path: string) {
   }
 }
 
-/** The id for the source as it is now, also without a commit. */
-async function getSourceId(rootDir: string) {
+/** Lists the files of a repository, also the ones without a commit. */
+async function listFiles(dir: string, patterns: string[]) {
   const args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"];
-  const { stdout } = await run("git", [...args, "--", ...sourcePaths], {
-    cwd: rootDir,
+  const { stdout } = await run("git", [...args, "--", ...patterns], {
+    cwd: dir,
     maxBuffer: 100_000_000,
   });
-  const paths = [...new Set(stdout.split("\0"))].filter(Boolean).sort();
+  return stdout.split("\0").filter(Boolean);
+}
+
+/** The id for the source as it is now, also without a commit. */
+async function getSourceId(rootDir: string) {
+  const files = await listFiles(rootDir, sourcePaths);
+  // A repository of its own, so Git does not list its files with the others.
+  const plusDir = "app/src/plus";
+  if (fs.existsSync(join(rootDir, plusDir, ".git"))) {
+    const plusFiles = await listFiles(join(rootDir, plusDir), ["recipes"]);
+    files.push(...plusFiles.map((file) => `${plusDir}/${file}`));
+  }
+  const paths = [...new Set(files)].sort();
   const hash = createHash("sha256");
   for (const path of paths) {
     const text = readSource(join(rootDir, path));

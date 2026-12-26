@@ -20,7 +20,7 @@ import { highlight } from "@ariakit/ui/utils/highlight.server";
 import { expect, onTestFinished, test } from "vitest";
 import { findPlusCode } from "./plus-check.ts";
 import type { PreviewRootOptions } from "./preview-discovery.ts";
-import { sourcePlugin } from "./source.ts";
+import { collectSource, sourcePlugin } from "./source.ts";
 
 const roots: PreviewRootOptions[] = [
   { kind: "recipes", dir: "recipes", metadataRequired: true },
@@ -198,6 +198,22 @@ test("allows the code of a free example, and the live preview", async () => {
     "preview.js": `function a({children:b}){return c("ol",{className:"flex gap-4",children:b})}`,
     "preview.html": `<ol class="flex gap-4"><li><button>Step 1 &amp; more</button></li></ol>`,
   });
+  expect(await findPlusCode(app)).toEqual({ examples: 1, problems: [] });
+});
+
+test("allows the start of a free style component", async () => {
+  // The site shows the files of @ariakit/ui with other imports than they have.
+  const { files } = await collectSource({
+    entry: join(import.meta.dirname, "../recipes/dialog/index.react.tsx"),
+  });
+  const button = files["button.tsx"]?.content ?? "";
+  const app = createApp({ "button.html": highlight(button, "tsx").html });
+  const dir = join(app.srcDir, "recipes/steps/saved");
+  // A private style component starts with the same imports.
+  const start = button.slice(0, button.indexOf("\nexport "));
+  writeFileSync(join(dir, "step.react.tsx"), `${start}\nexport const a = 1;\n`);
+  const entry = `import { a } from "./step.react.tsx";\n${plusCode}\nalert(a);\n`;
+  writeFileSync(join(dir, "index.react.tsx"), entry);
   expect(await findPlusCode(app)).toEqual({ examples: 1, problems: [] });
 });
 

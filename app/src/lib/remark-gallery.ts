@@ -9,6 +9,7 @@
  */
 import { dirname } from "node:path";
 import { isObject } from "@ariakit/utils";
+import { isInDirectory } from "./path.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
 import {
   getPreviewIdFromDir,
@@ -38,6 +39,11 @@ export interface RemarkGalleryExamplesOptions {
   roots: ResolvedPreviewRoot[];
   /** The directory that the `#app/*` imports point to. */
   srcDir: string;
+  /**
+   * Whether the checkout has the examples that need Ariakit Plus. Without them,
+   * a gallery leaves out their cards.
+   */
+  hasPlus: boolean;
 }
 
 // Returns the statements of the ESM or expression that MDX parsed.
@@ -72,6 +78,20 @@ function getImports(nodes: MdxNode[]) {
   return imports;
 }
 
+// Takes out the imports from modules that aren't there.
+function removeImports(nodes: MdxNode[], modules: Set<string>) {
+  for (const { type, data } of nodes) {
+    if (type !== "mdxjsEsm") continue;
+    if (!isObject(data?.estree)) continue;
+    data.estree.body = getStatements({ data }).filter((statement) => {
+      if (statement.type !== "ImportDeclaration") return true;
+      if (!isObject(statement.source)) return true;
+      const module = statement.source.value;
+      return typeof module !== "string" || !modules.has(module);
+    });
+  }
+}
+
 // Returns the identifier in the `source` expression of a card, such as `s1`.
 function getSourceName(attribute: MdxAttribute) {
   if (!isObject(attribute.value)) return;
@@ -94,18 +114,31 @@ function getSourceName(attribute: MdxAttribute) {
  * `col-span-full` class goes in the `wideExamples` field. The page places the
  * tiles in the grid from these fields, so the grid needs no script.
  *
+ * A card of an example that needs Ariakit Plus leaves the gallery, with its
+ * import, in a checkout that doesn't have these examples.
+ *
  * A card source resolves like the `?source` modules do: to the preview id of
  * the folder of the imported module, or to the route of a Next.js page.
  */
 export function remarkGalleryExamples({
   roots,
   srcDir,
+  hasPlus,
 }: RemarkGalleryExamplesOptions) {
+  const plusRoots = roots.filter((root) => root.plus);
   return (tree: MdxNode, file: GalleryFile) => {
     const filePath = file.path;
     // Paths can use backslashes on Windows.
     if (filePath?.split(/[/\\]/).pop() !== "gallery.mdx") return;
     const imports = getImports(tree.children ?? []);
+    const missingModules = new Set(
+      Array.from(imports.values()).filter((module) => {
+        if (hasPlus) return false;
+        const file = resolvePreviewModuleFile(module, filePath, srcDir);
+        return !!file && plusRoots.some(({ dir }) => isInDirectory(file, dir));
+      }),
+    );
+    removeImports(tree.children ?? [], missingModules);
 
     const getPreviewId = (name: string) => {
       const module = imports.get(name);
@@ -120,7 +153,16 @@ export function remarkGalleryExamples({
     const examples: string[] = [];
     const tileExamples: string[] = [];
     const wideExamples: string[] = [];
+    const isMissing = (node: MdxNode) => {
+      if (node.name !== "PreviewCard") return false;
+      const source = node.attributes?.find(({ name }) => name === "source");
+      const module = imports.get((source && getSourceName(source)) ?? "");
+      return !!module && missingModules.has(module);
+    };
     const visit = (node: MdxNode, grid = false) => {
+      if (node.children) {
+        node.children = node.children.filter((child) => !isMissing(child));
+      }
       const element = node.type === "mdxJsxFlowElement";
       if (element && node.name === "PreviewCard") {
         const attributes = node.attributes ?? [];

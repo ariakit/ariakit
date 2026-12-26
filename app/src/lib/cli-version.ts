@@ -45,6 +45,7 @@ import { goneNames } from "./cli-version-gone.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
 import { toPosixPath } from "./path.ts";
+import { hasPlusExamples } from "./plus-folder.ts";
 import { discoverPreviews, readPreviewMetadata } from "./preview-discovery.ts";
 import type { DiscoveredPreview } from "./preview-discovery.ts";
 import {
@@ -362,6 +363,8 @@ function getNextjsEntry(source: string, name: string) {
 }
 
 async function getExamples(source: string) {
+  // It throws when a release misses them.
+  hasPlusExamples(join(source, "app/src"));
   const previews = await discoverPreviews({
     srcDir: join(source, "app/src"),
     roots: examplePreviewConfig.roots,
@@ -408,7 +411,8 @@ async function getComponentTexts(source: string, stem: string) {
 /** Fails for a text that is in no file of a component, so nobody reads it. */
 async function assertComponentTexts(source: string, stems: string[]) {
   const paths = stems.map(getPreviewPath);
-  const pattern = "app/src/{recipes,docs/components}/**/preview.json";
+  const pattern =
+    "app/src/{recipes,plus/recipes,docs/components}/**/preview.json";
   for (const file of fs.globSync(pattern, { cwd: source })) {
     const path = toPosixPath(file);
     if (paths.includes(path)) continue;
@@ -740,7 +744,7 @@ export async function buildVersion({
       type: "example",
       title,
       group,
-      use: getUse(description, `description in ${getPreviewPath(name)}`),
+      use: getUse(description, `description of the example ${name}`),
       ...(plus ? { plus: true } : {}),
       ...(readOnly ? { readOnly } : {}),
       ...(hasNote && !readOnly ? { note: serverFileNote } : {}),

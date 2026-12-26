@@ -35,6 +35,11 @@ export interface AppLink {
    */
   count?: number;
   /**
+   * Whether all examples of the page need Ariakit Plus. The link then shows a
+   * badge in place of their number.
+   */
+  plus?: boolean;
+  /**
    * The category of the page, such as `forms`. Adjacent links of a navigation
    * group with the same category show under one heading.
    */
@@ -92,6 +97,8 @@ export interface AppHeading {
    * table of contents shows.
    */
   number?: string;
+  /** Whether the heading is of an example that needs Ariakit Plus. */
+  plus?: boolean;
 }
 
 /** A column count of the gallery grid with more than one column. */
@@ -139,6 +146,8 @@ export function isAppTocData(value: unknown): value is AppTocData {
 export interface AppExample {
   previewId: string;
   title: string;
+  /** Whether the code of the example needs Ariakit Plus. */
+  plus?: boolean;
   /** Whether the preview fills a page, such as an app shell. */
   fullscreen?: boolean;
   /** Whether the card is a tile of a gallery grid. */

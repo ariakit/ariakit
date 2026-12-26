@@ -192,6 +192,12 @@ function isCLIServerPath(file: string) {
   );
 }
 
+// The folder of the Plus examples can be a submodule, which is one path without
+// its files.
+function isPlusPath(file: string) {
+  return file === "app/src/plus" || file.startsWith("app/src/plus/");
+}
+
 // Only the CLI uses these commands, so a change to them needs no full CI.
 function isCLIScriptPath(file: string) {
   return file.startsWith("packages/ariakit-scripts/src/cli-");
@@ -379,7 +385,18 @@ function addCLIScriptReasons(plan: CIPlan, file: string) {
   addReason(plan, "cli", `CLI input: ${file}`);
 }
 
+// The speed tests run without the Plus examples, and they are in no OG image.
+function addPlusReasons(plan: CIPlan, file: string) {
+  addReason(plan, "app", `App input: ${file}`);
+  addReason(plan, "cli", `CLI input: ${file}`);
+}
+
 function addFileReasons(plan: CIPlan, file: string) {
+  if (isPlusPath(file)) {
+    addPlusReasons(plan, file);
+    return;
+  }
+
   if (isCLIScriptPath(file)) {
     addCLIScriptReasons(plan, file);
     return;

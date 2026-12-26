@@ -20,7 +20,8 @@ import {
 } from "@ariakit/ui/components/toc.ariakit.react";
 import { Component, Frame, Type } from "lucide-react";
 import type { PointerEvent } from "react";
-import { Fragment, useMemo } from "react";
+import { Fragment, useId, useMemo } from "react";
+import { PlusBadge } from "#app/components/plus-badge.react.tsx";
 import type { AppHeading, AppTocData } from "#app/lib/app.ts";
 import { APP_TOC_DATA_ID, APP_TOP_ID, isAppTocData } from "#app/lib/app.ts";
 import { usePageData } from "#app/lib/use-page.react.ts";
@@ -78,11 +79,15 @@ interface EntriesProps {
 }
 
 function Entries({ entries }: EntriesProps) {
+  const baseId = useId();
   return entries.map((entry) => {
     const Icon = getEntryIcon(entry);
     const gallery = isGalleryEntry(entry);
     const link = (
-      <TocLink href={`#${entry.slug}`}>
+      <TocLink
+        href={`#${entry.slug}`}
+        aria-describedby={entry.plus ? `${baseId}-${entry.slug}` : undefined}
+      >
         {/* The name of an example starts with the number that shows, such as
             "02 Keyboard Shortcuts", so speech input can say it, and an example
             named after its page has a name of its own. */}
@@ -96,6 +101,12 @@ function Entries({ entries }: EntriesProps) {
         <NavLinkLabel $truncate onPointerEnter={showCutOffText}>
           {entry.text}
         </NavLinkLabel>
+        {entry.plus && (
+          // It describes the link, so it stays out of the name.
+          <NavSlot aria-hidden $kind="box" id={`${baseId}-${entry.slug}`}>
+            <PlusBadge />
+          </NavSlot>
+        )}
         {gallery && (
           <NavSlot aria-hidden $kind="text" $ink={50}>
             {entry.children.length}

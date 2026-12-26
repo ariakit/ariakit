@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { z } from "astro/zod";
+import { PLUS_DIR } from "./plus-folder.ts";
 import type {
   PreviewDiscoveryOptions,
   PreviewRootOptions,
@@ -45,6 +46,13 @@ export const previewConfig = {
       metadataRequired: true,
       // Descriptions are meant for AI agents that choose between examples.
       descriptionRequired: true,
+    },
+    {
+      kind: RECIPES_PREVIEW_KIND,
+      dir: `${PLUS_DIR}/recipes`,
+      metadataRequired: true,
+      descriptionRequired: true,
+      plus: true,
     },
     {
       kind: COMPONENTS_PREVIEW_KIND,
