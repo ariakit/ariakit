@@ -109,7 +109,7 @@ const programs: FormatterProgram[] = [
   },
 ];
 
-/** Each run starts a process, and an update can need hundreds of them. */
+/** Each run starts a process, and an update may need hundreds of them. */
 const MAX_PROCESSES = 4;
 
 /** In milliseconds. */

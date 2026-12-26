@@ -188,7 +188,7 @@ test("changes index.css with the styles", async () => {
   const button = "styles/button.css";
   const indexPath = project.getPath("styles/index.css");
   const indexCss = project.read(indexPath);
-  // A new version can need one more stylesheet and one less.
+  // The new version adds one stylesheet and removes another.
   project.remove(project.getPath(button));
   project.write(project.getPath("styles/old.css"), "a {}\n");
   project.write(indexPath, indexCss.replace("button.css", "old.css"));

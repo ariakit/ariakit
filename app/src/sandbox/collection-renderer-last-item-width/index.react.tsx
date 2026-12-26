@@ -56,7 +56,7 @@ function Episodes({ title, padding, zoom }: EpisodesProps) {
 }
 
 /**
- * With a padding at the end of the list, the last episode can need many updates
+ * With a padding at the end of the list, the last episode may need many updates
  * to reach its full width. This is the code that the docs of the `paddingEnd`
  * prop recommend for it.
  */

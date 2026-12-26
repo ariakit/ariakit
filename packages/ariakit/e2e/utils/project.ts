@@ -34,7 +34,7 @@ export interface Project {
 /**
  * Makes a new project from the template of a framework and installs its
  * packages. Our packages always come from the workspace, also when a command
- * installs them later, because our files can need a change that npm does not
+ * installs them later, because our files may need a change that npm does not
  * have.
  */
 export async function createProject({

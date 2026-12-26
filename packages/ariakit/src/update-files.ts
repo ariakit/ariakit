@@ -609,7 +609,7 @@ export async function updateFiles({
     let found: Formatter | undefined;
     // The rules that need types take long, and a new file never has their
     // fixes, because its types are not there yet. So a file without such a fix
-    // before the update can need one after it.
+    // before the update may need one after it.
     for (const formatter of formatters.filter(({ isSlow }) => !isSlow)) {
       const formats = await Promise.all(
         files.map(({ path, text }) => formatter.format(path, text)),
@@ -786,7 +786,7 @@ export async function updateFiles({
       movedFiles.set(path, { names, oldNames, exportAll: [path, ...paths] });
       continue;
     }
-    // Something can still need a name that is in no other file.
+    // Something may still need a name that is in no other file.
     const isReplaced = [...oldNames].every((name) => names.has(name));
     movedFiles.set(path, {
       names,

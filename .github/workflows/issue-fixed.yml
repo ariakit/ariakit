@@ -161,7 +161,7 @@ jobs:
             done <<< "$NPM_COMMANDS"
             echo 'npm 12 blocks packages from URLs by default. The `--allow-remote=all` flag allows them for that command only. With pnpm 11 or later, use `pnpm add --config.blockExoticSubdeps=false <url>`.'
             echo ""
-            echo "While the canary version is installed, other commands can need the same option. Uninstall it before you install a release."
+            echo "While the canary version is installed, other commands may need the same option. Uninstall it before you install a release."
           } > body.md
 
           while IFS= read -r issue_number; do

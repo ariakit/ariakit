@@ -89,7 +89,7 @@ for (const [name, { summary, load }] of Object.entries(commands)) {
     .summary(summary)
     .description(summary)
     .showHelpAfterError(`For help, run: ${getCommand(name, "--help")}`);
-  // Load only what this run can need. `ariakit help add` needs `add` too.
+  // Load only what this run may need. `ariakit help add` needs `add` too.
   if (!args.includes(name)) continue;
   const { configure } = await load();
   configure(command);
