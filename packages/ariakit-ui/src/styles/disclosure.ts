@@ -16,7 +16,7 @@ import { edge } from "./edge.ts";
 import type { FrameRoundedValue } from "./frame.ts";
 import { frame, getFrameRoundedClass } from "./frame.ts";
 import { prose } from "./prose.ts";
-import "./scrollbar.ts";
+import "./scroller.ts";
 import type { SlotFrameGapStep } from "./slot-frame.ts";
 import {
   getGapYClass,
@@ -37,8 +37,8 @@ export const disclosureGroup = cv({
      * a closed last disclosure.
      */
     $fill: [
-      // The CSS of this class applies ui-scrollbar to the open body. The import
-      // of scrollbar.ts brings scrollbar.css along when the files are copied.
+      // The CSS of this class applies ui-scroller to the open body. The import
+      // of scroller.ts brings scroller.css along when the files are copied.
       "ui-disclosure-group--fill flex-col",
       // Keep these classes in order with child utilities. The growth transition
       // must override the root's transition reset.

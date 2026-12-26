@@ -268,7 +268,7 @@ export async function tabInto(page: Page, box: Locator) {
  * Counts the animations running on an overlay and its content. Ariakit renders
  * the backdrop of a dialog as the element right before it, so a dialog passes
  * `withBackdrop` to count the backdrop too. It leaves out animations that
- * follow a scroll position, such as those of the scrollbar style recipe, which
+ * follow a scroll position, such as those of the scroller style recipe, which
  * run as long as their element.
  */
 export function countAnimations(overlay: Locator, withBackdrop = false) {

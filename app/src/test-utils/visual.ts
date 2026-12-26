@@ -528,7 +528,7 @@ function areScrollAnimationsCurrent() {
     // which never scrolls. The timeline reports the area as its source.
     if (
       animation instanceof CSSAnimation &&
-      animation.animationName === "ui-scrollbar-pill"
+      animation.animationName === "ui-scroller-pill"
     ) {
       continue;
     }

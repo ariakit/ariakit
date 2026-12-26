@@ -1,12 +1,12 @@
 import { cv } from "clava";
 
 /**
- * The scrollbar of every scroll area: a pill that takes its room from the
- * padding of the area, so the content doesn't move when the padding is as wide
- * as the bar. Firefox and touch screens keep the bar of the system.
+ * The box of a scroll area. Its scrollbar is a pill that takes its room from
+ * the padding of the box, so the content doesn't move when the padding is as
+ * wide as the bar. Firefox and touch screens keep the bar of the system.
  */
-export const scrollbar = cv({
-  class: "ui-scrollbar",
+export const scroller = cv({
+  class: "ui-scroller",
   variants: {
     /**
      * Sets when the scrollbar shows. `auto`, the default, follows the system:
@@ -17,8 +17,8 @@ export const scrollbar = cv({
      */
     $scrollbar: {
       auto: "",
-      always: "ui-scrollbar--always",
-      hover: "ui-scrollbar--hover",
+      always: "ui-scroller--always",
+      hover: "ui-scroller--hover",
     },
   },
   defaultVariants: {

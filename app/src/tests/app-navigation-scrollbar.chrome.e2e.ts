@@ -42,7 +42,7 @@ async function setScrollbarWidth(page: Page, width: number) {
   // this style sheet.
   await page.addInitScript((width) => {
     const sheet = new CSSStyleSheet();
-    // The scrollbar style recipe sets a color, and Chrome ignores
+    // The scroller style recipe sets a color, and Chrome ignores
     // ::-webkit-scrollbar with any scrollbar-color other than auto.
     sheet.replaceSync(`
       * { scrollbar-color: auto !important; }

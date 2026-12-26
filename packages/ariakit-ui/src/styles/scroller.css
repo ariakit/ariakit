@@ -1,8 +1,8 @@
-/* The CSS of the scrollbar style recipe in scrollbar.ts. Import this file after
+/* The CSS of the scroller style recipe in scroller.ts. Import this file after
    ui.css in the CSS file that imports Tailwind CSS:
 
    @import "./ui.css";
-   @import "./scrollbar.css"; */
+   @import "./scroller.css"; */
 
 /* The width that the pill takes, or 0 while the system draws the bar. */
 @property --scrollbar-lane {
@@ -28,16 +28,16 @@
 
 /* These animations set only custom properties. WebKit would let the normal
    declarations of the area win over the other properties. */
-@keyframes ui-scrollbar-pill {
+@keyframes ui-scroller-pill {
   from,
   to {
     /* Any other scrollbar-color makes browsers ignore ::-webkit-scrollbar. */
     --scrollbar-color: auto;
-    --scrollbar-lane: 10px;
+    --scrollbar-lane: var(--scrollbar-size);
   }
 }
 
-@keyframes ui-scrollbar-room {
+@keyframes ui-scroller-room {
   from,
   to {
     --scrollbar-room: var(--scrollbar-lane);
@@ -47,14 +47,14 @@
   }
 }
 
-@keyframes ui-scrollbar-room-x {
+@keyframes ui-scroller-room-x {
   from,
   to {
     --scrollbar-room-x: var(--scrollbar-lane);
   }
 }
 
-@utility ui-scrollbar {
+@utility ui-scroller {
   /* A gray with a contrast of 3:1 against the surface, or 4.5:1 at increased
      contrast. It is darker than a light surface and lighter than a dark one. y
      is the luminance of the surface. At 0.18, black and white have the same
@@ -64,6 +64,8 @@
   --scrollbar-thumb: color(from var(--ak-layer) xyz-d65 calc(var(--scrollbar-y) * 0.95) calc(var(--scrollbar-y)) calc(var(--scrollbar-y) * 1.09));
   --scrollbar-color: var(--scrollbar-thumb) transparent;
   scrollbar-color: var(--scrollbar-color);
+  /* The pill is 6px wide, with 2px on each side. */
+  --scrollbar-size: 10px;
   --scrollbar-room: 0px;
 
   @variant ui-base {
@@ -82,11 +84,11 @@
          hidden box below runs where scrollbars take room, and the ones of the
          area run while it has more content. Use longhands because the animation
          shorthand resets the timeline. */
-      timeline-scope: --ui-scrollbar-system;
-      animation-name: ui-scrollbar-pill, ui-scrollbar-room, ui-scrollbar-room-x;
+      timeline-scope: --ui-scroller-system;
+      animation-name: ui-scroller-pill, ui-scroller-room, ui-scroller-room-x;
       animation-timing-function: linear;
       animation-fill-mode: both;
-      animation-timeline: --ui-scrollbar-system, scroll(self), scroll(self x);
+      animation-timeline: --ui-scroller-system, scroll(self), scroll(self x);
       /* Past the end of the scroll, so the animations never progress. Their
          values apply anyway, and scrolling doesn't restyle the area. */
       animation-range: 200% 300%;
@@ -108,24 +110,24 @@
         width: 20px;
         height: 20px;
         overflow: scroll;
-        scroll-timeline: --ui-scrollbar-system x;
+        scroll-timeline: --ui-scroller-system x;
         clip-path: inset(50%);
         interactivity: inert;
       }
 
-      &:where(.ui-scrollbar--always, .ui-scrollbar--hover) {
+      &:where(.ui-scroller--always, .ui-scroller--hover) {
         --scrollbar-color: auto;
-        --scrollbar-lane: 10px;
+        --scrollbar-lane: var(--scrollbar-size);
       }
 
-      &:where(.ui-scrollbar--hover:not(:hover, :focus-within)) {
+      &:where(.ui-scroller--hover:not(:hover, :focus-within)) {
         /* Chrome repaints the pill only when a style of the area changes. */
         --scrollbar-thumb: transparent;
       }
 
       &::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
+        width: var(--scrollbar-size);
+        height: var(--scrollbar-size);
       }
 
       &::-webkit-scrollbar-corner {
@@ -138,10 +140,10 @@
       }
 
       &::-webkit-scrollbar-thumb {
-        /* The transparent border leaves 2px on each side of the pill. */
+        /* The transparent border is the 2px on each side of the pill. */
         background: var(--scrollbar-thumb) padding-box;
         border: 2px solid transparent;
-        border-radius: 5px;
+        border-radius: calc(var(--scrollbar-size) / 2);
         /* Long content would make the pill too short to grab. */
         min-width: 28px;
         min-height: 28px;
@@ -154,7 +156,7 @@
       &:where(.ak-frame-row) {
         /* Frames in a row take their end margin from the full padding, so the
            bar adds to it. */
-        animation-name: ui-scrollbar-pill;
+        animation-name: ui-scroller-pill;
       }
 
       /* A covering frame reaches the padding edge of the area, so it needs the
@@ -168,9 +170,9 @@
           --scrollbar-room: 0px;
         }
 
-        @container style(--scrollbar-room: 10px) {
+        @container not style(--scrollbar-room: 0px) {
           & .ak-frame-cover {
-            margin-inline-end: calc(var(--ak-frame-margin) + clamp(0px, (var(--ak-frame-margin) + var(--ak-frame-border)) * -1, 10px));
+            margin-inline-end: calc(var(--ak-frame-margin) + clamp(0px, (var(--ak-frame-margin) + var(--ak-frame-border)) * -1, var(--scrollbar-size)));
             padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
           }
         }

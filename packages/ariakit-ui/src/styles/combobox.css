@@ -8,7 +8,7 @@
    @import "./control.css";
    @import "./button.css";
    @import "./input.css";
-   @import "./scrollbar.css";
+   @import "./scroller.css";
    @import "./popover.css";
    @import "./combobox.css";
 
@@ -52,10 +52,10 @@
     margin-inline-end: calc(var(--ak-frame-padding) * -1);
     padding-inline-end: max(0px, var(--ak-frame-padding) - var(--scrollbar-room));
 
-    @container style(--scrollbar-room: 10px) {
+    @container not style(--scrollbar-room: 0px) {
       /* The popup scrolls too, so the list ends at the scrollbar of the
          popup. */
-      margin-inline-end: calc(max(0px, var(--ak-frame-padding) - 10px) * -1);
+      margin-inline-end: calc(max(0px, var(--ak-frame-padding) - var(--scrollbar-size)) * -1);
     }
   }
 }

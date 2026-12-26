@@ -2,7 +2,7 @@
    CSS.
 
    @import "./ui.css";
-   @import "./scrollbar.css";
+   @import "./scroller.css";
    @import "./shell.css"; */
 
 /* Query the header's :has() result from children. Disabling inheritance limits

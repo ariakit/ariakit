@@ -120,7 +120,7 @@ export async function tabInto(box: Locator) {
 
 /**
  * Counts animations that end, not the ones that follow a scroll position, such
- * as those of the scrollbar style recipe, which run as long as their element.
+ * as those of the scroller style recipe, which run as long as their element.
  */
 export function countTimedAnimations(animations: Animation[]) {
   return animations.filter(
