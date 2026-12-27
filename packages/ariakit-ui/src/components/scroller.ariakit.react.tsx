@@ -7,6 +7,7 @@ import * as React from "react";
 import {
   createOptionalRender,
   createRender,
+  isRenderable,
 } from "../react-utils/create-render.react.ts";
 import {
   scroller,
@@ -54,8 +55,10 @@ export interface ScrollerProps
   verticalThumb?: React.ReactElement | ScrollerThumbProps | false;
   /**
    * Custom element or props to render the horizontal `ScrollerThumb`. Only
-   * `$scrollbar="overlay"` renders it. Pass `false` when the area hides what
-   * overflows in this direction.
+   * `$scrollbar="overlay"` renders it. It makes the content at least as wide as
+   * its widest child. Pass `false` when the area scrolls only up and down. The
+   * content then stays as wide as the area, so long text in it can truncate or
+   * break, and an area in it can scroll sideways itself.
    */
   horizontalThumb?: React.ReactElement | ScrollerThumbProps | false;
 }
@@ -64,7 +67,8 @@ export interface ScrollerProps
  * Renders an area that scrolls when its content doesn't fit. Give it a size,
  * such as with a class. The props go to the area. With `$scrollbar="overlay"`,
  * it also renders a frame around the area, a box around the children, and the
- * scrollbars over the content.
+ * scrollbars over the content. `dir` then goes to the frame, so the area and
+ * the scrollbars have the same direction.
  * @example
  * <Scroller className="h-48">
  *   <p>Project details</p>
@@ -83,6 +87,7 @@ export interface ScrollerProps
 export function Scroller({
   ref,
   children,
+  dir,
   frame,
   content,
   verticalThumb = {},
@@ -90,6 +95,12 @@ export function Scroller({
   ...props
 }: ScrollerProps) {
   const [variantProps, rest] = splitProps(props, scroller);
+  const contentEl = createRender(ScrollerContent, content, {
+    $fitContent: isRenderable(horizontalThumb),
+  });
+  // The scrollbars are beside the area, so all of them get the direction from
+  // the frame.
+  const frameEl = createRender(ScrollerFrame, frame, { dir });
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const mergedRef = useMergeRefs(ref, scrollerRef);
   const isOverlay = variantProps.$scrollbar === "overlay";
@@ -100,20 +111,16 @@ export function Scroller({
         className: cx("overflow-auto", variantProps.className),
       })}
       {...rest}
+      // With "auto" on both, the frame would ignore the text of the area.
+      dir={isOverlay ? undefined : dir}
       ref={mergedRef}
     >
-      {isOverlay ? (
-        <ak.Role render={createRender(ScrollerContent, content)}>
-          {children}
-        </ak.Role>
-      ) : (
-        children
-      )}
+      {isOverlay ? <ak.Role render={contentEl}>{children}</ak.Role> : children}
     </ak.Role.div>
   );
   if (!isOverlay) return areaElement;
   return (
-    <ak.Role render={createRender(ScrollerFrame, frame)}>
+    <ak.Role render={frameEl}>
       {areaElement}
       {createOptionalRender(ScrollerThumb, verticalThumb, { scrollerRef })}
       {createOptionalRender(ScrollerThumb, horizontalThumb, {

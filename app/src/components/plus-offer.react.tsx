@@ -78,6 +78,7 @@ export function PlusOffer({
       tabIndex={-1}
       $scrollbar="overlay"
       className="@container-size/panel size-full outline-none"
+      horizontalThumb={false}
       frame={{
         // The surface is here, so it's also behind the scrollbar.
         render: <Frame $lighten={0.6} $rounded="none" $p="none" />,

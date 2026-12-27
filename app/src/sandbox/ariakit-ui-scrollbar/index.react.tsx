@@ -59,6 +59,17 @@ const projects = [
   "Support inbox",
 ];
 
+// Names from people can be in any language, so their direction comes from the
+// text.
+const hebrewProjects = [
+  "עיצוב האתר",
+  "אפליקציה לנייד",
+  "ממשק ציבורי",
+  "חיובים",
+  "חיפוש",
+  "קליטת משתמשים",
+];
+
 // Shorter than the content of the popup, as in a small window.
 const smallPopupStyle = {
   "--popover-available-height": "10rem",
@@ -138,6 +149,7 @@ function ProjectList({
 
 interface OverlayListProps {
   label: string;
+  names?: string[];
   /** The number of projects. Three of them fit. */
   count?: number;
   /** Makes the rows wider than the area, so it also scrolls sideways. */
@@ -146,13 +158,14 @@ interface OverlayListProps {
   buttons?: boolean;
   /** Gives the first button the focus when the list shows. */
   autoFocus?: boolean;
-  dir?: "ltr" | "rtl";
+  dir?: "auto";
 }
 
 /** Rows with a surface that reaches the edges of the area. */
 function OverlayList({
   label,
-  count = projects.length,
+  names = projects,
+  count = names.length,
   wide = false,
   buttons = false,
   autoFocus = false,
@@ -165,26 +178,28 @@ function OverlayList({
       $rounded="xl"
       $p="none"
       className="w-56 overflow-clip"
-      dir={dir}
     >
       <Scroller
         role="group"
         aria-label={label}
         tabIndex={0}
+        dir={dir}
         $scrollbar="overlay"
         className="h-48 -outline-offset-2"
-        content={{ className: wide ? "w-96" : "" }}
       >
-        {projects.slice(0, count).map((project, index) => (
+        {names.slice(0, count).map((project, index) => (
           <Frame
             key={project}
             $layer={index === 0 ? "brand" : "transparent"}
             $p={3}
             $rounded="none"
+            className={wide ? "w-96" : ""}
             render={
               buttons ? (
                 <button
                   type="button"
+                  // Safari skips a button without it.
+                  tabIndex={0}
                   autoFocus={autoFocus && index === 0}
                   className="block w-full text-start -outline-offset-2"
                 />
@@ -360,7 +375,12 @@ export default function ScrollbarExamples() {
         <OverlayList label="Overlay" />
         <OverlayList label="Overlay that fits" count={3} />
         <OverlayList label="Overlay both ways" wide />
-        <OverlayList label="Overlay right to left" wide dir="rtl" />
+        <OverlayList
+          label="Overlay right to left"
+          names={hebrewProjects}
+          wide
+          dir="auto"
+        />
         <OverlayList label="Overlay with buttons" buttons />
         <OpenedOverlayList />
         <CodeBlock className="w-56">

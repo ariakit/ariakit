@@ -54,6 +54,15 @@ export const scrollerFrame = cv({
  */
 export const scrollerContent = cv({
   class: "ui-scroller-content",
+  variants: {
+    /**
+     * Makes the box at least as wide as its widest child, which the horizontal
+     * `scrollerThumb` needs. Leave it out in an area that scrolls only up and
+     * down, so long text in it can truncate or break, and an area in it can
+     * scroll sideways itself.
+     */
+    $fitContent: "ui-scroller-content--fit-content",
+  },
 });
 
 /**

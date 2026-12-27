@@ -728,6 +728,7 @@ function PanelContent({
         released ? "[--panel-row:3.5rem]" : "[--panel-row:0px]",
       )}
       frame={{ className: "size-full" }}
+      horizontalThumb={false}
       // In a card of a full row, the code has a column of its own. The other
       // one is at the end, under the buttons in the bar that it answers to.
       content={{
@@ -754,6 +755,7 @@ function PanelContent({
           }}
           // Beside the scrollbar of the panel, which is at the same edge.
           verticalThumb={{ className: "@3xl/panel:inset-e-2.5" }}
+          horizontalThumb={false}
         >
           <Frame
             {...raisedProps}

@@ -87,13 +87,8 @@ test("shows while the keyboard focus is on a button in the area", async () => {
   await buttons.nth(1).click();
   await getArea("Auto").hover();
   await expect.element(thumb).not.toBeVisible();
-  // Safari doesn't focus a button on click, so the first one can be next.
   await userEvent.tab();
-  await expect
-    .poll(() => document.activeElement?.parentElement?.parentElement)
-    .toBe(area.element());
-  await expect.element(thumb).toBeVisible();
-  await userEvent.tab();
+  await expect.element(buttons.nth(2)).toHaveFocus();
   await expect.element(thumb).toBeVisible();
   // The focus is still in the area, but not from the keyboard.
   await buttons.nth(1).click();
@@ -124,6 +119,14 @@ for (const name of ["Overlay both ways", "Overlay right to left"]) {
     const [first, last] = isRtl
       ? (["end", "start"] as const)
       : (["start", "end"] as const);
+    // At the end of a line, in the direction of the area.
+    const areaBox = node.getBoundingClientRect();
+    const thumbBox = getThumb(area).element().getBoundingClientRect();
+    expect(
+      Math.round(
+        isRtl ? thumbBox.left - areaBox.left : areaBox.right - thumbBox.right,
+      ),
+    ).toBe(0);
     // Half the radius of the frame, which keeps it out of the round corner.
     expect(getSpace(area).start).toBe(6);
     expect(getSpace(area, "horizontal")[first]).toBe(6);
@@ -133,6 +136,25 @@ for (const name of ["Overlay both ways", "Overlay right to left"]) {
     await expect.poll(() => getSpace(area, "horizontal")[last]).toBe(10);
   });
 }
+
+// The rows are wider than the area, and nothing sets the size of their box.
+test("is as long as the part of the content that shows", async () => {
+  const area = getArea("Overlay both ways");
+  await area.hover();
+  const thumb = getThumb(area, "horizontal");
+  await expect.element(thumb).toBeVisible();
+  const node = area.element();
+  const getLength = () => thumb.element().getBoundingClientRect().width;
+  // The insets are at the two ends of the track.
+  const track = node.clientWidth - 6 - 10;
+  const length = (node.clientWidth / node.scrollWidth) * track;
+  expect(getLength()).toBeCloseTo(length, 0);
+  node.scrollLeft = 60;
+  await expect
+    .poll(() => getSpace(area, "horizontal").start)
+    .toBeGreaterThan(6);
+  expect(getLength()).toBeCloseTo(length, 0);
+});
 
 test("scrolls the area to its end with a drag", async () => {
   const area = getArea("Overlay");

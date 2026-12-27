@@ -329,6 +329,10 @@
   view-timeline: --ui-scroller-content-y block, --ui-scroller-content-x inline;
   /* The pill shows the whole area, also the part under a scroll padding. */
   view-timeline-inset: 0px;
+
+  &:where(.ui-scroller-content--fit-content) {
+    min-width: min-content;
+  }
 }
 
 @utility ui-scroller-thumb {
