@@ -18,14 +18,17 @@ import {
   RadioCardLabel,
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
+import { button } from "@ariakit/ui/styles/button";
+import { input, inputField, inputLabel } from "@ariakit/ui/styles/input";
+import inter from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline";
 import {
   CheckoutForm,
   CheckoutFormProvider,
   useCheckoutForm,
 } from "@stripe/react-stripe-js/checkout";
-import type { Appearance } from "@stripe/stripe-js";
+import type { StripeCheckoutFormSdkOptions } from "@stripe/stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { subscribeAppTheme } from "#app/lib/app-theme.ts";
 import { authClient } from "#app/lib/auth-client.react.ts";
 import type { License } from "#app/lib/license.ts";
@@ -327,28 +330,92 @@ function PaymentAttempt({ license, code, onRetry }: PaymentAttemptProps) {
   return <Order answer={state.answer} />;
 }
 
-function useDarkMode() {
-  return useSyncExternalStore(
-    (callback) => {
-      const query = window.matchMedia("(prefers-color-scheme: dark)");
-      query.addEventListener("change", callback);
-      const unsubscribe = subscribeAppTheme(callback);
-      return () => {
-        query.removeEventListener("change", callback);
-        unsubscribe();
-      };
-    },
-    () => {
-      const theme = document.documentElement.dataset.theme;
-      if (theme) return theme === "dark";
-      return window.matchMedia("(prefers-color-scheme: dark)").matches;
-    },
-    () => false,
-  );
-}
+// Stripe's frame cannot inherit the page's fonts. Inline the same Latin subset
+// that the page preloads so the frame can use it across origins.
+const fonts: StripeCheckoutFormSdkOptions["fonts"] = [
+  {
+    family: "Inter Variable",
+    src: `url("${inter}") format("woff2")`,
+    weight: "100 900",
+    display: "swap",
+  },
+];
 
-function getAppearance(dark: boolean): Appearance {
-  return { theme: dark ? "night" : "stripe" };
+function getAppearance(
+  field: CSSStyleDeclaration,
+  label: CSSStyleDeclaration,
+  pay: CSSStyleDeclaration,
+): StripeCheckoutFormSdkOptions["appearance"] {
+  const mode = document.documentElement.dataset.theme;
+  const dark = mode
+    ? mode === "dark"
+    : matchMedia("(prefers-color-scheme: dark)").matches;
+  const theme = dark ? "night" : "stripe";
+
+  // Stripe needs sRGB colors. Paint each color over the field so a translucent
+  // border has the same contrast in the frame as on the page.
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return { theme };
+  const color = (value: string, opacity = 1) => {
+    context.globalAlpha = 1;
+    context.fillStyle = field.backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    context.globalAlpha = opacity;
+    context.fillStyle = value;
+    context.fillRect(0, 0, 1, 1);
+    const { data } = context.getImageData(0, 0, 1, 1);
+    return `#${Array.from(data.slice(0, 3), (channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+  };
+  const focus = color(field.outlineColor);
+  return {
+    theme,
+    inputs: "spaced",
+    labels: "above",
+    disableAnimations: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    variables: {
+      fontFamily: '"Inter Variable", system-ui, sans-serif',
+      fontSizeBase: field.fontSize,
+      fontSizeSm: label.fontSize,
+      fontLineHeight: "1.5",
+      fontWeightNormal: field.fontWeight,
+      fontWeightMedium: label.fontWeight,
+      fontWeightBold: "600",
+      colorBackground: color(field.backgroundColor),
+      colorText: color(field.color),
+      colorPrimary: focus,
+      colorTextSecondary: color(field.color, 0.76),
+      colorTextPlaceholder: color(field.color, 0.62),
+      accessibleColorOnColorPrimary: dark ? "#000000" : "#ffffff",
+      borderRadius: field.borderTopLeftRadius,
+      spacingUnit: "4px",
+      gridRowSpacing: "16px",
+      gridColumnSpacing: "12px",
+      inputColorBorder: color(field.borderTopColor),
+      inputBoxShadow: "none",
+      inputFocusColorBorder: focus,
+      focusOutline: `2px solid ${focus}`,
+      focusBoxShadow: "none",
+      inputFocusBoxShadow: `0 0 0 1px ${focus}`,
+      labelColorText: color(label.color),
+      labelFontSize: label.fontSize,
+      labelFontWeight: label.fontWeight,
+      labelSpacing: label.paddingBottom,
+      buttonColorBackground: color(pay.backgroundColor),
+      buttonColorText: color(pay.color),
+      buttonBorderRadius: pay.borderTopLeftRadius,
+      buttonFontSize: pay.fontSize,
+      buttonFontWeight: pay.fontWeight,
+      buttonPadding: "11px 16px",
+      buttonBoxShadow:
+        "inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -1px 0 rgba(0,0,0,0.24)",
+      accordionItemLabelSelectedColorText: focus,
+      accordionItemLabelFontWeight: label.fontWeight,
+      accordionItemLabelSelectedFontWeight: label.fontWeight,
+      accordionItemTriggerSelectedColor: focus,
+    },
+  };
 }
 
 interface OrderProps {
@@ -357,14 +424,42 @@ interface OrderProps {
 
 function Order({ answer }: OrderProps) {
   const { clientSecret, publishableKey, offer } = answer;
-  const dark = useDarkMode();
+  const fieldRef = useRef<HTMLSpanElement>(null);
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const payRef = useRef<HTMLSpanElement>(null);
+  const [options, setOptions] = useState<StripeCheckoutFormSdkOptions>();
   // Stripe's script loads once for the key, and from Stripe's own site.
   const stripe = useMemo(() => loadStripe(publishableKey), [publishableKey]);
-  // The provider starts the form once, and sends a new appearance to it.
-  const options = useMemo(
-    () => ({ clientSecret, appearance: getAppearance(dark) }),
-    [clientSecret, dark],
-  );
+
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    const label = labelRef.current;
+    const pay = payRef.current;
+    if (!field || !label || !pay) return;
+
+    const update = () => {
+      const appearance = getAppearance(
+        getComputedStyle(field),
+        getComputedStyle(label),
+        getComputedStyle(pay),
+      );
+      setOptions({ clientSecret, fonts, appearance });
+    };
+    update();
+    const unsubscribe = subscribeAppTheme(update);
+    const scheme = matchMedia("(prefers-color-scheme: dark)");
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const contrast = matchMedia("(prefers-contrast: more)");
+    scheme.addEventListener("change", update);
+    motion.addEventListener("change", update);
+    contrast.addEventListener("change", update);
+    return () => {
+      unsubscribe();
+      scheme.removeEventListener("change", update);
+      motion.removeEventListener("change", update);
+      contrast.removeEventListener("change", update);
+    };
+  }, [clientSecret]);
   return (
     <div className="grid gap-6">
       <Summary offer={offer} />
@@ -374,9 +469,23 @@ function Order({ answer }: OrderProps) {
           starts. You get the first seat of the team.
         </p>
       )}
-      <CheckoutFormProvider stripe={stripe} options={options}>
-        <PaymentForm />
-      </CheckoutFormProvider>
+      {/* The form lives in a Stripe iframe. Read the recipes here so it follows
+          the site's accent, canvas and corner settings too. */}
+      <div hidden>
+        <span {...inputField.jsx({})}>
+          <span ref={labelRef} {...inputLabel.jsx({})} />
+          <span ref={fieldRef} {...input.jsx({})} />
+        </span>
+        <span
+          ref={payRef}
+          {...button.jsx({ $layer: "brand", $kind: "bevel" })}
+        />
+      </div>
+      {options && (
+        <CheckoutFormProvider stripe={stripe} options={options}>
+          <PaymentForm />
+        </CheckoutFormProvider>
+      )}
       <p className="text-sm">
         By paying, you agree to the{" "}
         <Link href={LICENSE_URL}>Ariakit Plus License</Link>.
