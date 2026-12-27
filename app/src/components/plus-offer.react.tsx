@@ -7,19 +7,12 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { useMergeRefs } from "@ariakit/react-utils";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { Scroller } from "@ariakit/ui/components/scroller.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { ScrollerThumb } from "@ariakit/ui/react-utils/scroller-thumb.react";
-import {
-  scroller,
-  scrollerContent,
-  scrollerFrame,
-} from "@ariakit/ui/styles/scroller";
 import { cx } from "clava";
 import type { Ref } from "react";
-import { useRef } from "react";
 import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
 import { PlusIcon } from "#app/icons/plus.react.tsx";
 import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
@@ -79,90 +72,77 @@ export function PlusOffer({
   signInPath,
 }: PlusOfferProps) {
   const Heading = headingLevel === 3 ? "h3" : "h4";
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const mergedRef = useMergeRefs(ref, scrollRef);
   return (
-    <Frame
-      $lighten={0.6}
-      $rounded="none"
-      $p="none"
-      {...scrollerFrame.jsx({ className: "size-full" })}
+    <Scroller
+      ref={ref}
+      tabIndex={-1}
+      $scrollbar="overlay"
+      className="@container-size/panel size-full outline-none"
+      frame={{
+        // The surface is here, so it's also behind the scrollbar.
+        render: <Frame $lighten={0.6} $rounded="none" $p="none" />,
+        className: "size-full",
+      }}
+      content={{
+        // Corners that don't show, which give the buttons theirs.
+        render: <Frame $rounded="xl" $forceRounded $p={4} />,
+        className:
+          "relative isolate flex min-h-[100cqh] flex-col overflow-clip rounded-none! p-0! text-sm",
+      }}
     >
+      <Pattern
+        aria-hidden
+        $kind="dots"
+        $size="16px"
+        $center
+        $fade="radial"
+        $fadeAt="50% 35%"
+        $fadeSize="26rem 16rem"
+        className="absolute inset-0 -z-1"
+      />
+      {/* The card is in the middle of the space above the text. Its shadow
+          stays behind the text. */}
       <div
-        ref={mergedRef}
-        tabIndex={-1}
-        {...scroller.jsx({
-          $scrollbar: "overlay",
-          className:
-            "@container-size/panel size-full overflow-y-auto outline-none",
-        })}
+        aria-hidden
+        className="relative -z-1 grid flex-1 place-items-center py-8"
       >
-        <Frame
-          // Corners that don't show, which give the buttons theirs.
-          $rounded="xl"
-          $forceRounded
-          $p={4}
-          {...scrollerContent.jsx({
-            className:
-              "relative isolate flex min-h-[100cqh] flex-col overflow-clip rounded-none! p-0! text-sm",
-          })}
-        >
-          <Pattern
-            aria-hidden
-            $kind="dots"
-            $size="16px"
-            $center
-            $fade="radial"
-            $fadeAt="50% 35%"
-            $fadeSize="26rem 16rem"
-            className="absolute inset-0 -z-1"
-          />
-          {/* The card is in the middle of the space above the text. Its shadow
-              stays behind the text. */}
-          <div
-            aria-hidden
-            className="relative -z-1 grid flex-1 place-items-center py-8"
-          >
-            <div className="absolute top-1/2 left-1/2 h-112 w-160 -translate-1/2 bg-[radial-gradient(closest-side,oklch(from_var(--color-brand)_l_c_h/0.3),transparent)] opacity-60 @3xl/panel:h-160 @3xl/panel:w-240 dark:opacity-100" />
-            <PlusCard />
-          </div>
-          <div className="flex flex-col gap-3 px-4 pb-4 @3xl/panel:px-8 @3xl/panel:pb-8 large-panel:gap-5 large-panel:px-12 large-panel:pb-12 large-panel:text-base">
-            <div className="flex flex-col gap-1">
-              <Heading className="text-2xl/tight font-semibold large-panel:text-4xl/tight">
-                Let your agent build it
-              </Heading>
-              <Text
-                $ink={65}
-                render={<p />}
-                className="max-w-80 text-[0.8125rem]/[1.5] text-pretty large-panel:max-w-md large-panel:text-lg"
-              >
-                Ariakit MCP lets your agent find any Ariakit example and adapt
-                it to your app.
-              </Text>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                $kind="bevel"
-                $layer="brand"
-                render={<a href={checkoutPath} />}
-              >
-                Get Ariakit Plus
-              </Button>
-              {signInPath && (
-                <Button
-                  $border
-                  $borderType="inset"
-                  $edgeWeight={20}
-                  render={<a href={signInPath} />}
-                >
-                  Sign in
-                </Button>
-              )}
-            </div>
-          </div>
-        </Frame>
+        <div className="absolute top-1/2 left-1/2 h-112 w-160 -translate-1/2 bg-[radial-gradient(closest-side,oklch(from_var(--color-brand)_l_c_h/0.3),transparent)] opacity-60 @3xl/panel:h-160 @3xl/panel:w-240 dark:opacity-100" />
+        <PlusCard />
       </div>
-      <ScrollerThumb scrollerRef={scrollRef} />
-    </Frame>
+      <div className="flex flex-col gap-3 px-4 pb-4 @3xl/panel:px-8 @3xl/panel:pb-8 large-panel:gap-5 large-panel:px-12 large-panel:pb-12 large-panel:text-base">
+        <div className="flex flex-col gap-1">
+          <Heading className="text-2xl/tight font-semibold large-panel:text-4xl/tight">
+            Let your agent build it
+          </Heading>
+          <Text
+            $ink={65}
+            render={<p />}
+            className="max-w-80 text-[0.8125rem]/[1.5] text-pretty large-panel:max-w-md large-panel:text-lg"
+          >
+            Ariakit MCP lets your agent find any Ariakit example and adapt it to
+            your app.
+          </Text>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            $kind="bevel"
+            $layer="brand"
+            render={<a href={checkoutPath} />}
+          >
+            Get Ariakit Plus
+          </Button>
+          {signInPath && (
+            <Button
+              $border
+              $borderType="inset"
+              $edgeWeight={20}
+              render={<a href={signInPath} />}
+            >
+              Sign in
+            </Button>
+          )}
+        </div>
+      </div>
+    </Scroller>
   );
 }

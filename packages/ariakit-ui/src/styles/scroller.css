@@ -386,9 +386,11 @@
         margin-inline: var(--scrollbar-inset) var(--scroller-thumb-inset-end);
       }
 
+      /* The ScrollerThumb component sets the attribute when the focus of an
+         element in the area is from the keyboard. */
       .ui-scroller-frame:hover > &,
       .ui-scroller--overlay:focus-visible ~ &,
-      .ui-scroller--overlay:has(:focus-visible) ~ &,
+      .ui-scroller--overlay:focus-within ~ &[data-keyboard-focus],
       &:active {
         display: block;
         opacity: 1;

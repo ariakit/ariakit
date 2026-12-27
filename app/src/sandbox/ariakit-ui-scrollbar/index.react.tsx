@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { ComboboxProvider } from "@ariakit/react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   ComboboxInput,
   ComboboxItem,
@@ -26,18 +27,13 @@ import {
 } from "@ariakit/ui/components/nav.ariakit.react";
 import type { PopoverScrollerProps } from "@ariakit/ui/components/popover.ariakit.react";
 import { PopoverScroller } from "@ariakit/ui/components/popover.ariakit.react";
+import { Scroller } from "@ariakit/ui/components/scroller.ariakit.react";
 import {
   Table,
   TableCell,
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
-import { ScrollerThumb } from "@ariakit/ui/react-utils/scroller-thumb.react";
-import {
-  scroller,
-  scrollerContent,
-  scrollerFrame,
-} from "@ariakit/ui/styles/scroller";
 import * as React from "react";
 import {
   Example,
@@ -70,13 +66,14 @@ const smallPopupStyle = {
 
 const installCommand = `pnpm add @ariakit/react @ariakit/ui @ariakit/tailwind clava tailwindcss react react-dom`;
 
-const listCode = `import { useRef } from "react";
-import { ScrollerThumb } from "./ui/scroller-thumb.tsx";
+const listCode = `import type { ReactNode } from "react";
+import { Scroller } from "./ui/scroller.tsx";
 
-export function List({ children }) {
-  const ref = useRef(null);
+export function List({ children }: { children: ReactNode }) {
   return (
-    <div className="list">{children}</div>
+    <Scroller $scrollbar="overlay" className="h-48">
+      {children}
+    </Scroller>
   );
 }
 `;
@@ -145,6 +142,10 @@ interface OverlayListProps {
   count?: number;
   /** Makes the rows wider than the area, so it also scrolls sideways. */
   wide?: boolean;
+  /** Makes each row a button, which takes the focus. */
+  buttons?: boolean;
+  /** Gives the first button the focus when the list shows. */
+  autoFocus?: boolean;
   dir?: "ltr" | "rtl";
 }
 
@@ -153,9 +154,10 @@ function OverlayList({
   label,
   count = projects.length,
   wide = false,
+  buttons = false,
+  autoFocus = false,
   dir,
 }: OverlayListProps) {
-  const ref = React.useRef<HTMLDivElement>(null);
   return (
     <Frame
       $layer
@@ -165,34 +167,46 @@ function OverlayList({
       className="w-56 overflow-clip"
       dir={dir}
     >
-      <div {...scrollerFrame.jsx()}>
-        <div
-          ref={ref}
-          role="group"
-          aria-label={label}
-          tabIndex={0}
-          {...scroller.jsx({
-            $scrollbar: "overlay",
-            className: "h-48 overflow-auto -outline-offset-2",
-          })}
-        >
-          <div {...scrollerContent.jsx({ className: wide ? "w-96" : "" })}>
-            {projects.slice(0, count).map((project, index) => (
-              <Frame
-                key={project}
-                $layer={index === 0 ? "brand" : "transparent"}
-                $p={3}
-                $rounded="none"
-              >
-                {project}
-              </Frame>
-            ))}
-          </div>
-        </div>
-        <ScrollerThumb scrollerRef={ref} />
-        <ScrollerThumb scrollerRef={ref} $orientation="horizontal" />
-      </div>
+      <Scroller
+        role="group"
+        aria-label={label}
+        tabIndex={0}
+        $scrollbar="overlay"
+        className="h-48 -outline-offset-2"
+        content={{ className: wide ? "w-96" : "" }}
+      >
+        {projects.slice(0, count).map((project, index) => (
+          <Frame
+            key={project}
+            $layer={index === 0 ? "brand" : "transparent"}
+            $p={3}
+            $rounded="none"
+            render={
+              buttons ? (
+                <button
+                  type="button"
+                  autoFocus={autoFocus && index === 0}
+                  className="block w-full text-start -outline-offset-2"
+                />
+              ) : undefined
+            }
+          >
+            {project}
+          </Frame>
+        ))}
+      </Scroller>
     </Frame>
+  );
+}
+
+/** An area that shows later, and takes the focus. */
+function OpenedOverlayList() {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="grid w-56 content-start gap-3">
+      <Button onClick={() => setOpen(true)}>Show projects</Button>
+      {open && <OverlayList label="Opened overlay" buttons autoFocus />}
+    </div>
   );
 }
 
@@ -338,12 +352,7 @@ export default function ScrollbarExamples() {
         title="Over the content"
         description="A scrollbar that shows over the content with the pointer or the keyboard focus in the area. It takes no room, so a surface reaches the edge, and a long command is as tall as a short one. People can drag it."
         code={`
-          <div {...scrollerFrame.jsx()}>
-            <div ref={ref} {...scroller.jsx({ $scrollbar: "overlay" })}>
-              <div {...scrollerContent.jsx()} />
-            </div>
-            <ScrollerThumb scrollerRef={ref} />
-          </div>
+          <Scroller $scrollbar="overlay" />
           <CodeBlockCode />
         `}
         wide
@@ -352,6 +361,8 @@ export default function ScrollbarExamples() {
         <OverlayList label="Overlay that fits" count={3} />
         <OverlayList label="Overlay both ways" wide />
         <OverlayList label="Overlay right to left" wide dir="rtl" />
+        <OverlayList label="Overlay with buttons" buttons />
+        <OpenedOverlayList />
         <CodeBlock className="w-56">
           <CodeBlockCode
             aria-label="Long command"

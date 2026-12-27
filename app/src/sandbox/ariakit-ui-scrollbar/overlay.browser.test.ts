@@ -80,6 +80,40 @@ test("shows while the keyboard focus is in the area", async () => {
   await expect.element(getThumb(area)).toBeVisible();
 });
 
+test("shows while the keyboard focus is on a button in the area", async () => {
+  const area = getArea("Overlay with buttons");
+  const thumb = getThumb(area);
+  const buttons = area.getByRole("button");
+  await buttons.nth(1).click();
+  await getArea("Auto").hover();
+  await expect.element(thumb).not.toBeVisible();
+  // Safari doesn't focus a button on click, so the first one can be next.
+  await userEvent.tab();
+  await expect
+    .poll(() => document.activeElement?.parentElement?.parentElement)
+    .toBe(area.element());
+  await expect.element(thumb).toBeVisible();
+  await userEvent.tab();
+  await expect.element(thumb).toBeVisible();
+  // The focus is still in the area, but not from the keyboard.
+  await buttons.nth(1).click();
+  await getArea("Auto").hover();
+  await expect.element(thumb).not.toBeVisible();
+});
+
+test("shows for a button that has the focus from the start", async () => {
+  await getArea("Overlay with buttons").getByRole("button").last().click();
+  await getArea("Auto").hover();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "Show projects" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  const area = getArea("Opened overlay");
+  await expect.element(area.getByRole("button").first()).toHaveFocus();
+  await expect.element(getThumb(area)).toBeVisible();
+});
+
 for (const name of ["Overlay both ways", "Overlay right to left"]) {
   test(`goes from one end to the other in ${name}`, async () => {
     const area = getArea(name);

@@ -37,7 +37,9 @@ function getPanel(card: Locator) {
 
 /** The scrollbar over an area. It has no role, as the area scrolls itself. */
 function getThumb(area: Locator) {
-  return area.locator("xpath=..").locator(":scope > .ui-scroller-thumb");
+  return area
+    .locator("xpath=..")
+    .locator(":scope > .ui-scroller-thumb--vertical");
 }
 
 /** Expects that the content reaches the edges, also with the scrollbar. */

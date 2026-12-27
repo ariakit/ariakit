@@ -22,9 +22,9 @@ export const scroller = cv({
      * keyboard focus is in the area, and it takes no room, so a surface or an
      * image in the area reaches the edge. It needs a `scrollerFrame` around the
      * area, a `scrollerContent` in it, and a `scrollerThumb` after it for each
-     * direction in which the area scrolls. Without the frame, and on touch
-     * screens, it's the same as `auto`. In a frame, an area without a thumb
-     * shows no scrollbar.
+     * direction in which the area scrolls. The `Scroller` component renders all
+     * of them. Without the frame, and on touch screens, it's the same as
+     * `auto`. In a frame, an area without a thumb shows no scrollbar.
      */
     $scrollbar: {
       auto: "",
@@ -58,8 +58,9 @@ export const scrollerContent = cv({
 
 /**
  * The scrollbar of a `scroller` with `$scrollbar="overlay"`: a pill over the
- * content that follows the scroll. The styles alone draw it, and the
- * `ScrollerThumb` component also lets people drag it.
+ * content that follows the scroll. The styles alone draw it. The
+ * `ScrollerThumb` component also lets people drag it, and shows it while an
+ * element in the area has the keyboard focus.
  */
 export const scrollerThumb = cv({
   class: "ui-scroller-thumb",

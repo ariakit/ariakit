@@ -61,6 +61,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       )
       .toBeLessThan(1);
     await horizontal.hover();
+    const pageLeft = await page.evaluate(() => window.scrollX);
     await page.mouse.wheel(50, 0);
     // The next wheel scrolls the page, so the browser handled the one before.
     const pageStart = await page.evaluate(() => window.scrollY);
@@ -68,7 +69,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect
       .poll(() => page.evaluate(() => window.scrollY))
       .toBeGreaterThan(pageStart);
-    test.expect(await page.evaluate(() => window.scrollX)).toBe(0);
+    test.expect(await page.evaluate(() => window.scrollX)).toBe(pageLeft);
   });
 
   // A scrollbar with room of its own takes the padding below the command, which
