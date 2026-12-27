@@ -80,7 +80,7 @@
     "@tanstack/react-query": "5.108.9",
     "@wordpress/components": "45.2.1",
     "astro": "7.5.3",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "clava": "0.7.5",
     "drizzle-orm": "0.45.4",
     "hast-util-to-text": "4.0.5",
