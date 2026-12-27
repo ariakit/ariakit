@@ -1,13 +1,12 @@
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../../ariakit-scripts/src/cli-version-test/run.ts";
-import { BETA_NOTICE } from "../src/protocol.ts";
 import { checkDialog, viteApp } from "./utils/dialog.ts";
 import { applyEdits, getConflictEdit, getEditPath } from "./utils/edits.ts";
 import { readFile, readFolder, writeFile } from "./utils/files.ts";
 import { expect, test } from "./utils/fixtures.ts";
 import { startMcp } from "./utils/mcp.ts";
-import { allowCode, getCodePattern, signUp } from "./utils/person.ts";
+import { allowCode, getCodePattern, givePlus, signUp } from "./utils/person.ts";
 import {
   createProject,
   readPackageJson,
@@ -17,7 +16,7 @@ import { getSignIn, getValue, runWhenAllowed } from "./utils/results.ts";
 import { signIn } from "./utils/sign-in.ts";
 import { readVersion, saveVersions } from "./utils/versions.ts";
 
-test("an agent adds a component for a person without an account", async ({
+test("an agent can add a component once the account has Plus", async ({
   page,
   folder,
   machine,
@@ -47,14 +46,20 @@ test("an agent adds a component for a person without an account", async ({
   const { url, userCode } = getSignIn(await login());
   expect(refused.text).toContain(url);
   expect(refused.text).toMatch(getCodePattern(userCode));
-  await signUp(page, url);
+  const email = await signUp(page, url);
   await allowCode(page, userCode, "Ariakit MCP server");
   await runWhenAllowed(login);
 
+  const locked = await oldEditor.callTool("list", {});
+  expect(locked.isError).toBe(true);
+  expect(locked.text).toContain("The MCP server needs Ariakit Plus.");
+  expect(locked.text).toContain("npx ariakit@latest list");
+  getValue(await machine.runJson(path, "list"));
+
+  givePlus(email);
   const list = await oldEditor.callTool("list", {});
   expect(list.isError).toBe(false);
   expect(list.text).toContain("ui/dialog");
-  expect(list.text).toContain(BETA_NOTICE);
   expect(await oldEditor.close()).toEqual({ code: 0, wrongLines: [] });
   expect(readFolder(path)).toEqual(files);
 
@@ -72,7 +77,7 @@ test("an agent adds a component for a person without an account", async ({
     useClient: false,
   });
   expect(added.isError).toBe(false);
-  expect(added.text).toContain(BETA_NOTICE);
+  expect(added.text).toContain("ui/dialog");
   expect(await newEditor.close()).toEqual({ code: 0, wrongLines: [] });
 
   // It never installs. The agent installs what the project does not have.
@@ -98,7 +103,8 @@ test("an agent updates a project as the command does", async ({
   machine,
 }) => {
   await saveVersions("first");
-  await signIn({ page, machine, path: folder });
+  const { email } = await signIn({ page, machine, path: folder });
+  givePlus(email);
   const path = join(folder, "My project");
   await createProject({ kind: "vite", path });
   getValue(await machine.runJson(path, "add", "ui/dialog"));

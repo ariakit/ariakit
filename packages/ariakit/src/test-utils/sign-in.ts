@@ -42,8 +42,9 @@ export async function startSignInServer() {
 }
 
 /** The same, with a login that works. */
-export async function startSignedInServer() {
+export async function startSignedInServer({ plus = false } = {}) {
   const context = await startSignInServer();
+  context.server.plus = plus;
   context.writeLogin({ token: context.server.addLogin() });
   return context;
 }

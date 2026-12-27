@@ -7,7 +7,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
 import { changeProject } from "../change-project.ts";
 import type { AddOptions } from "../protocol.ts";
-import { BETA_NOTICE } from "../protocol.ts";
+import { TEST_NOTICE } from "../test-utils/fixtures.ts";
 import { getProgram, runProgram } from "../test-utils/program.ts";
 import { createFolder, createProject, readAll } from "../test-utils/project.ts";
 import {
@@ -56,6 +56,7 @@ async function startProgram(env: Record<string, string> = {}) {
 
 test.for(standards)("the program speaks the standard %s", async (standard) => {
   await using site = await startSignInServer();
+  site.server.plus = true;
   const token = site.server.addLogin();
   site.writeLogin({ token });
   using program = await startProgram();
@@ -254,7 +255,8 @@ test.for<AddCase>([
   },
 ])("add writes the same files as the command: $args", async (params) => {
   const { input, args } = params;
-  await using _context = await startSignedInServer();
+  await using context = await startSignedInServer({ plus: true });
+  context.server.notice = TEST_NOTICE;
   using forTool = createProject("vite");
   using forCommand = createProject("vite");
   const before = readAll(forTool);
@@ -276,7 +278,7 @@ test.for<AddCase>([
   // It never installs, and the answer has the packages.
   expect(files["package.json"]).toBe(before["package.json"]);
   expect(answer.text).toMatch(/^The files need .* @ariakit\/react@\^\d/m);
-  expect(answer.text.endsWith(BETA_NOTICE)).toBe(true);
+  expect(answer.text.endsWith(TEST_NOTICE)).toBe(true);
 
   const again = await client.callTool("add", {
     names: input.names,
@@ -289,7 +291,7 @@ test.for<AddCase>([
 });
 
 test("two servers add two components to one project at the same time", async () => {
-  await using _context = await startSignedInServer();
+  await using _context = await startSignedInServer({ plus: true });
   using folder = createProject("vite");
   using together = createProject("vite");
   using first = await startProgram();
@@ -330,7 +332,7 @@ function createConflictProject() {
 }
 
 test("update shows a conflict, a plan, and then writes the files", async () => {
-  await using _context = await startSignedInServer();
+  await using _context = await startSignedInServer({ plus: true });
   const { project: forTool, path } = createConflictProject();
   using _forTool = forTool;
   using forPlan = createConflictProject().project;
@@ -372,7 +374,7 @@ test("update shows a conflict, a plan, and then writes the files", async () => {
 });
 
 test("the output of a formatter does not get into an answer", async () => {
-  await using _context = await startSignedInServer();
+  await using _context = await startSignedInServer({ plus: true });
   using folder = createUpdateProject({
     version: "2026-12-01",
     ids: ["components/button.tsx"],

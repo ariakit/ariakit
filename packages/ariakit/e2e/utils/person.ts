@@ -103,23 +103,41 @@ export async function signOutOneMachine(page: Page, count: number) {
   await expect(machines).toHaveCount(count - 1);
 }
 
-/** Moves a login into the past, as if these days had gone by. */
-export function ageLogin(token: string, days: number) {
-  const milliseconds = days * 24 * 60 * 60 * 1000;
+/** Only one of the local databases has the account of this test. */
+function changeOneRow(change: (client: DatabaseSync) => number | bigint) {
   let changes = 0;
   // The preview site has a database of its own.
   for (const path of globSync(join(statePath, "state/v3/d1/*/*.sqlite"))) {
     // This file has no tables of the site.
     if (path.endsWith("metadata.sqlite")) continue;
     using client = new DatabaseSync(path, { timeout: 5000 });
-    const result = client
-      .prepare(
-        "update session set created_at = created_at - ?1, updated_at = updated_at - ?1, expires_at = expires_at - ?1 where token = ?2",
-      )
-      .run(milliseconds, token);
-    changes += Number(result.changes);
+    changes += Number(change(client));
   }
   expect(changes).toBe(1);
+}
+
+export function givePlus(email: string) {
+  changeOneRow(
+    (client) =>
+      client
+        .prepare(
+          "insert into purchase (id, user_id, license, grant_reason) select ?, id, 'personal', 'A test' from user where email = ?",
+        )
+        .run(crypto.randomUUID(), email).changes,
+  );
+}
+
+/** Moves a login into the past, as if these days had gone by. */
+export function ageLogin(token: string, days: number) {
+  const milliseconds = days * 24 * 60 * 60 * 1000;
+  changeOneRow(
+    (client) =>
+      client
+        .prepare(
+          "update session set created_at = created_at - ?1, updated_at = updated_at - ?1, expires_at = expires_at - ?1 where token = ?2",
+        )
+        .run(milliseconds, token).changes,
+  );
 }
 
 /** The value of a cookie as the server signs it. */

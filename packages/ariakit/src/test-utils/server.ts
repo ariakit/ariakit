@@ -5,7 +5,6 @@ import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
 import { errorExamples } from "../api-examples.ts";
 import type {
-  Client,
   DeviceCodeAnswer,
   DeviceTokenAnswer,
   DeviceTokenErrorCode,
@@ -21,7 +20,6 @@ import type {
   SessionAnswer,
 } from "../protocol.ts";
 import {
-  BETA_NOTICE,
   CLIENT_HEADER,
   CLIENT_ID,
   MAX_NAMES,
@@ -52,6 +50,7 @@ export interface TestServer extends AsyncDisposable {
   interval: number;
   /** Whether the account has Ariakit Plus. */
   plus: boolean;
+  notice: string;
   /** The components that are free only in the first version. */
   lockedIds: FileId[];
   /**
@@ -197,6 +196,7 @@ export async function startServer(): Promise<TestServer> {
     signIn: "waiting" as TestServer["signIn"],
     interval: 5,
     plus: false,
+    notice: "",
     lockedIds: [] as FileId[],
     latest: versions[1] as Version | null,
     error: null as ServerCode | null,
@@ -204,7 +204,7 @@ export async function startServer(): Promise<TestServer> {
     addLogin,
   };
 
-  const getAnswer = (requested: string | null, client: Client) => {
+  const getAnswer = (requested: string | null) => {
     const newest = state.latest;
     const version = versions.find((id) => id === (requested ?? newest));
     if (!newest || !version) {
@@ -219,7 +219,7 @@ export async function startServer(): Promise<TestServer> {
       answer: {
         version,
         latest: isOlder(newest, version) ? version : newest,
-        ...(client === "mcp" ? { notice: BETA_NOTICE } : {}),
+        ...(state.notice && { notice: state.notice }),
       },
     };
   };
@@ -252,8 +252,8 @@ export async function startServer(): Promise<TestServer> {
     });
   };
 
-  const getList = (search: URLSearchParams, client: Client): ListAnswer => {
-    const { manifest, answer } = getAnswer(search.get("version"), client);
+  const getList = (search: URLSearchParams): ListAnswer => {
+    const { manifest, answer } = getAnswer(search.get("version"));
     const group = search.get("group");
     if (group && !Object.hasOwn(manifest.groups, group)) {
       const similar = Object.keys(manifest.groups).filter((name) =>
@@ -281,13 +281,13 @@ export async function startServer(): Promise<TestServer> {
     return { ...answer, groups: manifest.groups, items };
   };
 
-  const getDocs = (search: URLSearchParams, client: Client): DocsAnswer => {
+  const getDocs = (search: URLSearchParams): DocsAnswer => {
     const requested = search.get("name");
     if (!requested) {
       const message = "The name is missing.";
       throw new ServerError({ code: "REQUEST", message });
     }
-    const version = getAnswer(search.get("version"), client);
+    const version = getAnswer(search.get("version"));
     const { manifest, answer } = version;
     const [name = requested] = findNames(version, [requested]);
     const item = manifest.items[name];
@@ -312,19 +312,16 @@ export async function startServer(): Promise<TestServer> {
     };
   };
 
-  const getFiles = (search: URLSearchParams, client: Client): FilesAnswer => {
+  const getFiles = (search: URLSearchParams): FilesAnswer => {
     const requested = (search.get("names") ?? "").split(",").filter(Boolean);
     if (!requested.length || requested.length > MAX_NAMES) {
       const message = `Ask for 1 to ${MAX_NAMES} names.`;
       throw new ServerError({ code: "REQUEST", message });
     }
-    const version = getAnswer(search.get("version"), client);
+    const version = getAnswer(search.get("version"));
     const { manifest, answer } = version;
     const from = search.get("from");
-    if (
-      from &&
-      isOlder(answer.version, getAnswer(from, client).answer.version)
-    ) {
+    if (from && isOlder(answer.version, getAnswer(from).answer.version)) {
       const message = `The project already has the version ${from}.`;
       throw new ServerError({ code: "REQUEST", message });
     }
@@ -529,14 +526,25 @@ export async function startServer(): Promise<TestServer> {
         };
         return send(200, answer);
       }
+      const sendAnswer = (answer: ListAnswer | DocsAnswer | FilesAnswer) => {
+        if (client.data === "mcp" && !state.plus) {
+          throw new ServerError({
+            code: "PLUS",
+            message: "The MCP server needs Ariakit Plus.",
+            url: "/plus",
+            command: "npx ariakit@latest list",
+          });
+        }
+        send(200, answer);
+      };
       if (address === "GET /api/cli/v1/list") {
-        return send(200, getList(searchParams, client.data));
+        return sendAnswer(getList(searchParams));
       }
       if (address === "GET /api/cli/v1/docs") {
-        return send(200, getDocs(searchParams, client.data));
+        return sendAnswer(getDocs(searchParams));
       }
       if (address === "GET /api/cli/v1/files") {
-        return send(200, getFiles(searchParams, client.data));
+        return sendAnswer(getFiles(searchParams));
       }
       const message = `There is no address ${address}`;
       throw new ServerError({ code: "REQUEST", message });

@@ -17,7 +17,7 @@ function getSignInText({ message, data }: ErrorOf<"SIGN_IN">, now: number) {
     message,
     "Show this to the user:",
     `Open ${data.url} and check that the page shows the code ${data.userCode}.`,
-    `An account is free. The link works for ${count(minutes, "minute")}. Call this tool again after the user allowed it, and not before.`,
+    `The MCP server needs Ariakit Plus. The link works for ${count(minutes, "minute")}. Call this tool again after the user allowed it, and not before.`,
   ].join("\n");
 }
 

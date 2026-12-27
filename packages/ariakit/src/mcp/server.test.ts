@@ -15,17 +15,19 @@ import type {
   ProjectConfig,
   Result,
 } from "../protocol.ts";
-import { BETA_NOTICE } from "../protocol.ts";
 import { getDocs, getList } from "../requests.ts";
 import { continueSignIn } from "../sign-in.ts";
-import { getVersion } from "../test-utils/fixtures.ts";
+import { getVersion, TEST_NOTICE } from "../test-utils/fixtures.ts";
 import {
   createFolder,
   createProject,
   installPackage,
   readAll,
 } from "../test-utils/project.ts";
-import { startSignInServer } from "../test-utils/sign-in.ts";
+import {
+  startSignInServer,
+  startSignedInServer,
+} from "../test-utils/sign-in.ts";
 import { planUpdate } from "../update.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 import type { ServerParams } from "./server.ts";
@@ -161,6 +163,7 @@ describe.for(standards)("with the standard %s", (standard) => {
     const second = await client.callTool("read", { name: "dialog" });
     expect(second.isError).toBe(true);
     expect(second.text).toContain("Nobody allowed the code BCDFGHJK yet.");
+    site.server.plus = true;
     site.server.signIn = "allowed";
     const { text, isError } = await client.callTool("list");
     expect(isError).toBe(false);
@@ -175,6 +178,7 @@ describe.for(standards)("with the standard %s", (standard) => {
       standard,
       onWindow: (request) => {
         requests.push(request);
+        site.server.plus = true;
         site.server.signIn = "allowed";
         return "accept";
       },
@@ -185,7 +189,8 @@ describe.for(standards)("with the standard %s", (standard) => {
     expect(requests).toMatchObject([
       {
         mode: "url",
-        message: "Sign in to Ariakit. The page must show the code BCDFGHJK.",
+        message:
+          "Sign in with an account that has Ariakit Plus. The page must show the code BCDFGHJK.",
         url: `${site.server.url}/device?user_code=BCDFGHJK`,
       },
     ]);
@@ -468,8 +473,7 @@ test("an agent reads what each tool and each input is for", async () => {
 
 describe("a site that does not answer", () => {
   test("the call ends before the editor gives up", async () => {
-    await using site = await startSignInServer();
-    site.writeLogin({ token: site.server.addLogin() });
+    await using site = await startSignedInServer({ plus: true });
     site.server.heldPath = "/api/cli/v1/list";
     await using client = await openClient(
       { standard: "2026-07-28" },
@@ -811,7 +815,7 @@ describe("the changes in a folder", () => {
       if (!result.ok || !left.length) return result;
       const message = "The edits do not fit the new version.";
       const data = { ...result.value, conflicts: left };
-      const notice = BETA_NOTICE;
+      const notice = TEST_NOTICE;
       return { ok: false, code: "CONFLICT", message, data, notice };
     };
     await using client = await openClient(
@@ -835,7 +839,7 @@ describe("the changes in a folder", () => {
     const second = await client.callTool("update", input);
     expect(second.isError).toBe(true);
     expect(getNextInput(second.text)).toEqual(input);
-    expect(second.text.endsWith(`\n\n${BETA_NOTICE}`)).toBe(true);
+    expect(second.text.endsWith(`\n\n${TEST_NOTICE}`)).toBe(true);
     const plan = await client.callTool("update", { ...input, new: [path] });
     expect(plan.isError).toBe(false);
     expect(plan.text).toContain(
@@ -1068,14 +1072,42 @@ test("the command line goes on with the code of the server", async () => {
     throw new Error("Expected an open sign-in");
   }
   expect(text).toContain(result.data.url);
+  site.server.plus = true;
   site.server.signIn = "allowed";
   expect(await continueSignIn("cli")).toMatchObject({ ok: true });
   expect(await client.callTool("list")).toMatchObject({ isError: false });
 });
 
+test("each tool needs Plus even for a free component", async () => {
+  await using site = await startSignedInServer();
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { planAdd, planUpdate, changeProject },
+  );
+  using folder = createProject("next");
+  folder.write("ariakit.json", formatConfig(projectConfig));
+  folder.write("app/globals.css", '@import "tailwindcss";\n');
+  const before = readAll(folder);
+  const project = folder.path;
+  const name = "ui/button";
+  const tools = {
+    list: {},
+    read: { name },
+    add: { names: [name], project },
+    update: { project },
+  };
+  for (const [tool, input] of Object.entries(tools)) {
+    const { text, isError } = await client.callTool(tool, input);
+    expect(isError, tool).toBe(true);
+    expect(text, tool).toContain("The MCP server needs Ariakit Plus.");
+    expect(text, tool).toContain(`${site.server.url}/plus`);
+    expect(text, tool).toContain("npx ariakit@latest list");
+  }
+  expect(readAll(folder)).toEqual(before);
+});
+
 test("a project gets its version and its imports", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient({ standard: "2026-07-28" });
   using folder = createProject("next");
   const project = folder.path;
@@ -1101,8 +1133,7 @@ test("a project gets its version and its imports", async () => {
 });
 
 test("the first answer for an older project suggests an update", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   const value = getTestPlan({ from: "2026-12-01", to: "2026-12-01" });
   const changeProject = async () => ({ ok: true, value }) as const;
   const params = { changeProject };
@@ -1139,8 +1170,7 @@ test("the first answer for an older project suggests an update", async () => {
 });
 
 test("nobody suggests an update again after the agent had to ask", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient(
     { standard: "2026-07-28" },
     { planAdd, planUpdate, changeProject },
@@ -1162,8 +1192,7 @@ test("nobody suggests an update again after the agent had to ask", async () => {
 });
 
 test("the docs never fail because of a project", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient({ standard: "2026-07-28" });
   using folder = createFolder();
   folder.write("root/package.json", '{ "workspaces": ["apps/*"] }');
@@ -1224,6 +1253,7 @@ test("the first add needs the facts that only the agent knows", async () => {
   expect(site.getRequests()).toEqual([]);
   expect(readAll(folder)).toEqual(before);
 
+  site.server.plus = true;
   site.writeLogin({ token: site.server.addLogin() });
   const first = { names: "ui/button", project, ...firstInput };
   expect(await client.callTool("add", first)).toMatchObject({ isError: false });
@@ -1239,8 +1269,7 @@ test.each([
 ])(
   "with components in %s, nothing is a guess",
   async (components, examples) => {
-    await using site = await startSignInServer();
-    site.writeLogin({ token: site.server.addLogin() });
+    await using _site = await startSignedInServer({ plus: true });
     await using client = await openClient(
       { standard: "2026-07-28" },
       { planAdd, changeProject },
@@ -1266,8 +1295,7 @@ test.each([
 );
 
 test("add writes also into a project that the command refuses", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient(
     { standard: "2026-07-28" },
     { planAdd, changeProject },
@@ -1294,8 +1322,7 @@ test("add writes also into a project that the command refuses", async () => {
 });
 
 test("a file in the way stays, and the text says what the agent can do", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient(
     { standard: "2026-07-28" },
     { planAdd, changeProject },
@@ -1324,8 +1351,7 @@ This tool never replaces a file. Move or rename these files, or keep them and le
 });
 
 test("a prefix of Tailwind CSS is an error, and nothing changes", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient(
     { standard: "2026-07-28" },
     { planAdd, changeProject },
@@ -1341,8 +1367,7 @@ test("a prefix of Tailwind CSS is an error, and nothing changes", async () => {
 });
 
 test("the stylesheet of an agent must be a CSS file", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient(
     { standard: "2026-07-28" },
     { planAdd, changeProject },
@@ -1363,8 +1388,7 @@ test("the stylesheet of an agent must be a CSS file", async () => {
 });
 
 test("on the first add, no text sends the agent to ariakit.json", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient(
     { standard: "2026-07-28" },
     { planAdd, changeProject },
@@ -1393,8 +1417,7 @@ test("on the first add, no text sends the agent to ariakit.json", async () => {
 });
 
 test("another add can be the first one while a call waits", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   using folder = createProject("next");
   const params: Partial<ServerParams> = {
     changeProject,
@@ -1415,8 +1438,7 @@ test("another add can be the first one while a call waits", async () => {
 });
 
 test("ariakit.json can break while a call waits for the server", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using site = await startSignedInServer({ plus: true });
   site.server.heldPath = "/api/cli/v1/docs";
   await using client = await openClient({ standard: "2026-07-28" });
   using folder = createProject("next");
@@ -1432,8 +1454,7 @@ test("ariakit.json can break while a call waits for the server", async () => {
 });
 
 test("a very long project does not make an answer too long", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient({ standard: "2026-07-28" });
   const read = (project: string) =>
     client.callTool("read", { name: "dialog", project });
@@ -1467,8 +1488,7 @@ test("add needs a package.json, and says so without a sign-in", async () => {
 });
 
 test("a call with a login makes one request", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using site = await startSignedInServer({ plus: true });
   await using client = await openClient({ standard: "2026-07-28" });
   await client.callTool("list");
   await client.callTool("read", { name: "dialog" });
@@ -1479,11 +1499,10 @@ test("a call with a login makes one request", async () => {
 });
 
 test("read takes links, capital letters, and old names", async () => {
-  await using site = await startSignInServer();
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient({
     standard: "2026-07-28",
   });
-  site.writeLogin({ token: site.server.addLogin() });
   const names = {
     Dialog: "dialog",
     "ui/Button": "ui/button",
@@ -1504,8 +1523,7 @@ test("read takes links, capital letters, and old names", async () => {
 });
 
 test("a link to the page of a component leads to its name", async () => {
-  await using site = await startSignInServer();
-  site.writeLogin({ token: site.server.addLogin() });
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient({ standard: "2026-07-28" });
   // Some of these pages have examples with names such as components/separator.
   const name = "https://next.ariakit.com/react/components/button/";
@@ -1519,9 +1537,8 @@ test("a link to the page of a component leads to its name", async () => {
 });
 
 test("null is an input that the agent does not use", async () => {
-  await using site = await startSignInServer();
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient({ standard: "2026-07-28" });
-  site.writeLogin({ token: site.server.addLogin() });
   const list = await client.callTool("list", { group: null, project: null });
   expect(list.isError).toBe(false);
   const input = { name: "dialog", part: null, page: null, project: null };
@@ -1555,12 +1572,10 @@ test("null and empty texts inside of an input are the same", async () => {
 });
 
 test("each name has docs and a source that fit the limit", async () => {
-  await using site = await startSignInServer();
-  site.server.plus = true;
+  await using _site = await startSignedInServer({ plus: true });
   await using client = await openClient({
     standard: "2026-07-28",
   });
-  site.writeLogin({ token: site.server.addLogin() });
   const { text: list } = await client.callTool("list");
   const names = [...list.matchAll(/^(\S+): /gm)].flatMap(([, name]) => name);
   const { manifest } = getVersion("2026-12-15");

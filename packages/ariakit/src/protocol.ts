@@ -455,10 +455,6 @@ export const MAX_NAMES = 60;
 /** For one account, on all of its machines together. */
 export const MAX_REQUESTS_PER_MINUTE = 60;
 
-/** The `notice` for the client `mcp`. */
-export const BETA_NOTICE =
-  "The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus.";
-
 /**
  * The sign-in library sends these. The program never changes
  * `verification_uri`.
@@ -596,9 +592,10 @@ export interface ErrorAnswer {
   /** Always there for `PLUS`. A path on the site, as in `Item.url`. */
   url?: string;
   /**
-   * Always there for `UPGRADE` and `PLUS`. For `PLUS`, it adds all names of the
-   * request, with the components in place of each Plus example. An example
-   * without a component leaves nothing to add, so the command is then `list`.
+   * Always there for `UPGRADE` and `PLUS`. When the MCP server itself needs
+   * Plus, the command is `list`. When files need Plus, it adds the free items
+   * and the free components of each Plus example, or runs `list` if there is
+   * nothing to add.
    */
   command?: string;
   /**

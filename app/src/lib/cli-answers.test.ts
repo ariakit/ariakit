@@ -14,7 +14,7 @@ import {
   plusWithoutComponents,
 } from "ariakit/api-examples";
 import type { FileId, Manifest } from "ariakit/protocol";
-import { BETA_NOTICE, CLIENT_HEADER, manifestSchema } from "ariakit/protocol";
+import { CLIENT_HEADER, manifestSchema } from "ariakit/protocol";
 import { getVersion, lockFiles, versions } from "ariakit/test-utils/fixtures";
 import { startServer } from "ariakit/test-utils/server";
 import { eq } from "drizzle-orm";
@@ -214,6 +214,8 @@ test.each(Object.entries(people))(
     await change?.(api);
     const free = await api.get("files?names=dialog");
     expect(free.answer.files).toHaveProperty(["examples/dialog.tsx"]);
+    const agent = await api.get("files?names=dialog", mcp);
+    expect(agent.status).toBe(canRead ? 200 : 403);
     const locked = await api.get("files?names=dialog/wizard");
     expect(locked.status).toBe(canRead ? 200 : 403);
     expect(plusFile in (locked.answer.files ?? {})).toBe(canRead);
@@ -596,19 +598,15 @@ test("everybody can read the names when the CLI is public", async () => {
   expect(response.headers.get("cache-control")).toBe("public, max-age=300");
 });
 
-test("the MCP server needs Plus when needsPlusForMCP is set", async () => {
+test("the MCP server needs Ariakit Plus even for free items", async () => {
   using client = new DatabaseSync(":memory:");
   const api = await createCliApi(client);
   const { get } = api;
   const paths = ["list", "docs?name=dialog", "files?names=dialog"];
   for (const path of paths) {
-    expect((await get(path)).answer).not.toHaveProperty("notice");
-    expect((await get(path, mcp)).answer.notice).toBe(BETA_NOTICE);
-  }
-
-  api.api.needsPlusForMCP = true;
-  for (const path of paths) {
-    expect((await get(path)).status).toBe(200);
+    const { status, answer } = await get(path);
+    expect(status).toBe(200);
+    expect(answer).not.toHaveProperty("notice");
     expect(await get(path, mcp)).toEqual({
       status: 403,
       answer: {

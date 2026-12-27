@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Failure } from "../api.ts";
 import type { Conflict, Plan } from "../protocol.ts";
-import { BETA_NOTICE } from "../protocol.ts";
+import { TEST_NOTICE } from "../test-utils/fixtures.ts";
 import type { GetUpdateTextParams } from "./change-texts.ts";
 import { getAddText, getUpdateText } from "./change-texts.ts";
 import type { Tool } from "./error-texts.ts";
@@ -23,7 +23,7 @@ function expectFullAnswer(text: string) {
 
 describe("add", () => {
   test("a component in a new project", () => {
-    expect(getAddText(getTestPlan(), BETA_NOTICE)).toMatchInlineSnapshot(`
+    expect(getAddText(getTestPlan(), TEST_NOTICE)).toMatchInlineSnapshot(`
       "Added ui/button to /projects/shop (Ariakit 2026-12-15).
 
       New files:
@@ -38,7 +38,7 @@ describe("add", () => {
 
       For another brand color, set --color-brand in src/index.css.
 
-      The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
+      This is a local version of Ariakit."
     `);
   });
 
@@ -147,7 +147,7 @@ describe("update", () => {
     getUpdateText({ plan, isApplied: false, choices: {}, ...options });
 
   test("a plan", () => {
-    expect(getText({ notice: BETA_NOTICE })).toMatchInlineSnapshot(`
+    expect(getText({ notice: TEST_NOTICE })).toMatchInlineSnapshot(`
       "The plan for /projects/shop (Ariakit 2026-12-01 to 2026-12-15). Nothing changed yet.
 
       Deleted files:
@@ -170,7 +170,7 @@ describe("update", () => {
 
       Show this plan to the user. To write it: update({ "project": "/projects/shop", "version": "2026-12-15", "apply": true })
 
-      The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
+      This is a local version of Ariakit."
     `);
   });
 
@@ -398,7 +398,7 @@ describe("conflicts", () => {
         // The long file was shorter in the call before.
         choices: { mine: ["src/components/ui/ui.css"], new: ["long.tsx"] },
         onShow: ({ path }) => shown.push(path),
-        notice: BETA_NOTICE,
+        notice: TEST_NOTICE,
       });
     const shown: string[] = [];
     const text = getText(conflicts, shown);
@@ -413,7 +413,7 @@ describe("conflicts", () => {
     expect(text).not.toMatch(/^ {2}(long|dialog)$/m);
     expect(text).not.toContain(message);
     expect(text).toContain("Do not choose for the user");
-    expect(text.endsWith(`\n\n${BETA_NOTICE}`)).toBe(true);
+    expect(text.endsWith(`\n\n${TEST_NOTICE}`)).toBe(true);
     const start = text.indexOf("This answer would be too long");
     expect(text.slice(start, text.indexOf("\n\nShow the lines")))
       .toMatchInlineSnapshot(`
@@ -437,7 +437,7 @@ describe("conflicts", () => {
 
       Ask the user what they want. To keep the lines of the user, this call returns the plan, and changes nothing: update({ "project": "/projects/shop", "version": "2026-12-15", "mine": ["src/components/ui/ui.css", "src/components/ui/long.tsx"] })
 
-      The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
+      This is a local version of Ariakit."
     `);
 
     // The text about a long file takes the place of another one.
@@ -687,9 +687,9 @@ describe("the errors", () => {
       tool: "add",
       project,
       now: 0,
-      notice: BETA_NOTICE,
+      notice: TEST_NOTICE,
     });
-    expect(text.endsWith(`\n\n${BETA_NOTICE}`)).toBe(true);
+    expect(text.endsWith(`\n\n${TEST_NOTICE}`)).toBe(true);
   });
 
   test("a message with many paths fits into one answer", () => {

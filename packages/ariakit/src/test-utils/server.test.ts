@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { placeFiles } from "../place-files.ts";
-import { BETA_NOTICE, CLIENT_HEADER, CLIENT_ID } from "../protocol.ts";
+import { CLIENT_HEADER, CLIENT_ID } from "../protocol.ts";
 import type { Client } from "../protocol.ts";
 import { startServer } from "./server.ts";
 import type { TestServer } from "./server.ts";
@@ -246,12 +246,13 @@ test("an old plan does not move a project back", async () => {
   }
 });
 
-test("only the MCP server gets the notice of the beta", async () => {
+test("only the MCP server needs Plus to list the names", async () => {
   await using server = await startServer();
-  expect(await get(server, "list")).not.toHaveProperty("notice");
-  expect(await get(server, "list", "mcp")).toMatchObject({
-    notice: BETA_NOTICE,
-  });
+  const list = await get(server, "list");
+  expect(list.items).toBeDefined();
+  expect(await get(server, "list", "mcp")).toMatchObject({ code: "PLUS" });
+  server.plus = true;
+  expect(await get(server, "list", "mcp")).toEqual(list);
 });
 
 test("a bad request comes before the version, and that before the name", async () => {

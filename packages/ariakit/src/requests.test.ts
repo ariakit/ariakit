@@ -3,9 +3,10 @@ import packageJson from "../package.json" with { type: "json" };
 import { apiExamples, errorExamples } from "./api-examples.ts";
 import { send } from "./api.ts";
 import { formatConfig } from "./config.ts";
-import { BETA_NOTICE, serverCodes } from "./protocol.ts";
+import { serverCodes } from "./protocol.ts";
 import type { ServerCode } from "./protocol.ts";
 import { getDocs, getFiles, getList } from "./requests.ts";
+import { TEST_NOTICE } from "./test-utils/fixtures.ts";
 import { createFolder } from "./test-utils/project.ts";
 import {
   startFixedServer,
@@ -42,9 +43,10 @@ test("sends the headers of the contract", async () => {
 });
 
 test("puts the notice next to the value", async () => {
-  await using _context = await startSignedInServer();
+  await using context = await startSignedInServer({ plus: true });
+  context.server.notice = TEST_NOTICE;
   const list = await getList({ client: "mcp" });
-  expect(list).toMatchObject({ ok: true, notice: BETA_NOTICE });
+  expect(list).toMatchObject({ ok: true, notice: TEST_NOTICE });
 });
 
 test("asks for the version of the project", async () => {
