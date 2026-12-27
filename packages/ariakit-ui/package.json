@@ -57,6 +57,7 @@
     "./components/progress.ariakit.react": "./src/components/progress.ariakit.react.tsx",
     "./components/prose.ariakit.react": "./src/components/prose.ariakit.react.tsx",
     "./components/radio.ariakit.react": "./src/components/radio.ariakit.react.tsx",
+    "./components/scroller.ariakit.react": "./src/components/scroller.ariakit.react.tsx",
     "./components/separator.ariakit.react": "./src/components/separator.ariakit.react.tsx",
     "./components/shell.ariakit.react": "./src/components/shell.ariakit.react.tsx",
     "./components/skeleton.ariakit.react": "./src/components/skeleton.ariakit.react.tsx",

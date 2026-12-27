@@ -9,8 +9,8 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { Scroller } from "@ariakit/ui/components/scroller.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { scroller } from "@ariakit/ui/styles/scroller";
 import { isObject } from "@ariakit/utils";
 import {
   focusManager,
@@ -715,154 +715,165 @@ function PanelContent({
   }, []);
 
   return (
-    <div
+    // The scrollbar goes over the panel, so the surfaces and the picture in it
+    // reach the edge of the card.
+    <Scroller
       ref={scrollRef}
       tabIndex={-1}
       onScroll={updateRow}
-      {...scroller.jsx({
+      $scrollbar="overlay"
+      className={cx(
+        "@container-size/panel size-full outline-none",
+        "motion-safe:scroll-smooth",
+        released ? "[--panel-row:3.5rem]" : "[--panel-row:0px]",
+      )}
+      frame={{ className: "size-full" }}
+      horizontalThumb={false}
+      // In a card of a full row, the code has a column of its own. The other
+      // one is at the end, under the buttons in the bar that it answers to.
+      content={{
         className: cx(
-          "@container-size/panel size-full overflow-auto outline-none",
-          "motion-safe:scroll-smooth",
-          released ? "[--panel-row:3.5rem]" : "[--panel-row:0px]",
-        ),
-      })}
-    >
-      {/* In a card of a full row, the code has a column of its own. The other
-          one is at the end, under the buttons in the bar that it answers to. */}
-      <div
-        className={cx(
           cliName &&
             "@3xl/panel:grid @3xl/panel:min-h-full @3xl/panel:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]",
-        )}
-      >
-        {cliName && (
-          // In one column, only the row stays at the top of the panel, so it
-          // must not end with the parts around it. A column of its own stays
-          // whole, and scrolls when the panel is too short for it.
-          <div
-            {...scroller.jsx({
-              className:
-                "contents @3xl/panel:sticky @3xl/panel:top-0 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:flex @3xl/panel:h-[100cqh] @3xl/panel:flex-col @3xl/panel:overflow-y-auto",
-            })}
+        ),
+      }}
+    >
+      {cliName && (
+        // In one column, only the row stays at the top of the panel, so it
+        // must not end with the parts around it. A column of its own stays
+        // whole, and scrolls when the panel is too short for it.
+        <Scroller
+          $scrollbar="overlay"
+          className="contents @3xl/panel:block @3xl/panel:size-full"
+          frame={{
+            className:
+              "contents @3xl/panel:sticky @3xl/panel:top-0 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:block @3xl/panel:h-[100cqh]",
+          }}
+          content={{
+            className:
+              "contents @3xl/panel:flex @3xl/panel:min-h-full @3xl/panel:flex-col",
+          }}
+          // Beside the scrollbar of the panel, which is at the same edge.
+          verticalThumb={{ className: "@3xl/panel:inset-e-2.5" }}
+          horizontalThumb={false}
+        >
+          <Frame
+            {...raisedProps}
+            className={cx(
+              "contents rounded-none! p-0! text-sm",
+              // It fills the column, with its text and buttons at the
+              // end, next to the other part.
+              "@3xl/panel:relative @3xl/panel:flex @3xl/panel:flex-[1_0_auto] @3xl/panel:flex-col @3xl/panel:justify-end @3xl/panel:border-b @3xl/panel:border-(--ak-edge) @3xl/panel:pb-1.5!",
+            )}
           >
-            <Frame
-              {...raisedProps}
-              className={cx(
-                "contents rounded-none! p-0! text-sm",
-                // It fills the column, with its text and buttons at the end,
-                // next to the other part.
-                "@3xl/panel:relative @3xl/panel:flex @3xl/panel:flex-[1_0_auto] @3xl/panel:flex-col @3xl/panel:justify-end @3xl/panel:border-b @3xl/panel:border-(--ak-edge) @3xl/panel:pb-1.5!",
-              )}
-            >
-              <McpHeader
-                released={released}
-                locked={locked}
-                headingLevel={headingLevel}
-              />
-              {released && (
-                <div
-                  ref={rowRef}
-                  className={cx(
-                    "sticky top-0 z-1 flex h-(--panel-row) flex-none items-center gap-2 px-4 @3xl/panel:relative",
-                    "@max-3xl/panel:border-b @max-3xl/panel:border-(--ak-edge) @max-3xl/panel:shadow-[0_2px_12px_rgb(0_0_0/calc(var(--dock,0)*0.12))]",
-                  )}
-                >
-                  <McpArt className="inset-0 -z-1 @3xl/panel:hidden" />
-                  {locked ? (
-                    <Button
-                      $kind="bevel"
-                      $layer="brand"
-                      render={<a href={CHECKOUT_PATH} />}
-                      className="flex-none"
-                    >
-                      Get Ariakit Plus
-                    </Button>
-                  ) : (
-                    <CopyPromptButton
-                      ref={promptRef}
-                      feedback={promptSourceRef ? undefined : promptFeedback}
-                      onClick={onCopyPrompt}
-                      $kind="bevel"
-                      $layer="brand"
-                      className="flex-none"
-                    />
-                  )}
-                  <div
-                    // Only its top and bottom clip, so the focus rings show
-                    // whole.
-                    className="relative h-full min-w-0 flex-1 overflow-y-clip"
+            <McpHeader
+              released={released}
+              locked={locked}
+              headingLevel={headingLevel}
+            />
+            {released && (
+              <div
+                ref={rowRef}
+                className={cx(
+                  "sticky top-0 z-1 flex h-(--panel-row) flex-none items-center gap-2 px-4 @3xl/panel:relative",
+                  "@max-3xl/panel:border-b @max-3xl/panel:border-(--ak-edge) @max-3xl/panel:shadow-[0_2px_12px_rgb(0_0_0/calc(var(--dock,0)*0.12))]",
+                )}
+              >
+                <McpArt className="inset-0 -z-1 @3xl/panel:hidden" />
+                {locked ? (
+                  <Button
+                    $kind="bevel"
+                    $layer="brand"
+                    render={<a href={CHECKOUT_PATH} />}
+                    className="flex-none"
                   >
-                    <div
-                      ref={setupRef}
-                      className="absolute inset-0 flex translate-y-[calc(var(--dock,0)*-100%)] items-center opacity-[calc(1-var(--dock,0)*1.6)]"
-                    >
-                      {!locked && (
-                        <Button
-                          {...outlineProps}
-                          render={<a href={`${INSTALL_PATH}#mcp-server`} />}
-                        >
-                          Set up the server
-                        </Button>
-                      )}
-                      {access === "signedOut" && (
-                        <Button
-                          {...outlineProps}
-                          render={<a href={getSignInPath(sectionId)} />}
-                        >
-                          Sign in
-                        </Button>
-                      )}
-                    </div>
-                    {addable && (
-                      <div
-                        ref={dockRef}
-                        className="absolute inset-0 grid translate-y-[calc((1-var(--dock,0))*100%)] items-center"
+                    Get Ariakit Plus
+                  </Button>
+                ) : (
+                  <CopyPromptButton
+                    ref={promptRef}
+                    feedback={promptSourceRef ? undefined : promptFeedback}
+                    onClick={onCopyPrompt}
+                    $kind="bevel"
+                    $layer="brand"
+                    className="flex-none"
+                  />
+                )}
+                <div
+                  // Only its top and bottom clip, so the focus rings show
+                  // whole.
+                  className="relative h-full min-w-0 flex-1 overflow-y-clip"
+                >
+                  <div
+                    ref={setupRef}
+                    className="absolute inset-0 flex translate-y-[calc(var(--dock,0)*-100%)] items-center opacity-[calc(1-var(--dock,0)*1.6)]"
+                  >
+                    {!locked && (
+                      <Button
+                        {...outlineProps}
+                        render={<a href={`${INSTALL_PATH}#mcp-server`} />}
                       >
-                        <Command name={cliName} html={commandHtml} docked />
-                      </div>
+                        Set up the server
+                      </Button>
+                    )}
+                    {access === "signedOut" && (
+                      <Button
+                        {...outlineProps}
+                        render={<a href={getSignInPath(sectionId)} />}
+                      >
+                        Sign in
+                      </Button>
                     )}
                   </div>
+                  {addable && (
+                    <div
+                      ref={dockRef}
+                      className="absolute inset-0 grid translate-y-[calc((1-var(--dock,0))*100%)] items-center"
+                    >
+                      <Command name={cliName} html={commandHtml} docked />
+                    </div>
+                  )}
                 </div>
-              )}
-            </Frame>
-            {addable && (
-              <Part
-                icon={<SquareTerminalIcon />}
-                title="Command line"
-                headingLevel={headingLevel}
-                description="Adds the example with its components, and installs their packages."
-                className="pb-2! @3xl/panel:pb-4!"
-              >
-                <div
-                  ref={commandRef}
-                  className="opacity-[calc(1-var(--dock,0)*1.8)]"
-                >
-                  <Command name={cliName} html={commandHtml} />
-                </div>
-              </Part>
+              </div>
             )}
-          </div>
-        )}
-        <div
-          ref={codeRef}
-          className={cx(
-            // Short code fills the panel too, so it always comes to the top.
-            "min-h-[calc(100cqh-var(--panel-row))] border-(--ak-edge)",
-            cliName &&
-              "@3xl/panel:col-start-1 @3xl/panel:row-start-1 @3xl/panel:border-e",
+          </Frame>
+          {addable && (
+            <Part
+              icon={<SquareTerminalIcon />}
+              title="Command line"
+              headingLevel={headingLevel}
+              description="Adds the example with its components, and installs their packages."
+              className="pb-2! @3xl/panel:pb-4!"
+            >
+              <div
+                ref={commandRef}
+                className="opacity-[calc(1-var(--dock,0)*1.8)]"
+              >
+                <Command name={cliName} html={commandHtml} />
+              </div>
+            </Part>
           )}
+        </Scroller>
+      )}
+      <div
+        ref={codeRef}
+        className={cx(
+          // Short code fills the panel too, so it always comes to the top.
+          "min-h-[calc(100cqh-var(--panel-row))] border-(--ak-edge)",
+          cliName &&
+            "@3xl/panel:col-start-1 @3xl/panel:row-start-1 @3xl/panel:border-e",
+        )}
+      >
+        <Part
+          icon={<CodeXmlIcon />}
+          title="Code"
+          titleId={codeTitleId}
+          headingLevel={headingLevel}
         >
-          <Part
-            icon={<CodeXmlIcon />}
-            title="Code"
-            titleId={codeTitleId}
-            headingLevel={headingLevel}
-          >
-            <Code code={code} sectionId={sectionId} labelId={codeTitleId} />
-          </Part>
-        </div>
+          <Code code={code} sectionId={sectionId} labelId={codeTitleId} />
+        </Part>
       </div>
-    </div>
+    </Scroller>
   );
 }
 

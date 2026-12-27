@@ -1,0 +1,4 @@
+{
+  "title": "Scroller",
+  "componentDescription": "Use it for an area that scrolls when its content does not fit, with a scrollbar that can show over the content, such as a side panel or a long list."
+}

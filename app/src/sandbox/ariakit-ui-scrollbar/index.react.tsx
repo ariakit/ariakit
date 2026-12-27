@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { ComboboxProvider } from "@ariakit/react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   ComboboxInput,
   ComboboxItem,
@@ -26,6 +27,7 @@ import {
 } from "@ariakit/ui/components/nav.ariakit.react";
 import type { PopoverScrollerProps } from "@ariakit/ui/components/popover.ariakit.react";
 import { PopoverScroller } from "@ariakit/ui/components/popover.ariakit.react";
+import { Scroller } from "@ariakit/ui/components/scroller.ariakit.react";
 import {
   Table,
   TableCell,
@@ -57,10 +59,35 @@ const projects = [
   "Support inbox",
 ];
 
+// Names from people can be in any language, so their direction comes from the
+// text.
+const hebrewProjects = [
+  "עיצוב האתר",
+  "אפליקציה לנייד",
+  "ממשק ציבורי",
+  "חיובים",
+  "חיפוש",
+  "קליטת משתמשים",
+];
+
 // Shorter than the content of the popup, as in a small window.
 const smallPopupStyle = {
   "--popover-available-height": "10rem",
 } as React.CSSProperties;
+
+const installCommand = `pnpm add @ariakit/react @ariakit/ui @ariakit/tailwind clava tailwindcss react react-dom`;
+
+const listCode = `import type { ReactNode } from "react";
+import { Scroller } from "./ui/scroller.tsx";
+
+export function List({ children }: { children: ReactNode }) {
+  return (
+    <Scroller $scrollbar="overlay" className="h-48">
+      {children}
+    </Scroller>
+  );
+}
+`;
 
 const releases = ["1.0", "1.1", "1.2", "2.0", "2.1", "2.2", "3.0", "3.1"];
 
@@ -117,6 +144,84 @@ function ProjectList({
         </Nav>
       </PopoverScroller>
     </Frame>
+  );
+}
+
+interface OverlayListProps {
+  label: string;
+  names?: string[];
+  /** The number of projects. Three of them fit. */
+  count?: number;
+  /** Makes the rows wider than the area, so it also scrolls sideways. */
+  wide?: boolean;
+  /** Makes each row a button, which takes the focus. */
+  buttons?: boolean;
+  /** Gives the first button the focus when the list shows. */
+  autoFocus?: boolean;
+  dir?: "auto";
+}
+
+/** Rows with a surface that reaches the edges of the area. */
+function OverlayList({
+  label,
+  names = projects,
+  count = names.length,
+  wide = false,
+  buttons = false,
+  autoFocus = false,
+  dir,
+}: OverlayListProps) {
+  return (
+    <Frame
+      $layer
+      $border
+      $rounded="xl"
+      $p="none"
+      className="w-56 overflow-clip"
+    >
+      <Scroller
+        role="group"
+        aria-label={label}
+        tabIndex={0}
+        dir={dir}
+        $scrollbar="overlay"
+        className="h-48 -outline-offset-2"
+      >
+        {names.slice(0, count).map((project, index) => (
+          <Frame
+            key={project}
+            $layer={index === 0 ? "brand" : "transparent"}
+            $p={3}
+            $rounded="none"
+            className={wide ? "w-96" : ""}
+            render={
+              buttons ? (
+                <button
+                  type="button"
+                  // Safari skips a button without it.
+                  tabIndex={0}
+                  autoFocus={autoFocus && index === 0}
+                  className="block w-full text-start -outline-offset-2"
+                />
+              ) : undefined
+            }
+          >
+            {project}
+          </Frame>
+        ))}
+      </Scroller>
+    </Frame>
+  );
+}
+
+/** An area that shows later, and takes the focus. */
+function OpenedOverlayList() {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="grid w-56 content-start gap-3">
+      <Button onClick={() => setOpen(true)}>Show projects</Button>
+      {open && <OverlayList label="Opened overlay" buttons autoFocus />}
+    </div>
   );
 }
 
@@ -259,6 +364,44 @@ export default function ScrollbarExamples() {
         </Frame>
       </Example>
       <Example
+        title="Over the content"
+        description="A scrollbar that shows over the content with the pointer or the keyboard focus in the area. It takes no room, so a surface reaches the edge, and a long command is as tall as a short one. People can drag it."
+        code={`
+          <Scroller $scrollbar="overlay" />
+          <CodeBlockCode />
+        `}
+        wide
+      >
+        <OverlayList label="Overlay" />
+        <OverlayList label="Overlay that fits" count={3} />
+        <OverlayList label="Overlay both ways" wide />
+        <OverlayList
+          label="Overlay right to left"
+          names={hebrewProjects}
+          wide
+          dir="auto"
+        />
+        <OverlayList label="Overlay with buttons" buttons />
+        <OpenedOverlayList />
+        <CodeBlock className="w-56">
+          <CodeBlockCode
+            aria-label="Long command"
+            copy="npm install @ariakit/react @ariakit/ui"
+            $prompt
+          >{`npm install @ariakit/react @ariakit/ui`}</CodeBlockCode>
+        </CodeBlock>
+        <CodeBlock className="w-56">
+          <CodeBlockCode aria-label="Short command" copy="npm test" $prompt>
+            {`npm test`}
+          </CodeBlockCode>
+        </CodeBlock>
+        <CodeBlock className="w-56">
+          <CodeBlockCode aria-label="First five lines" $maxLines={5}>
+            {listCode}
+          </CodeBlockCode>
+        </CodeBlock>
+      </Example>
+      <Example
         title="Popup"
         description="The list has room for the scrollbar in the padding of the popup. In a small window, the popup scrolls too, and the list ends at the scrollbar of the popup."
         code={`
@@ -338,8 +481,11 @@ export default function ScrollbarExamples() {
         <CodeBlock className="max-w-md">
           <CodeBlockCode
             aria-label="Install command"
+            copy={installCommand}
             $scrollbar="always"
-          >{`pnpm add @ariakit/react @ariakit/ui @ariakit/tailwind clava tailwindcss react react-dom`}</CodeBlockCode>
+          >
+            {installCommand}
+          </CodeBlockCode>
         </CodeBlock>
         <Table
           aria-label="Downloads"

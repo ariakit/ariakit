@@ -263,6 +263,16 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       .toEqual({ bar: 0, end: fits.end, overflow: 0 });
   });
 
+  test("keeps no room for a scrollbar over the content", async ({ page }) => {
+    const area = getArea(page, "Overlay");
+    await test.expect(area).toHaveCSS("scrollbar-width", "none");
+    const width = await area.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return { outer: box.width, inner: node.clientWidth };
+    });
+    test.expect(width.inner).toBe(width.outer);
+  });
+
   // Not a capture of the whole page: in Chrome, a capture of more than the
   // viewport removes every scrollbar for good, so the page gets shorter.
   test("cards @visual", async ({ page, visual }) => {
@@ -293,6 +303,27 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         box: page.getByRole("article", { name: "Values" }),
         colorScheme,
         item: "ariakit-ui-scrollbar/hover",
+      });
+    });
+  });
+
+  test("shows the scrollbar over the content while the pointer is on it @visual", async ({
+    page,
+    visual,
+  }) => {
+    const title = "Over the content";
+    await forEachColorSchemeOf(page, [title], async (colorScheme) => {
+      const area = getArea(page, "Overlay");
+      await area.hover();
+      const box = await area.boundingBox();
+      if (!box) throw new Error("The area is not visible");
+      // On the scrollbar, which gets stronger.
+      await page.mouse.move(box.x + box.width - 5, box.y + 20);
+      await captureInView({
+        visual,
+        box: page.getByRole("article", { name: title }),
+        colorScheme,
+        item: "ariakit-ui-scrollbar/overlay",
       });
     });
   });
