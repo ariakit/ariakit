@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { page, userEvent, commands } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { examples } from "#app/test-utils/browser.ts";
+import { examples, flushFrames } from "#app/test-utils/browser.ts";
 import { getCoveredWidth } from "#app/test-utils/browser/ariakit-ui.ts";
 
 // Scroll-driven animations and snapping differ between engines, so these tests
@@ -948,6 +948,91 @@ test(
     await expect
       .element(box.getByText("Selected project: Dashboard"))
       .toBeVisible();
+  },
+);
+
+// A shrink past half the width clamps the scroll position to the end of the
+// narrow row. WebKit then snaps to the last slide.
+test(
+  "keeps the selected slide when the carousel shrinks and grows",
+  examples("Selected slide"),
+  async () => {
+    await reduceMotion();
+    const box = page.getByRole("article");
+    const region = box.getByRole("region");
+    const slide = box.getByRole("group", { name: "4 of 7" });
+    const viewport = getParent(slide);
+    const width = viewport.element().clientWidth;
+    const expectBilling = async () => {
+      // The carousel could report another slide on the frames after the resize,
+      // and no state shows that it won't.
+      await flushFrames(4);
+      await expect
+        .poll(() => getScrollLeft(viewport) - getItemOffset(slide))
+        .toBe(0);
+      await expect
+        .element(box.getByRole("tab", { name: "Slide 4" }))
+        .toHaveAttribute("aria-selected", "true");
+      await expect
+        .element(box.getByText("Selected project: Billing"))
+        .toBeVisible();
+    };
+    await expectBilling();
+    const { style } = region.element();
+    style.width = "100px";
+    await expect.poll(() => viewport.element().clientWidth).toBe(100);
+    await expectBilling();
+    style.width = "";
+    await expect.poll(() => viewport.element().clientWidth).toBe(width);
+    await expectBilling();
+    // Nobody moved the carousel, so the status stays quiet. It would speak
+    // STATUS_DELAY (300ms) after the last scroll, and no state shows that it
+    // won't.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect.element(region.getByCss("[aria-live]")).toHaveTextContent("");
+  },
+);
+
+// The last slides share the end of the row while several fit in it, so the
+// scroll position alone doesn't tell which one was selected.
+test(
+  "keeps the selected slide when more slides fit in the row",
+  examples("Responsive slides"),
+  async () => {
+    await reduceMotion();
+    const box = page.getByRole("article");
+    const region = box.getByRole("region");
+    // The basis of the slides follows the width of the container around the
+    // carousel.
+    const { style } = getParent(region).element();
+    const slide = box.getByRole("group", { name: "1 of 7" });
+    const tab = box.getByRole("tab", { name: "Slide 5" });
+    const status = region.getByCss("[aria-live]");
+    const resize = async (width: string, perView: number) => {
+      style.width = width;
+      await expect
+        .poll(() => {
+          const row = getParent(slide).element().clientWidth;
+          return Math.round(
+            row / slide.element().getBoundingClientRect().width,
+          );
+        })
+        .toBe(perView);
+      // The carousel could report another slide on the frames after the resize,
+      // and no state shows that it won't.
+      await flushFrames(4);
+    };
+    await resize("300px", 1);
+    await tab.click();
+    await expect.element(status).toHaveTextContent("Showing slide 5 of 7");
+    await resize("1000px", 3);
+    await expect.element(tab).toHaveAttribute("aria-selected", "true");
+    await resize("300px", 1);
+    await expect.element(tab).toHaveAttribute("aria-selected", "true");
+    const selected = box.getByRole("group", { name: "5 of 7" });
+    await expect
+      .poll(() => getScrollLeft(getParent(selected)) - getItemOffset(selected))
+      .toBe(0);
   },
 );
 

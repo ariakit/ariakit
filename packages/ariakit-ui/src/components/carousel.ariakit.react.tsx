@@ -334,6 +334,10 @@ function useCarousel({
     // must keep focus on subsequent updates.
     let wasAtStart = false;
     let wasAtEnd = false;
+    // The slide where the viewport rests, and the width that it rests at.
+    let restingId: string | undefined;
+    let restingWidth = 0;
+    let windowResized = false;
 
     const moveFocusFromEnd = (side: CarouselSide) => {
       const button = getSideButton(viewport, side);
@@ -343,10 +347,32 @@ function useCarousel({
       other?.focus();
     };
 
+    // A resize can clamp the scroll position and leave the viewport at another
+    // slide: WebKit snaps to the last one after a large shrink, and Chrome
+    // doesn't snap back when the window shrinks and grows between two frames.
+    const restoreRestingSlide = () => {
+      const width = viewport.clientWidth;
+      if (!width) return;
+      const resized = windowResized || width !== restingWidth;
+      windowResized = false;
+      restingWidth = width;
+      if (!resized || !restingId) return;
+      if (targetRef.current || pendingIdRef.current) return;
+      const slide = getSlideItems(renderedItems).find(
+        (item) => item.id === restingId,
+      );
+      if (!slide) return;
+      // Other slides can share its new position at the end of the row.
+      pickedIdRef.current = restingId;
+      scrollToOffset(viewport, getSlideScrollOffset(viewport, slide), true);
+    };
+
     const update = () => {
       // A hidden viewport has no measurable box. Preserve its state until it
       // appears.
       if (!viewport.clientWidth) return;
+      // Before the scroll position of a resize reads as a selection.
+      restoreRestingSlide();
       const offset = getOffset(viewport);
       const max = getMaxOffset(viewport);
       const nextAtStart = offset <= END_TOLERANCE;
@@ -384,6 +410,13 @@ function useCarousel({
       if (target && (reached || !targetSlide)) {
         targetRef.current = undefined;
       }
+      const resting =
+        !!current &&
+        !targetRef.current &&
+        !pendingIdRef.current &&
+        Math.abs(getSlideScrollOffset(viewport, current) - offset) <=
+          END_TOLERANCE;
+      restingId = resting ? current.id : undefined;
       const nextId = pendingIdRef.current ?? targetRef.current ?? current?.id;
       if (nextId && nextId !== reportedIdRef.current) {
         reportedIdRef.current = nextId;
@@ -411,6 +444,13 @@ function useCarousel({
 
     const onScroll = () => {
       movedRef.current = true;
+      schedule();
+    };
+
+    // The resize observer misses a window that shrinks and grows between two
+    // frames, such as when Chrome captures a full page.
+    const onWindowResize = () => {
+      windowResized = true;
       schedule();
     };
 
@@ -482,11 +522,15 @@ function useCarousel({
     viewport.addEventListener("scroll", onScroll, { passive: true });
     viewport.addEventListener("focusin", onFocusIn);
     viewport.addEventListener("mousedown", onMouseDown, true);
+    if (kind === "slides") {
+      win.addEventListener("resize", onWindowResize);
+    }
     // Fonts and images can resize items without resizing the viewport.
     const resizeObserver = new win.ResizeObserver(() => {
       // A slide that waited for a hidden viewport takes its place here, after
       // layout and before the browser paints the first slide.
       placePendingRef.current?.();
+      restoreRestingSlide();
       schedule();
     });
     const observeItems = () => {
@@ -523,6 +567,7 @@ function useCarousel({
       viewport.removeEventListener("scroll", onScroll);
       viewport.removeEventListener("focusin", onFocusIn);
       viewport.removeEventListener("mousedown", onMouseDown, true);
+      win.removeEventListener("resize", onWindowResize);
       resizeObserver.disconnect();
       mutationObserver.disconnect();
       attributeObserver.disconnect();
@@ -772,9 +817,9 @@ export type CarouselProps<
      * The `id` of the `CarouselSlide` at the start of the row, which the slide
      * tabs select. With several slides per view, the last slides all show at
      * the end of the row, where it's the slide that a slide tab or a button
-     * picked, or the last slide. Setting it scrolls to that slide. Use it with
-     * `setSelectedId` to follow the carousel from outside, such as to color
-     * other parts after the slide that shows.
+     * picked, the slide selected before a resize, or the last slide. Setting it
+     * scrolls to that slide. Use it with `setSelectedId` to follow the carousel
+     * from outside, such as to color other parts after the slide that shows.
      */
     selectedId?: string;
     /**
