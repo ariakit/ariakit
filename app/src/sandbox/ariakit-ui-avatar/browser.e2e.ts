@@ -33,6 +33,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ["default", "Default"],
       ["colors", "Colors"],
       ["group", "Group"],
+      ["slot-counts", "Slot counts"],
+      ["ring", "Ring"],
     ] as const;
     await forEachColorSchemeOf(
       page,

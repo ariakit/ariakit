@@ -25,6 +25,6 @@ test("sizes each avatar from the text around it", async () => {
     .poll(() => getSize(page.getByText("RD")))
     .toEqual([expect.closeTo(oneLine, 0), expect.closeTo(oneLine, 0)]);
   await expect.poll(() => getSize(sentence)[1]).toBeCloseTo(oneLine, 0);
-  const [headerSize] = getSize(page.getByText("HK"));
+  const [headerSize] = getSize(page.getByText("MC"));
   expect(headerSize).toBeGreaterThan(twoLines);
 });

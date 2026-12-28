@@ -467,8 +467,8 @@
      in, but not past the middle of the curve. The 0.75 leaves out the end of
      the curve, which looks straight. Do this only in a direct row. A row around
      an icon slot passes its --corner-radius on, but a count on the icon belongs
-     to the icon's own box. */
-  .ui-slot-frame > &:where(.ui-slot-frame-floating) {
+     to the icon's own box. An avatar sets the radius for its slots too. */
+  :is(.ui-slot-frame, .ui-avatar) > &:where(.ui-slot-frame-floating) {
     --float-inset: round(clamp(0px, var(--corner-radius) * 0.75 - var(--slot-box) / 2, var(--corner-radius) * (1 - cos(45deg))), 1px);
   }
 

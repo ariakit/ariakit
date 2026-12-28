@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import { getCard } from "./preview-card-panel.e2e-helper.ts";
@@ -558,6 +559,7 @@ test("inline preview cards give size containers their widths before the client r
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await recordContainerStage(page, "horizontal");
+  await routePhotos(page);
   await gotoAndSettle(page, "/react/recipes/avatar/");
   const root = page.locator("html");
   const navigation = page.getByRole("navigation", { name: "Site" });

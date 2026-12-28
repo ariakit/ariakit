@@ -14,7 +14,7 @@ import { gotoAndSettle } from "#app/test-utils/preview.ts";
 // Safari isn't here because Playwright runs it without an HTTP cache.
 
 test("click on a link reuses the page that hover fetched", async ({ page }) => {
-  await gotoAndSettle(page, "/react/recipes/avatar/");
+  await gotoAndSettle(page, "/react/recipes/blockquote/");
   const path = "/react/recipes/breadcrumb/";
   // Only a built site has the headers of `public/_headers`. The development
   // server sends no cache header at all.

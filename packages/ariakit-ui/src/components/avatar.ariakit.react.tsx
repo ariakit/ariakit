@@ -9,6 +9,7 @@ import {
   avatarFallback,
   avatarGroup,
   avatarImage,
+  avatarSlot,
 } from "../styles/avatar.ts";
 
 interface LabelProps {
@@ -191,6 +192,37 @@ export interface AvatarFallbackProps
 export function AvatarFallback(props: AvatarFallbackProps) {
   const [variantProps, rest] = splitProps(props, avatarFallback);
   return <ak.Role.span {...avatarFallback.jsx(variantProps)} {...rest} />;
+}
+
+export interface AvatarSlotProps
+  extends ak.RoleProps<"span">, VariantProps<typeof avatarSlot> {}
+
+/**
+ * A slot on the edge of an avatar, such as for a status, a count, or a logo. It
+ * takes its size from the avatar. Put it after the `AvatarImage`. An icon needs
+ * no `$kind`; use `$kind="text"` for a count or a letter, and no children for a
+ * dot. `$floating` sets its place. Screen readers skip the content of an avatar
+ * that is hidden or has a name, so say what the slot means in that name or in
+ * the text next to the avatar.
+ * @example
+ * <Avatar aria-label="Hana Kobayashi, available">
+ *   <AvatarImage src="/hana.jpg" />
+ *   <AvatarFallback>HK</AvatarFallback>
+ *   <AvatarSlot $layer="success">
+ *     <CheckIcon />
+ *   </AvatarSlot>
+ * </Avatar>
+ * @example
+ * <Avatar aria-label="Hana Kobayashi, 3 unread messages">
+ *   HK
+ *   <AvatarSlot $kind="text" $layer="danger" $floating="top-end">
+ *     3
+ *   </AvatarSlot>
+ * </Avatar>
+ */
+export function AvatarSlot(props: AvatarSlotProps) {
+  const [variantProps, rest] = splitProps(props, avatarSlot);
+  return <ak.Role.span {...avatarSlot.jsx(variantProps)} {...rest} />;
 }
 
 export interface AvatarGroupProps

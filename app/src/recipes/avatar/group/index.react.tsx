@@ -1,18 +1,22 @@
 import {
   Avatar,
+  AvatarFallback,
   AvatarGroup,
+  AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
+import { getPhoto } from "../photos.ts";
 
 interface Person {
   name: string;
   hue: "magenta" | "blue" | "green" | "orange" | "cyan";
+  photo?: string;
 }
 
 const people: Person[] = [
+  { name: "Maya Chen", hue: "blue", photo: "1494790108377-be9c29b29330" },
   { name: "Hana Kobayashi", hue: "magenta" },
-  { name: "Tom Becker", hue: "blue" },
-  { name: "Rosa Delgado", hue: "green" },
-  { name: "Owen Walsh", hue: "orange" },
+  { name: "Sam Ortega", hue: "orange", photo: "1506794778202-cad84cf45f1d" },
+  { name: "Ines Laurent", hue: "green", photo: "1438761681033-6461ffad8d80" },
   { name: "Lucia Moreno", hue: "cyan" },
   { name: "Dan Okafor", hue: "blue" },
   { name: "Mei Tanaka", hue: "green" },
@@ -40,7 +44,8 @@ export default function Example() {
           $layer="brand"
           $hue={person.hue}
         >
-          {getInitials(person.name)}
+          {person.photo && <AvatarImage {...getPhoto(person.photo, 40)} />}
+          <AvatarFallback>{getInitials(person.name)}</AvatarFallback>
         </Avatar>
       ))}
       {rest > 0 && <Avatar aria-label={`${rest} more members`}>+{rest}</Avatar>}

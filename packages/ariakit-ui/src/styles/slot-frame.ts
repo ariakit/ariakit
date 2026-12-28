@@ -206,7 +206,7 @@ const floatingClass = [
   // First and last item selectors skip floating slots.
   "ui-slot-frame-floating",
   "ui-slot-frame-slot--floating border",
-  "in-[.ui-control,.ui-badge]:[--bg-parent:var(--ak-layer-parent)] border-(--bg-parent)",
+  "in-[.ui-control,.ui-badge,.ui-avatar]:[--bg-parent:var(--ak-layer-parent)] border-(--bg-parent)",
   // A floating slot hangs over the surface around its parent, so its border
   // takes that color and reads as a cut-out.
   "[.ak-layer>&]:ak-outset",
