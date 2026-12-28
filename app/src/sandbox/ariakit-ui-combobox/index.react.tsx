@@ -1059,7 +1059,7 @@ export default function ComboboxExamples() {
               <ComboboxSelect />
             </ComboboxField>
             <ComboboxPopover>
-              <ComboboxInput />
+              <ComboboxInput aria-label="Search timezones" />
               <ComboboxList>
                 <ComboboxItem checkmark="before" value="UTC" />
                 <ComboboxItem checkmark="before" value="Europe/London" />
@@ -1081,7 +1081,7 @@ export default function ComboboxExamples() {
               <ComboboxSelect />
             </ComboboxField>
             <ComboboxPopover>
-              <ComboboxInput />
+              <ComboboxInput aria-label="Search shipping countries" />
               <ComboboxList>
                 <ComboboxItem value="Argentina" checkmark="before" />
                 <ComboboxItem value="Australia" checkmark="before" />
