@@ -1038,6 +1038,12 @@ export interface UpdateOptions {
    */
   mine?: string[];
   new?: string[];
+  /**
+   * A plan with the same `mine` and `new` was there already. A file of them
+   * without a conflict is then no mistake, because the person can solve one
+   * while a question is open.
+   */
+  isRetry?: boolean;
   /** The side of each conflict that is not in `mine` or `new`. */
   rest?: Conflict["side"];
   /**

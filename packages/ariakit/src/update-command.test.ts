@@ -318,8 +318,9 @@ describe.runIf(process.platform === "linux")("the questions", () => {
     return { project, button, css };
   }
 
-  function start({ path }: UpdateProject) {
-    return startInTerminal(["update", "--no-install", "--cwd", path]);
+  function start({ path }: UpdateProject, ...args: string[]) {
+    const options = ["--no-install", "--cwd", path];
+    return startInTerminal(["update", ...args, ...options]);
   }
 
   type Terminal = Awaited<ReturnType<typeof start>>;
@@ -437,6 +438,20 @@ describe.runIf(process.platform === "linux")("the questions", () => {
     project.write(path, text.replace(`role="toolbar"`, `role="group"`));
     terminal.choose(0);
     expect(await terminal.exitCode).toBe(0);
+    expect(project.readConfig().version).toBe(newVersion);
+  });
+
+  test("a file with an answer up front can lose its conflict", async () => {
+    await using _context = await startSignedInServer();
+    const { project, button, css } = createProjectWithTwoConflicts();
+    using _project = project;
+    await using terminal = await start(project, "--mine", button);
+    await waitForText(terminal, "Cancel, and write nothing");
+    const text = project.read(button);
+    project.write(button, text.replace(`role="toolbar"`, `role="group"`));
+    terminal.choose(1);
+    expect(await terminal.exitCode).toBe(0);
+    expect(project.read(css)).not.toContain("red");
     expect(project.readConfig().version).toBe(newVersion);
   });
 

@@ -224,6 +224,7 @@ function getText(raw: string) {
 
 /** The sides of the person, as in `UpdateOptions`. */
 export interface SideOptions extends Record<Side, string[]> {
+  isRetry?: boolean;
   rest?: Side;
 }
 
@@ -241,6 +242,7 @@ function chooseSides(
         : paths.filter((other) => posix.basename(other) === path);
       const [first, second] = found;
       if (!first) {
+        if (options.isRetry) continue;
         const message = `There is no conflict in ${name}.`;
         return { ok: false, code: "REQUEST", message };
       }

@@ -108,6 +108,7 @@ export function configure(command: Command) {
       const sides = getSides(options);
       // The answers of the person to the questions, by the path of the file.
       const answers = new Map<string, { side: "mine" | "new"; key: string }>();
+      // The version that the first question was about.
       let version: string | undefined;
       // The person can edit a file while a question is open. Then they did not
       // see what they lose, and the command asks again.
@@ -125,6 +126,7 @@ export function configure(command: Command) {
             ...sides.value,
             client: "cli",
             version,
+            isRetry: version != null,
             getSide,
           });
           const isQuestion =

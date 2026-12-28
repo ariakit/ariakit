@@ -878,6 +878,22 @@ test("an answer counts only for its conflict", async () => {
   ]);
 });
 
+test("a chosen file can lose its conflict before the update runs again", async () => {
+  const params = {
+    old: { "utils/number.ts": numberText },
+    next: { "utils/number.ts": numberText.replace("space = 2", "space = 3") },
+  };
+  const sides = { mine: ["number.ts"], new: [] };
+  await expect(update({ ...params, sides })).rejects.toThrow(
+    "There is no conflict in number.ts.",
+  );
+  const { conflicts } = await update({
+    ...params,
+    sides: { ...sides, isRetry: true },
+  });
+  expect(conflicts).toEqual([]);
+});
+
 test("a chosen side in a renamed file has a note", async () => {
   const path = "src/ui/utils/number.ts";
   const params = {

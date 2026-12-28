@@ -153,6 +153,7 @@ async function makePlan({
   version,
   mine = [],
   new: newSide = [],
+  isRetry,
   rest,
   getSide,
   signal,
@@ -251,7 +252,7 @@ async function makePlan({
       getEarlier,
       getVersion,
       formatters,
-      sides: { mine, new: newSide, rest },
+      sides: { mine, new: newSide, isRetry, rest },
       getSide,
     });
   } catch (error) {
