@@ -30,8 +30,8 @@ import { cx } from "clava";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  ArrowUpRightIcon,
   CodeIcon,
-  ExternalLinkIcon,
   GlobeIcon,
   RotateCwIcon,
 } from "lucide-react";
@@ -482,7 +482,7 @@ export function PreviewCard({
                 $ink={80}
               >
                 <ButtonSlot>
-                  <ExternalLinkIcon />
+                  <ArrowUpRightIcon />
                 </ButtonSlot>
               </Button>
             </Tooltip>
