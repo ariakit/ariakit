@@ -449,7 +449,7 @@ test("preview card frames stay at the minimum height of their example", async ({
   // The page of this example opens its tooltip, so it doesn't fit its content.
   // The frame loads a shorter page that does, and the card keeps the 16rem
   // `minHeight` of the example.
-  await loadInFrame(iframe, "/react/previews/tooltip/responsive/");
+  await loadInFrame(iframe, "/react/previews/tooltip/copy/");
   await waitForFrameHydration(iframe);
   // A tile is taller than `minHeight` in the metadata of this example, so the
   // tile drops its own minimum height.

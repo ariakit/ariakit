@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
   getExampleBox,
@@ -357,6 +358,7 @@ const containerExamples = [
     path: "/react/recipes/tooltip/",
     id: "responsive",
     title: "Collapsing Labels",
+    plus: true,
   },
   { path: "/react/recipes/text-field/", id: "horizontal", title: "Horizontal" },
   {
@@ -370,10 +372,13 @@ const containerExamples = [
 // prevents the stall: at the start of each frame of a fold, before its layout,
 // the stage keeps the width of its card in pixels, which follows the card from
 // the frame before.
-for (const { path, title } of containerExamples) {
+for (const { path, title, plus } of containerExamples) {
   test(`inline preview cards keep sidebar folds from stalling the layout on ${path}`, async ({
     page,
   }) => {
+    if (plus) {
+      test.skip(...withoutPlus);
+    }
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoAndSettle(page, path);
     const navigationToggle = page.getByRole("button", {
@@ -525,10 +530,13 @@ async function expectStageWidth(page: Page, id: string, states: string) {
 // width of the shell. A width from an observer comes after a layout and counts
 // as a layout shift, so the first layout that shows the example must also give
 // it the width of its card.
-for (const { path, id } of containerExamples) {
+for (const { path, id, plus } of containerExamples) {
   test(`inline preview cards give size containers their widths before the first layout on ${path}`, async ({
     page,
   }) => {
+    if (plus) {
+      test.skip(...withoutPlus);
+    }
     await page.setViewportSize({ width: 1440, height: 900 });
     await recordContainerStage(page, id);
     await gotoAndSettle(page, path);
@@ -543,17 +551,17 @@ test("inline preview cards give size containers their widths before the client r
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await recordContainerStage(page, "responsive");
+  await recordContainerStage(page, "horizontal");
   await gotoAndSettle(page, "/react/recipes/avatar/");
   const root = page.locator("html");
   const navigation = page.getByRole("navigation", { name: "Site" });
-  await navigation.getByRole("link", { name: "Tooltip" }).click();
-  await expect(page).toHaveURL(/\/react\/recipes\/tooltip\/$/);
+  await navigation.getByRole("link", { name: "Text Field" }).click();
+  await expect(page).toHaveURL(/\/react\/recipes\/text-field\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
-  await expectStageWidth(page, "responsive", "pixels");
+  await expectStageWidth(page, "horizontal", "pixels");
 
   const tile = page.getByRole("region", {
-    name: "Collapsing Labels",
+    name: "Horizontal",
   });
   await tile.scrollIntoViewIfNeeded();
   const getScrollY = () => page.evaluate(() => window.scrollY);
@@ -562,10 +570,10 @@ test("inline preview cards give size containers their widths before the client r
   await expect(page).toHaveURL(/\/react\/recipes\/avatar\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "none");
   await page.goBack();
-  await expect(page).toHaveURL(/\/react\/recipes\/tooltip\/$/);
+  await expect(page).toHaveURL(/\/react\/recipes\/text-field\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
   await expect.poll(getScrollY).toBeGreaterThan(0);
-  await expectStageWidth(page, "responsive", "pixels");
+  await expectStageWidth(page, "horizontal", "pixels");
 });
 
 // A page without preview cards doesn't load their page script. After a reload
@@ -576,11 +584,11 @@ test("inline preview cards give size containers their widths when the client rou
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await recordContainerStage(page, "responsive");
-  await gotoAndSettle(page, "/react/recipes/tooltip/");
+  await recordContainerStage(page, "horizontal");
+  await gotoAndSettle(page, "/react/recipes/text-field/");
   const root = page.locator("html");
   const tile = page.getByRole("region", {
-    name: "Collapsing Labels",
+    name: "Horizontal",
   });
   await tile.scrollIntoViewIfNeeded();
   const getScrollY = () => page.evaluate(() => window.scrollY);
@@ -590,10 +598,10 @@ test("inline preview cards give size containers their widths when the client rou
   await page.reload();
   await expect(root).not.toHaveAttribute("data-stage-at-swap");
   await page.goBack();
-  await expect(page).toHaveURL(/\/react\/recipes\/tooltip\/$/);
+  await expect(page).toHaveURL(/\/react\/recipes\/text-field\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
   await expect.poll(getScrollY).toBeGreaterThan(0);
-  await expectStageWidth(page, "responsive", "pixels");
+  await expectStageWidth(page, "horizontal", "pixels");
 });
 
 // A card near the height of its row grows to the row, with calc-size(), which
