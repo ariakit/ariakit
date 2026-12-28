@@ -3,7 +3,9 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { getCard } from "./preview-card-panel.e2e-helper.ts";
 import {
+  COMBOBOX_GROUP_GUIDE,
   getExampleBox,
   getPreviewViewport,
   getViewportEdge,
@@ -858,4 +860,44 @@ test("preview card frames show their loader on a reload once the page takes a wh
   await waitForShownFrame(page, "App Shell");
   // A loader that shows stays for 200ms, so it can outlast the busy state.
   await expect.poll(() => viewport.evaluate(isLoaderShown)).toBe(false);
+});
+
+test("a preview card without room to resize fills the card once it's wider", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
+  const region = await getCard(page, "Combobox Group");
+  const handle = region.getByRole("separator", { name: "Resize preview" });
+  // The full width is less than the narrowest width that the handle sets.
+  await expect(handle).toHaveAttribute("aria-valuemax", "318");
+  await handle.scrollIntoViewIfNeeded();
+  const box = await handle.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 60, y, { steps: 4 });
+  await page.mouse.up();
+
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(handle).not.toHaveAttribute("aria-valuemax", "318");
+  // The sidebar changes the width of the card as it opens, so one read compares
+  // the width that the handle reports and the drawn width with the full width.
+  const getMissingWidths = () =>
+    handle.evaluate((element) => {
+      const viewportId = element.getAttribute("aria-controls") ?? "";
+      const viewport = element.ownerDocument.getElementById(viewportId);
+      const fullWidth = Number(element.getAttribute("aria-valuemax"));
+      const reportedWidth = Number(element.getAttribute("aria-valuenow"));
+      const drawnWidth = Math.floor(
+        viewport?.getBoundingClientRect().width ?? 0,
+      );
+      return {
+        reported: fullWidth - reportedWidth,
+        drawn: fullWidth - drawnWidth,
+      };
+    });
+  await expect.poll(getMissingWidths).toEqual({ reported: 0, drawn: 0 });
 });

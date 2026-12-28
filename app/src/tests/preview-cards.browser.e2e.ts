@@ -7,6 +7,7 @@ import {
   getCard,
   getCode,
   getCodeButton,
+  openCode,
 } from "./preview-card-panel.e2e-helper.ts";
 import {
   COMBOBOX_GROUP_GUIDE,
@@ -48,6 +49,13 @@ async function getRevealedComboboxState(page: Page) {
   const state = await revealed.jsonValue();
   if (!state) throw new Error("The card did not show the frame");
   return state;
+}
+
+function getRect(locator: Locator) {
+  return locator.evaluate((element) => {
+    const { top, bottom, width, height } = element.getBoundingClientRect();
+    return { top, bottom, width, height };
+  });
 }
 
 // An example can use these elements, which the browser closes with an Escape
@@ -795,11 +803,6 @@ test("gallery tiles fill their row and scroll with it", async ({ page }) => {
   const getRow = (title: string) => page.getByRole("region", { name: title });
   const getCard = (title: string) =>
     getRow(title).locator(":scope > :first-child");
-  const getRect = (locator: Locator) =>
-    locator.evaluate((element) => {
-      const { top, bottom, width, height } = element.getBoundingClientRect();
-      return { top, bottom, width, height };
-    });
   const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);
   const viewport = await getPreviewViewport(article);
@@ -837,43 +840,84 @@ test("gallery tiles fill their row and scroll with it", async ({ page }) => {
   }
 });
 
-// The cards of a gallery grid are square tiles, so this gallery, which stacks
-// its cards without a grid, keeps the window corners.
-test("preview card viewports follow the theme radius, not the page text size", async ({
+// The lines of the grid are the edge of a gallery tile. A card outside a
+// gallery has no grid around it, so it has round corners and an edge of its
+// own.
+test("a preview card outside a gallery has the edge of its own window", async ({
   page,
 }) => {
   await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
   const region = page.getByRole("region", { name: "Combobox Group" });
   const card = region.locator("[data-preview-card]");
-  // The handle names the viewport it resizes.
-  const handle = region.getByRole("separator", {
-    name: "Resize preview",
-    includeHidden: true,
-  });
-  const viewportId = await handle.getAttribute("aria-controls");
-  const viewport = page.locator(`[id="${viewportId}"]`);
+  // The frame loads once it comes near the viewport.
+  await card.scrollIntoViewIfNeeded();
+  const iframe = await waitForShownFrame(page, "Combobox Group");
+  await expect(card).toHaveCSS("border-top-left-radius", "12px");
+  // The card clips its square parts, so the line below the bar reaches both
+  // sides.
+  await expect(card).toHaveCSS("overflow", "clip");
+  await expect(card.locator("[data-tile-bar]")).toHaveCSS(
+    "border-bottom-left-radius",
+    "0px",
+  );
+  expect(await hasBrandEdge(card)).toBe(false);
+  const inactiveBox = await card.boundingBox();
+
+  // The corner of the frame is outside of the example.
+  await iframe.click({ position: { x: 8, y: 8 } });
+  await expect.poll(() => hasBrandEdge(card)).toBe(true);
+  // The click can scroll the page, so only the size stays the same.
+  const activeBox = await card.boundingBox();
+  expect(activeBox?.width).toBe(inactiveBox?.width);
+  expect(activeBox?.height).toBe(inactiveBox?.height);
+
+  await openCode(region);
+  const openBox = await card.boundingBox();
+  expect(openBox?.width).toBe(inactiveBox?.width);
+  expect(openBox?.height).toBe(inactiveBox?.height);
+});
+
+test("a preview card outside a gallery shows a preview taller than the window", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
+  const region = await getCard(page, "Combobox Group");
+  await waitForShownFrame(page, "Combobox Group");
+  const card = region.locator("[data-preview-card]");
+  // No guide has an example with a `minHeight`, which sets this value.
+  await region
+    .locator("[data-preview-card-root]")
+    .evaluate((element) =>
+      element.style.setProperty("--preview-card-min-height", "38rem"),
+    );
+  const viewport = await getPreviewViewport(region);
+  await expect
+    .poll(async () => (await getRect(viewport)).height)
+    .toBeGreaterThanOrEqual(608);
+  // The card clips what is past its edge, so the preview must end inside it.
+  const cardRect = await getRect(card);
+  const viewportRect = await getRect(viewport);
+  expect(viewportRect.bottom).toBeLessThanOrEqual(cardRect.bottom);
+});
+
+test("the corners of a preview card follow the theme radius, not the page text size", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
+  const region = page.getByRole("region", { name: "Combobox Group" });
+  const card = region.locator("[data-preview-card]");
   const main = page.locator("main");
   const radius = "border-top-left-radius";
-
-  // The card has a border only on dark surfaces.
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expect(viewport).toHaveCSS(radius, "20px");
-  }
-
   await main.evaluate((element) => {
     element.style.setProperty("font-size", "24px");
   });
-  await expect(viewport).toHaveCSS(radius, "20px");
-  await main.evaluate((element) => {
-    element.style.removeProperty("font-size");
-  });
-
+  await expect(main).toHaveCSS("font-size", "24px");
+  await expect(card).toHaveCSS(radius, "12px");
   await main.evaluate((element) => {
     element.style.setProperty("--radius", "0px");
   });
   await expect(card).toHaveCSS(radius, "0px");
-  await expect(viewport).toHaveCSS(radius, "0px");
 });
 
 test("inline previews scroll only after focus moves into them", async ({

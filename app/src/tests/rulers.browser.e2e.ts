@@ -183,7 +183,7 @@ test("the bounding box of a tile shows over the top ruler until their edges pass
     .getByRole("link", { name: "Header with Icon" })
     .click();
   const box = "[data-app-ruler-selection]";
-  const tile = "[data-preview-tile][data-preview-active]";
+  const tile = "[data-preview-card][data-preview-active]";
   await expect(page.locator(tile)).toHaveCount(1);
   await expect(selection).toBeVisible();
   await expectSamePlace(page, [box, "top"], [tile, "top"]);
