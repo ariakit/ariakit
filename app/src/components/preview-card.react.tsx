@@ -695,8 +695,10 @@ function getMaxHeight({ inline, popupRoom }: GetMaxHeightParams) {
   if (popupRoom) return "";
   // Content whose height follows the frame, such as an element with the height
   // of the viewport, would grow the frame with each height that its page
-  // reports. Outside a preview grid, a window stops at the screen height.
-  return "max-h-(--preview-card-max-height,100svh)";
+  // reports. Outside a preview grid, a window stops at the screen height. It
+  // still has room for its bar, its border, and the minimum height of the
+  // preview, because it clips the rest.
+  return "max-h-[var(--preview-card-max-height,max(100svh,var(--preview-card-min-height,0px)+var(--tile-bar-height)+2px))]";
 }
 
 type PreviewFrame = ReturnType<typeof usePreviewFrame>;

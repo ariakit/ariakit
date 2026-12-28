@@ -50,6 +50,13 @@ async function getRevealedComboboxState(page: Page) {
   return state;
 }
 
+function getRect(locator: Locator) {
+  return locator.evaluate((element) => {
+    const { top, bottom, width, height } = element.getBoundingClientRect();
+    return { top, bottom, width, height };
+  });
+}
+
 // An example can use these elements, which the browser closes with an Escape
 // that the page doesn't prevent.
 async function addNativePopups(container: Locator) {
@@ -795,11 +802,6 @@ test("gallery tiles fill their row and scroll with it", async ({ page }) => {
   const getRow = (title: string) => page.getByRole("region", { name: title });
   const getCard = (title: string) =>
     getRow(title).locator(":scope > :first-child");
-  const getRect = (locator: Locator) =>
-    locator.evaluate((element) => {
-      const { top, bottom, width, height } = element.getBoundingClientRect();
-      return { top, bottom, width, height };
-    });
   const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);
   const viewport = await getPreviewViewport(article);
@@ -867,6 +869,30 @@ test("a preview card outside a gallery has the edge of its own window", async ({
   const activeBox = await card.boundingBox();
   expect(activeBox?.width).toBe(inactiveBox?.width);
   expect(activeBox?.height).toBe(inactiveBox?.height);
+});
+
+test("a preview card outside a gallery shows a preview taller than the window", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
+  const region = await getCard(page, "Combobox Group");
+  await waitForShownFrame(page, "Combobox Group");
+  const card = region.locator("[data-preview-card]");
+  // No guide has an example with a `minHeight`, which sets this value.
+  await region
+    .locator("[data-preview-card-root]")
+    .evaluate((element) =>
+      element.style.setProperty("--preview-card-min-height", "38rem"),
+    );
+  const viewport = await getPreviewViewport(region);
+  await expect
+    .poll(async () => (await getRect(viewport)).height)
+    .toBeGreaterThanOrEqual(608);
+  // The card clips what is past its edge, so the preview must end inside it.
+  const cardRect = await getRect(card);
+  const viewportRect = await getRect(viewport);
+  expect(viewportRect.bottom).toBeLessThanOrEqual(cardRect.bottom);
 });
 
 test("the corners of a preview card follow the theme radius, not the page text size", async ({
