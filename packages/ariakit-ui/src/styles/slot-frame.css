@@ -181,6 +181,14 @@
   initial-value: 0px;
 }
 
+/* The distance from a corner of the frame's padding box to the curve of the
+   corner. It resolves in the frame's font, and floating slots inherit it. */
+@property --corner-inset {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* The parts of the spaces around a stacked text. They read each other, so as
    lengths they are short too. */
 @property --stack-edge {
@@ -270,12 +278,16 @@
      by one step. */
   --slot-room: calc(var(--side-room) * 0.8 - 0.15em - var(--slot-excess));
 
+  /* Use the radius r after concentric adjustment, capped at the pill's half
+     height R. Assuming one line overestimates roundness for taller rows. */
+  --round-half-height: calc(0.5lh + var(--py, 0px) + var(--ak-frame-border, 0px));
+  --round-radius: min(var(--ak-frame-radius, 0px), var(--round-half-height));
+  /* The middle of the curve is this far from both sides of the box. Floating
+     slots start inside the border, so use the curve there. */
+  --corner-inset: round(max(0px, var(--round-radius) - var(--ak-frame-border, 0px)) * (1 - cos(45deg)), 1px);
+
   &:where(.ui-slot-frame--balance-round-ends) {
-    /* Use the radius r after concentric adjustment, capped at the pill's half
-       height R. Assuming one line overestimates roundness for taller rows.
-       tan(atan2(a,b)) gives r / R where calc() can't divide lengths. */
-    --round-half-height: calc(0.5lh + var(--py, 0px) + var(--ak-frame-border, 0px));
-    --round-radius: min(var(--ak-frame-radius, 0px), var(--round-half-height));
+    /* tan(atan2(a,b)) gives r / R where calc() can't divide lengths. */
     --round-ratio: tan(atan2(var(--round-radius), var(--round-half-height)));
     /* Rounded corners make text look too close to the edge. Spread the missing
        area of two corners over the height 2R to get the extra inset (1 - π/4) ·
@@ -380,11 +392,13 @@
   /* Combine text clearance, text gap corrections and round-end insets per side.
      Unused terms are zero. */
   --mx-inline: calc(var(--mx) + var(--text-room-start) + var(--text-cut-start) + var(--round-end-room-start)) calc(var(--mx) + var(--text-room-end) + var(--text-cut-end) + var(--round-end-room-end));
-  min-width: var(--size);
-  height: calc(var(--size) * var(--row-span));
+  /* The size that the slot box takes. */
+  --slot-box: var(--size);
+  min-width: var(--slot-box);
+  height: calc(var(--slot-box) * var(--row-span));
   /* Publish the resolved height for flat keys and keycaps that fill the
      slot. */
-  --slot-height: calc(var(--size) * var(--row-span));
+  --slot-height: calc(var(--slot-box) * var(--row-span));
   margin-block: var(--my);
 
   &:has(> kbd + kbd) {
@@ -408,8 +422,9 @@
 
   & > svg {
     /* Custom marks set --slot-icon-size; painted icon slots use
-       --slot-icon-scale. */
-    @apply size-(--slot-icon-size,calc(var(--size)*var(--slot-icon-scale,1)));
+       --slot-icon-scale. Round the space on each side to a whole pixel, so the
+       icon stays in the middle. */
+    @apply size-(--slot-icon-size,calc(var(--slot-box)-round(var(--slot-box)*(1-var(--slot-icon-scale,1))/2,1px)*2));
     display: block;
   }
 
@@ -427,12 +442,30 @@
     overflow: clip;
   }
 
-  /* Default floating slots to one line or to the size of their parent slot.
-     Zero specificity lets size classes win. */
   &:where(.ui-slot-frame-floating) {
+    /* The slot hangs over by half its size, so an even size keeps its edges on
+       whole pixels and its content in the middle. */
+    --slot-box: round(var(--size), 2px);
+    /* What fills the slot sits inside its border, so a round count stays
+       round. */
+    --slot-height: calc(var(--slot-box) * var(--row-span) - 2px);
+    /* Reset the value of an outer floating slot. */
+    --float-inset: 0px;
+    /* A place in the middle leaves the slot half the width of its parent, where
+       a longer text would wrap out of the slot. */
+    white-space: nowrap;
+
+    /* Default to one line, or to the size of a parent slot below. Zero
+       specificity lets size classes win. */
     @variant ui-base {
       --size: 1lh;
     }
+  }
+
+  /* Follow the curve only in a direct row. A row around an icon slot passes its
+     --corner-inset on, but a count on the icon belongs to the icon's own box. */
+  .ui-slot-frame > &:where(.ui-slot-frame-floating) {
+    --float-inset: var(--corner-inset);
   }
 
   :where(.ui-slot-frame-slot) > &:where(.ui-slot-frame-floating) {
@@ -729,6 +762,46 @@
     & > :where(:not([data-show]), [data-show="false"]) {
       transition-property: opacity, scale, filter, visibility;
     }
+  }
+}
+
+/* These rules aren't in ui-slot-frame-slot either, because the inset would move
+   that class before the margin utilities too. */
+@utility ui-slot-frame-slot--floating {
+  position: absolute;
+  margin: 0 !important;
+
+  /* The slot hangs over the edge by half its size. On a round corner,
+     --float-inset moves it from the corner of the box to the curve. A long badge
+     keeps its round end there and grows inward. */
+  &:where(.ui-slot-frame-slot--floating-top-start, .ui-slot-frame-slot--floating-top-end) {
+    top: calc(var(--float-inset) - var(--slot-box) * var(--row-span) / 2);
+  }
+
+  &:where(.ui-slot-frame-slot--floating-bottom-start, .ui-slot-frame-slot--floating-bottom-end) {
+    bottom: calc(var(--float-inset) - var(--slot-box) * var(--row-span) / 2);
+  }
+
+  &:where(.ui-slot-frame-slot--floating-top-start, .ui-slot-frame-slot--floating-bottom-start) {
+    inset-inline-start: calc(var(--float-inset) - var(--slot-box) / 2);
+  }
+
+  &:where(.ui-slot-frame-slot--floating-top-end, .ui-slot-frame-slot--floating-bottom-end) {
+    inset-inline-end: calc(var(--float-inset) - var(--slot-box) / 2);
+  }
+
+  /* The slot can be wider than its size, so only a translation centers it. */
+  &:where(.ui-slot-frame-slot--floating-top, .ui-slot-frame-slot--floating-bottom) {
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  &:where(.ui-slot-frame-slot--floating-top) {
+    top: calc(var(--slot-box) * var(--row-span) / -2);
+  }
+
+  &:where(.ui-slot-frame-slot--floating-bottom) {
+    bottom: calc(var(--slot-box) * var(--row-span) / -2);
   }
 }
 
