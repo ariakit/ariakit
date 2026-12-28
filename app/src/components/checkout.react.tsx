@@ -408,8 +408,7 @@ function getAppearance(
       buttonFontSize: pay.fontSize,
       buttonFontWeight: pay.fontWeight,
       buttonPadding: "11px 16px",
-      buttonBoxShadow:
-        "inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -1px 0 rgba(0,0,0,0.24)",
+      buttonBoxShadow: "none",
       accordionItemLabelSelectedColorText: focus,
       accordionItemLabelFontWeight: label.fontWeight,
       accordionItemLabelSelectedFontWeight: label.fontWeight,
