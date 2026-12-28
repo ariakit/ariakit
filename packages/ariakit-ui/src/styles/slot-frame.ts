@@ -370,14 +370,15 @@ export const slotFrameSlot = cv({
     /**
      * Renders the slot as a floating element on a corner or in the middle of an
      * edge of its parent. It hangs over that place by half its size, so a
-     * square slot is centered on it. On a round corner, that place is on the
-     * curve, and a wide badge grows into the parent. `true` is the top corner
-     * at the end of the row, the same as `top-end`. `start` and `end` follow
-     * the text direction. `top` and `bottom` are the middle of the edge. A
-     * floating `box` on another slot, such as a count on an icon, takes the
-     * size of that slot, and elsewhere it is one line tall. `$size` sets
-     * another size. The size rounds to an even number of pixels, so that an
-     * icon in the slot stays in the middle.
+     * square slot is centered on it, and a wide badge grows into the parent. A
+     * corner that is too round for the slot to hide moves the slot in, up to
+     * the curve. In a parent taller than one line, a very large radius moves it
+     * less. `true` is the top corner at the end of the row, the same as
+     * `top-end`. `start` and `end` follow the text direction. `top` and
+     * `bottom` are the middle of the edge. A floating `box` on another slot,
+     * such as a count on an icon, takes the size of that slot, and elsewhere it
+     * is one line tall. `$size` sets another size. The size rounds to an even
+     * number of pixels, so that an icon in the slot stays in the middle.
      */
     $floating: {
       true: [floatingClass, "ui-slot-frame-slot--floating-top-end"],

@@ -93,7 +93,7 @@ export default function Example() {
                 <RadioCardLabel className="text-center">
                   {item.weekday} {item.date}
                 </RadioCardLabel>
-                <RadioCardSlot $kind="box" $floating="top">
+                <RadioCardSlot $kind="box" $floating>
                   <Badge $kind="solid">
                     {openTimes ? `${openTimes} open` : "Full"}
                   </Badge>
@@ -126,7 +126,7 @@ export default function Example() {
                   {slot.time}
                 </RadioCardLabel>
                 {slot.booked && (
-                  <RadioCardSlot $kind="box" $floating="top">
+                  <RadioCardSlot $kind="box" $floating>
                     <Badge $kind="solid">Booked</Badge>
                   </RadioCardSlot>
                 )}

@@ -1419,7 +1419,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Floating places"
-        description="The badge sits on the curve of the corner that its name gives, or in the middle of the top or bottom edge. The start and end follow the text direction."
+        description="The badge is centered on the corner that its name gives, or on the middle of the top or bottom edge. The start and end follow the text direction."
         code={`
           <Button $kind="bevel">
             <ButtonLabel>Top start</ButtonLabel>
@@ -1440,7 +1440,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Floating places on round buttons"
-        description="On a round end, the badge moves in from the corner of the box, so it stays on the curve. The two icon buttons are circles, and the icon in each mark has the same space on every side."
+        description="A round end shows beside the badge, so the badge moves in from the corner of the box. The marks on the two round icon buttons are smaller. The one on the corner moves in further, and the icon in each mark has the same space on every side."
         code={`
           <Button $rounded="full" $kind="bevel">
             <ButtonLabel>Top end</ButtonLabel>

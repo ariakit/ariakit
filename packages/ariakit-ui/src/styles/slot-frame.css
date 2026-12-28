@@ -181,9 +181,9 @@
   initial-value: 0px;
 }
 
-/* The distance from a corner of the frame's padding box to the curve of the
-   corner. It resolves in the frame's font, and floating slots inherit it. */
-@property --corner-inset {
+/* The corner radius inside the frame's border. It resolves in the frame's font,
+   and floating slots inherit it. */
+@property --corner-radius {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
@@ -282,9 +282,9 @@
      height R. Assuming one line overestimates roundness for taller rows. */
   --round-half-height: calc(0.5lh + var(--py, 0px) + var(--ak-frame-border, 0px));
   --round-radius: min(var(--ak-frame-radius, 0px), var(--round-half-height));
-  /* The middle of the curve is this far from both sides of the box. Floating
-     slots start inside the border, so use the curve there. */
-  --corner-inset: round(max(0px, var(--round-radius) - var(--ak-frame-border, 0px)) * (1 - cos(45deg)), 1px);
+  /* Floating slots start inside the border, so give them the radius there. In a
+     taller row, the cap can make it smaller than the real radius. */
+  --corner-radius: max(0px, var(--round-radius) - var(--ak-frame-border, 0px));
 
   &:where(.ui-slot-frame--balance-round-ends) {
     /* tan(atan2(a,b)) gives r / R where calc() can't divide lengths. */
@@ -462,10 +462,14 @@
     }
   }
 
-  /* Follow the curve only in a direct row. A row around an icon slot passes its
-     --corner-inset on, but a count on the icon belongs to the icon's own box. */
+  /* A slot centered on the corner of the box looks aligned with both edges
+     while it hides the round corner. When the curve would show, move the slot
+     in, but not past the middle of the curve. The 0.75 leaves out the end of
+     the curve, which looks straight. Do this only in a direct row. A row around
+     an icon slot passes its --corner-radius on, but a count on the icon belongs
+     to the icon's own box. */
   .ui-slot-frame > &:where(.ui-slot-frame-floating) {
-    --float-inset: var(--corner-inset);
+    --float-inset: round(clamp(0px, var(--corner-radius) * 0.75 - var(--slot-box) / 2, var(--corner-radius) * (1 - cos(45deg))), 1px);
   }
 
   :where(.ui-slot-frame-slot) > &:where(.ui-slot-frame-floating) {
@@ -771,9 +775,9 @@
   position: absolute;
   margin: 0 !important;
 
-  /* The slot hangs over the edge by half its size. On a round corner,
-     --float-inset moves it from the corner of the box to the curve. A long badge
-     keeps its round end there and grows inward. */
+  /* The slot hangs over the edge by half its size. On a very round corner,
+     --float-inset moves it in from the corner of the box. A long badge keeps its
+     round end there and grows inward. */
   &:where(.ui-slot-frame-slot--floating-top-start, .ui-slot-frame-slot--floating-top-end) {
     top: calc(var(--float-inset) - var(--slot-box) * var(--row-span) / 2);
   }
