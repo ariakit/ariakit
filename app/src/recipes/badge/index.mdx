@@ -16,6 +16,8 @@ The Ariakit UI `Badge` component wraps plain text and numbers in a `BadgeLabel` 
 
 Set `$layer` to tint the badge, such as `$layer="success"` for a published guide. Use `$kind="solid"` for a stronger fill, which defaults to the brand color. For a tag, use `$rounded="md"` to give it smaller corners.
 
+Badges have no border by default. Set `$border` on a tinted badge to add an inset ring without changing its size. For an outline like the “Valid” badge on the day pass, combine `$border` with `$layer="transparent"` and `$edgeWeight="normal"`.
+
 When you add an icon, put it in a `BadgeSlot` and wrap the text in a `BadgeLabel`. For an avatar, set `$kind="box"` on the slot so the avatar fills its height.
 
 A badge can also fill a slot. Put it in a `SlotFrameSlot` or `ButtonSlot` with `$kind="box"`. The slot sets the height and takes the width of the badge. For a count, add `$round` to the badge so a single digit fits in a circle.
@@ -23,5 +25,7 @@ A badge can also fill a slot. Put it in a `SlotFrameSlot` or `ButtonSlot` with `
 ## Accessibility
 
 `Badge` renders a `span`. Write out the status so readers can tell what it means without color. If an icon repeats the label, hide it from screen readers with `aria-hidden` on the slot.
+
+In forced colors, a border keeps the badge visible when its fill disappears. Setting `$border={false}` removes that border too.
 
 Keep the name of a toggle button the same when the count changes. The Upvote button gives the count in `aria-description` and hides the duplicate number from screen readers. Its `aria-pressed` state tells people whether their vote counts toward the total.

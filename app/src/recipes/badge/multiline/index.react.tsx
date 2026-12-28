@@ -16,7 +16,7 @@ export default function Example() {
         </SlotFrameText>
       </SlotFrameContent>
       <SlotFrameSlot $kind="box">
-        <Badge $layer="transparent" $edgeWeight="normal">
+        <Badge $layer="transparent" $border $edgeWeight="normal">
           Valid
         </Badge>
       </SlotFrameSlot>

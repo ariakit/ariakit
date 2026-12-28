@@ -16,6 +16,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       for (const [key, title] of [
         ["default", "Default"],
         ["brand", "Brand"],
+        ["strong-ring", "Strong ring"],
       ] as const) {
         const box = page.getByRole("article", { name: title, exact: true });
         await captureInView({

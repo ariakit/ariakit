@@ -30,7 +30,7 @@ export default function BadgeExamples() {
     <ExampleGrid>
       <Example
         title="Default"
-        description="A small pill that lifts off the surface under it. Its hairline shows only in high-contrast mode."
+        description="A small pill with a neutral fill. In forced colors, a border keeps the badge visible when the fill disappears."
         code={`
           <Badge>
             <BadgeLabel>Draft</BadgeLabel>
@@ -44,9 +44,12 @@ export default function BadgeExamples() {
 
       <Example
         title="Brand"
-        description="A colored badge tints toward its color, with a ring and text of the same hue."
+        description="The first badge uses the brand color for the tint and text. The second adds an inset ring in the same hue without changing its size."
         code={`
           <Badge $layer="brand">
+            <BadgeLabel>Beta</BadgeLabel>
+          </Badge>
+          <Badge $layer="brand" $border>
             <BadgeLabel>Beta</BadgeLabel>
           </Badge>
         `}
@@ -54,11 +57,14 @@ export default function BadgeExamples() {
         <Badge $layer="brand">
           <BadgeLabel>Beta</BadgeLabel>
         </Badge>
+        <Badge $layer="brand" $border>
+          <BadgeLabel>Beta</BadgeLabel>
+        </Badge>
       </Example>
 
       <Example
         title="Custom color"
-        description="Any CSS color sets the tint, the ring and the text through the same path as a named color."
+        description="Any CSS color can set the tint and text color."
         code={`
           <Badge $layer="#635bff">
             <BadgeLabel>Enterprise</BadgeLabel>
@@ -102,19 +108,19 @@ export default function BadgeExamples() {
         title="Outline"
         description="A see-through badge with a neutral ring that shows on every surface."
         code={`
-          <Badge $layer="transparent" $edgeWeight="normal">
+          <Badge $layer="transparent" $border $edgeWeight="normal">
             <BadgeLabel>Optional</BadgeLabel>
           </Badge>
         `}
       >
-        <Badge $layer="transparent" $edgeWeight="normal">
+        <Badge $layer="transparent" $border $edgeWeight="normal">
           <BadgeLabel>Optional</BadgeLabel>
         </Badge>
       </Example>
 
       <Example
         title="Flat tint"
-        description="The tint alone separates the badge. No ring shows, also inside a bordered frame such as this box."
+        description="Setting the border to false removes it even in forced colors."
         code={`
           <Badge $layer="warning" $border={false}>
             <BadgeLabel>Needs review</BadgeLabel>
@@ -144,12 +150,12 @@ export default function BadgeExamples() {
         title="Raw ring"
         description="The ring paints the exact color of the badge, at full strength."
         code={`
-          <Badge $layer="brand" $edgeRaw>
+          <Badge $layer="brand" $border $edgeRaw>
             <BadgeLabel>Verified</BadgeLabel>
           </Badge>
         `}
       >
-        <Badge $layer="brand" $edgeRaw>
+        <Badge $layer="brand" $border $edgeRaw>
           <BadgeLabel>Verified</BadgeLabel>
         </Badge>
       </Example>
@@ -172,12 +178,12 @@ export default function BadgeExamples() {
         title="Hue"
         description="A hue changes the tint, the ring and the text together."
         code={`
-          <Badge $layer="brand" $hue="green">
+          <Badge $layer="brand" $hue="green" $border>
             <BadgeLabel>Approved</BadgeLabel>
           </Badge>
         `}
       >
-        <Badge $layer="brand" $hue="green">
+        <Badge $layer="brand" $hue="green" $border>
           <BadgeLabel>Approved</BadgeLabel>
         </Badge>
       </Example>
