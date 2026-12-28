@@ -878,6 +878,25 @@ test("an answer counts only for its conflict", async () => {
   ]);
 });
 
+test("the line of a conflict is where its side starts", async () => {
+  const getTexts = (line: string) => `// One.\n${line}export const B = 1;\n`;
+  const path = "src/ui/utils/number.ts";
+  const params = {
+    old: { "utils/number.ts": getTexts("export const A = 1;\n") },
+    next: {
+      "utils/number.ts": `// New.\n// Two.\n${getTexts("export const A = 2;\n")}`,
+    },
+    // The person deleted the line that the new version changes.
+    project: { [path]: getTexts("") },
+  };
+  const taken = await update({ ...params, sides: { mine: [], new: [path] } });
+  expect(taken.texts[path]?.split("\n")[3]).toBe("export const A = 2;");
+  expect(taken.solved).toMatchObject([{ parts: [{ line: 4, mine: "" }] }]);
+  const kept = await update({ ...params, sides: { mine: [path], new: [] } });
+  expect(kept.texts[path]?.split("\n")[3]).toBe("export const B = 1;");
+  expect(kept.solved).toMatchObject([{ parts: [{ line: 4, mine: "" }] }]);
+});
+
 test("a chosen file can lose its conflict before the update runs again", async () => {
   const params = {
     old: { "utils/number.ts": numberText },

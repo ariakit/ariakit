@@ -196,8 +196,16 @@ function findEdits(text: string, ourTexts: string[]): Conflict["parts"] {
   }));
 }
 
+interface FindLineParams {
+  line: number;
+  before: string;
+  after: string;
+  /** Whether new lines directly before this one belong to its conflict. */
+  hasNewLines: boolean;
+}
+
 /** Finds where a line of a text is after a change of the text. */
-function findLine(line: number, before: string, after: string) {
+function findLine({ line, before, after, hasNewLines }: FindLineParams) {
   const index = line - 1;
   let offset = 0;
   for (const { buffer1, buffer2 } of diffIndices(
@@ -206,6 +214,7 @@ function findLine(line: number, before: string, after: string) {
   )) {
     const [start, count] = buffer1;
     if (index < start) break;
+    if (hasNewLines && index === start) return buffer2[0] + 1;
     // The line itself is different now, so this is where its new text starts.
     if (index < start + count) return buffer2[0] + 1;
     offset = buffer2[0] + buffer2[1] - (start + count);
@@ -1252,7 +1261,12 @@ export async function updateFiles({
       ...(conflict.to ? { to: homes } : {}),
       parts: conflict.parts.map((part) => ({
         ...part,
-        line: findLine(part.line, before, after),
+        line: findLine({
+          line: part.line,
+          before,
+          after,
+          hasNewLines: side === "new",
+        }),
       })),
     };
   };
