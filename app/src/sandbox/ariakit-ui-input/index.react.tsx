@@ -928,7 +928,7 @@ export default function InputExamples() {
             <Input />
             <Input disabled />
             <ComboboxProvider>
-              <ComboboxSelect />
+              <ComboboxSelect $kind="field" />
               <ComboboxPopover>…</ComboboxPopover>
             </ComboboxProvider>
           </Frame>
@@ -948,7 +948,7 @@ export default function InputExamples() {
             disabled
           />
           <ComboboxProvider defaultSelectedValue="Owner">
-            <ComboboxSelect aria-label="Workspace role" />
+            <ComboboxSelect $kind="field" aria-label="Workspace role" />
             <ComboboxPopover unmountOnHide>
               <ComboboxItem value="Owner" checkmark="before" />
               <ComboboxItem value="Member" checkmark="before" />

@@ -94,7 +94,7 @@ function DisclosureOptionalContent() {
           </Combobox>
           <ComboboxProvider defaultSelectedValue="Active">
             {headings && <ComboboxSelectLabel>Status</ComboboxSelectLabel>}
-            <ComboboxSelect aria-label="Status" />
+            <ComboboxSelect $kind="field" aria-label="Status" />
             <ComboboxPopover>
               <ComboboxItem value="Active" checkmark="before" />
               <ComboboxItem value="Complete" checkmark="before" />
@@ -954,7 +954,7 @@ export default function DisclosureExamples() {
               </ComboboxGroup>
             </Combobox>
             <ComboboxProvider defaultSelectedValue="Active">
-              <ComboboxSelect aria-label="Status" />
+              <ComboboxSelect $kind="field" aria-label="Status" />
               <ComboboxPopover>
                 <ComboboxItem value="Active" checkmark="before" />
                 <ComboboxItem value="Complete" checkmark="before" />

@@ -50,7 +50,6 @@ export default function Example() {
             aria-label="Switch section"
             displayValue=""
             $lightnessPush
-            $border={false}
             $p={0.5}
           />
           <ComboboxPopover>

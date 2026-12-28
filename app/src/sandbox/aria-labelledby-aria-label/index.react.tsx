@@ -60,7 +60,7 @@ export default function Example() {
 
       <ComboboxProvider defaultSelectedValue="Apple">
         <ComboboxSelectLabel>Fruit</ComboboxSelectLabel>
-        <ComboboxSelect aria-label="Custom select label" />
+        <ComboboxSelect $kind="field" aria-label="Custom select label" />
         <ComboboxPopover>
           <ComboboxList aria-label="Custom list label">
             <ComboboxItem value="Apple" checkmark="before" />

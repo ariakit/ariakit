@@ -38,7 +38,7 @@ export function CustomSelectionIcons() {
     <ComboboxProvider defaultSelectedValue={["Email"]}>
       <div className="flex flex-col items-start gap-2">
         <ComboboxSelectLabel>Notifications</ComboboxSelectLabel>
-        <Ariakit.ComboboxSelect {...comboboxSelect.jsx()}>
+        <Ariakit.ComboboxSelect {...comboboxSelect.jsx({ $kind: "field" })}>
           <ComboboxSelectedValue />
           <ComboboxSelectArrow $size="xl" style={{ width: 32, height: 24 }}>
             <ChevronsUpDownIcon />
@@ -95,7 +95,7 @@ export function SelectContent() {
       <div>
         <ComboboxProvider store={store}>
           <ComboboxSelectLabel>Fruit</ComboboxSelectLabel>
-          <ComboboxSelect />
+          <ComboboxSelect $kind="field" />
           <ComboboxPopover>
             <ComboboxItem value="Apple" checkmark="before" />
             <ComboboxItem value="Orange" checkmark="before" />
@@ -232,7 +232,7 @@ export function OptionalProps() {
       </Combobox>
       <ComboboxProvider defaultSelectedValue="Active">
         <ComboboxSelectLabel>Status</ComboboxSelectLabel>
-        <ComboboxSelect />
+        <ComboboxSelect $kind="field" />
         <ComboboxPopover gutter={undefined} shift={undefined}>
           <ComboboxItem value="Active" checkmark="before" />
           <ComboboxItem value="Complete" checkmark="before" />

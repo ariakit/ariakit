@@ -2,7 +2,7 @@ import * as ak from "@ariakit/react";
 import type { VariantProps } from "clava";
 import { cx, splitProps } from "clava";
 import { CheckIcon, CircleAlertIcon } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 import {
   createOptionalRender,
   createRender,
@@ -36,6 +36,9 @@ import {
 } from "../styles/combobox.ts";
 import { popoverPositioner } from "../styles/popover.ts";
 import { usePopoverPositionerProps } from "./popover.ariakit.react.tsx";
+
+// Whether a `ComboboxField` is around, so a select in it looks like a field.
+const ComboboxFieldContext = React.createContext(false);
 
 export interface ComboboxProps
   extends
@@ -147,7 +150,8 @@ export interface ComboboxFieldProps
  * Stacks a combobox or select label above its control and the control's error
  * and hints, or puts the label in a start column with
  * `$orientation="horizontal"`. The store connects the label; connect the texts
- * with `aria-describedby`.
+ * with `aria-describedby`. A `ComboboxSelect` in the field looks like a text
+ * field instead of a button.
  * @example
  * <ComboboxProvider>
  *   <ComboboxField>
@@ -162,7 +166,11 @@ export interface ComboboxFieldProps
  */
 export function ComboboxField(props: ComboboxFieldProps) {
   const [variantProps, rest] = splitProps(props, comboboxField);
-  return <ak.Role.div {...comboboxField.jsx(variantProps)} {...rest} />;
+  return (
+    <ComboboxFieldContext.Provider value={true}>
+      <ak.Role.div {...comboboxField.jsx(variantProps)} {...rest} />
+    </ComboboxFieldContext.Provider>
+  );
 }
 
 export interface ComboboxFieldContentProps
@@ -620,8 +628,10 @@ export interface ComboboxSelectLabelProps
  * A visible label for a combobox select button.
  * @example
  * <ComboboxProvider>
- *   <ComboboxSelectLabel>Fruit</ComboboxSelectLabel>
- *   <ComboboxSelect />
+ *   <ComboboxField>
+ *     <ComboboxSelectLabel>Fruit</ComboboxSelectLabel>
+ *     <ComboboxSelect />
+ *   </ComboboxField>
  *   <ComboboxPopover>
  *     <ComboboxItem value="Apple" />
  *   </ComboboxPopover>
@@ -664,10 +674,24 @@ export interface ComboboxSelectProps
 }
 
 /**
- * A button that shows the selected value and opens the suggestion list.
+ * A button that shows the selected value and opens the suggestion list. It
+ * looks like a `Button` by default, such as for a filter in a toolbar. In a
+ * `ComboboxField`, it looks like a text field, with the invalid and disabled
+ * styles of an `Input`. Set `$kind="field"` for that look without a
+ * `ComboboxField`, or `$kind="flat"` for the button look in one. A select with
+ * a color or `"transparent"` in `$layer` always keeps the button look.
  * @example
  * <ComboboxProvider defaultSelectedValue="Apple">
  *   <ComboboxSelect aria-label="Fruit" />
+ *   <ComboboxPopover>
+ *     <ComboboxItem value="Apple" />
+ *     <ComboboxItem value="Orange" />
+ *   </ComboboxPopover>
+ * </ComboboxProvider>
+ * @example
+ * <ComboboxProvider defaultSelectedValue="Apple">
+ *   <ComboboxSelectLabel>Fruit</ComboboxSelectLabel>
+ *   <ComboboxSelect $kind="field" />
  *   <ComboboxPopover>
  *     <ComboboxItem value="Apple" />
  *     <ComboboxItem value="Orange" />
@@ -681,6 +705,7 @@ export function ComboboxSelect({
   placeholder,
   ...props
 }: ComboboxSelectProps) {
+  const inField = React.useContext(ComboboxFieldContext);
   const [variantProps, rest] = splitProps(props, comboboxSelect);
   const arrow = chevron !== false && <ComboboxSelectArrow $mx="closeGap" />;
   const iconElement = isRenderable(icon) && (
@@ -690,6 +715,7 @@ export function ComboboxSelect({
     <ak.ComboboxSelect
       {...comboboxSelect.jsx({
         ...variantProps,
+        $kind: variantProps.$kind ?? (inField ? "field" : undefined),
         $disabled: variantProps.$disabled ?? rest.disabled,
       })}
       {...rest}
