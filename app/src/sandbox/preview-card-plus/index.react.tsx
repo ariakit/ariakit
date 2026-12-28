@@ -1,3 +1,6 @@
+import { edge } from "@ariakit/ui/styles/edge";
+// The site pages load the styles of the card, but sandboxes don't.
+import "#app/styles/gallery.css";
 import {
   getPreviewCardTitleId,
   PreviewCard,
@@ -12,7 +15,9 @@ export default function Example() {
     <section
       id="dialog-wizard"
       aria-labelledby={getPreviewCardTitleId("dialog-wizard-title")}
-      className="w-lg max-w-full"
+      // The lines inside the card take the edge color of the surface around it,
+      // which is the shell on a site page.
+      {...edge.jsx({ className: "w-lg max-w-full" })}
     >
       <PreviewCard
         sectionId="dialog-wizard"

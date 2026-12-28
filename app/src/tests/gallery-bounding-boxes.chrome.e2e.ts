@@ -19,7 +19,7 @@ async function getTileBoundingBox(page: Page, title: string) {
   if (index === -1) throw new Error(`No tile ${title}`);
   const box = await tiles
     .nth(index)
-    .locator("[data-preview-tile]")
+    .locator("[data-preview-card]")
     .evaluate((element) => {
       const { left, right } = element.getBoundingClientRect();
       return { left, right };
@@ -151,7 +151,7 @@ test("paints the brand corners of an active tile over the tiles around it", asyn
   await expect
     .poll(() => getEdges(tile))
     .toMatchObject({ box: "visible", boxBrand: true });
-  const box = await tile.locator("[data-preview-tile]").boundingBox();
+  const box = await tile.locator("[data-preview-card]").boundingBox();
   if (!box) throw new Error("The tile has no box");
   const right = box.x + box.width;
   const bottom = box.y + box.height;

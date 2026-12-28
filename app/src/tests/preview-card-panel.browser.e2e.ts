@@ -214,13 +214,12 @@ for (const { path, name, place } of [
     await gotoAndSettle(page, path);
     const card = await getCard(page, name);
     await openCode(card);
-    // The panel is the last part of a card outside a gallery.
-    const panel = card.locator("[data-preview-card] > :last-child");
-    await expect.poll(() => hasBrandEdge(panel)).toBe(true);
+    const cardWindow = card.locator("[data-preview-card]");
+    await expect.poll(() => hasBrandEdge(cardWindow)).toBe(true);
     await page.getByRole("heading", { level: 1 }).click();
-    await expect.poll(() => hasBrandEdge(panel)).toBe(false);
+    await expect.poll(() => hasBrandEdge(cardWindow)).toBe(false);
     await getCode(card).click();
-    await expect.poll(() => hasBrandEdge(panel)).toBe(true);
+    await expect.poll(() => hasBrandEdge(cardWindow)).toBe(true);
   });
 }
 

@@ -376,7 +376,7 @@ test("the active part of the top ruler goes under the bounding box of a tile", a
     .click();
   await expect(page.locator("[data-app-ruler-selection]")).toBeVisible();
   const part = await getBox(page, '[data-app-ruler-part="top"]');
-  const tile = await getBox(page, "[data-preview-tile][data-preview-active]");
+  const tile = await getBox(page, "[data-preview-card][data-preview-active]");
   expect(tile.left).toBeGreaterThan(part.left + 4);
   expect(tile.left).toBeLessThan(part.right - 4);
   // The square is around the corner of the tile. Its upper half is over the

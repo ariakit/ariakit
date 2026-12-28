@@ -29,8 +29,8 @@ export async function waitForShownFrame(page: Page, title: string) {
 }
 
 // A page with the Combobox Group example in a card outside a gallery. The cards
-// of a gallery are tiles, and this card keeps the window, with no minimum
-// height, so its frame has no floor and no grid row to fill.
+// of a gallery are tiles of a grid, and this card is on its own, with no
+// minimum height, so its frame has no floor and no grid row to fill.
 export const COMBOBOX_GROUP_GUIDE = "/react/components/getting-started/";
 
 // The frame of the Combobox Group card loads another preview, as it does after
@@ -97,20 +97,16 @@ export async function waitForArticle(article: Locator) {
   await status.filter({ hasText: "Article loaded" }).waitFor();
 }
 
-// The viewport edge is a ring. The border color follows the edge color even
-// with no border to paint, so it would not show that the edge changed.
+// A gallery tile rings its whole window, not its viewport, with a layer that
+// shows while the preview is active. A tile of a recipe gallery selects its
+// bounding box instead, which outlines the tile on the lines of the grid, and
+// hides the ring.
 export async function getViewportEdge(viewport: Locator) {
   return viewport.evaluate((element) => {
-    // A gallery tile rings the whole tile instead of its viewport, with a layer
-    // that shows while the preview is active. A tile of a recipe gallery
-    // selects its bounding box instead, which outlines the tile on the lines of
-    // the grid, and hides the ring.
-    const tile = element.closest("[data-preview-tile]");
-    const ring = tile?.querySelector(":scope > [data-preview-ring]");
-    if (!ring) return getComputedStyle(element).boxShadow;
+    const card = element.closest("[data-preview-card]");
     const edges = [
-      ring,
-      tile?.querySelector(":scope > [data-tile-bounding-box]"),
+      card?.querySelector(":scope > [data-preview-ring]"),
+      card?.querySelector(":scope > [data-tile-bounding-box]"),
     ];
     return edges
       .map((edge) => {
@@ -124,10 +120,8 @@ export async function getViewportEdge(viewport: Locator) {
 
 // The brand token and the computed edge write the same color in different
 // formats, so an element with the brand color resolves the token as the browser
-// writes the edge. The site theme can change the brand color. A gallery tile
-// rings the whole tile instead of its viewport, with a layer that it marks
-// while the preview is active. A tile of a recipe gallery selects its bounding
-// box, which outlines the tile on the lines of the grid in place of the ring.
+// writes the edge. The site theme can change the brand color. A card outside a
+// gallery has the brand color on its border instead of a ring.
 export async function hasBrandEdge(viewport: Locator) {
   return viewport.evaluate((element) => {
     const doc = element.ownerDocument;
@@ -136,15 +130,15 @@ export async function hasBrandEdge(viewport: Locator) {
     doc.body.append(probe);
     const brand = getComputedStyle(probe).color;
     probe.remove();
-    const tile = element.closest("[data-preview-tile]");
-    const edges: Element[] = tile
-      ? Array.from(
-          tile.querySelectorAll(
-            ":scope > [data-preview-ring][data-active], :scope > [data-tile-bounding-box][data-selected]",
-          ),
-        )
-      : [element];
-    return edges.some((edge) => {
+    const card = element.closest("[data-preview-card]");
+    if (!card) return false;
+    const { borderTopWidth, borderTopColor } = getComputedStyle(card);
+    // The border color follows the edge color even with no border to paint.
+    if (borderTopWidth !== "0px") return borderTopColor === brand;
+    const edges = card.querySelectorAll(
+      ":scope > [data-preview-ring][data-active], :scope > [data-tile-bounding-box][data-selected]",
+    );
+    return [...edges].some((edge) => {
       const { visibility, boxShadow } = getComputedStyle(edge);
       return visibility === "visible" && boxShadow.includes(brand);
     });

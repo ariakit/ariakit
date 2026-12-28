@@ -7,11 +7,24 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
-/* The gallery of a recipe or a component page: tiles in a grid, with lines of
-   1px between them and no gaps, across main between its rulers. The layout
-   places each tile for each column count at build time, and the width of the
-   shell and its open sidebars pick the count, so the gallery needs no script.
-   See gallery-tiles.ts and the columns at the end of this file. */
+/* The preview cards of a page. Most are in the gallery of a recipe or a
+   component page: tiles in a grid, with lines of 1px between them and no gaps,
+   across main between its rulers. The layout places each tile for each column
+   count at build time, and the width of the shell and its open sidebars pick
+   the count, so the gallery needs no script. See gallery-tiles.ts and the
+   columns at the end of this file. */
+
+/* The values that the grid and the parts of each card share. A card can also be
+   on its own, without a grid, such as in a guide. */
+.preview-grid,
+[data-preview-card-root] {
+  /* The lines of the grid and of a card continue the edges of the shell. */
+  --tile-edge: var(--ak-edge);
+  /* The surface of the handle bar while it's in use. */
+  --tile-push: color-mix(in oklab, var(--ak-text) 7%, var(--ak-layer));
+  /* The top bar of a card: its buttons and the space around them. */
+  --tile-bar-height: 2.875rem;
+}
 
 /* -------------------------------------------------------------------------- */
 /* Grid                                                                       */
@@ -42,12 +55,6 @@
 }
 
 .preview-grid {
-  /* The lines of the grid continue the edges of the shell. */
-  --tile-edge: var(--ak-edge);
-  /* The surface of the handle bar while it's in use. */
-  --tile-push: color-mix(in oklab, var(--ak-text) 7%, var(--ak-layer));
-  /* The top bar of a tile: its buttons and the space around them. */
-  --tile-bar-height: 2.875rem;
   /* The tallest that a tile gets without its content: a card fits on the
      screen below the sticky headers, so its example scrolls in a short window.
      See preview-grid.astro. */
@@ -133,14 +140,14 @@
 /* Stage                                                                      */
 /* -------------------------------------------------------------------------- */
 
-/* A resizable tile has a darker canvas with dots behind its preview. See
+/* A resizable card has a darker canvas with dots behind its preview. See
    PreviewCardStage in preview-card.react.tsx. The box of the preview and its
    handle is the last child of the stage, and its end line closes a narrower
    preview. At the full width, the stage clips the line. The line is an edge
-   over the surface of the tile, so it has the color of the other lines over
-   the darker canvas too. The box has the surface of the tile, so the scroll
-   fades of an inline example show the tile, not the canvas. */
-[data-preview-tile] [data-preview-stage] {
+   over the surface of the card, so it has the color of the other lines over
+   the darker canvas too. The box has the surface of the card, so the scroll
+   fades of an inline example show the card, not the canvas. */
+[data-preview-card] [data-preview-stage] {
   overflow-x: clip;
 
   & > div:last-child {
@@ -168,7 +175,7 @@
    squares center on it, in the padding of main below. At the edge of the
    screen, where main has no side rulers, the squares stick to it and show
    whole. */
-[data-preview-tile] > [data-tile-bounding-box] {
+[data-preview-card] > [data-tile-bounding-box] {
   position: absolute;
   inset: 0;
 }
@@ -203,10 +210,10 @@
   visibility: hidden;
 }
 
-/* The brand edge marks an active tile, also while it has the focus, so the
+/* The brand edge marks an active card, also while it has the focus, so the
    outline of the browser would double it. Forced colors remove the edge. */
 @media not (forced-colors: active) {
-  [data-preview-tile][data-preview-active] {
+  [data-preview-card][data-preview-active] {
     outline: none;
   }
 }
@@ -215,8 +222,8 @@
 /* Scroll fades                                                               */
 /* -------------------------------------------------------------------------- */
 
-/* A tile bar has no rule below it, so an inline example that scrolls in its
-   tile fades at the top and bottom edges that hide content. Scroll-driven
+/* The bar of a card can have no rule below it, so an inline example that scrolls
+   in its card fades at the top and bottom edges that hide content. Scroll-driven
    animations move the fades. Browsers without them show none. */
 
 @property --tile-fade-start {
@@ -246,7 +253,7 @@
 /* Without a scroll timeline, the animations would run on time and fill
    forwards, which would keep the top fade on an example that doesn't scroll. */
 @supports (animation-timeline: scroll()) {
-  [data-preview-tile] [data-preview-inline] {
+  [data-preview-card] [data-preview-inline] {
     mask-image: linear-gradient(
       to bottom,
       #0000,
@@ -456,14 +463,14 @@
 
     & > [data-tile-card],
     & > [data-tile-card] > astro-island,
-    & [data-preview-tile-root],
-    & [data-preview-tile] {
+    & [data-preview-card-root],
+    & [data-preview-card] {
       --tile-bounding-box-start: inherit;
       --tile-bounding-box-end: inherit;
     }
   }
 
-  [data-preview-tile] > [data-tile-bounding-box] {
+  [data-preview-card] > [data-tile-bounding-box] {
     --tile-bounding-box-start: inherit;
     --tile-bounding-box-end: inherit;
     --bounding-box-room-start: max(

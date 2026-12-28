@@ -177,7 +177,7 @@ const commandHtml =
     // The spans of the tile for each column count of the grid.
     style: getGalleryTileStyle(tile),
     // A page that fills its tile takes a window of its own size.
-    "data-fullscreen": tile && fullscreen ? "" : undefined,
+    "data-fullscreen": fullscreen ? "" : undefined,
   })}
   {className}
 >
@@ -185,7 +185,7 @@ const commandHtml =
       they drop the band gutter and align with the surrounding content. */}
   <Frame
     $p="var(--app-gutter)"
-    data-tile-card={tile ? "" : undefined}
+    data-tile-card
     className="grid grid-cols-1 py-0! [.ui-prose>.ui-shell-wide>&]:px-0! [.preview-grid>.ui-shell-wide>&]:px-0!"
   >
     {/* A card hydrates as it comes near the viewport, so an inline example,

@@ -46,7 +46,7 @@ export function setupRulerSelection() {
   const observer = new ResizeObserver(update);
 
   const updateTile = () => {
-    tile = document.querySelector("[data-preview-tile][data-preview-active]");
+    tile = document.querySelector("[data-preview-card][data-preview-active]");
     observer.disconnect();
     if (tile) {
       observer.observe(tile);
