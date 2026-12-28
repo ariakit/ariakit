@@ -260,9 +260,8 @@ export function PreviewCard({
         // it, so focus stays in the window.
         data-preview-card
         data-preview-tile={tile || undefined}
-        // An active tile paints above the tiles around it, whose bounding boxes
-        // share its corners, so its selected bounding box stays whole. See
-        // gallery.css.
+        // Marks the active tile for the outline in gallery.css and for the top
+        // ruler. See ruler-selection.ts.
         data-preview-active={(tile && active) || undefined}
         tabIndex={-1}
         onKeyDown={(event) => {

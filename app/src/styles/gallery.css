@@ -197,12 +197,8 @@
 
 /* The bounding box of an active tile is selected: its outline and its squares
    take the brand edge on the lines of the grid, in place of the ring inside
-   the tile. The tile paints above the tiles around it, whose squares share its
-   corners and reach into it. */
-.preview-grid [data-preview-tile][data-preview-active] {
-  z-index: 1;
-}
-
+   the tile. Its own z-index raises it above the squares of the tiles around it,
+   which share its corners. A z-index on the tile would keep it in the tile. */
 [data-tile-bounding-boxes] [data-preview-ring] {
   visibility: hidden;
 }
