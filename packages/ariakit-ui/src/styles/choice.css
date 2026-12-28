@@ -119,7 +119,7 @@
 
 @utility ui-choice {
   appearance: none;
-  --check-mark-box: var(--size);
+  --check-mark-box: var(--slot-box);
   --slot-icon-size: var(--check-mark-size);
   /* Restore text-line alignment for bare inputs; flex and grid parents still
      control placement. */
@@ -185,7 +185,7 @@
       @apply size-(--choice-dot-size);
       /* The fill changes at once, and the bullet grows from the center. */
       @apply scale-0;
-      --choice-dot-inner: calc(var(--size) - 2 * var(--border-width));
+      --choice-dot-inner: calc(var(--slot-box) - 2 * var(--border-width));
       /* Aim for half the inner box. Use whole-pixel gaps because rounding each
          edge to a device pixel can shift the bullet off center. */
       --choice-dot-size: calc(
@@ -205,11 +205,11 @@
   }
 
   &:where(.ui-choice--mark-switch) {
-    width: calc(var(--size) * 1.75);
+    width: calc(var(--slot-box) * 1.75);
     /* Moving between the centers of the round ends keeps any thumb size
        concentric with the track. */
     --choice-switch-dir: 1;
-    --choice-switch-travel: calc(var(--size) * 0.375 * var(--choice-switch-dir));
+    --choice-switch-travel: calc(var(--slot-box) * 0.375 * var(--choice-switch-dir));
 
     @variant after {
       @apply -translate-x-(--choice-switch-travel);

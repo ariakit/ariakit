@@ -205,37 +205,12 @@ function drawsBorder(variants: VariantProps<typeof frame>) {
 const floatingClass = [
   // First and last item selectors skip floating slots.
   "ui-slot-frame-floating",
-  "m-0! absolute border",
+  "ui-slot-frame-slot--floating border",
   "in-[.ui-control,.ui-badge]:[--bg-parent:var(--ak-layer-parent)] border-(--bg-parent)",
   // A floating slot hangs over the surface around its parent, so its border
   // takes that color and reads as a cut-out.
   "[.ak-layer>&]:ak-outset",
-  // What fills the slot sits inside this border, so a round count stays
-  // round. The selector wins over the base --slot-height.
-  "[&.ui-slot-frame-slot]:[--slot-height:calc(var(--size)*var(--row-span)-2px)]",
 ];
-
-// Translate by half the slot size so a long badge keeps its round end on the
-// corner and grows inward. Reverse the physical translations in RTL to follow
-// the logical insets.
-const floatingCornerClasses = {
-  "top-start": [
-    "top-0 inset-s-0 -translate-y-1/2",
-    "-translate-x-[calc(var(--size)/2)] rtl:translate-x-[calc(var(--size)/2)]",
-  ],
-  "top-end": [
-    "top-0 inset-e-0 -translate-y-1/2",
-    "translate-x-[calc(var(--size)/2)] rtl:-translate-x-[calc(var(--size)/2)]",
-  ],
-  "bottom-start": [
-    "bottom-0 inset-s-0 translate-y-1/2",
-    "-translate-x-[calc(var(--size)/2)] rtl:translate-x-[calc(var(--size)/2)]",
-  ],
-  "bottom-end": [
-    "bottom-0 inset-e-0 translate-y-1/2",
-    "translate-x-[calc(var(--size)/2)] rtl:-translate-x-[calc(var(--size)/2)]",
-  ],
-};
 
 /**
  * A text-aligned slot in a slot frame for an icon, avatar, badge, thumbnail,
@@ -393,20 +368,29 @@ export const slotFrameSlot = cv({
       };
     },
     /**
-     * Renders the slot as a floating element on a corner of its parent. It
-     * hangs over the corner by half its size, so a square slot is centered on
-     * the corner, and a wide badge grows into the parent. `true` is the top
-     * corner at the end of the row, the same as `top-end`. `start` and `end`
-     * follow the text direction. A floating `box` on another slot, such as a
-     * count on an icon, takes the size of that slot, and elsewhere it is one
-     * line tall. `$size` sets another size.
+     * Renders the slot as a floating element on a corner or in the middle of an
+     * edge of its parent. It hangs over that place by half its size, so a
+     * square slot is centered on it, and a wide badge grows into the parent. A
+     * corner that is too round for the slot to hide moves the slot in, up to
+     * the curve. In a parent taller than one line, a very large radius moves it
+     * less. `true` is the top corner at the end of the row, the same as
+     * `top-end`. `start` and `end` follow the text direction. `top` and
+     * `bottom` are the middle of the edge. A floating `box` on another slot,
+     * such as a count on an icon, takes the size of that slot, and elsewhere it
+     * is one line tall. `$size` sets another size. The size rounds to an even
+     * number of pixels, so that an icon in the slot stays in the middle.
      */
     $floating: {
-      true: [floatingClass, floatingCornerClasses["top-end"]],
-      "top-start": [floatingClass, floatingCornerClasses["top-start"]],
-      "top-end": [floatingClass, floatingCornerClasses["top-end"]],
-      "bottom-start": [floatingClass, floatingCornerClasses["bottom-start"]],
-      "bottom-end": [floatingClass, floatingCornerClasses["bottom-end"]],
+      true: [floatingClass, "ui-slot-frame-slot--floating-top-end"],
+      "top-start": [floatingClass, "ui-slot-frame-slot--floating-top-start"],
+      top: [floatingClass, "ui-slot-frame-slot--floating-top"],
+      "top-end": [floatingClass, "ui-slot-frame-slot--floating-top-end"],
+      "bottom-start": [
+        floatingClass,
+        "ui-slot-frame-slot--floating-bottom-start",
+      ],
+      bottom: [floatingClass, "ui-slot-frame-slot--floating-bottom"],
+      "bottom-end": [floatingClass, "ui-slot-frame-slot--floating-bottom-end"],
     },
     /**
      * Scales the slot height by the number of text rows. Use `1` to align with

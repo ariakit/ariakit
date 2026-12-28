@@ -27,7 +27,10 @@ import {
   ButtonSeparator,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import type { ButtonLabelProps } from "@ariakit/ui/components/button.ariakit.react";
+import type {
+  ButtonLabelProps,
+  ButtonProps,
+} from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
   Input,
@@ -43,6 +46,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
+  Check,
   ChevronDown,
   Command,
   FileText,
@@ -189,24 +193,30 @@ function StackedLabels() {
   );
 }
 
-const floatingCorners = [
+const floatingPlaces = [
   "top-start",
   "top-end",
+  "top",
+  "bottom",
   "bottom-start",
   "bottom-end",
 ] as const;
 
+interface FloatingPlacesProps extends Pick<ButtonProps, "$rounded"> {
+  labels: readonly string[];
+}
+
 /**
- * One button for each corner of a floating badge, in the order of the corner
- * names. The labels name the corners in the language of the surrounding text.
+ * One button for each place of a floating badge. The labels name the places in
+ * the language of the surrounding text.
  */
-function FloatingCorners({ labels }: { labels: readonly string[] }) {
+function FloatingPlaces({ labels, $rounded }: FloatingPlacesProps) {
   return (
     <div className="grid grid-cols-2 gap-6 p-3">
-      {floatingCorners.map((corner, index) => (
-        <Button key={corner} $lightnessPush>
+      {floatingPlaces.map((place, index) => (
+        <Button key={place} $lightnessPush $rounded={$rounded}>
           <ButtonLabel>{labels[index]}</ButtonLabel>
-          <ButtonSlot $kind="box" $floating={corner}>
+          <ButtonSlot $kind="box" $floating={place}>
             <Badge $kind="solid" $round>
               {index + 1}
             </Badge>
@@ -216,6 +226,15 @@ function FloatingCorners({ labels }: { labels: readonly string[] }) {
     </div>
   );
 }
+
+const floatingPlaceLabels = [
+  "Top start",
+  "Top end",
+  "Top",
+  "Bottom",
+  "Bottom start",
+  "Bottom end",
+];
 
 /**
  * Links whose author marks idle links with an empty or false aria-current and
@@ -1373,8 +1392,8 @@ export default function ButtonExamples() {
       </Example>
 
       <Example
-        title="Floating corners"
-        description="A corner name places the floating badge on that corner of the button. The start and end follow the text direction."
+        title="Floating places"
+        description="The badge is centered on the corner that its name gives, or on the middle of the top or bottom edge. The start and end follow the text direction."
         code={`
           <Button $lightnessPush>
             <ButtonLabel>Top start</ButtonLabel>
@@ -1383,21 +1402,63 @@ export default function ButtonExamples() {
             </ButtonSlot>
           </Button>
           <Button $lightnessPush>
-            <ButtonLabel>Bottom end</ButtonLabel>
-            <ButtonSlot $kind="box" $floating="bottom-end">
+            <ButtonLabel>Bottom</ButtonLabel>
+            <ButtonSlot $kind="box" $floating="bottom">
               <Badge $kind="solid" $round>4</Badge>
             </ButtonSlot>
           </Button>
         `}
       >
-        <FloatingCorners
-          labels={["Top start", "Top end", "Bottom start", "Bottom end"]}
-        />
+        <FloatingPlaces labels={floatingPlaceLabels} />
       </Example>
 
       <Example
-        title="Floating corners right to left"
-        description="In right-to-left text, the start corners are on the right, and the end corners are on the left."
+        title="Floating places on round buttons"
+        description="A round end shows beside the badge, so the badge moves in from the corner of the box. The marks on the two round icon buttons are smaller. The one on the corner moves in further, and the icon in each mark has the same space on every side."
+        code={`
+          <Button $rounded="full" $lightnessPush>
+            <ButtonLabel>Top end</ButtonLabel>
+            <ButtonSlot $kind="box" $floating>
+              <Badge $kind="solid" $round>2</Badge>
+            </ButtonSlot>
+          </Button>
+          <Button aria-label="Shared folder" $rounded="full" $lightnessPush>
+            <ButtonSlot><FolderOpen /></ButtonSlot>
+            <ButtonSlot $floating="bottom-end" $layer="success" aria-hidden>
+              <Check />
+            </ButtonSlot>
+          </Button>
+        `}
+      >
+        <FloatingPlaces labels={floatingPlaceLabels} $rounded="full" />
+        <div className="flex items-start gap-6 p-3">
+          <Button aria-label="Shared folder" $rounded="full" $lightnessPush>
+            <ButtonSlot>
+              <FolderOpen />
+            </ButtonSlot>
+            <ButtonSlot $floating="bottom-end" $layer="success" aria-hidden>
+              <Check />
+            </ButtonSlot>
+          </Button>
+          <Button
+            aria-label="Shared inbox"
+            $rounded="full"
+            $lightnessPush
+            className="text-sm"
+          >
+            <ButtonSlot>
+              <Inbox />
+            </ButtonSlot>
+            <ButtonSlot $floating="bottom" $layer="success" aria-hidden>
+              <Check />
+            </ButtonSlot>
+          </Button>
+        </div>
+      </Example>
+
+      <Example
+        title="Floating places right to left"
+        description="In right-to-left text, the start corners are on the right, and the end corners are on the left. The middle stays in the middle."
         code={`
           <div dir="rtl">
             <Button $lightnessPush>
@@ -1410,10 +1471,12 @@ export default function ButtonExamples() {
         `}
       >
         <div dir="rtl" lang="ar" className="w-full">
-          <FloatingCorners
+          <FloatingPlaces
             labels={[
               "أعلى البداية",
               "أعلى النهاية",
+              "أعلى",
+              "أسفل",
               "أسفل البداية",
               "أسفل النهاية",
             ]}

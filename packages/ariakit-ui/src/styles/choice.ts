@@ -38,7 +38,7 @@ const disabledWithinDescendants = cx(
 // Scale the box away without freeing its space, in a row or on a corner.
 const offHiddenClasses = [
   "ui-choice-off:scale-0",
-  // Scaling from the center leaves a floating box's translation intact.
+  // Scaling from the center keeps a floating box on its corner.
   "motion-safe:ui-choice-on:transition-[scale]",
   "motion-safe:ui-choice-on:duration-(--duration-overshoot)",
   "motion-safe:ui-choice-on:ease-overshoot",
