@@ -27,9 +27,9 @@ export const badge = cv({
   variants: {
     /**
      * Sets how the badge is painted. `tint` blends the `$layer` color into the
-     * parent surface, with an edge and colored text. `solid` fills the badge
-     * with the `$layer` color, which defaults to `brand`. Each one only changes
-     * the default of other variants, so these still override it.
+     * parent surface and colors the text. Use `$border` to add an inset ring.
+     * `solid` fills the badge with the `$layer` color, which defaults to
+     * `brand`. Other variants can override these defaults.
      * @default "tint"
      */
     $kind: { tint: "", solid: "" },
@@ -73,22 +73,23 @@ export const badge = cv({
     $p: 0.5,
     $border(defaultValue, variants) {
       if (variants.$kind === "solid") return defaultValue;
+      // An explicit border type needs its own width. Otherwise, leave the
+      // border unset so the slot frame adds one only in forced colors.
+      if (variants.$borderType == null) return defaultValue;
       return defaultValue ?? true;
     },
     $borderType(defaultValue, variants) {
-      // An inset border draws a ring even without $border, since the ring width
-      // inherits.
       if (variants.$kind === "solid") return defaultValue;
-      // Replace only frame's auto default; $border={false} and "inherit" clear
-      // the ring.
+      // Only replace the frame's default for a requested border. An
+      // unconditional inset ring would pick up a parent frame's width.
       return defaultValue === "auto" ? "inset" : defaultValue;
     },
     $edgeWeight(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       if (variants.$kind === "solid") return defaultValue;
       if (variants.$edgeRaw) return defaultValue;
-      // Colored badges keep a tinted edge; neutral badges show it only at high
-      // contrast.
+      // When requested, the border follows the tint. On neutral badges it shows
+      // only at high contrast.
       if (isLayerColor(variants.$layer)) return "medium";
       return "adaptive";
     },

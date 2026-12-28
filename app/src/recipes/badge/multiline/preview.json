@@ -1,0 +1,4 @@
+{
+  "title": "Multiline Text",
+  "description": "A trail permit with a title and a date in SlotFrameContent and an outlined Badge in a box SlotFrameSlot. The badge stays one line tall even when the title wraps. Use it to align a status with the first line of a longer row."
+}
