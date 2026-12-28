@@ -70,7 +70,7 @@ export interface RadioGroupProps
    * with descriptions. `auto` is the default `md` size. With
    * `$kind="segmented"`, it sets the gap between the segments instead, and
    * `auto` uses the padding of the segmented control, or one spacing step
-   * without a surface.
+   * without a surface or an edge.
    * @default "auto"
    */
   $gap?: VariantProps<typeof buttonGroup>["$gap"];

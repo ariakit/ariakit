@@ -203,7 +203,10 @@ export default function SegmentedControlExamples() {
         description="The segments look like a row of buttons, and the selected one is filled."
         code={`<RadioGroup $kind="segmented" $layer="transparent" />`}
       >
-        <Segments name="No surface" $layer="transparent" />
+        <div className="grid gap-4">
+          <Segments name="No surface" $layer="transparent" />
+          <Segments name="Automatic gap" $layer="transparent" $gap="auto" />
+        </div>
       </Example>
 
       <Example

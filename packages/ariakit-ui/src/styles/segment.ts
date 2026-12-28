@@ -1,6 +1,6 @@
 import { cv, cx } from "clava";
 import type { VariantProps } from "clava";
-import { getPaddingValue } from "../utils/styles.ts";
+import { getPaddingValue, isAutoGap } from "../utils/styles.ts";
 import { frame } from "./frame.ts";
 import { hasLayerBackground } from "./layer.ts";
 import { paintsSurface, selected } from "./selected.ts";
@@ -211,6 +211,16 @@ function hasGroupBox(variants: SegmentGroupVariants) {
 }
 
 /**
+ * Whether the automatic gap of a segmented group would join its segments. It
+ * follows the padding, which a group without a box doesn't have.
+ */
+function hasAutoSegmentGap(variants: SegmentGroupVariants) {
+  if (hasGroupBox(variants)) return false;
+  if (variants.$p !== "none") return false;
+  return variants.$gap == null || isAutoGap(variants.$gap);
+}
+
+/**
  * Adds the segmented kind to a group of segments. On a surface, the group looks
  * like one button, with the selected segment lifted inside it. Without one, the
  * segments look like a row of buttons, and the selected one is filled. A group
@@ -264,21 +274,17 @@ export const segmentGroup = cv({
       if (variants.$kind !== "segmented") return defaultValue;
       return hasGroupBox(variants) ? "2px" : "none";
     },
-    $gap(defaultValue, variants) {
-      if (variants.$kind !== "segmented") return defaultValue;
-      if (hasGroupBox(variants)) return defaultValue;
-      // Without padding, the automatic gap would join the segments.
-      if (variants.$p !== "none") return defaultValue;
-      return 1;
-    },
     $edgeWeight(defaultValue, variants) {
       if (variants.$kind !== "segmented") return defaultValue;
       if (variants.$edgeRaw) return defaultValue;
       return defaultValue ?? "light";
     },
   },
-  refine({ variants, addClass }) {
+  refine({ variants, addClass, setVariants }) {
     if (variants.$kind !== "segmented") return;
+    if (hasAutoSegmentGap(variants)) {
+      setVariants({ $gap: 1 });
+    }
     // A group that doesn't fit scrolls, which clips the shadow of the thumb at
     // the padding box. The focus ring fits inside it.
     addClass(carouselFrameClass);

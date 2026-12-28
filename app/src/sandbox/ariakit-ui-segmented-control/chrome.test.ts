@@ -47,6 +47,26 @@ test("keeps the surface of a selected segment while pressed", async () => {
   await userEvent.pointer("[/MouseLeft]");
 });
 
+// The automatic gap follows the padding of the group, which would join these
+// segments.
+// https://github.com/ariakit/ariakit/pull/9232#discussion_r5079150363
+test("keeps segments apart with an automatic gap and no surface", async () => {
+  const group = page.getByRole("radiogroup", { name: "Automatic gap" });
+  const getGap = () => {
+    const boxes = ["List", "Grid"].map((name) => {
+      const radio = group.getByRole("radio", { name }).element();
+      const label = radio.closest("label");
+      if (!label) throw new Error("Missing segment label");
+      return label.getBoundingClientRect();
+    });
+    const [list, grid] = boxes;
+    if (!list) return;
+    if (!grid) return;
+    return grid.left - list.right;
+  };
+  await expect.poll(getGap).toBe(4);
+});
+
 // The hover state isn't in the page captures.
 for (const name of ["Default", "No surface", "Outlined"]) {
   test(`keeps the surface of a selected segment while hovered in the ${name.toLowerCase()} example`, async () => {
