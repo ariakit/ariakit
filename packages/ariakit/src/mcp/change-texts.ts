@@ -310,16 +310,23 @@ export function getMergeText({ project, parts, page }: GetMergeTextParams) {
 export interface GetUpdateTextParams {
   plan: Plan;
   isApplied: boolean;
+  /**
+   * From `getMergeParts` of an earlier update to the same version. The agent
+   * maybe never got that answer, and no file has the new lines.
+   */
+  earlierParts?: string[];
   notice?: string;
 }
 
 export function getUpdateText({
   plan,
   isApplied,
+  earlierParts = [],
   notice,
 }: GetUpdateTextParams) {
   const { project, from, to, latest, write, remove, kept, notes } = plan;
   if (!write.length && !remove.length) {
+    const [earlierPart] = earlierParts;
     const text = joinBlocks(
       `Nothing to update. ${project} has Ariakit ${to}.`,
       // An agent can take it from the ariakit.json of the project.
@@ -328,6 +335,13 @@ export function getUpdateText({
         : undefined,
       getNotes(notes),
       getPackagesText(plan),
+      ...(earlierPart
+        ? [
+            "The last update left the new lines below to you. If you did not get that answer, bring them in now. Otherwise, nothing is left to do.",
+            earlierPart,
+            getMergeStep(project, 1, earlierParts.length),
+          ]
+        : []),
     );
     return addNotice(text, notice);
   }
