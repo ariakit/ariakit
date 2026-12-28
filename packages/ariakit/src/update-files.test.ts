@@ -91,7 +91,7 @@ function createConfig(files: Files): ProjectConfig {
 interface RunUpdateParams extends Partial<
   Pick<
     UpdateFilesParams,
-    "client" | "formatters" | "packages" | "sides" | "isShown"
+    "client" | "formatters" | "packages" | "sides" | "getSide"
   >
 > {
   config: ProjectConfig;
@@ -114,7 +114,7 @@ async function runUpdate({
   formatters = [],
   packages = [],
   sides = { mine: [], new: [] },
-  isShown,
+  getSide,
   gone = [],
   locked = [],
 }: RunUpdateParams) {
@@ -153,7 +153,7 @@ async function runUpdate({
       versions.find(({ version }) => version === name),
     formatters,
     sides,
-    isShown,
+    getSide,
   });
   if (!result.ok) throw new Error(result.message);
   const plan = result.value;
@@ -172,6 +172,8 @@ async function runUpdate({
   const { files, mine, pinned } = plan;
   return {
     ...plan,
+    conflicts: plan.conflicts.filter(({ side }) => !side),
+    solved: plan.conflicts.filter(({ side }) => side),
     texts,
     config: { ...config, version, earlier, files, mine, pinned },
   };
@@ -179,7 +181,7 @@ async function runUpdate({
 
 interface UpdateParams extends Pick<
   RunUpdateParams,
-  "client" | "formatters" | "packages" | "sides" | "isShown" | "gone" | "locked"
+  "client" | "formatters" | "packages" | "sides" | "getSide" | "gone" | "locked"
 > {
   /** Our files in the first and in the second version. */
   old: Files;
@@ -842,7 +844,7 @@ test("a file that no known version has shows all of its lines", async () => {
   expect(part?.mine).toContain("export const size = 1;");
 });
 
-test("the new side needs a conflict that the person saw", async () => {
+test("an answer counts only for its conflict", async () => {
   const names = ["number", "other"];
   const paths = names.map((name) => `src/ui/utils/${name}.ts`);
   const getFiles = (space: number) => {
@@ -855,14 +857,25 @@ test("the new side needs a conflict that the person saw", async () => {
     // The new version does not have the second file.
     next: Object.fromEntries(getFiles(3).slice(0, 1)),
     project: Object.fromEntries(paths.map((path) => [path, mine])),
-    sides: { mine: [], new: paths },
   };
-  for (const shown of [[], paths.slice(0, 1), paths]) {
-    const isShown = ({ path }: Conflict) => shown.includes(path);
-    const { conflicts } = await update({ ...params, isShown });
-    const left = paths.filter((path) => !shown.includes(path));
+  for (const answered of [[], paths.slice(0, 1), paths]) {
+    const getSide = ({ path }: Conflict) =>
+      answered.includes(path) ? "new" : undefined;
+    const { conflicts } = await update({ ...params, getSide });
+    const left = paths.filter((path) => !answered.includes(path));
     expect(conflicts.map(({ path }) => path)).toEqual(left);
   }
+  // Nobody asks about a file that has a side already.
+  const [first = "", second = ""] = paths;
+  const { solved } = await update({
+    ...params,
+    sides: { mine: [first], new: [] },
+    getSide: () => "new",
+  });
+  expect(solved).toMatchObject([
+    { path: first, side: "mine" },
+    { path: second, side: "new" },
+  ]);
 });
 
 test("a chosen side in a renamed file has a note", async () => {
@@ -1550,6 +1563,46 @@ test("a new file that is there already is not in the way", async () => {
   const project = { [path]: "export const a = 2;\n" };
   const other = await update({ ...params, project });
   expect(other.inWay).toEqual([path]);
+});
+
+test("one side can be for all conflicts, or for the ones that are left", async () => {
+  const [first, second] = ["src/ui/a.ts", "src/ui/b.ts"] as const;
+  const getFiles = (value: number): Files => ({
+    "components/a.ts": `export const a = ${value};\n`,
+    "components/b.ts": `export const b = ${value};\n`,
+  });
+  const params = {
+    old: getFiles(1),
+    next: getFiles(2),
+    project: {
+      [first]: "export const a = 5;\n",
+      [second]: "export const b = 5;\n",
+    },
+  };
+  const all = await update({
+    ...params,
+    sides: { mine: [], new: [], rest: "mine" },
+  });
+  expect(all).toMatchObject({ conflicts: [], texts: params.project });
+  const some = await update({
+    ...params,
+    sides: { mine: [], new: ["b.ts"], rest: "mine" },
+  });
+  expect(some.texts).toMatchObject({
+    [first]: params.project[first],
+    [second]: "export const b = 2;\n",
+  });
+  expect(some.solved.map(({ path, side }) => [path, side])).toEqual([
+    [first, "mine"],
+    [second, "new"],
+  ]);
+  // Without a conflict, there is nothing to choose, and no error.
+  const none = await update({
+    ...params,
+    project: {},
+    sides: { mine: [], new: [], rest: "new" },
+  });
+  expect(none).toMatchObject({ conflicts: [], solved: [], kept: [] });
 });
 
 test("a name that two conflicts share needs its folder", async () => {
@@ -2380,35 +2433,108 @@ export const GroupLabel = 1;
       next: { ...group, "components/other.tsx": buttonOnly },
       project: { [path]: mine },
     } as const;
-    const sides = { mine: [path], new: [] };
-    const { texts, notes } = await update({ ...params, sides });
+    const { texts, notes, solved } = await update(params);
     expect(texts).toMatchObject({ [path]: mine });
-    const message = `No file of this project seems to import ${path} now. If nothing else uses it, make the edit of the user in src/ui/other.tsx, and then delete ${path}.`;
+    expect(solved).toMatchObject([
+      {
+        path,
+        kind: "removed",
+        side: "mine",
+        to: ["components/other.tsx", "components/group.tsx"],
+      },
+    ]);
+    // The agent moves the edits there.
+    expect(texts).toHaveProperty(["src/ui/group.tsx"]);
+    const message = `No file of this project seems to import ${path} now. If nothing else uses it, make the edit of the user in src/ui/other.tsx, src/ui/group.tsx, and then delete ${path}.`;
     expect(notes).toEqual([{ code: "UNUSED", path, message }]);
 
     // An import in the other code of the project also counts.
     const project = { [path]: mine, "src/app.tsx": app };
-    const used = await update({ ...params, project, sides });
+    const used = await update({ ...params, project });
     expect(used.texts).toMatchObject(project);
     expect(used.notes).toEqual([]);
   });
 
-  test("a name of the person is gone with their lines", async () => {
-    const mine = buttonText.replace("Button = 1;", "MyButton = 1;");
-    const { notes } = await update({
+  test("each conflict keeps the lines of the user, and has ours", async () => {
+    const mine = buttonText.replace("Label = 1", "Label = 5");
+    const first = `// One.\n// Two.\n${buttonText}`;
+    const { texts, notes, conflicts, solved, config, kept } = await update({
       client: "mcp",
       old: { [button]: buttonText },
-      next: { [button]: buttonText.replace("Button = 1", "Button = 2") },
+      next: { [button]: first.replace("Label = 1", "Label = 2") },
       project: { [path]: mine },
-      sides: { mine: [], new: [path] },
     });
-    expect(notes).toEqual([
+    const text = first.replace("Label = 1", "Label = 5");
+    expect(texts[path]).toBe(text);
+    expect({ notes, conflicts, kept }).toEqual({
+      notes: [],
+      conflicts: [],
+      kept: [path],
+    });
+    expect(config.version).toBe("2");
+    const part = {
+      // Our new lines at the start of the file move the one of the user.
+      line: text.split("\n").indexOf("export const GroupLabel = 5;") + 1,
+      mine: "export const GroupLabel = 5;",
+      new: "export const GroupLabel = 2;",
+    };
+    expect(solved).toEqual([
+      { path, kind: "lines", side: "mine", parts: [part] },
+    ]);
+  });
+
+  test("the line of a conflict without lines of the user", async () => {
+    const line = "export const Group = 1;\n";
+    const { texts, solved } = await update({
+      client: "mcp",
+      old: { [button]: buttonText },
+      next: {
+        [button]: `// One.\n${buttonText.replace(line, "export const Group = 2;\n")}`,
+      },
+      project: { [path]: buttonText.replace(line, "") },
+    });
+    const lines = texts[path]?.split("\n") ?? [];
+    expect(solved).toMatchObject([
       {
-        code: "GONE",
-        path,
-        message: `MyButton from ${path} is gone.`,
+        parts: [
+          { line: lines.indexOf("export const GroupLabel = 1;") + 1, mine: "" },
+        ],
       },
     ]);
+  });
+
+  test("a file that stays with an edit says which names have no new place", async () => {
+    const params: UpdateParams = {
+      client: "mcp",
+      old: { [button]: buttonText },
+      next: group,
+      project: { [path]: buttonText.replace("Label = 1", "Label = 5") },
+      gone: [{ file: button, names: ["Button"], hint: "Use a.", since: "2" }],
+    };
+    const { texts, notes, solved } = await update(params);
+    expect(texts).toEqual({
+      ...params.project,
+      "src/ui/group.tsx": group["components/group.tsx"],
+    });
+    expect(solved).toMatchObject([
+      { path, kind: "removed", to: ["components/group.tsx"] },
+    ]);
+    const message = `Button from ${path} has no new place. Use a.`;
+    expect(notes).toContainEqual({ code: "GONE", path, message });
+
+    // A file of the person is where the new one must go.
+    const other = "src/ui/group.tsx";
+    const inWay = await update({
+      ...params,
+      project: { ...params.project, [other]: "export const Mine = 1;\n" },
+    });
+    expect(inWay.inWay).toEqual([]);
+    expect(inWay.solved).toMatchObject([{ path, to: [] }]);
+    expect(inWay.notes).toContainEqual({
+      code: "GONE",
+      path,
+      message: `Group from ${path} has no new place, because these files are in the way of new ones: ${other}.`,
+    });
   });
 
   test("a file of the person in the place of a new one stays", async () => {
@@ -2503,33 +2629,26 @@ export const GroupLabel = 1;
     // The lines of the person are where the new names are.
     const mine = `${row}\nexport const Mine = 1;\n`;
     const conflict = { ...params, project: { [other]: mine } };
-    const chosen = await update({
-      ...conflict,
-      sides: { mine: [other], new: [] },
-    });
+    const chosen = await update(conflict);
     expect(chosen.texts[other]).toBe(mine);
     expect(chosen.notes).toEqual(
       ["Group", "GroupLabel"].map((name) => ({
-        code: "GONE",
+        code: "MOVED",
         path,
-        message: `${name} from ${path} is gone, because ${other} has the lines of the user.`,
+        message: `${name} from ${path} is in ${other} when you bring in its new lines.`,
       })),
     );
-    const next = await update({
-      ...conflict,
-      sides: { mine: [], new: [other] },
-    });
-    expect(next.notes).toContainEqual(moved);
   });
 
-  test("a name is gone when its new file has the lines of the user", async () => {
+  test("a file that is gone stays when its new file has the lines of the user", async () => {
     const other = "src/ui/group.tsx";
     const row = "export const Row = 1;\n";
     const groupId = "components/group.tsx";
     const dialogId = "components/dialog.tsx";
     const mine = `${row}\nexport const Mine = 1;\n`;
     const dialog = `import { Group } from "./button.tsx";\nexport {};\n`;
-    const { notes, texts } = await update({
+    const oldButton = buttonText.replace(/export const Button.*\n/, "");
+    const { notes, texts, solved } = await update({
       client: "mcp",
       old: { [button]: buttonText, [groupId]: row, [dialogId]: "export {};\n" },
       // The old file is gone, too.
@@ -2538,24 +2657,21 @@ export const GroupLabel = 1;
         [dialogId]: "export {};\n",
       },
       project: {
-        [path]: buttonText.replace(/export const Button.*\n/, ""),
+        [path]: oldButton,
         [other]: mine,
         "src/ui/dialog.tsx": dialog,
       },
-      sides: { mine: [other], new: [path] },
     });
     expect(texts[other]).toBe(mine);
-    const names = notes.filter((note) => note.path === path);
-    expect(names).toEqual(
-      ["Group", "GroupLabel"].map((name) => ({
-        code: "GONE",
-        path,
-        message: `${name} from ${path} is gone, because ${other} has the lines of the user.`,
-      })),
-    );
-    // No other note says that the names are in the new file.
-    expect(notes.filter(({ code }) => code === "MOVED")).toEqual([]);
+    // Nothing is broken before the agent merges both files.
+    expect(texts[path]).toBe(oldButton);
     expect(texts["src/ui/dialog.tsx"]).toBe(dialog);
+    expect(solved).toMatchObject([
+      { path: other, kind: "lines", side: "mine" },
+      { path, kind: "removed", side: "mine", to: [groupId] },
+    ]);
+    // No note says that the names are in the new file already.
+    expect(notes).toEqual([]);
   });
 
   test("a name can have moved in an earlier version", async () => {
@@ -2573,17 +2689,16 @@ export const GroupLabel = 1;
       config: createConfig(first),
       texts: project,
       versions: versions.slice(0, 2),
-      sides: { mine: [path], new: [] },
     });
     expect(kept.config.mine).toEqual([button]);
+    // Such as after a Git merge that brings the old file back.
     const { notes, texts } = await runUpdate({
       client: "mcp",
-      config: kept.config,
-      texts: kept.texts,
+      config: { ...createConfig(first), version: "2", earlier: ["1"] },
+      texts: { [path]: buttonText },
       versions,
-      sides: { mine: [], new: [path] },
     });
-    expect(notes).toEqual([{ code: "MOVED", path, message: place }]);
+    expect(notes).toContainEqual({ code: "MOVED", path, message: place });
     expect(texts["src/ui/group.tsx"]).toBe(group["components/group.tsx"]);
   });
 
@@ -2605,12 +2720,11 @@ export const GroupLabel = 1;
     expect(texts[newPath]).toContain("export const helper = 1;");
     const message = `size, helper, space from ${oldPath} are in ${newPath} now.`;
     expect(notes).toEqual([{ code: "MOVED", path: oldPath, message }]);
-    // The answer cannot name the new file for a chosen side.
     const chosen = await update({
       ...params,
       project: { [oldPath]: numberText.replace("space = 2", "space = 4") },
-      sides: { mine: [oldPath], new: [] },
     });
+    expect(chosen.solved).toMatchObject([{ path: newPath, side: "mine" }]);
     expect(chosen.notes[0]).toEqual({
       code: "MOVED",
       path: oldPath,

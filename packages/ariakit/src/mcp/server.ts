@@ -17,7 +17,6 @@ import type { Project } from "../project.ts";
 import type {
   Answer,
   ChangeProject,
-  Conflict,
   GetDocs,
   GetGuide,
   GetList,
@@ -30,11 +29,12 @@ import { removeControls } from "../terminal.ts";
 import { version } from "../version.ts";
 import type { AnswerText } from "./answer.ts";
 import { getUpdateSuggestion, joinBlocks } from "./answer.ts";
-import type { UpdateChoices } from "./change-texts.ts";
 import {
   ADD_DESCRIPTION,
   getAddCommand,
   getAddText,
+  getMergeParts,
+  getMergeText,
   getUpdateCommand,
   getUpdateCommandHint,
   getUpdateText,
@@ -153,15 +153,9 @@ export function createServer(
     },
   });
 
-  // The conflicts of which an answer had all lines. The user can edit a file
-  // after that, so a choice counts only for the same lines.
-  const shownConflicts = new Set<string>();
-  const getConflictKey = (project: string, conflict: Conflict) => {
-    const { path, kind, parts } = conflict;
-    // Another edit can move the lines, so their numbers do not count.
-    const lines = parts.map((part) => [part.mine, part.new]);
-    return JSON.stringify([project, path, kind, lines]);
-  };
+  // For each project, the lines that did not fit into the answer of the last
+  // update. After it, no program can find them again.
+  const mergeParts = new Map<string, string[]>();
 
   // The paths of the projects. An agent must not ask a person again and again,
   // also not after an error that says to ask, or after a plan.
@@ -197,7 +191,6 @@ export function createServer(
     getConfig?: (project: string) => Result<ProjectConfig | null>;
     /** Says which inputs are missing in a project with these settings. */
     getProblem?: (config: ProjectConfig | null) => string | undefined;
-    choices?: UpdateChoices;
     /** Does the same in the terminal. Only for a tool that changes files. */
     command?: string;
     commandHint?: string;
@@ -211,7 +204,6 @@ export function createServer(
     getText,
     getConfig = readConfig,
     getProblem,
-    choices,
     command,
     commandHint,
   }: RunParams<T>): Promise<CallToolResult | InputRequiredResult> => {
@@ -247,13 +239,7 @@ export function createServer(
       if (project != null && result.code === "NEEDS_UPDATE") {
         suggested.add(project);
       }
-      const onShow = (conflict: Conflict) => {
-        shownConflicts.add(getConflictKey(project ?? "", conflict));
-      };
-      return getFailureResult(
-        { tool, project, isFirstAdd, choices, onShow },
-        result,
-      );
+      return getFailureResult({ tool, project, isFirstAdd }, result);
     }
     const { value: answer, notice } = result;
     return getToolResult(getText({ answer, project: found, notice }));
@@ -435,39 +421,39 @@ export function createServer(
     async (args, context) => {
       const input = parseInput(updateInput, args);
       if (!input.ok) return getToolResult({ text: input.text, isError: true });
-      const { apply, ...options } = input.value;
+      const { apply, page, ...options } = input.value;
       const { project } = options;
-      const choices = { mine: options.mine, new: options.new };
       suggested.add(project);
-      // The terminal takes "new" also for lines that no answer had.
-      const isDryRun = !apply || !!choices.new?.length;
+      // Agents also send the default, so the first part is no request for
+      // lines.
+      if (page > 1) {
+        const parts = mergeParts.get(project);
+        const text = getMergeText({ project, parts, page });
+        if (text) return getToolResult({ text: removeControls(text) });
+        const problem = `There is no part ${page}. Only the server that wrote an update has the lines to bring in, until it stops. Git shows what the update changed.`;
+        return getToolResult({ text: problem, isError: true });
+      }
+      const isDryRun = !apply;
       return run({
         tool: "update",
         project,
         context,
-        choices,
-        command: getUpdateCommand({ project, choices, isDryRun }),
+        command: getUpdateCommand({ project, isDryRun }),
         commandHint: getUpdateCommandHint(isDryRun),
         getResult: (signal) => {
-          const isShown = (conflict: Conflict) =>
-            shownConflicts.has(getConflictKey(project, conflict));
           const plan = () =>
-            trackPlan(
-              planUpdate({ client: "mcp", ...options, isShown, signal }),
-            );
+            trackPlan(planUpdate({ client: "mcp", ...options, signal }));
           if (!apply) return plan();
           return changeProject({ project, plan, signal });
         },
-        getText: ({ answer: plan, notice }) => ({
-          text: removeControls(
-            getUpdateText({
-              plan,
-              isApplied: apply,
-              choices,
-              notice,
-            }),
-          ),
-        }),
+        getText: ({ answer: plan, notice }) => {
+          // The same call again changes nothing, and must not lose the lines.
+          if (apply && (plan.write.length || plan.remove.length)) {
+            mergeParts.set(project, getMergeParts(plan));
+          }
+          const text = getUpdateText({ plan, isApplied: apply, notice });
+          return { text: removeControls(text) };
+        },
       });
     },
   );

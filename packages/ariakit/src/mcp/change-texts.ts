@@ -1,20 +1,21 @@
 import { getCommand } from "../next-steps.ts";
 import type { AddOptions, Conflict, Plan } from "../protocol.ts";
-import { getPath, isChosenPath } from "../update-files.ts";
+import { getPath } from "../update-files.ts";
 import {
   addNotice,
+  count,
   getCall,
   getLimitedText,
   GUIDE_HINT,
   joinBlocks,
 } from "./answer.ts";
-import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
+import { getByteLength, MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
 export const ADD_DESCRIPTION =
   'Add Ariakit UI components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It runs the formatter and the linter that the project has installed. It does not install npm packages: the answer has their names and versions.';
 
 export const UPDATE_DESCRIPTION =
-  "Update the Ariakit UI components of a React project to the newest version, and keep the edits of the user. It changes only the Ariakit files: when a name moves to another file, the answer says it, and you change the imports in your other files. It runs the formatter that the project has installed. Call it when the user wants the newest version, or after they said yes to an update, such as for a component that only the newest version has. You do not need the number of a version. Without apply, it changes nothing and returns the plan. Show the plan to the user, and then call it again with apply: true. When the user and Ariakit changed the same lines, it changes nothing, and the user chooses which ones to keep.";
+  "Update the Ariakit UI components of a React project to the newest version, and keep the edits of the user. It changes only the Ariakit files: when a name moves to another file, the answer says it, and you change the imports in your other files. It runs the formatter that the project has installed. Call it when the user wants the newest version, or after they said yes to an update, such as for a component that only the newest version has. You do not need the number of a version. Without apply, it changes nothing and returns the plan. Show the plan to the user, and then call it again with apply: true. When the user and Ariakit changed the same lines, the files keep the lines of the user, and the answer has the new lines, which you then bring into the code.";
 
 function getPathList(title: string, paths: string[]) {
   if (!paths.length) return;
@@ -137,64 +138,28 @@ export function getAddText(plan: Plan, notice?: string) {
 // update
 // -----------------------------------------------------------------------------
 
-/** The files with a conflict for which the person chose a side. */
-export interface UpdateChoices {
-  mine?: string[];
-  new?: string[];
-}
-
-export interface GetUpdateTextParams {
-  plan: Plan;
-  isApplied: boolean;
-  choices: UpdateChoices;
-  notice?: string;
-}
-
-/** The call that goes on with the same version and the same choices. */
-function getNextCall(
-  { project, to }: Plan,
-  choices: UpdateChoices,
-  apply?: true,
-) {
-  return getCall("update", {
-    project,
-    version: to,
-    mine: choices.mine?.length ? choices.mine : undefined,
-    new: choices.new?.length ? choices.new : undefined,
-    apply,
-  });
-}
+/**
+ * The most bytes of the lines to merge in one answer. The rest of the answer
+ * has what the update did.
+ */
+const MAX_MERGE_BYTES = MAX_ANSWER_BYTES * 0.6;
 
 interface GetUpdateCommandParams {
   project: string;
-  choices?: UpdateChoices;
   isDryRun?: boolean;
 }
 
 /** What a person runs in the terminal in place of this tool. */
 export function getUpdateCommand({
   project,
-  choices = {},
   isDryRun,
 }: GetUpdateCommandParams) {
   return getCommand(
     "update",
     "--cwd",
     project,
-    ...(choices.mine ?? []).flatMap((path) => ["--mine", path]),
-    ...(choices.new ?? []).flatMap((path) => ["--new", path]),
     ...(isDryRun ? ["--dry-run"] : []),
   );
-}
-
-/** The other side of a conflict can have an import that the code needs. */
-function getSidesText({ remove }: Plan, choices: UpdateChoices) {
-  const isRemoved = (side: string) =>
-    remove.some(({ path }) => isChosenPath(path, side));
-  const sides = [...(choices.mine ?? []), ...(choices.new ?? [])];
-  const files = [...new Set(sides)].filter((side) => !isRemoved(side));
-  if (!files.length) return;
-  return `Imports can be missing or double in ${files.join(", ")}.`;
 }
 
 /** What a person must know about the command in place of this tool. */
@@ -205,10 +170,152 @@ export function getUpdateCommandHint(isDryRun: boolean) {
   return `${first} It also changes imports in the other files, and installs the packages.`;
 }
 
+function indent(text: string) {
+  return text.trimEnd().replace(/^/gm, "  ");
+}
+
+function isBlank({ mine, new: next }: Conflict["parts"][number]) {
+  return !`${mine}${next}`.trim();
+}
+
+function getRemovedText({ to = [], parts }: Conflict, plan: Plan) {
+  const paths = to.map((id) => getPath(id, plan)).join(", ");
+  const lines = parts.map((part) =>
+    isBlank(part)
+      ? `Line ${part.line}: no lines, or only empty ones`
+      : `Line ${part.line}\n${indent(part.mine)}`,
+  );
+  return [
+    `The new version does not have this file, and its code is in ${paths} now. It stays, because it has other lines than ours. Make the edits of the user in the new place, change the imports of this file, and delete it when nothing uses it any more. The lines of the user:`,
+    ...lines,
+  ].join("\n");
+}
+
+function getLinesText({ parts }: Conflict) {
+  const texts = parts.map((part) => {
+    if (isBlank(part)) {
+      return `Line ${part.line}: only the empty lines are different`;
+    }
+    const mine = part.mine ? `mine:\n${indent(part.mine)}` : "mine: no lines";
+    const next = part.new ? `new:\n${indent(part.new)}` : "new: no lines";
+    return `Line ${part.line}\n${mine}\n${next}`;
+  });
+  return texts.join("\n");
+}
+
+/** A file that is only gone has nothing that the agent can merge. */
+function canMerge({ kind, to }: Conflict) {
+  return kind === "lines" || !!to?.length;
+}
+
+/** Whether a note must be next to the lines of a conflict. */
+function isConflictNote({ code, path }: Plan["notes"][number], plan: Plan) {
+  const conflict = plan.conflicts.find((conflict) => conflict.path === path);
+  if (!conflict || !canMerge(conflict)) return false;
+  // Such as a name without a new place, which the agent must know before it
+  // deletes the file.
+  if (code === "GONE") return conflict.kind === "removed";
+  return code === "FORMAT" || code === "EARLIER";
+}
+
+// The lines of the user are then our own old ones. With them, the project would
+// never get our change.
+const formatSteps = {
+  lines:
+    "So the user probably changed nothing in this file. Take the new lines, in the format of the file, and keep a line of the user only when it is a real edit.",
+  removed:
+    "So the user probably changed nothing in this file. Move a line below to the new place only when it is a real edit.",
+} satisfies Record<Conflict["kind"], string>;
+
+function getConflictText(conflict: Conflict, plan: Plan) {
+  const { path, kind } = conflict;
+  // They say why there are so many lines, or lines that nobody changed.
+  const notes = plan.notes.filter(
+    (note) => note.path === path && isConflictNote(note, plan),
+  );
+  const isFormat = notes.some(({ code }) => code === "FORMAT");
+  const formatStep = isFormat && formatSteps[kind];
+  const text =
+    kind === "removed"
+      ? getRemovedText(conflict, plan)
+      : getLinesText(conflict);
+  return [path, getNotes(notes), formatStep, text].filter(Boolean).join("\n");
+}
+
+/** The files with something to merge, such as `button.tsx (2 places)`. */
+function getMergePaths({ conflicts }: Plan) {
+  return conflicts
+    .filter(canMerge)
+    .map(({ path, kind, parts }) =>
+      kind === "removed"
+        ? `${path} (the new version does not have this file)`
+        : `${path} (${count(parts.length, "place")})`,
+    );
+}
+
+/**
+ * The lines that the agent brings into the code after an update, in parts that
+ * each fit into an answer. Empty when there is nothing to merge.
+ */
+export function getMergeParts(plan: Plan) {
+  const pieces = plan.conflicts.filter(canMerge).flatMap((conflict) => {
+    const [start = "", ...rest] = splitText(
+      getConflictText(conflict, plan),
+      MAX_MERGE_BYTES,
+    );
+    return [
+      start,
+      ...rest.map((text) => `${conflict.path}, continued\n${text}`),
+    ];
+  });
+  const parts: string[] = [];
+  for (const piece of pieces) {
+    const text = joinBlocks(parts.at(-1)?.trimEnd(), piece);
+    if (parts.length && getByteLength(text) <= MAX_MERGE_BYTES) {
+      parts[parts.length - 1] = text;
+    } else {
+      parts.push(piece);
+    }
+  }
+  return parts;
+}
+
+const MERGE_STEP =
+  "Now change these places yourself, so that the code has both: what the user changed, and what the new version changed, such as another name. Where only one can stay, such as two values for the same thing, keep the one of the user, unless the text of a file above says something else. Check the imports of these files too. Then tell the user in one line for each place what you did.";
+
+function getMergeStep(project: string, page: number, pageCount: number) {
+  if (page >= pageCount) return MERGE_STEP;
+  const call = getCall("update", { project, page: page + 1 });
+  return `There are more lines than one answer can have. First get the next part, because only this server has it: ${call}`;
+}
+
+export interface GetMergeTextParams {
+  project: string;
+  /** From `getMergeParts` of the last update in this project. */
+  parts?: string[];
+  page: number;
+}
+
+/** A later part of the lines to merge. Undefined when there is none. */
+export function getMergeText({ project, parts, page }: GetMergeTextParams) {
+  const text = parts?.[page - 1];
+  if (!parts || text == null) return;
+  return joinBlocks(
+    `The lines to bring into ${project}, part ${page} of ${parts.length}. The numbers of the lines are from before your changes.`,
+    text.trimEnd(),
+    getMergeStep(project, page, parts.length),
+  );
+}
+
+export interface GetUpdateTextParams {
+  plan: Plan;
+  isApplied: boolean;
+  notice?: string;
+}
+
 export function getUpdateText({
   plan,
   isApplied,
-  choices,
   notice,
 }: GetUpdateTextParams) {
   const { project, from, to, latest, write, remove, kept, notes } = plan;
@@ -224,199 +331,64 @@ export function getUpdateText({
     );
     return addNotice(text, notice);
   }
-  // A long answer loses its end. What the user can lose comes first, and then
-  // the notes, because no other place has them.
-  const body = joinBlocks(
-    getPathList(
-      'Files that lose lines of the user, because of "new":',
-      choices.new ?? [],
-    ),
-    getPathList(
-      "Deleted files:",
-      remove.map(({ path }) => path),
-    ),
-    getPathList("Files that keep the edits of the user:", kept),
-    getNotes(notes),
-    getWrittenFiles(plan),
-  );
   const more = "There are more changes than one answer can have.";
   const versions = from === to ? to : `${from} to ${to}`;
+  const goneFiles = plan.conflicts.filter((conflict) => !canMerge(conflict));
+  // A long answer loses its end. What no other place has comes first.
+  const getBody = (notes: Plan["notes"]) =>
+    joinBlocks(
+      getPathList(
+        "Files that the new version does not have, and that stay because the user changed them:",
+        goneFiles.map(({ path }) => path),
+      ),
+      getPathList(
+        "Deleted files:",
+        remove.map(({ path }) => path),
+      ),
+      getPathList("Files that keep the edits of the user:", kept),
+      getNotes(notes),
+      getWrittenFiles(plan),
+    );
   if (isApplied) {
+    const parts = getMergeParts(plan);
+    const [part] = parts;
+    const merge =
+      part &&
+      joinBlocks(
+        'The user and Ariakit changed the same lines in the files below. They have the lines of the user ("mine"), so no edit is lost, but the lines of the new version ("new") are missing:',
+        part.trimEnd(),
+      );
     return getLimitedText({
-      header: `Updated ${project} (Ariakit ${versions}).`,
-      body,
+      header: joinBlocks(
+        `Updated ${project} (Ariakit ${versions}).`,
+        merge || undefined,
+      ),
+      body: getBody(notes.filter((note) => !isConflictNote(note, plan))),
       cut: `${more} Git shows all of them.`,
       footer: joinBlocks(
         getPackagesText(plan),
-        getSidesText(plan, choices),
         "This tool changed only the Ariakit files. Other files can still use a name or a prop that is different now.",
+        part && getMergeStep(project, 1, parts.length),
       ),
       notice,
     });
   }
-  const command = getUpdateCommand({ project, choices, isDryRun: true });
+  const command = getUpdateCommand({ project, isDryRun: true });
+  const call = getCall("update", { project, version: to, apply: true });
   return getLimitedText({
     header: `The plan for ${project} (Ariakit ${versions}). Nothing changed yet.`,
-    body,
+    body: joinBlocks(
+      getPathList(
+        "The user and Ariakit changed the same lines in these files. They keep the lines of the user, and after the update you bring in the new ones:",
+        getMergePaths(plan),
+      ),
+      getBody(notes),
+    ),
     cut: `${more} The user can see all of them in the terminal: ${command}`,
     footer: joinBlocks(
       getPackagesText(plan),
-      `Show this plan to the user. To write it: ${getNextCall(plan, choices, true)}`,
+      `Show this plan to the user. To write it: ${call}`,
     ),
     notice,
   });
-}
-
-function indent(text: string) {
-  return text.trimEnd().replace(/^/gm, "  ");
-}
-
-function getRemovedText({ to = [], parts }: Conflict, plan: Plan) {
-  const paths = to.map((id) => getPath(id, plan));
-  const sentences = [
-    "The new version does not have this file, and the user changed it.",
-    paths.length && `Its code is in ${paths.join(", ")} now.`,
-    '"mine" keeps the file, and "new" deletes it.',
-    parts.length && "The lines of the user:",
-  ];
-  const lines = parts.map(({ line, mine }) =>
-    mine.trim()
-      ? `Line ${line}\n${indent(mine)}`
-      : `Line ${line}: no lines, or only empty ones`,
-  );
-  return [sentences.filter(Boolean).join(" "), ...lines].join("\n");
-}
-
-function getLinesText({ parts }: Conflict) {
-  const texts = parts.map(({ line, ...part }) => {
-    if (!`${part.mine}${part.new}`.trim()) {
-      return `Line ${line}: only the empty lines are different`;
-    }
-    const mine = part.mine ? `mine:\n${indent(part.mine)}` : "mine: no lines";
-    const next = part.new ? `new:\n${indent(part.new)}` : "new: no lines";
-    return `Line ${line}\n${mine}\n${next}`;
-  });
-  return texts.join("\n");
-}
-
-function getConflictText(conflict: Conflict, plan: Plan) {
-  const { path, kind } = conflict;
-  // The other notes are about names, and before a choice nobody knows where
-  // these will be.
-  const notes = getNotes(
-    plan.notes.filter(
-      (note) =>
-        note.path === path &&
-        (note.code === "FORMAT" || note.code === "EARLIER"),
-    ),
-  );
-  const text =
-    kind === "removed"
-      ? getRemovedText(conflict, plan)
-      : getLinesText(conflict);
-  return [path, notes, text].filter(Boolean).join("\n");
-}
-
-export interface GetConflictsTextParams {
-  message: string;
-  plan: Plan;
-  choices: UpdateChoices;
-  onShow?: (conflict: Conflict) => void;
-  notice?: string;
-}
-
-/**
- * Has all lines of a file or none, so that nobody takes the new version of a
- * file after they saw only a part of their own lines.
- */
-export function getConflictsText({
-  message,
-  plan,
-  choices,
-  onShow,
-  notice,
-}: GetConflictsTextParams) {
-  const { project, conflicts } = plan;
-  const isOpen = (choice: string) =>
-    conflicts.some(({ path }) => isChosenPath(path, choice));
-  // These have a conflict again, so the next call needs a new choice.
-  const refused = choices.new?.filter(isOpen) ?? [];
-  const taken = {
-    ...choices,
-    new: choices.new?.filter((choice) => !isOpen(choice)),
-  };
-
-  const steps = [
-    'Show the lines to the user, and ask which ones to keep in each file. Do not choose for the user, because "new" deletes the lines of the user.',
-    'Then call update again. Add each file to "mine" to keep the lines of the user, or to "new" to take the new lines. When the user wants both, add the file to "mine", and write the new lines into it after the update.',
-    // Without `apply`, because nobody saw a plan with these choices yet.
-    // Without the files of this answer, the same call only gives this answer
-    // again.
-    `This call returns the plan, and changes nothing: ${getNextCall(plan, taken)}`,
-  ];
-  const getAnswer = (shown: Conflict[], tooLong: Conflict[] = []) => {
-    const left = conflicts.filter(
-      (conflict) => !shown.includes(conflict) && !tooLong.includes(conflict),
-    );
-    const tooLongPaths = tooLong.map(({ path }) => path);
-    const command = getUpdateCommand({
-      project,
-      choices: { ...taken, new: [...(taken.new ?? []), ...tooLongPaths] },
-    });
-    const getPaths = (title: string, list: Conflict[]) =>
-      getPathList(
-        title,
-        list.map(({ path }) => path),
-      );
-    // The complete call, because the last one can have these files in "new".
-    const mine = [...(taken.mine ?? []), ...tooLongPaths];
-    const longCall = getNextCall(plan, { ...taken, mine });
-    const longStep = `Ask the user what they want. To keep the lines of the user, this call returns the plan, and changes nothing: ${longCall}`;
-    const early = refused.filter(
-      (choice) => !tooLongPaths.some((path) => isChosenPath(path, choice)),
-    );
-    return addNotice(
-      joinBlocks(
-        message,
-        early.length
-          ? `This call has "new" for ${early.join(", ")}, but no answer had these lines of the user yet. Ask the user again.`
-          : undefined,
-        ...shown.map((conflict) => getConflictText(conflict, plan)),
-        getPaths(
-          "This answer would be too long with the lines of the files below. Do not choose a side for them yet. When each file above has a side, the next answer has more lines:",
-          left,
-        ),
-        getPaths(
-          `These files have too many lines for an answer, so this tool takes only "mine" for them, which keeps the lines of the user. When the user wants the new lines, they look at their own lines in these files first, and then run this in the terminal: ${command}`,
-          tooLong,
-        ),
-        ...(shown.length ? steps : [longStep]),
-      ),
-      notice,
-    );
-  };
-  const fits = (shown: Conflict[], tooLong?: Conflict[]) =>
-    getByteLength(getAnswer(shown, tooLong)) <= MAX_ANSWER_BYTES;
-
-  const tooLong: Conflict[] = [];
-  // Each file in this list makes the answer longer, so another file can be too
-  // long after that.
-  for (let count = -1; count < tooLong.length;) {
-    count = tooLong.length;
-    for (const conflict of conflicts) {
-      if (tooLong.includes(conflict)) continue;
-      if (fits([conflict], tooLong)) continue;
-      tooLong.push(conflict);
-    }
-  }
-  const shown: Conflict[] = [];
-  for (const conflict of conflicts) {
-    if (tooLong.includes(conflict)) continue;
-    if (!fits([...shown, conflict], tooLong)) continue;
-    shown.push(conflict);
-  }
-  for (const conflict of shown) {
-    onShow?.(conflict);
-  }
-  return getAnswer(shown, tooLong);
 }

@@ -17,7 +17,7 @@ import type {
 } from "../protocol.ts";
 import { getDocs, getGuide, getList } from "../requests.ts";
 import { continueSignIn } from "../sign-in.ts";
-import { getVersion, TEST_NOTICE } from "../test-utils/fixtures.ts";
+import { getVersion } from "../test-utils/fixtures.ts";
 import {
   createFolder,
   createProject,
@@ -143,9 +143,8 @@ describe.for(standards)("with the standard %s", (standard) => {
           properties: {
             project: {},
             apply: { type: "boolean" },
-            mine: { type: "array", items: { type: "string" } },
-            new: { type: "array", items: { type: "string" } },
             version: {},
+            page: {},
           },
           required: ["project"],
         },
@@ -477,7 +476,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": false,
           },
-          "description": "Update the Ariakit UI components of a React project to the newest version, and keep the edits of the user. It changes only the Ariakit files: when a name moves to another file, the answer says it, and you change the imports in your other files. It runs the formatter that the project has installed. Call it when the user wants the newest version, or after they said yes to an update, such as for a component that only the newest version has. You do not need the number of a version. Without apply, it changes nothing and returns the plan. Show the plan to the user, and then call it again with apply: true. When the user and Ariakit changed the same lines, it changes nothing, and the user chooses which ones to keep.",
+          "description": "Update the Ariakit UI components of a React project to the newest version, and keep the edits of the user. It changes only the Ariakit files: when a name moves to another file, the answer says it, and you change the imports in your other files. It runs the formatter that the project has installed. Call it when the user wants the newest version, or after they said yes to an update, such as for a component that only the newest version has. You do not need the number of a version. Without apply, it changes nothing and returns the plan. Show the plan to the user, and then call it again with apply: true. When the user and Ariakit changed the same lines, the files keep the lines of the user, and the answer has the new lines, which you then bring into the code.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
@@ -486,19 +485,12 @@ test("an agent reads what each tool and each input is for", async () => {
                 "description": "true writes the plan. Without it, nothing changes.",
                 "type": "boolean",
               },
-              "mine": {
-                "description": "The files with a conflict in which the user wants to keep their own lines. Only after the user chose it.",
-                "items": {
-                  "type": "string",
-                },
-                "type": "array",
-              },
-              "new": {
-                "description": "The files with a conflict in which the user wants the new lines. It deletes the lines of the user. Only after the user chose it.",
-                "items": {
-                  "type": "string",
-                },
-                "type": "array",
+              "page": {
+                "default": 1,
+                "description": "The part of the lines to bring in after an update, from 1. Only when the answer of the update says that there is a next one. It changes nothing.",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer",
               },
               "project": {
                 "description": "The absolute path of the folder with the package.json of the app.",
@@ -674,23 +666,16 @@ describe("the tools that change a project", () => {
     },
     {
       tool: "update",
-      input: { mine: ["src/a.tsx"], new: ["src/b.tsx", "src/c.tsx"] },
+      input: {},
       command:
-        "update --cwd /projects/shop --mine src/a.tsx --new src/b.tsx --new src/c.tsx --dry-run\nThe same command without --dry-run writes the update. It also changes imports in the other files, and installs the packages.",
+        "update --cwd /projects/shop --dry-run\nThe same command without --dry-run writes the update. It also changes imports in the other files, and installs the packages.",
     },
-    // The terminal does not know which lines an answer had.
-    ...[
-      { choices: { new: ["src/b.tsx"] }, end: " --new src/b.tsx --dry-run" },
-      { choices: { mine: ["src/b.tsx"] }, end: " --mine src/b.tsx" },
-    ].map(({ choices, end }) => ({
+    {
       tool: "update",
-      input: { ...choices, version: "2026-12-15", apply: true },
-      command: `update --cwd /projects/shop${end}\n${
-        choices.new
-          ? "The same command without --dry-run writes the update."
-          : "This command takes the newest version of Ariakit."
-      } It also changes imports in the other files, and installs the packages.`,
-    })),
+      input: { version: "2026-12-15", apply: true },
+      command:
+        "update --cwd /projects/shop\nThis command takes the newest version of Ariakit. It also changes imports in the other files, and installs the packages.",
+    },
   ])(
     "after its time, $tool names the same command",
     async ({ tool, input, command }) => {
@@ -753,21 +738,19 @@ describe("the tools that change a project", () => {
   test("update writes only with apply", async () => {
     const params = getSpies();
     await using client = await openClient({ standard: "2026-07-28" }, params);
-    const choices = { mine: ["src/components/ui/ui.css"], new: [] };
-    const plan = await client.callTool("update", { project, ...choices });
+    const plan = await client.callTool("update", { project });
     expect(plan.isError).toBe(false);
     expect(plan.text).toContain("Nothing changed yet.");
     expect(params.changeProject).not.toHaveBeenCalled();
 
-    const input = { project, ...choices, version: "2026-12-15" };
+    const input = { project, version: "2026-12-15" };
     const done = await client.callTool("update", { ...input, apply: true });
     expect(done.isError).toBe(false);
     expect(done.text).toContain(`Updated ${project}`);
     expect(params.changeProject).toHaveBeenCalledOnce();
-    const isShown = expect.any(Function);
     expect(params.planUpdate.mock.calls).toEqual([
-      [{ client: "mcp", project, ...choices, isShown, signal }],
-      [{ client: "mcp", ...input, isShown, signal }],
+      [{ client: "mcp", project, signal }],
+      [{ client: "mcp", ...input, signal }],
     ]);
   });
 
@@ -850,106 +833,60 @@ describe("the changes in a folder", () => {
     return { ok: true, value: getTestPlan({ project, write }) };
   }
 
-  test("a conflict changes nothing until the user chose", async () => {
+  test("an update has the lines to merge, also in more than one part", async () => {
     using folder = createProject();
-    const before = readAll(folder);
     const project = folder.path;
-    const path = "src/index.css";
-    const otherPath = "src/other.css";
-    const conflicts = [path, otherPath].map((path): Conflict => {
-      const parts = [{ line: 1, mine: "a {}\n", new: "b {}\n" }];
-      return { path, kind: "lines", parts };
+    const before = readAll(folder);
+    const getConflict = (name: string): Conflict => ({
+      path: `src/${name}.css`,
+      kind: "lines",
+      side: "mine",
+      parts: [{ line: 1, mine: `${name} {}\n`.repeat(600), new: "b {}\n" }],
     });
-    const planUpdate: PlanUpdate = async (options) => {
+    const planUpdate: PlanUpdate = async () => {
       const result = getResult(project);
-      const chosen = [...(options.mine ?? []), ...(options.new ?? [])];
-      const left = conflicts.filter(({ path }) => !chosen.includes(path));
-      if (!result.ok || !left.length) return result;
-      const message = "The edits do not fit the new version.";
-      const data = { ...result.value, conflicts: left };
-      const notice = TEST_NOTICE;
-      return { ok: false, code: "CONFLICT", message, data, notice };
+      if (!result.ok) return result;
+      const conflicts = ["index", "second", "third"].map(getConflict);
+      return { ...result, value: { ...result.value, conflicts } };
     };
     await using client = await openClient(
       { standard: "2026-07-28" },
       { changeProject, planUpdate },
     );
+    const getPage = (page: number) =>
+      client.callTool("update", { project, page });
+    const early = await getPage(2);
+    expect(early).toMatchObject({ isError: true });
+    expect(early.text).toMatch(/^There is no part 2\./);
+
+    const plan = await client.callTool("update", { project });
+    expect(plan.isError).toBe(false);
+    expect(plan.text).toContain("\nsrc/index.css (1 place)\n");
+    expect(readAll(folder)).toEqual(before);
+    // A plan has no lines, because nothing is there to merge yet.
+    expect((await getPage(2)).isError).toBe(true);
+
     // An agent copies the call of the text.
     const getNextInput = (text: string) =>
       JSON.parse(text.match(/update\((\{.*\})\)/)?.[1] ?? "");
-    const version = "2026-12-15";
-    const first = await client.callTool("update", { project });
-    expect(first.isError).toBe(true);
-    const next = getNextInput(first.text);
-    expect(next).toEqual({ project, version });
-    // Without a choice, no call gets past the conflict.
-    for (const input of [next, { ...next, apply: true }]) {
-      expect(await client.callTool("update", input)).toEqual(first);
-    }
-    // A choice for one file stays, and the answer asks for the other one.
-    const input = { ...next, mine: [otherPath] };
-    const second = await client.callTool("update", input);
-    expect(second.isError).toBe(true);
-    expect(getNextInput(second.text)).toEqual(input);
-    expect(second.text.endsWith(`\n\n${TEST_NOTICE}`)).toBe(true);
-    const plan = await client.callTool("update", { ...input, new: [path] });
-    expect(plan.isError).toBe(false);
-    expect(plan.text).toContain(
-      `Files that lose lines of the user, because of "new":\n${path}\n`,
-    );
-    expect(readAll(folder)).toEqual(before);
-    const last = getNextInput(plan.text);
-    expect(last).toEqual({ ...input, new: [path], apply: true });
-    await client.callTool("update", last);
-    expect(readAll(folder)).toEqual({ ...before, [path]: "b {}\n" });
-  });
+    const first = await client.callTool("update", getNextInput(plan.text));
+    expect(first.isError).toBe(false);
+    expect(readAll(folder)).toEqual({ ...before, "src/index.css": "b {}\n" });
+    expect(first.text.match(/^ {2}index \{\}$/gm)).toHaveLength(600);
+    expect(first.text).not.toContain("Now change these places");
+    expect(getNextInput(first.text)).toEqual({ project, page: 2 });
 
-  test("an update deletes only lines of the user that an answer had", async () => {
-    using folder = createProject();
-    const project = folder.path;
-    const path = "src/index.css";
-    const version = "2026-12-15";
-    const planUpdate: PlanUpdate = async (options) => {
-      const before = folder.read(path);
-      const part = { line: 1, mine: before, new: "b {}\n" };
-      const conflict: Conflict = { path, kind: "lines", parts: [part] };
-      const write = [{ path, text: "b {}\n", before }];
-      const plan = getTestPlan({ project, write });
-      if (options.new?.length && options.isShown?.(conflict)) {
-        return { ok: true, value: plan };
-      }
-      const message = "The edits in 1 file do not fit the new version.";
-      const data = { ...plan, conflicts: [conflict] };
-      return { ok: false, code: "CONFLICT", message, data };
-    };
-    await using client = await openClient(
-      { standard: "2026-07-28" },
-      { changeProject, planUpdate },
-    );
-    const input = { project, version, new: [path] };
-    const apply = { ...input, apply: true };
-
-    // The choice comes before the lines, such as after a restart.
-    const early = await client.callTool("update", apply);
-    expect(early.isError).toBe(true);
-    expect(early.text).toContain("mine:\n  a {}\n");
-    expect(early.text).toContain(`This call has "new" for ${path}, but`);
-    // The next call needs the choice again.
-    expect(early.text).toContain(
-      `changes nothing: update({ "project": ${JSON.stringify(project)}, "version": "${version}" })`,
-    );
-    const plan = await client.callTool("update", input);
-    expect(plan.isError).toBe(false);
-
-    // The user edits the file after the plan.
-    folder.write(path, "a {}\nc {}\n");
-    const changed = await client.callTool("update", apply);
-    expect(changed.isError).toBe(true);
-    expect(changed.text).toContain("mine:\n  a {}\n  c {}\n");
-    expect(folder.read(path)).toBe("a {}\nc {}\n");
-    const done = await client.callTool("update", apply);
-    expect(done.isError).toBe(false);
-    expect(folder.read(path)).toBe("b {}\n");
+    const files = readAll(folder);
+    const second = await client.callTool("update", getNextInput(first.text));
+    expect(second.isError).toBe(false);
+    expect(second.text.match(/^ {2}second \{\}$/gm)).toHaveLength(600);
+    const last = await client.callTool("update", getNextInput(second.text));
+    expect(last.text.match(/^ {2}third \{\}$/gm)).toHaveLength(600);
+    expect(last.text).toContain("\n\nNow change these places yourself");
+    expect((await getPage(4)).isError).toBe(true);
+    // Agents also send the default, and then it is a normal call.
+    expect((await getPage(1)).text).toMatch(/^The plan for /);
+    expect(readAll(folder)).toEqual(files);
   });
 
   test("a call that takes too long changes nothing", async () => {
@@ -992,17 +929,15 @@ describe("the changes in a folder", () => {
     expect(isPlanDone).toBe(true);
 
     isPlanDone = false;
-    const mine = ["src/index.css"];
     const update = await client.callTool("update", {
       project,
-      mine,
       version: "2026-12-15",
       apply: true,
     });
     expect(update.isError).toBe(true);
     expect(getText(update)).toMatchInlineSnapshot(`
       "There was no result in time. This tool changed nothing.
-      Call this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: npx ariakit@latest update --cwd <project> --mine src/index.css
+      Call this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: npx ariakit@latest update --cwd <project>
       This command takes the newest version of Ariakit. It also changes imports in the other files, and installs the packages."
     `);
     expect(isPlanDone).toBe(false);

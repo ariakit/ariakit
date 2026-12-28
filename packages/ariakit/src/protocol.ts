@@ -885,9 +885,21 @@ export interface Conflict {
    * update.
    */
   kind: "lines" | "removed";
-  /** For `removed`, where its names are now. */
+  /**
+   * The side that the file gets. Without it, nobody chose yet, and then there
+   * is no plan. For `mcp`, it is always `mine`, and the agent brings in the new
+   * lines after the update.
+   */
+  side?: "mine" | "new";
+  /**
+   * For `removed`, where its names are now. With a `side`, only the files that
+   * the project has after the update.
+   */
   to?: FileId[];
-  /** `line` is the line in the file of the person. */
+  /**
+   * `line` is the line in the file of the person, or, with a `side`, in the
+   * file after the update.
+   */
   parts: { line: number; mine: string; new: string }[];
 }
 
@@ -1022,16 +1034,18 @@ export interface UpdateOptions {
   version?: string;
   /**
    * Paths as in `Conflict.path`. The last part alone works when only one
-   * conflict has it.
+   * conflict has it. Not for `mcp`, as `Conflict.side` says.
    */
   mine?: string[];
   new?: string[];
+  /** The side of each conflict that is not in `mine` or `new`. */
+  rest?: Conflict["side"];
   /**
-   * Whether an answer had all lines of a conflict that the person loses with
-   * `new`. After a no, the file stays a conflict. Only `mcp` has it, because
-   * the agent chooses for the person.
+   * The side of a conflict that the other options leave open. Only for the
+   * questions in the terminal: an answer counts for the lines that the person
+   * saw, and they can edit a file while a question is open.
    */
-  isShown?: (conflict: Conflict) => boolean;
+  getSide?: (conflict: Conflict) => Conflict["side"];
   /** When it aborts, the promise rejects with its reason. */
   signal?: AbortSignal;
 }

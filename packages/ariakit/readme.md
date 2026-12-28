@@ -35,7 +35,7 @@ Then start a new session, and ask it to add a dialog with Ariakit.
 - `npx ariakit@latest list` shows the names of all examples and UI components.
 - `npx ariakit@latest docs dialog` prints the docs and the source of an example.
 - `npx ariakit@latest add ui/dialog` adds only the UI component, without an example.
-- `npx ariakit@latest update` moves the UI components to the newest version, and keeps your edits.
+- `npx ariakit@latest update` moves the UI components to the newest version, and keeps your edits. When you and Ariakit changed the same lines, it asks which ones to keep.
 
 `npx ariakit@latest --help` shows all commands, and the address of the install page, which has the steps for each editor, Ariakit Plus, and help for problems.
 

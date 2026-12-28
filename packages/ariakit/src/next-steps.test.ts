@@ -377,7 +377,7 @@ test("each error says what to do next", () => {
     Update these packages, and then run the command again.
 
     CONFLICT: Two files have conflicts, so nothing was written.
-    Run the command again with a choice for each of these files, --mine to keep yours or --new to take ours:
+    Run the command again with --mine to keep your lines in all of these files, or with --new to take ours. For one file only, name it:
       --mine src/components/ui/ui.css
       --mine src/components/ui/button.tsx
     The new version does not have these files, so --new deletes them: src/components/ui/button.tsx

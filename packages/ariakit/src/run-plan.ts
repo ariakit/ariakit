@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import type { Command } from "commander";
+import type { Failure } from "./api.ts";
 import { changeProject } from "./change-project.ts";
 import type { FindFormattersOptions } from "./format.ts";
 import { installPackages } from "./install-packages.ts";
@@ -7,6 +8,7 @@ import { cwdOption, jsonOption, printNote, runCommand } from "./output.ts";
 import type { CwdOptions, JsonOptions } from "./output.ts";
 import { findProject } from "./project.ts";
 import type { InstallCommand, Plan, Result } from "./protocol.ts";
+import { hasPerson } from "./terminal.ts";
 
 /** After this time, a person wants to know what the program waits for. */
 const WAITING_TIME = 1_000;
@@ -54,8 +56,19 @@ export interface RunPlanParams {
   options: PlanOptions;
   /** Makes the plan, and changes nothing. It runs once for each result. */
   makePlan: (params: MakePlanParams) => Promise<Result<Plan>>;
+  /**
+   * Asks the person about a plan that failed, and returns whether the command
+   * must make it again. It runs without a lock, so nobody waits for the answer.
+   * Never called with `--dry-run` or `--json`, or without a person.
+   */
+  ask?: (failure: Failure, signal: AbortSignal) => Promise<boolean>;
   /** What the command did, or what it would do. */
   getText: (outcome: PlanOutcome) => string;
+}
+
+/** Whether `ask` can run. */
+export function canAsk({ dryRun, json }: PlanOptions) {
+  return !dryRun && !json && hasPerson();
 }
 
 /**
@@ -92,6 +105,7 @@ function createFormatNote(): FindFormattersOptions["onFormat"] {
 export function runPlan({
   options,
   makePlan: makePlanOnce,
+  ask,
   getText,
 }: RunPlanParams) {
   const { cwd = ".", dryRun: isDryRun = false, json } = options;
@@ -135,7 +149,12 @@ export function runPlan({
       const project = findProject(resolve(cwd));
       if (!project.ok) return project;
       const params = { project: project.value, signal };
-      return isDryRun ? makePlan(params) : writePlan(params);
+      if (isDryRun) return makePlan(params);
+      while (true) {
+        const result = await writePlan(params);
+        if (result.ok || !ask || !canAsk(options)) return result;
+        if (!(await ask(result, signal))) return result;
+      }
     },
     getText: (plan) => getText({ plan, isDryRun, canInstall, isInstalled }),
     replacer: isDryRun ? undefined : hideFileTexts,

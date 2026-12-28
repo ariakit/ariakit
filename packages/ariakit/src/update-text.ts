@@ -3,7 +3,7 @@ import { diffIndices } from "node-diff3";
 import { readText } from "./merge.ts";
 import type { Conflict, NoteCode, Plan } from "./protocol.ts";
 import type { PlanOutcome } from "./run-plan.ts";
-import { getPath, isChosenPath } from "./update-files.ts";
+import { getPath } from "./update-files.ts";
 
 /** How many lines of each side a conflict shows. `--json` has all of them. */
 const MAX_LINES = 20;
@@ -63,17 +63,12 @@ export function getPlanText(plan: Plan) {
   ].join("\n");
 }
 
-interface UpdateOutcome extends PlanOutcome {
-  /** The files of `--mine` and `--new`, as the person wrote them. */
-  sides: string[];
-}
-
 /**
  * The answer after an update that changed something. `isInstalled` is false
  * with `--no-install`. The notes are here, because the output of a package
  * manager can hide what comes before it.
  */
-function getDoneText({ plan, isInstalled, sides }: UpdateOutcome) {
+function getDoneText({ plan, isInstalled }: PlanOutcome) {
   const { to, install } = plan;
   const count = getChangeCount(plan);
   const lines: string[] = [];
@@ -91,16 +86,15 @@ function getDoneText({ plan, isInstalled, sides }: UpdateOutcome) {
   }
   // No program finds a prop that is different now.
   lines.push("Now run the type check of this project.");
-  const isRemoved = (side: string) =>
-    plan.remove.some(({ path }) => isChosenPath(path, side));
-  const isUnused = (side: string) =>
-    plan.notes.some(
-      ({ code, path }) =>
-        code === "UNUSED" && path != null && isChosenPath(path, side),
+  const files = plan.conflicts
+    .map(({ path }) => path)
+    .filter((path) => !plan.remove.some((file) => file.path === path))
+    .filter(
+      (path) =>
+        !plan.notes.some(
+          (note) => note.code === "UNUSED" && note.path === path,
+        ),
     );
-  const files = [...new Set(sides)].filter(
-    (side) => !isRemoved(side) && !isUnused(side),
-  );
   if (count && files.length) {
     // The other side of a conflict can have an import that the code needs.
     lines.push(`Imports can be missing or double in ${files.join(", ")}.`);
@@ -189,7 +183,7 @@ function getDiffText({ write, remove }: Pick<Plan, "write" | "remove">) {
 }
 
 /** Says what `update` did, or what it would do. */
-export function getUpdateText(outcome: UpdateOutcome) {
+export function getUpdateText(outcome: PlanOutcome) {
   const { plan, isDryRun } = outcome;
   const isChanged = hasChanges(plan);
   if (isChanged && !isDryRun) return getDoneText(outcome);
@@ -215,7 +209,8 @@ function getSideText(name: string, text: string) {
     .join("\n");
 }
 
-function getConflictText(
+/** Both sides of one conflict. */
+export function getConflictText(
   { path, kind, to = [], parts }: Conflict,
   { folders, notes }: Plan,
 ) {

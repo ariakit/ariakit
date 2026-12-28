@@ -16,10 +16,12 @@ export async function startInTerminal(
   env: Record<string, string> = {},
 ) {
   const { PATH, ARIAKIT_URL, XDG_CONFIG_HOME } = process.env;
-  const command = [process.execPath, await getProgram(), ...args].map(quote);
+  const program = [process.execPath, await getProgram(), ...args].map(quote);
+  // Without a size, a question has one letter in each line.
+  const command = `stty cols 120 rows 40; exec ${program.join(" ")}`;
   const child = spawn(
     "script",
-    ["--quiet", "--return", "--command", command.join(" "), "/dev/null"],
+    ["--quiet", "--return", "--command", command, "/dev/null"],
     {
       stdio: ["pipe", "pipe", "inherit"],
       env: { PATH, ARIAKIT_URL, XDG_CONFIG_HOME, SHELL: "/bin/sh", ...env },
@@ -39,6 +41,13 @@ export async function startInTerminal(
     getOutput: () => output,
     pressCtrlC() {
       child.stdin.write("\x03");
+    },
+    pressCtrlD() {
+      child.stdin.write("\x04");
+    },
+    /** Chooses the option at this position, from 0, of an open question. */
+    choose(index: number) {
+      child.stdin.write(`${"\x1b[B".repeat(index)}\r`);
     },
     async [Symbol.asyncDispose]() {
       // Otherwise, `script` waits for a program that does not stop.

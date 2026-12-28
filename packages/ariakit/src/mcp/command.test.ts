@@ -333,7 +333,7 @@ function createConflictProject() {
   return { project, path };
 }
 
-test("update shows a conflict, a plan, and then writes the files", async () => {
+test("update shows a plan, and then writes the files", async () => {
   await using _context = await startSignedInServer({ plus: true });
   const { project: forTool, path } = createConflictProject();
   using _forTool = forTool;
@@ -346,28 +346,29 @@ test("update shows a conflict, a plan, and then writes the files", async () => {
   await client.open();
   const project = forTool.path;
 
-  const conflict = await client.callTool("update", { project });
-  expect(conflict.isError).toBe(true);
-  expect(conflict.text).toContain(`role="toolbar"`);
-  expect(forTool.readAll()).toEqual(before);
-
-  const input = { project, version: "2026-12-15", mine: [path] };
-  const plan = await client.callTool("update", input);
+  const plan = await client.callTool("update", { project });
   expect(plan.isError).toBe(false);
+  expect(plan.text).toContain(`\n${path} (1 place)\n`);
   expect(forTool.readAll()).toEqual(before);
 
-  const answer = await client.callTool("update", { ...input, apply: true });
+  const input = { project, version: "2026-12-15", apply: true };
+  const answer = await client.callTool("update", input);
   expect(answer.isError).toBe(false);
+  expect(answer.text).toContain(`role="toolbar"`);
+  expect(answer.text).toContain("Now change these places yourself");
   const result = await changeProject({
     project: forPlan.path,
-    plan: () =>
-      planUpdate({ client: "mcp", project: forPlan.path, mine: [path] }),
+    plan: () => planUpdate({ client: "mcp", project: forPlan.path }),
   });
   expect(result.ok).toBe(true);
   const files = forTool.readAll();
   expect(files).toEqual(forPlan.readAll());
   expect(files[path]).toContain(`role="toolbar"`);
   expect(files["package.json"]).toBe(before["package.json"]);
+  // The number of the line is the one in the new file.
+  const [, line, mine] =
+    /\nLine (\d+)\nmine:\n {2}(.+)\n/.exec(answer.text) ?? [];
+  expect(files[path]?.split("\n")[Number(line) - 1]).toBe(mine);
 
   const again = await client.callTool("update", { project });
   expect(again.text).toMatch(/^Nothing to update\. /);

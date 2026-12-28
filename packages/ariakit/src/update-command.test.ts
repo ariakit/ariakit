@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Plan } from "./protocol.ts";
 import { createPackageManager } from "./test-utils/package-manager.ts";
 import { runAndStop, runProgram } from "./test-utils/program.ts";
 import { createFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
+import { startInTerminal } from "./test-utils/terminal.ts";
 import {
   addFakePrettier,
   createUpdateProject,
@@ -212,7 +213,7 @@ ${path}
   new    (nothing)
 
 error: The edits in 1 file do not fit the new version.
-Run the command again with a choice for each of these files, --mine to keep yours or --new to take ours:
+Run the command again with --mine to keep your lines in all of these files, or with --new to take ours. For one file only, name it:
   --mine ${path}
 `);
   expect(project.readAll()).toEqual(files);
@@ -263,6 +264,218 @@ test("--mine and --new choose a side for more than one file", async () => {
   expect(other.read(css)).not.toContain("red");
 });
 
+test("--mine and --new without a file are for all conflicts", async () => {
+  await using _context = await startSignedInServer();
+  using project = createOldProject();
+  const files = project.readAll();
+  const button = editGroup(project);
+  const css = project.getPath("styles/ui.css");
+  const text = project.read(css);
+  project.write(css, text.replace(/(--color-brand:).*/, "$1 red;"));
+
+  const both = await update(project, "--mine", "--new", "--no-install");
+  expect(both).toMatchObject({ exitCode: 1, stdout: "" });
+  expect(both.stderr).toContain(
+    "error: Only one of --mine and --new can be without a file.\n",
+  );
+  expect(project.read(css)).toContain("red");
+
+  // Such as an empty variable in a script.
+  for (const arg of ["--new=", "--mine="]) {
+    const empty = await update(project, arg, "--no-install");
+    expect(empty).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(empty.stderr).toContain("Name a file, or leave out the value.");
+  }
+  const spaced = await update(project, "--new", "", "--no-install");
+  expect(spaced).toMatchObject({ exitCode: 1, stdout: "" });
+  expect(project.readConfig().version).toBe(oldVersion);
+
+  const args = ["--mine", "--new", "ui.css", "--no-install"];
+  expect(await update(project, ...args)).toMatchObject({
+    exitCode: 0,
+    stdout: expect.stringContaining(
+      `Imports can be missing or double in ${button}, ${css}.\n`,
+    ),
+  });
+  expect(project.read(button)).toContain(`role="toolbar"`);
+  expect(project.read(css)).not.toContain("red");
+  expect(files[css]).not.toBe(project.read(css));
+
+  // A script does not know if there is a conflict.
+  const again = await update(project, "--new", "--no-install");
+  expect(again).toMatchObject({ exitCode: 0 });
+});
+
+describe.runIf(process.platform === "linux")("the questions", () => {
+  const question = "◆";
+
+  function createProjectWithTwoConflicts() {
+    const project = createOldProject();
+    const button = editGroup(project);
+    const css = project.getPath("styles/ui.css");
+    const text = project.read(css);
+    project.write(css, text.replace(/(--color-brand:).*/, "$1 red;"));
+    return { project, button, css };
+  }
+
+  function start({ path }: UpdateProject) {
+    return startInTerminal(["update", "--no-install", "--cwd", path]);
+  }
+
+  type Terminal = Awaited<ReturnType<typeof start>>;
+
+  /** Waits for a text in the output after `start`, and returns its end. */
+  const waitForText = (terminal: Terminal, text: string, start = 0) =>
+    vi.waitFor(
+      () => {
+        const index = terminal.getOutput().indexOf(text, start);
+        expect(index).toBeGreaterThan(-1);
+        return index + text.length;
+      },
+      { timeout: 10_000 },
+    );
+
+  test("ask for a side of each conflict", async () => {
+    await using _context = await startSignedInServer();
+    const { project, button, css } = createProjectWithTwoConflicts();
+    using _project = project;
+    const files = project.readAll();
+    await using terminal = await start(project);
+    const end = await waitForText(terminal, "Cancel, and write nothing");
+    expect(terminal.getOutput()).toContain(`role="toolbar"`);
+    expect(terminal.getOutput()).toContain(`${button}? (1 of 2)`);
+    expect(terminal.getOutput()).toContain("Keep my lines in all 2 files");
+    expect(terminal.getOutput()).not.toContain("color-brand: red");
+    expect(project.readAll()).toEqual(files);
+    terminal.choose(0);
+    await waitForText(terminal, "Cancel, and write nothing", end);
+    expect(terminal.getOutput()).toContain("color-brand: red");
+    terminal.choose(1);
+    expect(await terminal.exitCode).toBe(0);
+    expect(project.read(button)).toContain(`role="toolbar"`);
+    expect(project.read(css)).not.toContain("red");
+    expect(project.readConfig().version).toBe(newVersion);
+  });
+
+  test("one answer can be for all conflicts", async () => {
+    await using _context = await startSignedInServer();
+    const { project, button, css } = createProjectWithTwoConflicts();
+    using _project = project;
+    await using terminal = await start(project);
+    await waitForText(terminal, "Cancel, and write nothing");
+    terminal.choose(3);
+    expect(await terminal.exitCode).toBe(0);
+    expect(project.read(button)).not.toContain(`role="toolbar"`);
+    expect(project.read(css)).not.toContain("red");
+    expect(terminal.getOutput().split(question)).toHaveLength(2);
+  });
+
+  test("ask if a file that is gone must stay", async () => {
+    await using _context = await startSignedInServer();
+    using project = createOldProject();
+    const path = project.getPath("components/edge.ts");
+    project.write(path, `${project.read(path)}\nexport const mine = 1;\n`);
+    await using terminal = await start(project);
+    await waitForText(terminal, "Cancel, and write nothing");
+    const output = terminal.getOutput();
+    expect(output).toContain(`Do you want to keep ${path}?`);
+    expect(output).toContain("Keep my file");
+    expect(output).not.toContain("lines in all");
+    terminal.choose(1);
+    expect(await terminal.exitCode).toBe(0);
+    expect(project.readAll()).not.toHaveProperty([path]);
+  });
+
+  test("ask again when the lines changed", async () => {
+    await using _context = await startSignedInServer();
+    using project = createOldProject();
+    const path = editGroup(project);
+    await using terminal = await start(project);
+    const end = await waitForText(terminal, "Cancel, and write nothing");
+    const text = project.read(path);
+    project.write(path, text.replace(`role="toolbar"`, `role="radiogroup"`));
+    terminal.choose(1);
+    await waitForText(terminal, `role="radiogroup"`, end);
+    expect(project.read(path)).toContain(`role="radiogroup"`);
+    await waitForText(
+      terminal,
+      "Cancel, and write nothing",
+      terminal.getOutput().indexOf(`role="radiogroup"`),
+    );
+    terminal.choose(1);
+    expect(await terminal.exitCode).toBe(0);
+    expect(project.read(path)).not.toContain("radiogroup");
+  });
+
+  test("an answer for all is only for the lines that were there", async () => {
+    await using _context = await startSignedInServer();
+    const { project, button, css } = createProjectWithTwoConflicts();
+    using _project = project;
+    await using terminal = await start(project);
+    const end = await waitForText(terminal, "Cancel, and write nothing");
+    const text = project.read(button);
+    project.write(button, text.replace(`role="toolbar"`, `role="radiogroup"`));
+    terminal.choose(3);
+    // Only the file with other lines has a question again.
+    const next = await waitForText(terminal, `role="radiogroup"`, end);
+    await waitForText(terminal, "Cancel, and write nothing", next);
+    expect(terminal.getOutput().slice(next)).not.toContain("lines in all");
+    expect(project.read(button)).toContain(`role="radiogroup"`);
+    terminal.choose(0);
+    expect(await terminal.exitCode).toBe(0);
+    expect(project.read(button)).toContain(`role="radiogroup"`);
+    expect(project.read(css)).not.toContain("red");
+  });
+
+  test("the person can solve a conflict while a question is open", async () => {
+    await using _context = await startSignedInServer();
+    using project = createOldProject();
+    const path = editGroup(project);
+    await using terminal = await start(project);
+    await waitForText(terminal, "Cancel, and write nothing");
+    const text = project.read(path);
+    project.write(path, text.replace(`role="toolbar"`, `role="group"`));
+    terminal.choose(0);
+    expect(await terminal.exitCode).toBe(0);
+    expect(project.readConfig().version).toBe(newVersion);
+  });
+
+  test.for(["Ctrl+C", "Ctrl+D", "Cancel"])(
+    "%s writes nothing",
+    async (name) => {
+      await using _context = await startSignedInServer();
+      using project = createOldProject();
+      editGroup(project);
+      const files = project.readAll();
+      await using terminal = await start(project);
+      await waitForText(terminal, "Cancel, and write nothing");
+      if (name === "Cancel") {
+        terminal.choose(2);
+      } else if (name === "Ctrl+D") {
+        terminal.pressCtrlD();
+      } else {
+        terminal.pressCtrlC();
+      }
+      expect(await terminal.exitCode).toBe(130);
+      expect(terminal.getOutput()).toContain(
+        "Stopped, and nothing was written.",
+      );
+      expect(project.readAll()).toEqual(files);
+    },
+  );
+
+  test("an answer up front needs no question", async () => {
+    await using _context = await startSignedInServer();
+    using project = createOldProject();
+    const path = editGroup(project);
+    const args = ["update", "--mine", "--no-install", "--cwd", project.path];
+    await using terminal = await startInTerminal(args);
+    expect(await terminal.exitCode).toBe(0);
+    expect(terminal.getOutput()).not.toContain("Cancel, and write nothing");
+    expect(project.read(path)).toContain(`role="toolbar"`);
+  });
+});
+
 test("at the root of a monorepo, names only what it can update", async () => {
   using folder = createFolder();
   const react = JSON.stringify({ dependencies: { react: "19.0.0" } });
@@ -286,7 +499,7 @@ test("the help says what happens with an edit", async () => {
   expect(exitCode).toBe(0);
   expect(stdout).toContain("Usage: ariakit update [options]\n");
   expect(stdout).toContain("Your edits stay.");
-  expect(stdout).toContain("starts at the folder of the project.");
+  expect(stdout).toContain("--mine              keeps your lines in all files");
   expect(stdout).not.toContain("default:");
 });
 

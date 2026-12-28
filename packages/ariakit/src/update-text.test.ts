@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Plan } from "./protocol.ts";
+import type { Conflict, Plan } from "./protocol.ts";
 import {
   getConflictsText,
   getPlanText,
@@ -30,14 +30,14 @@ const emptyPlan: Plan = {
   notes: [],
 };
 
-function getDoneText(plan: Plan, isInstalled: boolean, sides: string[] = []) {
+function getDoneText(plan: Plan, isInstalled: boolean) {
   const outcome = { isDryRun: false, canInstall: isInstalled, isInstalled };
-  return getUpdateText({ plan, sides, ...outcome });
+  return getUpdateText({ plan, ...outcome });
 }
 
-function getDryRunText(plan: Plan, sides: string[] = []) {
+function getDryRunText(plan: Plan) {
   const outcome = { isDryRun: true, canInstall: true, isInstalled: false };
-  return getUpdateText({ plan, sides, ...outcome });
+  return getUpdateText({ plan, ...outcome });
 }
 
 test("the plan is short", () => {
@@ -128,23 +128,28 @@ Now run the type check of this project.`);
 test("warns about the imports of a file with a chosen side", () => {
   const write = [{ path: "src/ui/a.ts", text: "a", before: "" }];
   const remove = [{ path: "src/ui/c.ts", before: "c" }];
-  const plan = { ...emptyPlan, write, remove };
-  const sides = ["a.ts", "ui/b.ts", "a.ts", "ui/c.ts"];
-  expect(getDoneText(plan, true, sides)).toBe(`Updated 2 files to version 2.
+  const conflicts = ["a", "b", "c"].map((name): Conflict => ({
+    path: `src/ui/${name}.ts`,
+    kind: name === "c" ? "removed" : "lines",
+    side: "new",
+    parts: [],
+  }));
+  const plan = { ...emptyPlan, write, remove, conflicts };
+  expect(getDoneText(plan, true)).toBe(`Updated 2 files to version 2.
 Now run the type check of this project.
-Imports can be missing or double in a.ts, ui/b.ts.`);
+Imports can be missing or double in src/ui/a.ts, src/ui/b.ts.`);
   const message = "No file seems to import src/ui/b.ts now.";
   const notes = [{ code: "UNUSED" as const, path: "src/ui/b.ts", message }];
-  expect(getDoneText({ ...plan, notes }, true, sides))
+  expect(getDoneText({ ...plan, notes }, true))
     .toBe(`Updated 2 files to version 2.
 No file seems to import src/ui/b.ts now.
 Now run the type check of this project.
-Imports can be missing or double in a.ts.`);
+Imports can be missing or double in src/ui/a.ts.`);
   // Without a new text, no side was in use.
   const install = { manager: "npm" as const, commands: ["npm install a"] };
   for (const text of [
-    getDoneText({ ...emptyPlan, install }, true, sides),
-    getDryRunText(plan, sides),
+    getDoneText({ ...emptyPlan, conflicts, install }, true),
+    getDryRunText(plan),
   ]) {
     expect(text).not.toContain("Imports");
   }
