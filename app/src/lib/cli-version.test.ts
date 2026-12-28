@@ -186,7 +186,7 @@ describe("the version of this repository", () => {
     const client = nextjs?.own.filter(
       (id) => result.manifest.files[id]?.client,
     );
-    expect(client).toEqual(["examples/tabs/nextjs/mail-tabs.tsx"]);
+    expect(client).toEqual(["examples/tabs/nextjs/file-tabs.tsx"]);
   });
 
   test("has docs for each component with its exports and variants", () => {

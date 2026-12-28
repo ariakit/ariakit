@@ -48,15 +48,17 @@ test("Next.js preview cards stay in sync after the browser moves their frame", a
   });
   const address = card.getByRole("textbox", { name: "Address" });
 
-  await frame.getByRole("tab", { name: "Sent" }).click();
-  await expect(address).toHaveValue("/tabs/nextjs/sent");
+  await frame.getByRole("tab", { name: "styles.css" }).click();
+  await expect(address).toHaveValue("/tabs/nextjs/styles");
   await expect(card.getByRole("button", { name: "Back" })).toBeEnabled();
 
   // This is the traversal of the browser back button, which page.goBack()
   // cannot run because it waits for the top-level page to navigate.
   await frame.locator("body").evaluate(() => history.back());
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(frame.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
+  await expect(
+    frame.getByRole("tabpanel", { name: "index.html" }),
+  ).toBeVisible();
   await expect(card.getByRole("button", { name: "Back" })).toBeDisabled();
   await expect(card.getByRole("button", { name: "Forward" })).toBeDisabled();
   await expect(page).toHaveURL(/\/react\/recipes\/tabs\/$/);
@@ -72,8 +74,8 @@ test("Next.js preview cards keep their history after fragment links", async ({
   });
   const address = card.getByRole("textbox", { name: "Address" });
 
-  await frame.getByRole("tab", { name: "Sent" }).click();
-  await expect(address).toHaveValue("/tabs/nextjs/sent");
+  await frame.getByRole("tab", { name: "styles.css" }).click();
+  await expect(address).toHaveValue("/tabs/nextjs/styles");
 
   // The example has no fragment links, which fire popstate like a traversal.
   await frame.locator("body").evaluate((body) => {
@@ -83,12 +85,14 @@ test("Next.js preview cards keep their history after fragment links", async ({
     body.prepend(link);
   });
   await frame.getByRole("link", { name: "Skip to posts" }).click();
-  await expect(address).toHaveValue("/tabs/nextjs/sent#posts");
+  await expect(address).toHaveValue("/tabs/nextjs/styles#posts");
   await expect(card.getByRole("button", { name: "Back" })).toBeEnabled();
 
   await card.getByRole("button", { name: "Back" }).click();
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(frame.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
+  await expect(
+    frame.getByRole("tabpanel", { name: "index.html" }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/react\/recipes\/tabs\/$/);
 });
 

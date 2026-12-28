@@ -337,7 +337,7 @@ test("the panel has no command for an example that the CLI can't add", async ({
   const card = await getCard(page, "Tabs with the Next.js App Router");
   await openCode(card);
   // The layout of the pages shows more of the example than its page.
-  await expect(getCode(card)).toContainText("<MailTabs>");
+  await expect(getCode(card)).toContainText("<FileTabs>");
   await expect(card.getByRole("button", { name: "Copy prompt" })).toBeVisible();
   await expect(getCommand(card)).toHaveCount(0);
 });
@@ -578,8 +578,8 @@ test("the browser buttons of a card go back to the preview", async ({
   // comes after hydration.
   const iframe = await waitForShownFrame(page, title);
   const address = card.getByRole("textbox", { name: "Address" });
-  await iframe.contentFrame().getByRole("tab", { name: "Sent" }).click();
-  await expect(address).toHaveValue("/tabs/nextjs/sent");
+  await iframe.contentFrame().getByRole("tab", { name: "styles.css" }).click();
+  await expect(address).toHaveValue("/tabs/nextjs/styles");
 
   await openCode(card);
   await card.getByRole("button", { name: "Back" }).click();
@@ -589,7 +589,7 @@ test("the browser buttons of a card go back to the preview", async ({
   await openCode(card);
   await card.getByRole("button", { name: "Forward" }).click();
   await expect(getCode(card)).toHaveCount(0);
-  await expect(address).toHaveValue("/tabs/nextjs/sent");
+  await expect(address).toHaveValue("/tabs/nextjs/styles");
 
   await openCode(card);
   await card.getByRole("button", { name: "Reload", exact: true }).click();

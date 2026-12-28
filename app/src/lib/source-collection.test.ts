@@ -96,7 +96,7 @@ test("shows the layout of a Next.js example", () => {
   expect(nextjsTabs.name).toBe("tabs/nextjs");
   expect(nextjsTabs.fileName).toBe("layout.tsx");
   expect(nextjsTabs.code).toContain(
-    'import { MailTabs } from "./mail-tabs.tsx";',
+    'import { FileTabs } from "./file-tabs.tsx";',
   );
 });
 

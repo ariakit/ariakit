@@ -13,17 +13,17 @@ import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 import type { ReactNode } from "react";
 
-const pages = [
-  { path: "/tabs/nextjs", label: "Inbox" },
-  { path: "/tabs/nextjs/sent", label: "Sent" },
-  { path: "/tabs/nextjs/drafts", label: "Drafts" },
+const files = [
+  { path: "/tabs/nextjs", name: "index.html" },
+  { path: "/tabs/nextjs/styles", name: "styles.css" },
+  { path: "/tabs/nextjs/script", name: "script.js" },
 ] as const;
 
-export interface MailTabsProps {
+export interface FileTabsProps {
   children?: ReactNode;
 }
 
-export function MailTabs({ children }: MailTabsProps) {
+export function FileTabs({ children }: FileTabsProps) {
   const pathname = usePathname();
   return (
     // The URL owns the selection, so each tab id is its route. Only the links
@@ -36,18 +36,20 @@ export function MailTabs({ children }: MailTabsProps) {
       $darken={false}
       className="w-[28rem] max-w-full"
     >
-      <TabList aria-label="Mail">
-        {pages.map((page, index) => (
-          <Fragment key={page.path}>
+      <TabList aria-label="Open files">
+        {files.map((file, index) => (
+          <Fragment key={file.path}>
             {index > 0 && <TabSeparator aria-hidden />}
-            <Tab id={page.path} render={<Link href={page.path} />}>
-              {page.label}
+            <Tab id={file.path} render={<Link href={file.path} />}>
+              {file.name}
             </Tab>
           </Fragment>
         ))}
       </TabList>
       <TabPanels>
-        <TabPanel single>{children}</TabPanel>
+        <TabPanel single className="font-mono text-sm whitespace-pre-wrap">
+          {children}
+        </TabPanel>
       </TabPanels>
     </Tabs>
   );

@@ -16,13 +16,31 @@ import {
   useNavigate,
 } from "react-router";
 
-const pages = [
-  { path: "/inbox", label: "Inbox" },
-  { path: "/sent", label: "Sent" },
-  { path: "/drafts", label: "Drafts" },
+const files = [
+  {
+    path: "/index",
+    name: "index.html",
+    code: `<h1>Weekend market</h1>
+<p>Open every Saturday.</p>
+<a href="/stalls">See the stalls</a>`,
+  },
+  {
+    path: "/styles",
+    name: "styles.css",
+    code: `h1 {
+  font-size: 2rem;
+}`,
+  },
+  {
+    path: "/script",
+    name: "script.js",
+    code: `for (const link of document.links) {
+  link.title = link.href;
+}`,
+  },
 ];
 
-function MailTabs() {
+function FileTabs() {
   const location = useLocation();
   const navigate = useNavigate();
   return (
@@ -44,20 +62,20 @@ function MailTabs() {
         $outerEdge={false}
         $darken={false}
       >
-        <TabList aria-label="Mail">
-          {pages.map((page, index) => (
+        <TabList aria-label="Open files">
+          {files.map((file, index) => (
             <Tab
-              key={page.path}
-              id={page.path}
-              render={<Link to={page.path} />}
+              key={file.path}
+              id={file.path}
+              render={<Link to={file.path} />}
               separator={!!index}
             >
-              {page.label}
+              {file.name}
             </Tab>
           ))}
         </TabList>
         <TabPanels>
-          <TabPanel single>
+          <TabPanel single className="font-mono text-sm whitespace-pre-wrap">
             <Outlet />
           </TabPanel>
         </TabPanels>
@@ -70,12 +88,12 @@ export default function Example() {
   return (
     // A memory router keeps navigation local. BrowserRouter and HashRouter work
     // here too.
-    <MemoryRouter initialEntries={["/inbox"]}>
+    <MemoryRouter initialEntries={["/index"]}>
       <Routes>
-        <Route element={<MailTabs />}>
-          <Route path="/inbox" element="Three new messages from your team." />
-          <Route path="/sent" element="You sent two messages today." />
-          <Route path="/drafts" element="One draft waits for your review." />
+        <Route element={<FileTabs />}>
+          {files.map((file) => (
+            <Route key={file.path} path={file.path} element={file.code} />
+          ))}
         </Route>
       </Routes>
     </MemoryRouter>

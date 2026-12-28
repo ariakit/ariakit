@@ -48,6 +48,8 @@ While the sidebar is closed, an invisible copy of the button and the logo holds 
 
 `TabSlot` puts an icon or a badge next to a label in a `TabLabel`. Set `separator` on a `Tab` to draw a pipe before it, or pass `TabSeparator` props, such as `$kind="chevron"`, to change the mark. Pass `separator={!!index}` when you map tabs, so each tab after the first gets one. A pipe hides beside the selected, hovered, or focused tab.
 
+The React Router and Next.js examples show open files in an editor, where each tab has its own address. Use tabs with links for open files, sheets, or views of the same data, and use a `Nav` for links to the pages or sections of an app, also when they look like tabs, as in the Section Tabs on a Divider example of the Navigation recipe.
+
 In the React Router example, each `Tab` renders a `Link` through the `render` prop, and `Tabs` reads the selected tab from `useLocation`. Only the links navigate, because a `setSelectedId` that also navigates adds a second history entry for each click. `selectOnMove={false}` keeps the arrow keys from adding history entries, so Enter or a click follows the focused link. The example uses a memory router, so the route stays in the preview and a link opened in a new tab has no page. An app can use `BrowserRouter` or `HashRouter` instead.
 
 The Next.js example works in the same way, with a Next.js `Link` and `usePathname`. Each tab is a nested page that renders on the server, and the layout around it stays mounted, so only the panel content changes. Use the address bar above the preview to see the route change when you select a tab.
