@@ -84,7 +84,11 @@ export async function askSides(
         conflict,
         left: conflicts.slice(index),
         isFirst: index === 0,
-      }).map((option) => ({ ...option, label: removeControls(option.label) })),
+      }).map(({ value, label, hint }) => ({
+        value,
+        label: removeControls(label),
+        hint: hint && removeControls(hint),
+      })),
       signal,
     });
     signal.throwIfAborted();
