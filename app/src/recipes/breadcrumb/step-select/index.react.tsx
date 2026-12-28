@@ -47,7 +47,6 @@ export default function Example() {
           <ComboboxSelect
             aria-label="Switch section"
             aria-current="page"
-            $layer="transparent"
             $p={1}
           />
           <ComboboxPopover>

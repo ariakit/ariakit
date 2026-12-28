@@ -67,11 +67,7 @@ function AmountField({ label, currencyLabel, hint }: AmountFieldProps) {
             className="tabular-nums"
           />
           <InputSlot $size="2xl" $kind="box">
-            <ComboboxSelect
-              aria-label={currencyLabel}
-              $size="sm"
-              $layer="transparent"
-            />
+            <ComboboxSelect aria-label={currencyLabel} $size="sm" />
           </InputSlot>
         </InputGroup>
         <ComboboxPopover unmountOnHide>

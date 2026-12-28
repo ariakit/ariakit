@@ -52,7 +52,7 @@ export function SelectField<T extends string | string[]>({
           <ak.SelectLabel {...comboboxSelectLabel.jsx()}>
             {label}
           </ak.SelectLabel>
-          <ak.Select name={name} {...comboboxSelect.jsx()}>
+          <ak.Select name={name} {...comboboxSelect.jsx({ $kind: "field" })}>
             <ak.SelectValue>{renderValue}</ak.SelectValue>
             <ak.SelectArrow {...arrowProps} />
           </ak.Select>
@@ -77,7 +77,10 @@ export function SelectField<T extends string | string[]>({
         <ak.ComboboxSelectLabel {...comboboxSelectLabel.jsx()}>
           {label}
         </ak.ComboboxSelectLabel>
-        <ak.ComboboxSelect name={name} {...comboboxSelect.jsx()}>
+        <ak.ComboboxSelect
+          name={name}
+          {...comboboxSelect.jsx({ $kind: "field" })}
+        >
           <ak.ComboboxSelectedValue>{renderValue}</ak.ComboboxSelectedValue>
           <ak.ComboboxSelectArrow {...arrowProps} />
         </ak.ComboboxSelect>

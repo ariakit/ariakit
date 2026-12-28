@@ -10,6 +10,7 @@
 import { ComboboxProvider } from "@ariakit/react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
+  ComboboxField,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
@@ -414,10 +415,10 @@ export default function ScrollbarExamples() {
       >
         <ExampleStage anchor="start" height={56}>
           <ComboboxProvider open defaultSelectedValue="Website redesign">
-            <div className="flex w-full flex-col items-start gap-2">
+            <ComboboxField className="w-full items-start">
               <ComboboxSelectLabel>Project</ComboboxSelectLabel>
               <ComboboxSelect />
-            </div>
+            </ComboboxField>
             <ComboboxPopover
               {...openPopoverProps}
               aria-label="Move to project"

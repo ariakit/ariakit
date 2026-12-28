@@ -156,21 +156,36 @@ export const comboboxItemLabel = optionLabel;
 export const comboboxItemSlot = optionSlot;
 
 /**
- * Checks whether a select uses input styling. Neutral flat selects do.
- * Transparent, colored and beveled selects keep button styling.
+ * Checks whether a select uses input styling. Neutral selects with
+ * `$kind="field"` do. Transparent and colored ones keep button styling.
  */
 function isSelectField(variants: { $kind?: unknown; $layer?: unknown }) {
-  if (variants.$kind === "bevel") return false;
+  if (variants.$kind !== "field") return false;
   return variants.$layer === true;
 }
 
-/** A select trigger with input styling unless it uses a button surface. */
+/**
+ * A select trigger that looks like a button by default. Set `$kind="field"` on
+ * a select in a form, such as one in a `comboboxField`, so it looks like an
+ * input, with its edge and its invalid and disabled styles.
+ */
 export const comboboxSelect = cv({
   extend: [button],
+  variants: {
+    /**
+     * Sets the select surface. `flat`, the default, and `bevel` look like the
+     * buttons of the same kind. `field` looks like an input, for a select in a
+     * form. With a color or `"transparent"` in `$layer`, a `field` select keeps
+     * the look of a flat button.
+     */
+    $kind: {
+      field: "",
+    },
+  },
   // Replace only the primitives' computed defaults.
   defaultVariants: {
     $layer(defaultValue, variants) {
-      if (variants.$kind === "bevel") return defaultValue;
+      if (variants.$kind !== "field") return defaultValue;
       if (defaultValue !== "transparent") return defaultValue;
       return true;
     },

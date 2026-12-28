@@ -9,6 +9,8 @@
  */
 import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   ComboboxDescription,
   ComboboxEmpty,
@@ -31,7 +33,9 @@ import {
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import {
   Input,
+  InputField,
   InputGroup,
+  InputLabel,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Kbd } from "@ariakit/ui/components/kbd.ariakit.react";
@@ -355,7 +359,7 @@ export default function ComboboxExamples() {
 
       <Example
         title="Default select"
-        description="A select that shows the chosen value. At rest it looks like a text field: sunk into the surface, with a border."
+        description="A select that shows the chosen value. It looks like the default button, so it has no surface at rest."
         code={`
           <ComboboxProvider defaultSelectedValue="Apple">
             <ComboboxSelectLabel>Favorite fruit</ComboboxSelectLabel>
@@ -386,8 +390,10 @@ export default function ComboboxExamples() {
         description="The list below its button. A check marks the selected item, and a disabled item is dimmed."
         code={`
           <ComboboxProvider open>
-            <ComboboxSelectLabel>Dessert</ComboboxSelectLabel>
-            <ComboboxSelect />
+            <ComboboxField>
+              <ComboboxSelectLabel>Dessert</ComboboxSelectLabel>
+              <ComboboxSelect />
+            </ComboboxField>
             <ComboboxPopover>
               <ComboboxItem checkmark="before" value="Brownie" />
               <ComboboxItem checkmark="before" value="Cheesecake" />
@@ -399,10 +405,10 @@ export default function ComboboxExamples() {
       >
         <ExampleStage anchor="start" height={62}>
           <ComboboxProvider open defaultSelectedValue="Cheesecake">
-            <div className="flex w-full flex-col items-start gap-2">
+            <ComboboxField className="w-full items-start">
               <ComboboxSelectLabel>Dessert</ComboboxSelectLabel>
               <ComboboxSelect />
-            </div>
+            </ComboboxField>
             <ComboboxPopover {...openListProps}>
               <ComboboxItem checkmark="before" value="Brownie" />
               <ComboboxItem checkmark="before" value="Cheesecake" />
@@ -421,11 +427,15 @@ export default function ComboboxExamples() {
         title="In a form"
         description="A select below a text input, with the same look and height. Its list is at least as wide as its button."
         code={`
-          Full name
-          <Input />
+          <InputField>
+            <InputLabel htmlFor="name">Full name</InputLabel>
+            <Input id="name" />
+          </InputField>
           <ComboboxProvider open>
-            <ComboboxSelectLabel>Country</ComboboxSelectLabel>
-            <ComboboxSelect />
+            <ComboboxField>
+              <ComboboxSelectLabel>Country</ComboboxSelectLabel>
+              <ComboboxSelect />
+            </ComboboxField>
             <ComboboxPopover>
               <ComboboxItem checkmark="before" value="Ireland" />
               <ComboboxItem checkmark="before" value="Portugal" />
@@ -436,15 +446,15 @@ export default function ComboboxExamples() {
       >
         <ExampleStage anchor="start" height={76}>
           <div className="grid w-full content-start gap-4">
-            <label className="grid gap-2">
-              Full name
-              <Input defaultValue="Marta Oliveira" />
-            </label>
+            <InputField>
+              <InputLabel htmlFor="select-form-name">Full name</InputLabel>
+              <Input id="select-form-name" defaultValue="Marta Oliveira" />
+            </InputField>
             <ComboboxProvider open defaultSelectedValue="United Kingdom">
-              <div className="grid gap-2">
+              <ComboboxField>
                 <ComboboxSelectLabel>Country</ComboboxSelectLabel>
                 <ComboboxSelect className="w-full" />
-              </div>
+              </ComboboxField>
               <ComboboxPopover {...openListProps}>
                 <ComboboxItem checkmark="before" value="Ireland" />
                 <ComboboxItem checkmark="before" value="Portugal" />
@@ -460,8 +470,10 @@ export default function ComboboxExamples() {
         description="Items with a label and a description. In the disabled item, the description dims with the label."
         code={`
           <ComboboxProvider open>
-            <ComboboxSelectLabel>Plan</ComboboxSelectLabel>
-            <ComboboxSelect />
+            <ComboboxField>
+              <ComboboxSelectLabel>Plan</ComboboxSelectLabel>
+              <ComboboxSelect />
+            </ComboboxField>
             <ComboboxPopover>
               <ComboboxItem checkmark="before" value="Starter">
                 <ComboboxItemContent>
@@ -487,10 +499,10 @@ export default function ComboboxExamples() {
       >
         <ExampleStage anchor="start" height={70}>
           <ComboboxProvider open defaultSelectedValue="Team">
-            <div className="flex w-full flex-col items-start gap-2">
+            <ComboboxField className="w-full items-start">
               <ComboboxSelectLabel>Plan</ComboboxSelectLabel>
               <ComboboxSelect />
-            </div>
+            </ComboboxField>
             <ComboboxPopover {...openListProps}>
               <ComboboxItem checkmark="before" value="Starter">
                 <ComboboxItemContent>
@@ -526,8 +538,10 @@ export default function ComboboxExamples() {
         description="An icon on the button and on each item, with the check after the label."
         code={`
           <ComboboxProvider open>
-            <ComboboxSelectLabel>Framework</ComboboxSelectLabel>
-            <ComboboxSelect icon={<Atom />} />
+            <ComboboxField>
+              <ComboboxSelectLabel>Framework</ComboboxSelectLabel>
+              <ComboboxSelect icon={<Atom />} />
+            </ComboboxField>
             <ComboboxPopover>
               <ComboboxItem value="React" icon={<Atom />} checkmark="after" />
               <ComboboxItem value="Solid" icon={<Hexagon />} checkmark="after" />
@@ -539,10 +553,10 @@ export default function ComboboxExamples() {
       >
         <ExampleStage anchor="start" height={62}>
           <ComboboxProvider open defaultSelectedValue="React">
-            <div className="flex w-full flex-col items-start gap-2">
+            <ComboboxField className="w-full items-start">
               <ComboboxSelectLabel>Framework</ComboboxSelectLabel>
               <ComboboxSelect icon={<icons.Atom />} />
-            </div>
+            </ComboboxField>
             <ComboboxPopover {...openListProps}>
               <ComboboxItem
                 value="React"
@@ -591,23 +605,28 @@ export default function ComboboxExamples() {
       </Example>
 
       <Example
-        title="Flat select"
-        description="A see-through select for a toolbar that already owns the surface. It paints a background only on hover."
+        title="Select in a toolbar"
+        description="A select between two buttons. All three have the same look and height."
         code={`
-          <ComboboxSelect $layer="transparent" />
+          <ButtonGroup>
+            <Button>Refresh</Button>
+            <ComboboxSelect aria-label="View" />
+            <Button>Export</Button>
+          </ButtonGroup>
         `}
       >
-        <div className="flex flex-col items-start gap-2">
-          <ComboboxProvider defaultSelectedValue="Board">
-            <ComboboxSelectLabel>View</ComboboxSelectLabel>
-            <ComboboxSelect $layer="transparent" />
-            <ComboboxPopover>
-              <ComboboxItem value="Board" checkmark="before" />
-              <ComboboxItem value="List" checkmark="before" />
-              <ComboboxItem value="Timeline" checkmark="before" />
-            </ComboboxPopover>
-          </ComboboxProvider>
-        </div>
+        <ComboboxProvider defaultSelectedValue="Board">
+          <ButtonGroup aria-label="Project tools">
+            <Button>Refresh</Button>
+            <ComboboxSelect aria-label="View" />
+            <Button>Export</Button>
+          </ButtonGroup>
+          <ComboboxPopover>
+            <ComboboxItem value="Board" checkmark="before" />
+            <ComboboxItem value="List" checkmark="before" />
+            <ComboboxItem value="Timeline" checkmark="before" />
+          </ComboboxPopover>
+        </ComboboxProvider>
       </Example>
 
       <Example
@@ -655,8 +674,10 @@ export default function ComboboxExamples() {
         description="An empty value shows a prompt with placeholder ink until the user picks an item. Set the provider's defaultSelectedValue to an empty string to prevent the first item from being selected automatically."
         code={`
           <ComboboxProvider defaultSelectedValue="">
-            <ComboboxSelectLabel>Shipping region</ComboboxSelectLabel>
-            <ComboboxSelect placeholder="Choose a region" />
+            <ComboboxField>
+              <ComboboxSelectLabel>Shipping region</ComboboxSelectLabel>
+              <ComboboxSelect placeholder="Choose a region" />
+            </ComboboxField>
             <ComboboxPopover unmountOnHide>
               <ComboboxItem value="Europe" checkmark="before" />
               <ComboboxItem value="North America" checkmark="before" />
@@ -667,8 +688,10 @@ export default function ComboboxExamples() {
       >
         <div className="flex flex-col items-start gap-2">
           <ComboboxProvider defaultSelectedValue="">
-            <ComboboxSelectLabel>Shipping region</ComboboxSelectLabel>
-            <ComboboxSelect placeholder="Choose a region" />
+            <ComboboxField className="items-start">
+              <ComboboxSelectLabel>Shipping region</ComboboxSelectLabel>
+              <ComboboxSelect placeholder="Choose a region" />
+            </ComboboxField>
             <ComboboxPopover unmountOnHide>
               <ComboboxItem value="Europe" checkmark="before" />
               <ComboboxItem value="North America" checkmark="before" />
@@ -700,7 +723,7 @@ export default function ComboboxExamples() {
 
       <Example
         title="Disabled select"
-        description="The value and the chevron are dimmed, the border is faint, and hover and press do nothing."
+        description="The value and the chevron are dimmed, and hover and press do nothing."
         code={`
           <ComboboxSelect disabled />
         `}
@@ -868,20 +891,29 @@ export default function ComboboxExamples() {
 
       <Example
         title="Select in a field group"
-        description="A country code select in a slot before a phone number. While the select is invalid, the group shows the danger edge. A group whose number is disabled while its select stays enabled keeps its enabled look."
+        description="A country code select in a slot before a phone number. While the select is invalid, the group shows the danger edge. A group whose number is disabled while its select stays enabled keeps its enabled look. In a ComboboxField, the flat kind gives the select its button look back."
         code={`
           <InputGroup>
             <InputSlot $kind="box" $size="2xl">
-              <ComboboxSelect aria-invalid $size="sm" $layer="transparent" />
+              <ComboboxSelect aria-invalid $size="sm" />
             </InputSlot>
             <Input type="tel" />
           </InputGroup>
           <InputGroup>
             <InputSlot $kind="box" $size="2xl">
-              <ComboboxSelect $size="sm" $layer="transparent" />
+              <ComboboxSelect $size="sm" />
             </InputSlot>
             <Input type="tel" disabled />
           </InputGroup>
+          <ComboboxField>
+            <ComboboxSelectLabel>Mobile country code</ComboboxSelectLabel>
+            <InputGroup>
+              <InputSlot $kind="box" $size="2xl">
+                <ComboboxSelect $kind="flat" $size="sm" />
+              </InputSlot>
+              <Input type="tel" />
+            </InputGroup>
+          </ComboboxField>
         `}
       >
         <div className="grid w-full gap-4">
@@ -893,7 +925,6 @@ export default function ComboboxExamples() {
                   placeholder="Code"
                   aria-invalid
                   $size="sm"
-                  $layer="transparent"
                 />
               </InputSlot>
               <Input
@@ -910,11 +941,7 @@ export default function ComboboxExamples() {
           <ComboboxProvider defaultSelectedValue="+44">
             <InputGroup className="w-full">
               <InputSlot $size="2xl" $kind="box">
-                <ComboboxSelect
-                  aria-label="Fax country code"
-                  $size="sm"
-                  $layer="transparent"
-                />
+                <ComboboxSelect aria-label="Fax country code" $size="sm" />
               </InputSlot>
               <Input
                 aria-label="Fax number"
@@ -928,6 +955,25 @@ export default function ComboboxExamples() {
               <ComboboxItem value="+351" checkmark="before" />
             </ComboboxPopover>
           </ComboboxProvider>
+          <ComboboxProvider defaultSelectedValue="+44">
+            <ComboboxField>
+              <ComboboxSelectLabel>Mobile country code</ComboboxSelectLabel>
+              <InputGroup className="w-full">
+                <InputSlot $size="2xl" $kind="box">
+                  <ComboboxSelect $kind="flat" $size="sm" />
+                </InputSlot>
+                <Input
+                  aria-label="Mobile number"
+                  type="tel"
+                  defaultValue="20 7946 0002"
+                />
+              </InputGroup>
+            </ComboboxField>
+            <ComboboxPopover>
+              <ComboboxItem value="+44" checkmark="before" />
+              <ComboboxItem value="+351" checkmark="before" />
+            </ComboboxPopover>
+          </ComboboxProvider>
         </div>
       </Example>
 
@@ -936,8 +982,10 @@ export default function ComboboxExamples() {
         description="An array value keeps more than one item. Each selected item has a check, and the button lists the selected values."
         code={`
           <ComboboxProvider open>
-            <ComboboxSelectLabel>Toppings</ComboboxSelectLabel>
-            <ComboboxSelect />
+            <ComboboxField>
+              <ComboboxSelectLabel>Toppings</ComboboxSelectLabel>
+              <ComboboxSelect />
+            </ComboboxField>
             <ComboboxPopover>
               <ComboboxItem checkmark="before" value="Cheese" />
               <ComboboxItem checkmark="before" value="Olives" />
@@ -949,10 +997,10 @@ export default function ComboboxExamples() {
       >
         <ExampleStage anchor="start" height={62}>
           <ComboboxProvider open defaultSelectedValue={["Cheese", "Olives"]}>
-            <div className="flex w-full flex-col items-start gap-2">
+            <ComboboxField className="w-full items-start">
               <ComboboxSelectLabel>Toppings</ComboboxSelectLabel>
               <ComboboxSelect />
-            </div>
+            </ComboboxField>
             <ComboboxPopover {...openListProps}>
               <ComboboxItem checkmark="before" value="Cheese" />
               <ComboboxItem checkmark="before" value="Olives" />
@@ -1006,8 +1054,10 @@ export default function ComboboxExamples() {
         description="A search field above the items filters the list. A ComboboxList keeps the items in a listbox of their own, apart from the field."
         code={`
           <ComboboxProvider open>
-            <ComboboxSelectLabel>Timezone</ComboboxSelectLabel>
-            <ComboboxSelect />
+            <ComboboxField>
+              <ComboboxSelectLabel>Timezone</ComboboxSelectLabel>
+              <ComboboxSelect />
+            </ComboboxField>
             <ComboboxPopover>
               <ComboboxInput />
               <ComboboxList>
@@ -1026,8 +1076,10 @@ export default function ComboboxExamples() {
         description="The list scrolls below the search field. The field stays visible while you move through the countries."
         code={`
           <ComboboxProvider open>
-            <ComboboxSelectLabel>Shipping country</ComboboxSelectLabel>
-            <ComboboxSelect />
+            <ComboboxField>
+              <ComboboxSelectLabel>Shipping country</ComboboxSelectLabel>
+              <ComboboxSelect />
+            </ComboboxField>
             <ComboboxPopover>
               <ComboboxInput />
               <ComboboxList>
@@ -1046,8 +1098,10 @@ export default function ComboboxExamples() {
         description="A list taller than the height limit of the popover scrolls inside it. It has an item for every hour."
         code={`
           <ComboboxProvider open>
-            <ComboboxSelectLabel>Start time</ComboboxSelectLabel>
-            <ComboboxSelect />
+            <ComboboxField>
+              <ComboboxSelectLabel>Start time</ComboboxSelectLabel>
+              <ComboboxSelect />
+            </ComboboxField>
             <ComboboxPopover>
               <ComboboxItem checkmark="before" value="00:00" />
               <ComboboxItem checkmark="before" value="01:00" />
@@ -1058,10 +1112,10 @@ export default function ComboboxExamples() {
       >
         <ExampleStage anchor="start" height={104}>
           <ComboboxProvider open defaultSelectedValue="02:00">
-            <div className="flex w-full flex-col items-start gap-2">
+            <ComboboxField className="w-full items-start">
               <ComboboxSelectLabel>Start time</ComboboxSelectLabel>
               <ComboboxSelect />
-            </div>
+            </ComboboxField>
             <ComboboxPopover {...openListProps}>
               {startTimes.map((time) => (
                 <ComboboxItem checkmark="before" key={time} value={time} />
@@ -1079,7 +1133,7 @@ export default function ComboboxExamples() {
             <Combobox label="Long suggestion">…</Combobox>
             <ComboboxProvider defaultSelectedValue="Europe">
               <ComboboxSelectLabel>Long selection</ComboboxSelectLabel>
-              <ComboboxSelect className="w-48" />
+              <ComboboxSelect $kind="field" className="w-48" />
               <ComboboxPopover unmountOnHide>
                 <ComboboxItem value="Europe" checkmark="before" />
                 <ComboboxItem value="international-shipping-region-with-an-unbreakable-identifier" checkmark="before" />
