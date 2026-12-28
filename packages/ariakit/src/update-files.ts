@@ -1254,6 +1254,16 @@ export async function updateFiles({
       })),
     };
   };
+  const planConflicts = conflicts.map((conflict) => {
+    const side = sides.get(conflict.path);
+    return side ? getSolvedConflict(conflict, side) : conflict;
+  });
+  // The texts find the notes of a conflict by its path, which can be new.
+  const planNotes = notes.map((note) => {
+    if (note.code !== "FORMAT" && note.code !== "EARLIER") return note;
+    const index = conflicts.findIndex(({ path }) => path === note.path);
+    return { ...note, path: planConflicts[index]?.path ?? note.path };
+  });
 
   mine.push(
     ...plusOnlyFiles.flatMap(({ id }) => (chosenIds.has(id) ? id : [])),
@@ -1268,11 +1278,8 @@ export async function updateFiles({
       write,
       remove,
       kept: kept.sort(),
-      conflicts: conflicts.map((conflict) => {
-        const side = sides.get(conflict.path);
-        return side ? getSolvedConflict(conflict, side) : conflict;
-      }),
-      notes,
+      conflicts: planConflicts,
+      notes: planNotes,
       files: [
         ...new Set([
           ...allIds,

@@ -2702,6 +2702,48 @@ export const GroupLabel = 1;
     expect(texts["src/ui/group.tsx"]).toBe(group["components/group.tsx"]);
   });
 
+  test.each([
+    {
+      code: "FORMAT",
+      earlier: numberText,
+      mine: numberText.replaceAll(";\n", "\n"),
+    },
+    {
+      code: "EARLIER",
+      earlier: numberText.replace("size = 1", "size = 10"),
+      mine: numberText
+        .replace("size = 1", "size = 10")
+        .replace("space = 2", "space = 4"),
+    },
+  ])(
+    "the $code note of a renamed file is for its new file",
+    async ({ code, earlier, mine }) => {
+      const oldPath = "src/ui/utils/number.ts";
+      const newPath = "src/ui/utils/number-parts.ts";
+      const newText = numberText.replace("space = 2", "space = 3");
+      const { solved, notes } = await runUpdate({
+        client: "mcp",
+        config: {
+          ...createConfig({ "utils/number.ts": "" }),
+          version: "2",
+          earlier: ["1"],
+        },
+        texts: { [oldPath]: mine },
+        versions: [
+          { "utils/number.ts": earlier },
+          { "utils/number.ts": numberText },
+          { "utils/number-parts.ts": newText },
+        ],
+      });
+      expect(solved).toMatchObject([{ path: newPath, side: "mine" }]);
+      expect(notes).toContainEqual({
+        code,
+        path: newPath,
+        message: expect.stringContaining(oldPath),
+      });
+    },
+  );
+
   test("the edits of a renamed file are in its new file", async () => {
     const oldPath = "src/ui/utils/number.ts";
     const newPath = "src/ui/utils/number-parts.ts";
