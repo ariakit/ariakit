@@ -481,6 +481,28 @@ describe("conflicts", () => {
     );
   });
 
+  test("a long line keeps its spaces where a part ends", () => {
+    // The parts can only end inside this line, and often after a space.
+    const line = "a ".repeat(10_000);
+    const [conflict] = conflicts;
+    if (!conflict) throw new Error("No conflict");
+    const plan = getTestPlan({
+      from: "2026-12-01",
+      conflicts: [{ ...conflict, parts: [{ line: 1, mine: line, new: "b" }] }],
+    });
+    const { project } = plan;
+    const parts = getMergeParts(plan);
+    const texts = [
+      getUpdateText({ plan, isApplied: true }),
+      getMergeText({ project, parts, page: 2 }),
+    ];
+    const { length } = parts.filter((part) => part.endsWith("a "));
+    expect(length).toBeGreaterThan(0);
+    for (const [index, text] of texts.entries()) {
+      expect(text).toContain(`${parts[index]}\n\n`);
+    }
+  });
+
   test("a conflict with only empty lines says so", () => {
     const parts = [{ line: 3, mine: "\n", new: "" }];
     const path = "src/components/ui/edge.ts";

@@ -270,7 +270,7 @@ export function getMergeParts(plan: Plan) {
   });
   const parts: string[] = [];
   for (const piece of pieces) {
-    const text = joinBlocks(parts.at(-1)?.trimEnd(), piece);
+    const text = joinBlocks(parts.at(-1), piece);
     if (parts.length && getByteLength(text) <= MAX_MERGE_BYTES) {
       parts[parts.length - 1] = text;
     } else {
@@ -302,7 +302,7 @@ export function getMergeText({ project, parts, page }: GetMergeTextParams) {
   if (!parts || text == null) return;
   return joinBlocks(
     `The lines to bring into ${project}, part ${page} of ${parts.length}. The numbers of the lines are from before your changes.`,
-    text.trimEnd(),
+    text,
     getMergeStep(project, page, parts.length),
   );
 }
@@ -356,7 +356,7 @@ export function getUpdateText({
       part &&
       joinBlocks(
         'The user and Ariakit changed the same lines in the files below. They have the lines of the user ("mine"), so no edit is lost, but the lines of the new version ("new") are missing:',
-        part.trimEnd(),
+        part,
       );
     return getLimitedText({
       header: joinBlocks(
