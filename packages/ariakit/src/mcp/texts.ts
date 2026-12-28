@@ -29,7 +29,7 @@ import { getByteLength, MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
 /** An agent loads it with the list of tools. Codex keeps 512 characters. */
 export const INSTRUCTIONS =
-  "Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. The examples are to read, and add brings the components that they use. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it. In a project with Ariakit, call guide before you design a screen.";
+  "Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. The examples are to read, and add brings the components that they use. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it. Before you build a whole screen with Ariakit, call guide.";
 
 export const LIST_DESCRIPTION =
   'List the Ariakit examples and UI components for React. Call it first, and once. Without a group, it returns all names and titles. With a group, such as "dialog", it also says when to use each one. The group "ui" has the UI components alone, without an example. Pass a name from this list to read or add.';
@@ -38,7 +38,7 @@ export const READ_DESCRIPTION =
   'Read one Ariakit example or UI component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. To put the components into the project, call add, which also brings their styles and helpers.';
 
 export const GUIDE_DESCRIPTION =
-  'Read a guide of Ariakit for a project with Ariakit components, and only for such a project. Call it with the topic "design" once, before you design, build, or change a screen where people work, such as an app, a dashboard, a form, settings, or a table. It has rules for what comes first, groups, actions, states, words, and accessibility. It says nothing about colors or fonts, because the components have their own look.';
+  'Read a guide of Ariakit. Call it with the topic "design" once, before you design, build, or change a whole screen or page of an app with Ariakit components, also when the project does not have Ariakit yet. It has rules for what comes first, layout, content, navigation, actions, and words. It says nothing about colors, fonts, or single components.';
 
 /** For a person who starts the server in a terminal, where it only waits. */
 export function getTerminalText(siteUrl: string) {

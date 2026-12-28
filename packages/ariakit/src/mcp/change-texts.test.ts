@@ -38,7 +38,7 @@ describe("add", () => {
 
       For another brand color, set --color-brand in src/index.css.
 
-      Before you design or change a screen of this project, read the design rules once: guide({ "topic": "design" })
+      Before you build or change a whole screen, read the design rules once: guide({ "topic": "design" })
 
       This is a local version of Ariakit."
     `);
@@ -76,7 +76,7 @@ describe("add", () => {
 
       The example is only to read: read({ "name": "dialog", "part": "source", "project": "/projects/shop" })
 
-      Before you design or change a screen of this project, read the design rules once: guide({ "topic": "design" })"
+      Before you build or change a whole screen, read the design rules once: guide({ "topic": "design" })"
     `);
   });
 
@@ -88,7 +88,7 @@ describe("add", () => {
 
       The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5
 
-      Before you design or change a screen of this project, read the design rules once: guide({ "topic": "design" })"
+      Before you build or change a whole screen, read the design rules once: guide({ "topic": "design" })"
     `,
     );
     const message = "ui/pattern needs Ariakit Plus, so it is left out.";
@@ -106,7 +106,7 @@ describe("add", () => {
 
       The example is only to read: read({ "name": "dialog", "part": "source", "project": "/projects/shop" })
 
-      Before you design or change a screen of this project, read the design rules once: guide({ "topic": "design" })"
+      Before you build or change a whole screen, read the design rules once: guide({ "topic": "design" })"
     `);
   });
 

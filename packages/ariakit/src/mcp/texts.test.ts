@@ -82,7 +82,7 @@ test("an agent reads what the server is for", () => {
   // Codex keeps only so many characters.
   expect(INSTRUCTIONS.length).toBeLessThanOrEqual(512);
   expect(INSTRUCTIONS).toMatchInlineSnapshot(
-    `"Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. The examples are to read, and add brings the components that they use. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it. In a project with Ariakit, call guide before you design a screen."`,
+    `"Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. The examples are to read, and add brings the components that they use. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it. Before you build a whole screen with Ariakit, call guide."`,
   );
 });
 
@@ -145,7 +145,7 @@ describe("list", () => {
 
       To read one: read({ "name": "ui/button", "project": "/projects/shop" })
 
-      Before you design or change a screen of this project, read the design rules once: guide({ "topic": "design" })"
+      Before you build or change a whole screen, read the design rules once: guide({ "topic": "design" })"
     `);
     expect(getUpdateSuggestion(answer, project)).toMatchInlineSnapshot(
       `"Ariakit has a newer version than this project. Tell the user once, in one sentence, and ask if you can update it. Only after a yes, call update({ "project": "/projects/shop" })"`,

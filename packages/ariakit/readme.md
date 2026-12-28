@@ -12,15 +12,17 @@ Run this in the folder of your app:
 npx ariakit@latest add dialog
 ```
 
-The first time, it asks you to sign in. An Ariakit account is free. Then it copies the [Dialog](https://next.ariakit.com/react/recipes/dialog/) example into your project, with the UI components that it uses, and installs the npm packages that they need.
+The first time, it asks you to sign in. An Ariakit account is free. Then it copies the Dialog example into your project, with the UI components that it uses, and installs the npm packages that they need.
 
 ## With your coding agent
 
-The MCP server in this package requires [Ariakit Plus](https://next.ariakit.com/plus/). Your agent can find an example, read it, and add the components. It also gets design rules for the screens of your app. Give this prompt to your agent.
+The MCP server in this package requires Ariakit Plus. Your agent can find an example, read it, and add the components. It also gets design rules for the screens of your app. Give this prompt to your agent.
 
 ```text
-Install the Ariakit MCP server for me. Follow https://next.ariakit.com/install.md
+Install the Ariakit MCP server for me, for all my projects. It starts with this command: npx -y ariakit@latest mcp
 ```
+
+Then start a new session, and ask it to add a dialog with Ariakit.
 
 ## What your project needs
 
@@ -35,7 +37,7 @@ Install the Ariakit MCP server for me. Follow https://next.ariakit.com/install.m
 - `npx ariakit@latest add ui/dialog` adds only the UI component, without an example.
 - `npx ariakit@latest update` moves the UI components to the newest version, and keeps your edits.
 
-The [install page](https://next.ariakit.com/install/) has the steps for each editor, and help for problems.
+`npx ariakit@latest --help` shows all commands, and the address of the install page, which has the steps for each editor, Ariakit Plus, and help for problems.
 
 ## Version 2
 

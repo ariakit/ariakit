@@ -380,7 +380,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": true,
           },
-          "description": "Read a guide of Ariakit for a project with Ariakit components, and only for such a project. Call it with the topic "design" once, before you design, build, or change a screen where people work, such as an app, a dashboard, a form, settings, or a table. It has rules for what comes first, groups, actions, states, words, and accessibility. It says nothing about colors or fonts, because the components have their own look.",
+          "description": "Read a guide of Ariakit. Call it with the topic "design" once, before you design, build, or change a whole screen or page of an app with Ariakit components, also when the project does not have Ariakit yet. It has rules for what comes first, layout, content, navigation, actions, and words. It says nothing about colors, fonts, or single components.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
