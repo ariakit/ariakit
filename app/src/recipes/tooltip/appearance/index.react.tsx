@@ -17,7 +17,7 @@ export default function Example() {
     <div className="flex max-w-[30rem] flex-wrap justify-center gap-3">
       {/* By default, the tooltip inverts the page colors. */}
       <Tooltip text="Download the PDF">
-        <Button $kind="bevel">
+        <Button $lightnessPush>
           <ButtonSlot>
             <DownloadIcon />
           </ButtonSlot>
@@ -26,7 +26,7 @@ export default function Example() {
       </Tooltip>
       {/* The popover surface, with an edge. */}
       <Tooltip text="Open a preview" $invert={false}>
-        <Button $kind="bevel">
+        <Button $lightnessPush>
           <ButtonSlot>
             <EyeIcon />
           </ButtonSlot>
@@ -35,7 +35,7 @@ export default function Example() {
       </Tooltip>
       {/* A layer color keeps its hue. */}
       <Tooltip text="Available on the Pro plan" $layer="brand">
-        <Button $kind="bevel">
+        <Button $lightnessPush>
           <ButtonSlot>
             <SparklesIcon />
           </ButtonSlot>
@@ -43,7 +43,7 @@ export default function Example() {
         </Button>
       </Tooltip>
       <Tooltip text="Share with your team" arrow>
-        <Button $kind="bevel">
+        <Button $lightnessPush>
           <ButtonSlot>
             <Share2Icon />
           </ButtonSlot>
@@ -51,7 +51,7 @@ export default function Example() {
         </Button>
       </Tooltip>
       <Tooltip text="Add to favorites" $rounded="full">
-        <Button $kind="bevel">
+        <Button $lightnessPush>
           <ButtonSlot>
             <HeartIcon />
           </ButtonSlot>

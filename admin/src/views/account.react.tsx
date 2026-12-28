@@ -101,7 +101,7 @@ function PurchaseItem({ purchase, accountPath, base }: PurchaseItemProps) {
         <div className="flex flex-wrap items-start gap-2">
           {purchase.teamId && (
             <Button
-              $kind="bevel"
+              $lightnessPush
               render={
                 <a
                   href={`${base}/teams/${encodeURIComponent(purchase.teamId)}`}
@@ -112,7 +112,7 @@ function PurchaseItem({ purchase, accountPath, base }: PurchaseItemProps) {
             </Button>
           )}
           {canRefund(purchase) && (
-            <Button $kind="bevel" render={<a href={`${actionPath}/refund`} />}>
+            <Button $lightnessPush render={<a href={`${actionPath}/refund`} />}>
               Refund
             </Button>
           )}
@@ -132,7 +132,7 @@ function PurchaseItem({ purchase, accountPath, base }: PurchaseItemProps) {
               </p>
             )}
             <ReasonField placeholder="The buyer asked to move it to another address." />
-            <Button type="submit" $kind="bevel" className="justify-self-start">
+            <Button type="submit" $lightnessPush className="justify-self-start">
               Unlink purchase
             </Button>
           </form>
@@ -148,7 +148,6 @@ function PurchaseItem({ purchase, accountPath, base }: PurchaseItemProps) {
               <Button
                 type="submit"
                 $layer="danger"
-                $kind="bevel"
                 className="justify-self-start"
               >
                 Revoke license
@@ -349,7 +348,7 @@ export function AccountPage({
             >
               <input type="hidden" name="grantId" value={grantId} />
               <ReasonField placeholder="Old subscriber, moved to a lifetime license." />
-              <Button type="submit" $layer="brand" $kind="bevel">
+              <Button type="submit" $layer="brand">
                 Grant license
               </Button>
             </form>
@@ -366,7 +365,7 @@ export function AccountPage({
               >
                 <PromotionFields changeId={promotionId} />
                 <ReasonField placeholder="A discount for a conference speaker." />
-                <Button type="submit" $kind="bevel">
+                <Button type="submit" $lightnessPush>
                   Give promotion
                 </Button>
               </form>
@@ -397,7 +396,7 @@ export function AccountPage({
                 />
               </InputField>
               <ReasonField placeholder="The buyer paid with a work address." />
-              <Button type="submit" $kind="bevel">
+              <Button type="submit" $lightnessPush>
                 Link purchase
               </Button>
             </form>

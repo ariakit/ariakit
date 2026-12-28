@@ -91,7 +91,7 @@ export function InstallGuideBlock({ block }: InstallBlockProps) {
   if (block.type === "link") {
     return (
       <Button
-        $kind="bevel"
+        $lightnessPush
         className="w-fit"
         render={<a href={block.href}>{block.label}</a>}
       />

@@ -50,8 +50,8 @@ export const popoverPositioner = cv({
 });
 
 /**
- * A button that opens a popover. `$selectedOffset` and `$selectedPush` also
- * paint while the popover is open.
+ * A button that opens a popover. `$selectedOffset`, `$selectedPush`, and
+ * `$selectedLighten` also paint while the popover is open.
  */
 export const popoverDisclosure = cv({
   extend: [button],
@@ -61,11 +61,14 @@ export const popoverDisclosure = cv({
     // match long-lived expanded states like nav sections, sidebar toggles and
     // comboboxes.
     addClass([
-      "ui-popover-disclosure--surface [--selected-push:initial]",
+      "ui-popover-disclosure--surface",
+      "[--selected-push:initial] [--selected-lighten:initial]",
       "aria-expanded:ak-state-(--selected-offset,0)",
       "aria-expanded:ak-state-push-(--selected-push,0)",
+      "aria-expanded:ak-state-lighten-(--selected-lighten,0)",
       "aria-expanded:ui-hover:ak-state-(--selected-offset,0)",
       "aria-expanded:ui-hover:ak-state-push-(--selected-push,0)",
+      "aria-expanded:ui-hover:ak-state-lighten-(--selected-lighten,0)",
     ]);
   },
 });

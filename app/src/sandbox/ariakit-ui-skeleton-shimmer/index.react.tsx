@@ -53,7 +53,7 @@ export default function Example() {
     <div className="grid gap-4 p-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
         <Button
-          $kind="bevel"
+          $lightnessPush
           disabled={loading}
           onClick={() => setRequestId((id) => id + 1)}
         >
@@ -120,7 +120,7 @@ function PersonCard({ person }: PersonCardProps) {
         </div>
       </div>
       <SkeletonFill>
-        <Button $layer="brand" $kind="bevel" className="justify-self-start">
+        <Button $layer="brand" className="justify-self-start">
           Follow
         </Button>
       </SkeletonFill>

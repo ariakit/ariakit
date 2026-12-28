@@ -60,7 +60,7 @@ export default function Example() {
       </p>
       <Button
         $layer={done ? "brand" : undefined}
-        $kind="bevel"
+        $lightnessPush={!done}
         onClick={() => setCurrent(0)}
       >
         {done ? "Publish again" : "Start over"}

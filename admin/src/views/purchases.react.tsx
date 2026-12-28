@@ -112,7 +112,7 @@ export function PurchasesPage({
             spellCheck={false}
             className="min-w-0 flex-1"
           />
-          <Button type="submit" $layer="brand" $kind="bevel">
+          <Button type="submit" $layer="brand">
             Search
           </Button>
         </form>

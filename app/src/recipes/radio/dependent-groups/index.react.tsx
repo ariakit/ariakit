@@ -136,7 +136,6 @@ export default function Example() {
         </RadioGroup>
       )}
       <Button
-        $kind="bevel"
         $layer="brand"
         disabled={!day || time == null}
         className="justify-self-start"

@@ -14,8 +14,11 @@ test("shows keyboard focus on a selected joined cell in forced colors", async ()
   const listCell = list.element().closest("label");
   const gridCell = grid.element().closest("label");
   await expect.element(listCell).toHaveStyle("outline-offset: -4px");
+  await expect.element(listCell).toHaveStyle("outline-width: 2px");
   list.element().focus();
   await userEvent.keyboard("{ArrowRight}");
   await expect.element(grid).toBeChecked();
-  await expect.element(gridCell).toHaveStyle("outline-offset: 1px");
+  // The mark of a selected cell leaves a gap to its edge. The ring is wider and
+  // covers the edge.
+  await expect.element(gridCell).toHaveStyle("outline-width: 4px");
 });

@@ -17,7 +17,7 @@ function SideButton({ side }: { side: Side }) {
   return (
     // Near an edge of the viewport, the tooltip flips to the other side.
     <Tooltip text={`On the ${side}`} placement={placement} arrow>
-      <Button $kind="bevel" className={`${sides[side]} w-24`}>
+      <Button $lightnessPush className={`${sides[side]} w-24`}>
         {label}
       </Button>
     </Tooltip>

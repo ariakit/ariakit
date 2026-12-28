@@ -146,7 +146,7 @@ export function RefundPage({
                 hint={`With tax, as the buyer paid. Leave it empty to refund all that remains: ${formatAmount(remaining, payment.currency)}.`}
               />
               <ReasonField placeholder="The buyer asked for a refund." />
-              <Button type="submit" $layer="danger" $kind="bevel">
+              <Button type="submit" $layer="danger">
                 Refund
               </Button>
             </form>

@@ -110,7 +110,7 @@ ${getDialogImport("@/components/ui/dialog")}
 export default async function Home() {
   return (
     <main>
-      <Button $kind="bevel" render={<Link href="/" />}>
+      <Button $lightnessPush render={<Link href="/" />}>
         Go to the start page
       </Button>
       <Frame $border $p={4} render={<Link href="/" />}>
@@ -137,7 +137,7 @@ export default async function Home() {
     name: "Go to the start page",
   });
   await expect(startPage).toHaveAttribute("href", "/");
-  await expect(startPage).toHaveClass(/ui-bevel-button/);
+  await expect(startPage).toHaveClass(/ui-button/);
   await expect(startPage).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const card = staticPage.getByRole("link", { name: "Sales report" });
   await expect(card).toHaveAttribute("href", "/");

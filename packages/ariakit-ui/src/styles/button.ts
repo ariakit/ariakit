@@ -14,27 +14,8 @@ import {
 } from "./control.ts";
 import { focusHighlight } from "./focus.ts";
 import { hover } from "./hover.ts";
-import { hasLayerBackground, isLayerColor } from "./layer.ts";
-import { isSegmentedKind, segment } from "./segment.ts";
+import { segment } from "./segment.ts";
 import { selected } from "./selected.ts";
-
-interface BevelLightenVariants {
-  $kind?: string;
-  $layer?: Parameters<typeof isLayerColor>[0];
-  $disabled?: boolean;
-}
-
-/** Whether a neutral, enabled bevel needs an explicit lightness increase. */
-function hasBevelLighten(variants: BevelLightenVariants) {
-  if (variants.$kind !== "bevel") return false;
-  // Colored bevels already contrast with their surface; lightening can enter
-  // the contrast pipeline's ambiguous range and invert the text.
-  if (isLayerColor(variants.$layer)) return false;
-  // Disabled bevels lose their gradient, so lightening alone can erase their
-  // boundary on light surfaces.
-  if (variants.$disabled) return false;
-  return true;
-}
 
 interface LightnessShiftVariants {
   $lighten?: string | number | boolean;
@@ -64,14 +45,10 @@ export const button = cv({
   class: "ui-button",
   variants: {
     /**
-     * Sets the button surface. `bevel` adds a gradient and inner shadow; `flat`
-     * paints only the layer. The segmented kinds go inside a group with
-     * `$kind="segmented"`, where only the selected button paints.
+     * Sets the button surface. `flat` paints the layer. `segmented` goes inside
+     * a group with `$kind="segmented"`, where only the selected button paints.
      */
-    $kind: {
-      flat: "",
-      bevel: "ui-bevel-button",
-    },
+    $kind: { flat: "" },
   },
   defaultVariants: {
     $kind: "flat",
@@ -82,13 +59,18 @@ export const button = cv({
     $hoverOffset: true,
     $hoverInk: 100,
     $focus: true,
+    $focusOffset(defaultValue, variants) {
+      // Segments keep the ring in the padding of their group, which clips it.
+      if (variants.$kind === "segmented") return "unset";
+      return defaultValue;
+    },
     $active: true,
     $weight(defaultValue, variants) {
       // Text defaults to auto, so another value is the default of an extender.
       if (defaultValue !== "auto") return defaultValue;
       // Only data-text labels reserve the heavier width. Changing a segment's
       // weight would shift its neighbors.
-      if (isSegmentedKind(variants.$kind)) return "normal";
+      if (variants.$kind === "segmented") return "normal";
       return "adaptive";
     },
     $lightnessOffset(defaultValue, variants) {
@@ -96,34 +78,17 @@ export const button = cv({
       // Offsets add to explicit shifts and could darken a lightened button on a
       // light surface.
       if (hasLightnessShift(variants)) return false;
-      // Neutral bevels use their gradient and explicit lightening. Colored or
-      // disabled bevels use the ordinary offset.
-      if (variants.$kind === "bevel") return !hasBevelLighten(variants);
       if (variants.$layer === "transparent") return false;
       return true;
     },
-    $lighten(defaultValue, variants) {
-      if (!hasBevelLighten(variants)) return defaultValue;
-      // Lighten neutral bevels so the gradient remains distinct on dark
-      // surfaces.
-      return defaultValue ?? true;
-    },
     $balanceRoundEnds(defaultValue, variants) {
-      if (!isSegmentedKind(variants.$kind)) return defaultValue;
+      if (variants.$kind !== "segmented") return defaultValue;
       // A segment takes its radius from its group, so it can be a pill without
       // its own $rounded="full".
       return defaultValue ?? true;
     },
   },
   refine({ variants, setVariants, addClass }) {
-    // A bevel needs a forced-colors edge even without a layer background.
-    if (
-      variants.$kind === "bevel" &&
-      variants.$border == null &&
-      !hasLayerBackground(variants)
-    ) {
-      addClass("forced-colors:ak-frame-border");
-    }
     // Mirror the $disabled surface fade when DOM state changes after render.
     if (fadesDisabledSurface(variants)) {
       addClass("ui-disabled:ak-layer-fade-80");

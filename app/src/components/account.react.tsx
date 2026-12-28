@@ -251,12 +251,12 @@ function PlusLicenses({ userId, account, onChange }: PlusLicensesProps) {
       {!personal && !teams.length && <p>You do not have Ariakit Plus yet.</p>}
       <div className="flex flex-wrap gap-2">
         {!personal && (
-          <Button $kind="bevel" render={<a href={CHECKOUT_PATH} />}>
+          <Button $lightnessPush render={<a href={CHECKOUT_PATH} />}>
             Buy Ariakit Plus
           </Button>
         )}
         <Button
-          $kind="bevel"
+          $lightnessPush
           render={<a href={`${CHECKOUT_PATH}?license=team`} />}
         >
           Buy a team license
@@ -266,7 +266,7 @@ function PlusLicenses({ userId, account, onChange }: PlusLicensesProps) {
             another site. So this form loads a new page. */}
         {billing && (
           <form method="post" action="/api/plus/billing" data-astro-reload="">
-            <Button type="submit" $kind="bevel">
+            <Button type="submit" $lightnessPush>
               Invoices and billing
             </Button>
           </form>
@@ -323,7 +323,7 @@ interface DeleteAccountProps {
 function DeleteAccount({ onDelete }: DeleteAccountProps) {
   return (
     <DialogProvider>
-      <DialogDisclosure $kind="bevel">Delete account…</DialogDisclosure>
+      <DialogDisclosure $lightnessPush>Delete account…</DialogDisclosure>
       <Dialog unmountOnHide className="flex flex-col gap-4">
         <DialogHeader>
           <DialogHeaderContent>
@@ -382,10 +382,7 @@ function DeleteAccountForm({ onDelete }: DeleteAccountProps) {
       )}
       <div className="flex justify-end gap-2">
         <DialogDismiss>Cancel</DialogDismiss>
-        <AuthSubmit
-          render={<Button $layer="danger" $kind="bevel" />}
-          className=""
-        >
+        <AuthSubmit render={<Button $layer="danger" />} className="">
           Delete account
         </AuthSubmit>
       </div>

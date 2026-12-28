@@ -15,6 +15,7 @@ import {
   ButtonSeparator,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { Glider } from "@ariakit/ui/components/glider.ariakit.react";
 import { Nav, NavLink } from "@ariakit/ui/components/nav.ariakit.react";
 import {
   RadioCard,
@@ -54,6 +55,7 @@ interface SegmentsProps extends Omit<RadioGroupProps, "label"> {
   content?: "text" | "icons" | "both";
   separators?: boolean;
   disabledLabel?: string;
+  glider?: boolean;
 }
 
 function Segments({
@@ -62,6 +64,7 @@ function Segments({
   content = "text",
   separators,
   disabledLabel,
+  glider,
   ...props
 }: SegmentsProps) {
   return (
@@ -99,6 +102,7 @@ function Segments({
           </Fragment>
         );
       })}
+      {glider && <Glider />}
     </RadioGroup>
   );
 }
@@ -107,18 +111,16 @@ const periods = ["Day", "Week", "Month", "Quarter", "Year"];
 
 const outlined = {
   $layer: "transparent",
+  $border: true,
   $edgeWeight: "normal",
 } satisfies RadioGroupProps;
 
 const joinedGroup = {
   $layer: "transparent",
-  $border: false,
   $gap: 0,
-  $p: "none",
 } satisfies RadioGroupProps;
 
 const joinedCell = {
-  $kind: "segmented-flat",
   $layer: "brand",
   $mix: 20,
   $edgeWeight: "normal",
@@ -183,25 +185,83 @@ export default function SegmentedControlExamples() {
   return (
     <ExampleGrid>
       <Example
-        title="Raised"
-        description="The default kind. The selected segment takes the surface around the group and a bevel."
+        title="Default"
+        description="The group has the height of a button, and its segments have the corners of one. The selected segment lightens the surface of the group and casts a small shadow."
         code={`
-          <RadioGroup aria-label="Raised" $kind="segmented">
+          <RadioGroup aria-label="Default" $kind="segmented">
             <RadioCard value="list" $kind="segmented">
               <RadioCardLabel>List</RadioCardLabel>
             </RadioCard>
           </RadioGroup>
         `}
       >
-        <Segments name="Raised" />
+        <Segments name="Default" />
       </Example>
 
       <Example
-        title="Flat"
-        description="The selected segment has no bevel and casts a shadow that the group clips."
-        code={`<RadioCard value="list" $kind="segmented-flat"><RadioCardLabel>List</RadioCardLabel></RadioCard>`}
+        title="No surface"
+        description="The segments look like a row of buttons, and the selected one is filled."
+        code={`<RadioGroup $kind="segmented" $layer="transparent" />`}
       >
-        <Segments name="Flat" item={{ $kind: "segmented-flat" }} />
+        <div className="grid gap-4">
+          <Segments name="No surface" $layer="transparent" />
+          <Segments name="Automatic gap" $layer="transparent" $gap="auto" />
+        </div>
+      </Example>
+
+      <Example
+        title="Colors without a surface"
+        description="The focus ring keeps a gap to a selected segment with a color."
+        code={`
+          <RadioGroup $kind="segmented" $layer="transparent">
+            <RadioCard value="list" $kind="segmented" $layer="brand">
+              <RadioCardLabel>List</RadioCardLabel>
+            </RadioCard>
+          </RadioGroup>
+        `}
+      >
+        <div className="grid gap-4">
+          <Segments
+            name="Brand without a surface"
+            $layer="transparent"
+            item={{ $layer: "brand" }}
+          />
+          <Segments
+            name="Inverted without a surface"
+            $layer="transparent"
+            item={{ $invert: true }}
+          />
+          <Segments
+            name="Gliding without a surface"
+            $layer="transparent"
+            item={{ $invert: true }}
+            glider
+          />
+        </div>
+      </Example>
+
+      <Example
+        title="Shared frame"
+        description="A frame around the group and the buttons beside it gives them the same corners."
+        code={`
+          <Frame $rounded="lg" $innerRounded $p={1} $border>
+            <RadioGroup $kind="segmented" />
+            <Button $lightnessPush>Export</Button>
+          </Frame>
+        `}
+      >
+        <Frame
+          $rounded="lg"
+          $innerRounded
+          // Otherwise, the frame would follow the corners of the example card.
+          $forceRounded
+          $p={1}
+          $border
+          className="flex items-center gap-1"
+        >
+          <Segments name="Shared frame" />
+          <Button $lightnessPush>Export</Button>
+        </Frame>
       </Example>
 
       <Example
@@ -215,50 +275,31 @@ export default function SegmentedControlExamples() {
       <Example
         title="Outlined"
         description="The group has an edge instead of a surface."
-        code={`<RadioGroup $kind="segmented" $layer="transparent" $edgeWeight="normal" />`}
+        code={`<RadioGroup $kind="segmented" $layer="transparent" $border $edgeWeight="normal" />`}
       >
-        <Segments
-          name="Outlined"
-          {...outlined}
-          item={{ $selectedOffset: 1.5 }}
-        />
+        <Segments name="Outlined" {...outlined} />
       </Example>
 
       <Example
         title="Brand"
         description="A round group with a brand thumb."
-        code={`<RadioCard value="list" $kind="segmented-flat" $layer="brand" />`}
+        code={`<RadioCard value="list" $kind="segmented" $layer="brand" />`}
       >
-        <Segments
-          name="Brand"
-          $rounded="full"
-          item={{ $kind: "segmented-flat", $layer: "brand" }}
-        />
+        <Segments name="Brand" $rounded="full" item={{ $layer: "brand" }} />
       </Example>
 
       <Example
-        title="Inverted raised"
-        description="Only the selected segment inverts, with a bevel."
+        title="Inverted"
+        description="Only the selected segment inverts."
         code={`<RadioCard value="list" $kind="segmented" $invert />`}
       >
-        <Segments name="Inverted raised" item={{ $invert: true }} />
-      </Example>
-
-      <Example
-        title="Inverted flat"
-        description="Only the selected segment inverts, without a bevel."
-        code={`<RadioCard value="list" $kind="segmented-flat" $invert />`}
-      >
-        <Segments
-          name="Inverted flat"
-          item={{ $invert: true, $kind: "segmented-flat" }}
-        />
+        <Segments name="Inverted" item={{ $invert: true }} />
       </Example>
 
       <Example
         title="Joined cells"
         description="Cells share lines and keep them while disabled."
-        code={`<RadioGroup $kind="segmented" $layer="transparent" $border={false} $gap={0} $p="none" />`}
+        code={`<RadioGroup $kind="segmented" $layer="transparent" $gap={0} />`}
       >
         <Segments
           name="Joined cells"
@@ -357,7 +398,7 @@ export default function SegmentedControlExamples() {
       <Example
         title="Disabled checked cell"
         description="A checked and disabled cell keeps the disabled ink, also on the second edge pixel that marks it in high contrast."
-        code={`<RadioCard value="list" disabled $kind="segmented-flat" $edgeWeight="normal" />`}
+        code={`<RadioCard value="list" disabled $kind="segmented" $edgeWeight="normal" />`}
       >
         <Segments
           name="Disabled checked cell"
@@ -398,6 +439,16 @@ export default function SegmentedControlExamples() {
       >
         <div className="w-32">
           <Segments name="Narrow" />
+        </div>
+      </Example>
+
+      <Example
+        title="Narrow without a surface"
+        description="A group without a surface scrolls too, and its focus ring stays inside the segments."
+        code={`<div className="w-32"><RadioGroup $kind="segmented" $layer="transparent" /></div>`}
+      >
+        <div className="w-32">
+          <Segments name="Narrow without a surface" $layer="transparent" />
         </div>
       </Example>
 
@@ -525,7 +576,7 @@ export default function SegmentedControlExamples() {
       <Example
         title="Outlined tabs"
         description="A segmented tab list has an edge instead of a surface."
-        code={`<TabList $kind="segmented" $layer="transparent" $edgeWeight="normal" />`}
+        code={`<TabList $kind="segmented" $layer="transparent" $border $edgeWeight="normal" />`}
       >
         <TabProvider defaultSelectedId="day">
           <TabList
@@ -533,7 +584,23 @@ export default function SegmentedControlExamples() {
             tabs={{ day: "Day", week: "Week" }}
             $kind="segmented"
             $layer="transparent"
+            $border
             $edgeWeight="normal"
+          />
+        </TabProvider>
+      </Example>
+
+      <Example
+        title="Tabs without a surface"
+        description="Tabs that look like a row of buttons, with the selected one filled."
+        code={`<TabList $kind="segmented" $layer="transparent" />`}
+      >
+        <TabProvider defaultSelectedId="plain-day">
+          <TabList
+            aria-label="Plain period"
+            tabs={{ "plain-day": "Day", "plain-week": "Week" }}
+            $kind="segmented"
+            $layer="transparent"
           />
         </TabProvider>
       </Example>
@@ -557,7 +624,7 @@ export default function SegmentedControlExamples() {
       <Example
         title="Bordered navigation"
         description="A segmented navigation stays inside a border, so the shadow of its current segment doesn't paint over the border."
-        code={`<Nav $kind="segmented" $layout="horizontal" $border $borderType="border"><NavLink $kind="segmented-flat" text="Day" /></Nav>`}
+        code={`<Nav $kind="segmented" $layout="horizontal" $border $borderType="border"><NavLink $kind="segmented" text="Day" /></Nav>`}
       >
         <Nav
           aria-label="Bordered range"
@@ -568,12 +635,33 @@ export default function SegmentedControlExamples() {
           $borderType="border"
         >
           <NavLink
-            $kind="segmented-flat"
+            $kind="segmented"
             href="#bordered-day"
             aria-current="page"
             text="Day"
           />
-          <NavLink $kind="segmented-flat" href="#bordered-week" text="Week" />
+          <NavLink $kind="segmented" href="#bordered-week" text="Week" />
+        </Nav>
+      </Example>
+
+      <Example
+        title="Navigation without a surface"
+        description="Links in a row, with the current one filled like a button."
+        code={`<Nav $kind="segmented" $layout="horizontal" $layer="transparent" />`}
+      >
+        <Nav
+          aria-label="Plain range"
+          $kind="segmented"
+          $layout="horizontal"
+          $layer="transparent"
+        >
+          <NavLink
+            $kind="segmented"
+            href="#plain-day"
+            aria-current="page"
+            text="Day"
+          />
+          <NavLink $kind="segmented" href="#plain-week" text="Week" />
         </Nav>
       </Example>
 

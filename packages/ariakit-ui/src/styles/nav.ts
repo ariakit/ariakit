@@ -37,11 +37,7 @@ import {
   listItemMarker,
   listMarkerClasses,
 } from "./list.ts";
-import {
-  carouselFrameClass,
-  isSegmentedKind,
-  segmentGroup,
-} from "./segment.ts";
+import { carouselFrameClass, segmentGroup } from "./segment.ts";
 import type { SlotSize } from "./slot-frame.ts";
 import { getSlotSizeClass, isSlotSize } from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
@@ -167,7 +163,7 @@ export const nav = cv({
       vertical: "ui-vertical ui-nav--layout-vertical",
       horizontal: [
         "ui-nav--layout-horizontal",
-        // This class overrides `ui-segment-group-scroll` overflow so bars
+        // This class overrides the `ui-segment-group` overflow so bars
         // outside the padding can't cause vertical scrolling.
         "overflow-y-hidden",
         carouselFrameClass,
@@ -567,8 +563,10 @@ export const navLink = cv({
     $lightnessOffset: false,
     $selectedPush: true,
     // Idle links dim their text, which inherits into slots. Hover and the
-    // current link restore full ink.
-    $ink: 80,
+    // current link restore full ink. Segments set their own strength.
+    $ink(defaultValue) {
+      return defaultValue ?? 80;
+    },
     $selectedInk: 100,
     $gap: "unset",
     // The item padding of the navigation, like a list row, or the padding of a
@@ -576,9 +574,9 @@ export const navLink = cv({
     $p: `var(--list-item-padding, ${getEmPaddingValue(2)})`,
   },
   refine({ variants, addClass }) {
-    // Segments take their weight from the segmented kinds, like the segments of
+    // Segments take their weight from the segmented kind, like the segments of
     // other components.
-    if (isSegmentedKind(variants.$kind)) return;
+    if (variants.$kind === "segmented") return;
     addClass([
       "not-ui-selected:font-normal",
       // Heavier text shifts adjacent horizontal links. Mark the current link

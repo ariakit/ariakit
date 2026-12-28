@@ -9,10 +9,10 @@ export default function Example() {
       <CopyButton value={LINK} $border>
         Copy<span className="sr-only"> URL</span>
       </CopyButton>
-      <CopyButton value={LINK} $kind="bevel">
+      <CopyButton value={LINK} $lightnessPush>
         Copy address
       </CopyButton>
-      <CopyButton value={LINK} $kind="bevel" $layer="brand">
+      <CopyButton value={LINK} $layer="brand">
         Share invite
       </CopyButton>
     </div>

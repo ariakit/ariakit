@@ -33,7 +33,6 @@ import {
   radioLabel,
   radioList,
 } from "../styles/radio.ts";
-import { isSegmentedKind } from "../styles/segment.ts";
 import type { ButtonSeparatorProps } from "./button.ariakit.react.tsx";
 import { ButtonSeparator } from "./button.ariakit.react.tsx";
 import { CarouselFrame } from "./carousel.ariakit.react.tsx";
@@ -70,7 +69,8 @@ export interface RadioGroupProps
    * Each size gives one spacing step more to a group that holds cards or radios
    * with descriptions. `auto` is the default `md` size. With
    * `$kind="segmented"`, it sets the gap between the segments instead, and
-   * `auto` uses the padding of the segmented control.
+   * `auto` uses the padding of the segmented control, or one spacing step
+   * without a surface or an edge.
    * @default "auto"
    */
   $gap?: VariantProps<typeof buttonGroup>["$gap"];
@@ -90,9 +90,9 @@ export interface RadioGroupProps
    */
   description?: React.ReactNode | RadioGroupDescriptionProps;
   /**
-   * Renders scroll buttons before and after segments with padding, outside the
-   * element that holds them. They show with a fine pointer while the segments
-   * can scroll toward their side. Defaults to `true`.
+   * Renders scroll buttons before and after the segments, outside the element
+   * that holds them. They show with a fine pointer while the segments can
+   * scroll toward their side. Defaults to `true`.
    */
   buttons?: boolean;
   /**
@@ -123,12 +123,11 @@ interface SegmentsProps extends VariantProps<typeof buttonGroup> {
  * kind as a segmented control, and the other variant props style the segments.
  * They have no effect on other groups, but `$gap` then spaces the segments. A
  * `label` then goes above the segments, and `className` and `style` go on the
- * element that holds both. Segments with padding scroll sideways when they
- * don't fit, fade at each end while more segments lie that way, and buttons
- * scroll them with a fine pointer. A wrapper holds the segments and the
- * buttons, which sit outside the element that holds the segments, and paints
- * the surface of the segments. Without a label or a description, it takes
- * `className` and `style`.
+ * element that holds both. Segments scroll sideways when they don't fit, fade
+ * at each end while more segments lie that way, and buttons scroll them with a
+ * fine pointer. A wrapper holds the segments and the buttons, which sit outside
+ * the element that holds the segments, and paints the surface of the segments.
+ * Without a label or a description, it takes `className` and `style`.
  * @example
  * <RadioGroup label="Contact method" defaultValue="email">
  *   <RadioList>
@@ -173,15 +172,8 @@ export function RadioGroup({
     element: React.ReactElement,
     segmentsProps: SegmentsProps,
   ) => {
-    if (buttonGroup.getVariants(segmentsProps).$p === "none") {
-      return (
-        <ak.Role {...buttonGroup.jsx(segmentsProps)} render={element}>
-          {children}
-        </ak.Role>
-      );
-    }
-    // Segments with padding scroll in a carousel row, which takes the direction
-    // of the group and hides with it.
+    // Segments scroll in a carousel row, which takes the direction of the group
+    // and hides with it.
     return (
       <CarouselFrame
         recipe={buttonGroup}
@@ -426,9 +418,9 @@ export interface RadioCardProps
  * and disabled state. The card's content names the radio, and a
  * `RadioCardDescription` describes it before any `aria-describedby` passed to
  * the card. Use it inside a `RadioGroup`, and lay out the cards with a
- * `RadioCardGrid` or a `RadioList`. With `$kind="segmented"` or
- * `$kind="segmented-flat"`, it is a segment of a `RadioGroup` with
- * `$kind="segmented"`, and a `Tooltip` around it anchors to the whole segment.
+ * `RadioCardGrid` or a `RadioList`. With `$kind="segmented"`, it is a segment
+ * of a `RadioGroup` with the same kind, and a `Tooltip` around it anchors to
+ * the whole segment.
  * @example
  * <RadioGroup aria-label="Contact method">
  *   <RadioCardGrid>
@@ -447,9 +439,8 @@ export function RadioCard({ separator, children, ...props }: RadioCardProps) {
   const { id, describedBy, context } = useLabelDescription(rest);
   // Labels can't match :disabled. Segments read the input directly because the
   // disabled variant would erase the thumb, their only checked indicator.
-  const disabled = isSegmentedKind(variantProps.$kind)
-    ? undefined
-    : rest.disabled;
+  const disabled =
+    variantProps.$kind === "segmented" ? undefined : rest.disabled;
   return prependOptionalSeparator(
     ButtonSeparator,
     separator,

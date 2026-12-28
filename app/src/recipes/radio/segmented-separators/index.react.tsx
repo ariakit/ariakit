@@ -35,6 +35,7 @@ export default function Example() {
           disabled={disabled}
           separator={!!index}
           $kind="segmented"
+          $invert
           $px="xl"
         >
           <RadioCardSlot>

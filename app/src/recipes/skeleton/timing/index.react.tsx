@@ -80,7 +80,7 @@ export default function Example() {
               </SkeletonLine>
             </div>
             <SkeletonFill>
-              <Button $kind="bevel">Message</Button>
+              <Button $lightnessPush>Message</Button>
             </SkeletonFill>
           </div>
           <Timeline />

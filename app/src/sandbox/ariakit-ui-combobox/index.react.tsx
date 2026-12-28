@@ -585,16 +585,16 @@ export default function ComboboxExamples() {
       </Example>
 
       <Example
-        title="Bevel select"
-        description="A raised select that looks like a push button."
+        title="Filled select"
+        description="A select with the fill of a neutral button."
         code={`
-          <ComboboxSelect $kind="bevel" />
+          <ComboboxSelect $lightnessPush />
         `}
       >
         <div className="flex flex-col items-start gap-2">
           <ComboboxProvider defaultSelectedValue="Medium">
             <ComboboxSelectLabel>Size</ComboboxSelectLabel>
-            <ComboboxSelect $kind="bevel" />
+            <ComboboxSelect $lightnessPush />
             <ComboboxPopover>
               <ComboboxItem value="Small" checkmark="before" />
               <ComboboxItem value="Medium" checkmark="before" />

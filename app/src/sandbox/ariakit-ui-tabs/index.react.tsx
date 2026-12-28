@@ -106,7 +106,7 @@ function BarPlacement() {
           $p={3}
           className="[&>.ui-control]:shrink-0 [&>.ui-control]:whitespace-nowrap"
         >
-          <Tab id="placement-preview" $kind="bevel" $selectedPush={1} bar={bar}>
+          <Tab id="placement-preview" $kind="flat" $selectedPush={1} bar={bar}>
             Preview
           </Tab>
           <Tab id="placement-code" $kind="flat" $selectedOffset={2} bar={bar}>
@@ -2377,51 +2377,6 @@ export default function TabsExamples() {
       </Example>
 
       <Example
-        title="Bevel tabs"
-        description="The selected tab rises with the gradient and inner shadow of a push button."
-        stretch
-        code={`
-          <Tabs $p={1}>
-            <TabList>
-              <Tab $kind="bevel">
-                <TabLabel>Preview</TabLabel>
-              </Tab>
-              <Tab $kind="bevel">
-                <TabLabel>Code</TabLabel>
-              </Tab>
-              <Tab $kind="bevel">
-                <TabLabel>Usage</TabLabel>
-              </Tab>
-            </TabList>
-            <TabPanels>
-              <TabPanel single>
-                …
-              </TabPanel>
-            </TabPanels>
-          </Tabs>
-        `}
-      >
-        <Tabs $p={1} defaultSelectedId="bevel-code">
-          <TabList aria-label="Bevel tabs">
-            <Tab $kind="bevel" id="bevel-preview">
-              <TabLabel>Preview</TabLabel>
-            </Tab>
-            <Tab $kind="bevel" id="bevel-code">
-              <TabLabel>Code</TabLabel>
-            </Tab>
-            <Tab $kind="bevel" id="bevel-usage">
-              <TabLabel>Usage</TabLabel>
-            </Tab>
-          </TabList>
-          <TabPanels>
-            <TabPanel single>
-              <p className="text-sm">The selected tab looks pressable.</p>
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-      </Example>
-
-      <Example
         title="Folder tabs"
         description="The selected folder tab joins its panel. Arrow keys move focus without selecting."
         stretch
@@ -2706,51 +2661,6 @@ export default function TabsExamples() {
           <TabPanels>
             <TabPanel single>
               <p className="text-sm">The panel has no edge.</p>
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-      </Example>
-
-      <Example
-        title="Borderless bevel tabs"
-        description="A bevel pill marks the selected tab while the tab panels have no border."
-        stretch
-        code={`
-          <Tabs $border={false} $p={1}>
-            <TabList>
-              <Tab $kind="bevel">
-                <TabLabel>Preview</TabLabel>
-              </Tab>
-              <Tab $kind="bevel">
-                <TabLabel>Code</TabLabel>
-              </Tab>
-              <Tab $kind="bevel">
-                <TabLabel>Usage</TabLabel>
-              </Tab>
-            </TabList>
-            <TabPanels>
-              <TabPanel single>
-                …
-              </TabPanel>
-            </TabPanels>
-          </Tabs>
-        `}
-      >
-        <Tabs $border={false} $p={1} defaultSelectedId="borderless-bevel-usage">
-          <TabList aria-label="Borderless bevel tabs">
-            <Tab $kind="bevel" id="borderless-bevel-preview">
-              <TabLabel>Preview</TabLabel>
-            </Tab>
-            <Tab $kind="bevel" id="borderless-bevel-code">
-              <TabLabel>Code</TabLabel>
-            </Tab>
-            <Tab $kind="bevel" id="borderless-bevel-usage">
-              <TabLabel>Usage</TabLabel>
-            </Tab>
-          </TabList>
-          <TabPanels>
-            <TabPanel single>
-              <p className="text-sm">The pill looks pressable.</p>
             </TabPanel>
           </TabPanels>
         </Tabs>
@@ -3913,7 +3823,7 @@ export default function TabsExamples() {
       >
         <ConditionalTabs />
       </Example>
-      {(["folder", "flat", "bevel"] as const).map((kind) => (
+      {(["folder", "flat"] as const).map((kind) => (
         <Example
           key={kind}
           title={`${kind} tab with a long label`}

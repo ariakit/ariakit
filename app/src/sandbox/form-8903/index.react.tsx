@@ -27,7 +27,7 @@ export default function Example() {
             <li key={index} className="flex items-center gap-2">
               {tag}
               <ak.Button
-                {...button.jsx({ $kind: "bevel" })}
+                {...button.jsx({ $lightnessPush: true })}
                 onClick={() => setPendingRemoval({ index, tag })}
               >
                 Remove {tag}
@@ -38,17 +38,17 @@ export default function Example() {
       </ul>
       <div className="flex gap-2">
         <ak.Button
-          {...button.jsx({ $kind: "bevel" })}
+          {...button.jsx({ $lightnessPush: true })}
           onClick={() => form.pushValue(form.names.tags, "C")}
         >
           Add C
         </ak.Button>
-        <ak.FormReset {...button.jsx({ $kind: "bevel" })}>
+        <ak.FormReset {...button.jsx({ $lightnessPush: true })}>
           Reset form
         </ak.FormReset>
         {pendingRemoval && (
           <ak.Button
-            {...button.jsx({ $kind: "bevel" })}
+            {...button.jsx({ $lightnessPush: true })}
             onClick={() => confirmRemoval(pendingRemoval)}
           >
             Confirm removal

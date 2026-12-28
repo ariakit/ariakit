@@ -22,11 +22,11 @@ test("keeps a bordered segmented navigation inside its border", async () => {
     .toEqual([1, 2]);
 });
 
-// A press can't change a selected segment, so the bevel stays the same. The
+// A press can't change a selected segment, so its surface stays the same. The
 // press state isn't in the page captures.
 test("keeps the surface of a selected segment while pressed", async () => {
   const segment = page
-    .getByRole("radiogroup", { name: "Raised" })
+    .getByRole("radiogroup", { name: "Default" })
     .getByRole("radio", { name: "List" });
   const box = segment.element().getBoundingClientRect();
   const surface = () => {
@@ -47,23 +47,45 @@ test("keeps the surface of a selected segment while pressed", async () => {
   await userEvent.pointer("[/MouseLeft]");
 });
 
-// The hover state isn't in the page captures.
-test("keeps the offset of a selected segment while hovered", async () => {
-  const segment = page
-    .getByRole("radiogroup", { name: "Outlined" })
-    .getByRole("radio", { name: "List" });
-  const color = () => {
-    const label = segment.element().closest("label");
-    if (!label) throw new Error("Missing segment label");
-    return getComputedStyle(label).backgroundColor;
+// The automatic gap follows the padding of the group, which would join these
+// segments.
+// https://github.com/ariakit/ariakit/pull/9232#discussion_r5079150363
+test("keeps segments apart with an automatic gap and no surface", async () => {
+  const group = page.getByRole("radiogroup", { name: "Automatic gap" });
+  const getGap = () => {
+    const boxes = ["List", "Grid"].map((name) => {
+      const radio = group.getByRole("radio", { name }).element();
+      const label = radio.closest("label");
+      if (!label) throw new Error("Missing segment label");
+      return label.getBoundingClientRect();
+    });
+    const [list, grid] = boxes;
+    if (!list) return;
+    if (!grid) return;
+    return grid.left - list.right;
   };
-  const resting = color();
-  await segment.hover();
-  // The color must not change, so no assertion can wait for it. The surface has
-  // no transition, so the hover state applies on the next frame.
-  await flushFrames();
-  expect(color()).toBe(resting);
+  await expect.poll(getGap).toBe(4);
 });
+
+// The hover state isn't in the page captures.
+for (const name of ["Default", "No surface", "Outlined"]) {
+  test(`keeps the surface of a selected segment while hovered in the ${name.toLowerCase()} example`, async () => {
+    const segment = page
+      .getByRole("radiogroup", { name })
+      .getByRole("radio", { name: "List" });
+    const color = () => {
+      const label = segment.element().closest("label");
+      if (!label) throw new Error("Missing segment label");
+      return getComputedStyle(label).backgroundColor;
+    };
+    const resting = color();
+    await segment.hover();
+    // The color must not change, so no assertion can wait for it. The surface
+    // has no transition, so the hover state applies on the next frame.
+    await flushFrames();
+    expect(color()).toBe(resting);
+  });
+}
 
 // Text directly in a card takes the color of the label. The hover state isn't
 // in the page captures.
@@ -101,6 +123,14 @@ for (const { example, getGroup, getItem, previous, next } of [
   {
     example: "Narrow",
     getGroup: () => page.getByRole("radiogroup", { name: "Narrow" }),
+    getItem: (group: Locator) => group.getByRole("radio", { name: "List" }),
+    previous: "Scroll backward",
+    next: "Scroll forward",
+  },
+  {
+    example: "Narrow without a surface",
+    getGroup: () =>
+      page.getByRole("radiogroup", { name: "Narrow without a surface" }),
     getItem: (group: Locator) => group.getByRole("radio", { name: "List" }),
     previous: "Scroll backward",
     next: "Scroll forward",

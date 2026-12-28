@@ -95,7 +95,6 @@ export default function Example() {
                 {!done && (
                   <Button
                     $layer="brand"
-                    $kind="bevel"
                     className="justify-self-start"
                     onClick={() => markAsDone(step.id)}
                   >

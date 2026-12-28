@@ -16,10 +16,10 @@ export default function Example() {
       $size="sm"
       $rounded="full"
     >
-      <RadioCard value="Monthly" $kind="segmented-flat">
+      <RadioCard value="Monthly" $kind="segmented" $invert>
         <RadioCardLabel>Monthly</RadioCardLabel>
       </RadioCard>
-      <RadioCard value="Yearly" $kind="segmented-flat">
+      <RadioCard value="Yearly" $kind="segmented" $invert>
         <RadioCardLabel>Yearly</RadioCardLabel>
         <RadioCardSlot $kind="box">
           <Badge $layer="success">Save 20%</Badge>

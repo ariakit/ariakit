@@ -125,7 +125,7 @@ export default function Example() {
                     Create a key to call the API from your server. You can limit
                     each key to read-only access.
                   </Text>
-                  <Button $kind="bevel" $layer="brand" className="mt-2">
+                  <Button $layer="brand" className="mt-2">
                     <ButtonSlot>
                       <Plus />
                     </ButtonSlot>

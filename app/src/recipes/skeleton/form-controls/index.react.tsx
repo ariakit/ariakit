@@ -88,7 +88,6 @@ function SaveButton() {
     <Button
       type="submit"
       $layer="brand"
-      $kind="bevel"
       disabled={state !== "content"}
       className="justify-self-end"
     >
