@@ -46,7 +46,10 @@ export function setupRulerSelection() {
   const observer = new ResizeObserver(update);
 
   const updateTile = () => {
-    tile = document.querySelector("[data-preview-card][data-preview-active]");
+    // A card outside a grid has no bounding box to continue over the ruler.
+    tile = document.querySelector(
+      "[data-preview-active]:has(> [data-tile-bounding-box])",
+    );
     observer.disconnect();
     if (tile) {
       observer.observe(tile);
