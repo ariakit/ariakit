@@ -165,7 +165,7 @@
    centered on the lines of the grid, which are its outline. The bounding box
    covers the whole tile, so it stays in place as the preview resizes. At the
    start and the end of the gallery, the line of a ruler is the outline, and the
-   squares center on it, in the clip margin of main below. At the edge of the
+   squares center on it, in the padding of main below. At the edge of the
    screen, where main has no side rulers, the squares stick to it and show
    whole. */
 [data-preview-tile] > [data-tile-bounding-box] {
@@ -174,25 +174,21 @@
 }
 
 /* The squares at the start and the end of the gallery reach half a square and
-   half a line past it, which main lets show. Chrome takes a clip margin only
-   when both axes clip. Nothing in main passes its top or its bottom, where it
+   half a line past it. The padding of main reaches as far over the side rulers,
+   so its clip shows them. Nothing in main passes its top or its bottom, where it
    has room below its content. The grid paints above the side rulers and their
    active parts, so the squares cover them. Nothing else of the grid reaches
-   the rulers. */
+   the rulers.
+
+   Without side rulers, main reaches the edge of the screen. The squares stick
+   inside it, but they take their place past it first, which would let the page
+   scroll sideways without the clip. The shell can't clip them instead: a clip on
+   one axis around the sticky header and the top ruler hides their lines and
+   makes them shake in Safari. See shell.css. */
 [data-tile-bounding-boxes] .ui-shell-main-body {
   overflow: clip;
-  overflow-clip-margin: 4px;
-  /* A browser without a clip margin clips at the padding, which reaches over
-     the rulers. */
   --app-ruler-reach: min(4px, var(--app-ruler-side));
   padding-inline: var(--app-ruler-reach);
-}
-
-/* Where main reaches the edge of the screen, the squares stick inside it, but
-   they take their place past it first, which would let the page scroll
-   sideways. The shell clips them there. */
-.ui-shell[data-tile-bounding-boxes] {
-  overflow-x: clip;
 }
 
 [data-tile-bounding-boxes] .preview-grid {
