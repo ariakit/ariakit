@@ -7,6 +7,7 @@ import {
   getCard,
   getCode,
   getCodeButton,
+  openCode,
 } from "./preview-card-panel.e2e-helper.ts";
 import {
   COMBOBOX_GROUP_GUIDE,
@@ -869,6 +870,11 @@ test("a preview card outside a gallery has the edge of its own window", async ({
   const activeBox = await card.boundingBox();
   expect(activeBox?.width).toBe(inactiveBox?.width);
   expect(activeBox?.height).toBe(inactiveBox?.height);
+
+  await openCode(region);
+  const openBox = await card.boundingBox();
+  expect(openBox?.width).toBe(inactiveBox?.width);
+  expect(openBox?.height).toBe(inactiveBox?.height);
 });
 
 test("a preview card outside a gallery shows a preview taller than the window", async ({
