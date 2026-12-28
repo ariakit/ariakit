@@ -72,7 +72,7 @@ function SlideSection({ name, ...props }: SectionProps) {
             <TooltipAnchor
               key={item}
               data-tooltip={`${item} tooltip`}
-              render={<Button $kind="bevel" />}
+              render={<Button $lightnessPush />}
             >
               {item}
             </TooltipAnchor>

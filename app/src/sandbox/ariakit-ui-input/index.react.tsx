@@ -862,7 +862,7 @@ export default function InputExamples() {
         description="A field beside a submit button, with both centered to show their intrinsic heights."
         code={`
           <Input type="email" />
-          <Button type="submit" $layer="brand" $kind="bevel">Subscribe</Button>
+          <Button type="submit" $layer="brand">Subscribe</Button>
         `}
       >
         <form
@@ -875,7 +875,7 @@ export default function InputExamples() {
             placeholder="you@example.com"
             className="min-w-0 flex-1"
           />
-          <Button type="submit" $layer="brand" $kind="bevel">
+          <Button type="submit" $layer="brand">
             Subscribe
           </Button>
         </form>
@@ -886,7 +886,7 @@ export default function InputExamples() {
         description="Each field shares its font size and padding with the button beside it. The real border adds to the field height."
         code={`
           <Input $size="sm" />
-          <Button $size="sm" $kind="bevel">Save</Button>
+          <Button $size="sm" $lightnessPush>Save</Button>
         `}
       >
         <div className="grid w-full gap-3">
@@ -898,7 +898,7 @@ export default function InputExamples() {
                 placeholder={`${size} field`}
                 className="w-0 min-w-0 flex-1"
               />
-              <Button $size={size} $kind="bevel" aria-label={`Save ${size}`}>
+              <Button $size={size} $lightnessPush aria-label={`Save ${size}`}>
                 Save
               </Button>
             </div>

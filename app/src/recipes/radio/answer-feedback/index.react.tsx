@@ -91,7 +91,6 @@ export default function Example() {
       {/* Reuse the same focusable button for checking and restarting so focus
           survives both the action change and the disabled state. */}
       <Button
-        $kind={checked ? "flat" : "bevel"}
         $layer={checked ? undefined : "brand"}
         disabled={!checked && answer == null}
         accessibleWhenDisabled

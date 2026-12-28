@@ -405,7 +405,7 @@ interface MixedTab {
 
 const mixedTabs: MixedTab[] = [
   { label: "Folder", props: {} },
-  { label: "Bevel", props: { $kind: "bevel", $selectedPush: 1 } },
+  { label: "Pushed", props: { $kind: "flat", $selectedPush: 1 } },
   { label: "Flat", props: { $kind: "flat", $selectedOffset: 2 } },
   { label: "Brand", props: { $kind: "flat", $layer: "brand" } },
   { label: "Folder two", props: {} },
@@ -477,16 +477,15 @@ function HorizontalNav({ name, glider }: GliderExampleProps) {
 const inverted = { $invert: true } satisfies Omit<RadioCardProps, "value">;
 
 const brand = {
-  $kind: "segmented-flat",
   $layer: "brand",
 } satisfies Omit<RadioCardProps, "value">;
 
 // Items with different selected surfaces in one group.
 const mixedSelected: Array<Omit<RadioCardProps, "value">> = [
   {},
-  { $kind: "segmented-flat", $layer: "brand" },
+  { $layer: "brand" },
   { $invert: true },
-  { $kind: "segmented-flat", $rounded: "full", $selectedOffset: 3 },
+  { $rounded: "full", $selectedOffset: 3 },
 ];
 
 // Items with different hover surfaces and text in one group.
@@ -801,8 +800,8 @@ export default function GliderExamples() {
 
         <Example
           title="Mixed selected surfaces"
-          description="Each item has its own selected surface: raised, flat brand, inverted, and a round flat one. The box takes the look of the item that it travels to when the travel starts."
-          code={`<RadioCard $kind="segmented-flat" $layer="brand" /><RadioCard $invert />`}
+          description="Each item has its own selected surface: the default, brand, inverted, and a round shaded one. The box takes the look of the item that it travels to when the travel starts."
+          code={`<RadioCard $layer="brand" /><RadioCard $invert />`}
         >
           <Segments
             name="Mixed selected surfaces"
@@ -866,8 +865,8 @@ export default function GliderExamples() {
 
         <Example
           title="Mixed tab kinds"
-          description="Folder, bevel, flat, and brand tabs in one list. Each kind has its own selected, hover, and focus appearance. Use the arrow keys to see the focus appearance."
-          code={`<Tab /><Tab $kind="bevel" /><Tab $kind="flat" /><Glider $hover />`}
+          description="Folder, pushed, flat, and brand tabs in one list. Each kind has its own selected, hover, and focus appearance. Use the arrow keys to see the focus appearance."
+          code={`<Tab /><Tab $kind="flat" /><Tab $kind="flat" /><Glider $hover />`}
           stretch
         >
           <MixedTabs name="Mixed tab kinds" glider={hoverGlider} />

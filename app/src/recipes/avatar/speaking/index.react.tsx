@@ -81,7 +81,7 @@ export default function Example() {
           </li>
         ))}
       </ul>
-      <Button $kind="bevel" onClick={() => setMuted(!muted)}>
+      <Button $lightnessPush onClick={() => setMuted(!muted)}>
         {muted ? "Unmute" : "Mute"}
       </Button>
     </div>

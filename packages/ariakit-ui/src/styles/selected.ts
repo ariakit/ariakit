@@ -12,7 +12,7 @@ import { INVERT_LIGHTNESS } from "./layer.ts";
 
 /**
  * Keeps a selected surface while hovered: the selected offset, or the selected
- * push alone when the offset is unset.
+ * push or lighten alone when the offset is unset.
  */
 export const selectedHoverClass =
   "ui-selected:ui-hover:ak-state-(--selected-offset,0)";
@@ -35,8 +35,6 @@ const selectedFillClass = cx(
   // each color below.
   "ui-selected:not-ui-disabled:forced-colors:forced-color-adjust-none",
   "ui-selected:not-ui-disabled:forced-colors:bg-[Highlight]",
-  // A bevel gradient would cover the highlight.
-  "ui-selected:not-ui-disabled:forced-colors:bg-none",
   // The hover ink would replace the text color.
   "ui-selected:not-ui-disabled:forced-colors:text-[HighlightText]!",
   // Override descendants' own colors and fills, except the bar's system fill.
@@ -50,10 +48,11 @@ const selectedFillClass = cx(
 interface SelectedSurfaceVariants {
   $selectedOffset?: string | number | boolean;
   $selectedPush?: string | number | boolean;
+  $selectedLighten?: string | number | boolean;
 }
 
 /** Whether a selected lightness variant paints a surface. */
-function paintsSurface(value?: string | number | boolean) {
+export function paintsSurface(value?: string | number | boolean) {
   if (value == null) return false;
   if (value === false) return false;
   // Expressions such as `var(--offset)` are not numbers and still paint.
@@ -61,12 +60,14 @@ function paintsSurface(value?: string | number | boolean) {
 }
 
 /**
- * Whether the selected offset or push paints a surface. Recipes that paint a
- * selected surface another way add `selectedHoverClass` when this is false.
+ * Whether the selected offset, push, or lighten paints a surface. Recipes that
+ * paint a selected surface another way add `selectedHoverClass` when this is
+ * false.
  */
 export function hasSelectedSurface(variants: SelectedSurfaceVariants) {
   if (paintsSurface(variants.$selectedOffset)) return true;
-  return paintsSurface(variants.$selectedPush);
+  if (paintsSurface(variants.$selectedPush)) return true;
+  return paintsSurface(variants.$selectedLighten);
 }
 
 /**
@@ -113,6 +114,18 @@ export const selected = cv({
         value,
         property: "--selected-push",
         class: "ui-selected:ak-state-push-(--selected-push)",
+      });
+    },
+    /**
+     * Lightens the layer while pressed, checked, selected, or current, on light
+     * and dark surfaces. Numbers use the same scale as `$hoverLighten`; `true`
+     * means one step.
+     */
+    $selectedLighten(value?: string | number | boolean) {
+      return getLightnessStyleClass({
+        value,
+        property: "--selected-lighten",
+        class: "ui-selected:ak-state-lighten-(--selected-lighten)",
       });
     },
     /**

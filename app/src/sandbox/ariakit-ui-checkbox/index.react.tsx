@@ -1925,17 +1925,15 @@ export default function CheckboxExamples() {
             aria-label="Text style"
             $kind="segmented"
             $layer="transparent"
-            $border={false}
             $gap={0}
-            $p="none"
           >
-            <CheckboxCard value="bold" defaultChecked $kind="segmented-flat" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
+            <CheckboxCard value="bold" defaultChecked $kind="segmented" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
               <CheckboxCardLabel>Bold</CheckboxCardLabel>
             </CheckboxCard>
-            <CheckboxCard value="italic" $kind="segmented-flat" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
+            <CheckboxCard value="italic" $kind="segmented" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
               <CheckboxCardLabel>Italic</CheckboxCardLabel>
             </CheckboxCard>
-            <CheckboxCard value="underline" $kind="segmented-flat" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
+            <CheckboxCard value="underline" $kind="segmented" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
               <CheckboxCardLabel>Underline</CheckboxCardLabel>
             </CheckboxCard>
           </ButtonGroup>
@@ -1945,16 +1943,14 @@ export default function CheckboxExamples() {
           aria-label="Text style"
           $kind="segmented"
           $layer="transparent"
-          $border={false}
           $gap={0}
-          $p="none"
         >
           {["Bold", "Italic", "Underline"].map((style, index) => (
             <CheckboxCard
               key={style}
               value={style.toLowerCase()}
               defaultChecked={index === 0}
-              $kind="segmented-flat"
+              $kind="segmented"
               $layer="brand"
               $mix={20}
               $edgeWeight="normal"

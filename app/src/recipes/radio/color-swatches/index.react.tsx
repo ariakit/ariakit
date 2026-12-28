@@ -177,7 +177,6 @@ export default function Example() {
             </RadioCardGrid>
           </RadioGroup>
           <Button
-            $kind="bevel"
             $layer="brand"
             disabled={!currentSize}
             className="justify-self-start"

@@ -143,7 +143,7 @@ export interface AuthSubmitProps extends ak.FormSubmitProps {}
 export function AuthSubmit(props: AuthSubmitProps) {
   return (
     <ak.FormSubmit
-      render={<Button $layer="brand" $kind="bevel" />}
+      render={<Button $layer="brand" />}
       className="w-full justify-center"
       {...props}
     />

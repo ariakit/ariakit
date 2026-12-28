@@ -13,9 +13,7 @@ export default function Example() {
         <CalloutTitle>Your trial ends in 3 days</CalloutTitle>
         <p>Add a payment method to keep your projects and their history.</p>
         <div className="flex flex-wrap gap-2">
-          <Button $layer="brand" $kind="bevel">
-            Add payment method
-          </Button>
+          <Button $layer="brand">Add payment method</Button>
           <Button onClick={() => setReminded(true)}>Remind me tomorrow</Button>
         </div>
       </Callout>

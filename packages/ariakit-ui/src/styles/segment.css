@@ -7,6 +7,28 @@
 /* ui-selected reads the state from the element or from a native input in a
    label, so every host shares these rules. */
 @utility ui-segment-base {
+  @variant ui-base {
+    /* The ring is 2px wide. Where the padding of the group has no room for it,
+       it moves inside the segment, so a group that scrolls doesn't clip it. */
+    outline-offset: min(1px, var(--segment-inset, 3px) - 2px);
+
+    @variant forced-colors {
+      /* The wider ring of segmentClass covers the edge that marks the selected
+         segment. */
+      outline-offset: min(1px, var(--segment-inset, 3px) * 2 - 4px);
+    }
+  }
+
+  /* The color of the ring contrasts with the surface around the segment, not
+     with the selected surface. Where the padding of the group leaves no gap
+     between the two, draw one inside the segment, in the color of that
+     surface. */
+  @variant ui-focus-visible-within {
+    /* A glider group reads this too, because it clears the other shadows. */
+    --segment-focus-gap: 0 0 0 max(0px, 3px - var(--segment-inset, 3px)) var(--ak-layer-parent);
+    @apply inset-shadow-(--segment-focus-gap);
+  }
+
   @variant not-ui-selected {
     /* Only the selected segment paints at rest. Hover restores the layer. */
     background-color: transparent;
@@ -19,12 +41,12 @@
 
 @utility ui-segment--selected-shadow {
   @variant ui-selected {
-    @apply shadow-[0_2px_2em_oklch(0_0_0/0.3)];
+    @apply shadow-[0_0_0_0.5px_oklch(0_0_0/calc(0.1*var(--segment-surface,1))),0_1px_3px_oklch(0_0_0/calc(0.12*var(--segment-surface,1)))];
   }
 
   @variant ak-dark {
     @variant ui-selected {
-      @apply shadow-[0_2px_2em_oklch(0_0_0/0.9)];
+      @apply shadow-[0_0_0_0.5px_oklch(0_0_0/calc(0.3*var(--segment-surface,1))),0_1px_3px_oklch(0_0_0/calc(0.3*var(--segment-surface,1)))];
     }
   }
 }
@@ -32,21 +54,23 @@
 /* The segmented group kind. A style recipe that replaces $kind, such as the
    tab list, adds this class. */
 @utility ui-segment-group {
-  /* The thumb takes the surface around the group, so it stands out from the
-     darker group on light and dark surfaces. */
-  --segmented-surface: var(--ak-layer-parent);
+  /* The segments read these to pick their thumb, their padding and the place of
+     their focus ring. */
+  --segment-surface: 1;
+  --segment-inset: var(--ak-frame-padding);
+  /* A group with no overflow stays still under a sideways swipe. */
+  overflow-x: auto;
+  overflow-y: clip;
+  overscroll-behavior-x: none;
+
+  &:where(.ui-segment-group--plain) {
+    --segment-surface: 0;
+  }
 
   @variant ui-base {
     /* Zero specificity lets the stretch layout and caller widths win. */
     width: fit-content;
   }
-}
-
-@utility ui-segment-group-scroll {
-  /* A group with no overflow stays still under a sideways swipe. */
-  overflow-x: auto;
-  overflow-y: clip;
-  overscroll-behavior-x: none;
 
   & > .ui-control {
     /* Segments keep their width, so the group scrolls instead of truncating
@@ -77,8 +101,7 @@
     grid-column-start: 1;
     --border-width: 0px !important;
     --frame-margin: 0px !important;
-    /* Read the layer outside the root so the frame matches it and the segmented
-       thumb sees the surface behind both. */
+    /* Read the layer outside the root so the frame matches it. */
     background-color: transparent !important;
   }
 }

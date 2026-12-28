@@ -8,9 +8,7 @@ import {
 const forcedColorsCaptures = [
   ["edgeless", "Edgeless"],
   ["flat-tabs", "Flat tabs"],
-  ["bevel-tabs", "Bevel tabs"],
   ["borderless-flat-tabs", "Borderless flat tabs"],
-  ["borderless-bevel-tabs", "Borderless bevel tabs"],
   ["without-outer-edge", "Without outer edge"],
   // The selected first folder meets the panel on the hidden root edge.
   ["without-outer-edge-first-tab", "Without outer edge", "Preview"],

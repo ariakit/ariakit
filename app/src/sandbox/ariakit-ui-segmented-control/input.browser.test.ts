@@ -56,7 +56,7 @@ test("scrolls a narrow group to the whole focused segment", async () => {
     .toBeLessThanOrEqual(0);
 });
 
-for (const example of ["Raised", "Separators"]) {
+for (const example of ["Default", "Separators"]) {
   test(`gives the gap between two segments to the next segment in the ${example.toLowerCase()} example`, async () => {
     const segments = page.getByRole("radiogroup", { name: example });
     const board = segments.getByRole("radio", { name: "Board" });

@@ -71,7 +71,7 @@ export function LoadError({ children, onRetry }: LoadErrorProps) {
   return (
     <div className="grid justify-items-start gap-4">
       <p role="alert">{children}</p>
-      <Button $kind="bevel" onClick={onRetry}>
+      <Button $lightnessPush onClick={onRetry}>
         Try again
       </Button>
     </div>
@@ -137,7 +137,7 @@ export interface ConfirmActionProps {
 export function ConfirmAction({ children, ...props }: ConfirmActionProps) {
   return (
     <DialogProvider>
-      <DialogDisclosure $kind="bevel">{children}</DialogDisclosure>
+      <DialogDisclosure $lightnessPush>{children}</DialogDisclosure>
       <Dialog unmountOnHide className="flex flex-col gap-4">
         <ConfirmActionContent {...props} />
       </Dialog>
@@ -169,7 +169,6 @@ function ConfirmActionContent({
       <div className="flex justify-end gap-2">
         <DialogDismiss>Cancel</DialogDismiss>
         <Button
-          $kind="bevel"
           $layer={danger ? "danger" : "brand"}
           disabled={pending}
           accessibleWhenDisabled

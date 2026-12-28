@@ -14,7 +14,7 @@ import { frame } from "./frame.ts";
 import { gliderFollower, gliderHolder } from "./glider.ts";
 import { hover } from "./hover.ts";
 import { hasLayerBackground } from "./layer.ts";
-import { isSegmentedKind, segmentKindClasses } from "./segment.ts";
+import { segmentClass } from "./segment.ts";
 import { hasSelectedSurface, selectedHoverClass } from "./selected.ts";
 import { slotFrame } from "./slot-frame.ts";
 
@@ -239,7 +239,7 @@ const tabFolder = cx(
 const TAB_FOLDER_PADDING =
   "round(max(var(--spacing) * 1.5, var(--spacing) * 2 - var(--tabs-float, 0px)), 1px)";
 
-/** A tab with flat, bevel, or folder styling and keyboard focus feedback. */
+/** A tab with flat or folder styling and keyboard focus feedback. */
 export const tab = cv({
   extend: [button],
   class: [
@@ -253,26 +253,17 @@ export const tab = cv({
   ],
   variants: {
     /**
-     * Sets the selected tab shape: `flat` lifts the surface, `bevel` adds
-     * depth, and `folder` joins the panel. Unselected folder tabs use an inset
-     * hover surface; other kinds fill the box. The segmented kinds go inside a
-     * segmented `TabList`.
+     * Sets the selected tab shape: `flat` lifts the surface, and `folder` joins
+     * the panel. Unselected folder tabs use an inset hover surface; other kinds
+     * fill the box. `segmented` goes inside a segmented `TabList`.
      */
-    $kind(
-      value?: "flat" | "bevel" | "folder" | "segmented" | "segmented-flat",
-    ) {
+    $kind(value?: "flat" | "folder" | "segmented") {
       if (value == null) return;
-      if (value === "segmented") return segmentKindClasses.segmented;
-      if (value === "segmented-flat") {
-        return segmentKindClasses["segmented-flat"];
-      }
+      if (value === "segmented") return segmentClass;
       // Tab kinds supply their own focus indicators. The button ring would
       // cross the folder seam and be clipped by the strip.
       const noRing = "ui-focus-visible:outline-none";
       if (value === "folder") return [tabFolder, noRing];
-      if (value === "bevel") {
-        return [tabBox, noRing, "ui-selected:ui-bevel-button"];
-      }
       return [tabBox, noRing];
     },
   },
@@ -282,10 +273,10 @@ export const tab = cv({
     // Only labels with data-text reserve the heavier width. Changing a tab's
     // weight would shift neighboring tabs.
     $weight: "normal",
-    // Flat and bevel tabs lift 1.5 steps, above the one-step hover state.
-    // Folders use the same lightening as the panel.
+    // Flat tabs lift 1.5 steps, above the one-step hover state. Folders use the
+    // same lightening as the panel.
     $selectedOffset(defaultValue, variants) {
-      if (isSegmentedKind(variants.$kind)) return defaultValue;
+      if (variants.$kind === "segmented") return defaultValue;
       if (variants.$kind === "folder") return false;
       return 1.5;
     },
@@ -297,11 +288,14 @@ export const tab = cv({
       return TAB_FOLDER_PADDING;
     },
     // Idle tabs dim their text, which inherits into slots, like navigation
-    // links. Hover and selection restore full ink.
-    $ink: 80,
+    // links. Hover and selection restore full ink. Segments set their own
+    // strength.
+    $ink(defaultValue) {
+      return defaultValue ?? 80;
+    },
     $selectedInk: 100,
     $lighten(defaultValue, variants) {
-      if (isSegmentedKind(variants.$kind)) return defaultValue;
+      if (variants.$kind === "segmented") return defaultValue;
       if (variants.$kind !== "folder") return false;
       // Preserve any lightening set by an extender.
       if (defaultValue != null) return defaultValue;
@@ -311,7 +305,7 @@ export const tab = cv({
     // Disable the button ring but keep its color for the folder focus edge.
     // Segmented tabs share the ring of the other segments.
     $focus(_defaultValue, variants) {
-      return isSegmentedKind(variants.$kind);
+      return variants.$kind === "segmented";
     },
     $focusColor: "brand",
     // A width from $border would otherwise draw a ring on light surfaces.
@@ -402,8 +396,8 @@ export const tabSeparator = cv({
 });
 
 /**
- * A thin bar inside a flat or bevel tab that marks it while selected. The tab
- * keeps its hover surface.
+ * A thin bar inside a flat tab that marks it while selected. The tab keeps its
+ * hover surface.
  */
 export const tabBar = buttonBar;
 
@@ -454,8 +448,7 @@ export const tabList = cv({
      * Fades the tabs at each end of a list that scrolls while more tabs lie
      * that way, and fully behind a visible scroll button. The color of a strip
      * or a segmented list stays, but a border on a strip, such as a divider
-     * below the tabs, fades with them. A segmented list without padding doesn't
-     * scroll, so it has no fades. Defaults to `true`.
+     * below the tabs, fades with them. Defaults to `true`.
      */
     $fade: {
       true: "ui-carousel-faded ui-tab-list--fade-true",
@@ -478,12 +471,8 @@ export const tabList = cv({
       return false;
     },
     // The strip inherits the root layer, which Tabs darkens. A segmented list
-    // stands on its own, so it darkens itself.
+    // stands on its own and shades itself.
     $layer: true,
-    $darken(defaultValue, variants) {
-      if (variants.$kind === "segmented") return 0.5;
-      return defaultValue;
-    },
     $cover(defaultValue, variants) {
       if (variants.$kind === "segmented") return defaultValue;
       return true;

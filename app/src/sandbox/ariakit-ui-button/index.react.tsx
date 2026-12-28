@@ -214,7 +214,7 @@ function FloatingPlaces({ labels, $rounded }: FloatingPlacesProps) {
   return (
     <div className="grid grid-cols-2 gap-6 p-3">
       {floatingPlaces.map((place, index) => (
-        <Button key={place} $kind="bevel" $rounded={$rounded}>
+        <Button key={place} $lightnessPush $rounded={$rounded}>
           <ButtonLabel>{labels[index]}</ButtonLabel>
           <ButtonSlot $kind="box" $floating={place}>
             <Badge $kind="solid" $round>
@@ -353,16 +353,12 @@ export default function ButtonExamples() {
 
       <Example
         title="Layer disabled"
-        description="Disable the layer system while keeping the button's spacing. A bevel still paints its own surface."
+        description="Disable the layer system while keeping the button's spacing."
         code={`
           <Button $layer={false}>Cancel action</Button>
-          <Button $layer={false} $kind="bevel">Apply action</Button>
         `}
       >
         <Button $layer={false}>Cancel action</Button>
-        <Button $layer={false} $kind="bevel">
-          Apply action
-        </Button>
       </Example>
 
       <Example
@@ -472,48 +468,26 @@ export default function ButtonExamples() {
       </Example>
 
       <Example
-        title="Bevel"
-        description="A raised push button with a gradient and an inner shadow."
-        code={`
-          <Button $kind="bevel">Duplicate</Button>
-        `}
-      >
-        <Button $kind="bevel">Duplicate</Button>
-      </Example>
-
-      <Example
         title="Ring borders"
-        description="Ring and inset edges keep the requested width when the button has a flat or bevel surface."
+        description="Ring and inset edges keep the requested width when the button has a colored or neutral surface."
         code={`
           <Button $layer="brand" $border $borderType="ring">Export report</Button>
-          <Button $kind="bevel" $border={2} $borderType="ring">Download report</Button>
+          <Button $lightnessPush $border={2} $borderType="ring">Download report</Button>
           <Button $layer="brand" $border $borderType="inset">Save report</Button>
-          <Button $kind="bevel" $border={2} $borderType="inset">Print report</Button>
+          <Button $lightnessPush $border={2} $borderType="inset">Print report</Button>
         `}
       >
         <Button $layer="brand" $border $borderType="ring">
           Export report
         </Button>
-        <Button $kind="bevel" $border={2} $borderType="ring">
+        <Button $lightnessPush $border={2} $borderType="ring">
           Download report
         </Button>
         <Button $layer="brand" $border $borderType="inset">
           Save report
         </Button>
-        <Button $kind="bevel" $border={2} $borderType="inset">
+        <Button $lightnessPush $border={2} $borderType="inset">
           Print report
-        </Button>
-      </Example>
-
-      <Example
-        title="Danger bevel"
-        description="A bevel on a color of its own paints the same color and text as the flat button, with the gradient on top."
-        code={`
-          <Button $kind="bevel" $layer="danger">Delete project</Button>
-        `}
-      >
-        <Button $kind="bevel" $layer="danger">
-          Delete project
         </Button>
       </Example>
 
@@ -521,7 +495,7 @@ export default function ButtonExamples() {
         title="Submit"
         description="A button that submits its form."
         code={`
-          <Button type="submit" $kind="bevel" $layer="brand">Create account</Button>
+          <Button type="submit" $layer="brand">Create account</Button>
         `}
       >
         <form
@@ -530,7 +504,7 @@ export default function ButtonExamples() {
             event.preventDefault();
           }}
         >
-          <Button type="submit" $kind="bevel" $layer="brand">
+          <Button type="submit" $layer="brand">
             Create account
           </Button>
         </form>
@@ -540,7 +514,7 @@ export default function ButtonExamples() {
         title="Extra small"
         description="The padding, the gap and the slot size all come from the font size."
         code={`
-          <Button $kind="bevel" $size="xs">
+          <Button $lightnessPush $size="xs">
             <ButtonSlot>
               <Plus />
             </ButtonSlot>
@@ -548,7 +522,7 @@ export default function ButtonExamples() {
           </Button>
         `}
       >
-        <Button $kind="bevel" $size="xs">
+        <Button $lightnessPush $size="xs">
           <ButtonSlot>
             <Plus />
           </ButtonSlot>
@@ -560,7 +534,7 @@ export default function ButtonExamples() {
         title="Extra large"
         description="A larger font scales the whole button, the trailing icon included."
         code={`
-          <Button $kind="bevel" $size="xl">
+          <Button $lightnessPush $size="xl">
             <ButtonLabel>Get started</ButtonLabel>
             <ButtonSlot>
               <ArrowRight />
@@ -568,7 +542,7 @@ export default function ButtonExamples() {
           </Button>
         `}
       >
-        <Button $kind="bevel" $size="xl">
+        <Button $lightnessPush $size="xl">
           <ButtonLabel>Get started</ButtonLabel>
           <ButtonSlot className="rtl:-scale-x-100">
             <ArrowRight />
@@ -582,10 +556,10 @@ export default function ButtonExamples() {
         code={`
           <div className="text-lg">
             Ready to publish?
-            <Button $kind="bevel" $size="sm">
+            <Button $lightnessPush $size="sm">
               <ButtonLabel>Fixed</ButtonLabel>
             </Button>
-            <Button $kind="bevel" $size={0.875}>
+            <Button $lightnessPush $size={0.875}>
               <ButtonLabel>Relative</ButtonLabel>
             </Button>
           </div>
@@ -593,10 +567,10 @@ export default function ButtonExamples() {
       >
         <div className="flex flex-wrap items-baseline gap-3 text-lg">
           <span>Ready to publish?</span>
-          <Button $kind="bevel" $size="sm">
+          <Button $lightnessPush $size="sm">
             <ButtonLabel>Fixed</ButtonLabel>
           </Button>
-          <Button $kind="bevel" $size={0.875}>
+          <Button $lightnessPush $size={0.875}>
             <ButtonLabel>Relative</ButtonLabel>
           </Button>
         </div>
@@ -606,10 +580,10 @@ export default function ButtonExamples() {
         title="Pill"
         description="A full radius with more side padding, so the text keeps its distance from the round ends."
         code={`
-          <Button $kind="bevel" $rounded="full" $px="lg">Follow</Button>
+          <Button $lightnessPush $rounded="full" $px="lg">Follow</Button>
         `}
       >
-        <Button $kind="bevel" $rounded="full" $px="lg">
+        <Button $lightnessPush $rounded="full" $px="lg">
           Follow
         </Button>
       </Example>
@@ -618,27 +592,27 @@ export default function ButtonExamples() {
         title="Round ends below a pill"
         description="The room at balanced round ends grows with the area that the corners cut, so text moves in a little at small corners and the most on a pill."
         code={`
-          <Button $kind="bevel" $balanceRoundEnds $rounded="none">Archive</Button>
-          <Button $kind="bevel" $balanceRoundEnds $rounded="10px">Archive</Button>
-          <Button $kind="bevel" $balanceRoundEnds $rounded="15px">Archive</Button>
-          <Button $kind="bevel" $balanceRoundEnds $rounded="18.75px">Archive</Button>
-          <Button $kind="bevel" $rounded="full">Archive</Button>
+          <Button $lightnessPush $balanceRoundEnds $rounded="none">Archive</Button>
+          <Button $lightnessPush $balanceRoundEnds $rounded="10px">Archive</Button>
+          <Button $lightnessPush $balanceRoundEnds $rounded="15px">Archive</Button>
+          <Button $lightnessPush $balanceRoundEnds $rounded="18.75px">Archive</Button>
+          <Button $lightnessPush $rounded="full">Archive</Button>
         `}
       >
         <div className="grid justify-items-start gap-2">
-          <Button $kind="bevel" $balanceRoundEnds $rounded="none">
+          <Button $lightnessPush $balanceRoundEnds $rounded="none">
             Archive
           </Button>
-          <Button $kind="bevel" $balanceRoundEnds $rounded="10px">
+          <Button $lightnessPush $balanceRoundEnds $rounded="10px">
             Archive
           </Button>
-          <Button $kind="bevel" $balanceRoundEnds $rounded="15px">
+          <Button $lightnessPush $balanceRoundEnds $rounded="15px">
             Archive
           </Button>
-          <Button $kind="bevel" $balanceRoundEnds $rounded="18.75px">
+          <Button $lightnessPush $balanceRoundEnds $rounded="18.75px">
             Archive
           </Button>
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             Archive
           </Button>
         </div>
@@ -648,29 +622,29 @@ export default function ButtonExamples() {
         title="Angular icons at round ends"
         description="A slot moves away from a round end by a share of its icon size, for an icon whose ink reaches into the corners of its box. A trailing slot with an auto margin keeps the room. An icon alone stays centered, also when a container size hides the label and a floating badge sits between them, but an icon that a count still follows keeps the room. A frame without balanced round ends adds no room."
         code={`
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
             <ButtonLabel>Report issue</ButtonLabel>
           </Button>
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             <ButtonLabel>Open file</ButtonLabel>
             <ButtonSlot $roundEndInset="lg"><FileText /></ButtonSlot>
           </Button>
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             <ButtonLabel>Export file</ButtonLabel>
             <ButtonSlot $mx="auto" $roundEndInset="lg"><FileText /></ButtonSlot>
           </Button>
-          <Button $kind="bevel" $rounded="full" aria-label="Report issue">
+          <Button $lightnessPush $rounded="full" aria-label="Report issue">
             <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
           </Button>
           <div className="@container w-64">
-            <Button $kind="bevel" $rounded="full">
+            <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
               <ButtonLabel $show="xs">Report issue</ButtonLabel>
             </Button>
           </div>
           <div className="@container w-64 pt-3">
-            <Button $kind="bevel" $rounded="full">
+            <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
               <ButtonSlot $kind="box" $floating>
                 <Badge $kind="solid" $layer="danger">2</Badge>
@@ -679,38 +653,38 @@ export default function ButtonExamples() {
             </Button>
           </div>
           <div className="@container w-64">
-            <Button $kind="bevel" $rounded="full">
+            <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
               <ButtonLabel $show="xs">Issues</ButtonLabel>
               <ButtonSlot $kind="text">12</ButtonSlot>
             </Button>
           </div>
-          <Button $kind="bevel" $rounded="lg">
+          <Button $lightnessPush $rounded="lg">
             <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
             <ButtonLabel>Report issue</ButtonLabel>
           </Button>
         `}
       >
         <div className="grid justify-items-start gap-2">
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             <ButtonSlot $roundEndInset="md">
               <TriangleAlert />
             </ButtonSlot>
             <ButtonLabel>Report issue</ButtonLabel>
           </Button>
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             <ButtonLabel>Open file</ButtonLabel>
             <ButtonSlot $roundEndInset="lg">
               <FileText />
             </ButtonSlot>
           </Button>
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             <ButtonLabel>Export file</ButtonLabel>
             <ButtonSlot $mx="auto" $roundEndInset="lg">
               <FileText />
             </ButtonSlot>
           </Button>
-          <Button $kind="bevel" $rounded="full" aria-label="Report issue">
+          <Button $lightnessPush $rounded="full" aria-label="Report issue">
             <ButtonSlot $roundEndInset="md">
               <TriangleAlert />
             </ButtonSlot>
@@ -720,7 +694,7 @@ export default function ButtonExamples() {
             aria-label="Narrow container"
             className="@container w-64"
           >
-            <Button $kind="bevel" $rounded="full">
+            <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md">
                 <TriangleAlert />
               </ButtonSlot>
@@ -732,7 +706,7 @@ export default function ButtonExamples() {
             aria-label="Narrow container with a badge"
             className="@container w-64 pt-3"
           >
-            <Button $kind="bevel" $rounded="full">
+            <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md">
                 <TriangleAlert />
               </ButtonSlot>
@@ -749,7 +723,7 @@ export default function ButtonExamples() {
             aria-label="Narrow container with a count"
             className="@container w-64"
           >
-            <Button $kind="bevel" $rounded="full">
+            <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md">
                 <TriangleAlert />
               </ButtonSlot>
@@ -757,7 +731,7 @@ export default function ButtonExamples() {
               <ButtonSlot $kind="text">12</ButtonSlot>
             </Button>
           </div>
-          <Button $kind="bevel" $rounded="lg">
+          <Button $lightnessPush $rounded="lg">
             <ButtonSlot $roundEndInset="md">
               <TriangleAlert />
             </ButtonSlot>
@@ -1058,7 +1032,7 @@ export default function ButtonExamples() {
         title="Image avatar"
         description="An image avatar fills a slot that reaches the edge of a round button."
         code={`
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             <ButtonSlot $kind="box" $size="full">
               <Avatar>
                 <AvatarImage src={avatarImage} />
@@ -1068,7 +1042,7 @@ export default function ButtonExamples() {
           </Button>
         `}
       >
-        <Button $kind="bevel" $rounded="full">
+        <Button $lightnessPush $rounded="full">
           <ButtonSlot $kind="box" $size="full">
             <Avatar>
               <AvatarImage src={avatarImage} />
@@ -1221,13 +1195,13 @@ export default function ButtonExamples() {
         title="Pill count with a hidden label"
         description="The label always hides but still names the button, so the count has the same room at both round ends."
         code={`
-          <Button $kind="bevel" $rounded="full">
+          <Button $lightnessPush $rounded="full">
             <ButtonSlot $kind="text">12</ButtonSlot>
             <ButtonLabel $show={false}>Unread messages</ButtonLabel>
           </Button>
         `}
       >
-        <Button $kind="bevel" $rounded="full">
+        <Button $lightnessPush $rounded="full">
           <ButtonSlot $kind="text">12</ButtonSlot>
           <ButtonLabel $show={false}>Unread messages</ButtonLabel>
         </Button>
@@ -1371,7 +1345,7 @@ export default function ButtonExamples() {
         title="Floating badge"
         description="A badge that hangs off the top corner at the end of the button."
         code={`
-          <Button $kind="bevel">
+          <Button $lightnessPush>
             <ButtonLabel>Updates</ButtonLabel>
             <ButtonSlot $kind="box" $floating>
               <Badge $kind="solid" $layer="success">New</Badge>
@@ -1380,7 +1354,7 @@ export default function ButtonExamples() {
         `}
       >
         <div className="pt-3">
-          <Button $kind="bevel">
+          <Button $lightnessPush>
             <ButtonLabel>Updates</ButtonLabel>
             <ButtonSlot $kind="box" $floating>
               <Badge $kind="solid" $layer="success">
@@ -1396,7 +1370,7 @@ export default function ButtonExamples() {
         description="In right-to-left text, the end is on the left, and the floating badge hangs off that corner."
         code={`
           <div dir="rtl">
-            <Button $kind="bevel">
+            <Button $lightnessPush>
               <ButtonLabel>التحديثات</ButtonLabel>
               <ButtonSlot $kind="box" $floating>
                 <Badge $kind="solid" $layer="success">جديد</Badge>
@@ -1406,7 +1380,7 @@ export default function ButtonExamples() {
         `}
       >
         <div dir="rtl" lang="ar" className="w-full pt-3">
-          <Button $kind="bevel">
+          <Button $lightnessPush>
             <ButtonLabel>التحديثات</ButtonLabel>
             <ButtonSlot $kind="box" $floating>
               <Badge $kind="solid" $layer="success">
@@ -1421,13 +1395,13 @@ export default function ButtonExamples() {
         title="Floating places"
         description="The badge is centered on the corner that its name gives, or on the middle of the top or bottom edge. The start and end follow the text direction."
         code={`
-          <Button $kind="bevel">
+          <Button $lightnessPush>
             <ButtonLabel>Top start</ButtonLabel>
             <ButtonSlot $kind="box" $floating="top-start">
               <Badge $kind="solid" $round>1</Badge>
             </ButtonSlot>
           </Button>
-          <Button $kind="bevel">
+          <Button $lightnessPush>
             <ButtonLabel>Bottom</ButtonLabel>
             <ButtonSlot $kind="box" $floating="bottom">
               <Badge $kind="solid" $round>4</Badge>
@@ -1442,13 +1416,13 @@ export default function ButtonExamples() {
         title="Floating places on round buttons"
         description="A round end shows beside the badge, so the badge moves in from the corner of the box. The marks on the two round icon buttons are smaller. The one on the corner moves in further, and the icon in each mark has the same space on every side."
         code={`
-          <Button $rounded="full" $kind="bevel">
+          <Button $rounded="full" $lightnessPush>
             <ButtonLabel>Top end</ButtonLabel>
             <ButtonSlot $kind="box" $floating>
               <Badge $kind="solid" $round>2</Badge>
             </ButtonSlot>
           </Button>
-          <Button aria-label="Shared folder" $rounded="full" $kind="bevel">
+          <Button aria-label="Shared folder" $rounded="full" $lightnessPush>
             <ButtonSlot><FolderOpen /></ButtonSlot>
             <ButtonSlot $floating="bottom-end" $layer="success" aria-hidden>
               <Check />
@@ -1458,7 +1432,7 @@ export default function ButtonExamples() {
       >
         <FloatingPlaces labels={floatingPlaceLabels} $rounded="full" />
         <div className="flex items-start gap-6 p-3">
-          <Button aria-label="Shared folder" $rounded="full" $kind="bevel">
+          <Button aria-label="Shared folder" $rounded="full" $lightnessPush>
             <ButtonSlot>
               <FolderOpen />
             </ButtonSlot>
@@ -1469,7 +1443,7 @@ export default function ButtonExamples() {
           <Button
             aria-label="Shared inbox"
             $rounded="full"
-            $kind="bevel"
+            $lightnessPush
             className="text-sm"
           >
             <ButtonSlot>
@@ -1487,7 +1461,7 @@ export default function ButtonExamples() {
         description="In right-to-left text, the start corners are on the right, and the end corners are on the left. The middle stays in the middle."
         code={`
           <div dir="rtl">
-            <Button $kind="bevel">
+            <Button $lightnessPush>
               <ButtonLabel>أعلى البداية</ButtonLabel>
               <ButtonSlot $kind="box" $floating="top-start">
                 <Badge $kind="solid" $round>1</Badge>
@@ -1907,13 +1881,13 @@ export default function ButtonExamples() {
       </Example>
 
       <Example
-        title="Disabled bevel"
-        description="The gradient goes away, and a faint surface keeps the shape of the button in both themes."
+        title="Disabled fill"
+        description="The neutral fill stays and keeps the shape of the button in both themes."
         code={`
-          <Button $kind="bevel" disabled>Archive</Button>
+          <Button $lightnessPush disabled>Archive</Button>
         `}
       >
-        <Button $kind="bevel" disabled>
+        <Button $lightnessPush disabled>
           Archive
         </Button>
       </Example>
@@ -1932,10 +1906,10 @@ export default function ButtonExamples() {
 
       <Example
         title="Disabled colors"
-        description="Other colors and colored bevels fade the same way. A disabled fieldset fades a colored button without the disabled prop."
+        description="Other colors fade the same way. A disabled fieldset fades a colored button without the disabled prop."
         code={`
           <Button $layer="danger" disabled>Delete</Button>
-          <Button $layer="brand" $kind="bevel" disabled>Deploy</Button>
+          <Button $layer="brand" disabled>Deploy</Button>
           <fieldset disabled>
             <Button $layer="brand">Save</Button>
           </fieldset>
@@ -1944,7 +1918,7 @@ export default function ButtonExamples() {
         <Button $layer="danger" disabled>
           Delete
         </Button>
-        <Button $layer="brand" $kind="bevel" disabled>
+        <Button $layer="brand" disabled>
           Deploy
         </Button>
         <fieldset disabled>
@@ -1970,12 +1944,12 @@ export default function ButtonExamples() {
 
       <Example
         title="Focusable disabled"
-        description="It stays in the tab order, and assistive technology announces it as disabled. It looks like the disabled bevel."
+        description="It stays in the tab order, and assistive technology announces it as disabled. It looks like the disabled fill."
         code={`
-          <Button $kind="bevel" disabled accessibleWhenDisabled>Export</Button>
+          <Button $lightnessPush disabled accessibleWhenDisabled>Export</Button>
         `}
       >
-        <Button $kind="bevel" disabled accessibleWhenDisabled>
+        <Button $lightnessPush disabled accessibleWhenDisabled>
           Export
         </Button>
       </Example>
@@ -2018,10 +1992,10 @@ export default function ButtonExamples() {
         title="Thin focus ring"
         description="Tab to the button to see a focus ring thinner than the default."
         code={`
-          <Button $kind="bevel" $focus={1}>Rename</Button>
+          <Button $lightnessPush $focus={1}>Rename</Button>
         `}
       >
-        <Button $kind="bevel" $focus={1}>
+        <Button $lightnessPush $focus={1}>
           Rename
         </Button>
       </Example>
@@ -2030,10 +2004,10 @@ export default function ButtonExamples() {
         title="Thick focus ring"
         description="Tab to the button to see a focus ring thicker than the default."
         code={`
-          <Button $kind="bevel" $focus={3}>Move</Button>
+          <Button $lightnessPush $focus={3}>Move</Button>
         `}
       >
-        <Button $kind="bevel" $focus={3}>
+        <Button $lightnessPush $focus={3}>
           Move
         </Button>
       </Example>
@@ -2042,10 +2016,10 @@ export default function ButtonExamples() {
         title="Offset focus ring"
         description="Tab to the button to see the focus ring farther from its edge."
         code={`
-          <Button $kind="bevel" $focusOffset={2}>Share</Button>
+          <Button $lightnessPush $focusOffset={2}>Share</Button>
         `}
       >
-        <Button $kind="bevel" $focusOffset={2}>
+        <Button $lightnessPush $focusOffset={2}>
           Share
         </Button>
       </Example>
@@ -2347,18 +2321,18 @@ export default function ButtonExamples() {
 
       <Example
         title="Segmented control"
-        description="A radio group whose checked button lifts into a bevel. Select another button to move the selection."
+        description="A radio group whose checked button has a stronger fill. Select another button to move the selection."
         code={`
           <ak.RadioProvider>
             <ak.RadioGroup render={<ButtonGroup $border />}>
               <ak.Radio value="list" render={
-                <Button $selectedOffset={1.5} className="ui-selected:ui-bevel-button" />
+                <Button $selectedOffset={1.5} />
               }>List</ak.Radio>
               <ak.Radio value="grid" render={
-                <Button $selectedOffset={1.5} className="ui-selected:ui-bevel-button" />
+                <Button $selectedOffset={1.5} />
               }>Grid</ak.Radio>
               <ak.Radio value="board" render={
-                <Button $selectedOffset={1.5} className="ui-selected:ui-bevel-button" />
+                <Button $selectedOffset={1.5} />
               }>Board</ak.Radio>
             </ak.RadioGroup>
           </ak.RadioProvider>
@@ -2366,37 +2340,13 @@ export default function ButtonExamples() {
       >
         <ak.RadioProvider defaultValue="list">
           <ak.RadioGroup aria-label="View" render={<ButtonGroup $border />}>
-            <ak.Radio
-              value="list"
-              render={
-                <Button
-                  $selectedOffset={1.5}
-                  className="ui-selected:ui-bevel-button"
-                />
-              }
-            >
+            <ak.Radio value="list" render={<Button $selectedOffset={1.5} />}>
               List
             </ak.Radio>
-            <ak.Radio
-              value="grid"
-              render={
-                <Button
-                  $selectedOffset={1.5}
-                  className="ui-selected:ui-bevel-button"
-                />
-              }
-            >
+            <ak.Radio value="grid" render={<Button $selectedOffset={1.5} />}>
               Grid
             </ak.Radio>
-            <ak.Radio
-              value="board"
-              render={
-                <Button
-                  $selectedOffset={1.5}
-                  className="ui-selected:ui-bevel-button"
-                />
-              }
-            >
+            <ak.Radio value="board" render={<Button $selectedOffset={1.5} />}>
               Board
             </ak.Radio>
           </ak.RadioGroup>
@@ -2510,11 +2460,11 @@ export default function ButtonExamples() {
 
       <Example
         title="On a brand layer"
-        description="A bevel lifts off the brand surface, and a flat button takes its color."
+        description="A filled button shades the brand surface, and a flat button takes its color."
         code={`
           <Frame $layer="brand" $rounded="xl" $p={4}>
             <Text>Your trial ends soon.</Text>
-            <Button $kind="bevel">Upgrade</Button>
+            <Button $lightnessPush>Upgrade</Button>
             <Button>Not now</Button>
           </Frame>
         `}
@@ -2526,7 +2476,7 @@ export default function ButtonExamples() {
           className="flex flex-wrap items-center gap-3"
         >
           <Text>Your trial ends soon.</Text>
-          <Button $kind="bevel">Upgrade</Button>
+          <Button $lightnessPush>Upgrade</Button>
           <Button>Not now</Button>
         </Frame>
       </Example>
@@ -3415,7 +3365,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Pressed toggles"
-        description="Toggle buttons with aria-pressed and a pressed surface from $selectedInvert or $selectedLayer. A description inside follows the pressed surface, a badge keeps its fill, a disabled toggle fades the surface, and a bevel inverts its gradient."
+        description="Toggle buttons with aria-pressed and a pressed surface from $selectedInvert or $selectedLayer. A description inside follows the pressed surface, a badge keeps its fill, a disabled toggle fades the surface, and a filled toggle inverts its fill."
         code={`
           <Button aria-pressed $selectedInvert>
             <ButtonContent>
@@ -3428,7 +3378,7 @@ export default function ButtonExamples() {
           </Button>
           <Button aria-pressed $selectedLayer="brand">Brand</Button>
           <Button aria-pressed disabled $selectedInvert>Disabled</Button>
-          <Button aria-pressed $kind="bevel" $selectedInvert>Bevel</Button>
+          <Button aria-pressed $lightnessPush $selectedInvert>Filled</Button>
         `}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -3449,8 +3399,8 @@ export default function ButtonExamples() {
           <Button aria-pressed disabled $selectedInvert>
             Disabled
           </Button>
-          <Button aria-pressed $kind="bevel" $selectedInvert>
-            Bevel
+          <Button aria-pressed $lightnessPush $selectedInvert>
+            Filled
           </Button>
         </div>
       </Example>

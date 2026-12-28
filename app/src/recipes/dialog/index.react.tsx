@@ -22,7 +22,7 @@ export default function Example() {
   const [open, setOpen] = useState(false);
   return (
     <DialogProvider open={open} setOpen={setOpen}>
-      <DialogDisclosure $kind="bevel">Invite people</DialogDisclosure>
+      <DialogDisclosure $lightnessPush>Invite people</DialogDisclosure>
       <Dialog className="flex flex-col gap-4">
         <DialogHeader>
           <DialogHeaderContent>
@@ -54,7 +54,7 @@ export default function Example() {
           </InputField>
           <div className="flex justify-end gap-2">
             <DialogDismiss>Cancel</DialogDismiss>
-            <Button type="submit" $layer="brand" $kind="bevel">
+            <Button type="submit" $layer="brand">
               Send invite
             </Button>
           </div>

@@ -18,7 +18,7 @@ export default function Example() {
     <div className="flex flex-col items-start gap-3">
       <DialogProvider>
         <DialogDisclosure
-          $kind="bevel"
+          $lightnessPush
           disabled={archived}
           accessibleWhenDisabled
         >
@@ -45,12 +45,8 @@ export default function Example() {
             </DialogHeaderContent>
           </DialogHeader>
           <div className="flex justify-end gap-2">
-            <DialogDismiss $kind="bevel">Cancel</DialogDismiss>
-            <DialogDismiss
-              $layer="brand"
-              $kind="bevel"
-              onClick={() => setArchived(true)}
-            >
+            <DialogDismiss $lightnessPush>Cancel</DialogDismiss>
+            <DialogDismiss $layer="brand" onClick={() => setArchived(true)}>
               Archive
             </DialogDismiss>
           </div>

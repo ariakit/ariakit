@@ -609,8 +609,8 @@ export function TabProvider(props: TabProviderProps) {
 export interface TabProps extends ak.TabProps, VariantProps<typeof tab> {
   /**
    * A bar that marks the tab while selected, as `true`, an element, or `TabBar`
-   * props. Rendered after the children. Use it with `flat` or `bevel` tabs.
-   * Children of a `render` element replace it, so pass them to the tab instead.
+   * props. Rendered after the children. Use it with `flat` tabs. Children of a
+   * `render` element replace it, so pass them to the tab instead.
    */
   bar?: boolean | React.ReactElement | TabBarProps;
   /**
@@ -782,10 +782,9 @@ export interface TabListProps
     | Array<React.ReactNode | TabProps>
     | Record<string, React.ReactNode | TabProps>;
   /**
-   * Renders scroll buttons before and after a strip or a segmented list with
-   * padding, outside the element with the `tablist` role. They show with a fine
-   * pointer while the list can scroll toward their side. A segmented list
-   * without padding doesn't scroll, so it has none. Defaults to `true`.
+   * Renders scroll buttons before and after the list, outside the element with
+   * the `tablist` role. They show with a fine pointer while the list can scroll
+   * toward their side. Defaults to `true`.
    */
   buttons?: boolean;
   /**
@@ -856,8 +855,8 @@ function renderTab(tab: React.ReactNode | TabProps, props?: TabProps) {
  * holds the controls beside the strip. With `$kind="segmented"`, it stands on
  * its own as a segmented control, outside `Tabs`, and the tabs of the `tabs`
  * prop take the same kind. Tabs written as children need their own `$kind`. A
- * segmented list with padding scrolls in the same way, and its wrapper paints
- * the surface of the list and takes `className` and `style`.
+ * segmented list scrolls in the same way, and its wrapper paints the surface of
+ * the list and takes `className` and `style`.
  * @example
  * <Tabs>
  *   <TabList
@@ -947,17 +946,10 @@ export function TabList({
     nextButton: getTabListButton(nextButton, "Next tabs"),
   };
   const variants = tabList.getVariants(variantProps);
-  if (segmented && variants.$p === "none") {
-    return (
-      <ak.TabList ref={listRef} {...tabList.jsx(variantProps)} {...rest}>
-        {items}
-      </ak.TabList>
-    );
-  }
   if (segmented) {
-    // Paint the padded segmented list's frame on the carousel so the strip
-    // fades without fading the surface. Keep the layer fade separate and apply
-    // the gap between tabs.
+    // Paint the segmented list's frame on the carousel so the strip fades
+    // without fading the surface. Keep the layer fade separate and apply the
+    // gap between tabs.
     const [surfaceProps] = splitProps(
       { ...variants, $fade: undefined, $gap: undefined },
       frame,

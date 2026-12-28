@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { examples } from "#app/test-utils/browser.ts";
+import { hoverOver, tabTo } from "#app/test-utils/browser/ariakit-ui.ts";
 import {
   afterPaint,
   setTravelTime,
@@ -61,6 +62,27 @@ test(
     // draws its focus state.
     const glider = box.getByCss('.ui-glider-box[data-selected="true"]');
     await expect.element(glider).toHaveAttribute("data-focus-visible");
+  },
+);
+
+// The focus ring can have a color close to the box behind it, so the segment
+// draws a gap between the two. The hover state clears the other shadows of the
+// segment, and it isn't in the page captures.
+test(
+  "keeps the gap of a focused segment while hovered",
+  examples("Inverted with hover glider"),
+  async () => {
+    const segment = page.getByRole("radio", { name: "List" });
+    const gap = () => getComputedStyle(getControl(segment)).boxShadow;
+    await segment.click();
+    await expect.element(segment).toBeChecked();
+    await tabTo(segment);
+    await userEvent.unhover(segment);
+    await expect.poll(gap).toMatch(/ 1px inset$/);
+    const resting = gap();
+    await hoverOver(segment);
+    await afterPaint();
+    expect(gap()).toBe(resting);
   },
 );
 

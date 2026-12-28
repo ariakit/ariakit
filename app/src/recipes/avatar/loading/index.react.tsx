@@ -81,7 +81,7 @@ export default function Example() {
         ))}
       </Skeleton>
       <Button
-        $kind="bevel"
+        $lightnessPush
         disabled={loading}
         // Keep the focus on the button while the list loads.
         accessibleWhenDisabled

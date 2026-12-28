@@ -115,7 +115,7 @@ export default function Example() {
   return (
     <div className="flex flex-col items-start gap-3">
       <DialogProvider open={open} setOpen={setOpen}>
-        <DialogDisclosure $kind="bevel" onClick={() => setSaved(false)}>
+        <DialogDisclosure $lightnessPush onClick={() => setSaved(false)}>
           Open settings
         </DialogDisclosure>
         {/* The dialog has a set height, so it doesn't change size between
@@ -210,7 +210,6 @@ export default function Example() {
                     <DialogDismiss>Cancel</DialogDismiss>
                     <Button
                       $layer="brand"
-                      $kind="bevel"
                       onClick={() => {
                         setSaved(true);
                         setOpen(false);

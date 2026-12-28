@@ -54,7 +54,9 @@ export default function Example() {
           <ak.FormError name={form.names.email} {...inputErrorText.jsx()} />
         </div>
       </div>
-      <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>Sign up</ak.FormSubmit>
+      <ak.FormSubmit {...button.jsx({ $lightnessPush: true })}>
+        Sign up
+      </ak.FormSubmit>
       <p>
         {`Sent: ${sentEmail} | Succeeded: ${submitSucceed} | Failed: ${submitFailed}`}
       </p>

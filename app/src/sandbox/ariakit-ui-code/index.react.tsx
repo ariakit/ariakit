@@ -28,13 +28,13 @@ export default function CodeExamples() {
           , then import
           <Code>Button</Code>
           and pass
-          <Code>$kind="bevel"</Code>
+          <Code>$layer="brand"</Code>
           to it.
         `}
       >
         <p>
           Install <Code>@ariakit/ui</Code>, then import <Code>Button</Code> and
-          pass <Code>$kind="bevel"</Code> to it.
+          pass <Code>$layer="brand"</Code> to it.
         </p>
       </Example>
 

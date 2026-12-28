@@ -174,10 +174,9 @@ export const comboboxSelect = cv({
   extend: [button],
   variants: {
     /**
-     * Sets the select surface. `flat`, the default, and `bevel` look like the
-     * buttons of the same kind. `field` looks like an input, for a select in a
-     * form. With a color or `"transparent"` in `$layer`, a `field` select keeps
-     * the look of a flat button.
+     * Sets the select surface. `flat`, the default, looks like a button.
+     * `field` looks like an input, for a select in a form. With a color or
+     * `"transparent"` in `$layer`, a `field` select keeps the look of a button.
      */
     $kind: {
       field: "",

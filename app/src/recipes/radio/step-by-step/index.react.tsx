@@ -209,12 +209,7 @@ export default function Example() {
                 Clear
               </Button>
             </div>
-            <Button
-              type="submit"
-              $kind="bevel"
-              $layer="brand"
-              disabled={value == null}
-            >
+            <Button type="submit" $layer="brand" disabled={value == null}>
               {isLast ? "Send answers" : "Next"}
             </Button>
           </div>

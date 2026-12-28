@@ -126,7 +126,7 @@ export default function Example() {
       </section>
       {hasMore && (
         <Button
-          $kind="bevel"
+          $lightnessPush
           disabled={loading}
           onClick={() => setPages((pages) => [...pages, {}])}
           className="justify-self-center"

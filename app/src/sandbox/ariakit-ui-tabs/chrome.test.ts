@@ -640,7 +640,6 @@ for (const [name, label] of [
   ["Tabs record", "Code"],
   ["folder tab with a long label", "Project settings and permissions"],
   ["flat tab with a long label", "Project settings and permissions"],
-  ["bevel tab with a long label", "Project settings and permissions"],
 ] as const) {
   // https://github.com/ariakit/ariakit/issues/7482
   test(`renders a phrasing label in ${name}: ${label}`, () => {

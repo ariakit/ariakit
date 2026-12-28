@@ -21,7 +21,7 @@ export default function Example() {
   const calloutId = useId();
   return (
     <DialogProvider>
-      <DialogDisclosure $kind="bevel">Delete workspace</DialogDisclosure>
+      <DialogDisclosure $lightnessPush>Delete workspace</DialogDisclosure>
       {/* Focus the safe choice first. Include the callout in the description so
           screen readers announce the consequences on open. */}
       <Dialog
@@ -51,9 +51,7 @@ export default function Example() {
         </Callout>
         <div className="flex justify-end gap-2">
           <DialogDismiss ref={cancelRef}>Cancel</DialogDismiss>
-          <DialogDismiss $layer="danger" $kind="bevel">
-            Delete workspace
-          </DialogDismiss>
+          <DialogDismiss $layer="danger">Delete workspace</DialogDismiss>
         </div>
       </Dialog>
     </DialogProvider>

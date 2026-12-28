@@ -187,7 +187,7 @@ export default function Example() {
               className="min-w-0 flex-1"
               required
             />
-            <Button type="submit" $layer="brand" $kind="bevel">
+            <Button type="submit" $layer="brand">
               Subscribe
             </Button>
           </form>

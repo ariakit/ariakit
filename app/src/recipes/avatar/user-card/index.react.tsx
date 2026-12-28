@@ -30,8 +30,8 @@ export default function Example() {
           </AvatarSlot>
         </Avatar>
         <Button
-          $kind="bevel"
           $layer={following ? undefined : "brand"}
+          $lightnessPush={following}
           onClick={() => setFollowing(!following)}
         >
           {following ? "Unfollow" : "Follow"}

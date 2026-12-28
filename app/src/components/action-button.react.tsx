@@ -43,7 +43,8 @@ export function ActionButton({ action, ...props }: ActionButtonProps) {
   return (
     <div className="grid justify-items-start gap-2">
       <Button
-        $kind="bevel"
+        // Without a color, the fill shows the box of the button.
+        $lightnessPush={!props.$layer}
         disabled={pending}
         accessibleWhenDisabled
         onClick={run}

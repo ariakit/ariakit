@@ -57,7 +57,7 @@ export default function Example() {
           hidden
           onChange={onChange}
         />
-        <Button $kind="bevel" onClick={openPicker}>
+        <Button $lightnessPush onClick={openPicker}>
           Change photo
         </Button>
         <p role="status" className="ak-ink-70">

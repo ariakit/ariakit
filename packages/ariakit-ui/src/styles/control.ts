@@ -772,13 +772,13 @@ export const controlGroup = cv({
   variants: {
     /**
      * Joins adjacent control edges in a single row or column when the gap
-     * resolves to zero, as with `$gap={0}`, or with `auto` and no padding.
-     * Hovered, selected, and keyboard-focused controls own their shared edges.
-     * Keyboard focus comes before selection, and selection comes before hover,
-     * so a selected control keeps its edges while a neighbor is hovered. A
-     * choice card counts as focused while its input has keyboard focus. Later
-     * controls win ties. Inner corners are square only when the group padding
-     * resolves to zero.
+     * resolves to zero, as with `$gap={0}`, or with `auto` and no padding,
+     * unless `auto` is a spacing step there, as `$gap` says. Hovered, selected,
+     * and keyboard-focused controls own their shared edges. Keyboard focus
+     * comes before selection, and selection comes before hover, so a selected
+     * control keeps its edges while a neighbor is hovered. A choice card counts
+     * as focused while its input has keyboard focus. Later controls win ties.
+     * Inner corners are square only when the group padding resolves to zero.
      */
     $joined: "",
     /**
@@ -793,11 +793,12 @@ export const controlGroup = cv({
       vertical: "ui-vertical ui-control-group--layout-vertical flex-col",
     },
     /**
-     * Sets the gap between controls. `true` and `auto` use the group padding.
-     * The named steps follow the text size of the group; other values work as
-     * in the frame `$gap`. The pointer in a gap is on the control after it, and
-     * the pointer outside the round corners of a control is on that control, so
-     * a click there reaches it.
+     * Sets the gap between controls. `true` and `auto` use the group padding,
+     * or one spacing step in a segmented group without a surface, an edge, or
+     * padding. The named steps follow the text size of the group; other values
+     * work as in the frame `$gap`. The pointer in a gap is on the control after
+     * it, and the pointer outside the round corners of a control is on that
+     * control, so a click there reaches it.
      */
     $gap(value?: ControlGroupGapStep | GapValue) {
       // Frameless groups would inherit an outer gap for hit areas. Reset at

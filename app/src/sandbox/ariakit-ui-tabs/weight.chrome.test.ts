@@ -3,14 +3,12 @@ import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { examples } from "#app/test-utils/browser.ts";
 
-// Folder, flat, and bevel tabs, with label text from TabLabel children, from
-// Tab children, alone or mixed with an expression or a bigint, from the tabs
-// prop, from a grown label, and from the text prop of a label with an element
-// child.
+// Folder and flat tabs, with label text from TabLabel children, from Tab
+// children, alone or mixed with an expression or a bigint, from the tabs prop,
+// from a grown label, and from the text prop of a label with an element child.
 const textLists = [
   "Folder tabs",
   "Flat tabs",
-  "Bevel tabs",
   "Bar placement",
   "Project updates",
   "Tabs record",

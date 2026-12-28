@@ -418,7 +418,7 @@ export default function Example() {
           <Button onClick={() => setDraftTheme(defaultTheme)}>
             <ButtonLabel>Reset</ButtonLabel>
           </Button>
-          <Button $layer="brand" $kind="bevel" onClick={applyTheme}>
+          <Button $layer="brand" onClick={applyTheme}>
             <ButtonLabel>Apply</ButtonLabel>
           </Button>
         </ShellSidebarFooter>
