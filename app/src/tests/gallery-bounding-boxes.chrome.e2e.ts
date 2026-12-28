@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { PNG } from "pngjs";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import { getBoundingBoxSquares } from "./bounding-box.e2e-helper.ts";
@@ -63,6 +64,11 @@ function getEdges(tile: Locator) {
   });
 }
 
+async function getPixel(page: Page, x: number, y: number) {
+  const clip = { x, y, width: 1, height: 1 };
+  return [...PNG.sync.read(await page.screenshot({ clip })).data];
+}
+
 test("centers the outer squares of the tiles on the lines of the rulers", async ({
   page,
 }) => {
@@ -121,10 +127,6 @@ test("selects the bounding box of an active tile in place of the ring", async ({
       boxBrand: true,
       ring: "hidden",
     });
-  // The active tile paints above the tiles around it, whose squares share its
-  // corners.
-  const card = tile.locator("[data-preview-tile]");
-  await expect(card).toHaveCSS("z-index", "1");
   await page.keyboard.press("Escape");
   await expect
     .poll(() => getEdges(tile))
@@ -133,6 +135,39 @@ test("selects the bounding box of an active tile in place of the ring", async ({
       boxBrand: false,
       ring: "hidden",
     });
+});
+
+test("paints the brand corners of an active tile over the tiles around it", async ({
+  page,
+}) => {
+  // With this width, the tiles start and end on whole pixels.
+  await page.setViewportSize({ width: 1441, height: 1000 });
+  await gotoAndSettle(page, "/react/recipes/checkbox/");
+  // The first tile shares its corners with tiles that come after it, which
+  // paint over it by default.
+  const tile = page.getByRole("region", { name: "Checkbox", exact: true });
+  await tile.scrollIntoViewIfNeeded();
+  await tile.locator("[data-tile-bar]").click({ position: { x: 4, y: 4 } });
+  await expect
+    .poll(() => getEdges(tile))
+    .toMatchObject({ box: "visible", boxBrand: true });
+  const box = await tile.locator("[data-preview-tile]").boundingBox();
+  if (!box) throw new Error("The tile has no box");
+  const right = box.x + box.width;
+  const bottom = box.y + box.height;
+  const brand = await getPixel(page, box.x - 1, box.y + box.height / 2);
+  // The outermost pixel of each square, which is past the lines of the tile.
+  expect({
+    topLeft: await getPixel(page, box.x - 4, box.y - 4),
+    topRight: await getPixel(page, right + 3, box.y - 4),
+    bottomLeft: await getPixel(page, box.x - 4, bottom + 3),
+    bottomRight: await getPixel(page, right + 3, bottom + 3),
+  }).toEqual({
+    topLeft: brand,
+    topRight: brand,
+    bottomLeft: brand,
+    bottomRight: brand,
+  });
 });
 
 test("leaves the tiles of a component gallery without bounding boxes", async ({
