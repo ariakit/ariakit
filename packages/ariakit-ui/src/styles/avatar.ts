@@ -126,7 +126,8 @@ export const avatar = cv({
     // contrast. Keep a border for these modes.
     $border(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // The ring is the boundary in these modes, and it needs the edge color.
+      // The ring uses the edge color, so the default border would show in that
+      // color too. The refine callback adds a border only for forced colors.
       if (variants.$ring) return defaultValue;
       if (!hasLayerBackground(variants)) return defaultValue;
       return true;
@@ -176,6 +177,11 @@ export const avatar = cv({
   refine({ variants, addClass }) {
     addClass(getDisabledContentClass(variants));
     if (variants.$ring) {
+      // Forced colors turn the default border into one that takes room. Keep
+      // that room, so the photo has the same size with and without the ring.
+      if (variants.$border == null && hasLayerBackground(variants)) {
+        addClass("forced-colors:ak-frame-border");
+      }
       if (
         variants.$edgeLightnessMin == null &&
         variants.$edgeLightnessMax == null

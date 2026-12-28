@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { commands, page } from "vitest/browser";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 
 test("shows who speaks and who is muted without moving the photos", async () => {
@@ -14,6 +14,12 @@ test("shows who speaks and who is muted without moving the photos", async () => 
   // The ring of the person who speaks takes no room.
   expect(getBox(omar).width).toBe(getBox(sam).width);
   expect(getBox(omar).y).toBe(getBox(sam).y);
+  // In forced colors, the border of an avatar takes room, with and without a
+  // ring.
+  // https://github.com/ariakit/ariakit/pull/9235#discussion_r5079898092
+  await commands.emulateMedia({ forcedColors: "active" });
+  expect(getBox(omar).width).toBe(getBox(sam).width);
+  await commands.emulateMedia({ forcedColors: "none" });
   const { x, y, width } = getBox(you);
   await page.getByRole("button", { name: "Unmute" }).click();
   await expect.element(items.nth(2)).not.toMatchTextContent("muted");

@@ -68,6 +68,9 @@
     --ring-width: calc(max(2px, var(--ring-size)) - var(--ring-shift));
     --ring-gap: calc(max(1px, var(--ring-size)) + var(--ring-shift));
     --ring-room: calc(var(--ring-width) + var(--ring-gap));
+    /* The ring is positioned from inside the border of the avatar. Compute this
+       here, because ::before does not inherit --ak-frame-border. */
+    --ring-inset: calc((var(--ring-room) + var(--ak-frame-border, 0px)) * -1);
     /* The ring already separates the avatars of a group. */
     --group-gap: 1px;
 
@@ -89,7 +92,7 @@
     &::before {
       content: "";
       position: absolute;
-      inset: calc(var(--ring-room) * -1);
+      inset: var(--ring-inset);
       border: var(--ring-width) solid var(--ak-edge);
       border-radius: calc(var(--corner-radius) + var(--ring-room));
       pointer-events: none;
