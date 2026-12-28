@@ -2,11 +2,10 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 
-// Raised, flat, and icon radio segments, and segmented tabs from children and
-// from the tabs prop.
+// Text and icon radio segments, and segmented tabs from children and from the
+// tabs prop.
 const groups = [
-  { name: "Raised", role: "radiogroup", item: "radio" },
-  { name: "Flat", role: "radiogroup", item: "radio" },
+  { name: "Default", role: "radiogroup", item: "radio" },
   { name: "Icons with labels", role: "radiogroup", item: "radio" },
   { name: "Project", role: "tablist", item: "tab" },
   { name: "Period", role: "tablist", item: "tab" },

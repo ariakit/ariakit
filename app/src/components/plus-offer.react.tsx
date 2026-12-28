@@ -125,11 +125,7 @@ export function PlusOffer({
           </Text>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            $kind="bevel"
-            $layer="brand"
-            render={<a href={checkoutPath} />}
-          >
+          <Button $layer="brand" render={<a href={checkoutPath} />}>
             Get Ariakit Plus
           </Button>
           {signInPath && (

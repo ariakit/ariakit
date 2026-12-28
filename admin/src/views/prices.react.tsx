@@ -157,7 +157,7 @@ export function PricesPage({
                 hint="Without tax. Stripe Tax adds it at the checkout."
               />
               <ReasonField placeholder="The new price for this year." />
-              <Button type="submit" $layer="brand" $kind="bevel">
+              <Button type="submit" $layer="brand">
                 Set price
               </Button>
             </form>

@@ -490,7 +490,7 @@
     }
   }
 
-  /* The surface of a card. A segmented kind paints the thumb of its group
+  /* The surface of a card. The segmented kind paints the thumb of its group
      instead. */
   &:where(.ui-choice-card--surface) {
     /* Without a mark, an inset ring adds a second edge pixel to the selected

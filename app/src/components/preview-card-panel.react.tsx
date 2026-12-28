@@ -782,7 +782,6 @@ function PanelContent({
                 <McpArt className="inset-0 -z-1 @3xl/panel:hidden" />
                 {locked ? (
                   <Button
-                    $kind="bevel"
                     $layer="brand"
                     render={<a href={CHECKOUT_PATH} />}
                     className="flex-none"
@@ -794,7 +793,6 @@ function PanelContent({
                     ref={promptRef}
                     feedback={promptSourceRef ? undefined : promptFeedback}
                     onClick={onCopyPrompt}
-                    $kind="bevel"
                     $layer="brand"
                     className="flex-none"
                   />

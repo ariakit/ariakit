@@ -8,9 +8,9 @@ import type { CarouselButtonRender } from "./carousel.ariakit.react.tsx";
 export interface ButtonGroupProps
   extends ak.GroupProps, VariantProps<typeof buttonGroup> {
   /**
-   * Renders scroll buttons before and after a segmented group with padding,
-   * outside the element with the `group` role. They show with a fine pointer
-   * while the group can scroll toward their side. Defaults to `true`.
+   * Renders scroll buttons before and after a segmented group, outside the
+   * element with the `group` role. They show with a fine pointer while the
+   * group can scroll toward their side. Defaults to `true`.
    */
   buttons?: boolean;
   /**
@@ -28,12 +28,12 @@ export interface ButtonGroupProps
 }
 
 /**
- * Groups related buttons in one surface. With `$kind="segmented"` and padding,
- * the group scrolls sideways when it doesn't fit, fades its segments at each
- * end while more segments lie that way, and shows buttons that scroll it with a
- * fine pointer. A carousel root holds the group and the buttons, which sit
- * outside the element with the `group` role. The root paints the surface of the
- * group and takes `className` and `style`.
+ * Groups related buttons in one surface. With `$kind="segmented"`, the group
+ * scrolls sideways when it doesn't fit, fades its segments at each end while
+ * more segments lie that way, and shows buttons that scroll it with a fine
+ * pointer. A carousel root holds the group and the buttons, which sit outside
+ * the element with the `group` role. The root paints the surface of the group
+ * and takes `className` and `style`.
  * @example
  * <ButtonGroup aria-label="Edit history">
  *   <Button>Undo</Button>
@@ -49,7 +49,7 @@ export function ButtonGroup({
 }: ButtonGroupProps) {
   const [variantProps, rest] = splitProps(props, buttonGroup);
   const variants = buttonGroup.getVariants(variantProps);
-  if (variants.$kind !== "segmented" || variants.$p === "none") {
+  if (variants.$kind !== "segmented") {
     return (
       <ak.Group {...buttonGroup.jsx(variantProps)} {...rest} render={render} />
     );

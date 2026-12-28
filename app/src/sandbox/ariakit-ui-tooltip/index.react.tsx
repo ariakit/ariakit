@@ -42,14 +42,14 @@ export default function TooltipExamples() {
         description="Small text on an inverted surface with a medium shadow. The inverted surface stands out from the page, so it has no edge."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Save</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Save</TooltipAnchor>
             <TooltipPopover>Save changes</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={22}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Save
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>Save changes</TooltipPopover>
@@ -62,7 +62,7 @@ export default function TooltipExamples() {
         description="The arrow takes the fill of the tooltip, so it reads as part of the same surface."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Share</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Share</TooltipAnchor>
             <TooltipPopover>
               <TooltipArrow />
               Copy a link to this page
@@ -72,7 +72,7 @@ export default function TooltipExamples() {
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Share
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>
@@ -88,7 +88,7 @@ export default function TooltipExamples() {
         description="The tooltip shows under its anchor, and the arrow points up. This suits a control in a top bar."
         code={`
           <TooltipProvider open placement="bottom">
-            <TooltipAnchor render={<Button $kind="bevel" />}>Filters</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Filters</TooltipAnchor>
             <TooltipPopover>
               <TooltipArrow />
               Show filter options
@@ -98,7 +98,7 @@ export default function TooltipExamples() {
       >
         <ExampleStage anchor="start" height={24}>
           <TooltipProvider open placement="bottom">
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Filters
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>
@@ -119,7 +119,7 @@ export default function TooltipExamples() {
             text="Unread"
             startSlot={{ $kind: "box", children: <Badge $kind="solid">3</Badge> }}
           >
-            <Button $kind="bevel">Inbox</Button>
+            <Button $lightnessPush>Inbox</Button>
           </Tooltip>
         `}
       >
@@ -135,7 +135,7 @@ export default function TooltipExamples() {
               children: <Badge $kind="solid">3</Badge>,
             }}
           >
-            <Button $kind="bevel">Inbox</Button>
+            <Button $lightnessPush>Inbox</Button>
           </Tooltip>
         </ExampleStage>
       </Example>
@@ -150,7 +150,7 @@ export default function TooltipExamples() {
             text="Discount"
             startSlot={{ $kind: "box", children: <Badge $layer="success">20%</Badge> }}
           >
-            <Button $kind="bevel">Billing</Button>
+            <Button $lightnessPush>Billing</Button>
           </Tooltip>
         `}
       >
@@ -165,7 +165,7 @@ export default function TooltipExamples() {
               children: <Badge $layer="success">20%</Badge>,
             }}
           >
-            <Button $kind="bevel">Billing</Button>
+            <Button $lightnessPush>Billing</Button>
           </Tooltip>
         </ExampleStage>
       </Example>
@@ -175,14 +175,14 @@ export default function TooltipExamples() {
         description="A long label wraps at the maximum width of the tooltip and keeps its padding on every line."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Sync</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Sync</TooltipAnchor>
             <TooltipPopover>…</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={32}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Sync
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>
@@ -198,7 +198,7 @@ export default function TooltipExamples() {
         description="Text with inline elements in a TooltipText flows as a paragraph, so the emphasis stays on its line."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Close</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Close</TooltipAnchor>
             <TooltipPopover>
               <TooltipText>
                 Press <strong>Esc</strong> to close the dialog and go back
@@ -210,7 +210,7 @@ export default function TooltipExamples() {
       >
         <ExampleStage anchor="end" height={32}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Close
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>
@@ -231,7 +231,7 @@ export default function TooltipExamples() {
             <TooltipAnchor
               render={
                 <Button
-                  $kind="bevel"
+                  $lightnessPush
                   aria-label="Bold"
                   aria-keyshortcuts="Meta+B"
                 />
@@ -255,7 +255,7 @@ export default function TooltipExamples() {
             <TooltipAnchor
               render={
                 <Button
-                  $kind="bevel"
+                  $lightnessPush
                   aria-label="Bold"
                   aria-keyshortcuts="Meta+B"
                 />
@@ -280,7 +280,7 @@ export default function TooltipExamples() {
         description="A bordered flat key fills a line-tall slot that is not square, so the chip is as tall as a line of the tooltip text and sits as far from the text as from the side."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Search</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Search</TooltipAnchor>
             <TooltipPopover>
               <TooltipText>Search</TooltipText>
               <TooltipSlot $kind="box">
@@ -295,7 +295,7 @@ export default function TooltipExamples() {
         <ExampleStage anchor="end" height={22}>
           <TooltipProvider open>
             <TooltipAnchor
-              render={<Button $kind="bevel" aria-keyshortcuts="Meta+K" />}
+              render={<Button $lightnessPush aria-keyshortcuts="Meta+K" />}
             >
               Search
             </TooltipAnchor>
@@ -316,7 +316,7 @@ export default function TooltipExamples() {
         description="An icon slot before the tooltip text moves into the side padding, like the icon of a button."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Copy</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Copy</TooltipAnchor>
             <TooltipPopover>
               <TooltipSlot>
                 <Check />
@@ -328,7 +328,7 @@ export default function TooltipExamples() {
       >
         <ExampleStage anchor="end" height={22}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Copy
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>
@@ -346,7 +346,7 @@ export default function TooltipExamples() {
         description="A badge slot after the tooltip text, sized and spaced like a badge in a button."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Inbox</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Inbox</TooltipAnchor>
             <TooltipPopover>
               <TooltipText>Unread messages</TooltipText>
               <TooltipSlot $kind="box">
@@ -358,7 +358,7 @@ export default function TooltipExamples() {
       >
         <ExampleStage anchor="end" height={22}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Inbox
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>
@@ -384,7 +384,7 @@ export default function TooltipExamples() {
               </TooltipSlot>
             }
           >
-            <Button $kind="bevel" aria-keyshortcuts="Meta+C">
+            <Button $lightnessPush aria-keyshortcuts="Meta+C">
               Copy
             </Button>
           </Tooltip>
@@ -402,7 +402,7 @@ export default function TooltipExamples() {
               </TooltipSlot>
             }
           >
-            <Button $kind="bevel" aria-keyshortcuts="Meta+C">
+            <Button $lightnessPush aria-keyshortcuts="Meta+C">
               Copy
             </Button>
           </Tooltip>
@@ -414,14 +414,14 @@ export default function TooltipExamples() {
         description="A fully rounded tooltip. Popover surfaces force their radius, so it does not adapt to the box around it."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Like</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Like</TooltipAnchor>
             <TooltipPopover $rounded="full">Like this post</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={22}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Like
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps} $rounded="full">
@@ -436,7 +436,7 @@ export default function TooltipExamples() {
         description="The arrow floats over the edge, so the text has the same room at both round ends."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Like</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Like</TooltipAnchor>
             <TooltipPopover $rounded="full">
               <TooltipArrow />
               <TooltipText>Like this post</TooltipText>
@@ -446,7 +446,7 @@ export default function TooltipExamples() {
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Like
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps} $rounded="full">
@@ -462,14 +462,14 @@ export default function TooltipExamples() {
         description="More padding. The sides add the optical inset of the text to the frame padding, so both axes grow together."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Export</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Export</TooltipAnchor>
             <TooltipPopover $p={2}>Download as CSV</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Export
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps} $p={2}>
@@ -484,7 +484,7 @@ export default function TooltipExamples() {
         description="A brand-colored tooltip keeps its hue instead of inverting. The ink turns light, and the arrow takes the brand fill and the edge."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Upgrade</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Upgrade</TooltipAnchor>
             <TooltipPopover $layer="brand">
               <TooltipArrow />
               New in Pro
@@ -494,7 +494,7 @@ export default function TooltipExamples() {
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Upgrade
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps} $layer="brand">
@@ -510,7 +510,7 @@ export default function TooltipExamples() {
         description="A tooltip on the popover surface instead of the inverted one, with an adaptive edge. The arrow follows the fill and the edge."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Delete</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Delete</TooltipAnchor>
             <TooltipPopover $invert={false}>
               <TooltipArrow />
               Delete permanently
@@ -520,7 +520,7 @@ export default function TooltipExamples() {
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Delete
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps} $invert={false}>
@@ -536,13 +536,13 @@ export default function TooltipExamples() {
         description="The live tooltip, closed at rest. It opens in a portal on hover or keyboard focus, and closes on Escape or when the anchor loses focus."
         code={`
           <TooltipProvider>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Publish</TooltipAnchor>
+            <TooltipAnchor render={<Button $lightnessPush />}>Publish</TooltipAnchor>
             <TooltipPopover>…</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <TooltipProvider>
-          <TooltipAnchor render={<Button $kind="bevel" />}>
+          <TooltipAnchor render={<Button $lightnessPush />}>
             Publish
           </TooltipAnchor>
           {/*

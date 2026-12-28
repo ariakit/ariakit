@@ -21,9 +21,9 @@ function HeldOpen() {
   return (
     <div className="grid justify-items-start gap-12">
       <Tooltip store={store} text={saved ? "Saved a minute ago" : null}>
-        <Button $kind="bevel">Status</Button>
+        <Button $lightnessPush>Status</Button>
       </Tooltip>
-      <Button $kind="bevel" onClick={() => setSaved(true)}>
+      <Button $lightnessPush onClick={() => setSaved(true)}>
         Save
       </Button>
     </div>
@@ -41,7 +41,7 @@ function Disclosure({ name, text }: DisclosureProps) {
   return (
     <ak.DialogProvider>
       <Tooltip text={text}>
-        <ak.DialogDisclosure render={<Button $kind="bevel" />}>
+        <ak.DialogDisclosure render={<Button $lightnessPush />}>
           {name}
         </ak.DialogDisclosure>
       </Tooltip>

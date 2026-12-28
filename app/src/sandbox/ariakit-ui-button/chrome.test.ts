@@ -112,7 +112,7 @@ test("keeps a focusable disabled button in the tab order", async () => {
   await expect.element(button).toHaveFocus();
 
   // A natively disabled button is not a stop, so Tab passes it by.
-  const native = page.getByRole("article", { name: "Disabled bevel" });
+  const native = page.getByRole("article", { name: "Disabled fill" });
   await tabInto(native);
   await expect
     .element(native.getByRole("button", { name: "Archive" }))

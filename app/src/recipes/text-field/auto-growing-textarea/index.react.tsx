@@ -91,7 +91,6 @@ export default function Example() {
               aria-label="Send message"
               $size="sm"
               $layer="brand"
-              $kind="bevel"
             >
               <ButtonSlot>
                 <ArrowUp />

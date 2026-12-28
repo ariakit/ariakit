@@ -32,7 +32,7 @@ export default function Example() {
   const [resetCount, setResetCount] = useState(0);
   return (
     <DialogProvider open={open} setOpen={setOpen}>
-      <DialogDisclosure $kind="bevel">Filter tasks</DialogDisclosure>
+      <DialogDisclosure $lightnessPush>Filter tasks</DialogDisclosure>
       {/* The end placement fills the height of the window at its end edge,
           and the dialog slides in from that edge. */}
       <Dialog $placement="end" $p="none" $maxWidth={96}>
@@ -79,11 +79,7 @@ export default function Example() {
                 </Button>
               </ShellStart>
               <ShellEnd>
-                <Button
-                  $layer="brand"
-                  $kind="bevel"
-                  onClick={() => setOpen(false)}
-                >
+                <Button $layer="brand" onClick={() => setOpen(false)}>
                   Show 24 tasks
                 </Button>
               </ShellEnd>

@@ -100,7 +100,7 @@ export function Checkout() {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">We could not load your account.</p>
-        <Button $kind="bevel" onClick={() => refetch()}>
+        <Button $lightnessPush onClick={() => refetch()}>
           Try again
         </Button>
       </div>
@@ -199,7 +199,7 @@ function PublicOfferAttempt({ license, code, onRetry }: PaymentAttemptProps) {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">We could not load the price.</p>
-        <Button $kind="bevel" onClick={onRetry}>
+        <Button $lightnessPush onClick={onRetry}>
           Try again
         </Button>
       </div>
@@ -217,13 +217,13 @@ function SignInFirst() {
       <p>Sign in to buy Ariakit Plus. The license goes to your account.</p>
       <div className="flex flex-wrap gap-2">
         <Button
-          $kind="bevel"
+          $lightnessPush
           render={<a href={withNext(SIGN_IN_PATH, next)} />}
         >
           Sign in
         </Button>
         <Button
-          $kind="bevel"
+          $lightnessPush
           render={<a href={withNext(SIGN_UP_PATH, next)} />}
         >
           Create an account
@@ -310,7 +310,7 @@ function PaymentAttempt({ license, code, onRetry }: PaymentAttemptProps) {
       return (
         <div className="grid justify-items-start gap-4">
           <p role="alert">{errorText.owned}</p>
-          <Button $kind="bevel" render={<a href={ACCOUNT_PATH} />}>
+          <Button $lightnessPush render={<a href={ACCOUNT_PATH} />}>
             Open your account
           </Button>
         </div>
@@ -321,7 +321,7 @@ function PaymentAttempt({ license, code, onRetry }: PaymentAttemptProps) {
         <p role="alert">
           {getOwn(errorText, state.error) ?? "We could not start the payment."}
         </p>
-        <Button $kind="bevel" onClick={onRetry}>
+        <Button $lightnessPush onClick={onRetry}>
           Try again
         </Button>
       </div>
@@ -476,10 +476,7 @@ function Order({ answer }: OrderProps) {
           <span ref={labelRef} {...inputLabel.jsx({})} />
           <span ref={fieldRef} {...input.jsx({})} />
         </span>
-        <span
-          ref={payRef}
-          {...button.jsx({ $layer: "brand", $kind: "bevel" })}
-        />
+        <span ref={payRef} {...button.jsx({ $layer: "brand" })} />
       </div>
       {options && (
         <CheckoutFormProvider stripe={stripe} options={options}>
@@ -529,7 +526,7 @@ function PaymentForm() {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">We could not load the payment form.</p>
-        <Button $kind="bevel" onClick={() => window.location.reload()}>
+        <Button $lightnessPush onClick={() => window.location.reload()}>
           Reload
         </Button>
       </div>

@@ -337,7 +337,7 @@ const componentDetails: ComponentDetails[] = [
     coverage: "98%",
     updated: "2026-08-30",
     size: "4.1 kB",
-    notes: "Bevel and flat kinds, all sizes",
+    notes: "Filled and flat looks, all sizes",
   },
   {
     component: "Checkbox",
@@ -766,7 +766,7 @@ const cellSlotRows = [
     component: "Button",
     status: "Covered",
     layer: "success",
-    notes: "Bevel and flat kinds",
+    notes: "Filled and flat looks",
     variants: 12,
   },
   {
@@ -1518,7 +1518,7 @@ export default function TableExamples() {
             <TableRowGroup>
               <TableRow>
                 <TableCell>Button</TableCell>
-                <TableCell>Bevel and flat kinds</TableCell>
+                <TableCell>Filled and flat looks</TableCell>
                 <TableCell $sticky="end" $fit>
                   <Button $p={1}>
                     <ButtonSlot>

@@ -121,7 +121,7 @@ export default function Example() {
               <ChevronsUpDown />
             </ButtonSlot>
           </Button>
-          <Button aria-label="New issue" $kind="bevel" $invert>
+          <Button aria-label="New issue" $invert>
             <ButtonSlot>
               <SquarePen />
             </ButtonSlot>

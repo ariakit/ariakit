@@ -64,12 +64,12 @@ export default function PopoverExamples() {
         description="A raised surface with an adaptive edge and a large shadow. The footer covers the bottom of the popover, and its corners stay concentric."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Accept invite</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Accept invite</PopoverDisclosure>
             <Popover>
               <PopoverHeading>Team meeting</PopoverHeading>
               <PopoverDescription>…</PopoverDescription>
               <Frame $cover $p={2}>
-                <Button $kind="bevel">Accept</Button>
+                <Button $lightnessPush>Accept</Button>
               </Frame>
             </Popover>
           </PopoverProvider>
@@ -77,7 +77,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={58}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Accept invite</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Accept invite</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               className="flex max-w-72 flex-col gap-2"
@@ -87,7 +87,7 @@ export default function PopoverExamples() {
                 We are going to discuss what we have achieved on the project.
               </PopoverDescription>
               <Frame $cover $p={2} className="grid">
-                <Button $kind="bevel">Accept</Button>
+                <Button $lightnessPush>Accept</Button>
               </Frame>
             </Popover>
           </PopoverProvider>
@@ -99,7 +99,7 @@ export default function PopoverExamples() {
         description="The arrow takes the fill and the edge of the popover, so it reads as part of the same surface."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Details</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Details</PopoverDisclosure>
             <Popover>
               <PopoverArrow />
               <PopoverHeading>Team meeting</PopoverHeading>
@@ -110,7 +110,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={42}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Details</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Details</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               className="flex max-w-72 flex-col gap-2"
@@ -130,7 +130,7 @@ export default function PopoverExamples() {
         description="A lighter shadow, the one that the tooltip uses by default."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Filters</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Filters</PopoverDisclosure>
             <Popover $shadow="md">
               <PopoverHeading>Filters</PopoverHeading>
               <PopoverDescription>Show only open issues.</PopoverDescription>
@@ -140,7 +140,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={38}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Filters</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Filters</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               $shadow="md"
@@ -158,7 +158,7 @@ export default function PopoverExamples() {
         description="Only the lift and the adaptive edge separate the popover from the surface behind it."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Sort</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Sort</PopoverDisclosure>
             <Popover $shadow="none">
               <PopoverHeading>Sort</PopoverHeading>
               <PopoverDescription>Newest issues first.</PopoverDescription>
@@ -168,7 +168,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={38}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Sort</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Sort</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               $shadow="none"
@@ -186,7 +186,7 @@ export default function PopoverExamples() {
         description="No border or ring. The shadow and the lift carry the separation, which is faint on a dark page."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Profile</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Profile</PopoverDisclosure>
             <Popover $border={false}>
               <PopoverHeading>Alex Rivera</PopoverHeading>
               <PopoverDescription>Maintainer since 2018.</PopoverDescription>
@@ -196,7 +196,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={38}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Profile</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Profile</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               $border={false}
@@ -214,17 +214,17 @@ export default function PopoverExamples() {
         description="A smaller radius and less padding. The nested button follows them, so its corners stay concentric with the popover."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Share</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Share</PopoverDisclosure>
             <Popover $rounded="xl" $p={2}>
               <PopoverDescription>…</PopoverDescription>
-              <Button $kind="bevel">Copy link</Button>
+              <Button $lightnessPush>Copy link</Button>
             </Popover>
           </PopoverProvider>
         `}
       >
         <ExampleStage anchor="start" height={44}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Share</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Share</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               $rounded="xl"
@@ -235,7 +235,7 @@ export default function PopoverExamples() {
               <PopoverDescription>
                 Anyone with the link can view.
               </PopoverDescription>
-              <Button $kind="bevel">Copy link</Button>
+              <Button $lightnessPush>Copy link</Button>
             </Popover>
           </PopoverProvider>
         </ExampleStage>
@@ -246,19 +246,19 @@ export default function PopoverExamples() {
         description="A brand-colored popover for a feature tour. The ink, the arrow and the nested button follow the brand color."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Views</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Views</PopoverDisclosure>
             <Popover $layer="brand">
               <PopoverArrow />
               <PopoverHeading>New: saved views</PopoverHeading>
               <PopoverDescription>…</PopoverDescription>
-              <PopoverDismiss $kind="bevel">Got it</PopoverDismiss>
+              <PopoverDismiss $lightnessPush>Got it</PopoverDismiss>
             </Popover>
           </PopoverProvider>
         `}
       >
         <ExampleStage anchor="start" height={62}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Views</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Views</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               $layer="brand"
@@ -269,7 +269,7 @@ export default function PopoverExamples() {
               <PopoverDescription>
                 Pin a filter set and reach it from the sidebar.
               </PopoverDescription>
-              <PopoverDismiss $kind="bevel">Got it</PopoverDismiss>
+              <PopoverDismiss $lightnessPush>Got it</PopoverDismiss>
             </Popover>
           </PopoverProvider>
         </ExampleStage>
@@ -280,7 +280,7 @@ export default function PopoverExamples() {
         description="A dismiss without children is a square icon button, ready for the end of a heading row."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Notifications</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Notifications</PopoverDisclosure>
             <Popover>
               <PopoverHeading>Notifications</PopoverHeading>
               <PopoverDismiss />
@@ -291,7 +291,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={42}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Notifications</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Notifications</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               className="flex w-72 max-w-full flex-col gap-2"
@@ -311,19 +311,19 @@ export default function PopoverExamples() {
         description="A field and actions on the raised surface. The field sinks into it, and Cancel closes the popover."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Rename</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Rename</PopoverDisclosure>
             <Popover>
               <PopoverHeading>Rename branch</PopoverHeading>
               <Input />
               <PopoverDismiss>Cancel</PopoverDismiss>
-              <Button $layer="brand" $kind="bevel">Rename</Button>
+              <Button $layer="brand">Rename</Button>
             </Popover>
           </PopoverProvider>
         `}
       >
         <ExampleStage anchor="start" height={58}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Rename</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Rename</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               className="flex max-w-80 flex-col gap-3"
@@ -335,9 +335,7 @@ export default function PopoverExamples() {
               />
               <div className="flex justify-end gap-2">
                 <PopoverDismiss>Cancel</PopoverDismiss>
-                <Button $layer="brand" $kind="bevel">
-                  Rename
-                </Button>
+                <Button $layer="brand">Rename</Button>
               </div>
             </Popover>
           </PopoverProvider>
@@ -349,7 +347,7 @@ export default function PopoverExamples() {
         description="The max-h-48 class caps the popover. Content taller than the cap scrolls inside the rounded frame."
         code={`
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Release notes</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Release notes</PopoverDisclosure>
             <Popover>
               <PopoverScroller>
                 <PopoverHeading>Release notes</PopoverHeading>
@@ -363,7 +361,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={64}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Release notes</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Release notes</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               className="flex max-h-48 max-w-72 flex-col"
@@ -384,17 +382,17 @@ export default function PopoverExamples() {
         description="The live popover, closed at rest. It opens in a portal and takes focus, and Escape or a click outside closes it."
         code={`
           <PopoverProvider>
-            <PopoverDisclosure $kind="bevel">Event details</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Event details</PopoverDisclosure>
             <Popover>
               <PopoverHeading>Design review</PopoverHeading>
               <PopoverDescription>Friday at 14:00, room 2.</PopoverDescription>
-              <PopoverDismiss $kind="bevel">Close</PopoverDismiss>
+              <PopoverDismiss $lightnessPush>Close</PopoverDismiss>
             </Popover>
           </PopoverProvider>
         `}
       >
         <PopoverProvider>
-          <PopoverDisclosure $kind="bevel">Event details</PopoverDisclosure>
+          <PopoverDisclosure $lightnessPush>Event details</PopoverDisclosure>
           {/*
             Portaled and unmounted on hide: this sandbox holds other popovers
             open, and a live popover that already exists when they open is
@@ -409,7 +407,7 @@ export default function PopoverExamples() {
             <PopoverHeading>Design review</PopoverHeading>
             <PopoverDescription>Friday at 14:00, room 2.</PopoverDescription>
             <div className="flex justify-end">
-              <PopoverDismiss $kind="bevel">Close</PopoverDismiss>
+              <PopoverDismiss $lightnessPush>Close</PopoverDismiss>
             </div>
           </Popover>
         </PopoverProvider>
@@ -459,7 +457,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={42}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Messages</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Messages</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               className="flex w-72 max-w-full flex-col gap-2"
@@ -484,7 +482,7 @@ export default function PopoverExamples() {
       >
         <ExampleStage anchor="start" height={42}>
           <PopoverProvider defaultOpen>
-            <PopoverDisclosure $kind="bevel">Reminders</PopoverDisclosure>
+            <PopoverDisclosure $lightnessPush>Reminders</PopoverDisclosure>
             <Popover
               {...openPopoverProps}
               className="flex w-72 max-w-full flex-col gap-2"

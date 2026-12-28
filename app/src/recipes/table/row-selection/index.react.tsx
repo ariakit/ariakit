@@ -124,7 +124,7 @@ export default function Example() {
             </ak.ToolbarItem>
           </ak.Toolbar>
         ) : (
-          <Button $kind="bevel" $layer="brand">
+          <Button $layer="brand">
             <ButtonSlot>
               <Upload />
             </ButtonSlot>

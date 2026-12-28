@@ -1,4 +1,3 @@
-import type { VariantProps } from "clava";
 import { cv, cx } from "clava";
 import type { GapValue } from "../utils/styles.ts";
 import { getSpacingValue } from "../utils/styles.ts";
@@ -90,19 +89,13 @@ export const dialogDismiss = popoverDismiss;
 
 const CLOSE_PULL = "calc(var(--ak-frame-padding,0px)*-1)";
 
-/** Whether a fill, a border, or a bevel shows the box of a button. */
-function hasButtonSurface(variants: VariantProps<typeof button>) {
-  if (variants.$kind === "bevel") return true;
-  return hasSlotSurface(variants);
-}
-
 /**
  * A quiet icon button that closes a dialog, such as at the end of a
  * `DialogHeader`. Without a surface, it takes a negative margin as large as its
  * padding, so its layout box is one text row and its icon lines up with the
  * content of the dialog. Its hover surface then takes the room around it, and
  * in a corner, the surface is concentric with the corner of the dialog. A
- * button with a fill, a border, or a bevel keeps its margin.
+ * button with a fill or a border keeps its margin.
  */
 export const dialogClose = cv({
   extend: [dialogDismiss],
@@ -111,7 +104,7 @@ export const dialogClose = cv({
     $ink: 60,
     $m(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      if (hasButtonSurface(variants)) return defaultValue;
+      if (hasSlotSurface(variants)) return defaultValue;
       return CLOSE_PULL;
     },
   },

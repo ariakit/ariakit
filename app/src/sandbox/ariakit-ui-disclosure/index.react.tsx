@@ -134,7 +134,7 @@ function ControlledDisclosure() {
   return (
     <div className="grid w-full gap-3">
       <Button
-        $kind="bevel"
+        $lightnessPush
         aria-expanded={open}
         aria-controls={contentId}
         className="w-max"
@@ -363,25 +363,6 @@ export default function DisclosureExamples() {
       >
         <Disclosure $lightnessOffset button="Order summary" defaultOpen>
           <p>Two items, shipped together in one package.</p>
-        </Disclosure>
-      </Example>
-
-      <Example
-        title="Bevel button"
-        description="The button has a raised bevel surface instead of the flat hover fill."
-        stretch
-        code={`
-          <Disclosure $rounded="2xl" $p={4} button={{ $kind: "bevel" }}>
-            …
-          </Disclosure>
-        `}
-      >
-        <Disclosure
-          $rounded="2xl"
-          $p={4}
-          button={{ children: "Advanced settings", $kind: "bevel" }}
-        >
-          <p>Change how the app stores and syncs your data.</p>
         </Disclosure>
       </Example>
 
@@ -829,7 +810,7 @@ export default function DisclosureExamples() {
             <DisclosureButton indicator="chevron-down-end">Notifications</DisclosureButton>
             <DisclosureContent>
               …
-              <Button $kind="bevel" $size="sm">Manage alerts</Button>
+              <Button $lightnessPush $size="sm">Manage alerts</Button>
             </DisclosureContent>
           </Disclosure>
         `}
@@ -840,7 +821,7 @@ export default function DisclosureExamples() {
           </DisclosureButton>
           <DisclosureContent body={{ className: "grid gap-2" }}>
             <p>Email me when someone mentions me.</p>
-            <Button $kind="bevel" $size="sm" className="w-max">
+            <Button $lightnessPush $size="sm" className="w-max">
               Manage alerts
             </Button>
           </DisclosureContent>
@@ -852,7 +833,7 @@ export default function DisclosureExamples() {
         description="The page keeps the open state, so a second button outside the disclosure can also open and close it."
         stretch
         code={`
-          <Button $kind="bevel">Toggle delivery details</Button>
+          <Button $lightnessPush>Toggle delivery details</Button>
           <Disclosure open={false} $border $rounded="xl" $p={3} button="Delivery details" />
         `}
       >

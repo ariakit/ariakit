@@ -279,7 +279,6 @@ function DeviceQuestion({ code, onAnswer, onChange }: DeviceQuestionProps) {
   const nextAnswer = useRef<DeviceAnswer>("denied");
   const { pending, error, run } = useAction(() => send(nextAnswer.current));
   const getButtonProps = (answer: DeviceAnswer) => ({
-    $kind: "bevel" as const,
     disabled: pending,
     accessibleWhenDisabled: true,
     onClick: () => {
@@ -298,7 +297,9 @@ function DeviceQuestion({ code, onAnswer, onChange }: DeviceQuestionProps) {
           <Button $layer="brand" {...getButtonProps("approved")}>
             Allow
           </Button>
-          <Button {...getButtonProps("denied")}>Do not allow</Button>
+          <Button $lightnessPush {...getButtonProps("denied")}>
+            Do not allow
+          </Button>
         </div>
         <p role="alert" className="text-sm empty:hidden">
           {error}

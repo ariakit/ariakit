@@ -217,9 +217,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  // Focus kept the selected offset of flat and bevel tabs, so the brand fill
-  // fell under 3:1 against a dark strip, also while hovered. Without the
-  // offset, a selected push alone lightens the fill under 3:1 in light mode.
+  // Focus kept the selected offset of flat tabs, so the brand fill fell under
+  // 3:1 against a dark strip, also while hovered. Without the offset, a
+  // selected push alone lightens the fill under 3:1 in light mode.
   // https://github.com/ariakit/ariakit/issues/8101
   test("removes the selected lift from a focused tab @visual", async ({
     page,

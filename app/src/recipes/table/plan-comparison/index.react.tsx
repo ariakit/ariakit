@@ -64,7 +64,7 @@ export default function Example() {
             <Button>
               <ButtonLabel>Log in</ButtonLabel>
             </Button>
-            <Button $kind="bevel" $layer="brand">
+            <Button $layer="brand">
               <ButtonLabel>Sign up</ButtonLabel>
             </Button>
           </div>
@@ -140,7 +140,6 @@ export default function Example() {
                             </Text>
                           </Text>
                           <Button
-                            $kind={plan.recommended ? "bevel" : "flat"}
                             $layer={plan.recommended ? "brand" : undefined}
                             $border={!plan.recommended}
                             className="w-full"

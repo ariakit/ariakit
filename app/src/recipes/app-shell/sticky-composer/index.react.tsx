@@ -277,12 +277,7 @@ export default function Example() {
                 onChange={(event) => setDraft(event.target.value)}
                 className="w-full min-w-0"
               />
-              <Button
-                type="submit"
-                aria-label="Send message"
-                $layer="brand"
-                $kind="bevel"
-              >
+              <Button type="submit" aria-label="Send message" $layer="brand">
                 <ButtonSlot>
                   <SendHorizontal />
                 </ButtonSlot>

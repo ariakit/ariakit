@@ -75,7 +75,6 @@ export default function Example() {
         </Button>
         <Button
           $layer="brand"
-          $kind="bevel"
           disabled={allDone}
           onClick={() => setDoneCount(doneCount + 1)}
         >

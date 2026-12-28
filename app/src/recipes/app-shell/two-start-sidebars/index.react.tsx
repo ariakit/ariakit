@@ -233,7 +233,7 @@ export default function Example() {
         landmark="nav"
       >
         <ShellSidebarHeader $px={2}>
-          <Button $layer="brand" $kind="bevel" className="w-full">
+          <Button $layer="brand" className="w-full">
             <ButtonSlot>
               <Plus />
             </ButtonSlot>

@@ -123,7 +123,6 @@ export function PromotionsPage({
                           <Button
                             type="submit"
                             $layer="danger"
-                            $kind="bevel"
                             className="justify-self-start"
                           >
                             End promotion
@@ -158,7 +157,7 @@ export function PromotionsPage({
               />
               <PromotionFields changeId={changeId} />
               <ReasonField placeholder="Sale for the launch of the new site." />
-              <Button type="submit" $layer="brand" $kind="bevel">
+              <Button type="submit" $layer="brand">
                 Create promotion
               </Button>
             </form>

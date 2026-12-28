@@ -119,11 +119,10 @@ export const carousel = cv({
 
 /**
  * A carousel row root around a frame that scrolls as its viewport, such as a
- * segmented group with padding. The viewport fades the items of the frame at
- * each end, and would fade the surface of the frame with them. So the root
- * takes the `frame` variants of the frame and paints that surface, and the
- * frame covers the root. The viewport reaches past the root by the frame
- * padding.
+ * segmented group. The viewport fades the items of the frame at each end, and
+ * would fade the surface of the frame with them. So the root takes the `frame`
+ * variants of the frame and paints that surface, and the frame covers the root.
+ * The viewport reaches past the root by the frame padding.
  */
 export const carouselFrame = cv({
   extend: [carousel],

@@ -22,11 +22,11 @@ test("keeps a bordered segmented navigation inside its border", async () => {
     .toEqual([1, 2]);
 });
 
-// A press can't change a selected segment, so the bevel stays the same. The
+// A press can't change a selected segment, so its surface stays the same. The
 // press state isn't in the page captures.
 test("keeps the surface of a selected segment while pressed", async () => {
   const segment = page
-    .getByRole("radiogroup", { name: "Raised" })
+    .getByRole("radiogroup", { name: "Default" })
     .getByRole("radio", { name: "List" });
   const box = segment.element().getBoundingClientRect();
   const surface = () => {
@@ -48,22 +48,24 @@ test("keeps the surface of a selected segment while pressed", async () => {
 });
 
 // The hover state isn't in the page captures.
-test("keeps the offset of a selected segment while hovered", async () => {
-  const segment = page
-    .getByRole("radiogroup", { name: "Outlined" })
-    .getByRole("radio", { name: "List" });
-  const color = () => {
-    const label = segment.element().closest("label");
-    if (!label) throw new Error("Missing segment label");
-    return getComputedStyle(label).backgroundColor;
-  };
-  const resting = color();
-  await segment.hover();
-  // The color must not change, so no assertion can wait for it. The surface has
-  // no transition, so the hover state applies on the next frame.
-  await flushFrames();
-  expect(color()).toBe(resting);
-});
+for (const name of ["Default", "No surface", "Outlined"]) {
+  test(`keeps the surface of a selected segment while hovered in the ${name.toLowerCase()} example`, async () => {
+    const segment = page
+      .getByRole("radiogroup", { name })
+      .getByRole("radio", { name: "List" });
+    const color = () => {
+      const label = segment.element().closest("label");
+      if (!label) throw new Error("Missing segment label");
+      return getComputedStyle(label).backgroundColor;
+    };
+    const resting = color();
+    await segment.hover();
+    // The color must not change, so no assertion can wait for it. The surface
+    // has no transition, so the hover state applies on the next frame.
+    await flushFrames();
+    expect(color()).toBe(resting);
+  });
+}
 
 // Text directly in a card takes the color of the label. The hover state isn't
 // in the page captures.
@@ -101,6 +103,14 @@ for (const { example, getGroup, getItem, previous, next } of [
   {
     example: "Narrow",
     getGroup: () => page.getByRole("radiogroup", { name: "Narrow" }),
+    getItem: (group: Locator) => group.getByRole("radio", { name: "List" }),
+    previous: "Scroll backward",
+    next: "Scroll forward",
+  },
+  {
+    example: "Narrow without a surface",
+    getGroup: () =>
+      page.getByRole("radiogroup", { name: "Narrow without a surface" }),
     getItem: (group: Locator) => group.getByRole("radio", { name: "List" }),
     previous: "Scroll backward",
     next: "Scroll forward",

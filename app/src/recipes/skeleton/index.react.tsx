@@ -55,9 +55,7 @@ export default function Example() {
             </Text>
           </div>
           <SkeletonFill>
-            <Button $layer="brand" $kind="bevel">
-              Follow
-            </Button>
+            <Button $layer="brand">Follow</Button>
           </SkeletonFill>
         </div>
         <Text render={<p />} className="text-pretty">

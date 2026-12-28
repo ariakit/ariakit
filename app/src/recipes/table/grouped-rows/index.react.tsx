@@ -136,7 +136,7 @@ export default function Example() {
                 </ButtonSlot>
                 <ButtonLabel>Filter</ButtonLabel>
               </Button>
-              <Button $kind="bevel" $layer="brand">
+              <Button $layer="brand">
                 <ButtonSlot>
                   <Plus />
                 </ButtonSlot>

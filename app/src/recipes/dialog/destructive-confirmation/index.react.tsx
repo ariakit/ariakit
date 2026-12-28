@@ -21,7 +21,7 @@ export default function Example() {
         {/* The button stays focusable when it's disabled, so focus can go
             back to it when the dialog closes. */}
         <DialogDisclosure
-          $kind="bevel"
+          $lightnessPush
           disabled={deleted}
           accessibleWhenDisabled
         >
@@ -56,14 +56,10 @@ export default function Example() {
             </DialogHeaderContent>
           </DialogHeader>
           <div className="grid w-full grid-cols-2 gap-2">
-            <DialogDismiss ref={cancelRef} $kind="bevel">
+            <DialogDismiss ref={cancelRef} $lightnessPush>
               Cancel
             </DialogDismiss>
-            <DialogDismiss
-              $layer="danger"
-              $kind="bevel"
-              onClick={() => setDeleted(true)}
-            >
+            <DialogDismiss $layer="danger" onClick={() => setDeleted(true)}>
               Delete
             </DialogDismiss>
           </div>

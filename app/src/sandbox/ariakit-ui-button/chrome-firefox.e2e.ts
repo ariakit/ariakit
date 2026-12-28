@@ -81,7 +81,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
 
   // https://github.com/ariakit/ariakit/issues/7476
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r3995296714
-  test("keeps disabled layers borderless and preserves bevels in forced colors @visual", async ({
+  test("keeps disabled layers borderless in forced colors @visual", async ({
     page,
     visual,
   }) => {
@@ -130,7 +130,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
 
   // https://github.com/ariakit/ariakit/issues/7476
   // https://github.com/ariakit/ariakit/issues/7591
-  test("keeps filled and bevel button boundaries in forced colors @visual", async ({
+  test("keeps filled button boundaries in forced colors @visual", async ({
     page,
     visual,
   }) => {
@@ -144,7 +144,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         ["contrast", "Contrast"],
         ["desaturated", "Desaturated"],
         ["brand", "Brand"],
-        ["bevel", "Bevel"],
         ["inverted", "Inverted"],
         ["count-badge", "Count badge"],
         ["initial-avatar", "Initial avatar"],

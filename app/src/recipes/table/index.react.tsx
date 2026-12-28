@@ -35,7 +35,7 @@ export default function Example() {
             {members.length} people have access to this workspace.
           </Text>
         </div>
-        <Button $kind="bevel" $layer="brand">
+        <Button $layer="brand">
           <ButtonSlot>
             <UserPlus />
           </ButtonSlot>

@@ -235,9 +235,7 @@ export const disclosureButton = cv({
     $focusOffset: "inset",
     $activeDepthX: 3,
   },
-  refine({ variants, addClass }) {
-    // Bevels already use the gradient channels needed by the hover fade.
-    if (variants.$kind === "bevel") return;
+  refine({ addClass }) {
     addClass([
       // Fade across twice the button's bottom padding unless the content
       // supplies its own gap.

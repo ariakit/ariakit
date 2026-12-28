@@ -677,7 +677,7 @@ function ChatScenario() {
               placeholder="Message #general"
               className="w-full min-w-0"
             />
-            <Button type="submit" $layer="brand" $kind="bevel">
+            <Button type="submit" $layer="brand">
               <ButtonSlot>
                 <SendHorizontal />
               </ButtonSlot>
@@ -837,9 +837,7 @@ function MarketingScenario() {
           </Link>
         </ShellCenter>
         <ShellEnd $shrink>
-          <Button $layer="brand" $kind="bevel">
-            Get started
-          </Button>
+          <Button $layer="brand">Get started</Button>
           <ScenarioControls />
         </ShellEnd>
       </ShellHeader>

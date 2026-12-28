@@ -43,7 +43,7 @@ export function ActionButton({ action, ...props }: ActionButtonProps) {
   return (
     <div className="grid justify-items-start gap-2">
       <Button
-        $kind="bevel"
+        $lightnessPush
         disabled={pending}
         accessibleWhenDisabled
         onClick={run}

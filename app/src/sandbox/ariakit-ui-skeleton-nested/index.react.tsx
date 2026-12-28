@@ -84,7 +84,7 @@ export default function Example() {
           </SkeletonLine>
           <SkeletonFill>
             <Button
-              $kind="bevel"
+              $lightnessPush
               disabled={showComments}
               onClick={() => setShowComments(true)}
               className="justify-self-start"

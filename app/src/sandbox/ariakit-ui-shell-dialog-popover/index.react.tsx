@@ -82,9 +82,7 @@ export default function Example() {
         </DialogDescription>
         <div className="flex justify-end gap-2">
           <DialogDismiss>Cancel</DialogDismiss>
-          <Button $layer="brand" $kind="bevel">
-            Send invite
-          </Button>
+          <Button $layer="brand">Send invite</Button>
         </div>
       </Dialog>
       <Dialog store={help} unmountOnHide>

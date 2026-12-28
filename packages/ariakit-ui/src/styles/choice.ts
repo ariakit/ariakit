@@ -24,7 +24,6 @@ import {
 import { focusHighlight, focusWithin } from "./focus.ts";
 import { hover } from "./hover.ts";
 import { hasLayerBackground } from "./layer.ts";
-import { isSegmentedKind } from "./segment.ts";
 import type { SlotSize } from "./slot-frame.ts";
 import { getGapYClass } from "./slot-frame.ts";
 
@@ -339,7 +338,7 @@ const choiceCardSurface = cx(
   // This class overrides the centering in `ui-control`, as on field rows.
   "justify-start",
   // Keep checked and mixed colors and mixes as classes so Tailwind preserves
-  // their order and the brand color overrides `segmentBase`.
+  // their order and the brand color overrides `segmentClass`.
   "not-ui-disabled-within:ui-checked-within:ak-layer-brand",
   "not-ui-disabled-within:ui-checked-within:ak-layer-mix-20",
   "not-ui-disabled-within:ui-mixed-within:ak-layer-brand",
@@ -421,21 +420,21 @@ export const choiceCard = cv({
   },
   defaultVariants: {
     $rounded(defaultValue, variants) {
-      if (isSegmentedKind(variants.$kind)) return defaultValue;
+      if (variants.$kind === "segmented") return defaultValue;
       return "xl";
     },
     $p(defaultValue, variants) {
-      if (isSegmentedKind(variants.$kind)) return defaultValue;
+      if (variants.$kind === "segmented") return defaultValue;
       return 3;
     },
     $gapY(defaultValue, variants) {
-      if (isSegmentedKind(variants.$kind)) return defaultValue;
+      if (variants.$kind === "segmented") return defaultValue;
       return "auto";
     },
     $border: true,
     $darkEdgeWeight(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      if (isSegmentedKind(variants.$kind)) return defaultValue;
+      if (variants.$kind === "segmented") return defaultValue;
       if (variants.$edgeRaw) return defaultValue;
       // A caller's edge weight or color applies on every surface.
       if (variants.$edgeWeight != null && variants.$edgeWeight !== "unset") {
@@ -447,7 +446,7 @@ export const choiceCard = cv({
       return "light";
     },
     $focusOffset(defaultValue, variants) {
-      if (isSegmentedKind(variants.$kind)) return defaultValue;
+      if (variants.$kind === "segmented") return defaultValue;
       return 2;
     },
     // Lighten cards unconditionally instead of darkening them on light
@@ -464,7 +463,7 @@ export const choiceCard = cv({
   },
   refine({ variants, setVariants, addClass }) {
     addClass(
-      isSegmentedKind(variants.$kind) ? choiceCardSegment : choiceCardSurface,
+      variants.$kind === "segmented" ? choiceCardSegment : choiceCardSurface,
     );
     // Fade every disabled card, including the neutral cards that button keeps
     // as the boundary.

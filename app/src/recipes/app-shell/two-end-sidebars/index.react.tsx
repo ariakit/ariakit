@@ -238,11 +238,7 @@ export default function Example() {
                     morning light. Ends Sunday.
                   </p>
                   <div>
-                    <Button
-                      $layer="brand"
-                      $kind="bevel"
-                      className={outlineClass("button")}
-                    >
+                    <Button $layer="brand" className={outlineClass("button")}>
                       Shop the sale
                     </Button>
                   </div>

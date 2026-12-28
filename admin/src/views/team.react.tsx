@@ -164,7 +164,7 @@ export function TeamPage({ locals, team: found, done, error }: TeamPageProps) {
                 placeholder="Email address or account ID"
               />
               <ReasonField placeholder="The owner leaves the company." />
-              <Button type="submit" $kind="bevel">
+              <Button type="submit" $lightnessPush>
                 Change owner
               </Button>
             </form>

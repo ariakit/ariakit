@@ -1004,11 +1004,11 @@ export type CarouselFrameProps<
   };
 
 /**
- * Renders a frame, such as a segmented group with padding, as the viewport of a
- * carousel row. The frame scrolls sideways when it doesn't fit, fades its items
- * at each end while more items lie that way, and shows buttons that scroll it
- * with a fine pointer. The carousel root holds the frame and the buttons, and
- * paints the surface of the frame, so the fades don't fade it. The root takes
+ * Renders a frame, such as a segmented group, as the viewport of a carousel
+ * row. The frame scrolls sideways when it doesn't fit, fades its items at each
+ * end while more items lie that way, and shows buttons that scroll it with a
+ * fine pointer. The carousel root holds the frame and the buttons, and paints
+ * the surface of the frame, so the fades don't fade it. The root takes
  * `className` and `style`, and the frame takes the other props, `dir` and
  * `hidden` included, which the root takes too.
  * @example

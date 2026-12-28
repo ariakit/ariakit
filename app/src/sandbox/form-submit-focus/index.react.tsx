@@ -68,21 +68,24 @@ function SignUpForm() {
       <ak.FormError name={form.names.nickname} />
       <div className="flex flex-wrap gap-2">
         <ak.Button
-          {...button.jsx({ $kind: "bevel" })}
+          {...button.jsx({ $lightnessPush: true })}
           onClick={() => setDetail("phone")}
         >
           Edit phone
         </ak.Button>
         <ak.Button
-          {...button.jsx({ $kind: "bevel" })}
+          {...button.jsx({ $lightnessPush: true })}
           onClick={() => setDetail("nickname")}
         >
           Edit nickname
         </ak.Button>
-        <ak.Button {...button.jsx({ $kind: "bevel" })} onClick={saveDraft}>
+        <ak.Button
+          {...button.jsx({ $lightnessPush: true })}
+          onClick={saveDraft}
+        >
           Save draft
         </ak.Button>
-        <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>
+        <ak.FormSubmit {...button.jsx({ $lightnessPush: true })}>
           Sign up
         </ak.FormSubmit>
       </div>
@@ -153,17 +156,17 @@ function UsernameForm() {
       )}
       <ak.FormError name={form.names.password} />
       <div className="flex flex-wrap gap-2">
-        <button type="submit" {...button.jsx({ $kind: "bevel" })}>
+        <button type="submit" {...button.jsx({ $lightnessPush: true })}>
           Save username
         </button>
         <ak.Button
-          {...button.jsx({ $kind: "bevel" })}
+          {...button.jsx({ $lightnessPush: true })}
           onClick={() => setShowPassword(true)}
         >
           Enter password
         </ak.Button>
         <ak.Button
-          {...button.jsx({ $kind: "bevel" })}
+          {...button.jsx({ $lightnessPush: true })}
           onClick={finishOldestRequest}
         >
           Finish oldest request
@@ -196,7 +199,7 @@ function ColorForm() {
       className="grid max-w-80 justify-items-start gap-4"
     >
       <ak.Button
-        {...button.jsx({ $kind: "bevel" })}
+        {...button.jsx({ $lightnessPush: true })}
         onClick={() => setShowColors(!showColors)}
       >
         Toggle colors
@@ -215,12 +218,12 @@ function ColorForm() {
       )}
       <div className="flex flex-wrap gap-2">
         <ak.Button
-          {...button.jsx({ $kind: "bevel" })}
+          {...button.jsx({ $lightnessPush: true })}
           onClick={() => setColors(["Red", "Blue", "Green"])}
         >
           More colors
         </ak.Button>
-        <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>
+        <ak.FormSubmit {...button.jsx({ $lightnessPush: true })}>
           Save color
         </ak.FormSubmit>
       </div>
@@ -278,12 +281,12 @@ function CompanyForm() {
       )}
       <div className="flex flex-wrap gap-2">
         <ak.Button
-          {...button.jsx({ $kind: "bevel" })}
+          {...button.jsx({ $lightnessPush: true })}
           onClick={() => setShowFields(true)}
         >
           Edit company
         </ak.Button>
-        <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>
+        <ak.FormSubmit {...button.jsx({ $lightnessPush: true })}>
           Save company
         </ak.FormSubmit>
       </div>

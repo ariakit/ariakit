@@ -645,10 +645,10 @@
 
     @variant ui-selected {
       @variant ui-focus-visible {
-        /* The idle reset leaves the selected state offset or push, which can
-           lower focus contrast below 3:1 against the strip. Reset the offset
-           again on hover to beat the selected hover rule. */
-        @apply ak-state-0 ak-state-push-0;
+        /* The idle reset leaves the selected state offset, push, or lighten,
+           which can lower focus contrast below 3:1 against the strip. Reset the
+           offset again on hover to beat the selected hover rule. */
+        @apply ak-state-0 ak-state-push-0 ak-state-lighten-0;
 
         @variant ui-hover {
           @apply ak-state-0;

@@ -304,7 +304,7 @@ function NameForm({ teamId, name, onChange }: NameFormProps) {
         autoComplete="off"
       />
       <AuthSubmit
-        render={<Button $kind="bevel" />}
+        render={<Button $lightnessPush />}
         className="justify-self-start"
       >
         Save the name
