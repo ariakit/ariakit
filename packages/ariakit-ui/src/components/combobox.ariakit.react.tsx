@@ -678,7 +678,8 @@ export interface ComboboxSelectProps
  * looks like a `Button` by default, such as for a filter in a toolbar. In a
  * `ComboboxField`, it looks like a text field, with the invalid and disabled
  * styles of an `Input`. Set `$kind="field"` for that look without a
- * `ComboboxField`, or `$kind="flat"` for the button look in one.
+ * `ComboboxField`, or `$kind="flat"` for the button look in one. A select with
+ * a color or `"transparent"` in `$layer` always keeps the button look.
  * @example
  * <ComboboxProvider defaultSelectedValue="Apple">
  *   <ComboboxSelect aria-label="Fruit" />

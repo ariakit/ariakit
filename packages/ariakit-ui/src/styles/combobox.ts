@@ -167,7 +167,8 @@ function isSelectField(variants: { $kind?: unknown; $layer?: unknown }) {
 /**
  * A select trigger that looks like a button by default. Set `$kind="field"` on
  * a select in a form, such as one in a `comboboxField`, so it looks like an
- * input, with its edge and its invalid and disabled styles.
+ * input, with its edge and its invalid and disabled styles. A select with a
+ * color or `"transparent"` in `$layer` keeps the button look.
  */
 export const comboboxSelect = cv({
   extend: [button],
