@@ -884,12 +884,20 @@ test("a preview card without room to resize fills the card once it's wider", asy
   await page.setViewportSize({ width: 800, height: 900 });
   await expect(handle).not.toHaveAttribute("aria-valuemax", "318");
   // The sidebar changes the width of the card as it opens, so one read compares
-  // both values.
-  const getMissingWidth = () =>
-    handle.evaluate(
-      (element) =>
-        Number(element.getAttribute("aria-valuemax")) -
-        Number(element.getAttribute("aria-valuenow")),
-    );
-  await expect.poll(getMissingWidth).toBe(0);
+  // the width that the handle reports and the drawn width with the full width.
+  const getMissingWidths = () =>
+    handle.evaluate((element) => {
+      const viewportId = element.getAttribute("aria-controls") ?? "";
+      const viewport = element.ownerDocument.getElementById(viewportId);
+      const fullWidth = Number(element.getAttribute("aria-valuemax"));
+      const reportedWidth = Number(element.getAttribute("aria-valuenow"));
+      const drawnWidth = Math.floor(
+        viewport?.getBoundingClientRect().width ?? 0,
+      );
+      return {
+        reported: fullWidth - reportedWidth,
+        drawn: fullWidth - drawnWidth,
+      };
+    });
+  await expect.poll(getMissingWidths).toEqual({ reported: 0, drawn: 0 });
 });
