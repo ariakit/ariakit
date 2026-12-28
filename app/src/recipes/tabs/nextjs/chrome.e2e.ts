@@ -49,15 +49,15 @@ withFramework(import.meta.dirname, async ({ id, test }) => {
     await page.goBack();
     await test
       .expect(page.getByRole("tabpanel", { name: "styles.css" }))
-      .toBeVisible();
+      .toContainText("font-size: 2rem;");
     await page.goBack();
     await test
       .expect(page.getByRole("tabpanel", { name: "index.html" }))
-      .toBeVisible();
+      .toContainText("Weekend market");
     await page.goForward();
     await test
       .expect(page.getByRole("tabpanel", { name: "styles.css" }))
-      .toBeVisible();
+      .toContainText("font-size: 2rem;");
   });
 
   test("shows the selected tab after a reload", async ({ page }) => {
@@ -71,6 +71,6 @@ withFramework(import.meta.dirname, async ({ id, test }) => {
       .toHaveAttribute("aria-selected", "true");
     await test
       .expect(page.getByRole("tabpanel", { name: "script.js" }))
-      .toBeVisible();
+      .toContainText("document.links");
   });
 });
