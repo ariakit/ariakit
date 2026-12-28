@@ -253,7 +253,7 @@ export const avatarSlot = cv({
 /**
  * A row of avatars where each one covers the end of the one before it. It sets
  * one size for its avatars. An avatar inside another element, such as a tooltip
- * anchor, still gets the ring, and the element takes the overlap.
+ * anchor, still gets the line around it, and the element takes the overlap.
  */
 export const avatarGroup = cv({
   class: "ui-avatar-group",

@@ -14,6 +14,7 @@ import {
   AvatarImage,
   AvatarSlot,
 } from "@ariakit/ui/components/avatar.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
   ButtonLabel,
@@ -592,6 +593,38 @@ export default function AvatarExamples() {
             </Avatar>
           ))}
         </AvatarGroup>
+      </Example>
+
+      <Example
+        title="Group in a button group"
+        description="The gap between the buttons does not change the line between the avatars."
+        code={`
+          <ButtonGroup $gap="xl">
+            <Button>
+              <ButtonSlot $kind="box" $size="full">
+                <AvatarGroup $size={10}>…</AvatarGroup>
+              </ButtonSlot>
+              <ButtonLabel>Design</ButtonLabel>
+            </Button>
+          </ButtonGroup>
+        `}
+      >
+        <ButtonGroup aria-label="Teams" $gap="xl">
+          {["Design", "Support"].map((team) => (
+            <Button key={team}>
+              <ButtonSlot $kind="box" $size="full">
+                <AvatarGroup $size={10}>
+                  {people.slice(0, 3).map((person) => (
+                    <Avatar key={person.name} $layer="brand" $hue={person.hue}>
+                      {person.initials}
+                    </Avatar>
+                  ))}
+                </AvatarGroup>
+              </ButtonSlot>
+              <ButtonLabel>{team}</ButtonLabel>
+            </Button>
+          ))}
+        </ButtonGroup>
       </Example>
 
       <Example

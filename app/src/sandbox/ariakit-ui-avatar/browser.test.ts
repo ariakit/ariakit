@@ -144,6 +144,17 @@ test("sets the size of the avatars in a group", async () => {
   await expectSquare(mixed.getByText("TB"), step * 12);
 });
 
+test("keeps the line between avatars in a button group", () => {
+  const avatar = page
+    .getByRole("article", { name: "Group in a button group" })
+    .getByText("HK")
+    .first();
+  // The line is a shadow without a blur, and its last length is the width.
+  const { boxShadow } = getComputedStyle(avatar.element());
+  const width = Number(boxShadow.match(/([\d.]+)px$/)?.[1]);
+  expect(width).toBeCloseTo(getBox(avatar).width / 16, 1);
+});
+
 /** Returns the point in the middle of an element. */
 function getCenter(element: Locator) {
   const box = getBox(element);

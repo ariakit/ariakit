@@ -34,7 +34,7 @@
   :where(:is(.ui-avatar-group)) & {
     /* The background-colored shadow separates overlapping avatars while leaving
        room for a border ring inside it. */
-    @apply shadow-[0_0_0_calc(var(--ring-room,0px)+var(--group-gap,max(2px,var(--avatar-box)/16)))_var(--ak-layer-parent)];
+    @apply shadow-[0_0_0_calc(var(--ring-room,0px)+var(--avatar-gap,max(2px,var(--avatar-box)/16)))_var(--ak-layer-parent)];
 
     @variant ui-focus-visible {
       /* Draw the focus ring over the next avatar. */
@@ -72,7 +72,7 @@
        here, because ::before does not inherit --ak-frame-border. */
     --ring-inset: calc((var(--ring-room) + var(--ak-frame-border, 0px)) * -1);
     /* The ring already separates the avatars of a group. */
-    --group-gap: 1px;
+    --avatar-gap: 1px;
 
     &.ui-avatar {
       /* The extra class wins over $focusOffset, which would put the focus ring
