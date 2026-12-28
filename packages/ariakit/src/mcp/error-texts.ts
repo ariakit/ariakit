@@ -21,11 +21,19 @@ function getSignInText({ message, data }: ErrorOf<"SIGN_IN">, now: number) {
   ].join("\n");
 }
 
+const NO_GUIDE_TEXT = "Without a guide, go on with your task.";
+
 function getNameText(
   { unknown, similar }: ErrorData["NAME"],
   tool: Tool,
   project?: string,
 ) {
+  if (tool === "guide") {
+    // These are all topics.
+    if (!similar.length) return NO_GUIDE_TEXT;
+    const calls = similar.map((topic) => getCall("guide", { topic }));
+    return `These calls work: ${calls.join(", ")}`;
+  }
   const isList = tool === "list";
   const lines = [
     getSimilarText(similar, isList ? "groups" : "names"),
@@ -41,6 +49,8 @@ function getNameText(
 }
 
 function getRequestText(message: string, tool: Tool, project?: string) {
+  // The input has a topic, so this site does not have the guides yet.
+  if (tool === "guide") return NO_GUIDE_TEXT;
   if (tool === "update") {
     return 'Call update again without "apply" and "version". Pass only the paths of files with a conflict, each one either in "mine" or in "new".';
   }
@@ -68,7 +78,7 @@ function getVersionText(tool: Tool, project?: string) {
   return `Call update again without "version". If it fails again: ${text}`;
 }
 
-export type Tool = "list" | "read" | "add" | "update";
+export type Tool = "list" | "read" | "guide" | "add" | "update";
 
 export interface GetErrorTextParams {
   result: Failure;
@@ -138,6 +148,9 @@ function getNextStep(
       }
       return 'Look at the ariakit.json of the project. Without "project", this tool uses the newest version.';
     case "PLUS":
+      if (tool === "guide") {
+        return `Ariakit Plus: ${result.data.url}\n${NO_GUIDE_TEXT}`;
+      }
       return `Ariakit Plus: ${result.data.url}\nWithout Plus, this works in the terminal, with the same account:\n${result.data.command}`;
     case "CSS":
       return 'Call add again with another "css".';

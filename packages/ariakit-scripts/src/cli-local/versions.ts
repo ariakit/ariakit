@@ -68,7 +68,7 @@ async function getSourceId(rootDir: string) {
   // A repository of its own, so Git does not list its files with the others.
   const plusDir = "app/src/plus";
   if (fs.existsSync(join(rootDir, plusDir, ".git"))) {
-    const plusPaths = ["recipes", "ui"];
+    const plusPaths = ["guides", "recipes", "ui"];
     const plusFiles = await listFiles(join(rootDir, plusDir), plusPaths);
     files.push(...plusFiles.map((file) => `${plusDir}/${file}`));
   }

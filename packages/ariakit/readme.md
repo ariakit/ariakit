@@ -16,7 +16,7 @@ The first time, it asks you to sign in. An Ariakit account is free. Then it copi
 
 ## With your coding agent
 
-The MCP server in this package requires [Ariakit Plus](https://next.ariakit.com/plus/). Your agent can find an example, read it, and add the components. Give this prompt to your agent.
+The MCP server in this package requires [Ariakit Plus](https://next.ariakit.com/plus/). Your agent can find an example, read it, and add the components. It also gets design rules for the screens of your app. Give this prompt to your agent.
 
 ```text
 Install the Ariakit MCP server for me. Follow https://next.ariakit.com/install.md

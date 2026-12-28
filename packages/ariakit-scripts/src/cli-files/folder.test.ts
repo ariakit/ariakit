@@ -46,6 +46,7 @@ test("has the manifest as the last file", () => {
     "plus/dialog/wizard.json",
     "plus/navigation/steps.json",
     "docs.json",
+    "guides.json",
     "manifest.json",
   ]);
 });
@@ -97,6 +98,19 @@ test.each([
     expect(() => readVersionFolder(dir)).toThrow("ENOENT");
   },
 );
+
+test("reads a version from before the guides, but no broken guides", () => {
+  using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "folder-test-"));
+  const dir = tempDir.path;
+  fs.cpSync(versionDir, dir, { recursive: true });
+  const path = join(dir, "guides.json");
+  fs.writeFileSync(path, JSON.stringify({ design: null }));
+  expect(() => readVersionFolder(dir)).toThrow("design");
+  fs.rmSync(path);
+  const { files } = readVersionFolder(dir);
+  expect(files.has("guides.json")).toBe(false);
+  expect(files.size).toBe(version.files.size - 1);
+});
 
 test("refuses a file of a Plus example among the free files", () => {
   using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "folder-test-"));

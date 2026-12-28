@@ -1,11 +1,11 @@
 import { expect, test, vi } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
-import { apiExamples, errorExamples } from "./api-examples.ts";
+import { apiExamples, errorExamples, guideExample } from "./api-examples.ts";
 import { send } from "./api.ts";
 import { formatConfig } from "./config.ts";
 import { serverCodes } from "./protocol.ts";
 import type { ServerCode } from "./protocol.ts";
-import { getDocs, getFiles, getList } from "./requests.ts";
+import { getDocs, getFiles, getGuide, getList } from "./requests.ts";
 import { TEST_NOTICE } from "./test-utils/fixtures.ts";
 import { createFolder } from "./test-utils/project.ts";
 import {
@@ -28,6 +28,15 @@ test("returns the answers of the server", async () => {
     ok: true,
     value: apiExamples.files.answer,
   });
+});
+
+test("returns a guide only with Ariakit Plus", async () => {
+  await using context = await startSignedInServer();
+  const options = { client: "cli", topic: "design" } as const;
+  expect(await getGuide(options)).toMatchObject({ ok: false, code: "PLUS" });
+  context.server.plus = true;
+  const { answer: value } = guideExample;
+  expect(await getGuide(options)).toEqual({ ok: true, value });
 });
 
 test("sends the headers of the contract", async () => {

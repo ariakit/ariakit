@@ -265,6 +265,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
         title: "MCP server",
         blocks: [
           `The MCP server needs [Ariakit Plus](${ACCOUNT_PATH}). It runs on your machine for all your projects. Your agent can find an example, read its docs and source, and add its UI components to your project.`,
+          "It also has design rules for your agent, for screens such as a dashboard, a form, or a table. Your agent reads them before it designs a screen in a project with our components. If it does not, ask it to read the Ariakit design guide.",
         ],
         tabs: editors,
         parts: [otherEditors],

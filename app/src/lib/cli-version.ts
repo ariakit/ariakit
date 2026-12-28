@@ -22,6 +22,7 @@ import type {
   Name,
   VersionDocs,
   VersionFiles,
+  VersionGuides,
 } from "ariakit/protocol";
 import { format } from "oxfmt";
 import {
@@ -94,6 +95,8 @@ export interface Version {
    * helpers with Ariakit Plus. They are nowhere else.
    */
   plus: Record<Name, VersionFiles>;
+  /** They need Ariakit Plus too. */
+  guides: VersionGuides;
 }
 
 export interface BuildVersionParams {
@@ -734,6 +737,32 @@ function assertPlaces(manifest: Manifest, files: VersionFiles) {
 }
 
 /**
+ * The most bytes of a guide. An answer of the MCP server has 20,000, also with
+ * its other lines, and a guide is always in one answer.
+ */
+const MAX_GUIDE_BYTES = 16_000;
+
+/** The guides for agents. A checkout without the private folder has none. */
+function getGuides(source: string) {
+  const dir = join(source, "app/src", PLUS_DIR, "guides");
+  const guides: VersionGuides = {};
+  for (const file of fs.globSync("*.md", { cwd: dir }).sort(compare)) {
+    const topic = basename(file, ".md");
+    const text = fs.readFileSync(join(dir, file), "utf8");
+    if (!nameSchema.safeParse(topic).success) {
+      throw new Error(`The guide ${topic} needs a name such as design`);
+    }
+    if (Buffer.byteLength(text) > MAX_GUIDE_BYTES) {
+      throw new Error(
+        `The guide ${topic} has more than ${MAX_GUIDE_BYTES} bytes`,
+      );
+    }
+    guides[topic] = text;
+  }
+  return guides;
+}
+
+/**
  * Turns a checkout of the repository into one version for the CLI: all
  * examples, all components, their packages, and their docs. The same commit
  * always gives the same result.
@@ -886,6 +915,7 @@ export async function buildVersion({
     files: pickFiles(texts, ids, (id) => files[id]?.license === "MIT"),
     docs: sortKeys(docs),
     plus,
+    guides: getGuides(source),
   };
 }
 

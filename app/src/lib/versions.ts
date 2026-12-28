@@ -12,6 +12,7 @@ import {
   manifestSchema,
   versionDocsSchema,
   versionFilesSchema,
+  versionGuidesSchema,
   versionListSchema,
 } from "ariakit/protocol";
 import type { z } from "zod";
@@ -82,6 +83,13 @@ export function readManifest(store: VersionStore, version: string) {
 
 export function readDocs(store: VersionStore, version: string) {
   return readFile(store, `${version}/docs.json`, versionDocsSchema);
+}
+
+/** The guides are only for a person with Ariakit Plus. */
+export async function readGuides(store: VersionStore, version: string) {
+  const path = `${version}/guides.json`;
+  // A version from before the guides has no such file.
+  return (await findFile(store, path, versionGuidesSchema)) ?? {};
 }
 
 /** The files of a version, without the ones that need Ariakit Plus. */

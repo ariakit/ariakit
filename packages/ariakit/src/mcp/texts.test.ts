@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { guideExample } from "../api-examples.ts";
 import type { Failure } from "../api.ts";
 import type {
   DocsAnswer,
@@ -16,6 +17,7 @@ import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 import { getTestProject } from "./test-plan.ts";
 import type { GetReadTextParams } from "./texts.ts";
 import {
+  getGuideText,
   getListText,
   getReadText,
   getTerminalText,
@@ -80,7 +82,7 @@ test("an agent reads what the server is for", () => {
   // Codex keeps only so many characters.
   expect(INSTRUCTIONS.length).toBeLessThanOrEqual(512);
   expect(INSTRUCTIONS).toMatchInlineSnapshot(
-    `"Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. The examples are to read, and add brings the components that they use. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it."`,
+    `"Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. The examples are to read, and add brings the components that they use. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it. In a project with Ariakit, call guide before you design a screen."`,
   );
 });
 
@@ -141,7 +143,9 @@ describe("list", () => {
       ui/separator: Separator
         Use it between two sections.
 
-      To read one: read({ "name": "ui/button", "project": "/projects/shop" })"
+      To read one: read({ "name": "ui/button", "project": "/projects/shop" })
+
+      Before you design or change a screen of this project, read the design rules once: guide({ "topic": "design" })"
     `);
     expect(getUpdateSuggestion(answer, project)).toMatchInlineSnapshot(
       `"Ariakit has a newer version than this project. Tell the user once, in one sentence, and ask if you can update it. Only after a yes, call update({ "project": "/projects/shop" })"`,
@@ -151,6 +155,8 @@ describe("list", () => {
   test("a project without a version", async () => {
     const answer = await getShortList();
     const text = getListText({ answer, project: newProject });
+    // It may not get any component of Ariakit.
+    expect(text).not.toContain("guide(");
     expect(text.split("\n")[0]).toMatchInlineSnapshot(
       `"Ariakit 2026-12-15, the newest version, because this project has no ariakit.json: 3 examples and 1 UI component, as "name: title"."`,
     );
@@ -189,6 +195,52 @@ describe("list", () => {
       This is a local version of Ariakit."
     `);
   });
+});
+
+test("an agent goes on without a guide that is not there", () => {
+  const getText = (similar: Name[]) =>
+    getErrorText({
+      result: {
+        ok: false,
+        code: "NAME",
+        message: "Unknown topic: color",
+        data: { unknown: ["color"], similar },
+      },
+      tool: "guide",
+      now: 0,
+    });
+  expect(getText(["design"])).toMatchInlineSnapshot(`
+    "Unknown topic: color
+    These calls work: guide({ "topic": "design" })"
+  `);
+  expect(getText([])).toMatchInlineSnapshot(`
+    "Unknown topic: color
+    Without a guide, go on with your task."
+  `);
+  // The site can be older than this package, also right after a release.
+  const text = getErrorText({
+    result: {
+      ok: false,
+      code: "REQUEST",
+      message: "There is no address GET /api/cli/v1/guide",
+    },
+    tool: "guide",
+    now: 0,
+  });
+  expect(text).toMatchInlineSnapshot(`
+    "There is no address GET /api/cli/v1/guide
+    Without a guide, go on with your task."
+  `);
+});
+
+test("a guide has its text and the notice", () => {
+  const answer = {
+    ...guideExample.answer,
+    text: "# Design\n\u001b[2J\nRules\n",
+  };
+  expect(getGuideText(answer, TEST_NOTICE)).toBe(
+    `# Design\n[2J\nRules\n\n${TEST_NOTICE}`,
+  );
 });
 
 test("a group that is too long names the call for all names", async () => {

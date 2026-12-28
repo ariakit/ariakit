@@ -15,7 +15,7 @@ import type {
   ProjectConfig,
   Result,
 } from "../protocol.ts";
-import { getDocs, getList } from "../requests.ts";
+import { getDocs, getGuide, getList } from "../requests.ts";
 import { continueSignIn } from "../sign-in.ts";
 import { getVersion, TEST_NOTICE } from "../test-utils/fixtures.ts";
 import {
@@ -39,6 +39,7 @@ import { getTestPlan, getTestProject } from "./test-plan.ts";
 const functions: ServerParams = {
   getList,
   getDocs,
+  getGuide,
   readProject,
   planAdd: async () => ({ ok: true, value: getTestPlan() }),
   planUpdate: async () => ({ ok: true, value: getTestPlan() }),
@@ -106,6 +107,11 @@ describe.for(standards)("with the standard %s", (standard) => {
           properties: { name: {}, part: {}, page: {}, project: {} },
           required: ["name"],
         },
+      },
+      {
+        name: "guide",
+        annotations: { readOnlyHint: true, openWorldHint: true },
+        inputSchema: { properties: { topic: {} }, required: ["topic"] },
       },
       {
         name: "add",
@@ -239,6 +245,29 @@ describe.for(standards)("with the standard %s", (standard) => {
     expect(windows).toBe(1);
   });
 
+  test("a guide needs a sign-in with Ariakit Plus", async () => {
+    await using site = await startSignInServer();
+    await using client = await openClient({ standard });
+    const input = { topic: "design" };
+    const signIn = await client.callTool("guide", input);
+    expect(signIn.isError).toBe(true);
+    expect(signIn.text).toContain(
+      `${site.server.url}/device?user_code=BCDFGHJK`,
+    );
+    site.server.signIn = "allowed";
+    const locked = await client.callTool("guide", input);
+    expect(locked.isError).toBe(true);
+    expect(locked.text).toBe(
+      `The guides need Ariakit Plus.\nAriakit Plus: ${site.server.url}/plus\nWithout a guide, go on with your task.`,
+    );
+    site.server.plus = true;
+    const answer = await client.callTool("guide", input);
+    expect(answer).toEqual({
+      isError: false,
+      text: getVersion("2026-12-15").guides.design?.trimEnd(),
+    });
+  });
+
   test("a call that the editor stops ends its requests", async () => {
     let signal: AbortSignal | undefined;
     await using client = await openClient(
@@ -345,6 +374,29 @@ test("an agent reads what each tool and each input is for", async () => {
           },
           "name": "read",
           "title": "Read an Ariakit example or UI component",
+        },
+        {
+          "annotations": {
+            "openWorldHint": true,
+            "readOnlyHint": true,
+          },
+          "description": "Read a guide of Ariakit for a project with Ariakit components, and only for such a project. Call it with the topic "design" once, before you design, build, or change a screen where people work, such as an app, a dashboard, a form, settings, or a table. It has rules for what comes first, groups, actions, states, words, and accessibility. It says nothing about colors or fonts, because the components have their own look.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "topic": {
+                "description": "The name of the guide, such as "design".",
+                "maxLength": 1000,
+                "type": "string",
+              },
+            },
+            "required": [
+              "topic",
+            ],
+            "type": "object",
+          },
+          "name": "guide",
+          "title": "Read an Ariakit guide",
         },
         {
           "annotations": {

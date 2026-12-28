@@ -13,10 +13,11 @@ import type { Plugin } from "vite";
 
 /**
  * The folder with everything that needs Ariakit Plus, from the `src` folder of
- * the app. It has the folder `recipes`, the folder `sandbox`, and the folder
- * `ui`, which is like the `src` folder of `@ariakit/ui`. The component pages
- * and the Styles pages are free. It is a private repository, so a checkout
- * without access has it empty, and everything else works.
+ * the app. It has the folder `recipes`, the folder `sandbox`, the folder `ui`,
+ * which is like the `src` folder of `@ariakit/ui`, and the folder `guides`,
+ * which the MCP server gives to agents. The component pages and the Styles
+ * pages are free. It is a private repository, so a checkout without access has
+ * it empty, and everything else works.
  */
 export const PLUS_DIR = "plus";
 

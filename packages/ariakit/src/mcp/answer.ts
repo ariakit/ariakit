@@ -34,6 +34,12 @@ export function getUpdateSuggestion(
   return `Ariakit has a newer version than this project. Tell the user once, in one sentence, and ask if you can update it. Only after a yes, call ${call}`;
 }
 
+/**
+ * Leads to the rules in a project with Ariakit. The agent designs the screen
+ * after `list` and `add`, and it may not know the tool.
+ */
+export const GUIDE_HINT = `Before you design or change a screen of this project, read the design rules once: ${getCall("guide", { topic: "design" })}`;
+
 /** Joins the parts of an answer that are there, with an empty line between. */
 export function joinBlocks(...blocks: Array<string | undefined>) {
   return blocks.filter(Boolean).join("\n\n");

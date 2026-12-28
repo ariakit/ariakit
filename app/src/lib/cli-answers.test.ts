@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   apiExamples,
   errorExamples,
+  guideExample,
   plusWithoutComponents,
 } from "ariakit/api-examples";
 import type { FileId, Manifest } from "ariakit/protocol";
@@ -133,6 +134,9 @@ function getPaths() {
     `files?names=${Array(61).fill("dialog").join()}`,
     ...versions.map((version) => `files?names=ui/*&from=${version}`),
     "files?names=ui/*&from=2020-01-01",
+    ...["design", "x", "constructor", ""].map(
+      (topic) => `guide?topic=${topic}`,
+    ),
   ];
   // An old program does not say that it can read an answer without some texts.
   const allPaths = paths.flatMap((path) =>
@@ -226,6 +230,40 @@ test.each(Object.entries(people))(
   },
 );
 
+test.each(Object.entries(people))(
+  "%s gets the right guides",
+  async (_name, { canRead, change }) => {
+    using client = new DatabaseSync(":memory:");
+    const api = await createCliApi(client);
+    await change?.(api);
+    // A person can send the header of each program.
+    for (const headers of [{}, mcp]) {
+      const { status, answer } = await api.get("guide?topic=design", headers);
+      expect(status).toBe(canRead ? 200 : 403);
+      expect(answer.text).toBe(canRead ? guideExample.answer.text : undefined);
+    }
+    // The server never even read it for another person.
+    const path = `versions/${newVersion}/guides.json`;
+    expect(api.store.paths.includes(path)).toBe(canRead);
+  },
+);
+
+test("a version from before the guides has no topic", async () => {
+  using client = new DatabaseSync(":memory:");
+  const api = await createCliApi(client);
+  await givePlus(api);
+  api.store.files[`versions/${newVersion}/guides.json`] = null;
+  expect(await api.get("guide?topic=design", mcp)).toEqual({
+    status: 404,
+    answer: {
+      code: "NAME",
+      message: "Unknown topic: design",
+      names: ["design"],
+      similar: [],
+    },
+  });
+});
+
 test("a person without an account gets nothing", async () => {
   using client = new DatabaseSync(":memory:");
   const { database, store, get } = await createCliApi(client);
@@ -235,6 +273,7 @@ test("a person without an account gets nothing", async () => {
     "docs?name=dialog",
     "files?names=dialog",
     "files?names=dialog/wizard",
+    "guide?topic=design",
   ]) {
     expect((await get(path)).status).toBe(401);
     expect((await get(path, { authorization: "" })).status).toBe(401);
@@ -287,6 +326,7 @@ test("no answer for a free person has the text of a Plus component", async () =>
   const plusPath = `versions/${newVersion}/plus/ui.json`;
   // The server never even read it.
   expect(store.paths).not.toContain(plusPath);
+  waitForLimit();
   const free = await get("files?names=ui/*&partial=true");
   expect(free.status).toBe(200);
   // An update sees that the files are there, and why it has no text of them.

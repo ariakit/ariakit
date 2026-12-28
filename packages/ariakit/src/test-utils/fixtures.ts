@@ -5,6 +5,7 @@ import {
   manifestSchema,
   versionDocsSchema,
   versionFilesSchema,
+  versionGuidesSchema,
   versionListSchema,
 } from "../protocol.ts";
 
@@ -37,6 +38,7 @@ export function getVersion(version: Version) {
     manifest: manifestSchema.parse(readJson(join(path, "manifest.json"))),
     files: versionFilesSchema.parse(readJson(join(path, "files.json"))),
     docs: versionDocsSchema.parse(readJson(join(path, "docs.json"))),
+    guides: versionGuidesSchema.parse(readJson(join(path, "guides.json"))),
     plus: versionFilesSchema.parse(Object.assign({}, ...plusFiles)),
   };
 }
@@ -46,7 +48,7 @@ export function lockFiles(
   version: ReturnType<typeof getVersion>,
   ids: FileId[],
 ): ReturnType<typeof getVersion> {
-  const { manifest, docs, plus } = version;
+  const { manifest, docs, guides, plus } = version;
   const files = { ...version.files };
   const locked: Record<FileId, string> = {};
   const infos = { ...manifest.files };
@@ -67,6 +69,7 @@ export function lockFiles(
   return {
     manifest: { ...manifest, items, files: infos },
     docs,
+    guides,
     files,
     plus: { ...plus, ...locked },
   };
