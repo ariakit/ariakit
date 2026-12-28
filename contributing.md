@@ -559,7 +559,7 @@ For each recipe example and each Ariakit UI component, `list` with a group, such
 ```json
 {
   "title": "Button",
-  "componentDescription": "Use it for an action on the page, such as saving a form or opening a dialog, and use a link to go to another page."
+  "componentDescription": "Use it for an action, such as saving a form or opening a dialog, or for a link that stands on its own, such as Sign up or Next page."
 }
 ```
 
