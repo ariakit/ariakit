@@ -1,0 +1,27 @@
+---
+title: Badge
+category: content
+icon: tag
+---
+
+## Overview
+
+A badge adds a short label to nearby content. In the first example, the status beside each trail guide tells the editor which guides are ready for readers.
+
+The other examples put a badge in a heading, pair labels with icons and avatars, and keep a badge one line tall beside a longer description. Try the Upvote button to add or remove your vote.
+
+## Components
+
+The Ariakit UI `Badge` component wraps plain text and numbers in a `BadgeLabel` for you. By default, the badge is a neutral pill that scales with the surrounding text. Put it directly in a heading to line up the capital letters.
+
+Set `$layer` to tint the badge, such as `$layer="success"` for a published guide. Use `$kind="solid"` for a stronger fill, which defaults to the brand color. For a tag, use `$rounded="md"` to give it smaller corners.
+
+When you add an icon, put it in a `BadgeSlot` and wrap the text in a `BadgeLabel`. For an avatar, set `$kind="box"` on the slot so the avatar fills its height.
+
+A badge can also fill a slot. Put it in a `SlotFrameSlot` or `ButtonSlot` with `$kind="box"`. The slot sets the height and takes the width of the badge. For a count, add `$round` to the badge so a single digit fits in a circle.
+
+## Accessibility
+
+`Badge` renders a `span`. Write out the status so readers can tell what it means without color. If an icon repeats the label, hide it from screen readers with `aria-hidden` on the slot.
+
+Keep the name of a toggle button the same when the count changes. The Upvote button gives the count in `aria-description` and hides the duplicate number from screen readers. Its `aria-pressed` state tells people whether their vote counts toward the total.
