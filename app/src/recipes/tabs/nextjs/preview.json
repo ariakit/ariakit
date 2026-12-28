@@ -1,6 +1,6 @@
 {
   "title": "Tabs with the Next.js App Router",
-  "description": "Tabs whose selection lives in the URL with the Next.js App Router: each Tab renders a Next.js Link that does the navigation, Tabs reads selectedId from usePathname and draws no outer edge with $outerEdge={false}, and a single TabPanel shows the server-rendered page of the route while the layout stays mounted. selectOnMove={false} keeps arrow keys from starting navigations, so Enter or a click follows the focused link. Use it when tabs must survive reloads, shared links, and Back and Forward navigation in a Next.js app.",
+  "description": "Open files in an editor, as tabs whose selection lives in the URL with the Next.js App Router: each Tab renders a Next.js Link that does the navigation, Tabs reads selectedId from usePathname and draws no outer edge with $outerEdge={false}, and a single TabPanel shows the server-rendered page of the route while the layout stays mounted. selectOnMove={false} keeps arrow keys from starting navigations, so Enter or a click follows the focused link. Use it in a Next.js app when open files, sheets, or views of the same data must survive reloads, shared links, and Back and Forward navigation, not for links to the pages or sections of an app, which need a Nav, as in Section Tabs on a Divider, Tabs with Counts, and Segmented Links with an Inverted Thumb of the Navigation recipe.",
   "minHeight": "18rem",
   "frameworks": ["react"]
 }

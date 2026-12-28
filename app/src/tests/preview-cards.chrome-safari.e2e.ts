@@ -32,20 +32,24 @@ test("Next.js preview cards follow routes in their browser chrome", async ({
   await expect(card.getByRole("button", { name: "Back" })).toBeDisabled();
   await expect(card.getByRole("button", { name: "Forward" })).toBeDisabled();
 
-  await preview.getByRole("tab", { name: "Sent" }).click();
-  await expect(address).toHaveValue("/tabs/nextjs/sent");
+  await preview.getByRole("tab", { name: "styles.css" }).click();
+  await expect(address).toHaveValue("/tabs/nextjs/styles");
   await expect(
     card.getByRole("link", { name: "Open preview in a new tab" }),
-  ).toHaveAttribute("href", /\/tabs\/nextjs\/sent$/);
+  ).toHaveAttribute("href", /\/tabs\/nextjs\/styles$/);
 
   await card.getByRole("button", { name: "Back" }).click();
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(preview.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
+  await expect(
+    preview.getByRole("tabpanel", { name: "index.html" }),
+  ).toBeVisible();
   await expect(card.getByRole("button", { name: "Back" })).toBeDisabled();
 
   await card.getByRole("button", { name: "Forward" }).click();
-  await expect(address).toHaveValue("/tabs/nextjs/sent");
-  await expect(preview.getByRole("tabpanel", { name: "Sent" })).toBeVisible();
+  await expect(address).toHaveValue("/tabs/nextjs/styles");
+  await expect(
+    preview.getByRole("tabpanel", { name: "styles.css" }),
+  ).toBeVisible();
   await expect(card.getByRole("button", { name: "Forward" })).toBeDisabled();
   // The frame history stays inside the frame.
   await expect(page).toHaveURL(/\/react\/recipes\/tabs\/$/);
