@@ -1156,18 +1156,16 @@ test("inline previews keep their padding around an example taller than the card"
 });
 
 // The inline examples hide until their cards have widths, and only the
-// Collapsing Labels example has a size container, which keeps its width in
-// pixels. The others follow their cards in CSS again, which spares a layout on
-// each frame of a resize. Firefox reports the cards to their observer before
-// their first frame callback, so they need another report to be checked.
+// Horizontal example has a size container, which keeps its width in pixels. The
+// others follow their cards in CSS again, which spares a layout on each frame
+// of a resize. Firefox reports the cards to their observer before their first
+// frame callback, so they need another report to be checked.
 test("inline previews keep widths in pixels only for size containers", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/tooltip/");
-  await expect(
-    page.getByRole("region", { name: "Collapsing Labels" }),
-  ).toBeVisible();
+  await gotoAndSettle(page, "/react/recipes/text-field/");
+  await expect(page.getByRole("region", { name: "Horizontal" })).toBeVisible();
   const getStyledStages = () =>
     page.evaluate(() => {
       const stages = document.querySelectorAll<HTMLElement>(
@@ -1177,7 +1175,7 @@ test("inline previews keep widths in pixels only for size containers", async ({
         .filter((stage) => stage.style.width || stage.style.display)
         .map((stage) => stage.closest("section")?.id);
     });
-  await expect.poll(getStyledStages).toEqual(["responsive"]);
+  await expect.poll(getStyledStages).toEqual(["horizontal"]);
 });
 
 test("inline previews stay active when focus falls back to the page", async ({
@@ -1237,7 +1235,7 @@ test("preview card links clicked while the page loads move focus to the card", a
     const response = await route.fetch();
     const html = await response.text();
     const body = html.replace(
-      '<section id="sidebar"',
+      '<section id="copy"',
       '<script src="/held-parser.js"></script>$&',
     );
     await route.fulfill({ response, body });
@@ -1251,17 +1249,17 @@ test("preview card links clicked while the page loads move focus to the card", a
   await expect(page).toHaveURL(/#shortcuts$/);
   // The card of the last link clicked takes the focus, even when its section
   // arrives after the click.
-  await toc.getByRole("link", { name: "Collapsed Sidebar" }).click();
-  await expect(page).toHaveURL(/#sidebar$/);
-  await expect(
-    page.getByRole("region", { name: "Collapsed Sidebar" }),
-  ).toHaveCount(0);
+  await toc.getByRole("link", { name: "Copy Feedback" }).click();
+  await expect(page).toHaveURL(/#copy$/);
+  await expect(page.getByRole("region", { name: "Copy Feedback" })).toHaveCount(
+    0,
+  );
   release(undefined);
   // The card takes focus once the page loads, which waits for resources such as
   // the example scripts and preview frames. On a slow runner, that can take
   // longer than the assertion timeout, so the wait uses the test budget.
   await page.waitForLoadState("load");
-  await expect(getCard("Collapsed Sidebar")).toBeFocused();
+  await expect(getCard("Copy Feedback")).toBeFocused();
 });
 
 test("preview cards keep the docs page in place when a link in the frame scrolls to a heading", async ({
