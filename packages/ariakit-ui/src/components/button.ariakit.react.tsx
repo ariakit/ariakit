@@ -46,6 +46,9 @@ export type ButtonProps<
  * @example
  * <Button>Save changes</Button>
  * @example
+ * // A link that stands on its own, outside of a sentence.
+ * <Button render={<a href="/signup" />}>Sign up</Button>
+ * @example
  * <ButtonGroup aria-label="Edit history">
  *   <Button>Undo</Button>
  *   <Button separator>Redo</Button>
