@@ -63,12 +63,14 @@ test.for(standards)("the program speaks the standard %s", async (standard) => {
   const client = new TestClient(program.input, program.output, { standard });
   await client.open();
   const { tools } = await client.request("tools/list");
-  const names = ["list", "read", "add", "update"];
+  const names = ["list", "read", "guide", "add", "update"];
   expect(tools).toMatchObject(names.map((name) => ({ name })));
   const answers = await Promise.all([
     client.callTool("list"),
     client.callTool("read", { name: "ui/button", part: "source" }),
   ]);
+  const guide = await client.callTool("guide", { topic: "design" });
+  expect(guide.text).toContain("# Design");
   for (const { text, isError } of answers) {
     expect(isError).toBe(false);
     expect(text).toContain("Ariakit 2026-12-15");

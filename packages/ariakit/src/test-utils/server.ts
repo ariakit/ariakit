@@ -12,6 +12,7 @@ import type {
   ErrorAnswer,
   FileId,
   FilesAnswer,
+  GuideAnswer,
   ListAnswer,
   Manifest,
   Name,
@@ -312,6 +313,33 @@ export async function startServer(): Promise<TestServer> {
     };
   };
 
+  const getGuide = (search: URLSearchParams): GuideAnswer => {
+    const topic = search.get("topic");
+    if (!topic) {
+      const message = "The topic is missing.";
+      throw new ServerError({ code: "REQUEST", message });
+    }
+    const { guides, answer } = getAnswer(search.get("version"));
+    if (!state.plus) {
+      throw new ServerError({
+        code: "PLUS",
+        message: "The guides need Ariakit Plus.",
+        url: "/plus",
+        command: "npx ariakit@latest list",
+      });
+    }
+    const text = Object.entries(guides).find(([name]) => name === topic)?.[1];
+    if (text == null) {
+      throw new ServerError({
+        code: "NAME",
+        message: `Unknown topic: ${topic}`,
+        names: [topic],
+        similar: Object.keys(guides),
+      });
+    }
+    return { ...answer, topic, text };
+  };
+
   const getFiles = (search: URLSearchParams): FilesAnswer => {
     const requested = (search.get("names") ?? "").split(",").filter(Boolean);
     if (!requested.length || requested.length > MAX_NAMES) {
@@ -526,7 +554,9 @@ export async function startServer(): Promise<TestServer> {
         };
         return send(200, answer);
       }
-      const sendAnswer = (answer: ListAnswer | DocsAnswer | FilesAnswer) => {
+      const sendAnswer = (
+        answer: ListAnswer | DocsAnswer | GuideAnswer | FilesAnswer,
+      ) => {
         if (client.data === "mcp" && !state.plus) {
           throw new ServerError({
             code: "PLUS",
@@ -542,6 +572,9 @@ export async function startServer(): Promise<TestServer> {
       }
       if (address === "GET /api/cli/v1/docs") {
         return sendAnswer(getDocs(searchParams));
+      }
+      if (address === "GET /api/cli/v1/guide") {
+        return sendAnswer(getGuide(searchParams));
       }
       if (address === "GET /api/cli/v1/files") {
         return sendAnswer(getFiles(searchParams));

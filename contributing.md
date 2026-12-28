@@ -548,7 +548,7 @@ It has the same commands as the package, and `-w` makes it work from each folder
 Coding agents get the same from the MCP server `ariakit-local`. The setup is in `.mcp.json`, which Claude Code, GitHub Copilot, and Grok Build read, and in `.codex/config.toml` for Codex. Most of them first ask if you trust the folder or the server. Each worktree has its own server and its own files.
 
 - Run `pnpm install` before you start the agent. Otherwise, the first start of the server can take too long. If it failed, connect the server again, such as with `/mcp` in Claude Code.
-- After you change `packages/ariakit`, connect the server again too. A change of a component or an example needs no new start.
+- After you change `packages/ariakit`, connect the server again too. A change of a component, an example, or a guide needs no new start.
 - A project keeps the version of the files that it got first, as with the published package. To get the newest ones, run `pnpm -w ariakit update --cwd <project>`.
 - Packages such as `@ariakit/react` still come from npm, not from your checkout.
 
@@ -571,7 +571,7 @@ A new component needs this file even when it has no example. A folder with only 
 
 ## Changing Plus examples
 
-The recipes, the examples, and the styles and components that need Ariakit Plus are in a private repository, `ariakit/plus`. It is a Git submodule in the folder `app/src/plus`. Without access to it, the folder is empty, and everything else works: the site leaves out the cards of these examples and shows its own code and page titles without their design, and only the tests that need the folder skip.
+The recipes, the examples, the styles and components that need Ariakit Plus, and the guides that the MCP server gives to agents are in a private repository, `ariakit/plus`. It is a Git submodule in the folder `app/src/plus`. Without access to it, the folder is empty, and everything else works: the site leaves out the cards of these examples and shows its own code and page titles without their design, and only the tests that need the folder skip.
 
 With access, work in a clone of this repository, and not of a fork. In a fork, `pnpm plus` does not find the private repository, and the CI of its pull requests gets no private files.
 

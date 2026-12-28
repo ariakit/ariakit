@@ -100,6 +100,8 @@ describe("the version of this repository", () => {
     const plusNames = getExampleNames("app/src/plus/recipes");
     expect(Object.keys(examples).sort()).toEqual(plusNames.sort());
     expect(!!ui).toBe(plusComponents.length > 0);
+    const guides = hasPlusExamples(join(rootDir, "app/src")) ? ["design"] : [];
+    expect(Object.keys(result.guides)).toEqual(guides);
   });
 
   test("has all React examples and all components", () => {
@@ -710,6 +712,22 @@ export default function Example() {
     expect(docs["ui/gauge"]).toContain("- `speed` (`number`): The speed.");
     expect(docs["ui/gauge"]).toContain("- `card/gauge`: Use it for speed.");
     expect(docs.card).toContain("`@/components/ui/gauge`");
+  });
+
+  test("the guides are only in their own file", async () => {
+    const text = "# Design\n\nA rule.\n";
+    const dir = "app/src/plus/guides";
+    const result = await build({ files: { [`${dir}/design.md`]: text } });
+    const { guides, ...others } = result;
+    expect(guides).toEqual({ design: text });
+    expect(JSON.stringify(others)).not.toContain("A rule.");
+    expect((await build()).guides).toEqual({});
+
+    const files = { [`${dir}/My guide.md`]: text };
+    await expect(build({ files })).rejects.toThrow("needs a name such as");
+    // An answer of the MCP server would not have all of it.
+    const long = { [`${dir}/design.md`]: "é".repeat(8001) };
+    await expect(build({ files: long })).rejects.toThrow("more than 16000");
   });
 
   test("a version without such a component has no file for them", async () => {

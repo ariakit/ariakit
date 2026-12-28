@@ -1,7 +1,13 @@
 import { getCommand } from "../next-steps.ts";
 import type { AddOptions, Conflict, Plan } from "../protocol.ts";
 import { getPath, isChosenPath } from "../update-files.ts";
-import { addNotice, getCall, getLimitedText, joinBlocks } from "./answer.ts";
+import {
+  addNotice,
+  getCall,
+  getLimitedText,
+  GUIDE_HINT,
+  joinBlocks,
+} from "./answer.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 
 export const ADD_DESCRIPTION =
@@ -103,6 +109,7 @@ export function getAddText(plan: Plan, notice?: string) {
       getNotes(plan.notes),
       getPackagesText(plan),
       getExampleText(plan),
+      GUIDE_HINT,
     );
     return addNotice(text, notice);
   }
@@ -120,6 +127,7 @@ export function getAddText(plan: Plan, notice?: string) {
         ? `For another brand color, set --color-brand in ${css}.`
         : undefined,
       getExampleText(plan),
+      GUIDE_HINT,
     ),
     notice,
   });

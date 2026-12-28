@@ -4,6 +4,7 @@ import type { ApiExample } from "./api-examples.ts";
 import {
   apiExamples,
   errorExamples,
+  guideExample,
   plusWithoutComponents,
 } from "./api-examples.ts";
 import {
@@ -14,6 +15,7 @@ import {
   docsAnswerSchema,
   errorAnswerSchema,
   filesAnswerSchema,
+  guideAnswerSchema,
   listAnswerSchema,
   namesAnswerSchema,
   serverCodes,
@@ -63,6 +65,8 @@ test("each example answer passes its schema and loses nothing", () => {
     const { answer } = apiExamples[name as keyof typeof schemas];
     expect(schema.parse(answer), name).toEqual(answer);
   }
+  const guide = guideExample.answer;
+  expect(guideAnswerSchema.parse(guide)).toEqual(guide);
   for (const [code, { answer, status }] of Object.entries(errorExamples)) {
     expect(errorAnswerSchema.parse(answer), code).toEqual(answer);
     expect(answer.code).toBe(code);
@@ -104,4 +108,6 @@ test("the test server gives each example answer", async () => {
   }
   server.error = null;
   await expectAnswer(plusWithoutComponents);
+  server.plus = true;
+  await expectAnswer(guideExample);
 });

@@ -47,14 +47,15 @@ function clearVersion(dir: string) {
     // Another program can have a file with this name too.
     throw new Error(`${dir} has files that are not a version`, { cause });
   }
-  for (const name of ["manifest.json", "files.json", "docs.json", "plus"]) {
+  const names = ["manifest.json", "files.json", "docs.json", "guides.json"];
+  for (const name of [...names, "plus"]) {
     fs.rmSync(join(dir, name), { recursive: true, force: true });
   }
 }
 
 export function writeVersion(
   dir: string,
-  { manifest, files, docs, plus }: Version,
+  { manifest, files, docs, plus, guides }: Version,
 ) {
   const write = (name: string, data: unknown) => {
     const path = join(dir, name);
@@ -63,6 +64,7 @@ export function writeVersion(
   };
   write("files.json", files);
   write("docs.json", docs);
+  write("guides.json", guides);
   for (const [name, plusFiles] of Object.entries(plus)) {
     write(`plus/${name}.json`, plusFiles);
   }

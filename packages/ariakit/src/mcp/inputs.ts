@@ -57,6 +57,14 @@ export const readInput = z.object({
   project: versionProject,
 });
 
+export const guideInput = z.object({
+  topic: z
+    .string()
+    .max(1000)
+    .transform(getPageName)
+    .describe('The name of the guide, such as "design".'),
+});
+
 /** Agents also send one text in place of a list with one text. */
 function getListSchema<T extends z.ZodArray>(list: T) {
   return z.preprocess(

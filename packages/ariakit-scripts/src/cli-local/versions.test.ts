@@ -145,6 +145,7 @@ test("removes the oldest versions", async () => {
 test.each([
   ["example", "recipes/dialog/steps/index.react.tsx"],
   ["component", "ui/components/steps.ariakit.react.tsx"],
+  ["guide", "guides/design.md"],
 ])("builds a version when a Plus %s changed", async (_, file) => {
   using checkout = createCheckout();
   const { store, write, path } = checkout;

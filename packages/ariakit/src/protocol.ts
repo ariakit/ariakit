@@ -68,6 +68,8 @@ export const nameSchema = z
 // - `versions/2027-01-14/manifest.json`: `Manifest`
 // - `versions/2027-01-14/files.json`: `VersionFiles`, only with the free files
 // - `versions/2027-01-14/docs.json`: `VersionDocs`
+// - `versions/2027-01-14/guides.json`: `VersionGuides`, only for a person with
+//   Ariakit Plus. A version from before the guides does not have it
 // - `versions/2027-01-14/plus/<name>.json`: `VersionFiles` of one Plus example
 // - `versions/2027-01-14/plus/ui.json`: `VersionFiles` of all other files with
 //   the license of Ariakit Plus, when the version has some
@@ -200,6 +202,12 @@ export type VersionFiles = Record<FileId, string>;
 /** Markdown for each name. */
 export type VersionDocs = Record<Name, string>;
 
+/**
+ * Markdown for each topic, such as `design`. Each text fits into one answer of
+ * the MCP server.
+ */
+export type VersionGuides = Record<Name, string>;
+
 export const versionListSchema = z.object({
   format: z.literal(1),
   latest: z.string(),
@@ -263,6 +271,11 @@ export const versionDocsSchema = z.record(
   nameSchema,
   z.string(),
 ) satisfies z.ZodType<VersionDocs>;
+
+export const versionGuidesSchema = z.record(
+  nameSchema,
+  z.string(),
+) satisfies z.ZodType<VersionGuides>;
 
 // -----------------------------------------------------------------------------
 // The project: ariakit.json
@@ -416,6 +429,8 @@ export const DEFAULT_COMPONENTS = {
 // - `POST /api/auth/device/token`: `DeviceTokenAnswer`
 // - `GET /api/cli/v1/list?group=&version=`: `ListAnswer`
 // - `GET /api/cli/v1/docs?name=&version=`: `DocsAnswer`
+// - `GET /api/cli/v1/guide?topic=&version=`: `GuideAnswer`, only with Ariakit
+//   Plus
 // - `GET /api/cli/v1/files?names=a,b&version=&from=&examples=false&partial=true`:
 //   `FilesAnswer`. `from` is the version of the project, and it only goes with
 //   `version`. A `version` that is older than `from` is a `REQUEST`, so an old
@@ -569,6 +584,12 @@ export interface DocsAnswer extends Answer {
   components: Name[];
 }
 
+export interface GuideAnswer extends Answer {
+  topic: Name;
+  /** Markdown. */
+  text: string;
+}
+
 export interface SessionAnswer {
   email: string;
   plus: boolean;
@@ -595,7 +616,7 @@ export interface ErrorAnswer {
    * Always there for `UPGRADE` and `PLUS`. When the MCP server itself needs
    * Plus, the command is `list`. When files need Plus, it adds the free items
    * and the free components of each Plus example, or runs `list` if there is
-   * nothing to add.
+   * nothing to add. For a guide, it is `list` too.
    */
   command?: string;
   /**
@@ -605,7 +626,7 @@ export interface ErrorAnswer {
   names?: Name[];
   /**
    * For `NAME` without `since`, names that are like the unknown ones. For an
-   * unknown `group`, groups.
+   * unknown `group`, groups. For an unknown `topic`, all topics.
    */
   similar?: Name[];
   /**
@@ -620,7 +641,8 @@ export interface ErrorAnswer {
 /**
  * The status of each error, in the order in which the server checks them. Only
  * the sentence of a read-only name, also a `REQUEST`, comes after `NAME`, and
- * the `PLUS` of the MCP server comes last.
+ * the `PLUS` of the MCP server comes last. The `PLUS` of a guide comes before
+ * `NAME`, so the server never reads the guides for a person without it.
  */
 export const serverCodes = {
   SIGN_IN: 401,
@@ -704,6 +726,11 @@ export const docsAnswerSchema = answerSchema.extend({
   manifest: manifestSchema,
   components: z.array(nameSchema),
 }) satisfies z.ZodType<DocsAnswer>;
+
+export const guideAnswerSchema = answerSchema.extend({
+  topic: nameSchema,
+  text: z.string(),
+}) satisfies z.ZodType<GuideAnswer>;
 
 export const sessionAnswerSchema = z.object({
   email: z.string(),
@@ -1040,6 +1067,16 @@ export type GetDocs = (options: {
   project?: string;
   signal?: AbortSignal;
 }) => Promise<Result<DocsAnswer>>;
+
+/**
+ * Always from the newest version, because a guide does not depend on the files
+ * of a project. `signal` works as in `GetList`.
+ */
+export type GetGuide = (options: {
+  client: Client;
+  topic: Name;
+  signal?: AbortSignal;
+}) => Promise<Result<GuideAnswer>>;
 
 export type PlanAdd = (options: AddOptions) => Promise<Result<Plan>>;
 

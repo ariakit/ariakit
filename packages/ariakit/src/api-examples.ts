@@ -3,6 +3,7 @@
 // real server can save these versions and compare its answers with these.
 import docsJson from "../fixtures/versions/2026-12-15/docs.json" with { type: "json" };
 import filesJson from "../fixtures/versions/2026-12-15/files.json" with { type: "json" };
+import guidesJson from "../fixtures/versions/2026-12-15/guides.json" with { type: "json" };
 import manifestJson from "../fixtures/versions/2026-12-15/manifest.json" with { type: "json" };
 import type {
   DeviceCodeAnswer,
@@ -12,6 +13,7 @@ import type {
   ErrorAnswer,
   FileId,
   FilesAnswer,
+  GuideAnswer,
   ListAnswer,
   NamesAnswer,
   ServerCode,
@@ -201,6 +203,22 @@ const filesAnswer: ApiExample<FilesAnswer> = {
       },
     },
     files: pick(files, separatorFiles),
+  },
+};
+
+/** Only for an account with Ariakit Plus, so it is not in `apiExamples`. */
+export const guideExample: ApiExample<GuideAnswer> = {
+  request: {
+    method: "GET",
+    path: "/api/cli/v1/guide?topic=design",
+    signedIn: true,
+  },
+  status: 200,
+  answer: {
+    version: "2026-12-15",
+    latest: "2026-12-15",
+    topic: "design",
+    text: guidesJson.design,
   },
 };
 

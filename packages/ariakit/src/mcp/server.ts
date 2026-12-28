@@ -19,6 +19,7 @@ import type {
   ChangeProject,
   Conflict,
   GetDocs,
+  GetGuide,
   GetList,
   PlanAdd,
   PlanUpdate,
@@ -49,6 +50,7 @@ import {
 import {
   addInput,
   getToolSchema,
+  guideInput,
   listInput,
   parseInput,
   readInput,
@@ -56,8 +58,10 @@ import {
 } from "./inputs.ts";
 import { createSignInWindow } from "./sign-in.ts";
 import {
+  getGuideText,
   getListText,
   getReadText,
+  GUIDE_DESCRIPTION,
   INSTRUCTIONS,
   LIST_DESCRIPTION,
   READ_DESCRIPTION,
@@ -68,6 +72,7 @@ import type { VersionProject } from "./texts.ts";
 export interface ServerParams {
   getList: GetList;
   getDocs: GetDocs;
+  getGuide: GetGuide;
   readProject: (path: string, client: "mcp") => Result<Project>;
   planAdd: PlanAdd;
   planUpdate: PlanUpdate;
@@ -120,6 +125,7 @@ export function createServer(
   {
     getList,
     getDocs,
+    getGuide,
     readProject,
     planAdd,
     planUpdate,
@@ -337,6 +343,29 @@ export function createServer(
           const suggestion = takeSuggestion(params.answer, params.project);
           return getReadText({ ...params, part, page, siteUrl, suggestion });
         },
+      });
+    },
+  );
+
+  server.registerTool(
+    "guide",
+    {
+      title: "Read an Ariakit guide",
+      description: GUIDE_DESCRIPTION,
+      inputSchema: getToolSchema(guideInput),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args, context) => {
+      const input = parseInput(guideInput, args);
+      if (!input.ok) return getToolResult({ text: input.text, isError: true });
+      const { topic } = input.value;
+      return run({
+        tool: "guide",
+        context,
+        getResult: (signal) => getGuide({ client: "mcp", topic, signal }),
+        getText: ({ answer, notice }) => ({
+          text: getGuideText(answer, notice),
+        }),
       });
     },
   );

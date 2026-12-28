@@ -52,13 +52,16 @@ More: https://next.ariakit.com/install/
 
 test("the readme has only commands that work", () => {
   const readme = readFileSync(join(packagePath, "readme.md"), "utf8");
-  const found = [...readme.matchAll(/npx (\S+) ([a-z]+)/g)];
+  const found = [...readme.matchAll(/npx (?:-y )?(\S+) ([a-z]+)/g)];
   expect(found.length).toBeGreaterThan(0);
   for (const [text, name, command] of found) {
     expect(getCommand(command ?? "")).toBe(`npx ${name} ${command}`);
     expect(commands, text).toContain(command);
   }
-  expect(readme).toContain(packageJson.homepage);
+  // The site of the beta moves, and npm keeps the readme of each version. The
+  // help has the address.
+  expect(readme).not.toContain("next.ariakit.com");
+  expect(readme).toContain("npx ariakit@latest --help");
 });
 
 test("without a command, it shows the help", async () => {

@@ -11,6 +11,7 @@ import type {
   DocsAnswer,
   ErrorAnswer,
   FilesAnswer,
+  GuideAnswer,
   ListAnswer,
   SessionAnswer,
 } from "ariakit/protocol";
@@ -25,6 +26,7 @@ import type { AnswerParams } from "./cli-answers.ts";
 import {
   getDocsAnswer,
   getFilesAnswer,
+  getGuideAnswer,
   getListAnswer,
   getNamesAnswer,
 } from "./cli-answers.ts";
@@ -47,10 +49,12 @@ export interface CliApi {
   isPublic?: boolean;
 }
 
+type VersionAnswer = ListAnswer | DocsAnswer | FilesAnswer | GuideAnswer;
+
 function getVersionAnswer(
   address: string,
   params: AnswerParams,
-): Promise<ListAnswer | DocsAnswer | FilesAnswer> {
+): Promise<VersionAnswer> {
   switch (address) {
     case `GET ${API_PATH}list`:
       return getListAnswer(params);
@@ -58,6 +62,8 @@ function getVersionAnswer(
       return getDocsAnswer(params);
     case `GET ${API_PATH}files`:
       return getFilesAnswer(params);
+    case `GET ${API_PATH}guide`:
+      return getGuideAnswer(params);
   }
   const message = `There is no address ${address}`;
   throw new CliError({ code: "REQUEST", message });
@@ -67,7 +73,7 @@ function getVersionAnswer(
 async function getAnswer(
   request: Request,
   { database, store }: CliApi,
-): Promise<ListAnswer | DocsAnswer | FilesAnswer | SessionAnswer> {
+): Promise<VersionAnswer | SessionAnswer> {
   const user = await getCliUser(database, request);
   if (!user) {
     const message = "Sign in to your Ariakit account.";

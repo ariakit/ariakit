@@ -6,6 +6,7 @@ import { CLIENT_HEADER, serverCodes } from "ariakit/protocol";
 import {
   getDocsAnswer,
   getFilesAnswer,
+  getGuideAnswer,
   getListAnswer,
 } from "../../../../app/src/lib/cli-answers.ts";
 import type { AnswerParams } from "../../../../app/src/lib/cli-answers.ts";
@@ -43,6 +44,7 @@ async function getAnswer(request: Request, api: LocalApi) {
     list: getListAnswer,
     docs: getDocsAnswer,
     files: getFilesAnswer,
+    guide: getGuideAnswer,
   };
   const [, name = ""] = pathname.match(/^\/api\/cli\/v1\/(\w+)$/) ?? [];
   if (name === "session") {

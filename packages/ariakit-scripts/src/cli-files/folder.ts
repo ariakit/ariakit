@@ -5,6 +5,7 @@ import {
   manifestSchema,
   versionDocsSchema,
   versionFilesSchema,
+  versionGuidesSchema,
 } from "ariakit/protocol";
 
 export interface VersionFolder {
@@ -74,6 +75,10 @@ export function readVersionFolder(dir: string): VersionFolder {
     versionDocsSchema.parse(read("docs.json")),
     Object.keys(manifest.items),
   );
+  // The builder of an older commit does not write it.
+  if (fs.existsSync(join(dir, "guides.json"))) {
+    versionGuidesSchema.parse(read("guides.json"));
+  }
   files.set("manifest.json", manifestText);
   return { id: manifest.version, commit: manifest.commit, files };
 }

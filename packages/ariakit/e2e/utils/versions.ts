@@ -1,6 +1,10 @@
 import { run } from "../../../ariakit-scripts/src/cli-version-test/run.ts";
 import type { FileId, Manifest, Name } from "../../src/protocol.ts";
-import { manifestSchema, versionFilesSchema } from "../../src/protocol.ts";
+import {
+  manifestSchema,
+  versionFilesSchema,
+  versionGuidesSchema,
+} from "../../src/protocol.ts";
 import type { VersionName } from "./context.ts";
 import { getContext, rootPath } from "./context.ts";
 import { readJson } from "./files.ts";
@@ -11,6 +15,12 @@ export function readVersion(name: VersionName) {
     manifest: manifestSchema.parse(readJson(path, "manifest.json")),
     files: versionFilesSchema.parse(readJson(path, "files.json")),
   };
+}
+
+/** Empty in a checkout without the Plus examples, as in CI. */
+export function readGuides(name: VersionName) {
+  const path = getContext().versionPaths[name];
+  return versionGuidesSchema.parse(readJson(path, "guides.json"));
 }
 
 /** The files of the names, with their CSS files. */

@@ -12,6 +12,7 @@ import type {
   DocsAnswer,
   FileId,
   FilesAnswer,
+  GuideAnswer,
   ListAnswer,
   Manifest,
   Name,
@@ -27,6 +28,7 @@ import {
   findManifest,
   readDocs,
   readFiles,
+  readGuides,
   readManifest,
   readPlusFiles,
   readVersionList,
@@ -303,6 +305,38 @@ export async function getDocsAnswer(params: AnswerParams): Promise<DocsAnswer> {
     }),
     components: getImportedComponents(manifest, name),
   };
+}
+
+export async function getGuideAnswer(
+  params: AnswerParams,
+): Promise<GuideAnswer> {
+  const topic = params.search.get("topic");
+  if (!topic) {
+    const message = "The topic is missing.";
+    throw new CliError({ code: "REQUEST", message });
+  }
+  const { store, version, latest } = await getAskedVersion(params);
+  // Each client needs it, and not only the MCP server. Before the guides, so
+  // that nothing reads them for another person.
+  if (!(await params.hasPlus())) {
+    throw new CliError({
+      code: "PLUS",
+      message: "The guides need Ariakit Plus.",
+      url: "/plus",
+      command: getCliCommand("list"),
+    });
+  }
+  const guides = await readGuides(store, version);
+  const text = Object.hasOwn(guides, topic) ? guides[topic] : undefined;
+  if (text == null) {
+    throw new CliError({
+      code: "NAME",
+      message: `Unknown topic: ${topic}`,
+      names: [topic],
+      similar: Object.keys(guides),
+    });
+  }
+  return { version, latest, topic, text };
 }
 
 /** Says how to add everything that is free. */

@@ -14,7 +14,7 @@ import {
 } from "./utils/project.ts";
 import { getSignIn, getValue, runWhenAllowed } from "./utils/results.ts";
 import { signIn } from "./utils/sign-in.ts";
-import { readVersion, saveVersions } from "./utils/versions.ts";
+import { readGuides, readVersion, saveVersions } from "./utils/versions.ts";
 
 test("an agent can add a component once the account has Plus", async ({
   page,
@@ -34,6 +34,7 @@ test("an agent can add a component once the account has Plus", async ({
   const tools = await oldEditor.listTools();
   expect(tools.map(({ name }) => name).sort()).toEqual([
     "add",
+    "guide",
     "list",
     "read",
     "update",
@@ -55,8 +56,19 @@ test("an agent can add a component once the account has Plus", async ({
   expect(locked.text).toContain("The MCP server needs Ariakit Plus.");
   expect(locked.text).toContain("npx ariakit@latest list");
   getValue(await machine.runJson(path, "list"));
+  const guideInput = { topic: "design" };
+  const lockedGuide = await oldEditor.callTool("guide", guideInput);
+  expect(lockedGuide.isError).toBe(true);
+  expect(lockedGuide.text).toContain("The guides need Ariakit Plus.");
 
   givePlus(email);
+  const guide = await oldEditor.callTool("guide", guideInput);
+  const { design } = readGuides("second");
+  expect(guide.isError).toBe(design == null);
+  expect(guide.text).toBe(
+    design?.trimEnd() ??
+      "Unknown topic: design\nWithout a guide, go on with your task.",
+  );
   const list = await oldEditor.callTool("list", {});
   expect(list.isError).toBe(false);
   expect(list.text).toContain("ui/dialog");

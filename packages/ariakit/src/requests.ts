@@ -6,6 +6,7 @@ import type {
   Client,
   FilesAnswer,
   GetDocs,
+  GetGuide,
   GetList,
   Name,
   Result,
@@ -13,6 +14,7 @@ import type {
 import {
   docsAnswerSchema,
   filesAnswerSchema,
+  guideAnswerSchema,
   listAnswerSchema,
 } from "./protocol.ts";
 import { requestWithLogin } from "./sign-in.ts";
@@ -89,6 +91,20 @@ export async function getDocs({
     search: { name },
     project,
     schema: docsAnswerSchema,
+    signal,
+  });
+}
+
+export async function getGuide({
+  client,
+  topic,
+  signal,
+}: Parameters<GetGuide>[0]): ReturnType<GetGuide> {
+  return requestAnswer({
+    client,
+    name: "guide",
+    search: { topic },
+    schema: guideAnswerSchema,
     signal,
   });
 }
