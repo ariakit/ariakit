@@ -96,19 +96,31 @@ async function startServer(path: string) {
     }
   });
   const url = `http://localhost:${port}`;
-  const end = performance.now() + 120_000;
+  const signal = AbortSignal.timeout(120_000);
   const isRunning = () => child.exitCode == null && child.signalCode == null;
-  while (performance.now() < end && isRunning()) {
-    const response = await fetch(`${url}/api/auth/get-session`).catch(
-      () => null,
+  const waitFor = async (route: string) => {
+    while (!signal.aborted && isRunning()) {
+      try {
+        const response = await fetch(url + route, { signal });
+        await response.text();
+        if (response.ok) return;
+      } catch {
+        // The server may still be starting or reload during the response.
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 200);
+      });
+    }
+    const lines = readFileSync(logPath, "utf8").split("\n").slice(-40);
+    throw new Error(
+      `The server did not start at ${route}\n${lines.join("\n")}`,
     );
-    if (response?.ok) return url;
-    await new Promise((resolve) => {
-      setTimeout(resolve, 200);
-    });
-  }
-  const lines = readFileSync(logPath, "utf8").split("\n").slice(-40);
-  throw new Error(`The server did not start\n${lines.join("\n")}`);
+  };
+  await waitFor("/api/auth/get-session");
+  // Even after the API responds, Vite can take longer than a browser
+  // navigation to prepare the first page and reload the server.
+  await waitFor("/sign-in/");
+  return url;
 }
 
 /**
