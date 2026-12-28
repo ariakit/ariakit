@@ -1455,11 +1455,9 @@ function usePreviewResize({
   const currentWidth = width == null ? maxWidth : Math.min(width, maxWidth);
 
   const resizeTo = (nextWidth: number) => {
-    if (nextWidth >= maxWidth) {
-      setWidth(null);
-      return;
-    }
-    setWidth(Math.max(minWidth, Math.round(nextWidth)));
+    // In a card with no room to resize, the viewport stays at the full width.
+    const newWidth = Math.max(MIN_VIEWPORT_WIDTH, Math.round(nextWidth));
+    setWidth(newWidth >= maxWidth ? null : newWidth);
   };
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>) => {
