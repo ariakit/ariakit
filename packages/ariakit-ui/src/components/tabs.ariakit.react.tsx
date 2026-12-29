@@ -442,6 +442,7 @@ function useSelectedTabInView(strip: HTMLElement | null) {
     let clearTab: Element | null = null;
     // A tab under a fade still shows whole. A shrink then scrolls it clear.
     const showsWhole = (tab: Element) => {
+      if (!strip.clientWidth) return false;
       const rect = tab.getBoundingClientRect();
       const left = strip.getBoundingClientRect().left + strip.clientLeft;
       const right = left + strip.clientWidth;
@@ -460,9 +461,13 @@ function useSelectedTabInView(strip: HTMLElement | null) {
       update();
     };
     const resizeObserver = new win.ResizeObserver(() => {
-      width = strip.offsetWidth;
+      const nextWidth = strip.offsetWidth;
+      // ResizeObserver also fires on initial observe, height changes, and
+      // widening; scroll only when the strip narrows.
+      const shrank = nextWidth > 0 && nextWidth < width;
+      width = nextWidth;
       const tab = getSelectedTab(strip);
-      if (tab && tab === clearTab) {
+      if (shrank && tab && tab === clearTab) {
         scrollIntoClearRange(strip, tab, "instant");
       }
       update();

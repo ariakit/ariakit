@@ -421,6 +421,54 @@ test(
 );
 
 test(
+  "scrolls a selected tab under a fade clear only when the strip narrows",
+  examples("Overflowing strip without buttons"),
+  async () => {
+    const title = "Overflowing strip without buttons";
+    const list = page
+      .getByRole("article", { name: title })
+      .getByRole("tablist", { name: title });
+    const tab = list.getByRole("tab", { name: "Usage" });
+    const getTabStart = () =>
+      tab.element().getBoundingClientRect().left -
+      list.element().getBoundingClientRect().left;
+    // Scroll the selected tab under the start fade right after mount, before
+    // the initial ResizeObserver observation runs.
+    list.element().scrollBy({ left: getTabStart() - 4, behavior: "instant" });
+    // No state tracks an absent initial ResizeObserver scroll, so cross the
+    // rendering update that delivers that observation.
+    await flushFrames();
+    expect(Math.abs(getTabStart() - 4)).toBeLessThanOrEqual(1);
+
+    // Widening the strip must leave the scrolled position intact.
+    await page.viewport(420, 600);
+    await expect.poll(() => innerWidth).toBe(420);
+    // Cross the ResizeObserver delivery for the setup width before scrolling.
+    await flushFrames();
+    const narrowWidth = list.element().clientWidth;
+    list.element().scrollBy({ left: getTabStart() - 4, behavior: "instant" });
+    await expect.poll(() => Math.abs(getTabStart() - 4)).toBeLessThanOrEqual(1);
+    await page.viewport(480, 600);
+    await expect
+      .poll(() => list.element().clientWidth)
+      .toBeGreaterThan(narrowWidth);
+    // No state tracks an absent scroll on widening, so cross the ResizeObserver
+    // delivery for the wider strip.
+    await flushFrames();
+    expect(Math.abs(getTabStart() - 4)).toBeLessThanOrEqual(1);
+
+    // Narrowing the strip scrolls the selected tab clear of the start fade.
+    const wideWidth = list.element().clientWidth;
+    await page.viewport(420, 600);
+    await expect.poll(() => list.element().clientWidth).toBeLessThan(wideWidth);
+    const clearStart = Number.parseFloat(
+      getComputedStyle(list.element()).scrollPaddingLeft,
+    );
+    await expect.poll(getTabStart).toBeGreaterThanOrEqual(clearStart - 1);
+  },
+);
+
+test(
   "squares the panel corners beside a strip without fades",
   examples("Overflowing strip without fades"),
   async () => {
