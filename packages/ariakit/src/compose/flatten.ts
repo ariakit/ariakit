@@ -205,7 +205,8 @@ function runTest(condition: Condition, value: Value): boolean | undefined {
     const literal = getLiteral();
     if (literal != null) return literal === "null" || literal === "undefined";
     if (value.type === "fallback" && value.literal != null) {
-      return value.literal === "null" ? undefined : false;
+      const isEmpty = /^(?:null|undefined)$/.test(value.literal);
+      return isEmpty ? undefined : false;
     }
     // A negation is always true or false.
     if (value.type === "expression" && value.code.text.startsWith("!")) {
@@ -271,6 +272,8 @@ function giveValue(tree: Tree, value: Value, recipe: string): Tree {
     };
   }
   if (value.type === "fallback" && value.literal != null) {
+    // `(defaultValue ?? null) ?? other` is `defaultValue ?? other`.
+    if (/^(?:null|undefined)$/.test(value.literal)) return tree;
     return { type: "leaf", value, comment: "" };
   }
   throw new UnsafeMerge(recipe, "a default has a fallback for another one");
@@ -1007,19 +1010,32 @@ function flattenRefine(layers: Layer[]) {
   const merged = layers.filter(({ apart, recipe }) => !apart && recipe.refine);
   if (!merged.length) return;
   const writer = new CodeWriter();
-  const declared = new Set<string>();
-  for (const [index, { key, recipe }] of merged.entries()) {
+  const parts = merged.map(({ key, recipe }, index) => {
     const statements = recipe.refine ?? [];
     const isLast = index === merged.length - 1;
     const body = isLast ? statements : removeReturns(statements, key);
-    for (const statement of body) {
-      if (statement.type !== "code") continue;
-      for (const name of statement.declares) {
-        if (declared.has(name)) {
-          throw new UnsafeMerge(key, `two variables with the name ${name}`);
-        }
-        declared.add(name);
-      }
+    const bodyWriter = new CodeWriter();
+    writeStatements(bodyWriter, body);
+    const { text, names } = bodyWriter;
+    return {
+      key,
+      body,
+      declared: body.flatMap((statement) =>
+        statement.type === "code" ? statement.declares : [],
+      ),
+      /** The names that it has from outside of the style recipe. */
+      outer: names.map(({ start, end }) => text.slice(start, end)),
+    };
+  });
+  for (const [index, { body, declared, outer }] of parts.entries()) {
+    // All parts share one scope, so none may hide a name that another one uses.
+    for (const before of parts.slice(0, index)) {
+      const name =
+        declared.find((name) =>
+          [...before.declared, ...before.outer].includes(name),
+        ) ?? before.declared.find((name) => outer.includes(name));
+      if (!name) continue;
+      throw new UnsafeMerge(before.key, `two variables with the name ${name}`);
     }
     if (index) {
       writer.add("\n");

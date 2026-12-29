@@ -20,6 +20,9 @@ export function splitModel(model: Model): { free: Model; plus: Model } {
   const plusStyles = new Set(
     model.css.filter(({ plus }) => plus).map(({ key }) => key),
   );
+  const plusUnits = new Set(
+    model.units.filter(({ plus }) => plus).map(({ key }) => key),
+  );
   const pick = (isPlus: boolean): Model => {
     const units = model.units.filter(({ plus }) => !!plus === isPlus);
     const targets = new Set(
@@ -37,9 +40,12 @@ export function splitModel(model: Model): { free: Model; plus: Model } {
       components: model.components.filter((name) =>
         isPart(`components/${name}.ariakit.react.tsx`),
       ),
-      publicNames: model.publicNames.filter(({ component }) =>
-        isPart(`components/${component}.ariakit.react.tsx`),
-      ),
+      // An example with Ariakit Plus can need such a name next to a free
+      // component.
+      publicNames: model.publicNames.filter(({ key, component }) => {
+        const module = `components/${component}.ariakit.react.tsx`;
+        return (plusUnits.has(key) || plusModules.has(module)) === isPlus;
+      }),
       publicCss: model.publicCss.filter(
         (key) => plusStyles.has(key) === isPlus,
       ),

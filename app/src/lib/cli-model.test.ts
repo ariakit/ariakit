@@ -326,6 +326,151 @@ export const button = cv({ extend: [control], class: "button" });
     expect(text).not.toContain("const control");
   });
 
+  test("only another name of a style recipe is an alias", () => {
+    const button = readText(
+      join(
+        fixturesDir,
+        "source/2026-12-01/components/button.ariakit.react.tsx",
+      ),
+    );
+    const code = `const first = 42;\nconst second = first;\n`;
+    const model = build({
+      "components/button.ariakit.react.tsx": button
+        .replace("export interface", `${code}\nexport interface`)
+        .replace('type="button"', 'type="button" tabIndex={second}'),
+    });
+    const text = composeFile(model, ["button"], "button.tsx");
+    expect(text).toContain("const first = 42;");
+    expect(text).toContain("const second = first;");
+  });
+
+  test("an example can import the file with only the style recipe", () => {
+    const code = `import { frame } from "../components/frame.styles.ts";\n`;
+    const model = build({}, { form: { "examples/form.tsx": code } });
+    expect(model.publicNames).toEqual([
+      { key: "styles/frame.ts#frame", component: "frame" },
+    ]);
+  });
+
+  /** Merges a style recipe into another one, and returns the result. */
+  function mergeRecipes(base: string, own: string) {
+    const start = 'import { cv } from "clava";\n';
+    const model = build({
+      "styles/frame.ts": `${start}${base}`,
+      "styles/control.ts": `${start}import { frame } from "./frame.ts";\n${own}`,
+      "styles/button.ts": `${start}import { control } from "./control.ts";
+export const button = cv({ extend: [control], class: "button" });
+`,
+    });
+    const { files } = createComposer(model).compose({ components: ["button"] });
+    return files.map(getText).join("\n");
+  }
+
+  test.each([
+    { condition: "+variants.$open", isSame: true },
+    { condition: "variants.$open == true", isSame: true },
+    { condition: "!variants.$open", isSame: false },
+    { condition: "variants.$open == null", isSame: false },
+  ])("knows what $condition is without the variant", (params) => {
+    const { condition, isSame } = params;
+    const text = mergeRecipes(
+      `export const frame = cv({
+  class: "frame",
+  variants: { $open: "open" },
+  refine({ variants, addClass }) {
+    if (${condition}) addClass("matched");
+  },
+});
+`,
+      `export const control = cv({ extend: [frame], variants: { $open: null } });
+`,
+    );
+    expect(text).toContain('addClass("matched")');
+    expect(text.includes(condition)).toBe(isSame);
+  });
+
+  test.each(["null", "undefined"])(
+    "a default without a value, such as %s, uses the next one",
+    (value) => {
+      const text = mergeRecipes(
+        `export const frame = cv({
+  class: "frame",
+  variants: { $size: { small: "p-1", large: "p-2" } },
+  defaultVariants: { $size: (defaultValue) => defaultValue ?? ${value} },
+});
+`,
+        `export const control = cv({
+  extend: [frame],
+  defaultVariants: {
+    $size: (defaultValue) => {
+      if (defaultValue == null) return "large";
+      return defaultValue;
+    },
+  },
+});
+`,
+      );
+      expect(text).toContain('"large"');
+    },
+  );
+
+  test("a style recipe stays apart when both have a variable", () => {
+    const getRecipe = (code: string) => `  refine({ variants, addClass }) {
+    ${code}
+    addClass(tone);
+  },
+});
+`;
+    const base = `export const frame = cv({\n  class: "frame",\n`;
+    const own = "export const control = cv({\n  extend: [frame],\n";
+    const text = mergeRecipes(
+      base + getRecipe("const { tone } = { tone: `a ${variants}` };"),
+      own +
+        getRecipe("const { tone, hue } = { tone: `b ${variants}`, hue: 1 };"),
+    );
+    expect(text).toMatch(/extend: \[frame\]/);
+  });
+
+  test("a default without a value uses the next fallback", () => {
+    const text = mergeRecipes(
+      `export const frame = cv({
+  class: "frame",
+  variants: { $size: { small: "p-1", large: "p-2" } },
+  defaultVariants: { $size: (defaultValue) => defaultValue ?? null },
+});
+`,
+      `export const control = cv({
+  extend: [frame],
+  defaultVariants: { $size: (defaultValue) => defaultValue ?? "small" },
+});
+`,
+    );
+    expect(text).toContain('?? "small"');
+  });
+
+  test("a style recipe stays apart when a variable would hide its own", () => {
+    const text = mergeRecipes(
+      `const tone = "outer";
+export const frame = cv({
+  class: "frame",
+  refine({ addClass }) {
+    addClass(tone);
+  },
+});
+`,
+      `export const control = cv({
+  extend: [frame],
+  refine({ addClass }) {
+    const tone = "inner";
+    addClass(tone);
+  },
+});
+`,
+    );
+    expect(text).toMatch(/const button = cv\(\{\s+extend: \[frame\]/);
+    expect(text).toContain("const frame = cv(");
+  });
+
   test("a style recipe stays apart when its type would need itself", () => {
     const model = build({
       "styles/control.ts": `import { cv } from "clava";
@@ -474,6 +619,27 @@ export const button = cv({
 });
 
 describe("the part with Ariakit Plus", () => {
+  test("has the names that only its examples need", () => {
+    const [unit] = build().units.filter(({ name }) => name === "getSpacing");
+    const model = build();
+    const name = { key: "utils/accent.ts#getAccent", component: "input" };
+    if (!unit) throw new Error("There is no getSpacing");
+    model.units.push({
+      ...unit,
+      key: name.key,
+      name: "getAccent",
+      module: "utils/accent.ts",
+      plus: true,
+    });
+    model.publicNames.push(name);
+    const { free, plus } = splitModel(model);
+    expect(free.publicNames).not.toContainEqual(name);
+    expect(plus.publicNames).toEqual([name]);
+    expect(() =>
+      createComposer(free).compose({ components: ["input"] }),
+    ).not.toThrow();
+  });
+
   test("is only in its own model, and both together are the whole one", () => {
     const dir = fs.mkdtempSync(join(rootDir, "app/node_modules/.model-"));
     onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));

@@ -283,6 +283,19 @@ function addUnits(reader: CodeReader, recipes: RecipeReader) {
   }
 }
 
+/** Only another name of a style recipe is an alias, and not one of a number. */
+function removeOtherAliases({ units }: CodeReader) {
+  const isRecipe = ({ kind, alias = "" }: Unit): boolean => {
+    const target = kind === "alias" ? units.get(alias) : undefined;
+    return kind === "recipe" || (!!target && isRecipe(target));
+  };
+  for (const unit of units.values()) {
+    if (unit.kind !== "alias" || isRecipe(unit)) continue;
+    unit.kind = "const";
+    delete unit.alias;
+  }
+}
+
 /** Adds the members of the objects that style recipes spread. */
 function addMembers(reader: CodeReader, recipes: RecipeReader) {
   const spreads = [...reader.units.values()]
@@ -398,6 +411,14 @@ function readStyles(roots: ModelRoot[], styleOrder: FileId[]) {
   });
 }
 
+/**
+ * The name of a file without its endings. A style recipe that code for the
+ * server needs too is in a file of its own, such as `card.styles.ts`.
+ */
+function getStem(id: FileId) {
+  return basename(id).replace(/(?:\.styles)?\.tsx?$/, "");
+}
+
 /** The names that an example imports from our files, by the file. */
 function getOwnImports(code: string) {
   const imports = new Map<FileId, string[]>();
@@ -406,7 +427,7 @@ function getOwnImports(code: string) {
     if (!ts.isImportDeclaration(node)) continue;
     const { moduleSpecifier } = node;
     if (!ts.isStringLiteral(moduleSpecifier)) continue;
-    const pattern = /^\..*\/((?:components|utils)\/[\w-]+\.tsx?)$/;
+    const pattern = /^\..*\/((?:components|utils)\/[\w-]+(?:\.styles)?\.tsx?)$/;
     const [, path] = pattern.exec(moduleSpecifier.text) ?? [];
     const bindings = node.importClause?.namedBindings;
     if (!path || !bindings) continue;
@@ -424,7 +445,7 @@ function getOwnImports(code: string) {
 
 /** The modules that a file of a version has. */
 function getFileModules(id: FileId) {
-  const stem = basename(id).replace(/\.tsx?$/, "");
+  const stem = getStem(id);
   if (id.startsWith("components/")) {
     return [componentModule(stem), `styles/${stem}.ts`];
   }
@@ -498,9 +519,7 @@ function getPublicNames(
       .map(([, code]) => code);
     const imports = codes.flatMap((code) => [...getOwnImports(code)]);
     const components = imports
-      .flatMap(([id]) =>
-        id.startsWith("components/") ? basename(id, ".tsx") : [],
-      )
+      .flatMap(([id]) => (id.startsWith("components/") ? getStem(id) : []))
       .sort();
     for (const [id, importedNames] of imports) {
       for (const importedName of importedNames) {
@@ -514,7 +533,7 @@ function getPublicNames(
         }
         if (key.startsWith("components/")) continue;
         const component = id.startsWith("components/")
-          ? basename(id, ".tsx")
+          ? getStem(id)
           : (components.find((name) => getParts(name).found.has(key)) ??
             // No component needs it, so it comes along with the first one.
             components[0]);
@@ -569,6 +588,7 @@ export function buildModel({
   });
   const recipes = new RecipeReader(reader);
   addUnits(reader, recipes);
+  removeOtherAliases(reader);
   addMembers(reader, recipes);
   addAccepts(reader, recipes);
   const css = getCssUnits(readStyles(roots, styleOrder));

@@ -95,6 +95,24 @@ function plain(text: string): Code {
   return { text, names: [] };
 }
 
+/** The names of a pattern, such as the ones of `const { a, b: [c] } = d`. */
+function getBindingNames(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((element) =>
+    ts.isOmittedExpression(element) ? [] : getBindingNames(element.name),
+  );
+}
+
+function getDeclaredNames(node: ts.Statement) {
+  if (ts.isVariableStatement(node)) {
+    return node.declarationList.declarations.flatMap(({ name }) =>
+      getBindingNames(name),
+    );
+  }
+  const isNamed = ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node);
+  return isNamed && node.name ? [node.name.text] : [];
+}
+
 export class RecipeReader {
   /** The variants that the source compares with a literal. */
   readonly comparedVariants = new Set<string>();
@@ -227,6 +245,7 @@ export class RecipeReader {
 
   getVariantCheck(node: ts.Expression): VariantCheck | undefined {
     if (ts.isPrefixUnaryExpression(node)) {
+      if (node.operator !== ts.SyntaxKind.ExclamationToken) return;
       const check = this.getVariantCheck(unwrap(node.operand));
       if (check?.operator !== "true") return;
       return { ...check, operator: "false" };
@@ -242,11 +261,14 @@ export class RecipeReader {
     const { kind } = node.operatorToken;
     const literal = node.right.getText();
     if (!isLiteral(node.right)) return;
-    if (kind === ts.SyntaxKind.EqualsEqualsToken) {
-      return { variant, operator: "null" };
-    }
-    if (kind === ts.SyntaxKind.ExclamationEqualsToken) {
-      return { variant, operator: "not-null" };
+    if (literal === "null" || literal === "undefined") {
+      // With one `=` less, both mean the same.
+      if (kind === ts.SyntaxKind.EqualsEqualsToken) {
+        return { variant, operator: "null" };
+      }
+      if (kind === ts.SyntaxKind.ExclamationEqualsToken) {
+        return { variant, operator: "not-null" };
+      }
     }
     if (kind === ts.SyntaxKind.EqualsEqualsEqualsToken) {
       this.comparedVariants.add(variant);
@@ -373,14 +395,11 @@ export class RecipeReader {
           opaque: true,
         };
       }
-      const declares = ts.isVariableStatement(node)
-        ? node.declarationList.declarations.map(({ name }) => name.getText())
-        : [];
       return {
         type: "code",
         comment,
         code: this.#reader.getCode(node),
-        declares,
+        declares: getDeclaredNames(node),
       };
     });
   }

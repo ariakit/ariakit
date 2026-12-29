@@ -463,7 +463,7 @@
     }
   },
   "models": {
-    "free": "341c7ca136169f44cf3d2e589a08b82120d827dbf73a6ba5ae2c216916f69b92"
+    "free": "3fcffbaa48bdb3febd6875d98e736a4f61553861aa6f772bca7154bc995428f2"
   },
   "packages": {
     "@ariakit/react": "^0.4.44",

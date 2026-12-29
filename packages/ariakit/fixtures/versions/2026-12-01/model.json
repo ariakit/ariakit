@@ -115,6 +115,72 @@
       }
     },
     {
+      "key": "styles/badge.ts#surface",
+      "name": "surface",
+      "module": "styles/badge.ts",
+      "kind": "alias",
+      "exported": false,
+      "doc": "// Another name of the same style recipe.",
+      "code": {
+        "text": "const surface = frame;",
+        "names": [
+          {
+            "start": 6,
+            "end": 13,
+            "target": "styles/badge.ts#surface"
+          },
+          {
+            "start": 16,
+            "end": 21,
+            "target": "styles/frame.ts#frame"
+          }
+        ]
+      },
+      "alias": "styles/frame.ts#frame"
+    },
+    {
+      "key": "styles/badge.ts#label",
+      "name": "label",
+      "module": "styles/badge.ts",
+      "kind": "recipe",
+      "exported": false,
+      "doc": "",
+      "code": {
+        "text": "const label = cv({\n  extend: [surface],\n  class: \"font-medium\",\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 11,
+            "target": "styles/badge.ts#label"
+          },
+          {
+            "start": 14,
+            "end": 16,
+            "target": "~clava#cv#cv"
+          },
+          {
+            "start": 30,
+            "end": 37,
+            "target": "styles/badge.ts#surface"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": ["styles/badge.ts#surface"],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"font-medium\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [],
+        "defaults": []
+      }
+    },
+    {
       "key": "styles/badge.ts#badge",
       "name": "badge",
       "module": "styles/badge.ts",
@@ -122,7 +188,7 @@
       "exported": true,
       "doc": "/** The styles of a badge. */",
       "code": {
-        "text": "const badge = cv({\n  extend: [frame],\n  class: \"text-sm\",\n});",
+        "text": "const badge = cv({\n  extend: [label],\n  class: \"text-sm\",\n});",
         "names": [
           {
             "start": 6,
@@ -137,12 +203,12 @@
           {
             "start": 30,
             "end": 35,
-            "target": "styles/frame.ts#frame"
+            "target": "styles/badge.ts#label"
           }
         ]
       },
       "recipe": {
-        "extends": ["styles/frame.ts#frame"],
+        "extends": ["styles/badge.ts#label"],
         "classes": [
           {
             "comment": "",

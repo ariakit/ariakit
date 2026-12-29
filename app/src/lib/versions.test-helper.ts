@@ -37,9 +37,10 @@ export function createTestStore(): TestStore {
       return text == null ? null : JSON.parse(text);
     },
     async open(path) {
+      const saved = readText(path);
       const text = Object.hasOwn(files, path)
         ? JSON.stringify(files[path])
-        : readText(path);
+        : saved;
       return text == null ? null : new Blob([text]).stream();
     },
   };
