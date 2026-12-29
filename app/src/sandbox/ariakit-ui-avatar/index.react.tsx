@@ -431,7 +431,7 @@ export default function AvatarExamples() {
 
       <Example
         title="Group"
-        description="Each avatar covers the end of the one before it, with a ring in the color of the surface around the group. The count is one more avatar."
+        description="Each avatar covers the end of the one before it, with a line in the color of the surface around the group. The count is one more avatar."
         code={`
           <AvatarGroup aria-label="Project members">
             <Avatar aria-label="Hana Kobayashi" $layer="brand" $hue="magenta">HK</Avatar>
@@ -493,7 +493,7 @@ export default function AvatarExamples() {
 
       <Example
         title="Group on a colored surface"
-        description="The ring takes the color of the surface around the group, also on a colored frame."
+        description="The line between the avatars takes the color of the surface around the group, also on a colored frame."
         code={`
           <Frame $layer="brand" $p={4} $rounded="xl">
             <AvatarGroup>…</AvatarGroup>
@@ -511,7 +511,7 @@ export default function AvatarExamples() {
 
       <Example
         title="Group with bordered avatars"
-        description="A border with an edge weight, also one inherited from a frame, stays on the edge of each avatar, inside the ring in the color of the surface. Without the weight, the edge shows only with a higher contrast setting."
+        description="A border with an edge weight, also one inherited from a frame, stays on the edge of each avatar, inside the line in the color of the surface. Without the weight, the edge shows only with a higher contrast setting."
         code={`
           <AvatarGroup>
             <Avatar $border $edgeWeight="normal">HK</Avatar>
@@ -547,7 +547,7 @@ export default function AvatarExamples() {
 
       <Example
         title="Group with wrapped avatars"
-        description="An element around each avatar, such as a tooltip anchor, takes the overlap, and the avatar keeps the ring."
+        description="An element around each avatar, such as a tooltip anchor, takes the overlap, and the avatar keeps the line around it."
         code={`
           <AvatarGroup>
             <span><Avatar>HK</Avatar></span>
