@@ -85,6 +85,13 @@ export const control = cv({
   },
 });
 
+/** Fades the edge of painted content inside a disabled control. */
+export const disabledContentEdgeClass = cx(
+  "group-ui-disabled/control:ak-edge-5",
+  "group-ui-disabled-within/choice:ak-edge-5",
+  "not-[:is(button,input,a):not(:disabled,[aria-disabled='true'])_*]:group-ui-field-disabled/control:ak-edge-5",
+);
+
 /**
  * Returns the classes that fade painted content inside a disabled control, such
  * as a badge or a slot, by the rule of the control's own surface: a colored or
@@ -117,12 +124,8 @@ export function getDisabledContentClass(variants: VariantProps<typeof edge>) {
   // An adaptive edge shows only with a higher contrast setting, so it stays
   // hidden in a disabled control too.
   if (variants.$edgeWeight === "adaptive") return classes;
-  classes.push(
-    // An edge can follow the surface color, so it would still look enabled.
-    "group-ui-disabled/control:ak-edge-5",
-    "group-ui-disabled-within/choice:ak-edge-5",
-    "not-[:is(button,input,a):not(:disabled,[aria-disabled='true'])_*]:group-ui-field-disabled/control:ak-edge-5",
-  );
+  // An edge can follow the surface color, so it would still look enabled.
+  classes.push(disabledContentEdgeClass);
   return classes;
 }
 

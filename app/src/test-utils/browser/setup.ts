@@ -21,6 +21,7 @@ declare module "vitest/browser" {
     loadProps(): Promise<object>;
     emulateMedia(media: Parameters<Page["emulateMedia"]>[0]): Promise<void>;
     lowerCss(css: string): Promise<string>;
+    routePhotos(): Promise<void>;
     wheel(deltaX: number, deltaY: number): Promise<void>;
   }
 }

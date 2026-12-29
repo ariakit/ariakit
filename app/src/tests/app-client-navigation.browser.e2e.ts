@@ -10,6 +10,7 @@
 import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 // The client router moves the elements that stay with `moveBefore` where the
@@ -17,6 +18,8 @@ import { gotoAndSettle } from "#app/test-utils/preview.ts";
 // browser. History and fragment navigation also differ between browsers.
 
 const recipePath = "/react/recipes/avatar/";
+
+test.beforeEach(({ page }) => routePhotos(page));
 
 // A client navigation fetches the next page and swaps it in, which can take as
 // long as a page load. Page loads have no time limit of their own in this

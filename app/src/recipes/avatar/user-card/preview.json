@@ -1,0 +1,4 @@
+{
+  "title": "Profile Card",
+  "description": "A card in a Frame with a large Avatar, a status icon in an AvatarSlot, a name, a short bio, and a follow button. The border of the slot takes the color of the card. Use it for a profile, a team page, or the content of a hovercard, where one person has the whole space."
+}

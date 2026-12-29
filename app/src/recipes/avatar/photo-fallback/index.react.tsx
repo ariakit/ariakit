@@ -3,30 +3,27 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
+import { getPhoto } from "../photos.ts";
 
 interface Person {
   name: string;
   /** What the avatar shows, as a caption under it. */
   state: string;
-  photo?: string;
-}
-
-/** A drawn portrait that stands in for the URL of a photo. */
-function getPortrait(color: string) {
-  const svg = [
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">',
-    `<rect width="40" height="40" fill="${color}"/>`,
-    '<circle cx="20" cy="16" r="7" fill="#fff7ed"/>',
-    '<path d="M6 40c2-9 7-13 14-13s12 4 14 13z" fill="#fff7ed"/>',
-    "</svg>",
-  ].join("");
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  photo?: { src: string; srcSet?: string };
 }
 
 const people: Person[] = [
-  { name: "Hana Kobayashi", state: "Photo", photo: getPortrait("#d97706") },
+  {
+    name: "Maya Chen",
+    state: "Photo",
+    photo: getPhoto("1494790108377-be9c29b29330", 56),
+  },
   // This source is not an image, so the photo fails to load.
-  { name: "Tom Becker", state: "Failed photo", photo: "data:image/png,0" },
+  {
+    name: "Tom Becker",
+    state: "Failed photo",
+    photo: { src: "data:image/png,0" },
+  },
   { name: "Rosa Delgado", state: "No photo" },
 ];
 
@@ -45,7 +42,7 @@ export default function Example() {
           {/* Label the standalone avatar and keep the photo decorative. Show
               the fallback until a photo loads successfully. */}
           <Avatar aria-label={person.name} $layer="brand" $size={14}>
-            {person.photo && <AvatarImage src={person.photo} />}
+            {person.photo && <AvatarImage {...person.photo} />}
             <AvatarFallback>{getInitials(person.name)}</AvatarFallback>
           </Avatar>
           <span className="ak-ink-70">{person.state}</span>

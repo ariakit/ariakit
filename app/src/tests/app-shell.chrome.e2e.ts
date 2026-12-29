@@ -12,6 +12,7 @@ import { expect } from "@playwright/test";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { countAnimations } from "#app/test-utils/ariakit-ui.ts";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import {
   flushFrames,
@@ -171,6 +172,7 @@ test("closed theme panel takes no space when the page is styled before its style
     await expect(root).toHaveAttribute("data-theme-early-width");
     await route.continue();
   });
+  await routePhotos(page);
   // The style sheet blocks the first inline script of the page. On this page,
   // that script is in the theme panel, so the panel parses before the style.
   // Only a production build can show the bug, because the development server

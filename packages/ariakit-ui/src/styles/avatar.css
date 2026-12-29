@@ -28,11 +28,13 @@
   /* The same default as the group, which sets --avatar-size for its avatars. */
   --avatar-box: var(--avatar-size,2lh);
   font-size-adjust: cap-height calc(0.3 * tan(atan2(var(--avatar-box), 1em)));
+  /* Floating slots follow this radius. */
+  --corner-radius: min(var(--ak-frame-radius, 0px), var(--avatar-box) / 2);
 
   :where(:is(.ui-avatar-group)) & {
     /* The background-colored shadow separates overlapping avatars while leaving
        room for a border ring inside it. */
-    @apply shadow-[0_0_0_max(2px,calc(var(--avatar-box)/16))_var(--ak-layer-parent)];
+    @apply shadow-[0_0_0_calc(var(--ring-room,0px)+var(--avatar-gap,max(2px,var(--avatar-box)/16)))_var(--ak-layer-parent)];
 
     @variant ui-focus-visible {
       /* Draw the focus ring over the next avatar. */
@@ -55,6 +57,46 @@
     /* The marker overrides $size to center the avatar on its guide and text
        lines while leaving room for a progress arc. */
     --avatar-box: var(--list-marker-content-size);
+  }
+
+  &:where(.ui-avatar--ring) {
+    /* Browsers round a border down to whole pixels of the screen, so round the
+       line up to them first. */
+    --ring-step: 1px;
+    --ring-size: round(up, var(--avatar-box) / 24, var(--ring-step));
+    --ring-shift: 0px;
+    --ring-width: calc(max(2px, var(--ring-size)) - var(--ring-shift));
+    --ring-gap: calc(max(1px, var(--ring-size)) + var(--ring-shift));
+    --ring-room: calc(var(--ring-width) + var(--ring-gap));
+    /* The ring is positioned from inside the border of the avatar. Compute this
+       here, because ::before does not inherit --ak-frame-border. */
+    --ring-inset: calc((var(--ring-room) + var(--ak-frame-border, 0px)) * -1);
+    /* The ring already separates the avatars of a group. */
+    --avatar-gap: 1px;
+
+    &.ui-avatar {
+      /* The extra class wins over $focusOffset, which would put the focus ring
+         on this one. */
+      outline-offset: calc(var(--ring-room) + 2px);
+    }
+
+    @media (resolution >= 2dppx) {
+      --ring-step: 0.5px;
+
+      @variant ak-dark {
+        /* A light line on a dark surface looks thicker than it is. */
+        --ring-shift: 0.5px;
+      }
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: var(--ring-inset);
+      border: var(--ring-width) solid var(--ak-edge);
+      border-radius: calc(var(--corner-radius) + var(--ring-room));
+      pointer-events: none;
+    }
   }
 
   &:where(.ui-avatar--fade-mix) {
@@ -104,10 +146,47 @@
   }
 }
 
+@utility ui-avatar-slot {
+  /* The border that cuts the slot out of the avatar. */
+  --slot-cut: max(1px, round(var(--avatar-box) / 24, 1px));
+
+  .ui-avatar > & {
+    --slot-height: calc(var(--slot-box) - var(--slot-cut) * 2);
+    min-width: var(--slot-box);
+    border-width: var(--slot-cut);
+    /* The size of the avatar can use em or lh units, so they must mean the same
+       here. The text takes its size from the slot, below. */
+    font-size: inherit;
+    line-height: inherit;
+    /* A letter or a count takes a little more than half of the slot. The avatar
+       sets this for its initials. */
+    font-size-adjust: cap-height calc(0.56 * tan(atan2(var(--slot-height), 1em)));
+  }
+
+  /* The room at the sides keeps one digit round, and lets a longer count grow
+     into the avatar. */
+  &:where(.ui-slot-frame-slot--kind-text) {
+    padding-inline: calc(var(--slot-height) * 0.2);
+  }
+
+  :where(.ui-avatar-group) & {
+    /* Draw the slot over the next avatar, also when that one has focus. */
+    z-index: 2;
+  }
+}
+
+@utility ui-avatar-slot--size-auto {
+  /* An even size keeps an icon in the middle. */
+  --size: round(calc(var(--avatar-box) * 0.36), 2px);
+}
+
 @utility ui-avatar-group {
   /* A number size follows the text size of the group. */
   @apply ui-spacing-em;
   display: flex;
+  /* Keep the slots and the focus rings of the avatars under what covers the
+     group. */
+  isolation: isolate;
   /* The same default as the avatar. The overlap below needs the size here,
      and the avatars inherit it. */
   --avatar-size: 2lh;

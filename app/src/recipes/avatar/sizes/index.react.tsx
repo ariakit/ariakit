@@ -1,4 +1,9 @@
-import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@ariakit/ui/components/avatar.ariakit.react";
+import { getPhoto } from "../photos.ts";
 
 export default function Example() {
   return (
@@ -8,10 +13,11 @@ export default function Example() {
          * A number is a count of spacing steps, which follow the font size.
          */}
         <Avatar $layer="brand" $hue="magenta" $size={14}>
-          HK
+          <AvatarImage {...getPhoto("1494790108377-be9c29b29330", 72)} />
+          <AvatarFallback>MC</AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <p className="truncate font-semibold">Hana Kobayashi</p>
+          <p className="truncate font-semibold">Maya Chen</p>
           <p className="ak-ink-70 truncate text-sm">Design lead</p>
         </div>
       </div>

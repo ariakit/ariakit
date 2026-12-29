@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { isFramework } from "#app/lib/framework.ts";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { viewports } from "#app/test-utils/visual.ts";
 
 // Keep discovery independent of the server and worker count. Twelve batches
@@ -71,6 +72,8 @@ for (let batch = 0; batch < BATCH_COUNT; batch++) {
     test.setTimeout(
       paths.length * TIMEOUT_PER_STEP + SETTLED_CONTENT.size * SETTLED_TIMEOUT,
     );
+
+    await routePhotos(page);
 
     for (const path of paths) {
       const id = path.replace(/^\/+/, "");

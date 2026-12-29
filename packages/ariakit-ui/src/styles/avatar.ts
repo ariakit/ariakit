@@ -1,7 +1,13 @@
 import { cv } from "clava";
 import type { VariantProps } from "clava";
 import { getSpacingValue } from "../utils/styles.ts";
-import { fadesDisabledSurface, getDisabledContentClass } from "./control.ts";
+import {
+  controlSlot,
+  disabledContentEdgeClass,
+  fadesDisabledSurface,
+  getDisabledContentClass,
+} from "./control.ts";
+import { hasEdgeColor } from "./edge.ts";
 import { focus } from "./focus.ts";
 import { frame } from "./frame.ts";
 import type { layer } from "./layer.ts";
@@ -17,6 +23,16 @@ function takesTint(variants: VariantProps<typeof layer>) {
   if (variants.$layer === "canvas") return false;
   if (variants.$contrast) return false;
   return !variants.$invert;
+}
+
+/**
+ * Returns the color of the ring of an avatar: its own layer color, or the brand
+ * color when the avatar has none.
+ */
+function getRingColor({ $layer }: VariantProps<typeof layer>) {
+  if (!isLayerColor($layer)) return "brand";
+  if ($layer === "canvas") return "brand";
+  return $layer;
 }
 
 /**
@@ -38,10 +54,11 @@ function getAvatarSizeStyle(value?: number | (string & {})) {
  * edge.
  *
  * A layer color other than `canvas`, such as `$layer="brand"`, tints the
- * avatar: `$mix` defaults to `15`, so the color mixes into the surface around
- * it. Set `$mix={false}` for the full color. `$contrast` and `$invert` skip the
- * tint. In a disabled control, a mix goes back to the full color before the
- * fade, so every color avatar fades to the same surface as a full color one.
+ * avatar: `$mix` defaults to `30`, and `$chroma` makes the color up to `vivid`
+ * first, so a strong color mixes into the surface around it. A gray stays
+ * quiet. Set `$mix={false}` for the full color, without the tint. `$contrast`
+ * and `$invert` skip the tint. In a disabled control, a mix goes back to the
+ * full color before the fade, so the tint stays visible.
  *
  * An avatar that paints a surface has a border with an adaptive edge, which
  * shows only with a higher contrast setting and in forced colors. An explicit
@@ -61,6 +78,18 @@ export const avatar = cv({
      * @default "2lh"
      */
     $size: getAvatarSizeStyle,
+    /**
+     * Draws a line around the avatar, with a gap between them, such as for a
+     * person who speaks or has a new story. The line and the gap grow with the
+     * avatar. They are outside of it, so the photo and the layout keep their
+     * size: leave about an eighth of the avatar free on each side. The line
+     * takes the color of the avatar, or the brand color when it has none.
+     * `$edge` and the other edge variants change it. The gap is clear, but in a
+     * group it takes the color of the surface around the group, to cover the
+     * avatar behind it. The focus ring moves outside of the line, in place of
+     * the offset that `$focusOffset` sets.
+     */
+    $ring: "ui-avatar--ring",
   },
   defaultVariants: {
     $layer(defaultValue) {
@@ -80,14 +109,47 @@ export const avatar = cv({
       if (defaultValue != null) return defaultValue;
       // A tint keeps avatars in many colors quiet next to the text.
       if (!takesTint(variants)) return defaultValue;
-      return 15;
+      return 30;
+    },
+    $chroma(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // The mix takes away chroma, so start from a stronger color. A full color
+      // stays as it is, such as the color of a logo.
+      if (!variants.$mix) return defaultValue;
+      if (!takesTint(variants)) return defaultValue;
+      if (variants.$hue != null) return "vivid";
+      // As strong as `vivid` for most colors, but a gray stays quiet, and black
+      // doesn't turn pink. An absolute chroma would show their faint hue.
+      return "min(22, c * 300)";
     },
     // A fill can vanish in forced colors or match its surroundings at high
     // contrast. Keep a border for these modes.
     $border(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
+      // The ring uses the edge color, so the default border would show in that
+      // color too. The refine callback adds a border only for forced colors.
+      if (variants.$ring) return defaultValue;
       if (!hasLayerBackground(variants)) return defaultValue;
       return true;
+    },
+    $edge(defaultValue, variants) {
+      if (!variants.$ring) return defaultValue;
+      if (hasEdgeColor(defaultValue)) return defaultValue;
+      return getRingColor(variants);
+    },
+    $edgeHue(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (!variants.$ring) return defaultValue;
+      // Copy the layer hue unless the caller chose a different edge color. The
+      // computed $edge may not be resolved yet.
+      if (hasEdgeColor(variants.$edge)) {
+        if (variants.$edge !== getRingColor(variants)) return defaultValue;
+      }
+      return variants.$hue;
+    },
+    $edgeRaw(defaultValue, variants) {
+      if (!variants.$ring) return defaultValue;
+      return defaultValue ?? true;
     },
     $edgeWeight(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
@@ -114,6 +176,25 @@ export const avatar = cv({
   },
   refine({ variants, addClass }) {
     addClass(getDisabledContentClass(variants));
+    if (variants.$ring) {
+      // Forced colors turn the default border into one that takes room. Keep
+      // that room, so the photo has the same size with and without the ring.
+      if (variants.$border == null && hasLayerBackground(variants)) {
+        addClass("forced-colors:ak-frame-border");
+      }
+      if (
+        variants.$edgeLightnessMin == null &&
+        variants.$edgeLightnessMax == null
+      ) {
+        // Keep the line visible on light and dark pages, also with a light hue
+        // such as yellow.
+        addClass("ak-light:ak-edge-max-l-60 ak-dark:ak-edge-min-l-70");
+      }
+      // The line has a color also when the avatar has none.
+      if (!fadesDisabledSurface(variants)) {
+        addClass(disabledContentEdgeClass);
+      }
+    }
     // Restore full color before fading the surface so tints stay visible.
     if (!variants.$mix) return;
     if (!fadesDisabledSurface(variants)) return;
@@ -142,9 +223,37 @@ export const avatarFallback = cv({
 });
 
 /**
+ * A slot on the edge of an avatar for a status icon, a count, a letter, or a
+ * small logo. It takes its size from the avatar and sits on the curve of a
+ * round one. Its border has the color of the surface around the avatar, so the
+ * slot reads as a cut-out. Put it after the image, as a direct child of the
+ * avatar. Set `$layer` for its color. Without children, it is a dot.
+ */
+export const avatarSlot = cv({
+  extend: [controlSlot],
+  class: "ui-avatar-slot font-semibold",
+  variants: {
+    /**
+     * Sets the slot size. `auto` is a part of the avatar size, a little more
+     * than a third. `md`, `lg`, and `xl` follow the text size of the avatar. Do
+     * not use the other named sizes here: they need the text or the padding of
+     * a control.
+     * @default "auto"
+     */
+    $size: { auto: "ui-avatar-slot--size-auto" },
+  },
+  defaultVariants: {
+    $floating: "bottom-end",
+    $size: "auto",
+    // The round avatar would make every other radius round too.
+    $forceRounded: true,
+  },
+});
+
+/**
  * A row of avatars where each one covers the end of the one before it. It sets
  * one size for its avatars. An avatar inside another element, such as a tooltip
- * anchor, still gets the ring, and the element takes the overlap.
+ * anchor, still gets the line around it, and the element takes the overlap.
  */
 export const avatarGroup = cv({
   class: "ui-avatar-group",

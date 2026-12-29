@@ -12,14 +12,16 @@ import {
   AvatarFallback,
   AvatarGroup,
   AvatarImage,
+  AvatarSlot,
 } from "@ariakit/ui/components/avatar.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { Building2, User } from "lucide-react";
+import { Building2, Check, MicOff, User } from "lucide-react";
 import { useState } from "react";
 import {
   Example,
@@ -41,6 +43,15 @@ const missingPhoto = "/ariakit-ui-avatar-missing-photo.png";
 // Another path that the server does not have. The retry test serves it after
 // the first failure, as when a network error goes away.
 const firstPhoto = "/ariakit-ui-avatar-retry-photo.png";
+
+const places = [
+  "top-start",
+  "top",
+  "top-end",
+  "bottom-start",
+  "bottom",
+  "bottom-end",
+] as const;
 
 const people = [
   { name: "Hana Kobayashi", initials: "HK", hue: "magenta" },
@@ -152,6 +163,7 @@ export default function AvatarExamples() {
           <p className="text-xs"><Avatar>HK</Avatar></p>
           <p className="text-xl"><Avatar>HK</Avatar></p>
           <p className="text-xl"><Avatar $size={8}>HK</Avatar></p>
+          <Avatar className="text-xl" $size={8}>HK</Avatar>
         `}
       >
         <p className="text-xs">
@@ -163,6 +175,9 @@ export default function AvatarExamples() {
         <p className="text-xl">
           <Avatar $size={8}>HK</Avatar>
         </p>
+        <Avatar className="text-xl" $size={8}>
+          HK
+        </Avatar>
       </Example>
 
       <Example
@@ -181,7 +196,7 @@ export default function AvatarExamples() {
 
       <Example
         title="Colors"
-        description="A layer color tints the avatar, and a hue changes that color. With $mix={false}, the avatar takes the full color. $contrast skips the tint."
+        description="A layer color tints the avatar with a third of a strong color, and a hue changes that color. With $mix={false}, the avatar takes the full color. $contrast skips the tint. A gray stays quiet."
         code={`
           <Avatar>HK</Avatar>
           <Avatar $layer="brand">HK</Avatar>
@@ -190,6 +205,8 @@ export default function AvatarExamples() {
           <Avatar $layer="secondary">HK</Avatar>
           <Avatar $layer="brand" $mix={false}>HK</Avatar>
           <Avatar $layer="brand" $contrast>HK</Avatar>
+          <Avatar $layer="#171717">HK</Avatar>
+          <Avatar $layer="#6b7280">HK</Avatar>
         `}
       >
         <Avatar>HK</Avatar>
@@ -207,6 +224,8 @@ export default function AvatarExamples() {
         <Avatar $layer="brand" $contrast>
           HK
         </Avatar>
+        <Avatar $layer="#171717">HK</Avatar>
+        <Avatar $layer="#6b7280">HK</Avatar>
       </Example>
 
       <Example
@@ -577,6 +596,38 @@ export default function AvatarExamples() {
       </Example>
 
       <Example
+        title="Group in a button group"
+        description="The gap between the buttons does not change the line between the avatars."
+        code={`
+          <ButtonGroup $gap="xl">
+            <Button>
+              <ButtonSlot $kind="box" $size="full">
+                <AvatarGroup $size={10}>…</AvatarGroup>
+              </ButtonSlot>
+              <ButtonLabel>Design</ButtonLabel>
+            </Button>
+          </ButtonGroup>
+        `}
+      >
+        <ButtonGroup aria-label="Teams" $gap="xl">
+          {["Design", "Support"].map((team) => (
+            <Button key={team}>
+              <ButtonSlot $kind="box" $size="full">
+                <AvatarGroup $size={10}>
+                  {people.slice(0, 3).map((person) => (
+                    <Avatar key={person.name} $layer="brand" $hue={person.hue}>
+                      {person.initials}
+                    </Avatar>
+                  ))}
+                </AvatarGroup>
+              </ButtonSlot>
+              <ButtonLabel>{team}</ButtonLabel>
+            </Button>
+          ))}
+        </ButtonGroup>
+      </Example>
+
+      <Example
         title="Group in right-to-left text"
         description="The overlap follows the text direction."
         code={`
@@ -590,6 +641,250 @@ export default function AvatarExamples() {
             </Avatar>
           ))}
         </AvatarGroup>
+      </Example>
+
+      <Example
+        title="Slot sizes"
+        description="A slot is a part of the avatar size, in an even number of pixels. Its border has the color of the surface around the avatar. Without children, the slot is a dot, for avatars that are too small for an icon."
+        code={`
+          <Avatar $size={24}>
+            <AvatarImage src={photo} />
+            <AvatarSlot $layer="success"><Check /></AvatarSlot>
+          </Avatar>
+          …
+          <Avatar $size={6}>
+            <AvatarImage src={photo} />
+            <AvatarSlot $layer="success" />
+          </Avatar>
+        `}
+      >
+        {[24, 14, 10, 8].map((size) => (
+          <Avatar key={size} aria-label={`Size ${size}`} $size={size}>
+            <AvatarImage src={photo} />
+            <AvatarSlot $layer="success">
+              <Check strokeWidth={4} />
+            </AvatarSlot>
+          </Avatar>
+        ))}
+        <Avatar aria-label="Large text" className="text-xl">
+          <AvatarImage src={photo} />
+          <AvatarSlot $layer="success">
+            <Check strokeWidth={4} />
+          </AvatarSlot>
+        </Avatar>
+        <Avatar aria-label="Dot" $size={6}>
+          <AvatarImage src={photo} />
+          <AvatarSlot $layer="success" />
+        </Avatar>
+      </Example>
+
+      <Example
+        title="Slot places"
+        description="The slot sits on the curve of a round avatar, and on the corner of a square one. top and bottom are the middle of the edge."
+        code={`
+          <Avatar>
+            HK
+            <AvatarSlot $layer="brand" $floating="top-start" />
+          </Avatar>
+          …
+        `}
+      >
+        {["full", "lg"].map((rounded) => (
+          <div key={rounded} className="flex gap-4">
+            {places.map((place) => (
+              <Avatar
+                key={place}
+                aria-label={`${rounded} ${place}`}
+                $rounded={rounded}
+              >
+                HK
+                <AvatarSlot $layer="brand" $floating={place} />
+              </Avatar>
+            ))}
+          </div>
+        ))}
+      </Example>
+
+      <Example
+        title="Slot counts"
+        description="One digit or letter stays round, and a longer count grows into the avatar. A text size on the slot changes nothing. $rounded makes a square slot, such as for a logo."
+        code={`
+          <Avatar $size={12}>
+            HK
+            <AvatarSlot $kind="text" $layer="danger" $floating="top-end">3</AvatarSlot>
+          </Avatar>
+          <Avatar $size={12}>
+            HK
+            <AvatarSlot $kind="text" $layer="brand" $rounded="sm">N</AvatarSlot>
+          </Avatar>
+        `}
+      >
+        {["3", "12", "99+"].map((count) => (
+          <Avatar key={count} aria-label={`${count} unread`} $size={12}>
+            HK
+            <AvatarSlot $kind="text" $layer="danger" $floating="top-end">
+              {count}
+            </AvatarSlot>
+          </Avatar>
+        ))}
+        <Avatar aria-label="Small text" $size={12}>
+          HK
+          <AvatarSlot
+            $kind="text"
+            $layer="danger"
+            $floating="top-end"
+            className="text-xs leading-none"
+          >
+            3
+          </AvatarSlot>
+        </Avatar>
+        <Avatar aria-label="Northwind" $size={12}>
+          HK
+          <AvatarSlot $kind="text" $layer="brand" $rounded="sm">
+            N
+          </AvatarSlot>
+        </Avatar>
+      </Example>
+
+      <Example
+        title="Slots in controls and groups"
+        description="The border of a slot takes the color of the button or the card around the avatar. In a disabled button, the slot fades. In a group, a slot shows over the next avatar."
+        code={`
+          <Button $layer="brand">
+            <ButtonSlot $kind="box" $size="full">
+              <Avatar>
+                MR
+                <AvatarSlot $layer="success" />
+              </Avatar>
+            </ButtonSlot>
+            <ButtonLabel>Maya Rivera</ButtonLabel>
+          </Button>
+          <AvatarGroup>
+            <Avatar>HK<AvatarSlot $layer="success" /></Avatar>
+            …
+          </AvatarGroup>
+        `}
+      >
+        {[false, true].map((disabled) => (
+          <Button key={`${disabled}`} $layer="brand" disabled={disabled}>
+            <ButtonSlot $kind="box" $size="full">
+              <Avatar>
+                MR
+                <AvatarSlot $layer="success" />
+              </Avatar>
+            </ButtonSlot>
+            <ButtonLabel>Maya Rivera</ButtonLabel>
+          </Button>
+        ))}
+        <Frame $layer="secondary" $p={4} $rounded="xl">
+          <AvatarGroup aria-label="Available members">
+            {people.map((person) => (
+              <Avatar key={person.name} $layer="brand" $hue={person.hue}>
+                {person.initials}
+                <AvatarSlot $layer="success" />
+              </Avatar>
+            ))}
+          </AvatarGroup>
+        </Frame>
+      </Example>
+
+      <Example
+        title="Ring"
+        description="The ring is a line with a gap, outside of the avatar, so the avatar keeps its size. The line and the gap grow with the avatar. The line takes the color of the avatar, the brand color, or $edge."
+        code={`
+          <Avatar $ring $layer="brand" $hue="orange" $size={24}>…</Avatar>
+          <Avatar $ring $size={16}>HK</Avatar>
+          <Avatar $ring $edge="danger">HK</Avatar>
+          <Avatar $ring $rounded="lg">HK</Avatar>
+          <Avatar $ring $size={7}>HK</Avatar>
+        `}
+      >
+        <div className="flex flex-wrap items-center gap-6 p-1">
+          <Avatar
+            aria-label="Photo with a ring"
+            $ring
+            $layer="brand"
+            $hue="orange"
+            $size={24}
+          >
+            <AvatarImage src={photo} />
+          </Avatar>
+          <Avatar $ring $size={16}>
+            HK
+          </Avatar>
+          <Avatar $ring $layer="brand" $hue="yellow">
+            HK
+          </Avatar>
+          <Avatar $ring $edge="danger">
+            HK
+          </Avatar>
+          <Avatar $ring $rounded="lg">
+            HK
+          </Avatar>
+          <Avatar $ring $size={7}>
+            HK
+          </Avatar>
+        </div>
+      </Example>
+
+      <Example
+        title="Ring in controls and groups"
+        description="In a group, the gap covers the avatar behind it. A slot cuts the ring. The focus ring is outside of the ring. In a disabled button, the ring fades."
+        code={`
+          <AvatarGroup>
+            <Avatar $ring>HK</Avatar>
+            …
+          </AvatarGroup>
+          <Avatar $ring $layer="brand" $hue="green">
+            <AvatarImage src={photo} />
+            <AvatarSlot $floating="bottom" $layer="canvas" $contrast={40}>
+              <MicOff />
+            </AvatarSlot>
+          </Avatar>
+          <Avatar $ring $focus render={<a href="#story" />}>HK</Avatar>
+        `}
+      >
+        <div className="flex flex-wrap items-center gap-6 p-1">
+          <AvatarGroup aria-label="Members with rings">
+            {people.map((person) => (
+              <Avatar key={person.name} $ring $layer="brand" $hue={person.hue}>
+                {person.initials}
+              </Avatar>
+            ))}
+          </AvatarGroup>
+          <Avatar
+            aria-label="Muted"
+            $ring
+            $layer="brand"
+            $hue="green"
+            $size={16}
+          >
+            <AvatarImage src={photo} />
+            <AvatarSlot $floating="bottom" $layer="canvas" $contrast={40}>
+              <MicOff strokeWidth={3} />
+            </AvatarSlot>
+          </Avatar>
+          <Avatar
+            render={<a href="#story" tabIndex={0} />}
+            aria-label="New story"
+            $ring
+            $focus
+          >
+            HK
+          </Avatar>
+          {([undefined, "brand"] as const).map((layer) =>
+            [false, true].map((disabled) => (
+              <Button key={`${layer} ${disabled}`} disabled={disabled}>
+                <ButtonSlot $kind="box">
+                  <Avatar $ring $layer={layer}>
+                    MR
+                  </Avatar>
+                </ButtonSlot>
+                <ButtonLabel>Maya Rivera</ButtonLabel>
+              </Button>
+            )),
+          )}
+        </div>
       </Example>
     </ExampleGrid>
   );

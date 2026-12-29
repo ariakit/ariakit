@@ -23,6 +23,7 @@ import {
 } from "./app/src/lib/preview-discovery.ts";
 import { sourcePlugin } from "./app/src/lib/source.ts";
 import { lowerCss } from "./app/src/test-utils/lower-css.ts";
+import { routePhotos } from "./app/src/test-utils/photos.ts";
 import {
   frameworks,
   getVitestFrameworkExclude,
@@ -268,6 +269,7 @@ export default defineConfig({
               },
               emulateMedia: ({ page }, media) => page.emulateMedia(media),
               lowerCss: (_, css: string) => lowerCss(css),
+              routePhotos: ({ context }) => routePhotos(context),
               // Locator.wheel() would move the pointer before scrolling.
               wheel: ({ page }, x, y) => page.mouse.wheel(x, y),
               async lockClipboard({ page, context, sessionId }) {

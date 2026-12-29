@@ -44,6 +44,9 @@ test("follows the font size with a number size", async () => {
   await expectSquare(avatars.nth(1), getLineHeight(avatars.nth(1)) * 2);
   // $size={8} is eight spacing steps, which is two times the font size.
   await expectSquare(avatars.nth(2), getFontSize(avatars.nth(2)) * 2);
+  // The font size of the avatar itself counts too.
+  await expect.element(avatars.nth(3)).toHaveClass("text-xl");
+  await expectSquare(avatars.nth(3), getFontSize(avatars.nth(3)) * 2);
 });
 
 test("fits the initials inside the avatar at each size", () => {
@@ -139,4 +142,107 @@ test("sets the size of the avatars in a group", async () => {
   const mixed = box.getByRole("group", { name: "Mixed group" });
   await expectSquare(mixed.getByText("HK"), step * 8);
   await expectSquare(mixed.getByText("TB"), step * 12);
+});
+
+test("keeps the line between avatars in a button group", () => {
+  const avatar = page
+    .getByRole("article", { name: "Group in a button group" })
+    .getByText("HK")
+    .first();
+  // The line is a shadow without a blur, and its last length is the width.
+  const { boxShadow } = getComputedStyle(avatar.element());
+  const width = Number(boxShadow.match(/([\d.]+)px$/)?.[1]);
+  expect(width).toBeCloseTo(getBox(avatar).width / 16, 1);
+});
+
+/** Returns the point in the middle of an element. */
+function getCenter(element: Locator) {
+  const box = getBox(element);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Returns the distance from the middle of the avatar to that of its slot. */
+function getSlotDistance(avatar: Locator) {
+  const center = getCenter(avatar);
+  // The avatar is one image, so its slot has no role to query.
+  const slot = getCenter(avatar.getByCss(".ui-avatar-slot"));
+  return { x: slot.x - center.x, y: slot.y - center.y };
+}
+
+test("puts slots on the edge of the avatar", () => {
+  const box = page.getByRole("article", { name: "Slot places" });
+  const places = {
+    "top-start": [-1, -1],
+    top: [0, -1],
+    "top-end": [1, -1],
+    "bottom-start": [-1, 1],
+    bottom: [0, 1],
+    "bottom-end": [1, 1],
+  } as const;
+  for (const [place, [x, y]] of Object.entries(places)) {
+    const round = box.getByRole("img", { name: `full ${place}`, exact: true });
+    const radius = getBox(round).width / 2;
+    // On a round avatar, a corner slot sits on the curve, which is this part of
+    // the radius away on each axis.
+    const scale = x && y ? Math.SQRT1_2 : 1;
+    const distance = getSlotDistance(round);
+    expect(Math.abs(distance.x - x * radius * scale)).toBeLessThanOrEqual(1);
+    expect(Math.abs(distance.y - y * radius * scale)).toBeLessThanOrEqual(1);
+    const square = box.getByRole("img", { name: `lg ${place}`, exact: true });
+    const squareDistance = getSlotDistance(square);
+    expect(Math.abs(squareDistance.x - x * radius)).toBeLessThanOrEqual(1);
+    expect(Math.abs(squareDistance.y - y * radius)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("sizes slots from the avatar and grows them with a count", () => {
+  const sizes = page.getByRole("article", { name: "Slot sizes" });
+  for (const name of [
+    "Size 24",
+    "Size 14",
+    "Size 10",
+    "Size 8",
+    // The font size and the line height of the avatar itself count too.
+    "Large text",
+    "Dot",
+  ]) {
+    const avatar = sizes.getByRole("img", { name, exact: true });
+    const slot = getBox(avatar.getByCss(".ui-avatar-slot"));
+    // An even size keeps an icon in the middle.
+    expect(slot.width).toBeCloseTo(slot.height, 2);
+    expect(slot.width % 2).toBeCloseTo(0, 2);
+    const difference = slot.width - getBox(avatar).width * 0.36;
+    expect(Math.abs(difference)).toBeLessThanOrEqual(1);
+  }
+  const counts = page.getByRole("article", { name: "Slot counts" });
+  const getWidths = (name: string) => {
+    const avatar = counts.getByRole("img", { name });
+    const slot = getBox(avatar.getByCss(".ui-avatar-slot"));
+    const textWidth = getTextWidth(avatar.getByCss(".ui-avatar-slot"));
+    return { width: slot.width, height: slot.height, textWidth };
+  };
+  const digit = getWidths("3 unread");
+  expect(digit.width).toBeCloseTo(digit.height, 2);
+  // A slot with its own text styles still takes its sizes from the avatar.
+  const smallText = getWidths("Small text");
+  expect(smallText.width).toBeCloseTo(digit.width, 2);
+  expect(smallText.height).toBeCloseTo(digit.height, 2);
+  expect(smallText.textWidth).toBeCloseTo(digit.textWidth, 0);
+  const digits = getWidths("99+ unread");
+  expect(digits.height).toBeCloseTo(digit.height, 2);
+  expect(digits.width).toBeGreaterThan(digit.width);
+});
+
+test("draws the focus ring outside of the avatar ring", async () => {
+  const link = page
+    .getByRole("article", { name: "Ring in controls and groups" })
+    .getByRole("link", { name: "New story" });
+  link.element().focus();
+  await expect.element(link).toHaveFocus();
+  const { outlineOffset } = getComputedStyle(link.element());
+  const ring = getComputedStyle(link.element(), "::before");
+  // The inset is negative, because the ring is outside of the avatar.
+  expect(Number.parseFloat(outlineOffset)).toBeGreaterThan(
+    -Number.parseFloat(ring.top),
+  );
 });

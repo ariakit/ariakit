@@ -6,8 +6,8 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 
 withCaptures(import.meta.dirname, async ({ test }) => {
-  // Forced colors remove the fill of an avatar and the ring of a group, so the
-  // avatar draws a border.
+  // Forced colors remove the fill of an avatar and the line between the avatars
+  // of a group, so the avatar draws a border.
   test("keeps avatar boundaries in forced colors @visual", async ({
     page,
     visual,
@@ -19,6 +19,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         ["default", "Default"],
         ["colors", "Colors"],
         ["group", "Group"],
+        ["slot-counts", "Slot counts"],
+        ["ring", "Ring"],
       ] as const) {
         await captureInView({
           visual,
