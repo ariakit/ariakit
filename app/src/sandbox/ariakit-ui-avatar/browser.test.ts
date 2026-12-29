@@ -80,6 +80,28 @@ test("keeps a loaded SVG photo", async () => {
     .toEqual([true, true]);
 });
 
+// The image takes its box from the height of the photo, so a photo that is not
+// square could leave a gap or overflow the avatar.
+// https://github.com/ariakit/ariakit/issues/8729
+test.each([
+  ["wide", 80, 20],
+  ["tall", 20, 80],
+])("fills the avatar with a %s photo", async (_, width, height) => {
+  const avatar = page
+    .getByRole("article", { name: "Photo" })
+    .getByRole("img", { name: "Maya Rivera" });
+  // The photo is decorative, so it has no role to query.
+  const photo = avatar.getByCss("img").element() as HTMLImageElement;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`;
+  photo.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  await expect.poll(() => photo.naturalHeight).toBe(height);
+  const avatarBox = avatar.element().getBoundingClientRect();
+  // Compare plain objects, because toEqual ignores the getters of a DOMRect.
+  await expect
+    .poll(() => photo.getBoundingClientRect().toJSON())
+    .toEqual(avatarBox.toJSON());
+});
+
 test("keeps the line height of running text", async () => {
   const paragraph = page
     .getByRole("article", { name: "In running text" })
