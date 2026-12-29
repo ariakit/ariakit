@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { getNeededIds } from "../compose/compose-version.ts";
+import { getNeededIds } from "../place-files.ts";
 import type { Project } from "../project.ts";
 import type {
   DocsAnswer,
@@ -10,7 +10,6 @@ import type {
   Name,
 } from "../protocol.ts";
 import {
-  defaultImports,
   getAddableComponents,
   getHelpers,
   isPlusSource,
@@ -194,7 +193,7 @@ export interface GetReadTextParams {
   answer: DocsAnswer;
   part: "docs" | "source";
   page: number;
-  /** The code has the imports of its `ariakit.json`. */
+  /** The code has the imports of its `ariakit.json` and of its files. */
   project?: VersionProject;
   siteUrl: string;
   /** The one of `getUpdateSuggestion`, when this answer has it. */
@@ -223,7 +222,6 @@ export function getReadText({
   if (!item) throw new Error(`The answer has no item ${name}`);
   const path = project?.path;
   const hint = getHint(answer, item, project);
-  const imports = project?.config ?? defaultImports;
   const notice = joinBlocks(suggestion, ownNotice);
   const longNotice = joinBlocks(
     getUpdateSuggestion(answer, project),
@@ -231,7 +229,7 @@ export function getReadText({
   );
   // The source stays as it is, with each of its characters.
   const content =
-    part === "docs" ? removeControls(docs) : getSource(answer, imports);
+    part === "docs" ? removeControls(docs) : getSource(answer, project);
   if (content == null) {
     const docsCall = getCall("read", { name, project: path });
     const message = `The source of "${name}" needs Ariakit Plus. To read its docs, call ${docsCall}`;

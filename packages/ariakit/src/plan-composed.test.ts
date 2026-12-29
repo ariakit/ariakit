@@ -7,7 +7,7 @@ import type { PlanAddOptions } from "./plan-add.ts";
 import { readProject } from "./project.ts";
 import type { Name, Plan } from "./protocol.ts";
 import { getDocs } from "./requests.ts";
-import { placeSource } from "./source.ts";
+import { getSource, placeSource } from "./source.ts";
 import { linkFormatter } from "./test-utils/format-project.ts";
 import { createProject, readAll } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
@@ -1104,8 +1104,9 @@ test("the docs show a component as add writes it", async () => {
   edit(project, input, '"./control.ts"', alias);
   const config = readProject(project.path);
   if (!config.ok) throw new Error(config.message);
-  const placed = placeSource(await read(project.path), config.value);
-  expect(placed?.[input]).toContain(alias);
+  const docs = await read(project.path);
+  expect(placeSource(docs, config.value)?.[input]).toContain(alias);
+  expect(getSource(docs, config.value)).toContain(alias);
 });
 
 describe("an update", () => {

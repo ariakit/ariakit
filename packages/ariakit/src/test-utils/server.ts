@@ -4,6 +4,7 @@ import { text } from "node:stream/consumers";
 import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
 import { errorExamples } from "../api-examples.ts";
+import { getNeededIds } from "../place-files.ts";
 import type {
   DeviceCodeAnswer,
   DeviceTokenAnswer,
@@ -296,9 +297,10 @@ export async function startServer(): Promise<TestServer> {
       names: [name],
       hasPlus: state.plus,
     });
-    const packages = Object.values(answerManifest.files).flatMap(
-      ({ packages = [], devPackages = [] }) => [...packages, ...devPackages],
-    );
+    const packages = getNeededIds(item.own, manifest.files).flatMap((id) => {
+      const { packages = [], devPackages = [] } = manifest.files[id] ?? {};
+      return [...packages, ...devPackages];
+    });
     const texts = { ...version.files, ...version.plus };
     return {
       ...answer,

@@ -1,6 +1,7 @@
 import { chooseImports } from "./choose-config.ts";
 import { readComposedFiles } from "./own-files.ts";
 import { placeFiles } from "./place-files.ts";
+import { readDependencies } from "./project.ts";
 import type { Project } from "./project.ts";
 import type {
   ComposedDocs,
@@ -58,6 +59,21 @@ function placeCode(
   return Object.fromEntries(entries);
 }
 
+interface ConfiguredProject extends Pick<Project, "path" | "dependencies"> {
+  config: ProjectConfig;
+}
+
+/** The files as the project with this `ariakit.json` imports the others. */
+function placeConfigured(
+  answer: DocsAnswer,
+  { path, config, dependencies }: ConfiguredProject,
+) {
+  return placeCode(answer, config, {
+    ...readComposedFiles(path, answer.manifest, config.folders),
+    packages: Object.keys(dependencies),
+  });
+}
+
 /**
  * The files of an example or a component, from the path of each one to its
  * text, as `add` would write them into this project. Null when it needs Plus.
@@ -69,16 +85,25 @@ export function placeSource(answer: ComposedDocs, project?: Project) {
   if (!config) {
     return placeCode(answer, chooseImports({ project, version, model }));
   }
-  const { path, dependencies } = project;
-  return placeCode(answer, config, {
-    ...readComposedFiles(path, answer.manifest, config.folders),
-    packages: Object.keys(dependencies),
-  });
+  return placeConfigured(answer, { ...project, config });
 }
 
-/** The code as one text, with the path of each file above it. */
-export function getSource(answer: DocsAnswer, imports: ImportConfig) {
-  const files = placeCode(answer, imports);
+/**
+ * The code as one text, with the path of each file above it. An agent chooses
+ * the settings of a project without `ariakit.json` itself.
+ */
+export function getSource(
+  answer: DocsAnswer,
+  project?: Pick<Project, "path" | "config">,
+) {
+  const { path = "", config } = project ?? {};
+  const files = config
+    ? placeConfigured(answer, {
+        path,
+        config,
+        dependencies: readDependencies(path),
+      })
+    : placeCode(answer, defaultImports);
   if (!files) return null;
   return Object.entries(files)
     .map(([path, text]) => `// ${path}\n\n${text}`)

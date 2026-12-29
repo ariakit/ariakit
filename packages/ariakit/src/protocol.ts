@@ -544,7 +544,7 @@ export interface DocsAnswer extends Answer {
   source: VersionFiles | null;
   /**
    * As in `FilesAnswer`, for this item. The packages are the ones of its own
-   * files and of the files that they import.
+   * files and of all files that they need, also through other ones.
    */
   manifest: Manifest;
   /**

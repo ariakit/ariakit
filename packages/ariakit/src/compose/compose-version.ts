@@ -75,18 +75,6 @@ function getClientPaths(files: ComposedFile[]) {
   return clientPaths;
 }
 
-/** The files that some files need, with themselves. */
-export function getNeededIds(own: FileId[], files: Manifest["files"]) {
-  const ids = new Set(own);
-  // A set also visits what the loop adds.
-  for (const needed of ids) {
-    for (const target of Object.values(files[needed]?.imports ?? {})) {
-      ids.add(target);
-    }
-  }
-  return [...ids].sort();
-}
-
 /** Writes the text of a file, with the new code in our format. */
 async function writeFile(file: ComposedFile) {
   const [header, ...parts] = await Promise.all([

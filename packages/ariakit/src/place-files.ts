@@ -187,6 +187,18 @@ export function getIds(record: Record<FileId, unknown>) {
   return Object.keys(record) as FileId[];
 }
 
+/** The files that some files need, with themselves. */
+export function getNeededIds(own: FileId[], files: Manifest["files"]) {
+  const ids = new Set(own);
+  // A set also visits what the loop adds.
+  for (const needed of ids) {
+    for (const target of Object.values(files[needed]?.imports ?? {})) {
+      ids.add(target);
+    }
+  }
+  return [...ids].sort();
+}
+
 function getEnding(path: string) {
   return /\.[cm]?[jt]sx?$/.exec(path)?.[0] ?? "";
 }

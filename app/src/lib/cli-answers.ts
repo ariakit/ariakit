@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { getNeededIds } from "ariakit/place-files";
 // The rules of each answer are in `ariakit/protocol`.
 import type {
   DocsAnswer,
@@ -288,9 +289,13 @@ export async function getDocsAnswer(params: AnswerParams): Promise<DocsAnswer> {
     canRead ? readTexts(asked, [name]) : null,
     pickManifest({ manifest, names: [name], hasPlus: params.hasPlus }),
   ]);
-  const packages = Object.values(answerManifest.files).flatMap(
-    ({ packages = [], devPackages = [] }) => [...packages, ...devPackages],
-  );
+  // The composed files can import from a package that only a file behind the
+  // ones of the answer needs here.
+  const { own } = getItem(manifest, name);
+  const packages = getNeededIds(own, manifest.files).flatMap((id) => {
+    const { packages = [], devPackages = [] } = manifest.files[id] ?? {};
+    return [...packages, ...devPackages];
+  });
   return {
     version,
     latest,

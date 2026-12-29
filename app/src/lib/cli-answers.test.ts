@@ -381,6 +381,23 @@ test("the error for an example that is only to read names it", async () => {
   expect(answer).toEqual(REQUEST.answer);
 });
 
+test("the docs have the packages of all files that are needed", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { store, get } = await createCliApi(client);
+  const { manifest } = getVersion(newVersion);
+  // The button imports only the file that imports this one.
+  const frame = manifest.files["components/frame.tsx"];
+  if (!frame) throw new Error("The fixtures have no ui/frame");
+  frame.packages = ["clava", "hast-util-to-html"];
+  store.files[`versions/${newVersion}/manifest.json`] = manifest;
+  const { answer } = await get("docs?name=ui/button");
+  expect(answer.manifest.files).not.toHaveProperty(["components/frame.tsx"]);
+  expect(Object.keys(answer.manifest.packages)).toEqual([
+    "clava",
+    "hast-util-to-html",
+  ]);
+});
+
 test("a new version does not change the old ones", async () => {
   using client = new DatabaseSync(":memory:");
   const { store, get } = await createCliApi(client);

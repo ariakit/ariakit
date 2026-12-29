@@ -1,9 +1,8 @@
 // Shows the source of a component as `add` writes it, so that a person or an
 // agent knows the code before it is in the project.
-import { getNeededIds } from "./compose/compose-version.ts";
 import type { Model } from "./compose/model.ts";
 import { createProjectComposer } from "./place-composed.ts";
-import { getIds } from "./place-files.ts";
+import { getIds, getNeededIds } from "./place-files.ts";
 import type {
   ComposedDocs,
   DocsAnswer,
@@ -12,11 +11,6 @@ import type {
   ProjectConfig,
 } from "./protocol.ts";
 import { defaultImports } from "./source.ts";
-
-/** The files that some files import. */
-function getImports({ files }: Manifest, ids: FileId[]) {
-  return ids.flatMap((id) => Object.values(files[id]?.imports ?? {}));
-}
 
 /** The packages of the own files, and of all files that they need. */
 function getPackages(manifest: Manifest, own: FileId[]) {
@@ -32,12 +26,13 @@ function getPackages(manifest: Manifest, own: FileId[]) {
   );
 }
 
-/** The names of the components that some files import, such as `button`. */
-function getImportedNames(manifest: Manifest, ids: FileId[]) {
-  const names = getImports(manifest, ids).flatMap(
+/** The components that some composed files import, such as `ui/button`. */
+function getImportedComponents({ files }: Manifest, ids: FileId[]) {
+  const imports = ids.flatMap((id) => Object.values(files[id]?.imports ?? {}));
+  const names = imports.flatMap(
     (id) => /^components\/([\w-]+)\.tsx$/.exec(id)?.[1] ?? [],
   );
-  return [...new Set(names)].sort();
+  return [...new Set(names)].sort().map((name) => `ui/${name}`);
 }
 
 export interface ComposeDocsParams {
@@ -56,9 +51,10 @@ export async function composeDocs({
   if (!source) return answer;
   const item = manifest.items[name];
   const isExample = item?.type === "example";
-  const names = isExample
-    ? getImportedNames(manifest, item.own)
-    : [name.replace(/^ui\//, "")];
+  // The server knows each file of a component, also one with only its styles.
+  const names = (isExample ? answer.components : [name]).map((name) =>
+    name.replace(/^ui\//, ""),
+  );
   const composer = createProjectComposer({
     model,
     manifest,
@@ -97,8 +93,8 @@ export async function composeDocs({
     model,
     source: Object.fromEntries(own.map((id) => [id, version.files[id] ?? ""])),
     manifest: { ...composed, packages: getPackages(composed, own) },
-    components: getImportedNames(composed, own)
-      .map((name) => `ui/${name}`)
-      .filter((other) => other !== name),
+    components: getImportedComponents(composed, own).filter(
+      (other) => other !== name,
+    ),
   };
 }
