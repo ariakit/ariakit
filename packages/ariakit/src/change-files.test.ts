@@ -220,6 +220,27 @@ describe("the exports of a person", () => {
   });
 });
 
+test("an edit can import a file that has another ending now", async () => {
+  const importLine = 'import { gap } from "./gap";';
+  const component = getComponent("A", "gap()");
+  const mine = [
+    'import * as all from "./gap";',
+    importLine,
+    component,
+    "export const mine = all.gap;",
+  ].join("\n\n");
+  const texts = await change({
+    base: { [a]: [importLine, component], "ui/gap.ts": [`export ${gap}`] },
+    next: { [a]: [importLine, component], "ui/gap.tsx": [`export ${gap}`] },
+    mine: { [a]: mine },
+  });
+  expect(texts).toMatchObject({
+    [a]: expect.stringContaining("export const mine = all.gap;"),
+    "ui/gap.ts": "",
+    "ui/gap.tsx": `export ${gap}\n`,
+  });
+});
+
 test("brings back a helper that the new lines of an edited piece call", async () => {
   const getText = (first: string, last: string) =>
     `export function A() {\n  const first = ${first};\n  const two = 2;\n  const three = 3;\n  const four = 4;\n  const last = ${last};\n  return [first, two, three, four, last];\n}`;
@@ -434,6 +455,22 @@ describe("stops before it breaks the code of a person", () => {
       "ui/a.tsx would lose its default export",
     );
     expect(await change({ ...files, side: "ask" })).toBeTypeOf("object");
+  });
+
+  test("when files would import each other in a circle", async () => {
+    // Our text of the edited file is the same in both versions.
+    const component = getComponent("A", "1");
+    const importA = 'import { A } from "./a.tsx";';
+    expect(
+      await change({
+        base: { [a]: [component], [b]: [getComponent("B", "2")] },
+        next: { [a]: [component], [b]: [importA, getComponent("B", "A()")] },
+        mine: {
+          [a]: `import { B } from "./b.tsx";\n\n${component}\n\nexport const own = B();\n`,
+        },
+        side: "mine",
+      }),
+    ).toMatch("ui/a.tsx would import B from ui/b.tsx, and ui/b.tsx needs");
   });
 
   test("when a default export would be gone", async () => {

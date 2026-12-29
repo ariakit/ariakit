@@ -1384,16 +1384,18 @@ export async function changeFiles({
   // Nobody writes the plan before each conflict has a side, and the new side
   // can solve what this finds.
   const hasSides = conflictsByPath.keys().every((path) => sides.has(path));
-  // The code that stays is ours, but only here it is a file of its own.
-  if ((editedFiles.size || groups.size) && hasSides) {
+  // Also without an edited file that changes, because another one can still
+  // import a file that is different or gone now.
+  if (hasSides) {
     const paths = [...new Set([...mine.keys(), ...results.keys()])].filter(
       (path) => !path.endsWith(".css"),
     );
     const getTexts = (getText: (path: string) => string | null | undefined) =>
       new Map(
-        paths.map(
-          (path) => [path, readText(getText(path) ?? "").text] as const,
-        ),
+        paths.map((path) => {
+          const text = getText(path);
+          return [path, text ? readText(text).text : ""] as const;
+        }),
       );
     const before = getTexts((path) => mine.get(path));
     const after = getTexts((path) =>

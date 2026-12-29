@@ -49,7 +49,11 @@ export type Texts = Iterable<readonly [path: string, text: string]>;
  * import such as `import "./button.tsx"` has none.
  */
 export function findLinks(texts: Texts, importPath?: string) {
-  const codes = [...texts].filter(([path]) => /\.tsx?$/.test(path));
+  const codes = [...texts]
+    .filter(([path]) => /\.tsx?$/.test(path))
+    // A file that goes away has no text, and there can be a new one with the
+    // same name and another ending.
+    .sort(([, a], [, b]) => Number(!a) - Number(!b));
   const links = new Map<string, Map<string, ImportedName[]>>();
   for (const [importer, text] of codes) {
     const targets = new Map<string, ImportedName[]>();

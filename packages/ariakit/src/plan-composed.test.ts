@@ -1596,6 +1596,37 @@ export const loadTips = () => import("./components/ui/note");
     });
   });
 
+  test.each([
+    ["button", 'import * as Badges from "./badge";'],
+    ["button", 'export const loadBadge = () => import("./badge");'],
+    // Our code in this file is the same in both versions.
+    ["separator", 'import * as Badges from "./badge";'],
+  ] as const)(
+    "stops when an edited %s needs a component that is gone: %s",
+    async (name, line) => {
+      const path = `${folder}/${name}.tsx`;
+      const code = `${line}\n`;
+      const names: Name[] = [`ui/${name}`, "ui/badge"];
+      const { context, project } = await createOldProject(names);
+      await using _context = context;
+      using _project = project;
+      project.write(path, `${code}${project.read(path)}`);
+      expect(
+        await planUpdate({ client: "cli", project: project.path }),
+      ).toMatchObject({
+        code: "CONFIG",
+        message: expect.stringContaining(
+          `${path} would import ${folder}/badge.tsx, which would not be there any more.`,
+        ),
+      });
+      // In a file of the person, the same code keeps the component.
+      edit(project, path, code, "");
+      project.write("src/label.ts", code.replace("./", "./components/ui/"));
+      await update(project);
+      expect(getFiles(project)).toContain("badge.tsx");
+    },
+  );
+
   test("a component with another name needs no change by hand", async () => {
     const { context, project } = await createOldProject([
       "ui/badge",

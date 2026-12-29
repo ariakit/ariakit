@@ -1,8 +1,14 @@
 // Looks at the finished files before anybody writes them. A change that would
 // break the code of a person stops, also for a reason that no other rule knows.
-import { findLinks } from "./import-graph.ts";
+import { findLinks, leadsTo } from "./import-graph.ts";
 import { getImportedNames } from "./merge-imports.ts";
-import { getUsedNames, hasJsx, splitCode, trySplitCode } from "./split-code.ts";
+import {
+  getImportPaths,
+  getUsedNames,
+  hasJsx,
+  splitCode,
+  trySplitCode,
+} from "./split-code.ts";
 import type { CodeBlock, SplitCode } from "./split-code.ts";
 
 /** The names that other files can import, with `*` for all of a module. */
@@ -76,6 +82,36 @@ export interface FindBrokenCodeParams {
 }
 
 /**
+ * Finds a file that goes away, but that another one still imports. This is also
+ * for an import without a name to look for, such as `import * as ui`.
+ */
+function findGoneImport({
+  before,
+  after,
+  importPath,
+}: Pick<FindBrokenCodeParams, "before" | "after" | "importPath">) {
+  // A file can have another ending after the change.
+  const getPlainPath = (path: string) => path.replace(/\.tsx?$/, "");
+  const plainPaths = new Set(
+    [...after].flatMap(([path, text]) => (text ? getPlainPath(path) : [])),
+  );
+  const gone = [...before].flatMap(([path, text]) =>
+    text && !plainPaths.has(getPlainPath(path)) ? path : [],
+  );
+  if (!gone.length) return;
+  for (const [importer, text] of after) {
+    // With a syntax error, nobody can tell.
+    if (!trySplitCode(importer, text)) continue;
+    const imports = getImportPaths(text);
+    const path = gone.find((path) =>
+      imports.some((from) => leadsTo({ from, importer, path, importPath })),
+    );
+    if (path) return { importer, path };
+  }
+  return;
+}
+
+/**
  * Says what a change would break. What does not work before the change is not
  * our business.
  */
@@ -92,7 +128,7 @@ export function findBrokenCode({
 
   for (const [path, names] of ownExports) {
     const code = readCode(after, path);
-    if (!code || !after.get(path)) continue;
+    if (!code) continue;
     const exported = getExports(code.blocks);
     const name = [...names].find((name) => !canImport(exported, name));
     if (!name) continue;
@@ -121,6 +157,12 @@ export function findBrokenCode({
   if (missing) {
     const { path, name, from } = missing;
     return `${path} would import ${name} from ${from}, which would not export it. Move your code in these files to a file of your own first.`;
+  }
+
+  const goneImport = findGoneImport({ before, after, importPath });
+  if (goneImport) {
+    const { importer, path } = goneImport;
+    return `${importer} would import ${path}, which would not be there any more. Move your code in these files to a file of your own first.`;
   }
 
   for (const [path, sources] of codePaths) {

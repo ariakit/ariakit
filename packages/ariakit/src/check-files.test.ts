@@ -54,8 +54,8 @@ test("finds an export that is gone", () => {
   const all = 'export * from "./b.ts";';
   expect(find(`${all}\nexport default 1;`)).toBeUndefined();
   expect(find(all)).toMatch("ui/a.ts would lose its default export");
-  // The file is gone.
-  expect(find("")).toBeUndefined();
+  // Also with the whole file.
+  expect(find("")).toMatch("ui/a.ts would lose its export one");
 });
 
 test("finds an import of a name that no file exports", () => {
@@ -77,6 +77,27 @@ test("finds an import of a name that no file exports", () => {
   // It does not work before the change either.
   const broken = { ...before, [b]: "type One = 1;" };
   expect(check({ before: broken, after: broken })).toBeUndefined();
+});
+
+test.each([
+  'import * as all from "./b.ts";',
+  'import "./b";',
+  'export * from "./b";',
+  'const load = () => import("./b.ts");',
+  'type All = typeof import("./b");',
+])("finds a file that is gone, but that %j needs", (text) => {
+  const before = { [a]: text, [b]: "export const one = 1;" };
+  expect(check({ before, after: { [a]: text, [b]: "" } })).toBe(
+    "ui/a.ts would import ui/b.ts, which would not be there any more. Move your code in these files to a file of your own first.",
+  );
+  // The import does not work before the change either.
+  const broken = { ...before, [b]: "" };
+  expect(check({ before: broken, after: broken })).toBeUndefined();
+  // These need no file.
+  for (const other of [`// ${text}`, 'const link = <a href="./b" />;']) {
+    const after = { "ui/a.tsx": other, [b]: "" };
+    expect(check({ before, after })).toBeUndefined();
+  }
 });
 
 test("finds a name that nothing declares", () => {

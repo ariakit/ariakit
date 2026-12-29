@@ -435,6 +435,15 @@ export function hasJsx(code: string) {
   return parseCode(code).some(isJsx);
 }
 
+/** The path of each import in a code, also of an `import()` or of a type. */
+export function getImportPaths(code: string) {
+  const find = (node: Node): string[] => [
+    ...(node.source ? [getName(node.source)] : []),
+    ...Object.values(node).flatMap(getNodes).flatMap(find),
+  ];
+  return parseCode(code).flatMap(find);
+}
+
 function isTypeNode({ type }: Node) {
   return /^TS(?:TypeAlias|Interface)Declaration$/.test(type);
 }
