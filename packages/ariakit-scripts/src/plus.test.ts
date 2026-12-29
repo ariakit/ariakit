@@ -459,7 +459,7 @@ test("hides the private lines of a log", () => {
   );
   const saved = `import { Button } from "../../components/button.tsx";`;
   write(
-    join(root, "app/.cli-version/plus/steps.json"),
+    join(root, ".cli-version/plus/steps.json"),
     JSON.stringify({ "examples/steps.tsx": `${saved}\n` }),
   );
   const filter = createLogFilter(root);
