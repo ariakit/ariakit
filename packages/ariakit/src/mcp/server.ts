@@ -153,9 +153,9 @@ export function createServer(
     },
   });
 
-  // For each project, the lines to merge after the last update. After it, no
-  // program can find them again.
-  const mergeParts = new Map<string, { version: string; parts: string[] }>();
+  // For each project, the lines that did not fit into the answer of the last
+  // update. After it, no program can find them again.
+  const mergeParts = new Map<string, string[]>();
 
   // The paths of the projects. An agent must not ask a person again and again,
   // also not after an error that says to ask, or after a plan.
@@ -427,7 +427,7 @@ export function createServer(
       // Agents also send the default, so the first part is no request for
       // lines.
       if (page > 1) {
-        const parts = mergeParts.get(project)?.parts;
+        const parts = mergeParts.get(project);
         const text = getMergeText({ project, parts, page });
         if (text) return getToolResult({ text: removeControls(text) });
         const problem = `There is no part ${page}. Only the server that wrote an update has the lines to bring in, until it stops. Git shows what the update changed.`;
@@ -449,17 +449,9 @@ export function createServer(
         getText: ({ answer: plan, notice }) => {
           // The same call again changes nothing, and must not lose the lines.
           if (apply && (plan.write.length || plan.remove.length)) {
-            const parts = getMergeParts(plan);
-            mergeParts.set(project, { version: plan.to, parts });
+            mergeParts.set(project, getMergeParts(plan));
           }
-          const earlier = mergeParts.get(project);
-          const text = getUpdateText({
-            plan,
-            isApplied: apply,
-            earlierParts:
-              apply && earlier?.version === plan.to ? earlier.parts : [],
-            notice,
-          });
+          const text = getUpdateText({ plan, isApplied: apply, notice });
           return { text: removeControls(text) };
         },
       });

@@ -843,11 +843,13 @@ describe("the changes in a folder", () => {
       side: "mine",
       parts: [{ line: 1, mine: `${name} {}\n`.repeat(600), new: "b {}\n" }],
     });
+    let isCurrent = false;
     const planUpdate: PlanUpdate = async () => {
       const result = getResult(project);
       if (!result.ok) return result;
       const conflicts = ["index", "second", "third"].map(getConflict);
-      return { ...result, value: { ...result.value, conflicts } };
+      const changes = isCurrent ? { write: [] } : { conflicts };
+      return { ...result, value: { ...result.value, ...changes } };
     };
     await using client = await openClient(
       { standard: "2026-07-28" },
@@ -884,52 +886,15 @@ describe("the changes in a folder", () => {
     expect(last.text.match(/^ {2}third \{\}$/gm)).toHaveLength(600);
     expect(last.text).toContain("\n\nNow change these places yourself");
     expect((await getPage(4)).isError).toBe(true);
+    // The same update again writes nothing, and the parts stay.
+    isCurrent = true;
+    const again = await client.callTool("update", getNextInput(plan.text));
+    expect(again.text).toMatch(/^Nothing to update\./);
+    expect((await getPage(2)).text).toBe(second.text);
+    isCurrent = false;
     // Agents also send the default, and then it is a normal call.
     expect((await getPage(1)).text).toMatch(/^The plan for /);
     expect(readAll(folder)).toEqual(files);
-  });
-
-  test("an update again has the lines to merge again", async () => {
-    using folder = createProject();
-    const project = folder.path;
-    const conflicts: Conflict[] = [
-      {
-        path: "src/index.css",
-        kind: "lines",
-        side: "mine",
-        parts: [{ line: 1, mine: "b {}", new: "c {}" }],
-      },
-    ];
-    let to = getTestPlan().to;
-    const planUpdate: PlanUpdate = async () => {
-      const result = getResult(project);
-      if (!result.ok) return result;
-      const isOld = folder.read("src/index.css") === "a {}\n";
-      const changes = isOld ? { conflicts } : { write: [] };
-      return { ok: true, value: { ...result.value, to, ...changes } };
-    };
-    await using client = await openClient(
-      { standard: "2026-07-28" },
-      { changeProject, planUpdate },
-    );
-    const update = (input = {}) =>
-      client.callTool("update", {
-        project,
-        version: to,
-        apply: true,
-        ...input,
-      });
-    const step = "Now change these places yourself";
-    const first = await update();
-    expect(first.text.split(step)).toHaveLength(2);
-    // The editor can lose the first answer, and no file has the new lines.
-    const again = await update();
-    expect(again.text).toMatch(/^Nothing to update\./);
-    expect(again.text).toContain("mine:\n  b {}\nnew:\n  c {}\n");
-    expect(again.text).toContain(step);
-    expect((await update({ apply: false })).text).not.toContain(step);
-    to = "2027-01-14";
-    expect((await update()).text).not.toContain(step);
   });
 
   test("a call that takes too long changes nothing", async () => {
