@@ -1,7 +1,13 @@
 import { expect } from "@playwright/test";
 import { isFramework } from "#app/lib/framework.ts";
+import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { routePhotos } from "#app/test-utils/photos.ts";
+import {
+  flushFrames,
+  gotoAndHydrate,
+  gotoAndSettle,
+} from "#app/test-utils/preview.ts";
 import { viewports } from "#app/test-utils/visual.ts";
 
 // Keep discovery independent of the server and worker count. Twelve batches
@@ -24,7 +30,7 @@ const LOADING_SELECTOR = [
   ":is([aria-busy], [aria-busy] *):is(.ui-skeleton--animate-shimmer, .ui-skeleton.animate-pulse)",
 ].join(", ");
 
-// Covers hydration and the slowest simulated request (1.8 s).
+// Covers the slowest simulated request (1.8 s).
 const LOADING_TIMEOUT = 10_000;
 
 // Hides content that changes between runs, such as measured durations. The
@@ -39,7 +45,7 @@ const SETTLED_CONTENT = new Map([
   ["list/task-progress", 'role=heading[name="Your app is live"]'],
 ]);
 
-// Covers hydration and the 7.5 s that the slowest settled content takes.
+// Covers the 7.5 s that the slowest settled content takes.
 const SETTLED_TIMEOUT = 15_000;
 
 async function getPreviewPaths(baseURL: string) {
@@ -87,7 +93,19 @@ for (let batch = 0; batch < BATCH_COUNT; batch++) {
       await test.step(
         path,
         async () => {
-          await page.goto(path);
+          // The load event can come before the example hydrates. Until then,
+          // the page shows the server markup, without the state that only the
+          // client knows, such as the current section of a table of contents.
+          if (isNextjsPreviewId(previewId)) {
+            await gotoAndSettle(page, path);
+          } else {
+            await gotoAndHydrate(page, path);
+          }
+          // Some examples measure themselves on the first frame after they
+          // hydrate and again on the second one, after the first result
+          // renders, and nothing on the page tells when they finish. The third
+          // frame starts after both.
+          await flushFrames(page, 3);
           await expect(page.locator(LOADING_SELECTOR)).toHaveCount(0, {
             timeout: LOADING_TIMEOUT,
           });
