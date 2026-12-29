@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
-import { getVersion, lockFiles } from "ariakit/test-utils/fixtures";
+import { getVersion, lockComponents } from "ariakit/test-utils/fixtures";
 import { expect, test } from "vitest";
 import type { VersionFolder } from "./folder.ts";
 import { getVersionHash, readVersionFolder } from "./folder.ts";
@@ -47,29 +47,31 @@ test("has the manifest as the last file", () => {
     "plus/navigation/steps.json",
     "docs.json",
     "guides.json",
+    "model.json",
     "manifest.json",
   ]);
 });
 
-test("needs the files of the components with Ariakit Plus", () => {
+test("needs the model of the components with Ariakit Plus", () => {
   using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "folder-test-"));
   const dir = tempDir.path;
   fs.cpSync(versionDir, dir, { recursive: true });
-  const id = "components/separator.tsx";
-  const locked = lockFiles(getVersion("2026-12-15"), [id]);
-  const write = (name: string, data: object) =>
-    fs.writeFileSync(join(dir, name), JSON.stringify(data));
-  write("manifest.json", locked.manifest);
-  expect(() => readVersionFolder(dir)).toThrow(`files.json has ${id}`);
-  write("files.json", locked.files);
-  expect(() => readVersionFolder(dir)).toThrow("plus/ui.json");
-  write("plus/ui.json", { [id]: "" });
-  expect([...readVersionFolder(dir).files.keys()]).toContain("plus/ui.json");
+  const locked = lockComponents(getVersion("2026-12-15"), ["separator"]);
+  const write = (name: string, text = "") =>
+    fs.writeFileSync(join(dir, name), text);
+  write("manifest.json", JSON.stringify(locked.manifest));
+  // The free part has fewer components now.
+  expect(() => readVersionFolder(dir)).toThrow(
+    "The manifest has the hash of another model.json",
+  );
+  write("model.json", locked.modelTexts.free);
+  expect(() => readVersionFolder(dir)).toThrow("plus-model.json");
+  write("plus-model.json", locked.modelTexts.plus);
+  expect([...readVersionFolder(dir).files.keys()]).toContain("plus-model.json");
 });
 
 test.each([
   ["files.json", "examples/dialog.tsx", "examples/other.tsx"],
-  ["files.json", "components/dialog.tsx", "components/other.tsx"],
   ["plus/dialog/wizard.json", "examples/dialog/wizard.tsx", "examples/x.tsx"],
   ["docs.json", "dialog", "other"],
 ])(
@@ -99,17 +101,18 @@ test.each([
   },
 );
 
-test("reads a version from before the guides, but no broken guides", () => {
+test.each([
+  ["guides.json", { design: null }, "design"],
+  ["model.json", { format: 1 }, "Expected the model"],
+])("refuses a folder with a broken or missing %s", (file, content, error) => {
   using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "folder-test-"));
   const dir = tempDir.path;
   fs.cpSync(versionDir, dir, { recursive: true });
-  const path = join(dir, "guides.json");
-  fs.writeFileSync(path, JSON.stringify({ design: null }));
-  expect(() => readVersionFolder(dir)).toThrow("design");
+  const path = join(dir, file);
+  fs.writeFileSync(path, JSON.stringify(content));
+  expect(() => readVersionFolder(dir)).toThrow(error);
   fs.rmSync(path);
-  const { files } = readVersionFolder(dir);
-  expect(files.has("guides.json")).toBe(false);
-  expect(files.size).toBe(version.files.size - 1);
+  expect(() => readVersionFolder(dir)).toThrow("ENOENT");
 });
 
 test("refuses a file of a Plus example among the free files", () => {

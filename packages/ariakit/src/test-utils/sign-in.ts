@@ -17,6 +17,7 @@ export async function startSignInServer() {
   server.interval = 0;
   vi.stubEnv("ARIAKIT_URL", server.url);
   vi.stubEnv("XDG_CONFIG_HOME", home.path);
+  vi.stubEnv("XDG_CACHE_HOME", home.path);
   return {
     server,
     home,
@@ -68,6 +69,7 @@ export async function startFixedServer(status: number, body: string) {
   home.write("ariakit/login.json", JSON.stringify(file));
   vi.stubEnv("ARIAKIT_URL", url);
   vi.stubEnv("XDG_CONFIG_HOME", home.path);
+  vi.stubEnv("XDG_CACHE_HOME", home.path);
   return {
     url,
     async [Symbol.asyncDispose]() {

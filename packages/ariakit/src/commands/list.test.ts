@@ -13,16 +13,14 @@ const config: ProjectConfig = {
   format: 1,
   version: "2026-12-01",
   css: "src/index.css",
-  earlier: [],
   folders: {
     examples: "src/components",
     components: "src/components/ui",
     styles: "src/components/ui",
-    utils: "src/components/ui/utils",
   },
   endings: "keep",
   useClient: false,
-  files: [],
+  components: [],
 };
 
 function createMonorepo() {

@@ -1,0 +1,560 @@
+# button
+## src/ui/button.tsx
+
+import type { VariantProps } from "clava";
+import { cv, splitProps } from "clava";
+import type { ComponentProps } from "react";
+
+/** The value of a step on the spacing scale. */
+function getSpacing(value: number | string) {
+  return typeof value === "number" ? `--spacing(${value})` : value;
+}
+
+/** The styles of a button. */
+export const button = cv({
+  class: [
+    "ui-frame border",
+    "ui-control",
+    // Touch screens need a larger target.
+    "touch-manipulation",
+    "ui-button",
+    "font-medium",
+  ],
+  variants: {
+    /** The space around the content. */
+    $p: (value: number | string) => ({
+      style: { "--frame-padding": getSpacing(value) },
+    }),
+    /** Makes the control as wide as its container. */
+    $wide: "w-full",
+    /** The look of the button. */
+    $kind: {
+      plain: "bg-transparent",
+      brand: "bg-brand text-white",
+    },
+  },
+  defaultVariants: {
+    $p: 2,
+    $kind: "plain",
+  },
+});
+
+export interface ButtonProps
+  extends ComponentProps<"button">, VariantProps<typeof button> {}
+
+/**
+ * A button.
+ *
+ * With `aria-pressed`, use `ui-pressed:` for the styles of the pressed one.
+ */
+export function Button(props: ButtonProps) {
+  const [variantProps, rest] = splitProps(props, button);
+  return <button type="button" {...button.jsx(variantProps)} {...rest} />;
+}
+
+## src/ui/button.css
+
+@utility ui-frame {
+  padding: var(--frame-padding);
+}
+
+@utility ui-control {
+  min-height: 2.5rem;
+}
+
+@custom-variant ui-pressed (&[aria-pressed="true"]);
+
+@utility ui-button {
+  cursor: pointer;
+}
+
+## src/ui/ui.css
+
+@import "@ariakit/tailwind";
+@source ".";
+@source "..";
+
+/* The space around the content of a frame. */
+@property --frame-padding {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@utility ui-spacing-em {
+  --spacing: 0.25em;
+}
+
+# button input
+## src/ui/button.tsx
+
+import type { VariantProps } from "clava";
+import { cv, splitProps } from "clava";
+import type { ComponentProps } from "react";
+import { control } from "./control.ts";
+
+/** The styles of a button. */
+export const button = cv({
+  extend: [control],
+  class: ["ui-button", "font-medium"],
+  variants: {
+    /** The look of the button. */
+    $kind: {
+      plain: "bg-transparent",
+      brand: "bg-brand text-white",
+    },
+  },
+  defaultVariants: {
+    $kind: "plain",
+  },
+});
+
+export interface ButtonProps
+  extends ComponentProps<"button">, VariantProps<typeof button> {}
+
+/**
+ * A button.
+ *
+ * With `aria-pressed`, use `ui-pressed:` for the styles of the pressed one.
+ */
+export function Button(props: ButtonProps) {
+  const [variantProps, rest] = splitProps(props, button);
+  return <button type="button" {...button.jsx(variantProps)} {...rest} />;
+}
+
+## src/ui/control.ts
+
+import { cv } from "clava";
+
+/** The value of a step on the spacing scale. */
+function getSpacing(value: number | string) {
+  return typeof value === "number" ? `--spacing(${value})` : value;
+}
+
+/** What each control has, such as a button or an input. */
+export const control = cv({
+  class: [
+    "ui-frame border",
+    "ui-control",
+    // Touch screens need a larger target.
+    "touch-manipulation",
+  ],
+  variants: {
+    /** The space around the content. */
+    $p: (value: number | string) => ({
+      style: { "--frame-padding": getSpacing(value) },
+    }),
+    /** Makes the control as wide as its container. */
+    $wide: "w-full",
+  },
+  defaultVariants: {
+    $p: 2,
+  },
+});
+
+## src/ui/input.tsx
+
+import type { VariantProps } from "clava";
+import { cv, splitProps } from "clava";
+import type { ComponentProps, ReactNode } from "react";
+import { useId } from "react";
+import { control } from "./control.ts";
+
+/** The styles of a text field. */
+export const input = cv({
+  extend: [control],
+  class: "ui-input",
+});
+
+/** The styles of the text below a field. */
+export const inputHint = cv({
+  class: "ui-input-hint",
+});
+
+/** The id of the label of a field. */
+function useLabel() {
+  return `label-${useId()}`;
+}
+
+export interface InputProps
+  extends ComponentProps<"input">, VariantProps<typeof input> {
+  label: ReactNode;
+}
+
+/** A text field with a label. */
+export function Input({ label, ...props }: InputProps) {
+  const id = useLabel();
+  const [variantProps, rest] = splitProps(props, input);
+  return (
+    <label id={id}>
+      {label}
+      <input aria-labelledby={id} {...input.jsx(variantProps)} {...rest} />
+    </label>
+  );
+}
+
+export interface InputHintProps
+  extends ComponentProps<"p">, VariantProps<typeof inputHint> {}
+
+/** The text below a field. */
+export function InputHint(props: InputHintProps) {
+  return <p {...inputHint.jsx({})} {...props} />;
+}
+
+## src/ui/button.css
+
+@custom-variant ui-pressed (&[aria-pressed="true"]);
+
+@utility ui-button {
+  cursor: pointer;
+}
+
+## src/ui/control.css
+
+@utility ui-frame {
+  padding: var(--frame-padding);
+}
+
+@utility ui-control {
+  min-height: 2.5rem;
+}
+
+## src/ui/input.css
+
+@utility ui-input {
+  cursor: text;
+}
+
+@utility ui-input-hint {
+  opacity: 0.7;
+}
+
+## src/ui/ui.css
+
+@import "@ariakit/tailwind";
+@source ".";
+@source "..";
+
+/* The space around the content of a frame. */
+@property --frame-padding {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@utility ui-spacing-em {
+  --spacing: 0.25em;
+}
+
+# button card
+## src/ui/button.tsx
+
+import type { VariantProps } from "clava";
+import { cv, splitProps } from "clava";
+import type { ComponentProps } from "react";
+import { frame } from "./frame.tsx";
+
+/** The styles of a button. */
+export const button = cv({
+  extend: [frame],
+  class: [
+    "ui-control",
+    // Touch screens need a larger target.
+    "touch-manipulation",
+    "ui-button",
+    "font-medium",
+  ],
+  variants: {
+    /** Makes the control as wide as its container. */
+    $wide: "w-full",
+    /** The look of the button. */
+    $kind: {
+      plain: "bg-transparent",
+      brand: "bg-brand text-white",
+    },
+  },
+  defaultVariants: {
+    $p: 2,
+    $kind: "plain",
+  },
+});
+
+export interface ButtonProps
+  extends ComponentProps<"button">, VariantProps<typeof button> {}
+
+/**
+ * A button.
+ *
+ * With `aria-pressed`, use `ui-pressed:` for the styles of the pressed one.
+ */
+export function Button(props: ButtonProps) {
+  const [variantProps, rest] = splitProps(props, button);
+  return <button type="button" {...button.jsx(variantProps)} {...rest} />;
+}
+
+## src/ui/card.tsx
+
+import type { VariantProps } from "clava";
+import { cv, splitProps } from "clava";
+import type { ComponentProps } from "react";
+import { frame } from "./frame.tsx";
+
+/** The styles of a card. */
+export const card = cv({
+  extend: [frame],
+  class: "shadow-sm",
+});
+
+export interface CardProps
+  extends ComponentProps<"div">, VariantProps<typeof card> {}
+
+/** A box with a shadow. */
+export function Card(props: CardProps) {
+  const [variantProps, rest] = splitProps(props, card);
+  return <div {...card.jsx(variantProps)} {...rest} />;
+}
+
+export interface CardTitleProps extends ComponentProps<"h2"> {}
+
+/** The title of a card. */
+export function CardTitle(props: CardTitleProps) {
+  return <h2 {...props} />;
+}
+
+## src/ui/frame.tsx
+
+import type { VariantProps } from "clava";
+import { cv, splitProps } from "clava";
+import type { ComponentProps } from "react";
+
+/** The value of a step on the spacing scale. */
+function getSpacing(value: number | string) {
+  return typeof value === "number" ? `--spacing(${value})` : value;
+}
+
+/** A box with a border and some space around its content. */
+export const frame = cv({
+  class: "ui-frame border",
+  variants: {
+    /** The space around the content. */
+    $p: (value: number | string) => ({
+      style: { "--frame-padding": getSpacing(value) },
+    }),
+  },
+  defaultVariants: {
+    $p: 4,
+  },
+});
+
+export interface FrameProps
+  extends ComponentProps<"div">, VariantProps<typeof frame> {}
+
+/** A box around some content. */
+export function Frame(props: FrameProps) {
+  const [variantProps, rest] = splitProps(props, frame);
+  return <div {...frame.jsx(variantProps)} {...rest} />;
+}
+
+## src/ui/button.css
+
+@utility ui-control {
+  min-height: 2.5rem;
+}
+
+@custom-variant ui-pressed (&[aria-pressed="true"]);
+
+@utility ui-button {
+  cursor: pointer;
+}
+
+## src/ui/frame.css
+
+@utility ui-frame {
+  padding: var(--frame-padding);
+}
+
+## src/ui/ui.css
+
+@import "@ariakit/tailwind";
+@source ".";
+@source "..";
+
+/* The space around the content of a frame. */
+@property --frame-padding {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@utility ui-spacing-em {
+  --spacing: 0.25em;
+}
+
+# button input, with a whole button
+## src/ui/button.tsx
+
+import type { VariantProps } from "clava";
+import { cv, splitProps } from "clava";
+import type { ComponentProps } from "react";
+import { getSpacing } from "./ui.ts";
+
+/** The styles of a button. */
+export const button = cv({
+  class: [
+    "ui-frame border",
+    "ui-control",
+    // Touch screens need a larger target.
+    "touch-manipulation",
+    "ui-button",
+    "font-medium",
+  ],
+  variants: {
+    /** The space around the content. */
+    $p: (value: number | string) => ({
+      style: { "--frame-padding": getSpacing(value) },
+    }),
+    /** Makes the control as wide as its container. */
+    $wide: "w-full",
+    /** The look of the button. */
+    $kind: {
+      plain: "bg-transparent",
+      brand: "bg-brand text-white",
+    },
+  },
+  defaultVariants: {
+    $p: 2,
+    $kind: "plain",
+  },
+});
+
+export interface ButtonProps
+  extends ComponentProps<"button">, VariantProps<typeof button> {}
+
+/**
+ * A button.
+ *
+ * With `aria-pressed`, use `ui-pressed:` for the styles of the pressed one.
+ */
+export function Button(props: ButtonProps) {
+  const [variantProps, rest] = splitProps(props, button);
+  return <button type="button" {...button.jsx(variantProps)} {...rest} />;
+}
+
+## src/ui/input.tsx
+
+import type { VariantProps } from "clava";
+import { cv, splitProps } from "clava";
+import type { ComponentProps, ReactNode } from "react";
+import { useId } from "react";
+import { getSpacing } from "./ui.ts";
+
+/** The styles of a text field. */
+export const input = cv({
+  class: [
+    "ui-frame border",
+    "ui-control",
+    // Touch screens need a larger target.
+    "touch-manipulation",
+    "ui-input",
+  ],
+  variants: {
+    /** The space around the content. */
+    $p: (value: number | string) => ({
+      style: { "--frame-padding": getSpacing(value) },
+    }),
+    /** Makes the control as wide as its container. */
+    $wide: "w-full",
+  },
+  defaultVariants: {
+    $p: 2,
+  },
+});
+
+/** The styles of the text below a field. */
+export const inputHint = cv({
+  class: "ui-input-hint",
+});
+
+/** The id of the label of a field. */
+function useLabel() {
+  return `label-${useId()}`;
+}
+
+export interface InputProps
+  extends ComponentProps<"input">, VariantProps<typeof input> {
+  label: ReactNode;
+}
+
+/** A text field with a label. */
+export function Input({ label, ...props }: InputProps) {
+  const id = useLabel();
+  const [variantProps, rest] = splitProps(props, input);
+  return (
+    <label id={id}>
+      {label}
+      <input aria-labelledby={id} {...input.jsx(variantProps)} {...rest} />
+    </label>
+  );
+}
+
+export interface InputHintProps
+  extends ComponentProps<"p">, VariantProps<typeof inputHint> {}
+
+/** The text below a field. */
+export function InputHint(props: InputHintProps) {
+  return <p {...inputHint.jsx({})} {...props} />;
+}
+
+## src/ui/ui.ts
+
+/** The value of a step on the spacing scale. */
+export function getSpacing(value: number | string) {
+  return typeof value === "number" ? `--spacing(${value})` : value;
+}
+
+## src/ui/button.css
+
+@custom-variant ui-pressed (&[aria-pressed="true"]);
+
+@utility ui-button {
+  cursor: pointer;
+}
+
+## src/ui/control.css
+
+@utility ui-control {
+  min-height: 2.5rem;
+}
+
+## src/ui/frame.css
+
+@utility ui-frame {
+  padding: var(--frame-padding);
+}
+
+## src/ui/input.css
+
+@utility ui-input {
+  cursor: text;
+}
+
+@utility ui-input-hint {
+  opacity: 0.7;
+}
+
+## src/ui/ui.css
+
+@import "@ariakit/tailwind";
+@source ".";
+@source "..";
+
+/* The space around the content of a frame. */
+@property --frame-padding {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@utility ui-spacing-em {
+  --spacing: 0.25em;
+}

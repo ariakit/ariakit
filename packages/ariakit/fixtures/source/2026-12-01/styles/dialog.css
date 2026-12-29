@@ -1,0 +1,13 @@
+@utility ui-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-width: 25rem;
+  padding: 1rem;
+}
+
+@utility ui-dialog-end {
+  margin-inline-end: 0;
+  height: auto;
+}

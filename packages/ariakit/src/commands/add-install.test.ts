@@ -8,11 +8,7 @@ import type { TestFolder } from "../test-utils/project.ts";
 import { startSignedInServer } from "../test-utils/sign-in.ts";
 import { addFakePrettier } from "../test-utils/update-project.ts";
 
-const packages = [
-  "@ariakit/react@^0.4.45",
-  "@ariakit/tailwind@^0.3.0",
-  "clava@^0.7.5",
-];
+const packages = ["@ariakit/tailwind@^0.3.0", "clava@^0.7.5"];
 
 /** What a package manager changes, also before it fails. */
 const changeFiles = `
@@ -43,14 +39,13 @@ test("installs what is missing before it writes the files", async () => {
   const { exitCode, stdout, stderr } = await add(project, "ui/button");
   expect({ exitCode, stdout }).toEqual({
     exitCode: 0,
-    stdout: `Added ui/button to src/components/ui (5 files, version 2026-12-15)
+    stdout: `Added ui/button to src/components/ui (3 files, version 2026-12-15)
 Styles    imported in src/index.css
-Packages  added: @ariakit/react, @ariakit/tailwind, clava
+Packages  added: @ariakit/tailwind, clava
 Docs      npx ariakit@latest docs ui/button
 Website   ${context.server.url}/react/components/button/
 
-To change the brand color, add this to src/index.css after our import:
-  :root { --color-brand: #c2410c; }
+To change the brand color, set another --color-brand in src/index.css.
 `,
   });
   expect(stderr)
@@ -74,7 +69,7 @@ test("installs dev packages with a command of their own", async () => {
   // Nothing of the package manager is in the JSON.
   expect(JSON.parse(stdout)).toMatchObject({ ok: true });
   expect(npm.getLog()).toEqual([
-    ["install", "hast-util-to-html@^9.0.7"],
+    ["install", "@ariakit/tailwind@^0.3.0", "hast-util-to-html@^9.0.7"],
     ["install", "--save-dev", "@types/hast@^3.0.5"],
   ]);
 });
@@ -294,7 +289,7 @@ test.skipIf(process.platform === "win32")(
     expect(performance.now() - start).toBeLessThan(8_000);
     expect(exitCode).toBe(0);
     expect(stderr).toMatch(/last line\n$/);
-    expect(project.read("ariakit.json")).toContain("components/button.tsx");
+    expect(project.read("ariakit.json")).toContain('"button"');
     // It can be a server that a package needs, so it can go on.
     await expect
       .poll(() => readAll(project), { timeout: 5_000 })
@@ -318,7 +313,7 @@ test("goes on when nobody reads its output any more", async () => {
   child.stderr.once("data", () => child.stderr.destroy());
   const [exitCode] = await once(child, "close");
   expect(exitCode).toBe(0);
-  expect(project.read("ariakit.json")).toContain("components/button.tsx");
+  expect(project.read("ariakit.json")).toContain('"button"');
   expect(readAll(project)).not.toHaveProperty([".ariakit.lock"]);
 });
 
@@ -338,7 +333,6 @@ test("a second command says that it waits for the first one", async () => {
     stderr: "Another command changes this project. Waiting.\n",
   });
   expect(await first).toMatchObject({ exitCode: 0 });
-  const { files } = JSON.parse(project.read("ariakit.json"));
-  expect(files).toContain("components/button.tsx");
-  expect(files).toContain("components/separator.tsx");
+  const { components } = JSON.parse(project.read("ariakit.json"));
+  expect(components).toEqual(["button", "separator"]);
 });

@@ -1,16 +1,12 @@
 import { cpSync } from "node:fs";
 import { join } from "node:path";
-import {
-  CommandError,
-  run,
-} from "../../ariakit-scripts/src/cli-version-test/run.ts";
+import { run } from "../../ariakit-scripts/src/cli-version-test/run.ts";
 import type { Plan } from "../src/protocol.ts";
-import { projectConfigSchema } from "../src/protocol.ts";
 import { checkDialog, viteApp } from "./utils/dialog.ts";
 import {
   applyEdits,
+  editedNames,
   getConflictEdit,
-  getEditPath,
   getSafeEdits,
 } from "./utils/edits.ts";
 import type { Edit } from "./utils/edits.ts";
@@ -35,7 +31,7 @@ interface CreateEditedProjectParams {
 }
 
 /**
- * Makes a project with the dialog of the newest version, and with edits and a
+ * Makes a project with components of the newest version, and with edits and a
  * formatter of the person.
  */
 async function createEditedProject({
@@ -45,7 +41,7 @@ async function createEditedProject({
 }: CreateEditedProjectParams) {
   const devDependencies = { prettier: "3.10.3" };
   const project = await createProject({ kind: "vite", path, devDependencies });
-  getValue(await machine.runJson(path, "add", "ui/dialog"));
+  getValue(await machine.runJson(path, "add", ...editedNames));
   // The edits are lines in our format, which `add` keeps without options.
   applyEdits(path, edits);
   writeJson(path, ".prettierrc", { semi: false, singleQuote: true });
@@ -63,36 +59,13 @@ function format(path: string) {
  */
 async function checkSameFiles(path: string, newPath: string) {
   const name = "ariakit.json";
-  const config = projectConfigSchema.parse(readJson(newPath, name));
-  expect(readJson(path, name)).toEqual({
-    ...config,
-    earlier: [readVersion("first").manifest.version],
-  });
+  expect(readJson(path, name)).toEqual(readJson(newPath, name));
   const files = { ...readFolder(newPath), [name]: expect.any(String) };
   expect(readFolder(path)).toEqual(files);
 }
 
-/** The first line of each type error in a project. */
-async function getTypeErrors(path: string) {
-  try {
-    await run("pnpm", ["exec", "tsc", "-b", "--pretty", "false"], path);
-    return [];
-  } catch (error) {
-    if (!(error instanceof CommandError)) throw error;
-    const errors = error.message.match(/^\S+\(\d+,\d+\): error .*$/gm);
-    // Another failure is no type error.
-    if (!errors) throw error;
-    return errors;
-  }
-}
-
-/** The imports at the start of one of our files. */
-function getImportsText(text: string) {
-  return text.slice(0, text.indexOf("\n\n") + 1);
-}
-
 test("an update keeps five edits", async ({ page, folder, machine }) => {
-  const edits = getSafeEdits();
+  const edits = await getSafeEdits();
   expect(edits).toHaveLength(5);
   await saveVersions("first");
   await signIn({ page, machine, path: folder });
@@ -108,7 +81,7 @@ test("an update keeps five edits", async ({ page, folder, machine }) => {
   getValue(await update("--dry-run"));
   expect(readFolder(path)).toEqual(files);
   const { kept } = getValue(await update());
-  const editPaths = edits.map((edit) => getEditPath(path, edit));
+  const editPaths = edits.map((edit) => edit.path);
   expect(kept.sort()).toEqual(editPaths.sort());
   await checkSameFiles(path, newPath);
 
@@ -122,7 +95,7 @@ test("a person chooses a side for a conflict", async ({
   folder,
   machine,
 }) => {
-  const edit = getConflictEdit();
+  const edit = await getConflictEdit();
   await saveVersions("first");
   await signIn({ page, machine, path: folder });
   const path = join(folder, "My project");
@@ -134,7 +107,7 @@ test("a person chooses a side for a conflict", async ({
 
   const conflicts = getConflicts(await machine.runJson(path, "update"));
   expect(readFolder(path)).toEqual(files);
-  const file = getEditPath(path, edit);
+  const file = edit.path;
   expect(conflicts).toEqual([
     { path: file, kind: "lines", parts: [expect.anything()] },
   ]);
@@ -156,18 +129,15 @@ test("a person chooses a side for a conflict", async ({
   // end, because the lines can be the last ones of the file.
   const otherParts = `${readFile(path, file)}\n`.split(`${part.mine}\n`);
   expect(otherParts).toHaveLength(2);
-  // Our version can also remove the lines, and then the file is in `mine`.
+  // Our version can also remove the lines. Then the formatter removes one of
+  // the two empty lines around them.
   const text = otherParts.join(part.new && `${part.new}\n`);
   writeFile(path, file, text.slice(0, -1));
-  const config = projectConfigSchema.parse(readJson(path, "ariakit.json"));
-  expect(config.mine ?? [edit.id]).toEqual([edit.id]);
-  writeJson(path, "ariakit.json", { ...config, mine: undefined });
+  await format(path);
   await checkSameFiles(path, newPath);
 });
 
-// The first version has the style recipe of a component in a file of its own,
-// and the second one has both in one file.
-test("a person keeps their import when two files become one", async ({
+test("an edit stays after an update and a later add", async ({
   page,
   folder,
   machine,
@@ -175,55 +145,33 @@ test("a person keeps their import when two files become one", async ({
   await saveVersions("first");
   await signIn({ page, machine, path: folder });
   const path = join(folder, "My project");
-  await createProject({ kind: "vite", path });
+  const project = await createProject({ kind: "vite", path });
   getValue(await machine.runJson(path, "add", "ui/button"));
   const file = "src/components/ui/button.tsx";
-  const styleFile = "src/components/ui/button.styles.ts";
-  const styleImport = 'from "./button.styles.ts";\n';
-  // An import with a name needs a second edit, which can meet our new code.
-  const ownImport = 'import "../../own.ts";\n';
   const text = readFile(path, file);
-  expect(text).toContain(styleImport);
-  writeFile(path, file, text.replace(styleImport, styleImport + ownImport));
-  writeFile(path, "src/own.ts", "export const own = 1;\n");
-  expect(await getTypeErrors(path)).toEqual([]);
+  expect(text).toContain('"ui-spacing-em"');
+  writeFile(
+    path,
+    file,
+    text.replace('"ui-spacing-em"', '"mine ui-spacing-em"'),
+  );
   await saveVersions("first", "second");
 
-  const [conflict, ...others] = getConflicts(
-    await machine.runJson(path, "update"),
+  const { kept } = getValue(await machine.runJson<Plan>(path, "update"));
+  expect(kept).toEqual([file]);
+  expect(readJson(path, "ariakit.json")).toMatchObject({
+    version: readVersion("second").manifest.version,
+  });
+  // The dialog needs a part of the edited code.
+  const args = ["add", "ui/dialog", "--edited", "split"];
+  getValue(await machine.runJson(path, ...args));
+  const files = Object.entries(readFolder(path)).filter(([name]) =>
+    name.startsWith("src/components/ui/"),
   );
-  expect(others).toEqual([]);
-  expect(conflict).toMatchObject({ path: file, kind: "lines" });
-  const newLines = conflict?.parts.map((part) => part.new).join("\n") ?? "";
-  const args = ["update", "--new", file, "--dry-run"] as const;
-  const { write } = getValue(await machine.runJson<Plan>(path, ...args));
-  const newFile = write.find((other) => other.path === file);
-  if (!newFile) throw new Error(`The update does not write ${file}`);
-  const { exitCode, stdout } = await machine.run(
-    path,
-    "update",
-    "--mine",
-    file,
-  );
-  expect(exitCode).toBe(0);
-  expect(stdout).toContain(`Imports can be missing or double in ${file}.`);
-  expect(readFolder(path)).not.toHaveProperty([styleFile]);
-  const mine = readFile(path, file);
-  expect(mine).toContain(ownImport);
-  // The names of the old file are in this one now, so nothing imports them.
-  expect(mine).not.toContain('"./button.');
+  const code = files.map(([, text]) => text).join("\n");
+  expect(code).toContain('"mine ui-spacing-em"');
 
-  // Only names of the side that the person did not take are missing.
-  const errors = await getTypeErrors(path);
-  const missing = errors.flatMap(
-    (error) => /Cannot find name '(\w+)'/.exec(error)?.[1] ?? [],
-  );
-  expect(missing).not.toHaveLength(0);
-  expect(missing.filter((name) => !newLines.includes(name))).toEqual([]);
-  expect(errors.filter((error) => !error.startsWith(`${file}(`))).toEqual([]);
-
-  // The person adds our imports, and everything fits.
-  const newImports = getImportsText(newFile.text) + ownImport;
-  writeFile(path, file, mine.replace(getImportsText(mine), newImports));
-  expect(await getTypeErrors(path)).toEqual([]);
+  writeFile(path, "src/App.tsx", viteApp);
+  using server = await serveProject(project);
+  await checkDialog(page, server.url);
 });

@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
-import { loginFileSchema, projectConfigSchema } from "../src/protocol.ts";
+import { loginFileSchema } from "../src/protocol.ts";
 import { viteApp } from "./utils/dialog.ts";
 import {
   closeFile,
@@ -20,11 +20,11 @@ import type { RunResult } from "./utils/machine.ts";
 import { parseJson } from "./utils/machine.ts";
 import { allowCode, getCodePattern, signUp } from "./utils/person.ts";
 import { createWaitingPnpm } from "./utils/pnpm.ts";
-import { createProject, runScript } from "./utils/project.ts";
+import { createProject, getComponents, runScript } from "./utils/project.ts";
 import { startProxy } from "./utils/proxy.ts";
 import { getSignIn, getValue } from "./utils/results.ts";
 import { signIn } from "./utils/sign-in.ts";
-import { getFileIds, readVersion, saveVersions } from "./utils/versions.ts";
+import { saveVersions } from "./utils/versions.ts";
 import { waitAtMost, waitUntil } from "./utils/wait.ts";
 
 // No permission stops root.
@@ -216,7 +216,6 @@ test("a command waits for another one only while that one lives", async ({
     hasPackages: false,
   });
   await signIn({ page, machine, path });
-  const { manifest } = readVersion("second");
   const files = readFolder(path);
 
   /** Starts a command that waits in its install, and one that waits for it. */
@@ -233,9 +232,10 @@ test("a command waits for another one only while that one lives", async ({
     return { pnpm, first, second };
   };
 
-  const checkFiles = (name: string) => {
-    const { files } = projectConfigSchema.parse(readJson(path, "ariakit.json"));
-    expect(files).toEqual(getFileIds(manifest, name).sort());
+  const checkComponents = (name: string, other: string) => {
+    const components = getComponents(path);
+    expect(components).toContain(name);
+    expect(components).not.toContain(other);
   };
 
   await test.step("Ctrl+C stops only the one that waits", async () => {
@@ -244,7 +244,7 @@ test("a command waits for another one only while that one lives", async ({
     expect(output).toMatchObject({ exitCode: 130, stdout: "" });
     pnpm.release();
     getValue(parseJson(await first.result));
-    checkFiles("ui/dialog");
+    checkComponents("dialog", "tabs");
   });
 
   restoreFolder(path, files);
@@ -253,7 +253,7 @@ test("a command waits for another one only while that one lives", async ({
     const { first, second } = await startTwo("second pnpm");
     first.kill();
     getValue(parseJson(await second.waitForEnd(60)));
-    checkFiles("ui/tabs");
+    checkComponents("tabs", "dialog");
   });
 });
 

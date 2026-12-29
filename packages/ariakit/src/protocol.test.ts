@@ -41,22 +41,20 @@ const config: ProjectConfig = {
   format: 1,
   version: "2026-12-01",
   css: "src/index.css",
-  earlier: [],
   folders: {
     examples: "src/components",
     components: "src/components/ui",
     styles: "src/components/ui",
-    utils: "src/components/ui/utils",
   },
   endings: "keep",
   useClient: false,
-  files: ["components/button.tsx", "styles/ui.css"],
+  components: ["button"],
 };
 
 test.each([
   undefined,
   { components: "@/components/ui" },
-  { components: "~/ui", utils: "@acme/ui/lib" },
+  { components: "@acme/ui/lib" },
 ])("reads ariakit.json with the import paths %j", (imports) => {
   const value = imports ? { ...config, imports } : config;
   expect(projectConfigSchema.parse(value)).toEqual(value);
@@ -70,6 +68,7 @@ test.each([
   { components: "@/ui/*" },
   { components: "@/my ui" },
   { components: "" },
+  {},
   { examples: "@/examples" },
   { styles: "@/styles" },
 ])("refuses the import paths %j", (imports) => {
@@ -78,13 +77,13 @@ test.each([
 });
 
 test.each([
-  ["an unknown key", { ...config, file: [] }],
+  ["an unknown key", { ...config, files: [] }],
   [
     "an unknown folder",
     { ...config, folders: { ...config.folders, lib: "src/lib" } },
   ],
-  ["an example", { ...config, files: ["examples/dialog.tsx"] }],
-  ["a path as the name of a file", { ...config, files: ["../button.tsx"] }],
+  ["an example", { ...config, components: ["dialog/side-sheet"] }],
+  ["a path as the name of a component", { ...config, components: ["../a"] }],
   ["another format", { ...config, format: 2 }],
 ])("refuses ariakit.json with %s", (_name, value) => {
   expect(projectConfigSchema.safeParse(value).success).toBe(false);

@@ -2,8 +2,9 @@ import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { startServer } from "../../../ariakit-scripts/src/cli-version-test/pages.ts";
 import { run } from "../../../ariakit-scripts/src/cli-version-test/run.ts";
+import { projectConfigSchema } from "../../src/protocol.ts";
 import { getContext, rootPath } from "./context.ts";
-import { readFile, writeFile, writeJson } from "./files.ts";
+import { readFile, readJson, writeFile, writeJson } from "./files.ts";
 import { readVersion } from "./versions.ts";
 
 export type ProjectKind = "vite" | "next";
@@ -15,6 +16,11 @@ interface PackageJson {
 
 export function readPackageJson(path: string): PackageJson {
   return JSON.parse(readFile(path, "package.json"));
+}
+
+/** The names of our components in a project. */
+export function getComponents(path: string) {
+  return projectConfigSchema.parse(readJson(path, "ariakit.json")).components;
 }
 
 export interface CreateProjectParams {

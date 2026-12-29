@@ -38,10 +38,12 @@ const env: NodeJS.ProcessEnv = {
   HOME: home.path,
   USERPROFILE: home.path,
   APPDATA: configPath,
+  LOCALAPPDATA: join(home.path, "AppData/Local"),
   npm_config_cache: join(home.path, "npm-cache"),
 };
-// GitHub sets it on Linux, and most people do not.
+// GitHub sets them on Linux, and most people do not.
 delete env.XDG_CONFIG_HOME;
+delete env.XDG_CACHE_HOME;
 
 function start(...args: string[]) {
   const command = `npm exec --yes --package="${archive}" -- ariakit`;

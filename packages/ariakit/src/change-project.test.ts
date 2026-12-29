@@ -58,7 +58,7 @@ function createPlan(folder: TestFolder, changes: Partial<Plan> = {}): Plan {
     to: "2026-12-15",
     latest: "2026-12-15",
     css: "src/index.css",
-    folders: { examples: "", components: "", styles: "", utils: "" },
+    folders: { examples: "", components: "", styles: "" },
     write: [
       { path: "ariakit.json", text: "{}", before: null },
       { path: "src/index.css", text: "b {}\n", before: "a {}\n" },

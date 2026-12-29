@@ -1,6 +1,7 @@
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Failure } from "./api.ts";
+import { getEditedChoices } from "./edited-choices.ts";
 import { findPackageFolder, getFolders } from "./files.ts";
 import { programCommand } from "./program-command.ts";
 import type { ErrorData } from "./protocol.ts";
@@ -121,6 +122,13 @@ function getConflictText({ conflicts }: ErrorData["CONFLICT"]) {
   );
 }
 
+/** Whether a `CONFIG` error is about something in the code of the person. */
+export function isCodeError({ message }: Failure) {
+  return / (?:has a syntax error|would have .+ twice|so the app could not load)/.test(
+    message,
+  );
+}
+
 /** Whether a `CONFIG` error is about a Git conflict in `ariakit.json`. */
 export function isGitConflict({ message }: Failure) {
   return message.startsWith("ariakit.json has a Git conflict ");
@@ -203,6 +211,9 @@ export function getNextStep(
       if (failure.message.startsWith("ariakit.json already has ")) {
         return "To use what is in that file, leave out --css, --folder, --import, --use-client, and --no-use-client.";
       }
+      if (isCodeError(failure)) {
+        return "Nothing was written. Then run the command again.";
+      }
       if (isGitConflict(failure)) {
         return `To update the project, run: ${getCommand("update", ...cwd)}`;
       }
@@ -222,6 +233,14 @@ export function getNextStep(
       return getPackagesText(failure.data);
     case "CONFLICT":
       return getConflictText(failure.data);
+    case "EDITED":
+      return joinLines(
+        "Nothing was written. Run the command again with one of these:",
+        ...getEditedChoices(failure.data).map(
+          ({ answer, detail }) =>
+            `  ${`--edited ${answer}`.padEnd(15)} ${detail}`,
+        ),
+      );
     case "CHANGED":
       return "Run the command again.";
     case "BUSY":

@@ -45,12 +45,7 @@ function pick<K extends string, V>(record: Record<K, V>, keys: K[]) {
   return Object.fromEntries(entries) as Record<K, V>;
 }
 
-const { version, commit, groups, styleOrder, requires } = manifest;
-
-// The keys of a record are strings for TypeScript.
-const componentFiles = (Object.keys(manifest.files) as FileId[]).filter(
-  (id) => !id.startsWith("examples/"),
-);
+const { version, commit, groups, models, requires } = manifest;
 
 /** The parts of a manifest that each answer has. */
 const base = {
@@ -58,7 +53,7 @@ const base = {
   version,
   commit,
   groups,
-  styleOrder,
+  models,
   requires,
   gone: [],
 };
@@ -122,6 +117,8 @@ const list: ApiExample<ListAnswer> = {
     groups: {
       "code-block": { title: "Code block" },
       dialog: { title: "Dialog" },
+      frame: { title: "Frame" },
+      input: { title: "Input" },
       navigation: { title: "Navigation" },
       tabs: { title: "Tabs" },
       ui: { title: "UI components" },
@@ -169,23 +166,27 @@ const docs: ApiExample<DocsAnswer> = {
     manifest: {
       ...base,
       items: pick(manifest.items, ["dialog"]),
-      files: pick(manifest.files, [...componentFiles, "examples/dialog.tsx"]),
+      files: pick(manifest.files, [
+        "components/button.tsx",
+        "components/dialog.tsx",
+        "examples/dialog.tsx",
+      ]),
       packages: { "@ariakit/react": "^0.4.45", clava: "^0.7.5" },
     },
     components: ["ui/button", "ui/dialog"],
   },
 };
 
-const separatorFiles: FileId[] = [
-  "components/separator.styles.ts",
+const topBarFiles: FileId[] = [
   "components/separator.tsx",
-  "styles/ui.css",
+  "examples/navigation/router.tsx",
+  "examples/navigation/top-bar.tsx",
 ];
 
 const filesAnswer: ApiExample<FilesAnswer> = {
   request: {
     method: "GET",
-    path: "/api/cli/v1/files?names=ui/separator",
+    path: "/api/cli/v1/files?names=navigation/top-bar",
     signedIn: true,
   },
   status: 200,
@@ -194,15 +195,14 @@ const filesAnswer: ApiExample<FilesAnswer> = {
     latest: "2026-12-15",
     manifest: {
       ...base,
-      items: pick(manifest.items, ["ui/separator"]),
-      files: pick(manifest.files, componentFiles),
-      packages: {
-        "@ariakit/react": "^0.4.45",
-        "@ariakit/tailwind": "^0.3.0",
-        clava: "^0.7.5",
-      },
+      items: pick(manifest.items, ["navigation/top-bar"]),
+      files: pick(manifest.files, topBarFiles),
+      packages: manifest.packages,
     },
-    files: pick(files, separatorFiles),
+    files: pick(files, [
+      "examples/navigation/router.tsx",
+      "examples/navigation/top-bar.tsx",
+    ]),
   },
 };
 
@@ -245,14 +245,24 @@ const names: ApiExample<NamesAnswer> = {
       dialog: "add",
       "dialog/side-sheet": "add",
       "dialog/wizard": "add",
+      "frame/greeting": "add",
+      "frame/welcome": "add",
+      "input/labeled": "add",
       navigation: "add",
       "navigation/steps": "add",
       "navigation/top-bar": "add",
       "tabs/nextjs": "read",
       "ui/button": "add",
       "ui/button-group": "add",
+      "ui/card": "add",
+      "ui/card-title": "add",
       "ui/dialog": "add",
+      "ui/frame": "add",
+      "ui/input": "add",
+      "ui/message": "add",
+      "ui/select": "add",
       "ui/separator": "add",
+      "ui/tip": "add",
     },
   },
 };
@@ -272,8 +282,8 @@ export const apiExamples = {
 
 /**
  * One request and answer for each error. The request alone does not lead to
- * `UPGRADE`, `LIMIT`, and `SERVER`: the first needs a component with Ariakit
- * Plus, and the second needs many requests.
+ * `UPGRADE`, `LIMIT`, and `SERVER`. The server never sends the first one yet,
+ * but each program must know it before.
  */
 export const errorExamples: {
   [Code in ServerCode]: ApiExample<ErrorAnswer & { code: Code }>;

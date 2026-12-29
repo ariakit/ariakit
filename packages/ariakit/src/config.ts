@@ -4,7 +4,7 @@ import { readTextFile } from "./files.ts";
 import { JsonError, parseJson } from "./json.ts";
 import type { JsonDocument } from "./json.ts";
 import { getCommand } from "./next-steps.ts";
-import type { Folders, ProjectConfig, Result } from "./protocol.ts";
+import type { ProjectConfig, Result } from "./protocol.ts";
 import { projectConfigSchema } from "./protocol.ts";
 
 export const CONFIG_FILE = "ariakit.json";
@@ -14,26 +14,14 @@ export function normalizeFolder(path: string) {
   return posix.normalize(path).replace(/(?<=.)\/$/, "");
 }
 
-/** True when the components and the helpers are in one folder. */
-export function hasEqualFolders({
-  components,
-  utils,
-}: Pick<Folders, "components" | "utils">) {
-  // Some file systems ignore the case.
-  const [first, second] = [components, utils].map((path) =>
-    normalizeFolder(path).toLowerCase(),
-  );
-  return first === second;
-}
-
 function getConfigFailure(line: number, problem: string) {
   const message = `${CONFIG_FILE} is broken. Line ${line}: ${problem}.`;
   return { ok: false, code: "CONFIG", message } as const;
 }
 
-/** Says how to solve the conflict, so that no file of ours stays old. */
+/** Says how to solve the conflict, so that no component is lost. */
 function getConflictFailure(line: number) {
-  const message = `${CONFIG_FILE} has a Git conflict in line ${line}. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.`;
+  const message = `${CONFIG_FILE} has a Git conflict in line ${line}. Keep the "components" and the "whole" of both sides. If the "version" is different too, keep the older one, and then run update.`;
   return { ok: false, code: "CONFIG", message } as const;
 }
 
@@ -93,10 +81,6 @@ export function parseConfig(text: string | null): Result<ProjectConfig | null> {
     if (!issue) throw config.error;
     return getIssueFailure(issue, document);
   }
-  if (hasEqualFolders(config.data.folders)) {
-    const line = document.getLine(["folders", "utils"]);
-    return getConfigFailure(line, "components and utils need two folders");
-  }
   return { ok: true, value: config.data };
 }
 
@@ -107,17 +91,19 @@ export function readConfig(project: string) {
 
 /** The text of `ariakit.json`. */
 export function formatConfig({
-  mine = [],
-  pinned = {},
+  components,
+  whole = {},
   ...config
 }: ProjectConfig) {
-  const value: ProjectConfig = { ...config, files: [...config.files].sort() };
-  if (mine.length) {
-    value.mine = [...mine].sort();
-  }
-  const pins = Object.entries(pinned).sort(([a], [b]) => (a < b ? -1 : 1));
-  if (pins.length) {
-    value.pinned = Object.fromEntries(pins);
-  }
+  const keys = Object.keys(whole).sort();
+  const value: ProjectConfig = {
+    ...config,
+    components: [...components].sort(),
+    ...(keys.length && {
+      whole: Object.fromEntries(
+        keys.map((key) => [key, [...(whole[key] ?? [])].sort()]),
+      ),
+    }),
+  };
   return `${JSON.stringify(value, null, 2)}\n`;
 }

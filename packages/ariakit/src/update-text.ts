@@ -1,9 +1,8 @@
 // The texts of `update` for a person at the terminal.
 import { diffIndices } from "node-diff3";
 import { readText } from "./merge.ts";
-import type { Conflict, NoteCode, Plan } from "./protocol.ts";
+import type { Conflict, Plan } from "./protocol.ts";
 import type { PlanOutcome } from "./run-plan.ts";
-import { getPath } from "./update-files.ts";
 
 /** How many lines of each side a conflict shows. `--json` has all of them. */
 const MAX_LINES = 20;
@@ -86,19 +85,6 @@ function getDoneText({ plan, isInstalled }: PlanOutcome) {
   }
   // No program finds a prop that is different now.
   lines.push("Now run the type check of this project.");
-  const files = plan.conflicts
-    .map(({ path }) => path)
-    .filter((path) => !plan.remove.some((file) => file.path === path))
-    .filter(
-      (path) =>
-        !plan.notes.some(
-          (note) => note.code === "UNUSED" && note.path === path,
-        ),
-    );
-  if (count && files.length) {
-    // The other side of a conflict can have an import that the code needs.
-    lines.push(`Imports can be missing or double in ${files.join(", ")}.`);
-  }
   return lines.join("\n");
 }
 
@@ -210,25 +196,10 @@ function getSideText(name: string, text: string) {
 }
 
 /** Both sides of one conflict. */
-export function getConflictText(
-  { path, kind, to = [], parts }: Conflict,
-  { folders, notes }: Plan,
-) {
-  const getNote = (code: NoteCode) =>
-    notes.find((note) => note.code === code && note.path === path);
-  const format = getNote("FORMAT");
-  // The whole file is different then, and the lines say nothing.
-  if (format) return `${path}\n  ${format.message}`;
+export function getConflictText({ path, kind, parts }: Conflict) {
   const lines = [path];
   if (kind === "removed") {
-    const paths = to.map((id) => getPath(id, { folders })).join(", ");
-    const homes = paths ? ` Its names are in ${paths} now.` : "";
-    lines[0] += `: the new version does not have this file.${homes}`;
-  }
-  // The version is a guess. When it is wrong, it explains the conflict.
-  const earlier = getNote("EARLIER");
-  if (earlier) {
-    lines.push(`  ${earlier.message}`);
+    lines[0] += ": the new version does not have this file.";
   }
   for (const part of parts) {
     // A side with one empty line has the same text as a side with no line.
@@ -248,9 +219,7 @@ export function getConflictText(
  * names only the files that have no choice yet.
  */
 export function getConflictsText(plan: Plan, hasChoices: boolean) {
-  const texts = plan.conflicts.map((conflict) =>
-    getConflictText(conflict, plan),
-  );
+  const texts = plan.conflicts.map(getConflictText);
   const intro = `Some of your edits do not fit version ${plan.to}, so nothing was written. Choose a side for the lines below. All other changes of both sides stay.`;
   const paragraphs = [intro, ...texts];
   if (hasChoices) {

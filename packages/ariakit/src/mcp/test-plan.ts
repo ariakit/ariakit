@@ -27,12 +27,11 @@ export function getTestPlan(changes: Partial<Plan> = {}): Plan {
     folders: {
       components: "src/components/ui",
       styles: "src/components/ui",
-      utils: "src/components/ui/utils",
       examples: "src/components",
     },
     write: [
       { path: "src/components/ui/button.tsx", text: "", before: null },
-      { path: "src/components/ui/index.css", text: "", before: null },
+      { path: "src/components/ui/button.css", text: "", before: null },
       { path: "src/index.css", text: "", before: "" },
       { path: "ariakit.json", text: "", before: null },
     ],

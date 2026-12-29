@@ -1,40 +1,108 @@
 import { describe, expect, test } from "vitest";
 import {
+  getIds,
   hideCssComments,
   placeFiles,
-  placeIndexCss,
   placePath,
 } from "./place-files.ts";
 import type { PlaceFilesParams } from "./place-files.ts";
-import type { FileId, Folders, Name } from "./protocol.ts";
-import { getFiles, getVersion } from "./test-utils/fixtures.ts";
+import type { FileId, FileInfo, Folders, Manifest, Name } from "./protocol.ts";
+import { getVersion } from "./test-utils/fixtures.ts";
 import type { Version } from "./test-utils/fixtures.ts";
 
 const folders: Folders = {
   examples: "src/components",
   components: "src/components/ui",
   styles: "src/components/ui",
-  utils: "src/components/ui/utils",
 };
+
+function component(...imports: string[]) {
+  return ['import * as ak from "@ariakit/react";', ...imports, "", ""].join(
+    "\n",
+  );
+}
+
+/** A small set of files. The examples of the fixtures use them. */
+const texts: Record<FileId, string> = {
+  "components/button.tsx": `${component('import { control } from "./control.ts";')}export function Button() {}\n`,
+  "components/button-group.tsx": "export function ButtonGroup() {}\n",
+  "components/control.ts": "export const control = 1;\n",
+  "components/dialog.tsx": `${component(
+    'import { useDescription } from "./hooks.ts";',
+    'import { Button } from "./button.tsx";',
+    'import { surface } from "./surface.ts";',
+  )}export function Dialog() {}\n`,
+  "components/hooks.ts": "export function useDescription() {}\n",
+  "components/line.ts": "export const separator = 1;\n",
+  "components/separator.tsx": `${component('import { separator } from "./line.ts";')}export function Separator() {}\nexport { separator };\n`,
+  "components/surface.ts": "export const surface = 1;\n",
+  "styles/dialog.css": "@utility ui-dialog {\n}\n",
+};
+
+const clientIds: FileId[] = [
+  "components/button.tsx",
+  "components/button-group.tsx",
+  "components/dialog.tsx",
+  "components/hooks.ts",
+  "components/separator.tsx",
+];
+
+function getInfo(id: FileId, text: string): FileInfo {
+  const imports = text.matchAll(/ from "\.\/(.+)"/g);
+  const exports = text.matchAll(/^export (?:const|function) (\w+)/gm);
+  return {
+    imports: Object.fromEntries(
+      Array.from(imports, ([, file]) => [`./${file}`, `components/${file}`]),
+    ),
+    exports: Array.from(exports, ([, name = ""]) => name),
+    license: "MIT",
+    ...(clientIds.includes(id) && { client: true }),
+  };
+}
+
+/** A version with these files and the examples of the fixtures. */
+function getSmallVersion(version: Version = "2026-12-01"): {
+  manifest: Manifest;
+  files: Record<FileId, string>;
+} {
+  const { manifest, files } = getVersion(version);
+  const infos = getIds(texts).map(
+    (id) => [id, getInfo(id, texts[id] ?? "")] as const,
+  );
+  return {
+    manifest: {
+      ...manifest,
+      files: { ...manifest.files, ...Object.fromEntries(infos) },
+    },
+    files: {
+      ...files,
+      ...texts,
+      "utils/highlight.server.ts": "export const highlight = 1;\n",
+    },
+  };
+}
 
 interface PlaceParams extends Partial<PlaceFilesParams> {
   names: Name[];
   version?: Version;
 }
 
-/** Places the files that the server sends for these names. */
-function place({ names, version = "2026-12-01", ...params }: PlaceParams) {
-  const { manifest } = getVersion(version);
-  const items = names.map((name) => manifest.items[name]);
-  const ids = new Set(items.flatMap((item) => item?.files ?? []));
-  for (const id of [...ids]) {
-    for (const style of manifest.files[id]?.styles ?? []) {
-      ids.add(style);
+/** Places the files of these names, with all that they import. */
+function place({ names, version, ...params }: PlaceParams) {
+  const { manifest, files } = getSmallVersion(version);
+  const ids = new Set(names.flatMap((name) => manifest.items[name]?.own ?? []));
+  // A set also visits what the loop adds.
+  for (const id of ids) {
+    for (const target of Object.values(manifest.files[id]?.imports ?? {})) {
+      ids.add(target);
     }
+  }
+  if (ids.has("components/dialog.tsx")) {
+    ids.add("styles/dialog.css");
   }
   return placeFiles({
     manifest,
-    files: getFiles(version, ids),
+    files: Object.fromEntries([...ids].map((id) => [id, files[id] ?? ""])),
     folders,
     endings: "remove",
     useClient: false,
@@ -52,28 +120,21 @@ function getImportLines(text = "") {
 
 test("places a component in an empty folder without endings", () => {
   const result = place({ names: ["ui/dialog"] });
-  const { files } = getVersion("2026-12-01");
   const removeEndings = (id: FileId) =>
-    files[id]
-      ?.replace('"../utils/use-description.ts"', '"./utils/use-description"')
-      .replace(/"(\.\/[\w.-]+)\.tsx?"/g, '"$1"');
+    texts[id]?.replace(/"(\.\/[\w.-]+)\.tsx?"/g, '"$1"');
   expect(result).toEqual({
-    "src/components/ui/button.css": files["styles/button.css"],
-    "src/components/ui/button.styles.ts": files["components/button.styles.ts"],
     "src/components/ui/button.tsx": removeEndings("components/button.tsx"),
-    "src/components/ui/dialog.css": files["styles/dialog.css"],
-    "src/components/ui/dialog.styles.ts": files["components/dialog.styles.ts"],
+    "src/components/ui/control.ts": texts["components/control.ts"],
+    "src/components/ui/dialog.css": texts["styles/dialog.css"],
     "src/components/ui/dialog.tsx": removeEndings("components/dialog.tsx"),
-    "src/components/ui/edge.ts": files["components/edge.ts"],
-    "src/components/ui/ui.css": files["styles/ui.css"],
-    "src/components/ui/utils/use-description.ts":
-      files["utils/use-description.ts"],
+    "src/components/ui/hooks.ts": texts["components/hooks.ts"],
+    "src/components/ui/surface.ts": texts["components/surface.ts"],
   });
   expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
     "@ariakit/react",
-    "./utils/use-description",
+    "./hooks",
     "./button",
-    "./dialog.styles",
+    "./surface",
   ]);
 });
 
@@ -86,21 +147,17 @@ test.each([
   const result = place({ names: ["ui/dialog"], endings, useClient });
   const ending = endings === "keep" ? ".ts" : "";
   const directive = '"use client";\n\n';
-  const { files, manifest } = getVersion("2026-12-01");
   const plain = place({ names: ["ui/dialog"], endings });
 
   expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
     "@ariakit/react",
-    `./utils/use-description${ending}`,
+    `./hooks${ending}`,
     `./button${ending && ".tsx"}`,
-    `./dialog.styles${ending}`,
+    `./surface${ending}`,
   ]);
   for (const [path, text] of Object.entries(result)) {
-    const rest = path.replace("src/components/ui/", "");
-    const id = (["components", "utils", "styles"] as const)
-      .map((kind): FileId => `${kind}/${rest.replace("utils/", "")}`)
-      .find((id) => files[id]);
-    const hasDirective = useClient && !!id && !!manifest.files[id]?.client;
+    const id: FileId = `components/${path.replace("src/components/ui/", "")}`;
+    const hasDirective = useClient && clientIds.includes(id);
     expect(text, path).toBe(`${hasDirective ? directive : ""}${plain[path]}`);
   }
   expect(
@@ -110,7 +167,7 @@ test.each([
       ? [
           "src/components/ui/button.tsx",
           "src/components/ui/dialog.tsx",
-          "src/components/ui/utils/use-description.ts",
+          "src/components/ui/hooks.ts",
         ]
       : [],
   );
@@ -137,12 +194,12 @@ test("an example with one file is a file, and others are a folder", () => {
     getImportLines(
       result["src/components/navigation-top-bar-example/index.tsx"],
     ),
-  ).toEqual(["../ui/separator.styles", "./router"]);
+  ).toEqual(["../ui/separator", "./router"]);
   // The server file never runs in the browser.
   const serverFile =
     result["src/components/code-block-example/index.server.ts"];
   expect(serverFile).not.toContain("use client");
-  expect(getImportLines(serverFile)).toEqual(["../ui/utils/highlight.server"]);
+  expect(getImportLines(serverFile)).toEqual(["../ui/highlight.server"]);
 });
 
 test("two examples each get a copy of the file that they share", () => {
@@ -155,28 +212,6 @@ test("two examples each get a copy of the file that they share", () => {
   expect(
     getImportLines(result["src/components/navigation-example/index.tsx"]),
   ).toEqual(["./router"]);
-});
-
-test("keeps an alias that the person wrote for one kind of file", () => {
-  const plain = place({ names: ["dialog/side-sheet"] });
-  const dialog = plain["src/components/ui/dialog.tsx"] ?? "";
-  const existing = {
-    "components/dialog.tsx": dialog.replace(
-      "./utils/use-description",
-      "@/lib/use-description",
-    ),
-  };
-  const result = place({ names: ["dialog/side-sheet"], existing });
-  expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
-    "@ariakit/react",
-    "@/lib/use-description",
-    "./button",
-    "./dialog.styles",
-  ]);
-  // Nothing says that components have an alias.
-  expect(
-    getImportLines(result["src/components/dialog-side-sheet-example.tsx"]),
-  ).toEqual(["./ui/button", "./ui/dialog", "./ui/separator"]);
 });
 
 test("uses the alias of the project for new imports too", () => {
@@ -203,7 +238,7 @@ test("uses the alias of the project for new imports too", () => {
   ]);
   expect(getImportLines(result["src/components/ui/separator.tsx"])).toEqual([
     "@ariakit/react",
-    "@/ui/separator.styles",
+    "@/ui/line",
   ]);
 });
 
@@ -216,7 +251,7 @@ test("an alias gets the ending of each file", () => {
   const replace = (path: string) =>
     (plain[path] ?? "").replaceAll('from "./', 'from "@/ui/');
   const existing = {
-    // `button.styles.ts` is the only import here.
+    // `control.ts` is the only import here.
     "components/button.tsx": replace("src/components/ui/button.tsx"),
     "components/dialog.tsx": replace("src/components/ui/dialog.tsx"),
   };
@@ -231,7 +266,7 @@ test("an alias gets the ending of each file", () => {
   ]);
   expect(getImportLines(result["src/components/ui/separator.tsx"])).toEqual([
     "@ariakit/react",
-    "@/ui/separator.styles.ts",
+    "@/ui/line.ts",
   ]);
   // The project cannot have these endings any more.
   const removed = place({ ...params, version, existing, endings: "remove" });
@@ -243,9 +278,9 @@ test("an alias gets the ending of each file", () => {
   ]);
   expect(getImportLines(removed["src/components/ui/dialog.tsx"])).toEqual([
     "@ariakit/react",
-    "@/ui/utils/use-description",
+    "@/ui/hooks",
     "@/ui/button",
-    "@/ui/dialog.styles",
+    "@/ui/surface",
   ]);
 });
 
@@ -255,14 +290,14 @@ test("keeps other endings than the ones of TypeScript", () => {
   const existing = {
     "components/dialog.tsx": dialog
       .replace('"./button"', '"./button.js"')
-      .replace("./utils/use-description", "@/lib/use-description.js"),
+      .replace("./hooks", "@/lib/hooks.js"),
   };
   const result = place({ names: ["ui/dialog"], existing });
   expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
     "@ariakit/react",
-    "@/lib/use-description.js",
+    "@/lib/hooks.js",
     "./button.js",
-    "./dialog.styles",
+    "./surface",
   ]);
 });
 
@@ -323,7 +358,7 @@ test.each([
   });
   // Without the package, the same text is an alias of the project.
   const result = place({ ...params, packages: ["@acme/other", "@acme"] });
-  const alias = path.replace("button", "dialog.styles");
+  const alias = path.replace("button", "surface");
   expect(result[dialog]).toContain(`from "${alias}";`);
 });
 
@@ -337,7 +372,7 @@ import { Button } from "@/ui/button";
   const result = place({ ...params, packages: ["@acme/kit"] });
   const text = result["src/components/ui/dialog.tsx"];
   expect(text).toContain('from "@/ui/button";');
-  expect(text).toContain('from "@/ui/dialog.styles";');
+  expect(text).toContain('from "@/ui/surface";');
 });
 
 test.each(["keep", "remove"] as const)(
@@ -365,23 +400,27 @@ test("counts an alias with both endings as one", () => {
     version: "2026-12-15",
   };
   const plain = place(params);
-  const replace = (path: string, name: string) =>
-    (plain[path] ?? "").replace(`"./${name}"`, `"@/ui/${name}"`);
+  const replace = (path: string, ...names: string[]) =>
+    names.reduce(
+      (text, name) => text.replace(`"./${name}"`, `"@/ui/${name}"`),
+      plain[path] ?? "",
+    );
   const existing = {
     "components/button.tsx": replace(
       "src/components/ui/button.tsx",
-      "button.styles.ts",
+      "control.ts",
     ),
-    // `./dialog.styles.ts` stays relative here.
+    // `./surface.ts` stays relative here.
     "components/dialog.tsx": replace(
       "src/components/ui/dialog.tsx",
+      "hooks.ts",
       "button.tsx",
     ),
   };
   const result = place({ ...params, existing });
   expect(getImportLines(result["src/components/ui/separator.tsx"])).toEqual([
     "@ariakit/react",
-    "@/ui/separator.styles.ts",
+    "@/ui/line.ts",
   ]);
 });
 
@@ -397,14 +436,14 @@ test("prefers the alias of the file, and else needs a majority", () => {
     return getImportLines(result["src/components/ui/separator.tsx"])[1];
   };
   const button = { "components/button.tsx": replace("button.tsx", "@/ui") };
-  expect(getSeparator(button)).toBe("@/ui/separator.styles");
+  expect(getSeparator(button)).toBe("@/ui/line");
   // One alias, and two relative imports.
   const relative = { "components/dialog.tsx": read("dialog.tsx") };
-  expect(getSeparator({ ...button, ...relative })).toBe("./separator.styles");
+  expect(getSeparator({ ...button, ...relative })).toBe("./line");
 
   // The new import of a file follows the other imports of that file.
   const withoutStyles = replace("dialog.tsx", "~/mine").replace(
-    /^import .*dialog\.styles";$/m,
+    /^import .*surface";$/m,
     "",
   );
   const result = place({
@@ -418,9 +457,9 @@ test("prefers the alias of the file, and else needs a majority", () => {
   });
   expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
     "@ariakit/react",
-    "~/mine/utils/use-description",
+    "~/mine/hooks",
     "~/mine/button",
-    "~/mine/dialog.styles",
+    "~/mine/surface",
   ]);
 });
 
@@ -443,13 +482,13 @@ test("the most used alias wins, and a tie is not enough", () => {
       "components/button.tsx": replace("button.tsx", "~/mine"),
       "components/dialog.tsx": replace("dialog.tsx", "@/ui"),
     }),
-  ).toBe("@/ui/separator.styles");
+  ).toBe("@/ui/line");
   expect(
     getSeparator({
       "components/button.tsx": replace("button.tsx", "@/ui"),
       "components/dialog.tsx": 'import { button } from "./button";\n',
     }),
-  ).toBe("./separator.styles");
+  ).toBe("./line");
 });
 
 test.each([
@@ -466,55 +505,8 @@ test.each([
   );
 });
 
-test.each([
-  { alias: "./", expected: "./use-description" },
-  { alias: "@/ui/", expected: "@/ui/use-description" },
-])("follows a file to another folder with $alias", ({ alias, expected }) => {
-  const names = ["ui/dialog"];
-  const version = "2026-12-15";
-  const { manifest, files } = getVersion(version);
-  const oldId = "utils/use-description.ts";
-  const id = "components/use-description.ts";
-  const info = manifest.files[oldId];
-  const dialogInfo = manifest.files["components/dialog.tsx"];
-  const dialog = files["components/dialog.tsx"] ?? "";
-  if (!info || !dialogInfo) throw new Error("The version has other files");
-  const { "../utils/use-description.ts": _, ...imports } = dialogInfo.imports;
-  const plain = place({ names, version });
-  const result = place({
-    names,
-    manifest: {
-      ...manifest,
-      files: {
-        ...manifest.files,
-        [id]: info,
-        "components/dialog.tsx": {
-          ...dialogInfo,
-          imports: { ...imports, "./use-description.ts": id },
-        },
-      },
-    },
-    files: {
-      "components/dialog.tsx": dialog.replace("../utils/", "./"),
-      [id]: files[oldId] ?? "",
-    },
-    existing: {
-      "components/dialog.tsx": (
-        plain["src/components/ui/dialog.tsx"] ?? ""
-      ).replaceAll('from "./', `from "${alias}`),
-      [oldId]: files[oldId] ?? "",
-    },
-  });
-  expect(getImportLines(result["src/components/ui/dialog.tsx"])).toContain(
-    expected,
-  );
-});
-
 describe("with an import path", () => {
-  const imports = {
-    components: "@/components/ui",
-    utils: "@/components/ui/utils",
-  };
+  const imports = { components: "@/components/ui" };
 
   test.each(["remove", "keep"] as const)(
     "our files use it, and endings: %s changes nothing",
@@ -523,9 +515,9 @@ describe("with an import path", () => {
       const result = place({ names, imports, endings });
       expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
         "@ariakit/react",
-        "@/components/ui/utils/use-description",
+        "@/components/ui/hooks",
         "@/components/ui/button",
-        "@/components/ui/dialog.styles",
+        "@/components/ui/surface",
       ]);
       expect(
         getImportLines(result["src/components/dialog-example.tsx"]),
@@ -542,20 +534,8 @@ describe("with an import path", () => {
     const result = place({ names, version, imports });
     const folder = "src/components/navigation-top-bar-example";
     expect(getImportLines(result[`${folder}/index.tsx`])).toEqual([
-      "@/components/ui/separator.styles",
+      "@/components/ui/separator",
       "./router",
-    ]);
-  });
-
-  test("a kind without a path stays relative", () => {
-    const names = ["ui/dialog"];
-    const { components } = imports;
-    const result = place({ names, imports: { components } });
-    expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
-      "@ariakit/react",
-      "./utils/use-description",
-      "@/components/ui/button",
-      "@/components/ui/dialog.styles",
     ]);
   });
 
@@ -563,7 +543,7 @@ describe("with an import path", () => {
     // The person changed the path in ariakit.json after the first add.
     const old = place({
       names: ["ui/dialog"],
-      imports: { components: "~/ui", utils: "~/ui/utils" },
+      imports: { components: "~/ui" },
     });
     const path = "src/components/ui/dialog.tsx";
     const existing = { "components/dialog.tsx": old[path] ?? "" };
@@ -572,14 +552,14 @@ describe("with an import path", () => {
       const components = packages[0] ?? "@/components/ui";
       const result = place({
         names,
-        imports: { components, utils: `${components}/utils` },
+        imports: { components },
         existing,
         packages,
       });
       expect(result[path]).toBe(old[path]);
       expect(
         getImportLines(result["src/components/ui/separator.tsx"]),
-      ).toContain(`${components}/separator.styles`);
+      ).toContain(`${components}/line`);
       expect(
         getImportLines(result["src/components/dialog-example.tsx"]),
       ).toEqual([`${components}/button`, `${components}/dialog`]);
@@ -621,9 +601,6 @@ test("learns nothing from an example, which belongs to the person", () => {
 });
 
 test("writes each form of an import", () => {
-  const { manifest } = getVersion("2026-12-01");
-  const info = manifest.files["components/separator.tsx"];
-  if (!info) throw new Error("There is no separator.tsx");
   const code = (path: string) =>
     [
       `import { separator } from "${path}";`,
@@ -639,16 +616,16 @@ test("writes each form of an import", () => {
     ].join("\n");
   const result = place({
     names: ["ui/separator"],
-    files: { "components/separator.tsx": code("./separator.styles.ts") },
+    files: { "components/separator.tsx": code("./line.ts") },
     folders: { ...folders, components: "src/ui" },
   });
-  expect(result["src/ui/separator.tsx"]).toBe(code("./separator.styles"));
+  expect(result["src/ui/separator.tsx"]).toBe(code("./line"));
 });
 
 test("reads a large file without quotes and semicolons", () => {
   const lines = Array.from({ length: 50_000 }, () => "export const a = 1");
   const text = lines.join("\n");
-  const code = `import "./separator.styles.ts";\n${text}\n`;
+  const code = `import "./line.ts";\n${text}\n`;
   const result = place({
     names: ["ui/separator"],
     files: { "components/separator.tsx": code },
@@ -658,41 +635,34 @@ test("reads a large file without quotes and semicolons", () => {
 });
 
 test("keeps the code that an example shows", () => {
-  const { files } = getVersion("2026-12-01");
   const id = "components/separator.tsx";
   const shown = 'const code = `\nimport { Todo } from "./todo.ts";\n`;\n';
   const result = place({
     names: ["ui/separator"],
-    files: { [id]: `${files[id]}${shown}` },
+    files: { [id]: `${texts[id]}${shown}` },
   });
   expect(result["src/components/ui/separator.tsx"]).toContain(shown);
 });
 
 test("refuses files that cannot be placed", () => {
-  const { manifest } = getVersion("2026-12-01");
+  const { manifest } = getSmallVersion();
   // Two files that differ only in the case, for some file systems the same.
   expect(() =>
     place({
       names: ["ui/dialog"],
-      folders: { ...folders, components: "src/ui", utils: "src/UI" },
       manifest: {
         ...manifest,
         files: {
           ...manifest.files,
-          "utils/dialog.ts": {
-            hash: "",
-            imports: {},
-            exports: [],
-            license: "MIT",
-          },
+          "utils/Dialog.ts": { imports: {}, exports: [], license: "MIT" },
         },
       },
       files: {
-        ...getFiles("2026-12-01", ["components/dialog.tsx"]),
-        "utils/dialog.ts": "",
+        "components/dialog.tsx": texts["components/dialog.tsx"] ?? "",
+        "utils/Dialog.ts": "",
       },
     }),
-  ).toThrow("components/dialog.tsx and utils/dialog.ts have the same path");
+  ).toThrow("components/dialog.tsx and utils/Dialog.ts have the same path");
   expect(() =>
     place({ names: ["ui/dialog"], examples: ["ui/dialog"] }),
   ).toThrow("ui/dialog is not an example");
@@ -716,7 +686,7 @@ test("refuses files that cannot be placed", () => {
       names: ["ui/separator"],
       files: { "components/separator.tsx": "export {};" },
     }),
-  ).toThrow("components/separator.tsx does not import ./separator.styles.ts");
+  ).toThrow("components/separator.tsx does not import ./line.ts");
   expect(() =>
     place({ names: [], files: { "components/unknown.tsx": "" } }),
   ).toThrow("The manifest does not have components/unknown.tsx");
@@ -735,237 +705,6 @@ test.each([
   expect(() =>
     place({ names: ["ui/dialog"], folders: { ...folders, components } }),
   ).toThrow("The path leaves the project");
-});
-
-test("writes a new index.css in the order of the styles", () => {
-  const { manifest } = getVersion("2026-12-01");
-  const text = placeIndexCss({
-    manifest,
-    files: ["styles/dialog.css", "styles/ui.css"],
-    folders,
-  });
-  expect(text).toMatchInlineSnapshot(`
-    "@import "./ui.css";
-    @import "./dialog.css";
-
-    @source "../../components";
-    @source "../ui";
-    @source "./utils";
-    "
-  `);
-});
-
-test("adds to index.css, and keeps the lines of the person", () => {
-  const { manifest } = getVersion("2026-12-01");
-  const existing = [
-    '@import "./ui.css";',
-    "/* My own dialog */",
-    '@import "./dialog.css";',
-    '@import "./mine.css";',
-    '@source "../../components";',
-    "",
-    ".mine {",
-    "  color: red;",
-    "}",
-    "",
-  ].join("\n");
-  const params = {
-    manifest,
-    folders,
-    files: ["styles/button.css"] as FileId[],
-  };
-  const text = placeIndexCss({ ...params, existing });
-  expect(text).toMatchInlineSnapshot(`
-    "@import "./ui.css";
-    @import "./button.css";
-    /* My own dialog */
-    @import "./dialog.css";
-    @import "./mine.css";
-    @source "../../components";
-    @source "../ui";
-    @source "./utils";
-
-    .mine {
-      color: red;
-    }
-    "
-  `);
-  // Nothing is left to add, and the line endings stay.
-  expect(placeIndexCss({ ...params, existing: text })).toBe(text);
-  const windows = existing.replaceAll("\n", "\r\n");
-  expect(placeIndexCss({ ...params, existing: windows })).toBe(
-    text.replaceAll("\n", "\r\n"),
-  );
-  expect(
-    placeIndexCss({
-      ...params,
-      existing: text,
-      removed: ["styles/dialog.css"],
-    }),
-  ).toBe(text.replace('@import "./dialog.css";\n', ""));
-});
-
-/** Adds these files to a text of the person, without the `@source` lines. */
-function placeStyles(
-  existing: string[],
-  files: FileId[],
-  removed: FileId[] = [],
-) {
-  const { manifest } = getVersion("2026-12-01");
-  const text = placeIndexCss({
-    manifest,
-    files,
-    folders,
-    removed,
-    existing: existing.join("\n"),
-  });
-  return text.split("\n").filter((line) => line && !line.startsWith("@source"));
-}
-
-test("puts a file before the ones that need it", () => {
-  expect(
-    placeStyles(
-      ['@import "./mine.css";', '@import "./dialog.css";', ".mine {}"],
-      ["styles/ui.css", "styles/button.css"],
-    ),
-  ).toEqual([
-    '@import "./mine.css";',
-    '@import "./ui.css";',
-    '@import "./button.css";',
-    '@import "./dialog.css";',
-    ".mine {}",
-  ]);
-});
-
-test("puts the first file after what has to come before it", () => {
-  expect(
-    placeStyles(
-      ['@import "./mine.css";', '@import "./more.css";', ".mine {}"],
-      ["styles/ui.css"],
-    ),
-  ).toEqual([
-    '@import "./mine.css";',
-    '@import "./more.css";',
-    '@import "./ui.css";',
-    ".mine {}",
-  ]);
-  expect(
-    placeStyles(
-      [
-        '@charset "utf-8";',
-        "/* My layers */",
-        "@layer base,",
-        "  mine;",
-        "@layer more;",
-        "@layer mine {",
-        "}",
-        "@layer late;",
-      ],
-      ["styles/ui.css"],
-    ),
-  ).toEqual([
-    '@charset "utf-8";',
-    "/* My layers */",
-    "@layer base,",
-    "  mine;",
-    "@layer more;",
-    '@import "./ui.css";',
-    "@layer mine {",
-    "}",
-    "@layer late;",
-  ]);
-});
-
-test("reads imports on more lines, in comments, and twice", () => {
-  const existing = [
-    "/*",
-    '@import "./button.css";',
-    "*/",
-    '@import "./ui.css"',
-    "  layer(mine);",
-    '@import "./dialog.css"',
-    "  layer(mine);",
-    '@import url("./dialog.css");',
-    "",
-    "@import",
-    '  "./dialog.css";',
-  ];
-  expect(
-    placeStyles(existing, ["styles/button.css"], ["styles/dialog.css"]),
-  ).toEqual([
-    "/*",
-    '@import "./button.css";',
-    "*/",
-    '@import "./ui.css"',
-    "  layer(mine);",
-    '@import "./button.css";',
-  ]);
-});
-
-test.each([
-  '@import "./ui.css"; /* the base,',
-  "@layer base; /* my own,",
-  '@source "./utils"; /* the base,',
-])("puts no line into the comment after the class %s", (line) => {
-  const { manifest } = getVersion("2026-12-01");
-  const files: FileId[] = ["styles/ui.css", "styles/button.css"];
-  const comment = `${line}\n   keep it first */`;
-  const params = { manifest, folders, files };
-  const text = placeIndexCss({
-    ...params,
-    existing: `${comment}\n.mine {}\n`,
-  });
-  expect(text).toContain(`${comment}\n`);
-  expect(text).toContain('\n@import "./button.css";\n');
-  expect(text).toContain('\n@source "../ui";\n');
-  expect(text).toMatch(/\n\.mine \{\}\n/);
-  expect(placeIndexCss({ ...params, existing: text })).toBe(text);
-});
-
-test("reads a source path on the next line", () => {
-  const { manifest } = getVersion("2026-12-01");
-  const params = { manifest, folders, files: [] };
-  const text = placeIndexCss(params);
-  const existing = text.replaceAll('@source "', '@source\n  "');
-  expect(existing).not.toBe(text);
-  expect(placeIndexCss({ ...params, existing })).toBe(existing);
-});
-
-test("reads a file that starts with a byte order mark", () => {
-  const mark = "\uFEFF";
-  const files: FileId[] = ["styles/ui.css"];
-  const [first, ...rest] = placeStyles(
-    [`${mark}@import "tailwindcss";`],
-    files,
-  );
-  expect(first).toBe(`${mark}@import "tailwindcss";`);
-  expect(rest).toEqual(['@import "./ui.css";']);
-  const own = [`${mark}@import "./ui.css";`];
-  expect(placeStyles(own, files)).toEqual(own);
-  expect(placeStyles(own, [], files)).toEqual([mark]);
-  // The mark is only valid at the start.
-  expect(placeStyles([`${mark}@import "./dialog.css";`], files)).toEqual([
-    `${mark}@import "./ui.css";`,
-    '@import "./dialog.css";',
-  ]);
-});
-
-test("reads a large file without semicolons", () => {
-  const lines = Array.from({ length: 40_000 }, () => ".empty {}");
-  const files: FileId[] = ["styles/ui.css"];
-  // This is over the time limit when each line looks for its end.
-  expect(placeStyles(lines, files)).toEqual(['@import "./ui.css";', ...lines]);
-});
-
-test.each([
-  [`"`, `\\"`],
-  [`'`, `\\'`],
-  ["", "url("],
-])("reads a long line with %s and many %s", (start, text) => {
-  const line = `.empty { content: ${start}${text.repeat(200_000)}`;
-  const files: FileId[] = ["styles/ui.css"];
-  // This is over the time limit when each one looks for its end.
-  expect(placeStyles([line], files)).toEqual(['@import "./ui.css";', line]);
 });
 
 test("an address can have the start of a comment", () => {
@@ -988,71 +727,4 @@ test.each(["\n", "\r\n"])("a string can end after a line with %j", (eol) => {
       end,
     ].join(eol);
   expect(hideCssComments(getCss(comment))).toBe(getCss(hidden));
-});
-
-test.each([
-  String.raw`.it\'s { a: b }`,
-  String.raw`.after\:content-\[\'\'\]:after { content: ''; }`,
-  String.raw`.after\:content-\[\"\"\]:after { content: ""; }`,
-])("puts no line into the comment after the class %s", (code) => {
-  const lines = [`${code} /* Not now:`, '@import "./ui.css";', "*/"];
-  expect(placeStyles(lines, ["styles/ui.css"])).toEqual([
-    '@import "./ui.css";',
-    ...lines,
-  ]);
-});
-
-test("keeps the comment before an import in one piece", () => {
-  expect(
-    placeStyles(
-      ["/* For the", '   buttons */ @import "./button.css";', ".mine {}"],
-      ["styles/ui.css"],
-    ),
-  ).toEqual([
-    '@import "./ui.css";',
-    "/* For the",
-    '   buttons */ @import "./button.css";',
-    ".mine {}",
-  ]);
-  expect(
-    placeStyles(
-      ['@import "./dialog.css"; /* For', "   later */", ".mine {}"],
-      [],
-      ["styles/dialog.css"],
-    ),
-  ).toEqual([".mine {}"]);
-});
-
-// The `/*` in these starts no comment.
-test.each([
-  '@source "../../../emails/*.tsx";',
-  "@source '../../../emails/*.tsx';",
-  '@import url("https://example.com/*");',
-  "@import url(https://example.com/*);",
-  '@source "../a\\"/*.tsx";',
-])("reads the lines after %s", (line) => {
-  const { manifest } = getVersion("2026-12-01");
-  const files: FileId[] = ["styles/ui.css", "styles/button.css"];
-  const existing = [
-    line,
-    '@import "./ui.css";',
-    '@import "./button.css";',
-    '@source "../../components";',
-    '@source "../ui";',
-    '@source "./utils";',
-    "/* Mine */",
-    ".mine {}",
-    "",
-  ].join("\n");
-  const params = { manifest, folders, existing };
-  expect(placeIndexCss({ ...params, files })).toBe(existing);
-  expect(
-    placeIndexCss({ ...params, files: [], removed: ["styles/button.css"] }),
-  ).toBe(existing.replace('@import "./button.css";\n', ""));
-});
-
-test("refuses a style without a place in the order", () => {
-  expect(() => placeStyles([], ["styles/unknown.css"])).toThrow(
-    "styles/unknown.css is not in the order of the styles",
-  );
 });

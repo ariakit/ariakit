@@ -1,10 +1,6 @@
 import { run } from "../../../ariakit-scripts/src/cli-version-test/run.ts";
-import type { FileId, Manifest, Name } from "../../src/protocol.ts";
-import {
-  manifestSchema,
-  versionFilesSchema,
-  versionGuidesSchema,
-} from "../../src/protocol.ts";
+import { modelSchema } from "../../src/compose/model.ts";
+import { manifestSchema, versionGuidesSchema } from "../../src/protocol.ts";
 import type { VersionName } from "./context.ts";
 import { getContext, rootPath } from "./context.ts";
 import { readJson } from "./files.ts";
@@ -13,7 +9,8 @@ export function readVersion(name: VersionName) {
   const path = getContext().versionPaths[name];
   return {
     manifest: manifestSchema.parse(readJson(path, "manifest.json")),
-    files: versionFilesSchema.parse(readJson(path, "files.json")),
+    /** Of the free components. */
+    model: modelSchema.parse(readJson(path, "model.json")),
   };
 }
 
@@ -21,17 +18,6 @@ export function readVersion(name: VersionName) {
 export function readGuides(name: VersionName) {
   const path = getContext().versionPaths[name];
   return versionGuidesSchema.parse(readJson(path, "guides.json"));
-}
-
-/** The files of the names, with their CSS files. */
-export function getFileIds({ items, files }: Manifest, ...names: Name[]) {
-  const ids = names.flatMap((name) => {
-    const item = items[name];
-    if (!item) throw new Error(`The version has no ${name}`);
-    return item.files;
-  });
-  const styles = ids.flatMap((id) => files[id]?.styles ?? []);
-  return Array.from(new Set<FileId>([...ids, ...styles]));
 }
 
 let saved = "";

@@ -1,15 +1,21 @@
-import { InvalidArgumentError } from "commander";
+import { InvalidArgumentError, Option } from "commander";
 import type { Command } from "commander";
 import { getAddText } from "../add-text.ts";
+import { askEdited } from "../ask-edited.ts";
+import type { EditedAnswer } from "../change-files.ts";
 import { getName } from "../names.ts";
 import { getCommand } from "../next-steps.ts";
 import { planAdd } from "../plan-add.ts";
-import { importKinds, kinds } from "../protocol.ts";
 import type { Folders, ImportPaths } from "../protocol.ts";
+import { folderKinds } from "../protocol.ts";
 import { addPlanOptions, runPlan } from "../run-plan.ts";
 import type { PlanOptions } from "../run-plan.ts";
 
+/** The kinds that a person can import by a path of their own. */
+const importKinds = ["components"] as const;
+
 interface AddCommandOptions extends PlanOptions {
+  edited?: EditedAnswer;
   css?: string;
   folder?: Partial<Folders>;
   import?: ImportPaths;
@@ -40,8 +46,8 @@ export function configure(command: Command) {
     .option("--css <file>", "the stylesheet of the app with Tailwind CSS")
     .option(
       "--folder <kind=path>",
-      `where our files go. The kinds are ${kinds.join(", ")}`,
-      getPathParser(kinds),
+      `where our files go. The kinds are ${folderKinds.join(", ")}`,
+      getPathParser(folderKinds),
     )
     .option(
       "--import <kind=path>",
@@ -49,7 +55,13 @@ export function configure(command: Command) {
       getPathParser(importKinds),
     )
     .option("--use-client", 'start the files that need it with "use client"')
-    .option("--no-use-client", 'write no "use client"');
+    .option("--no-use-client", 'write no "use client"')
+    .addOption(
+      new Option(
+        "--edited <answer>",
+        "what to do with code that you changed, and that a new component shares",
+      ).choices(["keep", "split"]),
+    );
   addPlanOptions(command)
     .addHelpText(
       "after",
@@ -70,11 +82,19 @@ A Next.js app needs "use client", and also a package that shares components with
 one. Without --use-client or --no-use-client, add looks for next in the
 package.json of the project and of the other packages in its monorepo.
 
+Each file has only what the components of the project need. When a new component
+needs code that is in another file, this code moves to a file for both. Your
+changes stay. When you changed a style recipe that must come apart, add asks
+first. To answer up front, or in a script:
+  --edited keep   leaves it whole, so the project has the shared code twice
+  --edited split  moves the shared code out, and your lines stay
+
 It runs the formatter and the linter that your project has installed.`,
     )
     .action((args: string[], options: AddCommandOptions) => {
       const names = args.map(getName);
       const { css, folder: folders, import: imports, useClient } = options;
+      let { edited } = options;
       return runPlan({
         options,
         makePlan: (params) =>
@@ -85,8 +105,14 @@ It runs the formatter and the linter that your project has installed.`,
             folders,
             imports,
             useClient,
+            edited,
             ...params,
           }),
+        ask: async (failure, signal) => {
+          if (failure.code !== "EDITED") return false;
+          edited = await askEdited(failure.message, failure.data, signal);
+          return true;
+        },
         getText: (outcome) => getAddText({ ...outcome, cwd: options.cwd }),
       });
     });

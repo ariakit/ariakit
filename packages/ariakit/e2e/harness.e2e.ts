@@ -16,7 +16,7 @@ test("the two versions have different files", () => {
   const second = readVersion("second");
   expect(first.manifest.items).toHaveProperty(["ui/dialog"]);
   expect(second.manifest.items).toHaveProperty(["ui/dialog"]);
-  expect(second.files).not.toEqual(first.files);
+  expect(second.model).not.toEqual(first.model);
 });
 
 test("a person signs up", async ({ page }) => {

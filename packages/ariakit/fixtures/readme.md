@@ -1,14 +1,22 @@
 # Fixtures of the Ariakit CLI
 
+## `source`
+
+The UI components of two small versions, written as the ones in `packages/ariakit-ui/src`. From `2026-12-01` to `2026-12-15`:
+
+- `badge` and `note` are gone. The names of `badge` have a hint in `gone`.
+- `button-group`, `card-title`, `message`, and `select` are new, and `CardTitle` moved from `card` to `card-title`.
+- `button`, `control`, `input`, and `tip` have other lines. The element of `input` is a `div`, and no longer a `label`.
+
 ## `versions`
 
-Two small versions in the format of a real one, as `src/protocol.ts` describes it. A file of a version never changes in a real release, but these can change with the tests. `src/test-utils/fixtures.test.ts` says what does not fit.
+The same two versions in the format of a real one, as `src/protocol.ts` describes it. A file of a version never changes in a real release, but these can change with the tests. `src/test-utils/fixtures.test.ts` says what does not fit.
 
-From `2026-12-01` to `2026-12-15`:
+`model.json` comes from `source`. After a change there, run `pnpm test cli-model.test.ts --update`, and write the new hash of the file into `models` of `manifest.json`. The test of the fixtures prints it.
 
-- `components/button-group.tsx` is new, and `ButtonGroup` moved there from `components/button.tsx`.
-- `components/edge.ts` is gone. Its name `edge` has a hint in `gone`.
-- `components/button.tsx`, `examples/dialog/side-sheet.tsx`, and `styles/ui.css` have other lines.
+## `composed.txt`
+
+What the program makes of the first version for some lists of components. It makes a change of the code that people get easy to see in a review. To update it, run `pnpm test compose.test.ts --update`.
 
 ## `projects`
 

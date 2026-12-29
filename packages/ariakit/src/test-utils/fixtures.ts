@@ -1,5 +1,8 @@
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { joinModels, modelSchema } from "../compose/model.ts";
+import type { Model } from "../compose/model.ts";
+import { getModelHash } from "../model-cache.ts";
 import type { FileId } from "../protocol.ts";
 import {
   manifestSchema,
@@ -34,56 +37,77 @@ export function getVersion(version: Version) {
   const plusFiles = globSync("plus/**/*.json", { cwd: path }).map((file) =>
     versionFilesSchema.parse(readJson(join(path, file))),
   );
+  const modelTexts: ModelTexts = {
+    free: readFileSync(join(path, "model.json"), "utf8"),
+  };
   return {
     manifest: manifestSchema.parse(readJson(join(path, "manifest.json"))),
     files: versionFilesSchema.parse(readJson(join(path, "files.json"))),
     docs: versionDocsSchema.parse(readJson(join(path, "docs.json"))),
     guides: versionGuidesSchema.parse(readJson(join(path, "guides.json"))),
     plus: versionFilesSchema.parse(Object.assign({}, ...plusFiles)),
+    modelTexts,
   };
+}
+
+/** The text of each part of a model, as the server saves it. */
+export interface ModelTexts {
+  free: string;
+  plus?: string;
+}
+
+type VersionData = ReturnType<typeof getVersion>;
+
+/** The whole model of a version. */
+export function getModel({ modelTexts: { free, plus } }: VersionData): Model {
+  const [first, second] = [free, plus].map((text) =>
+    text ? modelSchema.parse(JSON.parse(text)) : undefined,
+  );
+  if (!first) throw new Error("The version has no model");
+  return second ? joinModels(first, second) : first;
 }
 
 /** Changes a version, so that these components need Ariakit Plus in it. */
-export function lockFiles(
-  version: ReturnType<typeof getVersion>,
-  ids: FileId[],
-): ReturnType<typeof getVersion> {
-  const { manifest, docs, guides, plus } = version;
-  const files = { ...version.files };
-  const locked: Record<FileId, string> = {};
-  const infos = { ...manifest.files };
-  for (const id of ids) {
-    const info = infos[id];
-    const text = files[id];
-    if (!info || text == null) throw new Error(`There is no ${id}`);
-    infos[id] = { ...info, license: "Ariakit Plus" };
-    locked[id] = text;
-    delete files[id];
+export function lockComponents(
+  version: VersionData,
+  names: string[],
+): VersionData {
+  if (!names.length) return version;
+  const { manifest } = version;
+  const items = { ...manifest.items };
+  const files = { ...manifest.files };
+  for (const name of names) {
+    const item = items[`ui/${name}`];
+    const id: FileId = `components/${name}.tsx`;
+    const info = files[id];
+    if (!item || !info) throw new Error(`There is no ui/${name}`);
+    items[`ui/${name}`] = { ...item, plus: true };
+    files[id] = { ...info, license: "Ariakit Plus" };
   }
-  const items = Object.fromEntries(
-    Object.entries(manifest.items).map(([name, item]) => {
-      const isLocked = ids.includes(item.entry);
-      return [name, isLocked ? { ...item, plus: true as const } : item];
-    }),
-  );
-  return {
-    manifest: { ...manifest, items, files: infos },
-    docs,
-    guides,
-    files,
-    plus: { ...plus, ...locked },
+  const model = getModel(version);
+  const modules = names.map((name) => `components/${name}.ariakit.react.tsx`);
+  const pick = (isPlus: boolean) => {
+    const isPart = (module: string) => modules.includes(module) === isPlus;
+    const part: Model = {
+      ...model,
+      modules: model.modules.filter(isPart),
+      units: model.units.filter(({ module }) => isPart(module)),
+      components: model.components.filter(
+        (name) => names.includes(name) === isPlus,
+      ),
+      // The free part has all that a free component could use.
+      ...(isPlus && { externals: {}, css: [], publicNames: [], publicCss: [] }),
+    };
+    return JSON.stringify(part);
   };
-}
-
-/** The files with these ids, also the ones of Plus examples. */
-export function getFiles(version: Version, ids: Iterable<FileId>) {
-  const { files, plus } = getVersion(version);
-  const all = { ...files, ...plus };
-  const result: Record<FileId, string> = {};
-  for (const id of ids) {
-    const text = all[id];
-    if (text == null) throw new Error(`${version} has no file ${id}`);
-    result[id] = text;
-  }
-  return result;
+  const modelTexts = { free: pick(false), plus: pick(true) };
+  const models = {
+    free: getModelHash(modelTexts.free),
+    plus: getModelHash(modelTexts.plus),
+  };
+  return {
+    ...version,
+    manifest: { ...manifest, items, files, models },
+    modelTexts,
+  };
 }

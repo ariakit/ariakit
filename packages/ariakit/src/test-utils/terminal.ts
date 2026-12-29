@@ -15,7 +15,7 @@ export async function startInTerminal(
   args: string[],
   env: Record<string, string> = {},
 ) {
-  const { PATH, ARIAKIT_URL, XDG_CONFIG_HOME } = process.env;
+  const { PATH, ARIAKIT_URL, XDG_CONFIG_HOME, XDG_CACHE_HOME } = process.env;
   const program = [process.execPath, await getProgram(), ...args].map(quote);
   // Without a size, a question has one letter in each line.
   const command = `stty cols 120 rows 40; exec ${program.join(" ")}`;
@@ -24,7 +24,14 @@ export async function startInTerminal(
     ["--quiet", "--return", "--command", command, "/dev/null"],
     {
       stdio: ["pipe", "pipe", "inherit"],
-      env: { PATH, ARIAKIT_URL, XDG_CONFIG_HOME, SHELL: "/bin/sh", ...env },
+      env: {
+        PATH,
+        ARIAKIT_URL,
+        XDG_CONFIG_HOME,
+        XDG_CACHE_HOME,
+        SHELL: "/bin/sh",
+        ...env,
+      },
     },
   );
   let output = "";

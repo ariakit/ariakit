@@ -14,6 +14,8 @@ npx ariakit@latest add dialog
 
 The first time, it asks you to sign in. An Ariakit account is free. Then it copies the Dialog example into your project, with the UI components that it uses, and installs the npm packages that they need.
 
+The files have only the code that your components need. When you add another component, the code that both share moves to a file for both, and your edits stay.
+
 ## With your coding agent
 
 The MCP server in this package requires Ariakit Plus. Your agent can find an example, read it, and add the components. It also gets design rules for the screens of your app. Give this prompt to your agent.

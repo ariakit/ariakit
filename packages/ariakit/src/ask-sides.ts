@@ -1,13 +1,11 @@
 // The questions of `update` about the edits that do not fit the new version.
-import { isCancel, select, updateSettings } from "@clack/prompts";
+import { isCancel } from "@clack/prompts";
 import { printNote } from "./output.ts";
 import type { Conflict, Plan } from "./protocol.ts";
+import { select } from "./select.ts";
 import { StopError } from "./stop-signal.ts";
 import { removeControls } from "./terminal.ts";
 import { getConflictText } from "./update-text.ts";
-
-// Without it, Ctrl+D closes the input, and the question never ends.
-updateSettings({ aliases: { "\x04": "cancel" } });
 
 type Side = NonNullable<Conflict["side"]>;
 
@@ -77,7 +75,7 @@ export async function askSides(
       conflict.kind === "removed"
         ? `Do you want to keep ${conflict.path}?`
         : `Which lines do you want in ${conflict.path}?`;
-    printNote(`\n${getConflictText(conflict, plan)}\n`);
+    printNote(`\n${getConflictText(conflict)}\n`);
     const answer = await select({
       message: removeControls(`${question}${position}`),
       options: getOptions({

@@ -5,22 +5,22 @@ import { chooseConfig } from "./choose-config.ts";
 import type { ChooseConfigParams } from "./choose-config.ts";
 import { formatConfig, readConfig } from "./config.ts";
 import { readProject } from "./project.ts";
-import type { FileId } from "./protocol.ts";
 import { findTailwindImport } from "./stylesheet.ts";
-import { getVersion } from "./test-utils/fixtures.ts";
+import { getModel, getVersion } from "./test-utils/fixtures.ts";
 import { createFolder, createProject } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { getEndings } from "./tsconfig.ts";
 
 function choose(
   folder: TestFolder,
-  options: Omit<ChooseConfigParams, "project" | "manifest"> = {},
+  options: Omit<ChooseConfigParams, "project" | "version" | "model"> = {},
 ) {
   const project = readProject(folder.path);
   if (!project.ok) throw new Error(project.message);
   return chooseConfig({
     project: project.value,
-    manifest: getVersion("2026-12-15").manifest,
+    version: "2026-12-15",
+    model: getModel(getVersion("2026-12-15")),
     ...options,
   });
 }
@@ -31,7 +31,6 @@ function getFolders(base: string, name = "ui") {
     examples: base,
     components: `${base}/${name}`,
     styles: `${base}/${name}`,
-    utils: `${base}/${name}/utils`,
   };
 }
 
@@ -78,11 +77,10 @@ test.each([
           format: 1,
           version: "2026-12-15",
           css,
-          earlier: [],
           folders: getFolders(components),
           endings,
           useClient,
-          files: [],
+          components: [],
         },
         notes: [],
       },
@@ -118,12 +116,15 @@ test.each([
   "Dialog.tsx",
   "button-group.js",
   "ui.css",
-  "index.css",
+  "ui.ts",
+  "hooks.js",
+  // It has no component of its own.
+  "control.ts",
   "button/index.tsx",
 ])("takes another folder when ui has %s", (file) => {
   using folder = createProject("vite");
   folder.write(`src/components/ui/${file}`, "");
-  folder.write("src/components/ui/card.tsx", "");
+  folder.write("src/components/ui/tabs.tsx", "");
   const [name] = file.split("/");
   expect(choose(folder)).toMatchObject({
     value: {
@@ -148,80 +149,60 @@ test.each([
 test.each([
   {
     files: ["button.tsx"],
-    newFiles: ["components/button.tsx", "components/button.styles.ts"],
+    components: ["button"],
     list: "button.tsx",
     change: "ui/button to ariakit/button",
   },
   {
     files: ["Dialog.tsx"],
-    newFiles: ["components/dialog.tsx"],
+    components: ["dialog"],
     list: "Dialog.tsx",
     change: "ui/Dialog to ariakit/dialog",
   },
   {
     files: ["button/index.tsx"],
-    newFiles: ["components/button.tsx"],
+    components: ["button"],
     list: "button",
     change: "ui/button to ariakit/button",
   },
   {
     files: ["button-group.tsx", "button.tsx", "dialog.tsx", "separator.tsx"],
-    newFiles: ["components/separator.tsx"],
+    components: ["separator"],
     list: "separator.tsx, button-group.tsx, button.tsx, and 1 more",
     change: "ui/separator to ariakit/separator",
   },
   {
     // The person has no button.
     files: ["dialog.tsx"],
-    newFiles: ["components/button.tsx", "components/dialog.tsx"],
+    components: ["button", "dialog"],
     list: "dialog.tsx",
     change: "ui/dialog to ariakit/dialog",
   },
-  {
-    // The first one is the one that the person asked for.
-    files: ["button.tsx", "dialog.tsx"],
-    newFiles: ["components/dialog.tsx", "components/button.tsx"],
-    list: "dialog.tsx, button.tsx",
-    change: "ui/dialog to ariakit/dialog",
-  },
-  {
-    // Only a style recipe comes, as with the real `layer.styles.ts`.
-    files: ["button.tsx", "dialog.tsx"],
-    newFiles: ["components/button.styles.ts", "components/dialog.tsx"],
-    list: "dialog.tsx, button.tsx",
-    change: "ui/dialog to ariakit/dialog",
-  },
-] satisfies {
-  files: string[];
-  newFiles: FileId[];
-  list: string;
-  change: string;
-}[])(
+])(
   "says how to use our file in place of $files",
-  ({ files, newFiles, list, change }) => {
+  ({ files, components, list, change }) => {
     using folder = createProject("next");
     for (const file of files) {
       folder.write(`components/ui/${file}`, "");
     }
     const message = `components/ui already has ${list}, so our files go into components/ariakit. To use ours in place of yours, change your imports outside of components/ui, such as ${change}. Some props differ, so run your type check after that.`;
-    expect(choose(folder, { newFiles })).toMatchObject({
+    expect(choose(folder, { components })).toMatchObject({
       value: { notes: [{ message }] },
     });
   },
 );
 
 test.each([
-  { file: "button.tsx", newFiles: ["components/dialog.tsx"] },
-  { file: "button.tsx", newFiles: ["components/button.styles.ts"] },
-  { file: "button.css", newFiles: ["components/button.tsx"] },
-  { file: "ui.css", newFiles: ["components/button.tsx", "styles/ui.css"] },
-] satisfies { file: string; newFiles: FileId[] }[])(
-  "$file has no import to change when add brings $newFiles",
-  ({ file, newFiles }) => {
+  { file: "button.tsx", components: ["dialog"] },
+  { file: "control.ts", components: ["button"] },
+  { file: "button.css", components: ["button"] },
+])(
+  "$file has no import to change when add brings $components",
+  ({ file, components }) => {
     using folder = createProject("next");
     folder.write(`components/ui/${file}`, "");
     const message = `components/ui already has ${file}, so our files go into components/ariakit.`;
-    expect(choose(folder, { newFiles })).toMatchObject({
+    expect(choose(folder, { components })).toMatchObject({
       value: { notes: [{ message }] },
     });
   },
@@ -231,35 +212,13 @@ test.each([
   {
     folders: { components: "src/components/ui" },
     imports: { components: "@/components/ui/" },
-    expected: {
-      components: "@/components/ui",
-      utils: "@/components/ui/utils",
-    },
+    expected: { components: "@/components/ui" },
   },
   // A package of a monorepo that imports itself.
   {
-    folders: { components: "src/components" },
+    folders: { components: "src/components", styles: "src/styles" },
     imports: { components: "@acme/ui/components" },
-    expected: {
-      components: "@acme/ui/components",
-      utils: "@acme/ui/components/utils",
-    },
-  },
-  // Nobody knows how the import of the other folder starts.
-  {
-    folders: { components: "src/ui", utils: "src/lib", styles: "src/ui2" },
-    imports: { components: "@/ui" },
-    expected: { components: "@/ui" },
-  },
-  {
-    folders: { components: "src/ui", utils: "src/lib" },
-    imports: { components: "@/ui", utils: "@/lib" },
-    expected: { components: "@/ui", utils: "@/lib" },
-  },
-  {
-    folders: { utils: "src/lib" },
-    imports: { utils: "@/lib" },
-    expected: { utils: "@/lib" },
+    expected: { components: "@acme/ui/components" },
   },
   { folders: { components: "src/ui" }, imports: {}, expected: undefined },
 ])(
@@ -291,18 +250,11 @@ test("an import path needs its folder, and the right form", () => {
       "The import path for components needs a folder. Choose the folder for components too.",
   });
   const folders = { components: "src/ui" };
-  // The helpers would go into `src/ui/utils`.
-  expect(choose(folder, { folders, imports: { utils: "@/lib" } })).toEqual({
+  expect(choose(folder, { folders, imports: { components: "./ui" } })).toEqual({
     ok: false,
     code: "REQUEST",
     message:
-      "The import path for utils needs a folder. Choose the folder for utils too.",
-  });
-  expect(choose(folder, { folders, imports: { utils: "./ui" } })).toEqual({
-    ok: false,
-    code: "REQUEST",
-    message:
-      "The import path for utils is wrong: ./ui. Expected the start of an import, such as @/components/ui.",
+      "The import path for components is wrong: ./ui. Expected the start of an import, such as @/components/ui.",
   });
 });
 
@@ -319,12 +271,6 @@ test.each([
     if (!first.ok) throw new Error(first.message);
     const { config } = first.value;
     expect(config.useClient).toBe(expected);
-    const { components, examples } = config.folders;
-    config.files.push(
-      "components/button.styles.ts",
-      "components/button.tsx",
-      "utils/use-description.ts",
-    );
     folder.write("ariakit.json", formatConfig(config));
     for (const useClient of [undefined, expected]) {
       expect(choose(folder, { useClient })).toEqual({
@@ -337,7 +283,7 @@ test.each([
       code: "CONFIG",
       message: expected
         ? 'ariakit.json already has true for useClient. To change it, write false there, and remove the line "use client"; and the empty line after it from our files.'
-        : `ariakit.json already has false for useClient. To change it, write true there, and start these files with the line "use client"; and an empty line: ${components}/button.tsx, ${components}/utils/use-description.ts, our examples in ${examples}.`,
+        : 'ariakit.json already has false for useClient. To change it, write true there, and start our .tsx files, hooks.ts, and each file of ours that imports one of them with the line "use client"; and an empty line.',
     });
   },
 );
@@ -449,7 +395,7 @@ test("a package next to other apps has no useClient", () => {
 
 test("a later add can only repeat the import paths", () => {
   using folder = createProject("vite");
-  const folders = { components: "src/ui", utils: "src/lib" };
+  const folders = { components: "src/ui" };
   const first = choose(folder, { folders, imports: { components: "@/ui" } });
   if (!first.ok) throw new Error(first.message);
   folder.write("ariakit.json", formatConfig(first.value.config));
@@ -463,16 +409,17 @@ test("a later add can only repeat the import paths", () => {
     message:
       "ariakit.json already has @/ui as the import path for components. To change it, write ~/ui there, and replace @/ui in your code.",
   });
-  expect(choose(folder, { imports: { utils: "@/lib" } })).toEqual({
+  const { imports: _imports, ...config } = first.value.config;
+  folder.write("ariakit.json", formatConfig(config));
+  expect(choose(folder, { imports: { components: "@/ui" } })).toEqual({
     ok: false,
     code: "CONFIG",
-    message: "ariakit.json already has relative imports for utils.",
+    message: "ariakit.json already has relative imports for components.",
   });
 });
 
 test("other files in ui are no problem", () => {
   using folder = createProject("vite");
-  folder.write("src/components/ui/card.tsx", "");
   // We have an example with this name, but no component.
   folder.write("src/components/ui/tabs.tsx", "");
   // We have a component with this name, but no stylesheet.
@@ -482,7 +429,7 @@ test("other files in ui are no problem", () => {
   });
 });
 
-test("the styles and the helpers follow the folder of the components", () => {
+test("the styles follow the folder of the components", () => {
   using folder = createProject("vite");
   expect(
     choose(folder, { folders: { components: "./src/ui/" } }),
@@ -493,7 +440,6 @@ test("the styles and the helpers follow the folder of the components", () => {
           examples: "src/components",
           components: "src/ui",
           styles: "src/ui",
-          utils: "src/ui/utils",
         },
       },
     },
@@ -502,7 +448,6 @@ test("the styles and the helpers follow the folder of the components", () => {
     examples: "src/pages",
     components: "src/ui",
     styles: "src/styles",
-    utils: "src/lib",
   };
   expect(choose(folder, { folders })).toMatchObject({
     value: { config: { folders } },
@@ -512,7 +457,7 @@ test("the styles and the helpers follow the folder of the components", () => {
 test("the components can be in the folder of the project", () => {
   using folder = createProject("vite");
   for (const components of ["", ".", "./"]) {
-    const folders = { components: ".", styles: ".", utils: "utils" };
+    const folders = { components: ".", styles: "." };
     expect(choose(folder, { folders: { components } })).toMatchObject({
       value: { config: { folders } },
     });
@@ -521,19 +466,13 @@ test("the components can be in the folder of the project", () => {
 
 test.each([
   [{ folders: { components: "../ui" } }, "components"],
-  [{ folders: { utils: "/tmp" } }, "utils"],
+  [{ folders: { styles: "/tmp" } }, "styles"],
   [{ css: "..\\index.css" }, "css"],
 ])("refuses the path %j", (options, name) => {
   using folder = createProject("vite");
   const result = choose(folder, options);
   expect(result).toMatchObject({ ok: false, code: "REQUEST" });
   expect(!result.ok && result.message).toContain(`The path for ${name}`);
-});
-
-test("refuses one folder for the components and the helpers", () => {
-  using folder = createProject("vite");
-  const folders = { components: "src/ui", utils: "src/ui/" };
-  expect(choose(folder, { folders })).toMatchObject({ code: "REQUEST" });
 });
 
 test("ariakit.json wins, and another path is an error", () => {
@@ -554,11 +493,11 @@ test("ariakit.json wins, and another path is an error", () => {
     code: "CONFIG",
     message: "ariakit.json already has src/index.css as the stylesheet.",
   });
-  expect(choose(folder, { folders: { utils: "src/lib" } })).toEqual({
+  expect(choose(folder, { folders: { styles: "src/lib" } })).toEqual({
     ok: false,
     code: "CONFIG",
     message:
-      "ariakit.json already has src/components/ui/utils as the folder for utils.",
+      "ariakit.json already has src/components/ui as the folder for styles.",
   });
 });
 

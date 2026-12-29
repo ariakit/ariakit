@@ -2,6 +2,9 @@
 // and the MCP server. Data from the network or from a file has a Zod schema
 // here.
 import { z } from "zod";
+import type { EditedAnswer, EditedCode } from "./change-files.ts";
+import type { Whole } from "./compose/compose.ts";
+import type { Model } from "./compose/model.ts";
 
 // -----------------------------------------------------------------------------
 // Names and files
@@ -10,24 +13,18 @@ import { z } from "zod";
 export const kinds = ["examples", "components", "styles", "utils"] as const;
 
 /**
- * The kinds that can have an import path. No code imports a stylesheet of ours,
- * and only the files of one example import each other.
- */
-export const importKinds = ["components", "utils"] as const;
-
-/**
- * The four folders of a project. The style recipe of a component is in the file
- * of the component, `components/button.tsx`. Only when our server code calls
- * it, it has a file of its own, `components/layer.styles.ts`, because
- * `layer.tsx` is a client file. A style recipe without a component is in
- * `components` too, but it is no item.
- *
- * Only `examples` has folders inside.
+ * What a file is. Only `examples` has folders inside. `utils` has the helpers
+ * that examples import, and the program writes one next to the components.
  *
  * In `components` and `utils` together, no two files have the same name without
  * its ending. The same is true inside `styles`. Examples do not count.
  */
 export type Kind = (typeof kinds)[number];
+
+/** The kinds that have a folder of their own in a project. */
+export const folderKinds = ["examples", "components", "styles"] as const;
+
+export type FolderKind = (typeof folderKinds)[number];
 
 /**
  * The name of a file in a version, not its path in a project. Under `examples`,
@@ -66,13 +63,15 @@ export const nameSchema = z
 //
 // - `versions.json`: `VersionList`
 // - `versions/2027-01-14/manifest.json`: `Manifest`
-// - `versions/2027-01-14/files.json`: `VersionFiles`, only with the free files
+// - `versions/2027-01-14/files.json`: `VersionFiles` of the free examples
+// - `versions/2027-01-14/plus/<name>.json`: `VersionFiles` of one Plus example
 // - `versions/2027-01-14/docs.json`: `VersionDocs`
 // - `versions/2027-01-14/guides.json`: `VersionGuides`, only for a person with
-//   Ariakit Plus. A version from before the guides does not have it
-// - `versions/2027-01-14/plus/<name>.json`: `VersionFiles` of one Plus example
-// - `versions/2027-01-14/plus/ui.json`: `VersionFiles` of all other files with
-//   the license of Ariakit Plus, when the version has some
+//   Ariakit Plus
+// - `versions/2027-01-14/model.json`: `Model` of the free components, from
+//   which the program composes the files of a project
+// - `versions/2027-01-14/plus-model.json`: `Model` with the rest, when the
+//   version has some
 //
 // The same commit gives the same bytes, and a saved version never changes.
 // `versions.json` is the only object that changes. It is written last, and
@@ -99,9 +98,9 @@ export interface Manifest {
   commit: string;
   groups: Record<string, Group>;
   items: Record<Name, Item>;
+  /** The own files of the items, and the files that these import. */
   files: Record<FileId, FileInfo>;
-  /** All CSS files, in the order in which they must be imported. */
-  styleOrder: FileId[];
+  models: ModelHashes;
   /** The npm name and the range, such as `^0.4.45`. */
   packages: Record<string, string>;
   /**
@@ -117,6 +116,17 @@ export interface Manifest {
    */
   gone: GoneNames[];
 }
+
+/**
+ * SHA-256 of the texts of `model.json` and `plus-model.json`, in hex. With it,
+ * a program knows whether it has a model already.
+ */
+export interface ModelHashes {
+  free: string;
+  plus?: string;
+}
+
+export type ModelPart = keyof ModelHashes;
 
 export interface Group {
   title: string;
@@ -148,34 +158,25 @@ export interface Item {
   /**
    * For an example, its own files, the entry first. Two examples can have the
    * same file here, and each one gets its own copy in a project. For a
-   * component, its `.tsx` file and then its `.styles.ts` file, if it has one.
+   * component, its `.tsx` file and then its CSS file, if a project has one.
    */
   own: FileId[];
-  /**
-   * Everything that it needs, with the helpers and without the CSS files, which
-   * are in `FileInfo.styles`.
-   */
-  files: FileId[];
 }
 
 export interface FileInfo {
-  /** SHA-256 of the text in UTF-8, in hex. */
-  hash: string;
   /**
    * Each relative import, from the text in the code to the file. The text is
    * the path between the two ids, with its ending.
    */
   imports: Record<string, FileId>;
-  /** The CSS files that it needs. They are in no import. */
-  styles?: FileId[];
   /**
    * The file gets `"use client"` when `useClient` in `ariakit.json` is true.
    * True for each `.tsx` file, for each other file that calls a hook or
-   * `createContext`, and for each file of `components` or `utils` that uses the
-   * code of such a file. Never for a file that ends with `.server.ts`. A `.tsx`
-   * file of a read-only example can be a page for the server. So it is true
-   * there only when the file has the line in our repository, or calls a hook.
-   * The saved text never has the line.
+   * `createContext`, and for each file of ours that uses the code of such a
+   * file. Never for a file that ends with `.server.ts`. A `.tsx` file of a
+   * read-only example can be a page for the server. So it is true there only
+   * when the file has the line in our repository, or calls a hook. The saved
+   * text never has the line.
    */
   client?: true;
   /**
@@ -228,19 +229,18 @@ export const itemSchema = z.object({
   url: z.string().startsWith("/").optional(),
   entry: fileIdSchema,
   own: z.array(fileIdSchema),
-  files: z.array(fileIdSchema),
 }) satisfies z.ZodType<Item>;
 
 export const fileInfoSchema = z.object({
-  hash: z.string().regex(/^[0-9a-f]{64}$/),
   imports: z.record(z.string().regex(/^\.{1,2}\//), fileIdSchema),
-  styles: z.array(fileIdSchema).optional(),
   client: z.literal(true).optional(),
   packages: z.array(z.string()).optional(),
   devPackages: z.array(z.string()).optional(),
   exports: z.array(z.string()),
   license: z.enum(["MIT", "Ariakit Plus"]),
 }) satisfies z.ZodType<FileInfo>;
+
+const hashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const manifestSchema = z.object({
   format: z.literal(1),
@@ -249,7 +249,7 @@ export const manifestSchema = z.object({
   groups: z.record(z.string(), groupSchema),
   items: z.record(nameSchema, itemSchema),
   files: z.record(fileIdSchema, fileInfoSchema),
-  styleOrder: z.array(fileIdSchema),
+  models: z.object({ free: hashSchema, plus: hashSchema.optional() }),
   packages: z.record(z.string(), z.string()),
   requires: z.record(z.string(), z.string()),
   gone: z.array(
@@ -282,30 +282,32 @@ export const versionGuidesSchema = z.record(
 // -----------------------------------------------------------------------------
 
 /** A path from the project folder, such as `src/components/ui`. */
-export type Folders = Record<Kind, string>;
+export type Folders = Record<FolderKind, string>;
 
 /**
  * The start of an import of our files, such as `@/components/ui` for
- * `@/components/ui/button`. A kind that is not here has relative imports.
+ * `@/components/ui/button`. Only the files in the folder of the components have
+ * one, because no code imports a stylesheet of ours.
  */
-export type ImportPaths = Partial<Record<(typeof importKinds)[number], string>>;
+export interface ImportPaths {
+  components?: string;
+}
 
+/**
+ * The program composes our files from `components`. They have only the code
+ * that these components need, so nothing here names a file.
+ */
 export interface ProjectConfig {
   format: 1;
   version: string;
   /** The stylesheet that gets Tailwind CSS, also from another file. */
   css: string;
-  /**
-   * Versions that this project had before. `update` adds one. With it, the
-   * program finds the version of each file.
-   */
-  earlier: string[];
   folders: Folders;
   /**
    * How our files and the examples import our files. Not there when all imports
    * are relative. The ones in CSS always are.
    */
-  imports?: ImportPaths;
+  imports?: Required<ImportPaths>;
   /**
    * How the files were written. Without it, a new `tsconfig.json` looks like an
    * edit in each file.
@@ -318,27 +320,16 @@ export interface ProjectConfig {
    */
   useClient: boolean;
   /**
-   * The component, style, and helper files that we wrote, sorted, one on each
-   * line, so that Git can merge two branches. No examples: they belong to the
-   * person. After an update, a file that the new version does not have is not
-   * here, also when the person keeps it.
+   * The names of all components, sorted, one on each line, so that Git can
+   * merge two branches. A component that came along with another one is here
+   * too, because people can use it, so a later `add` never takes it away.
    */
-  files: FileId[];
+  components: string[];
   /**
-   * The files in which the person chose their own lines in a conflict, sorted,
-   * and only the ones that look like an earlier version now. `update` compares
-   * them only with our text of `version`, and of the version in `pinned`.
-   * Without this list, the same conflict would come back with each update. Not
-   * there when it is empty.
+   * The edited style recipes that stay whole, with the ones that merged into
+   * each. The files alone do not show it. Not there when it is empty.
    */
-  mine?: FileId[];
-  /**
-   * The files that stayed in an earlier version, because they need Ariakit Plus
-   * since then and the person has none, with that version. When the person gets
-   * Ariakit Plus, `update` compares them with it too. Not there when it is
-   * empty.
-   */
-  pinned?: Record<FileId, string>;
+  whole?: Whole;
 }
 
 /**
@@ -375,34 +366,21 @@ export const importPathSchema = z
     "Expected the start of an import, such as @/components/ui",
   );
 
-const projectFileIdSchema = fileIdSchema.refine(
-  (id) => !id.startsWith("examples/"),
-  "An example belongs to the person",
-);
-
 // Strict, because a person can edit this file.
 export const projectConfigSchema = z.strictObject({
   format: z.literal(1),
   version: z.string(),
   css: stylesheetPathSchema,
-  earlier: z.array(z.string()),
   folders: z.strictObject({
     examples: projectPathSchema,
     components: projectPathSchema,
     styles: projectPathSchema,
-    utils: projectPathSchema,
   }),
-  imports: z
-    .strictObject({
-      components: importPathSchema.optional(),
-      utils: importPathSchema.optional(),
-    })
-    .optional(),
+  imports: z.strictObject({ components: importPathSchema }).optional(),
   endings: z.enum(["keep", "remove"]),
   useClient: z.boolean(),
-  files: z.array(projectFileIdSchema),
-  mine: z.array(projectFileIdSchema).optional(),
-  pinned: z.record(projectFileIdSchema, z.string()).optional(),
+  components: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)),
+  whole: z.record(z.string(), z.array(z.string())).optional(),
 }) satisfies z.ZodType<ProjectConfig>;
 
 /**
@@ -431,10 +409,14 @@ export const DEFAULT_COMPONENTS = {
 // - `GET /api/cli/v1/docs?name=&version=`: `DocsAnswer`
 // - `GET /api/cli/v1/guide?topic=&version=`: `GuideAnswer`, only with Ariakit
 //   Plus
-// - `GET /api/cli/v1/files?names=a,b&version=&from=&examples=false&partial=true`:
+// - `GET /api/cli/v1/files?names=a,b&version=&from=&examples=false`:
 //   `FilesAnswer`. `from` is the version of the project, and it only goes with
 //   `version`. A `version` that is older than `from` is a `REQUEST`, so an old
 //   plan never moves a project back.
+// - `GET /api/cli/v1/model?version=&part=`: the text of a `Model`, as saved.
+//   `part` is `free` or `plus`, and `plus` needs Ariakit Plus. It is large and
+//   never changes, so a program keeps it, and asks only for a hash of
+//   `Manifest.models` that it does not have.
 // - `GET /api/cli/v1/session`: `SessionAnswer`
 // - `DELETE /api/cli/v1/session`: status 204, also after the login ended
 // - `GET /api/cli/v1/names`: `NamesAnswer`, without a sign-in
@@ -445,14 +427,10 @@ export const DEFAULT_COMPONENTS = {
 // - `User-Agent: ariakit/3.0.0-beta.1 (macOS)`
 // - `X-Ariakit-Client: cli`
 //
-// The name `ui/*` means each file of the version that is not under `examples/`,
-// also a helper that only examples use. `examples=false` leaves out the files
-// under `examples/`, and then a Plus example is no error when all of its other
-// files are free. Without Ariakit Plus, `ui/*` leaves out the texts that need
-// it. A program says with `partial=true` that it can read such an answer. When
-// it does not say so, and texts would be missing, the answer is `UPGRADE`,
-// because an old program would remove these files from the project. Without
-// `version`, the server uses the newest one.
+// The name `ui/*` means all components of the version, also the ones that the
+// person cannot have. `examples=false` leaves out the texts of the examples,
+// and then a Plus example is no error when all of its components are free.
+// Without `version`, the server uses the newest one.
 
 /** The program that asks. */
 export type Client = "cli" | "mcp";
@@ -541,22 +519,13 @@ export interface ListItem extends Pick<
 
 export interface FilesAnswer extends Answer {
   /**
-   * The manifest, only with the items of the names and the packages of
-   * `FilesAnswer.files`. Those are the packages to install. Not for `ui/*`,
-   * which brings more files than the project has: there, take only the ones
-   * that `FileInfo` names for the files of the project.
-   *
-   * `files` has an entry for each file that is not under `examples/`, and for
-   * the example files of this answer, because `placeFiles` needs the entries of
-   * the files that the project has. `styleOrder`, `requires`, and `groups` are
-   * always complete. For `ui/*`, `items` has each component, and `gone` is
-   * complete. For all other names, `gone` is empty.
+   * The manifest, only with the items of the names and with their files. For
+   * `ui/*`, `items` has each component, and `gone` is complete. For all other
+   * names, `gone` is empty. `models` has only the parts that the person can
+   * have.
    */
   manifest: Manifest;
-  /**
-   * The texts of what the names need. For `ui/*`, a person without Ariakit Plus
-   * does not get the ones with this license in `Manifest.files`.
-   */
+  /** The texts of the examples. The program composes all other files. */
   files: VersionFiles;
 }
 
@@ -568,8 +537,9 @@ export interface DocsAnswer extends Answer {
    */
   docs: string;
   /**
-   * The files of `Item.own`, as stored. `placeFiles` writes their imports. Null
-   * when the example or the component needs Plus.
+   * The files of `Item.own`, as stored. `placeFiles` writes their imports. The
+   * server sends none for a component, and the program composes them. Null when
+   * the example or the component needs Plus.
    */
   source: VersionFiles | null;
   /**
@@ -578,8 +548,7 @@ export interface DocsAnswer extends Answer {
    */
   manifest: Manifest;
   /**
-   * The other `ui/` names with a file in their `own` that a file in the `own`
-   * of this item imports, sorted. It can be only a `.styles.ts` file.
+   * The other `ui/` names with a file that an own file of this item imports.
    */
   components: Name[];
 }
@@ -800,15 +769,12 @@ export interface Plan {
   /** From `ariakit.json`, or as the first `add` chose them. */
   folders: Folders;
   /**
-   * Each file whose text changes, also `ariakit.json`, the stylesheet, and
-   * `index.css`. `ChangeProject` writes `ariakit.json` last.
+   * Each file whose text changes, also `ariakit.json` and the stylesheet.
+   * `ChangeProject` writes `ariakit.json` last.
    */
   write: { path: string; text: string; before: string | null }[];
   remove: { path: string; before: string }[];
-  /**
-   * The files with something of the person that stays: for `add`, the ones that
-   * were there, and for `update`, the ones with an edit, also a merged one.
-   */
+  /** The files with something of the person that stays, also a merged edit. */
   kept: string[];
   conflicts: Conflict[];
   /**
@@ -849,24 +815,15 @@ export type NoteCode =
   /** A name is gone. The message has the hint of the manifest. */
   | "GONE"
   /**
-   * The person keeps a file that the new version does not have, but we found no
-   * import of it in this project. So the edit in it can have no effect.
+   * Our code that used something of the person is in another file now, so what
+   * the person wrote can have no effect.
    */
   | "UNUSED"
-  /**
-   * A file looks like the one of an earlier version. The person can also have
-   * undone our later changes, so the message always has the file and the
-   * version. Or a file that stayed for Ariakit Plus also looks like the one of
-   * another version.
-   */
-  | "EARLIER"
   /** Only the format differs, and the program found no formatter. */
   | "FORMAT"
-  /** A file of ours is not in its place any more, so it was not updated. */
-  | "NOT_FOUND"
   /**
-   * Files of the project were free, and need Ariakit Plus now. They stay. Or
-   * `add` leaves out components of `ui/*` that need it.
+   * Components of the project were free, and need Ariakit Plus now. Their files
+   * stay. Or `add` leaves out components of `ui/*` that need it.
    */
   | "PLUS"
   /** Our files go into `ariakit`, because `ui` has a file with such a name. */
@@ -874,15 +831,18 @@ export type NoteCode =
   /** Our files start with "use client", because of another package. */
   | "CLIENT"
   /** The `note` of an item. */
-  | "NOTE";
+  | "NOTE"
+  /** Components that nobody asked for came along, because others need them. */
+  | "BROUGHT"
+  /** What happened to code that the person edited. */
+  | "EDITED";
 
 export interface Conflict {
   path: string;
   /**
-   * `removed` is a file with an edit that the new version does not have. `mine`
-   * keeps it, and `new` deletes it. Without an edit, there is no conflict: the
-   * file is deleted, or it stays when something still imports it after the
-   * update.
+   * `removed` is a file with an edit of a component that the new version does
+   * not have. `mine` keeps it, and `new` deletes it. Without an edit, there is
+   * no conflict, and the file is deleted.
    */
   kind: "lines" | "removed";
   /**
@@ -891,11 +851,6 @@ export interface Conflict {
    * lines after the update.
    */
   side?: "mine" | "new";
-  /**
-   * For `removed`, where its names are now. With a `side`, only the files that
-   * the project has after the update.
-   */
-  to?: FileId[];
   /**
    * `line` is the line in the file of the person, or, with a `side`, in the
    * file after the update.
@@ -929,6 +884,8 @@ export interface ErrorData {
   EXISTS: { paths: string[] };
   PACKAGES: Plan;
   CONFLICT: Plan;
+  /** `names` are the components to add. */
+  EDITED: { names: Name[]; edited: EditedCode[] };
 }
 
 export type ProjectCode =
@@ -961,6 +918,11 @@ export type ProjectCode =
   /** The name is newer than the project. */
   | "NEEDS_UPDATE"
   | "CONFLICT"
+  /**
+   * `add` must take code apart that the person edited, and nobody said how. It
+   * never happens for `mcp`.
+   */
+  | "EDITED"
   /**
    * A file changed between the plan and the write, and no call of ours did it.
    */
@@ -995,7 +957,7 @@ export type Result<T> =
   | { [C in Code]: ErrorResult<C> }[Code];
 
 export interface AddOptions {
-  /** An example file is written only for `cli`. */
+  /** An example is written only for `cli`. */
   client: Client;
   names: Name[];
   /**
@@ -1012,9 +974,7 @@ export interface AddOptions {
   folders?: Partial<Folders>;
   /**
    * The same rules as for `css`, but checked with `importPathSchema`. The first
-   * `add` needs the folder of the same kind too, because the two have to fit.
-   * Helpers in the folder of the components follow the import of the
-   * components.
+   * `add` needs the folder too, because the two have to fit.
    */
   imports?: ImportPaths;
   /**
@@ -1023,6 +983,13 @@ export interface AddOptions {
    * monorepo.
    */
   useClient?: boolean;
+  /**
+   * What happens to edited code that must come apart. `keep` leaves it whole,
+   * so the project has some code twice. `split` moves the shared code out, and
+   * the edits stay. An edit without a place after that keeps its code whole
+   * too. Without it, `cli` fails with `EDITED`, and `mcp` splits.
+   */
+  edited?: EditedAnswer;
   /** When it aborts, the promise rejects with its reason. */
   signal?: AbortSignal;
 }
@@ -1080,13 +1047,24 @@ export type GetList = (options: {
   signal?: AbortSignal;
 }) => Promise<Result<ListAnswer>>;
 
+/** An answer with the source as `add` writes it. */
+export interface ComposedDocs extends DocsAnswer {
+  /**
+   * What the source comes from. Not there without `hasSource`, or when the
+   * person cannot have the source.
+   */
+  model?: Model;
+}
+
 /** `project` and `signal` work as in `GetList`. */
 export type GetDocs = (options: {
   client: Client;
   name: Name;
   project?: string;
+  /** Without it, the answer only has the docs. */
+  hasSource?: boolean;
   signal?: AbortSignal;
-}) => Promise<Result<DocsAnswer>>;
+}) => Promise<Result<ComposedDocs>>;
 
 /**
  * Always from the newest version, because a guide does not depend on the files
@@ -1182,7 +1160,7 @@ export const loginFileSchema = z.object({
 //   CHANGED, BUSY, INSTALL, WRITE, and NETWORK. Only a WRITE with the paths of
 //   files that could not go back means that something changed.
 // - Exit 2: a person must act first. The codes are UPGRADE, SIGN_IN, PLUS, CSS,
-//   PACKAGES, NEEDS_UPDATE, and CONFLICT.
+//   PACKAGES, NEEDS_UPDATE, CONFLICT, and EDITED.
 // - When a full disk takes the output, exit 0 and 2 become 1. Only a command
 //   that already changed something, such as `add`, still ends with 0.
 // - Exit 130: somebody pressed Ctrl+C. All files of the project are as before,

@@ -1,5 +1,7 @@
 import type { VersionList } from "ariakit/protocol";
 import { manifestSchema } from "ariakit/protocol";
+import type { z } from "zod";
+import { previousManifestSchema } from "../../../../app/src/lib/cli-version.ts";
 import { readVersionList } from "../../../../app/src/lib/versions.ts";
 import type { Bucket } from "./bucket.ts";
 import type { VersionFolder } from "./folder.ts";
@@ -33,9 +35,13 @@ export async function readListedVersions(bucket: Bucket, id: string) {
 }
 
 /** Returns null for a version that is not there, or not complete. */
-async function readSavedManifest(bucket: Bucket, id: string) {
+async function readSavedManifest<T>(
+  bucket: Bucket,
+  id: string,
+  schema: z.ZodType<T>,
+) {
   const text = await bucket.read(`versions/${id}/manifest.json`);
-  return text === null ? null : manifestSchema.parse(JSON.parse(text));
+  return text === null ? null : schema.parse(JSON.parse(text));
 }
 
 export interface CommitInfo {
@@ -60,21 +66,25 @@ export async function findVersionId(
     const id = i === 1 ? day : `${day}-${i}`;
     if (versions.some((version) => version.id === id)) continue;
     // A deploy can stop after the upload and before the list.
-    const manifest = await readSavedManifest(bucket, id);
+    const manifest = await readSavedManifest(bucket, id, manifestSchema);
     if (!manifest || manifest.commit === commit) return id;
   }
 }
 
 /**
- * Returns the manifest of the last version before the one of the commit, or
- * null when there is none. Skips a version whose files are gone.
+ * Returns what a build needs of the last version before the one of the commit,
+ * or null when there is none. Skips a version whose files are gone.
  */
 export async function readPreviousManifest(bucket: Bucket, commit: string) {
   const versions = await readVersions(bucket);
   const index = versions.findIndex((version) => version.commit === commit);
   const earlier = index === -1 ? versions : versions.slice(0, index);
   for (const { id } of earlier.toReversed()) {
-    const manifest = await readSavedManifest(bucket, id);
+    const manifest = await readSavedManifest(
+      bucket,
+      id,
+      previousManifestSchema,
+    );
     if (manifest) return manifest;
   }
   return null;
@@ -89,7 +99,8 @@ export async function uploadVersion(
   bucket: Bucket,
   { id, files }: VersionFolder,
 ) {
-  const isComplete = (await readSavedManifest(bucket, id)) !== null;
+  const isComplete =
+    (await readSavedManifest(bucket, id, manifestSchema)) !== null;
   for (const [name, text] of files) {
     const path = `versions/${id}/${name}`;
     if ((await bucket.read(path)) === text) continue;
@@ -109,7 +120,7 @@ export async function uploadVersion(
 export async function listVersion(bucket: Bucket, id: string) {
   const versions = await readVersions(bucket);
   if (versions.some((version) => version.id === id)) return;
-  const manifest = await readSavedManifest(bucket, id);
+  const manifest = await readSavedManifest(bucket, id, manifestSchema);
   if (!manifest) throw new Error(`Version ${id} is not complete`);
   const list: VersionList = {
     format: 1,

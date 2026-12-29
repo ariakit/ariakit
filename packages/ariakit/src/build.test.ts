@@ -29,9 +29,14 @@ test("licenses.txt has the license of each package in the program", async () => 
     "fast-string-truncated-width",
     "fast-string-width",
     "fast-wrap-ansi",
+    "nanoid",
     "node-diff3",
+    "picocolors",
+    "postcss",
+    "prettier",
     "semver",
     "sisteransi",
+    "source-map-js",
     "zod",
   ]);
   const count = (author: string) =>

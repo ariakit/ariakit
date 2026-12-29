@@ -27,7 +27,12 @@ import {
   clientSchema,
   serverCodes,
 } from "../protocol.ts";
-import { getVersion, lockFiles, versionList, versions } from "./fixtures.ts";
+import {
+  getVersion,
+  lockComponents,
+  versionList,
+  versions,
+} from "./fixtures.ts";
 import type { Version } from "./fixtures.ts";
 
 export interface TestRequest {
@@ -52,8 +57,8 @@ export interface TestServer extends AsyncDisposable {
   /** Whether the account has Ariakit Plus. */
   plus: boolean;
   notice: string;
-  /** The components that are free only in the first version. */
-  lockedIds: FileId[];
+  /** The components that are free only in the first version, by their names. */
+  lockedNames: string[];
   /**
    * The newest version. The first one stands for the time before the second.
    */
@@ -100,18 +105,6 @@ function isExample(id: FileId) {
   return id.startsWith("examples/");
 }
 
-/** Whether a file that is not under `examples/` needs Ariakit Plus. */
-function isPlusPart(manifest: Manifest, id: FileId) {
-  return !isExample(id) && manifest.files[id]?.license === "Ariakit Plus";
-}
-
-/** All files that are not under `examples/`. */
-function getComponentFiles(manifest: Manifest) {
-  // The keys of a record are strings for TypeScript.
-  const ids = Object.keys(manifest.files) as FileId[];
-  return ids.filter((id) => !isExample(id));
-}
-
 /** The name of today for a name or an alias. */
 function findName(manifest: Manifest, name: Name) {
   if (Object.hasOwn(manifest.items, name)) return name;
@@ -138,11 +131,16 @@ function pick<K extends string, V>(record: Record<K, V>, keys: Iterable<K>) {
   return result;
 }
 
-/** The other `ui/` names with a file that the own files of the item import. */
-function getImportedComponents(manifest: Manifest, name: Name) {
-  const imported = (manifest.items[name]?.own ?? []).flatMap((id) =>
+/** The files that the own files of the item import. */
+function getImports(manifest: Manifest, name: Name) {
+  return (manifest.items[name]?.own ?? []).flatMap((id) =>
     Object.values(manifest.files[id]?.imports ?? {}),
   );
+}
+
+/** The other `ui/` names with a file that the own files of the item import. */
+function getImportedComponents(manifest: Manifest, name: Name) {
+  const imported = getImports(manifest, name);
   return Object.entries(manifest.items)
     .filter(([, { type }]) => type === "component")
     .filter(([other]) => other !== name)
@@ -153,26 +151,23 @@ function getImportedComponents(manifest: Manifest, name: Name) {
 
 interface PickManifestParams {
   manifest: Manifest;
-  names: Iterable<Name>;
-  /** The files that the answer is about. */
-  ids: Iterable<FileId>;
-  gone?: Manifest["gone"];
+  names: Name[];
+  hasPlus: boolean;
 }
 
 /** The manifest as `FilesAnswer` describes it. */
-function pickManifest({ manifest, names, ids, gone = [] }: PickManifestParams) {
-  const files = pick(manifest.files, ids);
-  const packages = Object.values(files).flatMap((file) => [
-    ...(file.packages ?? []),
-    ...(file.devPackages ?? []),
+function pickManifest({ manifest, names, hasPlus }: PickManifestParams) {
+  const { free, plus } = manifest.models;
+  const ids = names.flatMap((name) => [
+    ...(manifest.items[name]?.own ?? []),
+    ...getImports(manifest, name),
   ]);
-  const allIds = new Set([...getComponentFiles(manifest), ...ids]);
   return {
     ...manifest,
     items: pick(manifest.items, names),
-    files: pick(manifest.files, [...allIds].sort()),
-    packages: pick(manifest.packages, [...new Set(packages)].sort()),
-    gone,
+    files: pick(manifest.files, [...new Set(ids)].sort()),
+    models: hasPlus && plus ? { free, plus } : { free },
+    gone: [],
   };
 }
 
@@ -198,7 +193,7 @@ export async function startServer(): Promise<TestServer> {
     interval: 5,
     plus: false,
     notice: "",
-    lockedIds: [] as FileId[],
+    lockedNames: [] as string[],
     latest: versions[1] as Version | null,
     error: null as ServerCode | null,
     heldPath: null as string | null,
@@ -216,7 +211,9 @@ export async function startServer(): Promise<TestServer> {
     }
     const data = getVersion(version);
     return {
-      ...(version === versions[0] ? data : lockFiles(data, state.lockedIds)),
+      ...(version === versions[0]
+        ? data
+        : lockComponents(data, state.lockedNames)),
       answer: {
         version,
         latest: isOlder(newest, version) ? version : newest,
@@ -294,21 +291,24 @@ export async function startServer(): Promise<TestServer> {
     const item = manifest.items[name];
     if (!item) throw new Error(`${name} has no item`);
     const isLocked = !!item.plus && !state.plus;
-    const imported = item.own.flatMap((id) =>
-      Object.values(manifest.files[id]?.imports ?? {}),
+    const answerManifest = pickManifest({
+      manifest,
+      names: [name],
+      hasPlus: state.plus,
+    });
+    const packages = Object.values(answerManifest.files).flatMap(
+      ({ packages = [], devPackages = [] }) => [...packages, ...devPackages],
     );
+    const texts = { ...version.files, ...version.plus };
     return {
       ...answer,
       name,
       docs: version.docs[name] ?? "",
-      source: isLocked
-        ? null
-        : pick({ ...version.files, ...version.plus }, item.own),
-      manifest: pickManifest({
-        manifest,
-        names: [name],
-        ids: [...item.own, ...imported],
-      }),
+      source: isLocked ? null : pick(texts, item.own.filter(isExample)),
+      manifest: {
+        ...answerManifest,
+        packages: pick(manifest.packages, [...new Set(packages)].sort()),
+      },
       components: getImportedComponents(manifest, name),
     };
   };
@@ -366,8 +366,10 @@ export async function startServer(): Promise<TestServer> {
     }
     const hasExamples = search.get("examples") !== "false";
     const locked = names.filter((name) => manifest.items[name]?.plus);
-    const hasPlusPart = items.some((item) =>
-      item.files.some((id) => isPlusPart(manifest, id)),
+    const isPlusComponent = (name: Name) =>
+      name.startsWith("ui/") && !!manifest.items[name]?.plus;
+    const hasPlusPart = names.some((name) =>
+      [name, ...getImportedComponents(manifest, name)].some(isPlusComponent),
     );
     const needsPlus = hasPlusPart || (hasExamples && locked.length > 0);
     if (needsPlus && !state.plus) {
@@ -386,41 +388,52 @@ export async function startServer(): Promise<TestServer> {
         command: `npx ariakit@latest ${command}`,
       });
     }
-    const ids = new Set(items.flatMap((item) => item.files));
-    if (hasAll) {
-      for (const id of getComponentFiles(manifest)) {
-        if (!state.plus && isPlusPart(manifest, id)) {
-          if (search.get("partial") === "true") continue;
-          throw new ServerError(errorExamples.UPGRADE.answer);
-        }
-        ids.add(id);
-      }
-    }
-    for (const id of [...ids]) {
-      for (const style of manifest.files[id]?.styles ?? []) {
-        ids.add(style);
-      }
-    }
-    // The CSS files of an example stay, because the own code of the person can
-    // use their classes.
-    if (!hasExamples) {
-      for (const id of [...ids].filter(isExample)) {
-        ids.delete(id);
-      }
-    }
     const componentNames = Object.keys(manifest.items).filter((name) =>
       name.startsWith("ui/"),
     );
+    const own = items.flatMap((item) => item.own);
     return {
       ...answer,
-      manifest: pickManifest({
-        manifest,
-        names: hasAll ? new Set([...names, ...componentNames]) : names,
-        ids,
+      manifest: {
+        ...pickManifest({
+          manifest,
+          names: hasAll
+            ? [...new Set([...names, ...componentNames])].sort()
+            : names,
+          hasPlus: state.plus,
+        }),
         gone: hasAll ? manifest.gone : [],
-      }),
-      files: pick({ ...version.files, ...version.plus }, [...ids].sort()),
+      },
+      files: hasExamples
+        ? pick(
+            { ...version.files, ...version.plus },
+            [...new Set(own)].filter(isExample).sort(),
+          )
+        : {},
     };
+  };
+
+  /** The text of a part of the model. */
+  const getModelText = (search: URLSearchParams) => {
+    const [version, part] = [search.get("version"), search.get("part")];
+    if (version == null || !(part === "free" || part === "plus")) {
+      const message =
+        "The model needs a version, and free or plus as the part.";
+      throw new ServerError({ code: "REQUEST", message });
+    }
+    const { modelTexts } = getAnswer(version || "nothing");
+    if (part === "plus" && !state.plus) {
+      throw new ServerError({
+        code: "PLUS",
+        message: "These components need Ariakit Plus.",
+        url: "/plus",
+        command: "npx ariakit@latest list",
+      });
+    }
+    const text = modelTexts[part];
+    if (text) return text;
+    const message = `The version ${version} does not exist.`;
+    throw new ServerError({ code: "VERSION", message });
   };
 
   const getNames = (): NamesAnswer => {
@@ -555,7 +568,7 @@ export async function startServer(): Promise<TestServer> {
         return send(200, answer);
       }
       const sendAnswer = (
-        answer: ListAnswer | DocsAnswer | GuideAnswer | FilesAnswer,
+        answer: ListAnswer | DocsAnswer | GuideAnswer | FilesAnswer | string,
       ) => {
         if (client.data === "mcp" && !state.plus) {
           throw new ServerError({
@@ -565,7 +578,9 @@ export async function startServer(): Promise<TestServer> {
             command: "npx ariakit@latest list",
           });
         }
-        send(200, answer);
+        if (typeof answer !== "string") return send(200, answer);
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(answer);
       };
       if (address === "GET /api/cli/v1/list") {
         return sendAnswer(getList(searchParams));
@@ -578,6 +593,9 @@ export async function startServer(): Promise<TestServer> {
       }
       if (address === "GET /api/cli/v1/files") {
         return sendAnswer(getFiles(searchParams));
+      }
+      if (address === "GET /api/cli/v1/model") {
+        return sendAnswer(getModelText(searchParams));
       }
       const message = `There is no address ${address}`;
       throw new ServerError({ code: "REQUEST", message });

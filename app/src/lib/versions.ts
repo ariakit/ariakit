@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { Name, VersionList } from "ariakit/protocol";
+import type { ModelPart, Name, VersionList } from "ariakit/protocol";
 import {
   manifestSchema,
   versionDocsSchema,
@@ -24,11 +24,16 @@ import type { z } from "zod";
 export interface VersionStore {
   /** Returns the JSON of a file, or null when there is no such file. */
   read: (path: string) => Promise<unknown>;
+  /** Returns the text of a file as it is, without reading all of it first. */
+  open: (path: string) => Promise<ReadableStream | null>;
 }
 
 /** The part of `R2Bucket` that this needs. */
 export interface VersionBucket {
-  get: (path: string) => Promise<{ json: () => Promise<unknown> } | null>;
+  get: (path: string) => Promise<{
+    body: ReadableStream;
+    json: () => Promise<unknown>;
+  } | null>;
 }
 
 /** Without a bucket, there is no saved version. */
@@ -40,12 +45,16 @@ export function createBucketStore(
       const object = await bucket?.get(path);
       return object ? object.json() : null;
     },
+    async open(path) {
+      const object = await bucket?.get(path);
+      return object?.body ?? null;
+    },
   };
 }
 
 /** Returns null before the first saved version. */
 export async function readVersionList(
-  store: VersionStore,
+  store: Pick<VersionStore, "read">,
 ): Promise<VersionList | null> {
   const list = await store.read("versions.json");
   return list == null ? null : versionListSchema.parse(list);
@@ -86,25 +95,33 @@ export function readDocs(store: VersionStore, version: string) {
 }
 
 /** The guides are only for a person with Ariakit Plus. */
-export async function readGuides(store: VersionStore, version: string) {
-  const path = `${version}/guides.json`;
-  // A version from before the guides has no such file.
-  return (await findFile(store, path, versionGuidesSchema)) ?? {};
+export function readGuides(store: VersionStore, version: string) {
+  return readFile(store, `${version}/guides.json`, versionGuidesSchema);
 }
 
-/** The files of a version, without the ones that need Ariakit Plus. */
+/** The files of the free examples. */
 export function readFiles(store: VersionStore, version: string) {
   return readFile(store, `${version}/files.json`, versionFilesSchema);
 }
 
-/**
- * The files of one Plus example, or for the name `ui` the ones of all
- * components with Ariakit Plus. They are only for a person who has it.
- */
+/** The files of one Plus example. They are only for a person who has it. */
 export function readPlusFiles(
   store: VersionStore,
   version: string,
   name: Name,
 ) {
   return readFile(store, `${version}/plus/${name}.json`, versionFilesSchema);
+}
+
+/**
+ * What the program composes our components from. `plus` is the part that needs
+ * Ariakit Plus. It is large, and the server never reads it.
+ */
+export function openModel(
+  store: VersionStore,
+  version: string,
+  part: ModelPart,
+) {
+  const name = part === "free" ? "model" : "plus-model";
+  return store.open(`versions/${version}/${name}.json`);
 }

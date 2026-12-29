@@ -17,6 +17,15 @@ export function privateJson(data: unknown, init: ResponseInit = {}) {
   return Response.json(data, { ...init, headers });
 }
 
+/** The same for a saved JSON, which this passes on without reading it. */
+export function privateJsonStream(stream: ReadableStream) {
+  const headers = {
+    "cache-control": "private, no-store",
+    "content-type": "application/json",
+  };
+  return new Response(stream, { headers });
+}
+
 /**
  * Wraps a route whose queries have an email address. Astro would log a failed
  * query with all its values.

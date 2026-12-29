@@ -9,11 +9,18 @@
 import fs from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
+import { joinModels, modelSchema } from "ariakit/compose/model";
 import { manifestSchema, versionFilesSchema } from "ariakit/protocol";
+import type { WholeFiles } from "../../../../app/src/lib/cli-version.ts";
 import { packWorkspace } from "./packages.ts";
 import { checkPages } from "./pages.ts";
 import { createProject, getExamples } from "./projects.ts";
-import type { Project, ProjectKind, TestVersion } from "./projects.ts";
+import type {
+  Project,
+  ProjectKind,
+  ProjectLayout,
+  TestVersion,
+} from "./projects.ts";
 import { CommandError, run } from "./run.ts";
 import { getUnknownUtilities } from "./utilities.ts";
 
@@ -29,7 +36,13 @@ function readVersion(dir: string): TestVersion {
   const manifest = manifestSchema.parse(read("manifest.json"));
   const plusFiles = fs.globSync("plus/**/*.json", { cwd: dir });
   const files = Object.assign(read("files.json"), ...plusFiles.map(read));
-  return { manifest, files: versionFilesSchema.parse(files) };
+  const free = modelSchema.parse(read("model.json"));
+  const model = manifest.models.plus
+    ? joinModels(free, modelSchema.parse(read("plus-model.json")))
+    : free;
+  // The build of this checkout wrote it.
+  const whole: WholeFiles = read("whole.json");
+  return { manifest, files: versionFilesSchema.parse(files), model, whole };
 }
 
 /** Runs one check and prints its problems. Returns whether it has none. */
@@ -45,8 +58,8 @@ async function check(name: string, getProblems: () => Promise<string[]>) {
 }
 
 /** Checks the output of a tool of a project, which fails with its problems. */
-function checkTool({ kind, dir }: Project, ...args: string[]) {
-  return check(`${args.join(" ")} (${kind})`, async () => {
+function checkTool({ name, dir }: Project, ...args: string[]) {
+  return check(`${args.join(" ")} (${name})`, async () => {
     await run("pnpm", ["exec", ...args], dir);
     return [];
   });
@@ -60,7 +73,7 @@ function readStyles(dir: string) {
     .join("\n");
 }
 
-async function checkVite(project: Project, files: Record<string, string>) {
+async function checkVite(project: Project, { files, whole }: TestVersion) {
   const results = await Promise.all([
     checkTool(project, "vite", "build"),
     checkTool(project, "tsc", "-b"),
@@ -76,8 +89,8 @@ async function checkVite(project: Project, files: Record<string, string>) {
   ]);
   const [isBuilt] = results;
   if (!isBuilt) return { isBuilt, isRight: false };
-  const hasUtilities = await check("utilities (vite)", async () =>
-    getUnknownUtilities(files, readStyles(project.dir)),
+  const hasUtilities = await check(`utilities (${project.name})`, async () =>
+    getUnknownUtilities({ ...files, ...whole.texts }, readStyles(project.dir)),
   );
   return { isBuilt, isRight: hasUtilities && results.every(Boolean) };
 }
@@ -102,41 +115,46 @@ export async function runCLIVersionTest({
     packages === "workspace"
       ? await packWorkspace(packageNames, join(root, "archives"))
       : {};
-  const createProjectOf = (kind: ProjectKind) =>
-    createProject({ kind, dir: join(root, kind), version, archives });
-  const vite = createProjectOf("vite");
-  const next = createProjectOf("next");
+  const createProjectOf = (kind: ProjectKind, layout?: ProjectLayout) =>
+    createProject({ kind, layout, root, version, archives });
+  const vite = await createProjectOf("vite");
+  const next = await createProjectOf("next");
+  // The files as they are in the repository.
+  const whole = await createProjectOf("vite", "whole");
   // One after the other, because an install that still runs when the other one
   // fails would write into the folder again after the cleanup.
-  for (const { dir } of [vite, next]) {
+  for (const { dir } of [vite, next, whole]) {
     const install = () => run("pnpm", ["install"], dir);
     // A request to npm can fail.
     await install().catch(install);
   }
 
-  const [{ isBuilt, isRight }, isNextBuilt, isNextRight] = await Promise.all([
-    checkVite(vite, version.files),
-    // It also checks the types.
-    checkTool(next, "next", "build"),
-    checkTool(
-      next,
-      "eslint",
-      "--max-warnings=0",
-      // The rule asks for the image component of Next.js, and our examples are
-      // for all frameworks.
-      "--rule=@next/next/no-img-element: off",
-      // Our props are an interface also when they add nothing of their own.
-      '--rule=@typescript-eslint/no-empty-object-type: [error, { allowInterfaces: "with-single-extends" }]',
-    ),
-  ]);
+  const [isViteRight, wholeResult, isNextBuilt, isNextRight] =
+    await Promise.all([
+      checkVite(vite, version).then(({ isRight }) => isRight),
+      checkVite(whole, version),
+      // It also checks the types.
+      checkTool(next, "next", "build"),
+      checkTool(
+        next,
+        "eslint",
+        "--max-warnings=0",
+        // The rule asks for the image component of Next.js, and our examples are
+        // for all frameworks.
+        "--rule=@next/next/no-img-element: off",
+        // Our props are an interface also when they add nothing of their own.
+        '--rule=@typescript-eslint/no-empty-object-type: [error, { allowInterfaces: "with-single-extends" }]',
+      ),
+    ]);
   const names = getExamples(version.manifest).map(([name]) => name);
+  // The composed files must also give the same pages as the whole ones.
   const hasPages =
-    isBuilt &&
+    wholeResult.isBuilt &&
     isNextBuilt &&
-    (await check(`${names.length} pages (vite and next)`, () =>
-      checkPages(vite, next, names),
+    (await check(`${names.length} pages (${whole.name} and ${next.name})`, () =>
+      checkPages(whole, next, names),
     ));
-  if (!isRight || !isNextRight || !hasPages) {
+  if (!isViteRight || !wholeResult.isRight || !isNextRight || !hasPages) {
     process.exitCode = 1;
   }
 }

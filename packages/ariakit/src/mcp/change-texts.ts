@@ -1,6 +1,5 @@
 import { getCommand } from "../next-steps.ts";
 import type { AddOptions, Conflict, Plan } from "../protocol.ts";
-import { getPath } from "../update-files.ts";
 import {
   addNotice,
   count,
@@ -12,7 +11,7 @@ import {
 import { getByteLength, MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
 export const ADD_DESCRIPTION =
-  'Add Ariakit UI components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It runs the formatter and the linter that the project has installed. It does not install npm packages: the answer has their names and versions.';
+  'Add Ariakit UI components to a React project. It writes files with only the code that the components of the project need, and it puts its imports and its theme at the start of the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. A later add can move shared code from a file to a new one, and the changes of the user stay. It never replaces a file of the user. It runs the formatter and the linter that the project has installed. It does not install npm packages: the answer has their names and versions.';
 
 export const UPDATE_DESCRIPTION =
   "Update the Ariakit UI components of a React project to the newest version, and keep the edits of the user. It changes only the Ariakit files: when a name moves to another file, the answer says it, and you change the imports in your other files. It runs the formatter that the project has installed. Call it when the user wants the newest version, or after they said yes to an update, such as for a component that only the newest version has. You do not need the number of a version. Without apply, it changes nothing and returns the plan. Show the plan to the user, and then call it again with apply: true. When the user and Ariakit changed the same lines, the files keep the lines of the user, and the answer has the new lines, which you then bring into the code.";
@@ -76,6 +75,7 @@ export function getAddCommand({
   folders = {},
   imports = {},
   useClient,
+  edited,
 }: Omit<AddOptions, "client" | "signal">) {
   return getCommand(
     "add",
@@ -94,11 +94,15 @@ export function getAddCommand({
     ...(useClient == null
       ? []
       : [useClient ? "--use-client" : "--no-use-client"]),
+    ...(edited ? ["--edited", edited] : []),
   );
 }
 
 export function getAddText(plan: Plan, notice?: string) {
-  const { project, from, to, items, css, write, kept } = plan;
+  const { project, from, to, items, css, write, remove, kept } = plan;
+  const changedPaths = new Set(
+    write.flatMap(({ path, before }) => (before == null ? [] : path)),
+  );
   const names = new Intl.ListFormat("en").format(
     items.map((item) =>
       isExample(item) ? `the UI components of ${item.name}` : item.name,
@@ -119,7 +123,18 @@ export function getAddText(plan: Plan, notice?: string) {
     body: joinBlocks(
       getNotes(plan.notes),
       getWrittenFiles(plan),
-      getPathList("Files that were there, and did not change:", kept),
+      getPathList(
+        "Deleted files:",
+        remove.map(({ path }) => path),
+      ),
+      getPathList(
+        "Changed files that keep the changes of the user:",
+        kept.filter((path) => changedPaths.has(path)),
+      ),
+      getPathList(
+        "Files that were there, and did not change:",
+        kept.filter((path) => !changedPaths.has(path)),
+      ),
     ),
     cut: "There are more files than one answer can have.",
     footer: joinBlocks(
@@ -178,19 +193,6 @@ function isBlank({ mine, new: next }: Conflict["parts"][number]) {
   return !`${mine}${next}`.trim();
 }
 
-function getRemovedText({ to = [], parts }: Conflict, plan: Plan) {
-  const paths = to.map((id) => getPath(id, plan)).join(", ");
-  const lines = parts.map((part) =>
-    isBlank(part)
-      ? `Line ${part.line}: no lines, or only empty ones`
-      : `Line ${part.line}\n${indent(part.mine)}`,
-  );
-  return [
-    `The new version does not have this file, and its code is in ${paths} now. It stays, because it has other lines than ours. Make the edits of the user in the new place, change the imports of this file, and delete it when nothing uses it any more. The lines of the user:`,
-    ...lines,
-  ].join("\n");
-}
-
 function getLinesText({ parts }: Conflict) {
   const texts = parts.map((part) => {
     if (isBlank(part)) {
@@ -204,54 +206,33 @@ function getLinesText({ parts }: Conflict) {
 }
 
 /** A file that is only gone has nothing that the agent can merge. */
-function canMerge({ kind, to }: Conflict) {
-  return kind === "lines" || !!to?.length;
+function canMerge({ kind }: Conflict) {
+  return kind === "lines";
 }
 
-/** Whether a note must be next to the lines of a conflict. */
-function isConflictNote({ code, path }: Plan["notes"][number], plan: Plan) {
-  const conflict = plan.conflicts.find((conflict) => conflict.path === path);
-  if (!conflict || !canMerge(conflict)) return false;
-  // Such as the new place of a name, which the agent must know before it takes
-  // out the old code. For a renamed file, the notes about its old path stay
-  // with the other notes.
-  return code !== "UNUSED";
+/**
+ * Whether a note must be next to the lines of a conflict, such as the new place
+ * of a name, which the agent must know before it takes out the old code.
+ */
+function isConflictNote({ path }: Plan["notes"][number], plan: Plan) {
+  return plan.conflicts.some(
+    (conflict) => canMerge(conflict) && conflict.path === path,
+  );
 }
 
-// The lines of the user are then our own old ones. With them, the project would
-// never get our change.
-const formatSteps = {
-  lines:
-    "So the user probably changed nothing in this file. Take the new lines, in the format of the file, and keep a line of the user only when it is a real edit.",
-  removed:
-    "So the user probably changed nothing in this file. Move a line below to the new place only when it is a real edit.",
-} satisfies Record<Conflict["kind"], string>;
-
-function getConflictText(conflict: Conflict, plan: Plan) {
-  const { path, kind } = conflict;
-  // They say why there are so many lines, or lines that nobody changed.
-  const notes = plan.notes.filter(
-    (note) => note.path === path && isConflictNote(note, plan),
-  );
-  const messages = notes.map(({ code, message }) =>
-    code === "FORMAT" ? `${message}\n${formatSteps[kind]}` : message,
-  );
-  const text =
-    kind === "removed"
-      ? getRemovedText(conflict, plan)
-      : getLinesText(conflict);
-  return [path, ...messages, text].filter(Boolean).join("\n");
+function getConflictText(conflict: Conflict, { notes }: Plan) {
+  const { path } = conflict;
+  const messages = notes
+    .filter((note) => note.path === path)
+    .map(({ message }) => message);
+  return [path, ...messages, getLinesText(conflict)].join("\n");
 }
 
 /** The files with something to merge, such as `button.tsx (2 places)`. */
 function getMergePaths({ conflicts }: Plan) {
   return conflicts
     .filter(canMerge)
-    .map(({ path, kind, parts }) =>
-      kind === "removed"
-        ? `${path} (the new version does not have this file)`
-        : `${path} (${count(parts.length, "place")})`,
-    );
+    .map(({ path, parts }) => `${path} (${count(parts.length, "place")})`);
 }
 
 /**
@@ -282,7 +263,7 @@ export function getMergeParts(plan: Plan) {
 }
 
 const MERGE_STEP =
-  "Now change these places yourself, so that the code has both: what the user changed, and what the new version changed, such as another name. Where only one can stay, such as two values for the same thing, keep the one of the user, unless the text of a file above says something else. Check the imports of these files too. Then tell the user in one line for each place what you did.";
+  "Now change these places yourself, so that the code has both: what the user changed, and what the new version changed, such as another name. Where only one can stay, such as two values for the same thing, keep the one of the user. Check the imports of these files too. Then tell the user in one line for each place what you did.";
 
 function getMergeStep(project: string, page: number, pageCount: number) {
   if (page >= pageCount) return MERGE_STEP;

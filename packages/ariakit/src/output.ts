@@ -36,6 +36,7 @@ const personCodes: Code[] = [
   "PACKAGES",
   "NEEDS_UPDATE",
   "CONFLICT",
+  "EDITED",
 ];
 
 function getExitCode(result: Result<unknown>) {

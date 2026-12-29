@@ -1,25 +1,7 @@
-import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
+import { getModelHash } from "../model-cache.ts";
 import type { FileId, Manifest } from "../protocol.ts";
-import { getFiles, getVersion, versionList, versions } from "./fixtures.ts";
-
-function getHash(text: string) {
-  return createHash("sha256").update(text).digest("hex");
-}
-
-/** The files and all files that they import, without the CSS files. */
-function followImports(manifest: Manifest, ids: FileId[]) {
-  const found = new Set<FileId>();
-  const add = (id: FileId) => {
-    if (found.has(id)) return;
-    found.add(id);
-    for (const target of Object.values(manifest.files[id]?.imports ?? {})) {
-      add(target);
-    }
-  };
-  ids.forEach(add);
-  return [...found].sort();
-}
+import { getModel, getVersion, versionList, versions } from "./fixtures.ts";
 
 test("the list has both versions, and the second one is the newest", () => {
   expect(versionList.versions.map((version) => version.id)).toEqual(versions);
@@ -27,8 +9,9 @@ test("the list has both versions, and the second one is the newest", () => {
 });
 
 test.each(versions)("version %s is complete", (version) => {
-  const { manifest, files, docs, plus } = getVersion(version);
-  const { items, styleOrder, packages } = manifest;
+  const data = getVersion(version);
+  const { manifest, files, docs, plus, modelTexts } = data;
+  const { items, packages } = manifest;
   // The keys of a record are strings for TypeScript.
   const infos = Object.entries(manifest.files) as [
     FileId,
@@ -36,21 +19,26 @@ test.each(versions)("version %s is complete", (version) => {
   ][];
 
   expect(manifest.version).toBe(version);
-  expect({ ...files, ...plus }).toEqual(
-    getFiles(
-      version,
-      infos.map(([id]) => id),
-    ),
+  expect(manifest.models).toEqual({ free: getModelHash(modelTexts.free) });
+  expect(getModel(data).components.map((name) => `ui/${name}`)).toEqual(
+    Object.keys(items).filter((name) => name.startsWith("ui/")),
   );
   expect(Object.keys(docs).sort()).toEqual(Object.keys(items).sort());
 
+  const own = new Set(Object.values(items).flatMap((item) => item.own));
+  const examples = [...own].filter((id) => id.startsWith("examples/")).sort();
+  expect(Object.keys({ ...files, ...plus }).sort()).toEqual(examples);
+  const needed = [...own].flatMap((id) => [
+    id,
+    ...Object.values(manifest.files[id]?.imports ?? {}),
+  ]);
+  expect(infos.map(([id]) => id).sort()).toEqual([...new Set(needed)].sort());
+
   for (const [id, info] of infos) {
-    const text = files[id] ?? plus[id] ?? "";
-    expect(info.hash, `The hash of ${id}`).toBe(getHash(text));
+    const text = files[id] ?? plus[id];
     expect(id in plus, id).toBe(info.license === "Ariakit Plus");
-    for (const [importText, target] of Object.entries(info.imports)) {
-      expect(text, id).toContain(`"${importText}"`);
-      expect(manifest.files, id).toHaveProperty([target]);
+    for (const importText of Object.keys(info.imports)) {
+      if (text != null) expect(text, id).toContain(`"${importText}"`);
     }
     for (const name of [
       ...(info.packages ?? []),
@@ -58,16 +46,9 @@ test.each(versions)("version %s is complete", (version) => {
     ]) {
       expect(packages, id).toHaveProperty([name]);
     }
-    for (const style of info.styles ?? []) {
-      expect(styleOrder, id).toContain(style);
-    }
   }
-  const styles = infos.map(([id]) => id).filter((id) => id.endsWith(".css"));
-  expect([...styleOrder].sort()).toEqual(styles);
-
   for (const [name, item] of Object.entries(items)) {
     expect(manifest.groups, name).toHaveProperty([item.group]);
     expect(item.own[0], name).toBe(item.entry);
-    expect(item.files, name).toEqual(followImports(manifest, item.own));
   }
 });

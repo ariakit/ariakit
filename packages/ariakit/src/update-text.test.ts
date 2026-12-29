@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Conflict, Plan } from "./protocol.ts";
+import type { Plan } from "./protocol.ts";
 import {
   getConflictsText,
   getPlanText,
@@ -18,7 +18,6 @@ const emptyPlan: Plan = {
     examples: "src",
     components: "src/ui",
     styles: "src/ui",
-    utils: "src/ui/utils",
   },
   write: [],
   remove: [],
@@ -125,36 +124,6 @@ Deleted   0.ts, 1.ts, 2.ts, 3.ts, 4.ts`);
 Now run the type check of this project.`);
 });
 
-test("warns about the imports of a file with a chosen side", () => {
-  const write = [{ path: "src/ui/a.ts", text: "a", before: "" }];
-  const remove = [{ path: "src/ui/c.ts", before: "c" }];
-  const conflicts = ["a", "b", "c"].map((name): Conflict => ({
-    path: `src/ui/${name}.ts`,
-    kind: name === "c" ? "removed" : "lines",
-    side: "new",
-    parts: [],
-  }));
-  const plan = { ...emptyPlan, write, remove, conflicts };
-  expect(getDoneText(plan, true)).toBe(`Updated 2 files to version 2.
-Now run the type check of this project.
-Imports can be missing or double in src/ui/a.ts, src/ui/b.ts.`);
-  const message = "No file seems to import src/ui/b.ts now.";
-  const notes = [{ code: "UNUSED" as const, path: "src/ui/b.ts", message }];
-  expect(getDoneText({ ...plan, notes }, true))
-    .toBe(`Updated 2 files to version 2.
-No file seems to import src/ui/b.ts now.
-Now run the type check of this project.
-Imports can be missing or double in src/ui/a.ts.`);
-  // Without a new text, no side was in use.
-  const install = { manager: "npm" as const, commands: ["npm install a"] };
-  for (const text of [
-    getDoneText({ ...emptyPlan, conflicts, install }, true),
-    getDryRunText(plan),
-  ]) {
-    expect(text).not.toContain("Imports");
-  }
-});
-
 test("shows the difference as git does", () => {
   const lines = Array.from({ length: 30 }, (_, index) => `line ${index + 1}`);
   const before = `${lines.join("\n")}\n`;
@@ -217,10 +186,6 @@ test("shows both sides of a conflict", () => {
   const path = "src/ui/ui.css";
   const plan: Plan = {
     ...emptyPlan,
-    notes: [
-      { code: "EARLIER", path, message: "It is old." },
-      { code: "EARLIER", path: "src/ui/a.ts", message: "This is also old." },
-    ],
     conflicts: [
       {
         path,
@@ -239,7 +204,6 @@ test("shows both sides of a conflict", () => {
     .toBe(`Some of your edits do not fit version 2, so nothing was written. Choose a side for the lines below. All other changes of both sides stay.
 
 src/ui/ui.css
-  It is old.
   line 6
   yours    --color-brand: #ff0066;
   new      --color-brand: oklch(56.7% 0.15 248);
@@ -252,9 +216,8 @@ Keep each --mine and --new that the command has already, and add the choices bel
   );
 });
 
-test("shows a long conflict, a removed file, and another format", () => {
+test("shows a long conflict and a removed file", () => {
   const lines = Array.from({ length: 22 }, (_, index) => `line ${index + 1}`);
-  const message = "Only the format of src/$id/a.ts differs.";
   const plan: Plan = {
     ...emptyPlan,
     conflicts: [
@@ -270,16 +233,9 @@ test("shows a long conflict, a removed file, and another format", () => {
       {
         path: "src/ui/b.ts",
         kind: "removed",
-        to: ["utils/c.ts", "utils/d.ts"],
         parts: [{ line: 3, mine: "one\n\ntwo", new: "" }],
       },
-      {
-        path: "src/$id/a.ts",
-        kind: "lines",
-        parts: [{ line: 1, mine: "a", new: "a;" }],
-      },
     ],
-    notes: [{ code: "FORMAT", path: "src/$id/a.ts", message }],
   };
   expect(getConflictsText(plan, false)).toContain(`
 
@@ -291,13 +247,10 @@ src/ui/a.ts
   line 40: only the empty lines are different
   line 50: only the empty lines are different
 
-src/ui/b.ts: the new version does not have this file. Its names are in src/ui/utils/c.ts, src/ui/utils/d.ts now.
+src/ui/b.ts: the new version does not have this file.
   line 3
   yours  one
 
          two
-
-src/$id/a.ts
-  Only the format of src/$id/a.ts differs.
 `);
 });

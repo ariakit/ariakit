@@ -25,6 +25,7 @@ export function configure(command: Command) {
             client: "cli",
             name: getName(text),
             project: project?.path,
+            hasSource: true,
             signal,
           });
           if (!answer.ok) return answer;

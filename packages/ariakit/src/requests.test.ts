@@ -24,7 +24,9 @@ test("returns the answers of the server", async () => {
     ok: true,
     value: apiExamples.docs.answer,
   });
-  expect(await getFiles({ client: "cli", names: ["ui/separator"] })).toEqual({
+  expect(
+    await getFiles({ client: "cli", names: ["navigation/top-bar"] }),
+  ).toEqual({
     ok: true,
     value: apiExamples.files.answer,
   });
@@ -69,16 +71,15 @@ test("asks for the version of the project", async () => {
   };
   // Without ariakit.json, it is the newest one.
   expect(await getVersions()).toEqual(["2026-12-15", "2026-12-15"]);
-  const folders = { examples: "a", components: "b", styles: "b", utils: "c" };
+  const folders = { examples: "a", components: "b", styles: "b" };
   const config = formatConfig({
     format: 1,
     version: "2026-12-01",
     css: "index.css",
-    earlier: [],
     folders,
     endings: "keep",
     useClient: false,
-    files: [],
+    components: [],
   });
   project.write("ariakit.json", config);
   expect(await getVersions()).toEqual(["2026-12-01", "2026-12-01"]);
@@ -106,7 +107,6 @@ test("asks for the files of an update", async () => {
   );
   expect(Object.fromEntries(searchParams)).toEqual({
     names: "ui/*,dialog",
-    partial: "true",
     version: "2026-12-15",
     from: "2026-12-01",
     examples: "false",
@@ -128,6 +128,7 @@ test("a call with a login makes one request", async () => {
   await getList({ client: "cli" });
   await getDocs({ client: "cli", name: "dialog" });
   await getFiles({ client: "cli", names: ["dialog"] });
+  // The docs without the source need no model.
   expect(context.getRequests()).toEqual([
     "GET /api/cli/v1/list?",
     "GET /api/cli/v1/docs?name=dialog",

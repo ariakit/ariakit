@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { placeFiles } from "../place-files.ts";
+import { getModelHash } from "../model-cache.ts";
 import { CLIENT_HEADER, CLIENT_ID } from "../protocol.ts";
 import type { Client } from "../protocol.ts";
 import { startServer } from "./server.ts";
@@ -113,56 +113,35 @@ test("the newest version is never older than the asked one", async () => {
   });
 });
 
-test("ui/* brings all files and hints, but no examples", async () => {
+test("ui/* brings all components and hints, but no examples", async () => {
   await using server = await startServer();
   const { manifest, files } = await get(server, "files?names=ui/*");
-  expect(Object.keys(files)).toEqual([
-    "components/button-group.tsx",
-    "components/button.styles.ts",
-    "components/button.tsx",
-    "components/dialog.styles.ts",
-    "components/dialog.tsx",
-    "components/separator.styles.ts",
-    "components/separator.tsx",
-    "styles/button.css",
-    "styles/dialog.css",
-    "styles/ui.css",
-    "utils/highlight.server.ts",
-    "utils/use-description.ts",
+  expect(files).toEqual({});
+  const names = Object.keys(manifest.items);
+  expect(names).toEqual(names.filter((name) => name.startsWith("ui/")));
+  expect(names).toContain("ui/dialog");
+  expect(manifest.gone).toMatchObject([
+    { names: ["Badge", "BadgeProps", "badge"] },
   ]);
-  expect(Object.keys(manifest.files)).toEqual(Object.keys(files));
-  expect(manifest.gone).toMatchObject([{ names: ["edge"] }]);
 });
 
-// `add` and `docs` have only the answer about the new name.
-test.each(["files?names=ui/separator", "docs?name=ui/separator"])(
-  "%s is enough to write the imports as the project does",
-  async (path) => {
-    await using server = await startServer();
-    const { manifest, files, source } = await get(server, path);
-    const folders = {
-      examples: "src/components",
-      components: "src/components/ui",
-      styles: "src/components/ui",
-      utils: "src/components/ui/utils",
-    };
-    const result = placeFiles({
-      manifest,
-      files: files ?? source,
-      folders,
-      endings: "remove",
-      useClient: false,
-      packages: [],
-      existing: {
-        "components/button.tsx":
-          'import { button } from "@/components/ui/button.styles";\n',
-      },
-    });
-    expect(result["src/components/ui/separator.tsx"]).toContain(
-      'from "@/components/ui/separator.styles"',
-    );
-  },
-);
+test("the text of a model has the hash of the answers", async () => {
+  await using server = await startServer();
+  const getHashes = async () =>
+    (await get(server, "files?names=ui/select")).manifest.models;
+  const getText = async (part: string) => {
+    const path = `model?version=2026-12-15&part=${part}`;
+    return JSON.stringify(await get(server, path));
+  };
+  server.lockedNames = ["message"];
+  const { free } = await getHashes();
+  expect(await getHashes()).toEqual({ free });
+  expect(getModelHash(await getText("free"))).toBe(free);
+  expect(await getText("plus")).toContain('"code":"PLUS"');
+  server.plus = true;
+  const { plus } = await getHashes();
+  expect(getModelHash(await getText("plus"))).toBe(plus);
+});
 
 test("a Plus example needs Plus, but its components do not", async () => {
   await using server = await startServer();
@@ -171,9 +150,9 @@ test("a Plus example needs Plus, but its components do not", async () => {
   expect(await get(server, "docs?name=dialog/wizard")).toMatchObject({
     source: null,
   });
-  const { files } = await get(server, `${path}&examples=false`);
-  expect(files).toHaveProperty(["components/dialog.tsx"]);
-  expect(files).not.toHaveProperty(["examples/dialog/wizard.tsx"]);
+  const { manifest, files } = await get(server, `${path}&examples=false`);
+  expect(manifest.files).toHaveProperty(["components/dialog.tsx"]);
+  expect(files).toEqual({});
 
   server.plus = true;
   const answer = await get(server, path);

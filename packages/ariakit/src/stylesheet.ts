@@ -38,15 +38,6 @@ export function findTailwindImport(css: string): TailwindImport | null {
   };
 }
 
-export interface AddStylesheetImportParams {
-  /** The text of the stylesheet. */
-  css: string;
-  /** Its path from the project folder. */
-  path: string;
-  /** The path of the CSS file to import, also from the project folder. */
-  target: string;
-}
-
 /**
  * The index of the text after the import of Tailwind CSS. Another file can
  * bring Tailwind CSS too, such as one of a shared package, and then it is the
@@ -61,38 +52,101 @@ function getImportEnd(css: string) {
   return headPattern.exec(text)?.[0].length ?? 0;
 }
 
+export interface PlaceStylesheetParams {
+  /** The text of the stylesheet of the person. */
+  css: string;
+  /** Its path from the project folder. */
+  path: string;
+  /**
+   * The paths of our CSS files, in the order in which they must be imported.
+   */
+  styles: string[];
+  /** The paths of our CSS files that go away. */
+  removed?: string[];
+  /**
+   * Our theme and our rules for the whole page. Only for the first `add`, and
+   * then they belong to the person.
+   */
+  globals?: string;
+}
+
+interface StylesheetImport {
+  /** The path from the project folder. */
+  target: string;
+  start: number;
+  end: number;
+}
+
+/** The imports of files in a stylesheet, without the ones of packages. */
+function findImports(css: string, path: string): StylesheetImport[] {
+  const texts = hideCssTexts(css);
+  const folder = posix.dirname(path);
+  return [...texts.matchAll(importStatementPattern)].map((match) => {
+    const start = match.index;
+    const end = start + match[0].trimEnd().length;
+    const [, double, single, bare = ""] =
+      [
+        ...hideCssComments(css).slice(start, end).matchAll(anyImportPattern),
+      ][0] ?? [];
+    return { target: posix.join(folder, double ?? single ?? bare), start, end };
+  });
+}
+
 /**
- * Adds an import directly after the one of Tailwind CSS, or after the last one.
- * A stylesheet that has it stays as it is.
+ * Puts our imports and our theme at the start of the stylesheet of the person,
+ * so that their own rules win. An import that is there already stays where it
+ * is, and the others go to their place between our own ones.
  */
-export function addStylesheetImport({
+export function placeStylesheet({
   css,
   path,
-  target,
-}: AddStylesheetImportParams) {
+  styles,
+  removed = [],
+  globals,
+}: PlaceStylesheetParams) {
+  const eol = css.includes("\r\n") ? "\r\n" : "\n";
+  const [, quote = '"'] = /^@import\s+(["'])/m.exec(css) ?? [];
   const folder = posix.dirname(path);
-  const imports = [...hideCssComments(css).matchAll(anyImportPattern)];
-  const hasImport = imports.some(([, double, single, bare = ""]) => {
-    const importedPath = double ?? single ?? bare;
-    return posix.join(folder, importedPath) === posix.normalize(target);
-  });
-  if (hasImport) return css;
-  const end = getImportEnd(css);
-  const start = css.slice(0, end);
-  const lineEnd = css.includes("\r\n") ? "\r\n" : "\n";
-  const relativePath = posix.relative(folder, target);
-  const importPath = relativePath.startsWith(".")
-    ? relativePath
-    : `./${relativePath}`;
-  const line = `@import "${importPath}";`;
-  // Only the mark for the byte order can be there without a statement.
-  if (start.length < 2) return `${start}${line}${lineEnd}${css.slice(end)}`;
-  return [
-    start.endsWith(";") ? start : `${start};`,
-    lineEnd,
-    line,
-    css.slice(end),
-  ].join("");
+  let text = css;
+  for (const { target, start, end } of findImports(css, path).reverse()) {
+    if (!removed.some((style) => posix.normalize(style) === target)) continue;
+    const rest = text.slice(end);
+    text = text.slice(0, start) + rest.replace(/^[ \t]*\r?\n/, "");
+  }
+  for (const [index, style] of styles.entries()) {
+    const imports = findImports(text, path);
+    const find = (paths: string[]) => {
+      const targets = new Set(paths.map((path) => posix.normalize(path)));
+      return imports.filter(({ target }) => targets.has(target));
+    };
+    if (find([style]).length) continue;
+    const before = find(styles.slice(0, index)).at(-1);
+    const [after] = find(styles.slice(index + 1));
+    const relativePath = posix.relative(folder, style);
+    const importPath = relativePath.startsWith(".")
+      ? relativePath
+      : `./${relativePath}`;
+    const line = `@import ${quote}${importPath}${quote};`;
+    if (!before && after) {
+      const { start } = after;
+      text = text.slice(0, start) + line + eol + text.slice(start);
+      continue;
+    }
+    const end = before?.end ?? getImportEnd(text);
+    const start = text.slice(0, end);
+    const rest = text.slice(end);
+    // Only the mark for the byte order can be there without a statement.
+    text =
+      start.length < 2
+        ? `${start}${line}${eol}${rest}`
+        : [start, start.endsWith(";") ? "" : ";", eol, line, rest].join("");
+  }
+  if (!globals) return text;
+  const end = Math.max(0, ...findImports(text, path).map(({ end }) => end));
+  const block = globals.replaceAll("\n", eol);
+  const rest = text.slice(end).replace(/^\s*/, "");
+  const parts = [text.slice(0, end), block, ...(rest ? [rest] : [])];
+  return `${parts.join(eol + eol).trimEnd()}${eol}`;
 }
 
 function readTailwindImport(project: string, path: string) {

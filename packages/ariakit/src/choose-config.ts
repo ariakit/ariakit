@@ -1,26 +1,22 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
-import { hasEqualFolders, normalizeFolder } from "./config.ts";
+import type { Model } from "./compose/model.ts";
+import { normalizeFolder } from "./config.ts";
 import { getMissingFailure } from "./packages.ts";
-import { placePath } from "./place-files.ts";
 import { findMonorepoPackages } from "./project.ts";
 import type { Project } from "./project.ts";
 import type {
   AddOptions,
   Client,
-  FileId,
   Folders,
-  ImportPaths,
-  Manifest,
   Plan,
   ProjectConfig,
   Result,
 } from "./protocol.ts";
 import {
   DEFAULT_COMPONENTS,
-  importKinds,
+  folderKinds,
   importPathSchema,
-  kinds,
   projectPathSchema,
 } from "./protocol.ts";
 import type { ImportConfig } from "./source.ts";
@@ -34,16 +30,15 @@ export interface ChooseConfigParams extends Pick<
   project: Project;
   /** The program that asks, the command line without it. */
   client?: Client;
+  /** The version of a project without `ariakit.json`. */
+  version: string;
+  /** Names all files that a later `add` can bring. */
+  model: Pick<Model, "modules" | "css">;
   /**
-   * The version of a project without `ariakit.json`. `files` has all component
-   * files of the version, also those that nobody asked for.
+   * The names of the components that this `add` brings, for the note about
+   * another folder.
    */
-  manifest: Pick<Manifest, "version" | "files" | "items">;
-  /**
-   * The files that this `add` brings, for the note about another folder. The
-   * ones of a component that the person named come first.
-   */
-  newFiles?: FileId[];
+  components?: string[];
 }
 
 export interface ChosenConfig {
@@ -75,37 +70,38 @@ function getComponentsFolder(project: Project) {
   return folders.find((path) => existsSync(join(project.path, path))) ?? folder;
 }
 
-/** The name of a file without its endings: `layer` for `layer.styles.ts`. */
+/** The name of a file without its endings: `button` for `button.test.tsx`. */
 function getStem(name: string) {
   return name.split(".")[0] ?? name;
-}
-
-/** The names of our components, such as `layer` for `layer.styles.ts`. */
-function getComponentStems(files: FileId[]) {
-  const components = files.filter((id) => id.startsWith("components/"));
-  return new Set(components.map((id) => getStem(posix.basename(id))));
 }
 
 /**
  * The files in a folder that would get in the way of ours. It looks for all
  * files of the version, because a later `add` can bring each of them.
  */
-function findSameNames(folder: string, files: FileId[]) {
+function findSameNames(
+  folder: string,
+  { modules, css }: ChooseConfigParams["model"],
+) {
   if (!existsSync(folder)) return [];
-  const names = new Set(["index.css"]);
-  const stems = getComponentStems(files);
-  for (const id of files) {
-    if (!id.startsWith("styles/")) continue;
-    names.add(posix.basename(id));
-  }
+  const styles = new Set(css.map(({ file }) => file));
+  // The helpers of all components are in the last two.
+  const stems = new Set([
+    ...modules
+      .filter((module) => /^(?:components|styles)\//.test(module))
+      .map((module) => getStem(posix.basename(module))),
+    "ui",
+    "hooks",
+  ]);
   return readdirSync(folder)
     .filter((file) => {
       // Some file systems ignore the case.
       const name = file.toLowerCase();
-      if (names.has(name)) return true;
       // A folder `button` counts too: our `button.tsx` would win over it in the
       // import `./button`.
-      return !name.endsWith(".css") && stems.has(getStem(name));
+      return name.endsWith(".css")
+        ? styles.has(name)
+        : stems.has(getStem(name));
     })
     .sort();
 }
@@ -116,7 +112,8 @@ interface FolderMessageParams {
   /** The folder for our files, which is next to the other one. */
   other: string;
   sameNames: string[];
-  newFiles: FileId[];
+  /** As in `ChooseConfigParams`. */
+  components: string[];
 }
 
 /**
@@ -124,13 +121,10 @@ interface FolderMessageParams {
  * the ones that are there.
  */
 function getFolderMessage(params: FolderMessageParams) {
-  const { folder, other, sameNames, newFiles } = params;
-  // Many components bring `layer.styles.ts` without `layer.tsx`, and then there
-  // is no component to import.
-  const components = newFiles.filter((id) => id.endsWith(".tsx"));
+  const { folder, other, sameNames, components } = params;
   const files = sameNames.filter((name) => !name.endsWith(".css"));
-  const replaced = [...getComponentStems(components)].flatMap((stem) =>
-    files.filter((name) => getStem(name.toLowerCase()) === stem),
+  const replaced = components.flatMap((component) =>
+    files.filter((name) => getStem(name.toLowerCase()) === component),
   );
   // The names of this `add` come first, because a project can have many more.
   const names = [...new Set([...replaced, ...sameNames])];
@@ -172,35 +166,24 @@ function getPathProblem({ css, folders, imports }: ChosenPaths) {
 }
 
 /** Says what to do for another value of `useClient`. */
-function getClientChange(
-  { files, folders }: ProjectConfig,
-  manifest: ChooseConfigParams["manifest"],
-  useClient: boolean,
-) {
+function getClientChange(useClient: boolean) {
   // An update sees a file with other first lines than ours as one that the
   // person changed.
   if (!useClient) {
-    return ', and remove the line "use client"; and the empty line after it from our files';
+    return 'and remove the line "use client"; and the empty line after it from our files';
   }
-  // Some helpers without components need the line too.
-  const paths = files
-    .filter((id) => manifest.files[id]?.client)
-    .map((id) => placePath({ id, manifest, folders }));
-  // `ariakit.json` does not know the examples.
-  const examples = `our examples in ${folders.examples}`;
-  return `, and start these files with the line "use client"; and an empty line: ${[...paths, examples].join(", ")}`;
+  return 'and start our .tsx files, hooks.ts, and each file of ours that imports one of them with the line "use client"; and an empty line';
 }
 
 /** Says which option of the person is not the one in `ariakit.json`. */
 function getDifference(
   config: ProjectConfig,
-  manifest: ChooseConfigParams["manifest"],
   { css, folders, imports, useClient }: ChosenOptions,
 ) {
   if (css != null && posix.normalize(css) !== posix.normalize(config.css)) {
     return `ariakit.json already has ${config.css} as the stylesheet.`;
   }
-  for (const kind of kinds) {
+  for (const kind of folderKinds) {
     const path = folders?.[kind];
     if (path == null) continue;
     if (normalizeFolder(path) === normalizeFolder(config.folders[kind])) {
@@ -208,49 +191,21 @@ function getDifference(
     }
     return `ariakit.json already has ${config.folders[kind]} as the folder for ${kind}.`;
   }
-  for (const kind of importKinds) {
-    const path = imports?.[kind];
-    if (path == null) continue;
-    const current = config.imports?.[kind];
-    if (current == null) {
-      return `ariakit.json already has relative imports for ${kind}.`;
-    }
-    if (normalizeFolder(path) === normalizeFolder(current)) continue;
-    return `ariakit.json already has ${current} as the import path for ${kind}. To change it, write ${path} there, and replace ${current} in your code.`;
+  const path = imports?.components;
+  const current = config.imports?.components;
+  if (path != null && current == null) {
+    return "ariakit.json already has relative imports for components.";
+  }
+  if (
+    path != null &&
+    normalizeFolder(path) !== normalizeFolder(current ?? "")
+  ) {
+    return `ariakit.json already has ${current} as the import path for components. To change it, write ${path} there, and replace ${current} in your code.`;
   }
   if (useClient != null && useClient !== config.useClient) {
-    const change = getClientChange(config, manifest, useClient);
-    return `ariakit.json already has ${config.useClient} for useClient. To change it, write ${useClient} there${change}.`;
+    return `ariakit.json already has ${config.useClient} for useClient. To change it, write ${useClient} there, ${getClientChange(useClient)}.`;
   }
   return;
-}
-
-/**
- * Says which import path has no folder. Without it, we would choose the folder,
- * and the import could lead to the files of the person in another one.
- */
-function getMissingFolder({ folders = {}, imports = {} }: ChosenPaths) {
-  const kind = importKinds.find((kind) => imports[kind] && !folders[kind]);
-  if (!kind) return;
-  return `The import path for ${kind} needs a folder. Choose the folder for ${kind} too.`;
-}
-
-/** The import paths of a first `add`, or nothing for relative imports. */
-function chooseImportPaths(folders: Folders, imports: ImportPaths = {}) {
-  const chosen: ImportPaths = {};
-  for (const kind of importKinds) {
-    // Helpers in the folder of the components follow it. In another folder,
-    // nobody knows how the import starts.
-    const rest = posix.relative(folders.components, folders[kind]);
-    const followed =
-      imports.components && !/^\.\.(?:\/|$)/.test(rest)
-        ? posix.join(imports.components, rest)
-        : undefined;
-    const path = imports[kind] ?? followed;
-    if (path == null) continue;
-    chosen[kind] = normalizeFolder(path);
-  }
-  return Object.keys(chosen).length ? chosen : undefined;
 }
 
 /**
@@ -267,8 +222,8 @@ function getFolderAround(components: string) {
 function chooseFolders({
   client,
   project,
-  manifest,
-  newFiles = [],
+  model,
+  components: names = [],
   folders = {},
 }: ChooseConfigParams): {
   folders: Folders;
@@ -281,12 +236,11 @@ function chooseFolders({
       : getComponentsFolder(project);
   const getFolder = () => {
     const folder = `${base}/ui`;
-    // The keys of a record are strings for TypeScript.
-    const files = Object.keys(manifest.files) as FileId[];
-    const sameNames = findSameNames(join(project.path, folder), files);
+    const sameNames = findSameNames(join(project.path, folder), model);
     if (!sameNames.length) return folder;
     const other = `${base}/ariakit`;
-    const message = getFolderMessage({ folder, other, sameNames, newFiles });
+    const params = { folder, other, sameNames, components: names };
+    const message = getFolderMessage(params);
     notes.push({ code: "FOLDER", path: other, message });
     return other;
   };
@@ -295,9 +249,8 @@ function chooseFolders({
     examples: folders.examples ?? base,
     components,
     styles: folders.styles ?? components,
-    utils: folders.utils ?? posix.join(components, "utils"),
   };
-  for (const kind of kinds) {
+  for (const kind of folderKinds) {
     chosen[kind] = normalizeFolder(chosen[kind]);
   }
   return { folders: chosen, notes };
@@ -338,10 +291,10 @@ export interface ChosenImports extends ImportConfig {
 export function chooseImports(params: ChooseConfigParams): ChosenImports {
   const { folders, notes } = chooseFolders(params);
   const { useClient, notes: clientNotes } = chooseUseClient(params);
-  const imports = chooseImportPaths(folders, params.imports);
+  const path = params.imports?.components;
   return {
     folders,
-    ...(imports && { imports }),
+    ...(path != null && { imports: { components: normalizeFolder(path) } }),
     endings: getEndings(params.project.path, folders.components),
     useClient,
     notes: [...notes, ...clientNotes],
@@ -368,25 +321,24 @@ function getSharedTailwindFailure({ project, css }: ChooseConfigParams) {
  * project without it.
  */
 export function chooseConfig(params: ChooseConfigParams): Result<ChosenConfig> {
-  const { client, project, manifest, css } = params;
+  const { client, project, version, css, folders, imports } = params;
   const pathProblem = getPathProblem(params);
   if (pathProblem) {
     return { ok: false, code: "REQUEST", message: pathProblem };
   }
   if (project.config) {
-    const message = getDifference(project.config, manifest, params);
+    const message = getDifference(project.config, params);
     if (message) return { ok: false, code: "CONFIG", message };
     return { ok: true, value: { config: project.config, notes: [] } };
   }
-  const missingFolder = getMissingFolder(params);
-  if (missingFolder) {
-    return { ok: false, code: "REQUEST", message: missingFolder };
-  }
-  const { notes, ...imports } = chooseImports(params);
-  if (hasEqualFolders(imports.folders)) {
-    const message = "The components and the utils need two folders.";
+  // We would choose the folder, and then the import could lead to the files of
+  // the person in another one.
+  if (imports?.components && !folders?.components) {
+    const message =
+      "The import path for components needs a folder. Choose the folder for components too.";
     return { ok: false, code: "REQUEST", message };
   }
+  const { notes, ...chosen } = chooseImports(params);
   const stylesheet = getStylesheet(project.path, css, client);
   if (!stylesheet.ok) {
     const isMissing =
@@ -395,11 +347,10 @@ export function chooseConfig(params: ChooseConfigParams): Result<ChosenConfig> {
   }
   const config: ProjectConfig = {
     format: 1,
-    version: manifest.version,
+    version,
     css: stylesheet.value,
-    earlier: [],
-    ...imports,
-    files: [],
+    ...chosen,
+    components: [],
   };
   return { ok: true, value: { config, notes } };
 }

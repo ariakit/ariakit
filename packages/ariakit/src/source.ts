@@ -1,8 +1,13 @@
 import { chooseImports } from "./choose-config.ts";
-import { readOwnFiles } from "./own-files.ts";
 import { placeFiles } from "./place-files.ts";
 import type { Project } from "./project.ts";
-import type { DocsAnswer, FileId, Item, ProjectConfig } from "./protocol.ts";
+import type {
+  ComposedDocs,
+  DocsAnswer,
+  FileId,
+  Item,
+  ProjectConfig,
+} from "./protocol.ts";
 
 /** How the files of a project import each other. */
 export type ImportConfig = Pick<
@@ -16,19 +21,14 @@ export const defaultImports: ImportConfig = {
     examples: "src/components",
     components: "src/components/ui",
     styles: "src/components/ui",
-    utils: "src/components/ui/utils",
   },
   endings: "remove",
   useClient: false,
 };
 
-type ImportParams = ImportConfig &
-  Partial<Pick<Parameters<typeof placeFiles>[0], "packages" | "existing">>;
-
-function placeCode(answer: DocsAnswer, params: ImportParams) {
+function placeCode(answer: DocsAnswer, config: ImportConfig) {
   const { name, manifest, source } = answer;
   if (!source) return null;
-  const { packages = [], existing, ...config } = params;
   const files = placeFiles({
     manifest,
     files: source,
@@ -36,9 +36,8 @@ function placeCode(answer: DocsAnswer, params: ImportParams) {
     imports: config.imports,
     endings: config.endings,
     useClient: config.useClient,
-    packages,
+    packages: [],
     examples: manifest.items[name]?.type === "example" ? [name] : [],
-    existing,
   });
   const entries = Object.entries(files).filter(([path]) =>
     /\.tsx?$/.test(path),
@@ -50,15 +49,12 @@ function placeCode(answer: DocsAnswer, params: ImportParams) {
  * The files of an example or a component, from the path of each one to its
  * text, as `add` would write them into this project. Null when it needs Plus.
  */
-export function placeSource(answer: DocsAnswer, project?: Project) {
-  if (!project) return placeCode(answer, defaultImports);
-  const { path, config, dependencies } = project;
-  const { manifest } = answer;
-  return placeCode(answer, {
-    ...(config ?? chooseImports({ project, manifest })),
-    packages: Object.keys(dependencies),
-    existing: config ? readOwnFiles(path, config, manifest) : undefined,
-  });
+export function placeSource(answer: ComposedDocs, project?: Project) {
+  const { version, model } = answer;
+  if (!project || !model) return placeCode(answer, defaultImports);
+  const { config } = project;
+  const imports = config ?? chooseImports({ project, version, model });
+  return placeCode(answer, imports);
 }
 
 /** The code as one text, with the path of each file above it. */
@@ -78,24 +74,6 @@ export function isPlusSource({ name, manifest }: DocsAnswer) {
 
 type ComponentsAnswer = Pick<DocsAnswer, "manifest" | "components">;
 
-/** The files that these components bring, with everything that they import. */
-function getComponentFiles({ manifest, components }: ComponentsAnswer) {
-  const ids = Object.keys(manifest.files) as FileId[];
-  const found = new Set<FileId>();
-  const visit = (id: FileId) => {
-    if (found.has(id)) return;
-    found.add(id);
-    Object.values(manifest.files[id]?.imports ?? {}).forEach(visit);
-  };
-  for (const name of components) {
-    const path = name.replace(/^ui\//, "components/");
-    ids
-      .filter((id) => id === `${path}.tsx` || id === `${path}.styles.ts`)
-      .forEach(visit);
-  }
-  return found;
-}
-
 /**
  * The components of a name that the person can add. Without the source, the
  * person has no Ariakit Plus, so these are only the free ones.
@@ -112,10 +90,18 @@ export function getAddableComponents({
   });
 }
 
-/** The files of ours that an example needs, and that no component brings. */
-export function getHelpers(answer: ComponentsAnswer, item: Item) {
-  const found = getComponentFiles(answer);
-  return item.files.filter(
-    (id) => !id.startsWith("examples/") && !found.has(id),
+/**
+ * The files of ours that an example needs, and that no component brings. They
+ * are for the server.
+ */
+export function getHelpers(
+  { manifest }: Pick<DocsAnswer, "manifest">,
+  item: Item,
+) {
+  const ids = item.own.flatMap((id) =>
+    Object.values(manifest.files[id]?.imports ?? {}),
+  );
+  return [...new Set(ids)].filter(
+    (id) => id.startsWith("utils/") && id.endsWith(".server.ts"),
   );
 }

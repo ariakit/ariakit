@@ -20,12 +20,14 @@ import type {
   VersionFiles,
 } from "ariakit/protocol";
 import { MAX_NAMES } from "ariakit/protocol";
+import { z } from "zod";
 import { CliError } from "./cli-error.ts";
 import { getSimilar } from "./cli-names.ts";
-import { CLI_PACKAGE, getCliCommand } from "./cli.ts";
+import { getCliCommand } from "./cli.ts";
 import type { VersionStore } from "./versions.ts";
 import {
   findManifest,
+  openModel,
   readDocs,
   readFiles,
   readGuides,
@@ -94,16 +96,8 @@ function isExample(id: FileId) {
   return id.startsWith("examples/");
 }
 
-/** Whether a file that is not under `examples/` needs Ariakit Plus. */
-function isPlusPart({ files }: Manifest, id: FileId) {
-  return !isExample(id) && files[id]?.license === "Ariakit Plus";
-}
-
-/** All files that are not under `examples/`. */
-function getComponentFiles({ files }: Manifest) {
-  // The keys of a record are strings for TypeScript.
-  const ids = Object.keys(files) as FileId[];
-  return ids.filter((id) => !isExample(id));
+function isPlusFile({ files }: Manifest, id: FileId) {
+  return files[id]?.license === "Ariakit Plus";
 }
 
 /** Returns these entries of a record, which must be there. */
@@ -206,45 +200,47 @@ function getImportedComponents(manifest: Manifest, name: Name) {
 interface PickManifestParams {
   manifest: Manifest;
   names: Name[];
-  /** The files that the answer is about. */
-  ids: FileId[];
   gone?: Manifest["gone"];
+  hasPlus: AnswerParams["hasPlus"];
 }
 
 /** The manifest as `FilesAnswer` describes it. */
-function pickManifest({ manifest, names, ids, gone = [] }: PickManifestParams) {
-  const packages = ids.flatMap((id) => {
-    const file = manifest.files[id];
-    return [...(file?.packages ?? []), ...(file?.devPackages ?? [])];
-  });
+async function pickManifest({
+  manifest,
+  names,
+  gone = [],
+  hasPlus,
+}: PickManifestParams): Promise<Manifest> {
+  const ids = names.flatMap((name) => [
+    ...getItem(manifest, name).own,
+    ...getImports(manifest, name),
+  ]);
+  const { free, plus } = manifest.models;
   return {
     ...manifest,
     items: pick(manifest.items, names),
-    files: pick(manifest.files, [...getComponentFiles(manifest), ...ids]),
-    packages: pick(manifest.packages, packages),
+    files: pick(manifest.files, ids),
+    models: plus && (await hasPlus()) ? { free, plus } : { free },
     gone,
   };
 }
 
 /**
- * Reads the texts of files. `names` are the names whose examples the person can
- * have. Only for them, this reads the files of Plus examples. The caller checks
- * that the person can have the components of `ids`.
+ * Reads the texts of examples. The caller checks that the person can have all
+ * of them.
  */
 async function readTexts(
   { store, version, manifest }: AskedVersion,
   names: Name[],
-  ids: FileId[],
 ) {
-  const plusNames = names.filter((name) => {
-    const { type, plus } = getItem(manifest, name);
-    return plus && type === "example";
-  });
-  if (ids.some((id) => isPlusPart(manifest, id))) {
-    plusNames.push("ui");
-  }
+  const examples = names.filter(
+    (name) => getItem(manifest, name).type === "example",
+  );
+  const ids = examples.flatMap((name) => getItem(manifest, name).own);
+  const hasFree = ids.some((id) => !isPlusFile(manifest, id));
+  const plusNames = examples.filter((name) => getItem(manifest, name).plus);
   const texts = await Promise.all([
-    readFiles(store, version),
+    ...(hasFree ? [readFiles(store, version)] : []),
     ...plusNames.map((name) => readPlusFiles(store, version, name)),
   ]);
   const all: VersionFiles = Object.assign({}, ...texts);
@@ -286,23 +282,25 @@ export async function getDocsAnswer(params: AnswerParams): Promise<DocsAnswer> {
   const asked = await getAskedVersion(params);
   const { store, version, latest, manifest } = asked;
   const [name = askedName] = await findNames(asked, [askedName]);
-  const { own, plus } = getItem(manifest, name);
-  const canRead = !plus || (await params.hasPlus());
-  const [docs, source] = await Promise.all([
+  const canRead = !getItem(manifest, name).plus || (await params.hasPlus());
+  const [docs, source, answerManifest] = await Promise.all([
     readDocs(store, version),
-    canRead ? readTexts(asked, [name], own) : null,
+    canRead ? readTexts(asked, [name]) : null,
+    pickManifest({ manifest, names: [name], hasPlus: params.hasPlus }),
   ]);
+  const packages = Object.values(answerManifest.files).flatMap(
+    ({ packages = [], devPackages = [] }) => [...packages, ...devPackages],
+  );
   return {
     version,
     latest,
     name,
     docs: docs[name] ?? "",
     source,
-    manifest: pickManifest({
-      manifest,
-      names: [name],
-      ids: [...own, ...getImports(manifest, name)],
-    }),
+    manifest: {
+      ...answerManifest,
+      packages: pick(manifest.packages, packages),
+    },
     components: getImportedComponents(manifest, name),
   };
 }
@@ -381,7 +379,6 @@ export async function getFilesAnswer(
   const hasAll = askedNames.includes("ui/*");
   const otherNames = askedNames.filter((name) => name !== "ui/*");
   const names = Array.from(new Set(await findNames(asked, otherNames)));
-  const items = names.map((name) => getItem(manifest, name));
   const readOnlyName = names.find((name) => getItem(manifest, name).readOnly);
   if (readOnlyName) {
     const { readOnly } = getItem(manifest, readOnlyName);
@@ -390,50 +387,60 @@ export async function getFilesAnswer(
     throw new CliError({ code: "REQUEST", message });
   }
   const hasExamples = search.get("examples") !== "false";
-  const files = items.flatMap((item) => item.files);
-  const isPlusId = (id: FileId) => isPlusPart(manifest, id);
-  const needsPlus =
-    files.some(isPlusId) || (hasExamples && items.some(({ plus }) => plus));
+  const needsPlus = names.some((name) => {
+    const { type, plus } = getItem(manifest, name);
+    if (plus && (hasExamples || type === "component")) return true;
+    // A free component never needs one with Ariakit Plus.
+    return getImports(manifest, name).some(
+      (id) => !isExample(id) && isPlusFile(manifest, id),
+    );
+  });
   if (needsPlus && !(await params.hasPlus())) {
     throw getPlusError(manifest, names, hasAll);
   }
-
-  if (hasAll) {
-    const allFiles = getComponentFiles(manifest);
-    // A project can have a file from the time when it was free. So this is no
-    // error, and the program sees in the manifest why the text is missing.
-    const canHaveAll = !allFiles.some(isPlusId) || (await params.hasPlus());
-    // An old program would take a file without its text for one that is gone,
-    // and remove it.
-    if (!canHaveAll && search.get("partial") !== "true") {
-      throw new CliError({
-        code: "UPGRADE",
-        message: "This version of ariakit is too old.",
-        command: `npx ${CLI_PACKAGE}`,
-      });
-    }
-    files.push(...allFiles.filter((id) => canHaveAll || !isPlusId(id)));
-  }
-  const styles = files.flatMap((id) => manifest.files[id]?.styles ?? []);
-  // Without the examples, their CSS files stay, because the person can use the
-  // classes in their own code.
-  const answerFiles = [...files, ...styles].filter(
-    (id) => hasExamples || !isExample(id),
-  );
   const componentNames = hasAll
     ? Object.keys(manifest.items).filter((name) => name.startsWith("ui/"))
     : [];
-  return {
-    version,
-    latest,
-    manifest: pickManifest({
+  const [answerManifest, files] = await Promise.all([
+    pickManifest({
       manifest,
       names: [...names, ...componentNames],
-      ids: answerFiles,
       gone: hasAll ? manifest.gone : [],
+      hasPlus: params.hasPlus,
     }),
-    files: await readTexts(asked, hasExamples ? names : [], answerFiles),
-  };
+    hasExamples ? readTexts(asked, names) : {},
+  ]);
+  return { version, latest, manifest: answerManifest, files };
+}
+
+const modelSearchSchema = z.object({
+  version: z.string(),
+  part: z.enum(["free", "plus"]),
+});
+
+/** The text of a part of the model, as it is saved. */
+export async function getModelText({ store, search, hasPlus }: AnswerParams) {
+  const asked = modelSearchSchema.safeParse(Object.fromEntries(search));
+  if (!asked.success) {
+    const message = "The model needs a version, and free or plus as the part.";
+    throw new CliError({ code: "REQUEST", message });
+  }
+  const { version, part } = asked.data;
+  const list = await readVersionList(store);
+  if (!list?.versions.some(({ id }) => id === version)) {
+    throw getVersionError(version);
+  }
+  if (part === "plus" && !(await hasPlus())) {
+    throw new CliError({
+      code: "PLUS",
+      message: "These components need Ariakit Plus.",
+      url: "/plus",
+      command: getCliCommand("list"),
+    });
+  }
+  const text = await openModel(store, version, part);
+  if (!text) throw getVersionError(version);
+  return text;
 }
 
 export async function getNamesAnswer(

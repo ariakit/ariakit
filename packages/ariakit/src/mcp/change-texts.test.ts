@@ -33,7 +33,7 @@ describe("add", () => {
 
       New files:
       src/components/ui/button.tsx
-      src/components/ui/index.css
+      src/components/ui/button.css
       ariakit.json
 
       Changed files:
@@ -68,7 +68,7 @@ describe("add", () => {
 
       New files:
       src/components/ui/button.tsx
-      src/components/ui/index.css
+      src/components/ui/button.css
       ariakit.json
 
       Changed files:
@@ -144,7 +144,7 @@ describe("update", () => {
       { path: "src/components/ui/ui.css", text: "", before: "" },
       { path: "ariakit.json", text: "", before: "" },
     ],
-    remove: [{ path: "src/components/ui/edge.ts", before: "" }],
+    remove: [{ path: "src/components/ui/badge.tsx", before: "" }],
     kept: ["src/components/ui/ui.css"],
     notes: [
       {
@@ -164,7 +164,7 @@ describe("update", () => {
       "The plan for /projects/shop (Ariakit 2026-12-01 to 2026-12-15). Nothing changed yet.
 
       Deleted files:
-      src/components/ui/edge.ts
+      src/components/ui/badge.tsx
 
       Files that keep the edits of the user:
       src/components/ui/ui.css
@@ -192,7 +192,7 @@ describe("update", () => {
       "Updated /projects/shop (Ariakit 2026-12-01 to 2026-12-15).
 
       Deleted files:
-      src/components/ui/edge.ts
+      src/components/ui/badge.tsx
 
       Files that keep the edits of the user:
       src/components/ui/ui.css
@@ -262,7 +262,7 @@ describe("update", () => {
       // What the user can lose is there, and the notes too. Git has the rest.
       expect(text).toContain(
         `Deleted files:
-src/components/ui/edge.ts
+src/components/ui/badge.tsx
 
 Files that keep the edits of the user:
 src/components/ui/ui.css
@@ -300,14 +300,10 @@ describe("conflicts", () => {
       ],
     },
     {
-      path: "src/components/ui/edge.ts",
+      path: "src/components/ui/badge.tsx",
       kind: "removed",
       side: "mine",
-      to: ["utils/border.ts"],
-      parts: [
-        { line: 5, mine: `  class: "grid border border-current/20",`, new: "" },
-        { line: 9, mine: "", new: "" },
-      ],
+      parts: [{ line: 5, mine: `  class: "grid border",`, new: "" }],
     },
   ];
 
@@ -322,11 +318,13 @@ describe("conflicts", () => {
 
       The user and Ariakit changed the same lines in these files. They keep the lines of the user, and after the update you bring in the new ones:
       src/components/ui/ui.css (2 places)
-      src/components/ui/edge.ts (the new version does not have this file)
+
+      Files that the new version does not have, and that stay because the user changed them:
+      src/components/ui/badge.tsx
 
       New files:
       src/components/ui/button.tsx
-      src/components/ui/index.css
+      src/components/ui/button.css
       ariakit.json
 
       Changed files:
@@ -359,15 +357,12 @@ describe("conflicts", () => {
         }
       new: no lines
 
-      src/components/ui/edge.ts
-      The new version does not have this file, and its code is in src/components/ui/utils/border.ts now. It stays, because it has other lines than ours. Make the edits of the user in the new place, change the imports of this file, and delete it when nothing uses it any more. The lines of the user:
-      Line 5
-          class: "grid border border-current/20",
-      Line 9: no lines, or only empty ones
+      Files that the new version does not have, and that stay because the user changed them:
+      src/components/ui/badge.tsx
 
       New files:
       src/components/ui/button.tsx
-      src/components/ui/index.css
+      src/components/ui/button.css
       ariakit.json
 
       Changed files:
@@ -377,7 +372,7 @@ describe("conflicts", () => {
 
       This tool changed only the Ariakit files. Other files can still use a name or a prop that is different now.
 
-      Now change these places yourself, so that the code has both: what the user changed, and what the new version changed, such as another name. Where only one can stay, such as two values for the same thing, keep the one of the user, unless the text of a file above says something else. Check the imports of these files too. Then tell the user in one line for each place what you did.
+      Now change these places yourself, so that the code has both: what the user changed, and what the new version changed, such as another name. Where only one can stay, such as two values for the same thing, keep the one of the user. Check the imports of these files too. Then tell the user in one line for each place what you did.
 
       This is a local version of Ariakit."
     `);
@@ -385,56 +380,30 @@ describe("conflicts", () => {
 
   test("a note is next to the lines that it is about", () => {
     const path = "src/components/ui/ui.css";
-    const message = `Only the format of ${path} seems to differ from our text, and this project has no formatter that we know.`;
     const text = getText({
       notes: [
-        { code: "FORMAT", path, message },
         { code: "GONE", path, message: "Mine is gone." },
         { code: "UNUSED", path, message: "Nothing uses it." },
         { code: "MOVED", path: "src/a.ts", message: "Another is moved." },
       ],
     });
-    // Without the step, the old lines of ours would win as an edit.
-    const step =
-      "So the user probably changed nothing in this file. Take the new lines, in the format of the file, and keep a line of the user only when it is a real edit.";
     expect(text).toContain(
-      `\n\n${path}\n${message}\n${step}\nMine is gone.\nLine 12\n`,
+      `\n\n${path}\nMine is gone.\nNothing uses it.\nLine 12\n`,
     );
-    expect(text.split(message)).toHaveLength(2);
-    expect(text).toContain("\n\nNothing uses it.\nAnother is moved.\n\n");
-  });
-
-  test("a removed file with only another format has no new lines to take", () => {
-    const path = "src/components/ui/edge.ts";
-    const message = "Only the format seems to differ.";
-    const text = getText({ notes: [{ code: "FORMAT", path, message }] });
-    expect(text).toContain(
-      `\n${path}\n${message}\nSo the user probably changed nothing in this file. Move a line below to the new place only when it is a real edit.\n`,
-    );
-    expect(text).not.toContain("Take the new lines");
-  });
-
-  test("an agent keeps a file while something needs its names", () => {
-    const path = "src/components/ui/edge.ts";
-    const message = `edge from ${path} has no new place. Use border.`;
-    const text = getText({ notes: [{ code: "GONE", path, message }] });
-    expect(text).toContain(`\n\n${path}\n${message}\nThe new version`);
-    expect(text.split(message)).toHaveLength(2);
-    expect(text).toContain("and delete it when nothing uses it any more.");
+    expect(text.split("Mine is gone.")).toHaveLength(2);
+    expect(text).toContain("\n\nAnother is moved.\n\n");
   });
 
   test("a file that is only gone has nothing to merge", () => {
-    const gone: Conflict[] = conflicts
-      .filter(({ kind }) => kind === "removed")
-      .map((conflict) => ({ ...conflict, to: [] }));
-    const path = "src/components/ui/edge.ts";
-    const message = "Only the format seems to differ.";
-    const notes = [{ code: "FORMAT" as const, path, message }];
+    const gone = conflicts.filter(({ kind }) => kind === "removed");
+    const path = "src/components/ui/badge.tsx";
+    const message = "The new version has no ui/badge.";
+    const notes = [{ code: "GONE" as const, path, message }];
     for (const isApplied of [true, false]) {
       const text = getText({ conflicts: gone, notes }, isApplied);
       expect(text).toContain(`\n\n${message}\n\n`);
       expect(text).toContain(
-        "Files that the new version does not have, and that stay because the user changed them:\nsrc/components/ui/edge.ts\n",
+        "Files that the new version does not have, and that stay because the user changed them:\nsrc/components/ui/badge.tsx\n",
       );
       expect(text).not.toContain("the same lines");
       expect(text).not.toContain("Now change these places");
@@ -509,17 +478,7 @@ describe("conflicts", () => {
 
   test("a conflict with only empty lines says so", () => {
     const parts = [{ line: 3, mine: "\n", new: "" }];
-    const path = "src/components/ui/edge.ts";
-    const removed: Conflict = {
-      path,
-      kind: "removed",
-      side: "mine",
-      to: ["utils/border.ts"],
-      parts,
-    };
-    expect(getText({ conflicts: [removed] })).toContain(
-      "\nLine 3: no lines, or only empty ones\n",
-    );
+    const path = "src/components/ui/button.tsx";
     const lines: Conflict = { path, kind: "lines", side: "mine", parts };
     expect(getText({ conflicts: [lines] })).toContain(
       "\nLine 3: only the empty lines are different\n",
@@ -668,8 +627,8 @@ describe("the errors", () => {
         ok: false,
         code: "EXISTS",
         message:
-          "These files are in the way of ours: src/components/ui/edge.tsx.",
-        data: { paths: ["src/components/ui/edge.tsx"] },
+          "These files are in the way of ours: src/components/ui/badge.tsx.",
+        data: { paths: ["src/components/ui/badge.tsx"] },
       },
       {
         ok: false,
@@ -680,7 +639,7 @@ describe("the errors", () => {
         ok: false,
         code: "CONFIG",
         message:
-          'ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.',
+          'ariakit.json has a Git conflict in line 3. Keep the "components" and the "whole" of both sides. If the "version" is different too, keep the older one, and then run update.',
       },
       {
         ok: false,
@@ -706,7 +665,7 @@ describe("the errors", () => {
       Follow this message. Then call update again without "apply" and "version".
 
       EXISTS
-      These files are in the way of ours: src/components/ui/edge.tsx.
+      These files are in the way of ours: src/components/ui/badge.tsx.
       This tool changed nothing.
       This tool replaces only the Ariakit files. Move or rename these files, and then call update again.
 
@@ -716,7 +675,7 @@ describe("the errors", () => {
       Look at the ariakit.json of the project. Without that file, call add first.
 
       CONFIG
-      ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.
+      ariakit.json has a Git conflict in line 3. Keep the "components" and the "whole" of both sides. If the "version" is different too, keep the older one, and then run update.
       This tool changed nothing.
       Ask the user before you change this file. Then call this tool again.
 

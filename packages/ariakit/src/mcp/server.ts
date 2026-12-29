@@ -324,7 +324,13 @@ export function createServer(
         project,
         context,
         getResult: (signal) =>
-          getDocs({ client: "mcp", name, project, signal }),
+          getDocs({
+            client: "mcp",
+            name,
+            project,
+            hasSource: part === "source",
+            signal,
+          }),
         getText: (params) => {
           const suggestion = takeSuggestion(params.answer, params.project);
           return getReadText({ ...params, part, page, siteUrl, suggestion });

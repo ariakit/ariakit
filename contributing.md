@@ -552,6 +552,8 @@ Coding agents get the same from the MCP server `ariakit-local`. The setup is in 
 - A project keeps the version of the files that it got first, as with the published package. To get the newest ones, run `pnpm -w ariakit update --cwd <project>`.
 - Packages such as `@ariakit/react` still come from npm, not from your checkout.
 
+The command does not copy our UI components as they are. It makes files with only the code that the components of a project need, and merges the style recipes that nothing else there uses. For this, the build of the files reads `packages/ariakit-ui/src`. When it finds code that it cannot take apart, such as a computed name in a style recipe, it stops with the file and the line.
+
 For each recipe example and each Ariakit UI component, `list` with a group, such as `pnpm -w ariakit list ui`, shows a sentence that starts with "Use it". It comes from `app/src/recipes/<name>/preview.json`. In this file, `description` is the text of the example, and `componentDescription` is the text of the component with the name of the folder:
 
 `app/src/recipes/button/preview.json`

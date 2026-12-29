@@ -5,10 +5,10 @@ import { version } from "./version.ts";
 
 const DEFAULT_ORIGIN = "https://next.ariakit.com";
 
-/** Long enough for all files of a version on a slow connection. */
+/** Long enough for the model of our components on a slow connection. */
 const REQUEST_TIMEOUT = 60_000;
 
-/** All files, docs, and the manifest of a version have about 4 MB together. */
+/** The largest answer is the model of our components, with about 4 MB. */
 const MAX_ANSWER_SIZE = 30_000_000;
 
 export type Failure = Extract<Result<never>, { ok: false }>;
@@ -41,7 +41,9 @@ export interface RequestParams {
 export interface ApiResponse {
   status: number;
   headers: Headers;
-  /** The parsed JSON, or undefined when the text is no JSON or too long. */
+  /** Empty when the text is too long. */
+  text: string;
+  /** The parsed JSON, or undefined when the text is no JSON. */
   body: unknown;
 }
 
@@ -87,17 +89,20 @@ function getSystemName() {
   return process.platform;
 }
 
-async function readBody({ body }: Response): Promise<unknown> {
-  if (!body) return;
+async function readText({ body }: Response) {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of body) {
+  for await (const chunk of body ?? []) {
     size += chunk.length;
-    if (size > MAX_ANSWER_SIZE) return;
+    if (size > MAX_ANSWER_SIZE) return "";
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks).toString();
+}
+
+function parseText(text: string): unknown {
   try {
-    return JSON.parse(Buffer.concat(chunks).toString());
+    return JSON.parse(text);
   } catch {
     return;
   }
@@ -146,10 +151,10 @@ export async function send({
       signal: signal ? AbortSignal.any([limit, signal]) : limit,
     });
     const { status, headers: answerHeaders } = response;
-    const answer = await readBody(response);
+    const text = await readText(response);
     return {
       ok: true,
-      value: { status, headers: answerHeaders, body: answer },
+      value: { status, headers: answerHeaders, text, body: parseText(text) },
     };
   } catch (error) {
     // Somebody stopped the request, so this is no problem of the network.
