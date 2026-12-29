@@ -1,10 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  getIds,
-  hideCssComments,
-  placeFiles,
-  placePath,
-} from "./place-files.ts";
+import { getIds, placeFiles, placePath } from "./place-files.ts";
 import type { PlaceFilesParams } from "./place-files.ts";
 import type { FileId, FileInfo, Folders, Manifest, Name } from "./protocol.ts";
 import { getVersion } from "./test-utils/fixtures.ts";
@@ -705,26 +700,4 @@ test.each([
   expect(() =>
     place({ names: ["ui/dialog"], folders: { ...folders, components } }),
   ).toThrow("The path leaves the project");
-});
-
-test("an address can have the start of a comment", () => {
-  const css = String.raw`a { background: url(/a/*.png) url(\(/*.png) url("/*"); }`;
-  expect(hideCssComments(css)).toBe(css);
-});
-
-test.each(["\n", "\r\n"])("a string can end after a line with %j", (eol) => {
-  const comment = "/* mine */";
-  const hidden = " ".repeat(comment.length);
-  const getCss = (end: string) =>
-    [
-      `a { content: "/* \\`,
-      `/* "; } ${end}`,
-      `a { content: '/* \\`,
-      `/* '; } ${end}`,
-      // These strings have no end, so they end with the line.
-      `a { content: "/* }`,
-      `a { content: '/* }`,
-      end,
-    ].join(eol);
-  expect(hideCssComments(getCss(comment))).toBe(getCss(hidden));
 });

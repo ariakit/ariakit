@@ -17,19 +17,26 @@ function stripCssComments(css: string) {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-function getCustomProperties(css: string) {
-  return [...new Set(css.match(/--[\w-]+(?=\s*:)/g) ?? [])];
+function getCustomProperties(node: CssStatement["node"]) {
+  const names = new Set<string>();
+  if (node.type === "atrule" || node.type === "rule") {
+    node.walkDecls(/^--/, ({ prop }) => {
+      names.add(prop);
+    });
+  }
+  return [...names];
 }
 
 function getCssUnit(
   file: string,
   statement: CssStatement,
 ): Omit<CssUnit, "uses"> | undefined {
-  const { text } = statement;
+  const { node, text } = statement;
   const css = stripCssComments(text);
   const comment = statement.comment.trim().replace(/\*\/\s+\/\*/g, "*/\n/*");
   const base = { file, comment, text };
-  const [, rule, name = ""] = css.match(/^@([\w-]+)\s+([^\s({;]+)/) ?? [];
+  const [rule, params] = node.type === "atrule" ? [node.name, node.params] : [];
+  const [name = ""] = /^[^\s(]+/.exec(params ?? "") ?? [];
   const isBase = file === "ui.css";
   if (rule === "import") return;
   if (rule === "utility") {
@@ -61,9 +68,9 @@ function getCssUnit(
       declares: [name],
     };
   }
-  const names = getCustomProperties(css);
+  const names = getCustomProperties(node);
   const key = `${file}:${css.split("{")[0]?.trim()}:${names[0] ?? css.length}`;
-  if (css.startsWith("@theme")) {
+  if (rule === "theme") {
     return { ...base, key, kind: isBase ? "global" : "theme", declares: names };
   }
   if (css.startsWith(":root") && !isBase) {

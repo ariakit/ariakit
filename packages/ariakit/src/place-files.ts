@@ -452,28 +452,3 @@ export function placeFiles({
   }
   return result;
 }
-
-// A comment, or something that can have `/*` or a quote in it: an escape such
-// as `.it\'s`, a string such as `@source "../emails/*.tsx"`, and an address. As
-// in CSS, a string without its last quote ends with the line. Each part ends in
-// one search, also in a very long line.
-const cssCommentPattern =
-  /\/\*[\s\S]*?(?:\*\/|$)|\\[^\n]|"(?:\\(?:\r\n|[\s\S])|[^"\\\n])*"?|'(?:\\(?:\r\n|[\s\S])|[^'\\\n])*'?|url\((?:\\[^\n]|[^\\()"'\n])*\)/g;
-
-/** The text without its comments, and with the same length. */
-export function hideCssComments(css: string) {
-  return css.replace(cssCommentPattern, (match) =>
-    match.startsWith("/*") ? " ".repeat(match.length) : match,
-  );
-}
-
-/**
- * The text without its comments, strings, and addresses, and with the same
- * length. Each of them can have a `;`, such as the address of a font. A string
- * can follow a word without a space, so it gets no letters.
- */
-export function hideCssTexts(css: string) {
-  return css.replace(cssCommentPattern, (match) =>
-    (match.startsWith("/*") ? " " : ".").repeat(match.length),
-  );
-}

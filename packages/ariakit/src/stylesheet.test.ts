@@ -120,11 +120,35 @@ test.each([
     '\uFEFF@charset "utf-8";\n@layer base, components;\na {}\n',
     `\uFEFF@charset "utf-8";\n@layer base, components;\n${line}\na {}\n`,
   ],
+  [
+    "after a list of layers below a comment",
+    "/* Mine. */\n@layer base, components;\n@layer base {}\n",
+    `/* Mine. */\n@layer base, components;\n${line}\n@layer base {}\n`,
+  ],
   ["after the mark for the byte order", "\uFEFFa {}", `\uFEFF${line}\na {}`],
 ])("without Tailwind CSS, the import goes %s", (_name, css, expected) => {
   const result = addImport(css);
   expect(result).toBe(expected);
   expect(addImport(result)).toBe(result);
+});
+
+test.each([
+  ["a line that only Tailwind CSS can read", "a {\n  // color: red;\n}\n"],
+  ["a rule without its end", "@layer base {\n  a {\n    color: red;\n"],
+  ["one bracket too much", "a {\n}\n}\n"],
+  ["a string without its end", 'a {\n  content: "/*;\n}\n'],
+  ["a comment without its end", "/* a {\n}\n"],
+  ["the start of a comment in an address", "a { b: url(/c/*.png); }\n"],
+])("finds the imports above %s", (_name, rest) => {
+  const own = '@import "./a.css";\n';
+  const css = `@import "tailwindcss";\n${own}\n${rest}`;
+  const result = addImport(css);
+  expect(result).toBe(`@import "tailwindcss";\n${line}\n${own}\n${rest}`);
+  expect(addImport(result)).toBe(result);
+  // Also without any import, and with the path in a comment.
+  expect(addImport(`${rest}/* ${line} */`)).toBe(
+    `${line}\n${rest}/* ${line} */`,
+  );
 });
 
 test("only a person gets the other stylesheets for a wrong path", () => {
@@ -164,6 +188,17 @@ test("puts all imports and the theme before the rules of the person", () => {
     ].join("\r\n"),
   );
   expect(placeStylesheet({ css: result, path, styles })).toBe(result);
+});
+
+test("the theme gets the line ends of the stylesheet", () => {
+  const css = '@import "tailwindcss";\r\n';
+  const globals = "@theme {\n  --color-brand: red;\n}";
+  const params = { css, path, styles };
+  const result = placeStylesheet({ ...params, globals });
+  // A formatter can write them already.
+  const formatted = globals.replaceAll("\n", "\r\n");
+  expect(placeStylesheet({ ...params, globals: formatted })).toBe(result);
+  expect(result).not.toMatch(/\r\r|[^\r]\n/);
 });
 
 test("puts a new import between ours, and removes one that is gone", () => {

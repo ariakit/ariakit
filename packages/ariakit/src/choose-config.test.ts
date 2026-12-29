@@ -633,7 +633,7 @@ test.each([
   "@tailwind utilities;",
   '/* @import "tailwindcss"; */',
 ])("does not take %j", (text) => {
-  expect(findTailwindImport(text)).toBeNull();
+  expect(findTailwindImport(text)).toBeUndefined();
 });
 
 test("only the tsconfig.json with our folder counts", () => {
