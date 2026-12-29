@@ -326,6 +326,63 @@ export const button = cv({ extend: [control], class: "button" });
     expect(text).not.toContain("const control");
   });
 
+  test("a style recipe does not extend what an edited one has already", () => {
+    const model = build({
+      "styles/segment.ts": `import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const segment = cv({ extend: [frame], class: "segment" });
+`,
+      "styles/button.ts": `import { cv } from "clava";
+import { control } from "./control.ts";
+import { segment } from "./segment.ts";
+
+export const button = cv({ extend: [control, segment], class: "button" });
+`,
+    });
+    const { files } = createComposer(model).compose({
+      components: ["button", "frame"],
+      whole: { "styles/control.ts#control": ["styles/frame.ts#frame"] },
+    });
+    const text = files.map(getText).join("\n");
+    // The frame comes with the control. After it, the padding of the frame
+    // would win over the one of the control.
+    expect(text).toMatch(/const button = cv\(\{\s+extend: \[control\],/);
+  });
+
+  test("a base takes no default of an edited style recipe back", () => {
+    const model = build({
+      "styles/segment.ts": `import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const segment = cv({ extend: [frame], class: "segment" });
+`,
+      "styles/input.ts": `import { cv } from "clava";
+import { segment } from "./segment.ts";
+
+export const input = cv({ extend: [segment], class: "input" });
+export const inputHint = cv({ class: "input-hint" });
+`,
+      "styles/button.ts": `import { cv } from "clava";
+import { control } from "./control.ts";
+import { segment } from "./segment.ts";
+
+export const button = cv({ extend: [control, segment], class: "button" });
+`,
+    });
+    const text = createComposer(model)
+      .compose({
+        components: ["button", "frame", "input"],
+        whole: { "styles/control.ts#control": ["styles/frame.ts#frame"] },
+      })
+      .files.map(getText)
+      .join("\n");
+    // The segment extends the frame too, whose padding is 4.
+    expect(text).toMatch(
+      /const button = cv\(\{\s+extend: \[control, segment\],\s+class: "button",\s+defaultVariants: \{\s+\$p: 2,\s+\},/,
+    );
+  });
+
   test("only another name of a style recipe is an alias", () => {
     const button = readText(
       join(

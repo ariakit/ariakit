@@ -219,13 +219,22 @@ export function createComposer(model: Model) {
       }
       return closure;
     };
-    /** Without a base that another base extends, which comes with that one. */
+    /**
+     * Whether a style recipe extends a base, or has it, because the person
+     * edited one that it merged into.
+     */
+    const hasBase = (key: string, base: string) => {
+      const closure = getClosure([key]);
+      return (
+        closure.has(base) ||
+        [...closure].some((item) => frozen.get(item)?.has(base))
+      );
+    };
+    /** Without a base that comes with another one already. */
     const reduceBases = (bases: string[]) =>
       bases.filter(
         (base) =>
-          !bases.some(
-            (other) => other !== base && getClosure([other]).has(base),
-          ),
+          !bases.some((other) => other !== base && hasBase(other, base)),
       );
     // A base comes before its extenders in the source.
     for (const key of [...frozen.keys()].sort(byRank)) {
@@ -363,6 +372,52 @@ export function createComposer(model: Model) {
       return;
     };
 
+    /**
+     * Finds the fixed defaults that a project would not get. An edited style
+     * recipe has its own copy of what merged into it, such as of `layer`. When
+     * another base extends `layer` too, that one comes later, and its defaults
+     * win. `layers` has our source, in the order in which Clava applies it.
+     *
+     * The text of the person is not here, so this gives our default also when
+     * they changed it. It does not find a default that a computed one of the
+     * same variant hides, which none of our components has.
+     */
+    const getLostDefaults = (layers: Layer[], bases: string[]) => {
+      if (!frozen.size) return [];
+      const applied: Layer[] = [];
+      const visited = new Set<string>();
+      const visit = (key: string) => {
+        if (visited.has(key)) return;
+        visited.add(key);
+        basesOf(key).forEach(visit);
+        const inside = frozen.get(key);
+        applied.push(
+          ...layers.filter(
+            (layer) => layer.key === key || inside?.has(layer.key),
+          ),
+        );
+      };
+      bases.forEach(visit);
+      const findDefault = (list: Layer[], name: string) =>
+        list
+          .flatMap(({ recipe }) => recipe.defaults)
+          .findLast(({ key, shape }) => key === name && shape === "static");
+      const own = layers.filter(({ apart }) => !apart);
+      const names = new Set(
+        applied.flatMap(({ recipe }) => recipe.defaults.map(({ key }) => key)),
+      );
+      return [...names].flatMap((name) => {
+        // It has one of its own.
+        const isOwn = own.some(({ recipe }) =>
+          recipe.defaults.some(({ key }) => key === name),
+        );
+        const member = findDefault(layers, name);
+        if (isOwn || !member) return [];
+        const text = findDefault(applied, name)?.value.text;
+        return text === member.value.text ? [] : [member];
+      });
+    };
+
     const flattenUnit = (key: string): Emitted => {
       const getHost = (item: string) => hosts.get(item) ?? item;
       const unit = getUnit(key);
@@ -397,10 +452,19 @@ export function createComposer(model: Model) {
       const merged = layers.filter(
         (layer) => !layer.apart && layer.key !== key,
       );
-      if (!merged.length) return plain;
       const own = reduceBases(bases);
+      const defaults = getLostDefaults(layers, own);
+      if (!merged.length && !defaults.length) return plain;
       if (unit.alias) {
         layers.push({ key, recipe: emptyRecipe, apart: false });
+      }
+      const ownLayer = layers.at(-1);
+      if (ownLayer && defaults.length) {
+        const { recipe } = ownLayer;
+        ownLayer.recipe = {
+          ...recipe,
+          defaults: [...defaults, ...recipe.defaults],
+        };
       }
       const { accepts } = getUnit(resolveAlias(key)).recipe ?? {};
       const code = writeFlatRecipe({
