@@ -65,8 +65,18 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         node.scrollBy({ left: offset - 4, behavior: "instant" });
       });
       await test.expect
-        .poll(() => list.evaluate((node) => node.scrollLeft))
-        .toBeGreaterThan(0);
+        .poll(() =>
+          list.evaluate((node) => {
+            const tab = node.querySelector("[aria-selected='true']");
+            if (!tab) return Number.POSITIVE_INFINITY;
+            return Math.abs(
+              tab.getBoundingClientRect().left -
+                node.getBoundingClientRect().left -
+                4,
+            );
+          }),
+        )
+        .toBeLessThanOrEqual(1);
       await captureInView({
         visual,
         box,

@@ -430,9 +430,9 @@ function useTabEntering(
 }
 
 /**
- * Keeps the selected tab whole in view while its strip shrinks, such as beside
- * a sidebar that opens, when it was whole in view before. A tab that the strip
- * scrolled away from stays where it is.
+ * Keeps the selected tab clear of fades and scroll buttons on mount and while
+ * its strip resizes, such as beside a sidebar that opens, when it was whole in
+ * view before. A tab that the strip scrolled away from stays where it is.
  */
 function useSelectedTabInView(strip: HTMLElement | null) {
   useEffect(() => {
@@ -440,8 +440,9 @@ function useSelectedTabInView(strip: HTMLElement | null) {
     const win = getWindow(strip);
     // The selected tab when it last showed whole.
     let clearTab: Element | null = null;
-    // A tab under a fade still shows whole. A shrink then scrolls it clear.
+    // A tab under a fade still shows whole. A resize then scrolls it clear.
     const showsWhole = (tab: Element) => {
+      if (!strip.clientWidth) return false;
       const rect = tab.getBoundingClientRect();
       const left = strip.getBoundingClientRect().left + strip.clientLeft;
       const right = left + strip.clientWidth;
@@ -449,6 +450,10 @@ function useSelectedTabInView(strip: HTMLElement | null) {
     };
     // The width of the strip at the last resize callback.
     let width = strip.offsetWidth;
+    // Wait until a visible strip has cleared its initial selection (which can
+    // arrive in a microtask when `defaultSelectedId` is omitted) or until the
+    // first ResizeObserver callback at a non-zero width.
+    let initialCleared = false;
     const update = () => {
       const tab = getSelectedTab(strip);
       clearTab = tab && showsWhole(tab) ? tab : null;
@@ -459,15 +464,45 @@ function useSelectedTabInView(strip: HTMLElement | null) {
       if (strip.offsetWidth !== width) return;
       update();
     };
+    const clearInitialTab = () => {
+      if (!strip.clientWidth) return;
+      if (strip.scrollLeft) {
+        initialCleared = true;
+        return;
+      }
+      const tab = getSelectedTab(strip);
+      if (!tab) return;
+      initialCleared = true;
+      if (!showsWhole(tab)) return;
+      scrollIntoClearRange(strip, tab, "instant");
+    };
     const resizeObserver = new win.ResizeObserver(() => {
-      width = strip.offsetWidth;
+      const previousWidth = width;
+      const nextWidth = strip.offsetWidth;
+      if (nextWidth) {
+        initialCleared = true;
+      }
+      // ResizeObserver also fires on initial observe and height changes.
+      if (nextWidth === previousWidth) return;
+      width = nextWidth;
+      if (!nextWidth) {
+        update();
+        return;
+      }
       const tab = getSelectedTab(strip);
       if (tab && tab === clearTab) {
         scrollIntoClearRange(strip, tab, "instant");
+      } else if (!previousWidth) {
+        clearInitialTab();
       }
       update();
     });
-    const mutationObserver = new win.MutationObserver(updateAtSameWidth);
+    const mutationObserver = new win.MutationObserver(() => {
+      if (!initialCleared) {
+        clearInitialTab();
+      }
+      updateAtSameWidth();
+    });
     resizeObserver.observe(strip, { box: "border-box" });
     mutationObserver.observe(strip, {
       attributes: true,
@@ -475,6 +510,10 @@ function useSelectedTabInView(strip: HTMLElement | null) {
       subtree: true,
     });
     strip.addEventListener("scroll", updateAtSameWidth, { passive: true });
+    // Clear an initially selected tab synchronously so the initial
+    // ResizeObserver callback cannot overwrite a scroll that runs right after
+    // mount.
+    clearInitialTab();
     update();
     return () => {
       resizeObserver.disconnect();
