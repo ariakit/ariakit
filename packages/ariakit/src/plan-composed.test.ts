@@ -1627,6 +1627,9 @@ export const loadTips = () => import("./components/ui/note");
   test.each([
     ["button", 'import * as Badges from "./badge";'],
     ["button", 'export const loadBadge = () => import("./badge");'],
+    ["button", "export const loadBadge = () => import(`./badge`);"],
+    ["button", 'import source from "./badge.tsx?raw";'],
+    ["button", 'export const badge = require("./badge");'],
     // Our code in this file is the same in both versions.
     ["separator", 'import * as Badges from "./badge";'],
   ] as const)(

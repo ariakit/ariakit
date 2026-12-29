@@ -84,6 +84,9 @@ test.each([
   'import "./b";',
   'export * from "./b";',
   'const load = () => import("./b.ts");',
+  "const load = () => import(`./b`);",
+  'const all = require("./b");',
+  'import text from "./b.ts?raw";',
   'type All = typeof import("./b");',
 ])("finds a file that is gone, but that %j needs", (text) => {
   const before = { [a]: text, [b]: "export const one = 1;" };
@@ -94,7 +97,12 @@ test.each([
   const broken = { ...before, [b]: "" };
   expect(check({ before: broken, after: broken })).toBeUndefined();
   // These need no file.
-  for (const other of [`// ${text}`, 'const link = <a href="./b" />;']) {
+  const others = [
+    `// ${text}`,
+    'const link = <a href="./b" />;',
+    "const load = (name: string) => import(`./b${name}`);",
+  ];
+  for (const other of others) {
     const after = { "ui/a.tsx": other, [b]: "" };
     expect(check({ before, after })).toBeUndefined();
   }

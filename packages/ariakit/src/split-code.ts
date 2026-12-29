@@ -96,6 +96,8 @@ export interface Node {
   cases?: Node[];
   consequent?: Node | Node[] | null;
   expression?: Node;
+  callee?: Node;
+  arguments?: Node[];
 }
 
 interface Statement extends CodeBlock {
@@ -437,12 +439,19 @@ export function hasJsx(code: string) {
   return parseCode(code).some(isJsx);
 }
 
-/** The path of each import in a code, also of an `import()` or of a type. */
+/** The path of each import in a code, also of a call or of a type. */
 export function getImportPaths(code: string) {
-  const find = (node: Node): string[] => [
-    ...(node.source ? [getName(node.source)] : []),
-    ...Object.values(node).flatMap(getNodes).flatMap(find),
-  ];
+  const getPath = (source?: Node | null) => {
+    if (!source || !/^(?:String|Template)Literal$/.test(source.type)) return;
+    // Vite has options after the path, such as `./button.tsx?raw`.
+    return code.slice(source.start + 1, source.end - 1).split("?")[0];
+  };
+  const find = (node: Node): string[] => {
+    const isRequire = node.callee?.name === "require";
+    const path = getPath(isRequire ? node.arguments?.[0] : node.source);
+    const others = Object.values(node).flatMap(getNodes).flatMap(find);
+    return path ? [path, ...others] : others;
+  };
   return parseCode(code).flatMap(find);
 }
 
