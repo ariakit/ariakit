@@ -120,9 +120,21 @@
 }
 
 @utility ui-avatar-image {
-  @apply size-full;
   position: absolute;
   inset: 0;
+  /* Before the page hydrates, a failed photo is still here, and the browser can
+     draw a broken-image icon over the fallback. Chrome draws none when the
+     height is auto, so the minimum and maximum heights fill the avatar. */
+  width: 100%;
+  height: auto;
+  min-height: 100%;
+  /* Safari draws none in an empty box. The height of a failed photo is 0, and
+     the factor makes any other height fill the avatar. Browsers without
+     calc-size(), such as Firefox, use the plain minimum above. */
+  min-height: calc-size(max-content, min(size * 9999, 100%));
+  max-height: 100%;
+  /* The width and height attributes would give a failed photo a height. */
+  aspect-ratio: auto;
   object-fit: cover;
   border-radius: inherit;
 }
