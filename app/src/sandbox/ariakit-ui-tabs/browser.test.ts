@@ -1,3 +1,6 @@
+import { TabList, Tabs } from "@ariakit/ui/components/tabs.ariakit.react";
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent, commands } from "vitest/browser";
 import type { Locator } from "vitest/browser";
@@ -421,7 +424,7 @@ test(
 );
 
 test(
-  "scrolls a selected tab under a fade clear only when the strip narrows",
+  "keeps a scrolled selected tab under a fade until the strip width changes",
   examples("Overflowing strip without buttons"),
   async () => {
     const title = "Overflowing strip without buttons";
@@ -440,31 +443,117 @@ test(
     await flushFrames();
     expect(Math.abs(getTabStart() - 4)).toBeLessThanOrEqual(1);
 
-    // Widening the strip must leave the scrolled position intact.
-    await page.viewport(420, 600);
-    await expect.poll(() => innerWidth).toBe(420);
-    // Cross the ResizeObserver delivery for the setup width before scrolling.
-    await flushFrames();
-    const narrowWidth = list.element().clientWidth;
-    list.element().scrollBy({ left: getTabStart() - 4, behavior: "instant" });
-    await expect.poll(() => Math.abs(getTabStart() - 4)).toBeLessThanOrEqual(1);
-    await page.viewport(480, 600);
-    await expect
-      .poll(() => list.element().clientWidth)
-      .toBeGreaterThan(narrowWidth);
-    // No state tracks an absent scroll on widening, so cross the ResizeObserver
-    // delivery for the wider strip.
+    // Changing only the strip height must leave the scrolled position intact.
+    const element = list.element();
+    if (!(element instanceof HTMLElement)) {
+      throw new Error("Expected HTML tablist element");
+    }
+    const previousHeight = element.offsetHeight;
+    element.style.paddingBottom = "40px";
+    expect(element.offsetHeight).toBeGreaterThan(previousHeight);
+    // No state tracks an absent scroll on a height change, so cross the
+    // ResizeObserver delivery for the taller strip.
     await flushFrames();
     expect(Math.abs(getTabStart() - 4)).toBeLessThanOrEqual(1);
 
-    // Narrowing the strip scrolls the selected tab clear of the start fade.
-    const wideWidth = list.element().clientWidth;
+    // Changing the strip width scrolls the selected tab clear of the start
+    // fade.
+    const previousWidth = element.clientWidth;
     await page.viewport(420, 600);
-    await expect.poll(() => list.element().clientWidth).toBeLessThan(wideWidth);
+    await expect.poll(() => element.clientWidth).not.toBe(previousWidth);
     const clearStart = Number.parseFloat(
-      getComputedStyle(list.element()).scrollPaddingLeft,
+      getComputedStyle(element).scrollPaddingLeft,
     );
     await expect.poll(getTabStart).toBeGreaterThanOrEqual(clearStart - 1);
+  },
+);
+
+test(
+  "clears an initially selected tab from under the end scroll button on mount and reveal",
+  examples("Tab row frame"),
+  async () => {
+    const box = page.getByRole("article", { name: "Tab row frame" });
+    const expectBillingCentered = (name: string) => {
+      const list = box.getByRole("tablist", { name });
+      const tab = list.getByRole("tab", { name: "Billing" });
+      expect(list.element().scrollLeft).toBeGreaterThan(0);
+      const listBox = getBox(list);
+      const tabBox = getBox(tab);
+      // Both strips are narrower than the tab plus both scroll-button insets,
+      // so the clear range centers Billing in the strip instead of leaving it
+      // behind the next scroll button.
+      const listCenter = listBox.x + listBox.width / 2;
+      const tabCenter = tabBox.x + tabBox.width / 2;
+      expect(Math.abs(tabCenter - listCenter)).toBeLessThanOrEqual(2);
+    };
+    for (const name of ["Notes", "Compact notes"]) {
+      expectBillingCentered(name);
+    }
+
+    // Hiding a strip resets its width and scroll position; revealing it again
+    // at scrollLeft 0 clears the selected tab back into view.
+    const notesList = box.getByRole("tablist", { name: "Notes" });
+    const notesListElement = notesList.element();
+    const notesRoot = notesListElement.closest(".ui-tabs");
+    if (!(notesRoot instanceof HTMLElement)) {
+      throw new Error("Missing tabs root");
+    }
+    notesRoot.style.display = "none";
+    await expect.poll(() => notesListElement.clientWidth).toBe(0);
+    // No state tracks the ResizeObserver zero-width update, so cross the
+    // rendering update that delivers it while the strip is hidden.
+    await flushFrames();
+    notesRoot.style.display = "";
+    await expect.poll(() => notesListElement.scrollLeft).toBeGreaterThan(0);
+    expectBillingCentered("Notes");
+  },
+);
+
+test(
+  "clears an auto-selected tab on mount without defaultSelectedId",
+  examples("Tab row frame"),
+  async () => {
+    const container = document.createElement("div");
+    container.style.flex = "none";
+    container.style.width = "340px";
+    document.body.append(container);
+    const root = createRoot(container);
+    onTestFinished(() => {
+      root.unmount();
+      container.remove();
+    });
+    // Leading tabs are disabled, so Ariakit auto-selects Usage in a microtask
+    // where Usage starts inside the strip but under the end fade.
+    root.render(
+      createElement(
+        Tabs,
+        null,
+        createElement(TabList, {
+          "aria-label": "Auto-selected strip",
+          buttons: false,
+          tabs: {
+            overview: { children: "Overview", disabled: true },
+            "getting-started": { children: "Getting started", disabled: true },
+            usage: "Usage",
+            api: "API reference",
+            styling: "Styling",
+          },
+        }),
+      ),
+    );
+    const scope = page.elementLocator(container);
+    const list = scope.getByRole("tablist", { name: "Auto-selected strip" });
+    const usage = list.getByRole("tab", { name: "Usage" });
+    await expect.element(usage).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => list.element().scrollLeft).toBeGreaterThan(0);
+    const listElement = list.element();
+    const listBox = getBox(list);
+    const tabBox = getBox(usage);
+    const clearEnd =
+      listBox.x +
+      listBox.width -
+      Number.parseFloat(getComputedStyle(listElement).scrollPaddingRight);
+    expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(clearEnd + 1);
   },
 );
 
