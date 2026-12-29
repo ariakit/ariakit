@@ -774,6 +774,9 @@ importers:
       '@biomejs/biome':
         specifier: 2.6.12
         version: 2.6.12
+      '@clack/prompts':
+        specifier: 1.9.0
+        version: 1.9.0
       '@modelcontextprotocol/server':
         specifier: 2.6.0
         version: 2.6.0

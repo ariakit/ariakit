@@ -111,7 +111,7 @@ function getConflictText({ conflicts }: ErrorData["CONFLICT"]) {
   const removed = conflicts.filter(({ kind }) => kind === "removed");
   const removedPaths = removed.map(({ path }) => path).join(", ");
   return joinLines(
-    "Run the command again with a choice for each of these files, --mine to keep yours or --new to take ours:",
+    "Run the command again with --mine to keep your lines in all of these files, or with --new to take ours. For one file only, name it:",
     ...getOptionLines(
       "--mine",
       conflicts.map(({ path }) => path),

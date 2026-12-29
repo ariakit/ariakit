@@ -281,7 +281,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
               `\`${getCliCommand("list")}\` shows the names of all examples and UI components.`,
               `\`${getCliCommand("docs dialog")}\` prints the docs and the source of an example.`,
               `\`${getCliCommand("add ui/dialog")}\` adds only the UI component, without an example.`,
-              `\`${getCliCommand("update")}\` moves the UI components to the newest version, and keeps your edits.`,
+              `\`${getCliCommand("update")}\` moves the UI components to the newest version, and keeps your edits. When you and Ariakit changed the same lines, it asks which ones to keep.`,
             ],
           },
         ],

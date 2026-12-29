@@ -153,7 +153,9 @@ async function makePlan({
   version,
   mine = [],
   new: newSide = [],
-  isShown,
+  isRetry,
+  rest,
+  getSide,
   signal,
   onFormat,
 }: PlanUpdateOptions): Promise<Result<Plan>> {
@@ -250,8 +252,8 @@ async function makePlan({
       getEarlier,
       getVersion,
       formatters,
-      sides: { mine, new: newSide },
-      isShown,
+      sides: { mine, new: newSide, isRetry, rest },
+      getSide,
     });
   } catch (error) {
     controller.abort();
@@ -313,11 +315,13 @@ async function makePlan({
     const message = `This project has a package that is too old. Our files need ${names}.`;
     return { ok: false, code: "PACKAGES", message, data: plan, notice };
   }
-  if (conflicts.length) {
-    const count = conflicts.length;
+  const openConflicts = conflicts.filter(({ side }) => !side);
+  if (openConflicts.length) {
+    const count = openConflicts.length;
     const files = count > 1 ? `${count} files` : "1 file";
     const message = `The edits in ${files} do not fit the new version.`;
-    return { ok: false, code: "CONFLICT", message, data: plan, notice };
+    const data = { ...plan, conflicts: openConflicts };
+    return { ok: false, code: "CONFLICT", message, data, notice };
   }
   // Without it, `--dry-run` would show a plan that nobody can write.
   const failure = checkPlan(plan);

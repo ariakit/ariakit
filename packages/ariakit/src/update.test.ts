@@ -318,10 +318,12 @@ test("a person chooses a side for a conflict", async () => {
   expect(lines?.join("\n").startsWith(part?.mine ?? "?")).toBe(true);
   expect(project.readAll()).toEqual(files);
 
-  expect(await plan(project, { client: "mcp" })).toMatchObject({
-    code: "CONFLICT",
-    notice: TEST_NOTICE,
-  });
+  // An agent gets the lines to merge, and the plan has no open conflict.
+  const agentPlan = await plan(project, { client: "mcp" });
+  expect(agentPlan).toMatchObject({ ok: true, notice: TEST_NOTICE });
+  expect(getValue(agentPlan).conflicts).toEqual([
+    { path, kind: "lines", side: "mine", parts: [expect.anything()] },
+  ]);
 
   const mine = getValue(await plan(project, { mine: ["button.tsx"] }));
   const edge = project.getPath("components/edge.ts");
@@ -370,7 +372,7 @@ test("refuses a side that fits no conflict", async () => {
     { mine: [path], new: ["button.tsx"] },
   ];
   for (const option of options) {
-    const result = await plan(project, { client: "mcp", ...option });
+    const result = await plan(project, option);
     expect(result).toMatchObject({
       ok: false,
       code: "REQUEST",

@@ -196,6 +196,32 @@ function findEdits(text: string, ourTexts: string[]): Conflict["parts"] {
   }));
 }
 
+interface FindLineParams {
+  line: number;
+  before: string;
+  after: string;
+  /** Whether new lines directly before this one belong to its conflict. */
+  hasNewLines: boolean;
+}
+
+/** Finds where a line of a text is after a change of the text. */
+function findLine({ line, before, after, hasNewLines }: FindLineParams) {
+  const index = line - 1;
+  let offset = 0;
+  for (const { buffer1, buffer2 } of diffIndices(
+    before.split("\n"),
+    after.split("\n"),
+  )) {
+    const [start, count] = buffer1;
+    if (index < start) break;
+    if (hasNewLines && index === start) return buffer2[0] + 1;
+    // The line itself is different now, so this is where its new text starts.
+    if (index < start + count) return buffer2[0] + 1;
+    offset = buffer2[0] + buffer2[1] - (start + count);
+  }
+  return line + offset;
+}
+
 function hasCrlf(text: string) {
   return text.includes("\r\n");
 }
@@ -205,15 +231,16 @@ function getText(raw: string) {
   return readText(raw).text;
 }
 
-/** Finds if a path of `--mine` or `--new` means this file. */
-export function isChosenPath(path: string, choice: string) {
-  return `/${path}`.endsWith(`/${posix.normalize(choice)}`);
+/** The sides of the person, as in `UpdateOptions`. */
+export interface SideOptions extends Record<Side, string[]> {
+  isRetry?: boolean;
+  rest?: Side;
 }
 
 /** Finds the side that the person chose for each conflict. */
 function chooseSides(
   paths: string[],
-  options: Record<Side, string[]>,
+  options: SideOptions,
 ): Result<Map<string, Side>> {
   const sides = new Map<string, Side>();
   for (const side of ["mine", "new"] as const) {
@@ -224,6 +251,7 @@ function chooseSides(
         : paths.filter((other) => posix.basename(other) === path);
       const [first, second] = found;
       if (!first) {
+        if (options.isRetry) continue;
         const message = `There is no conflict in ${name}.`;
         return { ok: false, code: "REQUEST", message };
       }
@@ -238,13 +266,20 @@ function chooseSides(
       sides.set(first, side);
     }
   }
+  if (options.rest) {
+    for (const path of paths) {
+      if (sides.has(path)) continue;
+      sides.set(path, options.rest);
+    }
+  }
   return { ok: true, value: sides };
 }
 
 export interface UpdateFilesParams {
   /**
    * For `mcp`, only our files change. The notes say where each name is now, and
-   * the agent changes the other code.
+   * the agent changes the other code. Each conflict gets the lines of the
+   * person, and the agent brings in the new ones.
    */
   client: Client;
   /** The absolute path of the project. */
@@ -263,9 +298,9 @@ export interface UpdateFilesParams {
   getVersion: (version: string) => Promise<Version | undefined>;
   formatters: Formatter[];
   /** The files whose conflicts get one side, as in `UpdateOptions`. */
-  sides: Record<Side, string[]>;
+  sides: SideOptions;
   /** As in `UpdateOptions`. */
-  isShown?: (conflict: Conflict) => boolean;
+  getSide?: (conflict: Conflict) => Side | undefined;
 }
 
 export interface UpdatedFiles extends Pick<
@@ -316,7 +351,7 @@ export async function updateFiles({
   getVersion,
   formatters,
   sides: sideOptions,
-  isShown = () => true,
+  getSide,
 }: UpdateFilesParams): Promise<Result<UpdatedFiles>> {
   // For this person, a file without its text is not in the new version.
   const plusOnlyIds = getPlusOnlyIds(next);
@@ -563,7 +598,7 @@ export async function updateFiles({
   for (const { file, id, result } of updates) {
     if (result.ok) continue;
     let { parts } = result;
-    if (result.onlyFormat && !formatters.length) {
+    if (result.onlyFormat && !formatters.length && client === "cli") {
       // The new side is our whole text then, so the person must see all lines
       // that differ. An edit can also look like a format, such as parentheses.
       parts = findChanges(getText(file.text), getNextText(id) ?? "");
@@ -582,14 +617,16 @@ export async function updateFiles({
   }
   const chosen = chooseSides(
     conflicts.map(({ path }) => path),
-    sideOptions,
+    client === "mcp" ? { mine: [], new: [], rest: "mine" } : sideOptions,
   );
   if (!chosen.ok) return chosen;
   const sides = chosen.value;
   for (const conflict of conflicts) {
-    if (sides.get(conflict.path) !== "new") continue;
-    if (isShown(conflict)) continue;
-    sides.delete(conflict.path);
+    if (sides.has(conflict.path)) continue;
+    const side = getSide?.(conflict);
+    if (side) {
+      sides.set(conflict.path, side);
+    }
   }
 
   /**
@@ -656,7 +693,8 @@ export async function updateFiles({
     addNote("EARLIER", path, message);
   };
   const addFormatNote = (path: string) => {
-    if (sides.has(path)) return;
+    // An agent chose nothing, so it must know why there are so many lines.
+    if (client === "cli" && sides.has(path)) return;
     if (formatters.length) return;
     const message = `Only the format of ${path} seems to differ from our text, and this project has no formatter that we know.`;
     addNote("FORMAT", path, message);
@@ -978,15 +1016,72 @@ export async function updateFiles({
     }
     return obstacles;
   };
+  const getGoneHint = (id: FileId, name: string) =>
+    manifest.gone.findLast(
+      (gone) => gone.file === id && gone.names.includes(name),
+    )?.hint;
+  // The files that the new version does not have, and that stay with an edit.
+  const keptPaths = new Set(
+    removedFiles
+      .filter(({ isEdited, file }) => isEdited && texts.has(file.path))
+      .map(({ file }) => file.path),
+  );
+  /**
+   * A file with the lines of the person can still have names that the new
+   * version has in another file, or not at all. The project gets their new
+   * files, because the agent moves the edits there. A note says which names
+   * have no new place. Returns the new files, and their names.
+   */
+  const addKeptNameNotes = async ({
+    id,
+    path,
+  }: Pick<ProjectFile, "id" | "path">) => {
+    const moves = nameMoves.get(id);
+    const nextNames = getExportedNames(getNextText(id) ?? "");
+    const homes = new Map<FileId, string[]>();
+    for (const name of getExportedNames(texts.get(path) ?? "")) {
+      if (nextNames.has(name)) continue;
+      const home = moves?.moved.get(name);
+      if (home) {
+        const obstacles = new Set(await findObstacles(home));
+        if (obstacles.size) {
+          const message = `${name} from ${path} has no new place, because these files are in the way of new ones: ${[...obstacles].join(", ")}.`;
+          addNote("GONE", path, message);
+          continue;
+        }
+        neededIds.add(home);
+        homes.set(home, [...(homes.get(home) ?? []), name]);
+      } else if (moves?.gone.has(name)) {
+        const message = `${name} from ${path} has no new place.`;
+        const hint = getGoneHint(id, name);
+        addNote("GONE", path, hint ? `${message} ${hint}` : message);
+      }
+    }
+    return homes;
+  };
   /**
    * Says where the names of a file are now. The project gets their new files
    * too, because we do not look if its code uses them. So a file of the person
    * in the place of a new one does not stop the update.
    */
   const addNameNotes = async ({ id, path }: ProjectFile) => {
+    if (keptPaths.has(path)) {
+      // The conflict has the new files already, in `to`.
+      await addKeptNameNotes({ id, path });
+      return;
+    }
     const names = getExportedNames(texts.get(path) ?? "");
     const oldNames = [...getExportedNames(code.get(path) ?? "")];
     const update = updates.find(({ file }) => file.path === path);
+    if (update && !update.result.ok) {
+      const homes = await addKeptNameNotes({ id, path });
+      for (const [home, keptNames] of homes) {
+        const verb = keptNames.length > 1 ? "are" : "is";
+        // The lines of a conflict can also have old code of ours.
+        const message = `${keptNames.join(", ")} from ${path} ${verb} in ${getPath(home, settings)} in the new version. If the user changed this code, make only their edit there. Then take the old code out of ${path}, and change the imports.`;
+        addNote("MOVED", path, message);
+      }
+    }
     // A name of the person goes with the file when only the file is renamed.
     const newPath = update && update.path !== path ? update.path : undefined;
     const newNames = getExportedNames((newPath && texts.get(newPath)) ?? "");
@@ -997,9 +1092,7 @@ export async function updateFiles({
         ? getPath(movedId, settings)
         : newNames.has(name) && newPath;
       if (!home) {
-        const hint = manifest.gone.findLast(
-          (gone) => gone.file === id && gone.names.includes(name),
-        )?.hint;
+        const hint = getGoneHint(id, name);
         const message = `${name} from ${path} is gone.`;
         addNote("GONE", path, hint ? `${message} ${hint}` : message);
         continue;
@@ -1009,6 +1102,14 @@ export async function updateFiles({
         updatedPaths.has(home) &&
         !getExportedNames(texts.get(home) ?? "").has(name);
       if (isLost) {
+        const { result } = updates.find((update) => update.path === home) ?? {};
+        const isNew =
+          result?.ok === false && getExportedNames(result.texts.new).has(name);
+        if (isNew) {
+          const message = `${name} from ${path} is in ${home} when you bring in its new lines.`;
+          addNote("MOVED", path, message);
+          continue;
+        }
         const message = `${name} from ${path} is gone, because ${home} has the lines of the user.`;
         addNote("GONE", path, message);
         continue;
@@ -1164,6 +1265,41 @@ export async function updateFiles({
     if (texts.has(path)) continue;
     remove.push({ path, before });
   }
+
+  /** A conflict with a side, as the project has it after the update. */
+  const getSolvedConflict = (conflict: Conflict, side: Side): Conflict => {
+    const update = updates.find(({ file }) => file.path === conflict.path);
+    const path = update?.path ?? conflict.path;
+    const before = getText(code.get(conflict.path) ?? "");
+    const after = getText(texts.get(path) ?? before);
+    const homes = conflict.to?.filter((id) => allIds.has(id));
+    return {
+      ...conflict,
+      path,
+      side,
+      ...(conflict.to ? { to: homes } : {}),
+      parts: conflict.parts.map((part) => ({
+        ...part,
+        line: findLine({
+          line: part.line,
+          before,
+          after,
+          hasNewLines: side === "new",
+        }),
+      })),
+    };
+  };
+  const planConflicts = conflicts.map((conflict) => {
+    const side = sides.get(conflict.path);
+    return side ? getSolvedConflict(conflict, side) : conflict;
+  });
+  // The texts find the notes of a conflict by its path, which can be new.
+  const planNotes = notes.map((note) => {
+    if (note.code !== "FORMAT" && note.code !== "EARLIER") return note;
+    const index = conflicts.findIndex(({ path }) => path === note.path);
+    return { ...note, path: planConflicts[index]?.path ?? note.path };
+  });
+
   mine.push(
     ...plusOnlyFiles.flatMap(({ id }) => (chosenIds.has(id) ? id : [])),
   );
@@ -1177,8 +1313,8 @@ export async function updateFiles({
       write,
       remove,
       kept: kept.sort(),
-      conflicts: conflicts.filter(({ path }) => !sides.has(path)),
-      notes,
+      conflicts: planConflicts,
+      notes: planNotes,
       files: [
         ...new Set([
           ...allIds,

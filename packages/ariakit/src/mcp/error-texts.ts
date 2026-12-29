@@ -1,9 +1,7 @@
 import type { Failure } from "../api.ts";
 import { getSimilarText, isGitConflict } from "../next-steps.ts";
-import type { Code, Conflict, ErrorData } from "../protocol.ts";
+import type { Code, ErrorData } from "../protocol.ts";
 import { addNotice, count, getCall } from "./answer.ts";
-import type { UpdateChoices } from "./change-texts.ts";
-import { getConflictsText } from "./change-texts.ts";
 import { MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
 /** The rest of an answer is for the next step and the notice. */
@@ -52,7 +50,7 @@ function getRequestText(message: string, tool: Tool, project?: string) {
   // The input has a topic, so this site does not have the guides yet.
   if (tool === "guide") return NO_GUIDE_TEXT;
   if (tool === "update") {
-    return 'Call update again without "apply" and "version". Pass only the paths of files with a conflict, each one either in "mine" or in "new".';
+    return 'Follow this message. Then call update again without "apply" and "version".';
   }
   // The message about an example that is only to read starts with its name.
   const [, name] = /^([a-z\d/-]+): /.exec(message) ?? [];
@@ -89,10 +87,6 @@ export interface GetErrorTextParams {
   isFirstAdd?: boolean;
   /** In milliseconds, as from `Date.now()`. */
   now: number;
-  /** The ones of a call of `update`. */
-  choices?: UpdateChoices;
-  /** Gets each conflict of which the text has all lines. */
-  onShow?: (conflict: Conflict) => void;
   notice?: string;
 }
 
@@ -100,12 +94,9 @@ function isChangeTool(tool: Tool) {
   return tool === "add" || tool === "update";
 }
 
-/** The errors with more than a next step. */
-type LongError = ErrorOf<"SIGN_IN"> | ErrorOf<"CONFLICT">;
-
 /** What the agent or the person does next. */
 function getNextStep(
-  result: Exclude<Failure, LongError>,
+  result: Exclude<Failure, ErrorOf<"SIGN_IN">>,
   { tool, project, isFirstAdd }: Omit<GetErrorTextParams, "result">,
 ) {
   switch (result.code) {
@@ -203,16 +194,12 @@ function getMessage({ code, message }: Failure, tool: Tool) {
 
 /** What is wrong, and what the agent or the person does next. */
 export function getErrorText({ result, ...params }: GetErrorTextParams) {
-  const { tool, now, choices = {}, onShow, notice } = params;
+  const { tool, now, notice } = params;
   if (result.code === "SIGN_IN") {
     return addNotice(getSignInText(result, now), notice);
   }
   const message = getShortMessage(result);
   const text = getMessage({ ...result, message }, tool);
-  if (result.code === "CONFLICT") {
-    const plan = result.data;
-    return getConflictsText({ message: text, plan, choices, onShow, notice });
-  }
   return addNotice(`${text}\n${getNextStep(result, params)}`, notice);
 }
 

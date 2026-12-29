@@ -3,7 +3,12 @@ import type { Failure } from "../api.ts";
 import type { Conflict, Plan } from "../protocol.ts";
 import { TEST_NOTICE } from "../test-utils/fixtures.ts";
 import type { GetUpdateTextParams } from "./change-texts.ts";
-import { getAddText, getUpdateText } from "./change-texts.ts";
+import {
+  getAddText,
+  getMergeParts,
+  getMergeText,
+  getUpdateText,
+} from "./change-texts.ts";
 import type { Tool } from "./error-texts.ts";
 import { getErrorText } from "./error-texts.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
@@ -152,7 +157,7 @@ describe("update", () => {
   });
 
   const getText = (options: Partial<GetUpdateTextParams>) =>
-    getUpdateText({ plan, isApplied: false, choices: {}, ...options });
+    getUpdateText({ plan, isApplied: false, ...options });
 
   test("a plan", () => {
     expect(getText({ notice: TEST_NOTICE })).toMatchInlineSnapshot(`
@@ -180,14 +185,6 @@ describe("update", () => {
 
       This is a local version of Ariakit."
     `);
-  });
-
-  test("the call of a plan keeps the choices of the user", () => {
-    const choices = { mine: ["src/components/ui/ui.css"], new: ["dialog.tsx"] };
-    const text = getText({ choices });
-    expect(text.split("\n").at(-1)).toMatchInlineSnapshot(
-      `"Show this plan to the user. To write it: update({ "project": "/projects/shop", "version": "2026-12-15", "mine": ["src/components/ui/ui.css"], "new": ["dialog.tsx"], "apply": true })"`,
-    );
   });
 
   test("a plan that is written", () => {
@@ -258,17 +255,13 @@ describe("update", () => {
       const path = `src/components/ui/component-${i}.tsx`;
       return { path, text: "", before: null };
     });
-    const choices = { new: ["src/components/ui/dialog.tsx"] };
     const getLongText = (isApplied: boolean) => {
       const longPlan = { ...plan, write };
-      const text = getText({ plan: longPlan, isApplied, choices });
+      const text = getText({ plan: longPlan, isApplied });
       expectFullAnswer(text);
       // What the user can lose is there, and the notes too. Git has the rest.
       expect(text).toContain(
-        `Files that lose lines of the user, because of "new":
-src/components/ui/dialog.tsx
-
-Deleted files:
+        `Deleted files:
 src/components/ui/edge.ts
 
 Files that keep the edits of the user:
@@ -283,7 +276,7 @@ src/components/ui/component-0.tsx
       return text;
     };
     expect(getLongText(false)).toContain(
-      "\n\nThere are more changes than one answer can have. The user can see all of them in the terminal: npx ariakit@latest update --cwd /projects/shop --new src/components/ui/dialog.tsx --dry-run\n\n",
+      "\n\nThere are more changes than one answer can have. The user can see all of them in the terminal: npx ariakit@latest update --cwd /projects/shop --dry-run\n\n",
     );
     expect(getLongText(true)).toContain(
       "\n\nThere are more changes than one answer can have. Git shows all of them.\n\n",
@@ -296,6 +289,7 @@ describe("conflicts", () => {
     {
       path: "src/components/ui/ui.css",
       kind: "lines",
+      side: "mine",
       parts: [
         {
           line: 12,
@@ -308,6 +302,7 @@ describe("conflicts", () => {
     {
       path: "src/components/ui/edge.ts",
       kind: "removed",
+      side: "mine",
       to: ["utils/border.ts"],
       parts: [
         { line: 5, mine: `  class: "grid border border-current/20",`, new: "" },
@@ -316,23 +311,40 @@ describe("conflicts", () => {
     },
   ];
 
-  const getResult = (plan: Partial<Plan>): Failure => ({
-    ok: false,
-    code: "CONFLICT",
-    message: "2 files have lines that the user and Ariakit both changed.",
-    data: getTestPlan({ from: "2026-12-01", conflicts, ...plan }),
+  const getText = (changes: Partial<Plan>, isApplied = true) => {
+    const plan = getTestPlan({ from: "2026-12-01", conflicts, ...changes });
+    return getUpdateText({ plan, isApplied, notice: TEST_NOTICE });
+  };
+
+  test("a plan names the files", () => {
+    expect(getText({}, false)).toMatchInlineSnapshot(`
+      "The plan for /projects/shop (Ariakit 2026-12-01 to 2026-12-15). Nothing changed yet.
+
+      The user and Ariakit changed the same lines in these files. They keep the lines of the user, and after the update you bring in the new ones:
+      src/components/ui/ui.css (2 places)
+      src/components/ui/edge.ts (the new version does not have this file)
+
+      New files:
+      src/components/ui/button.tsx
+      src/components/ui/index.css
+      ariakit.json
+
+      Changed files:
+      src/index.css
+
+      The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5
+
+      Show this plan to the user. To write it: update({ "project": "/projects/shop", "version": "2026-12-15", "apply": true })
+
+      This is a local version of Ariakit."
+    `);
   });
 
-  test("the text has both sides, and the next call", () => {
-    const text = getErrorText({
-      result: getResult({}),
-      tool: "update",
-      now: 0,
-      choices: { mine: ["src/components/ui/button.tsx"], new: [] },
-    });
-    expect(text).toMatchInlineSnapshot(`
-      "2 files have lines that the user and Ariakit both changed.
-      This tool changed nothing.
+  test("a written update has both sides of each place", () => {
+    expect(getText({})).toMatchInlineSnapshot(`
+      "Updated /projects/shop (Ariakit 2026-12-01 to 2026-12-15).
+
+      The user and Ariakit changed the same lines in the files below. They have the lines of the user ("mine"), so no edit is lost, but the lines of the new version ("new") are missing:
 
       src/components/ui/ui.css
       Line 12
@@ -348,131 +360,168 @@ describe("conflicts", () => {
       new: no lines
 
       src/components/ui/edge.ts
-      The new version does not have this file, and the user changed it. Its code is in src/components/ui/utils/border.ts now. "mine" keeps the file, and "new" deletes it. The lines of the user:
+      The new version does not have this file, and its code is in src/components/ui/utils/border.ts now. It stays, because it has other lines than ours. Make the edits of the user in the new place, change the imports of this file, and delete it when nothing uses it any more. The lines of the user:
       Line 5
           class: "grid border border-current/20",
       Line 9: no lines, or only empty ones
 
-      Show the lines to the user, and ask which ones to keep in each file. Do not choose for the user, because "new" deletes the lines of the user.
+      New files:
+      src/components/ui/button.tsx
+      src/components/ui/index.css
+      ariakit.json
 
-      Then call update again. Add each file to "mine" to keep the lines of the user, or to "new" to take the new lines. When the user wants both, add the file to "mine", and write the new lines into it after the update.
+      Changed files:
+      src/index.css
 
-      This call returns the plan, and changes nothing: update({ "project": "/projects/shop", "version": "2026-12-15", "mine": ["src/components/ui/button.tsx"] })"
-    `);
-  });
+      The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5
 
-  test("a note says what a person needs for the choice", () => {
-    const [conflict] = conflicts;
-    const message =
-      "Only the format of src/components/ui/ui.css seems to differ from our text, and this project has no formatter that we know.";
-    const text = getErrorText({
-      result: getResult({
-        conflicts: conflicts.slice(0, 1),
-        notes: [
-          { code: "FORMAT", path: conflict?.path, message },
-          // With the lines of the user, the name can still be there.
-          { code: "GONE", path: conflict?.path, message: "Mine is gone." },
-        ],
-      }),
-      tool: "update",
-      now: 0,
-    });
-    expect(text).toContain(`\n\n${conflict?.path}\n${message}\nLine 12\n`);
-    expect(text).not.toContain("Mine is gone.");
-  });
+      This tool changed only the Ariakit files. Other files can still use a name or a prop that is different now.
 
-  test("an answer has all lines of a file or none", () => {
-    const getConflict = (name: string, count: number): Conflict => ({
-      path: `src/components/ui/${name}.tsx`,
-      kind: "lines",
-      parts: [{ line: 1, mine: `${name}\n`.repeat(count), new: "two\n" }],
-    });
-    const conflicts = [
-      getConflict("button", 1500),
-      getConflict("long", 5000),
-      getConflict("dialog", 1500),
-      getConflict("input", 10),
-    ];
-    // The notes of other files do not take the place of the lines.
-    const message = "The import in src/app.tsx is different.";
-    const notes = Array.from({ length: 900 }, () => {
-      return { code: "MOVED" as const, path: "src/app.tsx", message };
-    });
-    const getText = (conflicts: Conflict[], shown: string[]) =>
-      getErrorText({
-        result: getResult({ conflicts, notes }),
-        tool: "update",
-        now: 0,
-        // The long file was shorter in the call before.
-        choices: { mine: ["src/components/ui/ui.css"], new: ["long.tsx"] },
-        onShow: ({ path }) => shown.push(path),
-        notice: TEST_NOTICE,
-      });
-    const shown: string[] = [];
-    const text = getText(conflicts, shown);
-    expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
-    // A small file after a long one still fits.
-    expect(shown).toEqual([
-      "src/components/ui/button.tsx",
-      "src/components/ui/input.tsx",
-    ]);
-    expect(text.match(/^ {2}button$/gm)).toHaveLength(1500);
-    expect(text.match(/^ {2}input$/gm)).toHaveLength(10);
-    expect(text).not.toMatch(/^ {2}(long|dialog)$/m);
-    expect(text).not.toContain(message);
-    expect(text).toContain("Do not choose for the user");
-    expect(text.endsWith(`\n\n${TEST_NOTICE}`)).toBe(true);
-    const start = text.indexOf("This answer would be too long");
-    expect(text.slice(start, text.indexOf("\n\nShow the lines")))
-      .toMatchInlineSnapshot(`
-        "This answer would be too long with the lines of the files below. Do not choose a side for them yet. When each file above has a side, the next answer has more lines:
-        src/components/ui/dialog.tsx
-
-        These files have too many lines for an answer, so this tool takes only "mine" for them, which keeps the lines of the user. When the user wants the new lines, they look at their own lines in these files first, and then run this in the terminal: npx ariakit@latest update --cwd /projects/shop --mine src/components/ui/ui.css --new src/components/ui/long.tsx
-        src/components/ui/long.tsx"
-      `);
-
-    // The user sees the only file in the terminal.
-    const onlyShown: string[] = [];
-    const only = getText(conflicts.slice(1, 2), onlyShown);
-    expect(onlyShown).toEqual([]);
-    expect(only).toMatchInlineSnapshot(`
-      "2 files have lines that the user and Ariakit both changed.
-      This tool changed nothing.
-
-      These files have too many lines for an answer, so this tool takes only "mine" for them, which keeps the lines of the user. When the user wants the new lines, they look at their own lines in these files first, and then run this in the terminal: npx ariakit@latest update --cwd /projects/shop --mine src/components/ui/ui.css --new src/components/ui/long.tsx
-      src/components/ui/long.tsx
-
-      Ask the user what they want. To keep the lines of the user, this call returns the plan, and changes nothing: update({ "project": "/projects/shop", "version": "2026-12-15", "mine": ["src/components/ui/ui.css", "src/components/ui/long.tsx"] })
+      Now change these places yourself, so that the code has both: what the user changed, and what the new version changed, such as another name. Where only one can stay, such as two values for the same thing, keep the one of the user, unless the text of a file above says something else. Check the imports of these files too. Then tell the user in one line for each place what you did.
 
       This is a local version of Ariakit."
     `);
+  });
 
-    // The text about a long file takes the place of another one.
-    for (let count = 2100; count < 2300; count += 1) {
-      const paths: string[] = [];
-      const almost = getConflict("dialog", count);
-      const text = getText([getConflict("long", 5000), almost], paths);
-      expect(paths.length > 0).toBe(!text.includes("Ask the user what"));
-      expect(text.includes("each file above")).toBe(false);
+  test("a note is next to the lines that it is about", () => {
+    const path = "src/components/ui/ui.css";
+    const message = `Only the format of ${path} seems to differ from our text, and this project has no formatter that we know.`;
+    const text = getText({
+      notes: [
+        { code: "FORMAT", path, message },
+        { code: "GONE", path, message: "Mine is gone." },
+        { code: "UNUSED", path, message: "Nothing uses it." },
+        { code: "MOVED", path: "src/a.ts", message: "Another is moved." },
+      ],
+    });
+    // Without the step, the old lines of ours would win as an edit.
+    const step =
+      "So the user probably changed nothing in this file. Take the new lines, in the format of the file, and keep a line of the user only when it is a real edit.";
+    expect(text).toContain(
+      `\n\n${path}\n${message}\n${step}\nMine is gone.\nLine 12\n`,
+    );
+    expect(text.split(message)).toHaveLength(2);
+    expect(text).toContain("\n\nNothing uses it.\nAnother is moved.\n\n");
+  });
+
+  test("a removed file with only another format has no new lines to take", () => {
+    const path = "src/components/ui/edge.ts";
+    const message = "Only the format seems to differ.";
+    const text = getText({ notes: [{ code: "FORMAT", path, message }] });
+    expect(text).toContain(
+      `\n${path}\n${message}\nSo the user probably changed nothing in this file. Move a line below to the new place only when it is a real edit.\n`,
+    );
+    expect(text).not.toContain("Take the new lines");
+  });
+
+  test("an agent keeps a file while something needs its names", () => {
+    const path = "src/components/ui/edge.ts";
+    const message = `edge from ${path} has no new place. Use border.`;
+    const text = getText({ notes: [{ code: "GONE", path, message }] });
+    expect(text).toContain(`\n\n${path}\n${message}\nThe new version`);
+    expect(text.split(message)).toHaveLength(2);
+    expect(text).toContain("and delete it when nothing uses it any more.");
+  });
+
+  test("a file that is only gone has nothing to merge", () => {
+    const gone: Conflict[] = conflicts
+      .filter(({ kind }) => kind === "removed")
+      .map((conflict) => ({ ...conflict, to: [] }));
+    const path = "src/components/ui/edge.ts";
+    const message = "Only the format seems to differ.";
+    const notes = [{ code: "FORMAT" as const, path, message }];
+    for (const isApplied of [true, false]) {
+      const text = getText({ conflicts: gone, notes }, isApplied);
+      expect(text).toContain(`\n\n${message}\n\n`);
+      expect(text).toContain(
+        "Files that the new version does not have, and that stay because the user changed them:\nsrc/components/ui/edge.ts\n",
+      );
+      expect(text).not.toContain("the same lines");
+      expect(text).not.toContain("Now change these places");
+    }
+  });
+
+  test("a long text has all lines in its parts", () => {
+    const getConflict = (name: string, count: number): Conflict => ({
+      path: `src/components/ui/${name}.tsx`,
+      kind: "lines",
+      side: "mine",
+      parts: [{ line: 1, mine: `${name}\n`.repeat(count), new: "two\n" }],
+    });
+    const counts = { button: 1000, long: 5000, dialog: 1000, input: 10 };
+    const longPlan = getTestPlan({
+      from: "2026-12-01",
+      write: manyFiles,
+      conflicts: Object.entries(counts).map(([name, count]) =>
+        getConflict(name, count),
+      ),
+    });
+    const parts = getMergeParts(longPlan);
+    expect(parts.length).toBeGreaterThan(2);
+    const allLines = parts.join("\n").split("\n");
+    for (const [name, count] of Object.entries(counts)) {
+      const lines = allLines.filter((line) => line === `  ${name}`);
+      expect(lines).toHaveLength(count);
+    }
+    // Each part says which file its first lines are from.
+    for (const part of parts) {
+      expect(part).toMatch(/^src\/components\/ui\/\w+\.tsx(?:, continued)?\n/);
+    }
+    const { project } = longPlan;
+    const texts = [
+      getUpdateText({ plan: longPlan, isApplied: true }),
+      ...parts.map((_, index) =>
+        getMergeText({ project, parts, page: index + 1 }),
+      ),
+    ];
+    for (const text of texts) {
+      expect(getByteLength(text ?? "")).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
+    }
+    expect(texts[0]).toContain(
+      `First get the next part, because only this server has it: update({ "project": "/projects/shop", "page": 2 })`,
+    );
+    expect(getMergeText({ project, parts, page: parts.length + 1 })).toBe(
+      undefined,
+    );
+  });
+
+  test("a long line keeps its spaces where a part ends", () => {
+    // The parts can only end inside this line, and often after a space.
+    const line = "a ".repeat(10_000);
+    const [conflict] = conflicts;
+    if (!conflict) throw new Error("No conflict");
+    const plan = getTestPlan({
+      from: "2026-12-01",
+      conflicts: [{ ...conflict, parts: [{ line: 1, mine: line, new: "b" }] }],
+    });
+    const { project } = plan;
+    const parts = getMergeParts(plan);
+    const texts = [
+      getUpdateText({ plan, isApplied: true }),
+      getMergeText({ project, parts, page: 2 }),
+    ];
+    const { length } = parts.filter((part) => part.endsWith("a "));
+    expect(length).toBeGreaterThan(0);
+    for (const [index, text] of texts.entries()) {
+      expect(text).toContain(`${parts[index]}\n\n`);
     }
   });
 
   test("a conflict with only empty lines says so", () => {
     const parts = [{ line: 3, mine: "\n", new: "" }];
     const path = "src/components/ui/edge.ts";
-    const text = getErrorText({
-      result: getResult({ conflicts: [{ path, kind: "removed", parts }] }),
-      tool: "update",
-      now: 0,
-    });
-    expect(text).toContain("\nLine 3: no lines, or only empty ones\n");
-    const linesText = getErrorText({
-      result: getResult({ conflicts: [{ path, kind: "lines", parts }] }),
-      tool: "update",
-      now: 0,
-    });
-    expect(linesText).toContain(
+    const removed: Conflict = {
+      path,
+      kind: "removed",
+      side: "mine",
+      to: ["utils/border.ts"],
+      parts,
+    };
+    expect(getText({ conflicts: [removed] })).toContain(
+      "\nLine 3: no lines, or only empty ones\n",
+    );
+    const lines: Conflict = { path, kind: "lines", side: "mine", parts };
+    expect(getText({ conflicts: [lines] })).toContain(
       "\nLine 3: only the empty lines are different\n",
     );
   });
@@ -613,7 +662,7 @@ describe("the errors", () => {
       {
         ok: false,
         code: "REQUEST",
-        message: "There is no conflict in button.tsx.",
+        message: "The version is wrong.",
       },
       {
         ok: false,
@@ -652,9 +701,9 @@ describe("the errors", () => {
     ];
     expect(getTexts("update", updateErrors)).toMatchInlineSnapshot(`
       "REQUEST
-      There is no conflict in button.tsx.
+      The version is wrong.
       This tool changed nothing.
-      Call update again without "apply" and "version". Pass only the paths of files with a conflict, each one either in "mine" or in "new".
+      Follow this message. Then call update again without "apply" and "version".
 
       EXISTS
       These files are in the way of ours: src/components/ui/edge.tsx.

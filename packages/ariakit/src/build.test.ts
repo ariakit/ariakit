@@ -13,6 +13,8 @@ test("licenses.txt has the license of each package in the program", async () => 
     license.split("\n")[0]?.replace(/ \d[\w.+-]*/g, ""),
   );
   expect(names).toEqual([
+    "@clack/core",
+    "@clack/prompts",
     "@modelcontextprotocol/core",
     "@modelcontextprotocol/server",
     // These are built into the files of the package above.
@@ -24,8 +26,12 @@ test("licenses.txt has the license of each package in the program", async () => 
     "json-schema-traverse, in @modelcontextprotocol/server",
     "@opentelemetry/api",
     "commander",
+    "fast-string-truncated-width",
+    "fast-string-width",
+    "fast-wrap-ansi",
     "node-diff3",
     "semver",
+    "sisteransi",
     "zod",
   ]);
   const count = (author: string) =>

@@ -137,18 +137,18 @@ test("an agent updates a project as the command does", async ({
   const secondList = await editor.callTool("list", project);
   expect(secondList.text).not.toContain(suggestion);
 
-  const conflict = await editor.callTool("update", project);
-  expect(conflict.isError).toBe(true);
-  expect(conflict.text).toContain(`\n${file}\n`);
-  expect(conflict.text).toContain("/* mine */");
-  const input = { ...project, version, mine: [file] };
-  const plan = await editor.callTool("update", input);
+  const plan = await editor.callTool("update", project);
   expect(plan.isError).toBe(false);
+  expect(plan.text).toContain(`\n${file} (1 place)\n`);
   expect(readFolder(path)).toEqual(files);
 
-  const done = await editor.callTool("update", { ...input, apply: true });
+  const input = { ...project, version, apply: true };
+  const done = await editor.callTool("update", input);
   expect(done.isError).toBe(false);
-  expect(done.text).toContain(`Imports can be missing or double in ${file}.`);
+  // The agent brings in the new lines.
+  expect(done.text).toContain(`\n${file}\n`);
+  expect(done.text).toContain("/* mine */");
+  expect(done.text).toContain("Now change these places yourself");
   expect(await editor.close()).toEqual({ code: 0, wrongLines: [] });
   getValue(await machine.runJson(copyPath, "update", "--mine", file));
   expect(readFolder(path)).toEqual(readFolder(copyPath));

@@ -110,8 +110,6 @@ export const addInput = z.object({
     ),
 });
 
-const conflictPaths = getListSchema(z.array(z.string())).optional();
-
 export const updateInput = z
   .object({
     project,
@@ -119,17 +117,19 @@ export const updateInput = z
       .boolean()
       .default(false)
       .describe("true writes the plan. Without it, nothing changes."),
-    mine: conflictPaths.describe(
-      "The files with a conflict in which the user wants to keep their own lines. Only after the user chose it.",
-    ),
-    new: conflictPaths.describe(
-      "The files with a conflict in which the user wants the new lines. It deletes the lines of the user. Only after the user chose it.",
-    ),
     version: z
       .string()
       .optional()
       .describe(
         'The version of the plan that the user saw. "apply" needs it. To get a plan, call update without "apply".',
+      ),
+    page: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(1)
+      .describe(
+        "The part of the lines to bring in after an update, from 1. Only when the answer of the update says that there is a next one. It changes nothing.",
       ),
   })
   // So that no agent writes a plan that nobody saw.
