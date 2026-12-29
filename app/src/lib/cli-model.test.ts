@@ -429,6 +429,29 @@ export const button = cv({
     expect(text).toContain("defaultVariants: { $gap: 1 },");
   });
 
+  test("a type with the names of the variants keeps its style recipe", () => {
+    const model = build({
+      "components/button.ariakit.react.tsx": `import type { VariantProps } from "clava";
+import { button } from "../styles/button.ts";
+import type { frame } from "../styles/frame.ts";
+
+type FrameKey = keyof VariantProps<typeof frame>;
+
+export interface ButtonProps extends Pick<
+  VariantProps<typeof button>,
+  FrameKey
+> {}
+
+export function Button(props: ButtonProps) {
+  return <button type="button" {...button.jsx(props)} />;
+}
+`,
+    });
+    const text = composeFile(model, ["button"], "button.tsx");
+    expect(text).toContain("type FrameKey = keyof VariantProps<typeof frame>;");
+    expect(text).toContain("const frame = cv(");
+  });
+
   test("only another name of a style recipe is an alias", () => {
     const button = readText(
       join(
