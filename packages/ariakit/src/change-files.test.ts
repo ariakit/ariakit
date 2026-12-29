@@ -241,6 +241,49 @@ test("an edit can import a file that has another ending now", async () => {
   });
 });
 
+test("says that a moved helper does not use the import of the person", async () => {
+  const helper = "function gap() {\n  return tone();\n}";
+  const importTone = 'import { tone } from "tone";';
+  const component = getComponent("A", "gap()");
+  const next = {
+    [a]: ['import { gap } from "./shared.ts";', component],
+    [shared]: [importTone, `export ${helper}`],
+  };
+  const ownImport = 'import { tone } from "../tone";';
+  const result = await runChange({
+    base: { [a]: [importTone, helper, component] },
+    next,
+    mine: { [a]: [ownImport, helper, component].join("\n\n") },
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    value: { unusedNames: [{ name: "tone", path: a, home: shared }] },
+  });
+  // Only the helper goes to another file, and what uses it stays.
+  const own = await runChange({
+    base: { [a]: [gap, component] },
+    next: {
+      [a]: ['import { gap } from "./shared.ts";', component],
+      [b]: ['import { gap } from "./shared.ts";', getComponent("B", "gap()")],
+      [shared]: [`export ${gap}`],
+    },
+    mine: { [a]: `import { gap } from "../gap";\n\n${component}\n` },
+  });
+  expect(own).toMatchObject({ ok: true, value: { unusedNames: [] } });
+  // The whole file can have another name.
+  const file = await runChange({
+    base: { "ui/gap.ts": [importTone, `export ${helper}`] },
+    next: { "ui/gap.tsx": [importTone, `export ${helper}`] },
+    mine: { "ui/gap.ts": `${ownImport}\n\nexport ${helper}\n` },
+  });
+  expect(file).toMatchObject({
+    ok: true,
+    value: {
+      unusedNames: [{ name: "tone", path: "ui/gap.ts", home: "ui/gap.tsx" }],
+    },
+  });
+});
+
 test("brings back a helper that the new lines of an edited piece call", async () => {
   const getText = (first: string, last: string) =>
     `export function A() {\n  const first = ${first};\n  const two = 2;\n  const three = 3;\n  const four = 4;\n  const last = ${last};\n  return [first, two, three, four, last];\n}`;

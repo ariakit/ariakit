@@ -93,7 +93,7 @@ function getEditedNote(
   });
 }
 
-/** Says which code of the person has no effect any more. */
+/** Says which code of the person some of our code does not use any more. */
 export function getUnusedNotes({ unusedNames }: FileChanges): Plan["notes"] {
   return unusedNames.map(({ name, path, home }) => {
     const message = `Our code that used your ${name} in ${path} is in another file now, and uses the one in ${home}. To use yours again, change it there.`;

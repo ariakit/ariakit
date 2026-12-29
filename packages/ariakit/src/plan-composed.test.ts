@@ -422,6 +422,27 @@ describe("code that the person edited", () => {
     expect(project.read(button)).toContain('"ui-control"');
   });
 
+  test("stays whole with an own import, and no note says that it moved", async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    await add(project, ["ui/button"]);
+    const importStart = "import { cv, splitProps } from ";
+    edit(
+      project,
+      button,
+      `${importStart}"clava"`,
+      `${importStart}"@/lib/clava"`,
+    );
+    edit(project, button, "$p: 2,", "$p: 3,");
+    // These two share a file with the code that the button has a copy of.
+    const names: Name[] = ["ui/input", "ui/select"];
+    const { notes, kept } = await add(project, names, { edited: "keep" });
+    expect(getFiles(project)).toContain("control.ts");
+    expect(project.read(button)).not.toContain("extend: ");
+    expect(kept).toContain(button);
+    expect(notes.map(({ code }) => code)).not.toContain("UNUSED");
+  });
+
   test("comes apart with split, and keeps the edit", async () => {
     await using _context = await startSignedInServer();
     using project = createProject("vite");
@@ -617,9 +638,16 @@ export function OldButton() {
 }
 `;
     project.write(button, `${project.read(button)}${own}`);
-    await add(project, ["ui/input"]);
+    const { notes } = await add(project, ["ui/input"]);
     const text = project.read(button);
     expect(text).toContain('import { control } from "./control.ts";');
+    expect(notes.filter(({ code }) => code === "UNUSED")).toEqual([
+      {
+        code: "UNUSED",
+        path: button,
+        message: `Our code that used your cv in ${button} is in another file now, and uses the one in ${folder}/control.ts. To use yours again, change it there.`,
+      },
+    ]);
     expect(text).toContain(
       '// The wrapper of our team.\nimport { cv, splitProps } from "@/lib/clava";',
     );

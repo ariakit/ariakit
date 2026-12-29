@@ -136,8 +136,8 @@ export interface FileChanges {
    */
   goneHelpers: Pick<EditedCode, "name" | "path">[];
   /**
-   * The code of the person in place of ours that nothing in its file uses any
-   * more. What used it has another file now, with our code from `home`.
+   * What the person has in place of a helper or of an import of ours. Our code
+   * that used it has another file now, and uses the one in `home`.
    */
   unusedNames: { name: string; path: string; home: string }[];
   /** As in `Plan.conflicts`. */
@@ -1306,12 +1306,39 @@ export async function changeFiles({
     newBlocks.set(path, []);
   }
 
+  /** The new file of a name for our code that was in this file. */
+  const findNewHome = (name: string, path: string) => {
+    const user = (base.pieces[path] ?? [])
+      .flatMap(({ key, merged = [] }) => {
+        const kept = nextByKey.get(key)?.piece.merged;
+        return [key, ...merged.filter((other) => !kept?.includes(other))];
+      })
+      .flatMap((key) => nextByKey.get(key) ?? [])
+      .find(
+        (found) =>
+          found.path !== path &&
+          // A function also has its own name in its text.
+          found.piece.name !== name &&
+          getUsedNames(found.piece.text).has(name),
+      );
+    if (!user) return;
+    const owner = nextByKey.values().find(({ piece }) => piece.name === name);
+    return (owner ?? user).path;
+  };
+
   const unusedNames: FileChanges["unusedNames"] = [];
   for (const [path, blocks] of newBlocks) {
     const file = sources.get(path);
     const raw = mine.get(path) ?? null;
     const nextText = next.texts[path];
     const isCss = path.endsWith(".css");
+    const replacedNames = file && findReplacedNames(file);
+    for (const name of replacedNames ?? []) {
+      const home = findNewHome(name, path);
+      if (home && home !== path) {
+        unusedNames.push({ name, path, home });
+      }
+    }
     // Such as an import of a stylesheet of the person in one of ours.
     const ownImports =
       isCss && file ? mergeCssHead(file.base.head, file.mine.head, []) : "";
@@ -1324,17 +1351,6 @@ export async function changeFiles({
     const ourText = nextText ? await format(nextText) : "";
     const nextHead = splitCode(path, ourText).head;
     const body = blocks.flatMap(({ text }) => text || []).join("\n\n");
-    const replacedNames = file && findReplacedNames(file);
-    for (const name of replacedNames ?? []) {
-      if (getUsedNames(body).has(name)) continue;
-      const [home] =
-        Object.entries(next.pieces).find(([, pieces]) =>
-          pieces.some((piece) => piece.name === name),
-        ) ?? [];
-      if (home && home !== path) {
-        unusedNames.push({ name, path, home });
-      }
-    }
     const ownHead = file ? file.mine.head : nextHead;
     const baseHead = file ? file.base.head : nextHead;
     const head = isCss
