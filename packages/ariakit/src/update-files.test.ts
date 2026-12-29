@@ -2490,6 +2490,54 @@ export const GroupLabel = 1;
     expect(used.notes).toEqual([]);
   });
 
+  test("a name in the lines of the user has a note with its new file", async () => {
+    const mine = buttonText.replace("Label = 1", "Label = 5");
+    const params = {
+      client: "mcp",
+      old: { [button]: buttonText },
+      project: { [path]: mine },
+    } as const;
+    const { texts, notes, solved } = await update({
+      ...params,
+      next: { [button]: buttonOnly, ...group },
+    });
+    expect(texts[path]).toContain("export const GroupLabel = 5;");
+    expect(texts["src/ui/group.tsx"]).toBe(group["components/group.tsx"]);
+    expect(solved).toMatchObject([{ path, kind: "lines", side: "mine" }]);
+    const message = `Group, GroupLabel from ${path} are in src/ui/group.tsx in the new version. If the user changed this code, make only their edit there. Then take the old code out of ${path}, and change the imports.`;
+    expect(notes).toEqual([{ code: "MOVED", path, message }]);
+
+    // Another file can have a name that this one still has.
+    const both = await update({
+      ...params,
+      next: {
+        [button]: buttonText.replace("Label = 1", "Label = 2"),
+        "components/other.tsx": "export const Group = 1;\n",
+      },
+    });
+    expect(both.solved).toMatchObject([{ path, kind: "lines" }]);
+    expect(both.notes).toEqual([]);
+
+    // Without a new place, the agent must not look for one.
+    const gone = await update({
+      ...params,
+      next: { [button]: buttonOnly },
+      gone: [{ file: button, names: ["Group"], hint: "Use a.", since: "2" }],
+    });
+    expect(gone.notes).toEqual([
+      {
+        code: "GONE",
+        path,
+        message: `Group from ${path} has no new place. Use a.`,
+      },
+      {
+        code: "GONE",
+        path,
+        message: `GroupLabel from ${path} has no new place.`,
+      },
+    ]);
+  });
+
   test("each conflict keeps the lines of the user, and has ours", async () => {
     const mine = buttonText.replace("Label = 1", "Label = 5");
     const first = `// One.\n// Two.\n${buttonText}`;

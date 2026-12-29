@@ -1027,16 +1027,20 @@ export async function updateFiles({
       .map(({ file }) => file.path),
   );
   /**
-   * Such a file still has its names. The project gets their new files, because
-   * the agent moves the edits there, and then deletes this one. A note says
-   * which names it would lose.
+   * A file with the lines of the person can still have names that the new
+   * version has in another file, or not at all. The project gets their new
+   * files, because the agent moves the edits there. A note says which names
+   * have no new place. Returns the new files, and their names.
    */
   const addKeptNameNotes = async ({
     id,
     path,
   }: Pick<ProjectFile, "id" | "path">) => {
     const moves = nameMoves.get(id);
+    const nextNames = getExportedNames(getNextText(id) ?? "");
+    const homes = new Map<FileId, string[]>();
     for (const name of getExportedNames(texts.get(path) ?? "")) {
+      if (nextNames.has(name)) continue;
       const home = moves?.moved.get(name);
       if (home) {
         const obstacles = new Set(await findObstacles(home));
@@ -1046,12 +1050,14 @@ export async function updateFiles({
           continue;
         }
         neededIds.add(home);
+        homes.set(home, [...(homes.get(home) ?? []), name]);
       } else if (moves?.gone.has(name)) {
         const message = `${name} from ${path} has no new place.`;
         const hint = getGoneHint(id, name);
         addNote("GONE", path, hint ? `${message} ${hint}` : message);
       }
     }
+    return homes;
   };
   /**
    * Says where the names of a file are now. The project gets their new files
@@ -1059,10 +1065,23 @@ export async function updateFiles({
    * in the place of a new one does not stop the update.
    */
   const addNameNotes = async ({ id, path }: ProjectFile) => {
-    if (keptPaths.has(path)) return addKeptNameNotes({ id, path });
+    if (keptPaths.has(path)) {
+      // The conflict has the new files already, in `to`.
+      await addKeptNameNotes({ id, path });
+      return;
+    }
     const names = getExportedNames(texts.get(path) ?? "");
     const oldNames = [...getExportedNames(code.get(path) ?? "")];
     const update = updates.find(({ file }) => file.path === path);
+    if (update && !update.result.ok) {
+      const homes = await addKeptNameNotes({ id, path });
+      for (const [home, keptNames] of homes) {
+        const verb = keptNames.length > 1 ? "are" : "is";
+        // The lines of a conflict can also have old code of ours.
+        const message = `${keptNames.join(", ")} from ${path} ${verb} in ${getPath(home, settings)} in the new version. If the user changed this code, make only their edit there. Then take the old code out of ${path}, and change the imports.`;
+        addNote("MOVED", path, message);
+      }
+    }
     // A name of the person goes with the file when only the file is renamed.
     const newPath = update && update.path !== path ? update.path : undefined;
     const newNames = getExportedNames((newPath && texts.get(newPath)) ?? "");

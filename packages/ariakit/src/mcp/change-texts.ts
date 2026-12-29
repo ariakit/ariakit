@@ -212,10 +212,10 @@ function canMerge({ kind, to }: Conflict) {
 function isConflictNote({ code, path }: Plan["notes"][number], plan: Plan) {
   const conflict = plan.conflicts.find((conflict) => conflict.path === path);
   if (!conflict || !canMerge(conflict)) return false;
-  // Such as a name without a new place, which the agent must know before it
-  // deletes the file.
-  if (code === "GONE") return conflict.kind === "removed";
-  return code === "FORMAT" || code === "EARLIER";
+  // Such as the new place of a name, which the agent must know before it takes
+  // out the old code. For a renamed file, the notes about its old path stay
+  // with the other notes.
+  return code !== "UNUSED";
 }
 
 // The lines of the user are then our own old ones. With them, the project would
@@ -233,13 +233,14 @@ function getConflictText(conflict: Conflict, plan: Plan) {
   const notes = plan.notes.filter(
     (note) => note.path === path && isConflictNote(note, plan),
   );
-  const isFormat = notes.some(({ code }) => code === "FORMAT");
-  const formatStep = isFormat && formatSteps[kind];
+  const messages = notes.map(({ code, message }) =>
+    code === "FORMAT" ? `${message}\n${formatSteps[kind]}` : message,
+  );
   const text =
     kind === "removed"
       ? getRemovedText(conflict, plan)
       : getLinesText(conflict);
-  return [path, getNotes(notes), formatStep, text].filter(Boolean).join("\n");
+  return [path, ...messages, text].filter(Boolean).join("\n");
 }
 
 /** The files with something to merge, such as `button.tsx (2 places)`. */

@@ -390,14 +390,18 @@ describe("conflicts", () => {
       notes: [
         { code: "FORMAT", path, message },
         { code: "GONE", path, message: "Mine is gone." },
+        { code: "UNUSED", path, message: "Nothing uses it." },
+        { code: "MOVED", path: "src/a.ts", message: "Another is moved." },
       ],
     });
     // Without the step, the old lines of ours would win as an edit.
     const step =
       "So the user probably changed nothing in this file. Take the new lines, in the format of the file, and keep a line of the user only when it is a real edit.";
-    expect(text).toContain(`\n\n${path}\n${message}\n${step}\nLine 12\n`);
+    expect(text).toContain(
+      `\n\n${path}\n${message}\n${step}\nMine is gone.\nLine 12\n`,
+    );
     expect(text.split(message)).toHaveLength(2);
-    expect(text).toContain("\n\nMine is gone.\n\n");
+    expect(text).toContain("\n\nNothing uses it.\nAnother is moved.\n\n");
   });
 
   test("a removed file with only another format has no new lines to take", () => {
