@@ -45,8 +45,8 @@ export function leadsTo({ from, importer, path, importPath }: LeadsToParams) {
 export type Texts = Iterable<readonly [path: string, text: string]>;
 
 /**
- * Finds the names that each of these files has from another one of them. An
- * import such as `import "./button.tsx"` has none.
+ * Finds the names that each of these files has from another one of them. The
+ * name of an import such as `import "./button.tsx"` is empty.
  */
 export function findLinks(texts: Texts, importPath?: string) {
   const codes = [...texts]
@@ -60,14 +60,17 @@ export function findLinks(texts: Texts, importPath?: string) {
     links.set(importer, targets);
     // Nothing changes in a file with an error, so it is not for this command.
     const code = trySplitCode(importer, text);
+    const statements = (code?.head ?? []).flatMap(
+      (block) => block.import ?? [],
+    );
+    // An import without a name runs the file too.
+    const nameless = statements
+      .filter(({ names }) => !names.length)
+      .map(({ from, type }) => ({ from, imported: "", local: "", type }));
     const names = Map.groupBy(
-      code ? getLinkedNames(code) : [],
+      [...(code ? getLinkedNames(code) : []), ...nameless],
       ({ from }) => from,
     );
-    for (const { import: statement } of code?.head ?? []) {
-      if (!statement || names.has(statement.from)) continue;
-      names.set(statement.from, []);
-    }
     for (const [from, group] of names) {
       const path = codes.find(
         ([path]) =>
@@ -88,11 +91,10 @@ export function createImportGraph(texts: Texts, importPath?: string) {
     graph.set(importer, imports);
     for (const [path, names] of targets) {
       const values = names.filter(({ type }) => !type);
-      // An import without any name runs the file too.
-      if (names.length && !values.length) continue;
+      if (!values.length) continue;
       imports.set(
         path,
-        values.map(({ imported }) => imported),
+        values.flatMap(({ imported }) => imported || []),
       );
     }
   }

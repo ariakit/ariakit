@@ -312,6 +312,21 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
   ],
 };
 
+test.each([
+  "src/ui/a.tsx would import b from src/ui/b.ts, which would not export it.",
+  "src/ui/a.tsx would import src/ui/b.ts, which would not be there any more.",
+  "src/ui/a.tsx would use b, which it would not have any more.",
+  "src/ui/a.ts would have the JSX of B, which works only in a file with the ending .tsx.",
+])(
+  "a problem with the code of the person needs no other file: %s",
+  (message) => {
+    const failure: Failure = { ok: false, code: "CONFIG", message };
+    expect(getNextStep(failure, ["add", "dialog"])).toBe(
+      "Nothing was written. Then run the command again.",
+    );
+  },
+);
+
 test("each error says what to do next", () => {
   const args = ["add", "dialog", "--cwd", "apps/shop"];
   const texts = Object.values(failures)

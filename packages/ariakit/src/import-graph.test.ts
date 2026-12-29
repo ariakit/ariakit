@@ -19,6 +19,8 @@ test("reads what each file imports from the others", () => {
     ...ours,
     "d.ts": 'export * from "./a";\nexport { b as d } from "@/ui/b";',
     "e.tsx": 'import { a } from "a";\nimport "./a.tsx";\nconst text = "./a";',
+    "f.ts": 'import type { A } from "./a";\nimport "./a";',
+    "g.ts": 'import type {} from "./a";',
   });
   const list = [...graph].map(([path, imports]) => [path, ...imports]);
   expect(list).toEqual([
@@ -28,6 +30,8 @@ test("reads what each file imports from the others", () => {
     ["src/ui/d.ts", ["src/ui/a.tsx", ["*"]], ["src/ui/b.tsx", ["b"]]],
     // An import without a name runs the file too.
     ["src/ui/e.tsx", ["src/ui/a.tsx", []]],
+    ["src/ui/f.ts", ["src/ui/a.tsx", []]],
+    ["src/ui/g.ts"],
   ]);
 });
 

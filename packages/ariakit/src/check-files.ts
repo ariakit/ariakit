@@ -144,9 +144,11 @@ export function findBrokenCode({
         const exported = getExports(code?.blocks ?? []);
         // With a syntax error, nobody can tell.
         if (!code) return [];
-        return links.flatMap(({ imported: name }) =>
-          name === "*" || canImport(exported, name) ? [] : { path, name, from },
-        );
+        return links.flatMap(({ imported: name }) => {
+          const hasNoName = !name || name === "*";
+          if (hasNoName || canImport(exported, name)) return [];
+          return { path, name, from };
+        });
       }),
     );
   const oldMissing = findMissing(before);

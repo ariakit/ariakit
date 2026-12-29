@@ -19,6 +19,8 @@ export interface ImportedName {
 export interface ImportStatement {
   from: string;
   names: ImportedName[];
+  /** Whether the whole statement is only for types. */
+  type: boolean;
   /** The comments above it. */
   comment: string;
   /** What follows the path, such as `with { type: "json" }`. */
@@ -178,7 +180,7 @@ function getImport(node: Node, text: string, comment: string) {
     const local = getName(specifier.local);
     return { from, imported, local, type, ...(end && { end }) };
   });
-  return { from, names, comment, end };
+  return { from, names, type: isType, comment, end };
 }
 
 function getReexport(node: Node, comment: string) {
@@ -188,7 +190,7 @@ function getReexport(node: Node, comment: string) {
   if (type === "ExportAllDeclaration") {
     const isType = exportKind === "type";
     const all = { from, imported: "*", local: "*", type: isType };
-    return { from, names: [all], comment, end: "" };
+    return { from, names: [all], type: isType, comment, end: "" };
   }
   const names = specifiers.map((specifier): ImportedName => {
     const type = [node, specifier].some(
@@ -197,7 +199,7 @@ function getReexport(node: Node, comment: string) {
     const imported = getName(specifier.local);
     return { from, imported, local: getName(specifier.exported), type };
   });
-  return { from, names, comment, end: "" };
+  return { from, names, type: exportKind === "type", comment, end: "" };
 }
 
 function getExportedNames(node: Node) {
