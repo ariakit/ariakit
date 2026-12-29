@@ -68,6 +68,7 @@ test.each([
   ["the place of a comment", code.replace(/(\/\*.*\n)(.*\n)/, "$2$1")],
   ["the order", code.replace('"b c", "d"', '"d", "b c"')],
   ["a type", code.replace("AProps", "BProps")],
+  ["a string as an own child", code.replace("<b>more", '<b>{"more"}')],
   ["a syntax error", code.replace("AProps)", "AProps")],
 ])("%s is an edit of code", (_name, text) => {
   expect(text).not.toBe(code);
@@ -117,6 +118,8 @@ test.each([
 test.each([
   ["an escaped space", ".a\\ .b {}", ".a\\  .b {}"],
   ["an address", "a { b: url(data:c, d); }", "a { b: url(data:c,d); }"],
+  ["the number of a sign", ".\\31 a {}", ".\\31  a {}"],
+  ["the letter of an attribute", '[a="on"i] {}', "[a=oni] {}"],
 ])("a space next to %s has a meaning in CSS", (_name, a, b) => {
   expect(isSameCode("a.css", a, b)).toBe(false);
 });

@@ -24,11 +24,9 @@ function getJsxText(text: string) {
     .join(" ");
 }
 
-/** The text of `{" "}`, which a formatter adds at the end of a line. */
-function getStringChild({ type, expression }: Node) {
-  if (type !== "JSXExpressionContainer" || !expression) return;
-  const { value } = expression;
-  return typeof value === "string" ? value : undefined;
+/** Whether it is `{" "}`, which a formatter adds at the end of a line. */
+function isJsxSpace({ type, expression }: Node) {
+  return type === "JSXExpressionContainer" && expression?.value === " ";
 }
 
 /** The nodes in an element, with one text in place of the ones in a row. */
@@ -36,12 +34,12 @@ function getJsxChildren(children: Node[]) {
   const result: unknown[] = [];
   let text = "";
   for (const child of children) {
-    const string =
-      child.type === "JSXText"
-        ? getJsxText(String(child.value))
-        : getStringChild(child);
-    if (string != null) {
-      text += string;
+    if (child.type === "JSXText") {
+      text += getJsxText(String(child.value));
+      continue;
+    }
+    if (isJsxSpace(child)) {
+      text += " ";
       continue;
     }
     result.push(text, removeFormat(child));
@@ -85,10 +83,10 @@ function readCode(path: string, text: string) {
 }
 
 // A string, an address, or an escape, such as the one in `.a\ b`. Each space in
-// them has a meaning. A quote in a comment, such as in "it's", starts no
-// string.
+// them has a meaning, and one can end an escape, as in `.\31 a`. A quote in a
+// comment, such as in "it's", starts no string.
 const cssTextPattern =
-  /(\/\*(?:[^*]|\*(?!\/))*\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|url\([^"'()]*\)|\\[\s\S])/i;
+  /(\/\*(?:[^*]|\*(?!\/))*\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|url\([^"'()]*\)|\\(?:[\da-f]{1,6}\s?|[\s\S]))/i;
 
 /** Without what a formatter can change in the value of a property. */
 function cleanCssValue(text: string) {
@@ -125,7 +123,7 @@ function cleanCss(text = "", clean = (text: string) => text) {
       // `[type="text"]` and `[type=text]` are the same.
       const isAttribute =
         /= ?$/.test(parts[index - 1] ?? "") &&
-        /^\s*(?:[is]\s*)?\]/i.test(parts[index + 1] ?? "");
+        /^(?:\s+[is])?\s*\]/i.test(parts[index + 1] ?? "");
       if (isAttribute && /^[a-z][\w-]*$/i.test(content)) return content;
       return `"${content}"`;
     })
