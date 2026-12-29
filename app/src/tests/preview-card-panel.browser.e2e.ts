@@ -46,6 +46,10 @@ test.skip(...withoutPlus);
 // These tests are about what a person with Ariakit Plus sees.
 test.beforeEach(({ page }) => routeAccess(page, "plus"));
 
+// These tests use galleries with inline previews instead of iframe-heavy pages
+// such as Dialog. Playwright runs Safari without an HTTP cache, so each iframe
+// downloads shared styles and scripts again and pushes tests past the timeout.
+
 test("the panel covers the preview, which keeps its state and its place", async ({
   page,
 }) => {
@@ -72,8 +76,8 @@ test("the panel covers the preview, which keeps its state and its place", async 
 test("the bar keeps its buttons in place, and they go back to the preview", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/dialog/");
-  const card = await getCard(page, "Dialog");
+  await gotoAndSettle(page, "/react/recipes/toggle-button/");
+  const card = await getCard(page, "Toggle Button");
   const codeButton = getCodeButton(card);
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   const places = await getBarPlaces(card);
@@ -113,8 +117,8 @@ test("the bar keeps its buttons in place, and they go back to the preview", asyn
 test("Escape returns the focus to the button that opened the panel", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/dialog/");
-  const card = await getCard(page, "Side Sheet");
+  await gotoAndSettle(page, "/react/recipes/toggle-button/");
+  const card = await getCard(page, "Toggle Button");
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   const codeButton = getCodeButton(card);
 
@@ -139,9 +143,9 @@ test("Escape returns the focus to the button that opened the panel", async ({
 });
 
 test("each card opens its own panel", async ({ page }) => {
-  await gotoAndSettle(page, "/react/recipes/dialog/");
-  const card = await getCard(page, "Dialog");
-  const otherCard = await getCard(page, "Side Sheet");
+  await gotoAndSettle(page, "/react/recipes/toggle-button/");
+  const card = await getCard(page, "Toggle Button");
+  const otherCard = await getCard(page, "Colored Pressed State");
   await openCode(card);
   await openCode(otherCard);
   await expect(getCode(card)).toBeVisible();
@@ -155,8 +159,8 @@ test("each card opens its own panel", async ({ page }) => {
 test("the button in the panel shows the result of the copy", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/dialog/");
-  const card = await getCard(page, "Side Sheet");
+  await gotoAndSettle(page, "/react/recipes/toggle-button/");
+  const card = await getCard(page, "Toggle Button");
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   await copyPrompt.click();
   // Not all browsers let the test copy.
@@ -183,8 +187,8 @@ test("the button in the panel shows the result of the copy", async ({
 });
 
 test("the code button opens the panel at the code", async ({ page }) => {
-  await gotoAndSettle(page, "/react/recipes/dialog/");
-  const card = await getCard(page, "Side Sheet");
+  await gotoAndSettle(page, "/react/recipes/toggle-button/");
+  const card = await getCard(page, "Toggle Button");
   const heading = card.getByRole("heading", { name: "Code", exact: true });
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   await openCode(card);
@@ -201,7 +205,7 @@ test("the code button opens the panel at the code", async ({ page }) => {
 });
 
 for (const { path, name, place } of [
-  { path: "/react/recipes/dialog/", name: "Side Sheet", place: "in" },
+  { path: "/react/recipes/toggle-button/", name: "Toggle Button", place: "in" },
   {
     path: "/react/components/getting-started/",
     name: "Combobox Group",
@@ -307,9 +311,9 @@ test("the prompt and the command stay whole beside the code", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/dialog/");
+  await gotoAndSettle(page, "/react/recipes/carousel/");
   // A card of a full row has a column for them.
-  const card = await getCard(page, "Settings with Section Navigation");
+  const card = await getCard(page, "Multiple Slides per View");
   await openCode(card);
   const code = getCode(card);
   const parts = [
@@ -367,8 +371,8 @@ test("Escape closes the drawer over the panel and keeps the panel", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 700, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/dialog/");
-  const card = await getCard(page, "Dialog");
+  await gotoAndSettle(page, "/react/recipes/toggle-button/");
+  const card = await getCard(page, "Toggle Button");
   await openCode(card);
   await page.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("navigation", { name: "Menu" });
