@@ -382,9 +382,13 @@ test("an import of a whole file follows it to its new file", () => {
   const importText = "../components/ui/button";
   const getTexts = (path: string) => [
     `import * as ui from "${path}";\n`,
+    `import code from "${path}?raw";\n`,
+    `export const load = () => import(\`${path}\`);\n`,
+    `const ui = await import(/* chunk */ "${path}", { with: {} });\n`,
     `export * as ui from "${path}";\n`,
     `export const load = () => import("${path}");\n`,
     `const ui = require('${path}');\n`,
+    `module.exports = { ...require("${path}") };\n`,
     `import "${path}";\n`,
   ];
   const names = new Map([
@@ -400,14 +404,25 @@ test("an import of a whole file follows it to its new file", () => {
       unsafe: [],
     });
   }
-  // A test can mock only some of the names, and two files can have them now.
-  const mock = `vi.mock("${importText}");\n`;
   const all = { from: button, to: group, names: [...names.keys()], importText };
-  expect(move(mock, page, files)).toEqual({
-    text: mock,
+  const unclear = [
+    // A test can mock only some of the names.
+    `vi.mock("${importText}");\n`,
+    `vi.mock(\`${importText}\`);\n`,
+    // The path of another file, and the function of an object.
+    `export const load = () => import("${importText}" + "-preview.js");\n`,
+    `loader.import("${importText}");\n`,
+  ];
+  for (const text of unclear) {
+    expect(move(text, page, files)).toEqual({ text, moved: [], unsafe: [all] });
+  }
+  const other = `const load = (name) => import(\`${importText}\${name}\`);\n`;
+  expect(move(other, page, files)).toEqual({
+    text: other,
     moved: [],
-    unsafe: [all],
+    unsafe: [],
   });
+  // Two files can have the names now.
   const split = new Map([
     [
       button,
@@ -418,11 +433,13 @@ test("an import of a whole file follows it to its new file", () => {
     ],
   ]);
   for (const text of getTexts(importText)) {
-    expect(move(text, page, split)).toEqual({
-      text,
-      moved: [],
-      unsafe: [all, { ...all, to: part, names: ["getPart"] }],
-    });
+    const unsafe = [all, { ...all, to: part, names: ["getPart"] }].map(
+      (item) => ({
+        ...item,
+        importText: text.includes("?raw") ? `${importText}?raw` : importText,
+      }),
+    );
+    expect(move(text, page, split)).toEqual({ text, moved: [], unsafe });
   }
 });
 
@@ -716,8 +733,24 @@ import { cx } from "@acme/ui/button";
     button,
     "src/lib/button.ts",
   ]);
-  // Vite has options after the path.
-  expect(find('import code from "../components/ui/button.tsx?raw";')).toEqual([
-    button,
-  ]);
+  const importText = "../components/ui/button";
+  const texts = [
+    // Vite has options after the path.
+    `import code from "${importText}.tsx?raw";`,
+    `const text = "don't"; import { cx } from "${importText}";`,
+    `const text = 'say "it"'; import { cx } from '${importText}';`,
+    `import { cx } from /* ours */ "${importText}";`,
+  ];
+  for (const text of texts) {
+    expect(find(text)).toEqual([button]);
+  }
+  // An alias can be one word, and then only an import shows what it means.
+  const findWord = (text: string) =>
+    getImportedFiles(page, text, (_path, importText) => ({
+      paths: importText === "button" ? [button] : [],
+      isSure: true,
+    })).size;
+  expect(findWord('import { cx } from "button";')).toBe(1);
+  expect(findWord('import { cx } from /* ours */ "button";')).toBe(1);
+  expect(findWord('const name = "button";')).toBe(0);
 });

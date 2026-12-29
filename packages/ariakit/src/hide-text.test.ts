@@ -23,6 +23,11 @@ test("hides comments, strings, templates, and regular expressions", () => {
   ]);
 });
 
+test("a template without code in it looks like a string", () => {
+  const text = "a(`no\nno`, 'no', `no ${b}`)";
+  expect(hideText(text).code).toBe("a(`     `, '  ',       b  )");
+});
+
 test("reads the text between two tags", () => {
   const texts = [
     `<p>It's {a}</p>\n<b>:( {b}</b>`,

@@ -154,9 +154,11 @@ export function createFindImported({
   };
 }
 
-// `from("name")` is a call, such as `Array.from("name")`.
+// `from("name")` is a call, such as `Array.from("name")`. The quote is only in
+// the lookahead, because it can also be the end of another string, as in
+// `"don't"; import "./button"`.
 const textPattern =
-  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*)?(["'`])([^"'`\n]+)\2/g;
+  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*(?:\/\*[^*]*\*\/\s*)?)?(?=(["'`])([^"'`\n]+)\2)/g;
 
 /**
  * The files that a code file may need. It looks at each string, because
@@ -322,7 +324,10 @@ const declarationPattern =
   /^(import|export)\b(?:([\w$\s,*{}]*?)\bfrom)?\s*(["'])( *)\3;?/;
 const namesPattern =
   /^(\s+type(?=[\s{]))?\s*(?:([\w$]+)\s*,\s*)?\{([^{}]*)\}\s*$/;
-const callPattern = /\b(?:import|require)\s*\(\s*(["'])( *)\1/g;
+// Only with a whole path, and not with the start of one, as in
+// `import("./button" + name)`. `loader.import("./button")` is another function.
+const callPattern =
+  /\b(?:import|require)(?<!(?<!\.\.)\.\s*\w+)\s*\(\s*(["'`])( *)\1(?=\s*[,)])/g;
 
 /** All imports and exports with a path, but not the calls of `import()`. */
 function getDeclarations(text: string, { code, starts }: CodeText) {
@@ -358,7 +363,7 @@ function getDeclarations(text: string, { code, starts }: CodeText) {
 
 // Each text that looks like an import, also in a string, a template, or a mock.
 const anyPattern =
-  /(\b(?:export\s+(?:type\s+)?\*\s*)?\b(?:from|import)\s*|\b(?:import|require|mock|doMock)\s*\(\s*)(["'])([^"'\n]+)\2/g;
+  /(\b(?:export\s+(?:type\s+)?\*\s*)?\b(?:from|import)\s*|\b(?:import|require|mock|doMock)\s*\(\s*(?:\/\*[^*]*\*\/\s*)?)(["'`])([^"'`\n]+)\2/g;
 
 interface Edit {
   start: number;
@@ -395,13 +400,16 @@ export function moveImports({
   const { code, comments } = hidden;
   const declarations = getDeclarations(text, hidden);
 
-  const findMoved = (importText: string) => {
+  const findMoved = (text: string) => {
+    // Vite has options after the path, such as `./button.tsx?raw`.
+    const [importText = ""] = text.split("?");
+    const options = text.slice(importText.length);
     const { paths, isSure } = findImported(path, importText);
     return paths.flatMap((from) => {
       const file = movedFiles.get(from);
       if (!file) return [];
       const getText = (to: string) =>
-        getImportText({ path, importText, from, to, ...settings });
+        getImportText({ path, importText, from, to, ...settings }) + options;
       return { ...file, from, isSure, getText };
     });
   };
