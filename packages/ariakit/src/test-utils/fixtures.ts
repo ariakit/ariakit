@@ -45,9 +45,10 @@ export function getVersion(version: Version) {
   const plusFiles = globSync("plus/**/*.json", { cwd: path }).map((file) =>
     versionFilesSchema.parse(readJson(join(path, file))),
   );
-  const modelTexts: ModelTexts = {
-    free: readFileSync(join(path, "model.json"), "utf8"),
-  };
+  // Git for Windows writes other line breaks, and the manifest has the hash of
+  // the text in the repository.
+  const model = readFileSync(join(path, "model.json"), "utf8");
+  const modelTexts: ModelTexts = { free: model.replaceAll("\r\n", "\n") };
   return {
     manifest: manifestSchema.parse(readJson(join(path, "manifest.json"))),
     files: versionFilesSchema.parse(readJson(join(path, "files.json"))),
