@@ -139,7 +139,15 @@ export function placeStylesheet({
     const rest = text.slice(end);
     text = text.slice(0, start) + rest.replace(/^[ \t]*\r?\n/, "");
   }
-  imports = readImports(text);
+  if (text !== css) {
+    imports = readImports(text);
+  }
+  /** The text up to an import, which can miss its semicolon at the end. */
+  const getStart = (end: number) => {
+    const start = text.slice(0, end);
+    // Only the mark for the byte order can be there without a statement.
+    return start.length < 2 || start.endsWith(";") ? start : `${start};`;
+  };
   const addLine = (newText: string) => {
     text = newText;
     imports = readImports(text);
@@ -163,20 +171,17 @@ export function placeStylesheet({
       continue;
     }
     const end = before?.end ?? getImportEnd(text);
-    const start = text.slice(0, end);
+    const start = getStart(end);
     const rest = text.slice(end);
-    // Only the mark for the byte order can be there without a statement.
     addLine(
-      start.length < 2
-        ? `${start}${line}${eol}${rest}`
-        : [start, start.endsWith(";") ? "" : ";", eol, line, rest].join(""),
+      start.length < 2 ? start + line + eol + rest : start + eol + line + rest,
     );
   }
   if (!globals) return text;
   const end = imports.at(-1)?.end ?? 0;
   const block = globals.replace(/\r?\n/g, eol);
   const rest = text.slice(end).replace(/^\s*/, "");
-  const parts = [text.slice(0, end), block, ...(rest ? [rest] : [])];
+  const parts = [getStart(end), block, ...(rest ? [rest] : [])];
   return `${parts.join(eol + eol).trimEnd()}${eol}`;
 }
 

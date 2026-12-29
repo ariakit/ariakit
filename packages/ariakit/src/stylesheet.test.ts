@@ -201,6 +201,19 @@ test("the theme gets the line ends of the stylesheet", () => {
   expect(result).not.toMatch(/\r\r|[^\r]\n/);
 });
 
+test("the theme comes after a last import without a semicolon", () => {
+  const css = '@import "tailwindcss";\n@import "./theme.css"\n';
+  const globals = "@theme {\n  --color-brand: red;\n}";
+  expect(placeStylesheet({ css, path, styles: [target], globals })).toBe(
+    `@import "tailwindcss";
+@import "./components/ui/index.css";
+@import "./theme.css";
+
+${globals}
+`,
+  );
+});
+
 test("puts a new import between ours, and removes one that is gone", () => {
   const css = `@import "tailwindcss";
 ${getImport("ui")}
