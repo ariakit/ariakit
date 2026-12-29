@@ -383,6 +383,52 @@ export const button = cv({ extend: [control, segment], class: "button" });
     );
   });
 
+  test("a base sees the fixed defaults of what extends it", () => {
+    const model = build({
+      "styles/frame.ts": `import { cv } from "clava";
+
+function hasNoGap(variants: { $gap?: number }) {
+  return variants.$gap == null;
+}
+
+export const frame = cv({
+  class: "frame",
+  variants: { $gap: (_value: number) => "gap", $open: "open" },
+  refine({ variants, setVariants }) {
+    if (!hasNoGap(variants)) return;
+    setVariants({ $open: true });
+  },
+});
+`,
+      "styles/control.ts": `import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const control = cv({
+  extend: [frame],
+  class: "control",
+  defaultVariants: { $gap: (defaultValue) => defaultValue ?? 2 },
+});
+`,
+      "styles/button.ts": `import { cv } from "clava";
+import { control } from "./control.ts";
+
+export const button = cv({
+  extend: [control],
+  class: "button",
+  defaultVariants: { $gap: 1 },
+});
+`,
+    });
+    const text = createComposer(model)
+      .compose({ components: ["button", "frame"] })
+      .files.map(getText)
+      .join("\n");
+    // In a function, as `defaultValue = 1`, the frame would not see it at
+    // first.
+    expect(text).toMatch(/const button = cv\(\{\s+extend: \[control\],/);
+    expect(text).toContain("defaultVariants: { $gap: 1 },");
+  });
+
   test("only another name of a style recipe is an alias", () => {
     const button = readText(
       join(
