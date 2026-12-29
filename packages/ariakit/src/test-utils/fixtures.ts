@@ -65,7 +65,7 @@ export interface ModelTexts {
   plus?: string;
 }
 
-type VersionData = ReturnType<typeof getVersion>;
+export type VersionData = ReturnType<typeof getVersion>;
 
 /** The whole model of a version. */
 export function getModel({ modelTexts: { free, plus } }: VersionData): Model {
@@ -118,5 +118,32 @@ export function lockComponents(
     ...version,
     manifest: { ...manifest, items, files, models },
     modelTexts,
+  };
+}
+
+/** Changes a version, so that a component has another name in it. */
+export function renameComponent(
+  version: VersionData,
+  from: string,
+  to: string,
+): VersionData {
+  const rename = (text: string) =>
+    text
+      .replaceAll(`components/${from}.`, `components/${to}.`)
+      .replaceAll(`"ui/${from}"`, `"ui/${to}"`);
+  const model = modelSchema.parse(
+    JSON.parse(rename(JSON.stringify(getModel(version)))),
+  );
+  const components = model.components
+    .map((name) => (name === from ? to : name))
+    .sort();
+  const free = JSON.stringify({ ...model, components });
+  const manifest = manifestSchema.parse(
+    JSON.parse(rename(JSON.stringify(version.manifest))),
+  );
+  return {
+    ...version,
+    manifest: { ...manifest, models: { free: getHash(free) } },
+    modelTexts: { free },
   };
 }

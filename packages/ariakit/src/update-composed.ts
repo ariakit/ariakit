@@ -70,12 +70,21 @@ export interface UpdatedComposed extends Pick<
   manifest: Manifest;
 }
 
-/** Finds the names of our components that are in another file now. */
-function findMovedNames(base: ComposedProject, next: ComposedProject) {
+/** Whether a piece is from a component, and not only from shared code. */
+function isComponentKey(key: string) {
+  return key.startsWith("components/");
+}
+
+/** Finds the exports of our files that are in another file now. */
+function findMovedNames(
+  base: ComposedProject,
+  next: ComposedProject,
+  filter = (_key: string) => true,
+) {
   const homes = new Map<string, string>();
   for (const [path, pieces] of Object.entries(next.pieces)) {
     for (const { key, isExported } of pieces) {
-      if (!isExported || !key.startsWith("components/")) continue;
+      if (!isExported || !filter(key)) continue;
       homes.set(key, path);
     }
   }
@@ -132,7 +141,7 @@ function getGoneNotes(
     const lost = pieces.filter(
       ({ name, isExported, key }) =>
         isExported &&
-        key.startsWith("components/") &&
+        isComponentKey(key) &&
         !names.has(name) &&
         !moved.get(path)?.has(name),
     );
@@ -436,8 +445,15 @@ export async function updateComposed({
       left.flatMap(({ path }) => (isDeleted(path) ? [] : path)),
     );
     const movedNames = findMovedNames(base, composed);
+    // The files of the app have notes of their own in the terminal, so there
+    // the shared code needs no other one. An agent changes the app itself.
+    const notedNames =
+      client === "cli"
+        ? findMovedNames(base, composed, isComponentKey)
+        : movedNames;
     for (const path of leftPaths) {
       movedNames.delete(path);
+      notedNames.delete(path);
     }
     const app =
       client === "cli"
@@ -507,7 +523,7 @@ export async function updateComposed({
             } as const;
           }),
           ...getLeftNote(lockedNames),
-          ...getMovedNotes(movedNames),
+          ...getMovedNotes(notedNames),
           ...app.notes,
           ...getGoneNotes(
             base,

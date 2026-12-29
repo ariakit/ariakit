@@ -188,7 +188,11 @@ export async function planChangedFiles(
     }
   }
   const newFiles = write.filter(({ before }) => before == null);
-  const taken = findFilesInWay(project, newFiles);
+  const removed = new Set(remove.map(({ path }) => path));
+  // Our own old file can have the name of the new one with another ending.
+  const taken = findFilesInWay(project, newFiles).filter(
+    (path) => !removed.has(path),
+  );
   for (const file of newFiles) {
     // With the same text, it is the file that we want.
     if (taken.includes(file.path)) continue;

@@ -90,21 +90,27 @@ function findGoneImport({
   after,
   importPath,
 }: Pick<FindBrokenCodeParams, "before" | "after" | "importPath">) {
-  // A file can have another ending after the change.
-  const getPlainPath = (path: string) => path.replace(/\.tsx?$/, "");
-  const plainPaths = new Set(
-    [...after].flatMap(([path, text]) => (text ? getPlainPath(path) : [])),
-  );
   const gone = [...before].flatMap(([path, text]) =>
-    text && !plainPaths.has(getPlainPath(path)) ? path : [],
+    text && !after.get(path) ? path : [],
   );
   if (!gone.length) return;
+  /** Whether an import finds a new file with the name of the old one. */
+  const isReplaced = (from: string, path: string) => {
+    const [ending] = /\.tsx?$/.exec(from) ?? [];
+    const plainPath = path.replace(/\.tsx?$/, "");
+    const endings = ending ? [ending] : [".ts", ".tsx"];
+    return endings.some((ending) => after.get(plainPath + ending));
+  };
   for (const [importer, text] of after) {
     // With a syntax error, nobody can tell.
     if (!trySplitCode(importer, text)) continue;
     const imports = getImportPaths(text);
     const path = gone.find((path) =>
-      imports.some((from) => leadsTo({ from, importer, path, importPath })),
+      imports.some(
+        (from) =>
+          leadsTo({ from, importer, path, importPath }) &&
+          !isReplaced(from, path),
+      ),
     );
     if (path) return { importer, path };
   }

@@ -8,6 +8,7 @@ import { readProject } from "./project.ts";
 import type { Name, Plan } from "./protocol.ts";
 import { getDocs } from "./requests.ts";
 import { getSource, placeSource } from "./source.ts";
+import { renameComponent } from "./test-utils/fixtures.ts";
 import { linkFormatter } from "./test-utils/format-project.ts";
 import { createProject, readAll } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
@@ -1622,6 +1623,86 @@ export const loadTips = () => import("./components/ui/note");
       code: "GONE",
       message: `The new version has no ui/badge. ${page} seems to import it, so change that code.`,
     });
+  });
+
+  test("follows the style recipes that our examples import", async () => {
+    const example = "src/components/input-labeled-example.tsx";
+    for (const client of ["cli", "mcp"] as const) {
+      const { context, project } = await createOldProject([
+        "ui/button",
+        "ui/card",
+        "ui/frame",
+        "input/labeled",
+      ]);
+      await using _context = context;
+      using _project = project;
+      // Our style recipe is only for other components then.
+      context.server.changeVersion = (version) =>
+        renameComponent(version, "frame", "panel");
+      expect(project.read(example)).toContain('from "./ui/frame.tsx"');
+      const page = 'import { frame, Frame } from "./components/ui/frame";\n';
+      project.write("src/page.ts", page);
+      const { notes } = await update(project, { client });
+      expect(getFiles(project)).toContain("frame.ts");
+      expect(getFiles(project)).not.toContain("frame.tsx");
+      const message = `frame from ${folder}/frame.tsx is in ${folder}/frame.ts now.`;
+      const moved = notes.filter((note) => note.message.startsWith(message));
+      if (client === "mcp") {
+        // An agent changes the app itself.
+        expect(moved).toEqual([
+          { code: "MOVED", path: `${folder}/frame.tsx`, message },
+        ]);
+        continue;
+      }
+      expect(moved).toEqual(
+        ["src/page.ts", example].map((path) => ({
+          code: "MOVED",
+          path,
+          message: `${message} The import in ${path} is different.`,
+        })),
+      );
+      expect(project.read(example)).toContain('from "./ui/frame.ts"');
+      expect(project.read("src/page.ts"))
+        .toBe(`import { frame } from "./components/ui/frame";
+import { Frame } from "./components/ui/panel";
+`);
+    }
+  });
+
+  test("a shared file gets another ending with a component of its name", async () => {
+    const control = `${folder}/control`;
+    const names: Name[] = ["ui/button", "ui/input", "ui/separator"];
+    const cases: [line?: string, isStopped?: boolean][] = [
+      [],
+      ['import * as Controls from "./control";'],
+      ['import * as Controls from "./control.ts";', true],
+    ];
+    for (const [line, isStopped] of cases) {
+      const { context, project } = await createOldProject(names);
+      await using _context = context;
+      using _project = project;
+      context.server.changeVersion = (version) =>
+        renameComponent(version, "message", "control");
+      expect(getFiles(project)).toContain("control.ts");
+      const separator = `${folder}/separator.tsx`;
+      if (line) {
+        project.write(separator, `${line}\n${project.read(separator)}`);
+      }
+      if (isStopped) {
+        expect(
+          await planUpdate({ client: "cli", project: project.path }),
+        ).toMatchObject({
+          code: "CONFIG",
+          message: expect.stringContaining(
+            `${separator} would import ${control}.ts, which would not be there any more.`,
+          ),
+        });
+        continue;
+      }
+      const { remove } = await update(project);
+      expect(remove.map(({ path }) => path)).toEqual([`${control}.ts`]);
+      expect(project.read(button)).toContain('from "./control.tsx"');
+    }
   });
 
   test.each([

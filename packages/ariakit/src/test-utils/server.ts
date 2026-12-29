@@ -34,7 +34,7 @@ import {
   versionList,
   versions,
 } from "./fixtures.ts";
-import type { Version } from "./fixtures.ts";
+import type { Version, VersionData } from "./fixtures.ts";
 
 export interface TestRequest {
   method: string;
@@ -60,6 +60,8 @@ export interface TestServer extends AsyncDisposable {
   notice: string;
   /** The components that are free only in the first version, by their names. */
   lockedNames: string[];
+  /** Gives the versions after the first one another content. */
+  changeVersion: (version: VersionData) => VersionData;
   /**
    * The newest version. The first one stands for the time before the second.
    */
@@ -195,6 +197,7 @@ export async function startServer(): Promise<TestServer> {
     plus: false,
     notice: "",
     lockedNames: [] as string[],
+    changeVersion: (version: VersionData) => version,
     latest: versions[1] as Version | null,
     error: null as ServerCode | null,
     heldPath: null as string | null,
@@ -214,7 +217,7 @@ export async function startServer(): Promise<TestServer> {
     return {
       ...(version === versions[0]
         ? data
-        : lockComponents(data, state.lockedNames)),
+        : state.changeVersion(lockComponents(data, state.lockedNames))),
       answer: {
         version,
         latest: isOlder(newest, version) ? version : newest,

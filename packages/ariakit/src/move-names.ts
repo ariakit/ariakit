@@ -5,6 +5,7 @@ import type { Unit } from "./compose/model.ts";
 import type { FileFormat } from "./format-files.ts";
 import { readImportMappings } from "./import-mappings.ts";
 import type { ComposedProject } from "./place-composed.ts";
+import { removeEnding } from "./place-files.ts";
 import type { Plan } from "./protocol.ts";
 import { readCode } from "./read-code.ts";
 import type { ImportConfig } from "./source.ts";
@@ -88,10 +89,16 @@ interface ReadAppParams {
 function readApp({ project, settings, packages, ourPaths }: ReadAppParams) {
   const code = readCode(project);
   const mappings = readImportMappings(project);
+  // A new file of ours can have the name of an old one with another ending, and
+  // then an import still means the old one.
+  const knownPaths = new Set([...code.keys()].map(removeEnding));
+  const newPaths = [...ourPaths].filter(
+    (path) => !knownPaths.has(removeEnding(path)),
+  );
   const findImported = createFindImported({
     ...settings,
     mappings,
-    paths: [...new Set([...code.keys(), ...ourPaths])],
+    paths: [...code.keys(), ...newPaths],
     packages,
   });
   return { code, mappings, findImported };
