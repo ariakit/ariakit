@@ -4,7 +4,7 @@ import { getCommand } from "./next-steps.ts";
 import { getPackagesText } from "./optional-project.ts";
 import type { OptionalProject } from "./optional-project.ts";
 import type { Project } from "./project.ts";
-import type { DocsAnswer, Manifest, Name } from "./protocol.ts";
+import type { ComposedDocs, Manifest, Name } from "./protocol.ts";
 import { getAddableComponents, getHelpers, placeSource } from "./source.ts";
 
 /** What `ariakit docs <name> --json` prints as the value of its result. */
@@ -26,7 +26,10 @@ export interface DocsValue {
   packages: Record<string, string>;
 }
 
-export function getDocsValue(answer: DocsAnswer, project?: Project): DocsValue {
+export function getDocsValue(
+  answer: ComposedDocs,
+  project?: Project,
+): DocsValue {
   const { version, latest, name, docs, components, manifest } = answer;
   return {
     version,
@@ -73,7 +76,7 @@ function getHint({ value, manifest, cwd }: GetDocsTextParams) {
   if (item?.type !== "example") {
     return source && `Add it with: ${getAddCommand(name)}`;
   }
-  const helpers = source ? getHelpers({ manifest, components }, item) : [];
+  const helpers = source ? getHelpers({ manifest }, item) : [];
   // Only the name of the example brings its helpers, and `add` refuses an
   // example that is only to read.
   if (helpers.length && !item.readOnly) {

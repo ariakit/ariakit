@@ -77,7 +77,10 @@ function getServerArgs(kind: ProjectKind, port: string) {
 }
 
 /** Serves the build of a project. */
-export async function startServer({ kind, dir }: Project): Promise<Server> {
+export async function startServer({
+  kind,
+  dir,
+}: Pick<Project, "kind" | "dir">): Promise<Server> {
   const port = await getFreePort();
   const [bin = "", ...args] = getServerArgs(kind, `${port}`);
   const child = spawn(
@@ -141,7 +144,9 @@ function readElements(page: Page): Promise<PageElement[]> {
       .filter((element) => !element.closest(ignored))
       .map((element) => {
         const { color } = getComputedStyle(element);
-        const className = element.getAttribute("class") ?? "";
+        // A merged style recipe can have its classes in another order, which
+        // has no effect in CSS.
+        const className = [...element.classList].sort().join(" ");
         return {
           element: `<${element.localName} ${className}>`,
           color,

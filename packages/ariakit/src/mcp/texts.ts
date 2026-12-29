@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+import { getNeededIds } from "../place-files.ts";
 import type { Project } from "../project.ts";
 import type {
   DocsAnswer,
@@ -8,7 +10,6 @@ import type {
   Name,
 } from "../protocol.ts";
 import {
-  defaultImports,
   getAddableComponents,
   getHelpers,
   isPlusSource,
@@ -35,7 +36,7 @@ export const LIST_DESCRIPTION =
   'List the Ariakit examples and UI components for React. Call it first, and once. Without a group, it returns all names and titles. With a group, such as "dialog", it also says when to use each one. The group "ui" has the UI components alone, without an example. Pass a name from this list to read or add.';
 
 export const READ_DESCRIPTION =
-  'Read one Ariakit example or UI component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. To put the components into the project, call add, which also brings their styles and helpers.';
+  'Read one Ariakit example or UI component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code, as add writes it into the project. To put the components into the project, call add, which also brings their styles and helpers.';
 
 export const GUIDE_DESCRIPTION =
   'Read a guide of Ariakit. Call it with the topic "design" once, before you design, build, or change a whole screen or page of an app with Ariakit components, also when the project does not have Ariakit yet. It has rules for what comes first, layout, content, navigation, actions, and words. It says nothing about colors, fonts, or single components.';
@@ -178,11 +179,21 @@ function getHint(answer: DocsAnswer, item: Item, project?: VersionProject) {
   return `To get it: ${getAddCall([answer.name], project)}`;
 }
 
+/** The other files with the code of a component. */
+function getOtherFilesText({ manifest }: DocsAnswer, { type, own }: Item) {
+  if (type !== "component") return;
+  const ids = getNeededIds(own, manifest.files);
+  const others = ids.filter((id) => !own.includes(id));
+  if (!others.length) return;
+  const names = others.map((id) => posix.basename(id)).join(", ");
+  return `The code that it shares with others, which add writes too: ${names}`;
+}
+
 export interface GetReadTextParams {
   answer: DocsAnswer;
   part: "docs" | "source";
   page: number;
-  /** The code has the imports of its `ariakit.json`. */
+  /** The code has the imports of its `ariakit.json` and of its files. */
   project?: VersionProject;
   siteUrl: string;
   /** The one of `getUpdateSuggestion`, when this answer has it. */
@@ -211,7 +222,6 @@ export function getReadText({
   if (!item) throw new Error(`The answer has no item ${name}`);
   const path = project?.path;
   const hint = getHint(answer, item, project);
-  const imports = project?.config ?? defaultImports;
   const notice = joinBlocks(suggestion, ownNotice);
   const longNotice = joinBlocks(
     getUpdateSuggestion(answer, project),
@@ -219,7 +229,7 @@ export function getReadText({
   );
   // The source stays as it is, with each of its characters.
   const content =
-    part === "docs" ? removeControls(docs) : getSource(answer, imports);
+    part === "docs" ? removeControls(docs) : getSource(answer, project);
   if (content == null) {
     const docsCall = getCall("read", { name, project: path });
     const message = `The source of "${name}" needs Ariakit Plus. To read its docs, call ${docsCall}`;
@@ -236,6 +246,7 @@ export function getReadText({
       item.use,
       item.url && `Page: ${new URL(item.url, siteUrl)}`,
       packages.length > 0 && `Packages: ${packages.join(", ")}`,
+      part === "source" && getOtherFilesText(answer, item),
       part === "source" && isPlusSource(answer) && "License: Ariakit Plus",
       item.readOnly,
       item.note?.any,

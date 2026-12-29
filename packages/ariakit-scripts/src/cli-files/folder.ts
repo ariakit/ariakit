@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { join } from "node:path";
+import { modelSchema } from "ariakit/compose/model";
 import {
   manifestSchema,
   versionDocsSchema,
@@ -16,6 +17,10 @@ export interface VersionFolder {
    * it says that a version is complete.
    */
   files: Map<string, string>;
+}
+
+function getHash(text: string) {
+  return createHash("sha256").update(text).digest("hex");
 }
 
 function assertSameNames(file: string, actual: object, expected: string[]) {
@@ -45,22 +50,17 @@ export function readVersionFolder(dir: string): VersionFolder {
     files.set(name, text);
     return JSON.parse(text);
   };
-  const freeFiles = Object.entries(manifest.files)
-    .filter(([, { license }]) => license === "MIT")
-    .map(([id]) => id);
+  const own = Object.values(manifest.items)
+    .filter(({ type }) => type === "example")
+    .flatMap((item) => item.own);
+  const freeFiles = [...new Set(own)].filter(
+    (id) => manifest.files[id]?.license === "MIT",
+  );
   assertSameNames(
     "files.json",
     versionFilesSchema.parse(read("files.json")),
     freeFiles,
   );
-  const plusParts = Object.entries(manifest.files)
-    .filter(([, { license }]) => license !== "MIT")
-    .map(([id]) => id)
-    .filter((id) => !id.startsWith("examples/"));
-  if (plusParts.length) {
-    const file = "plus/ui.json";
-    assertSameNames(file, versionFilesSchema.parse(read(file)), plusParts);
-  }
   for (const [name, item] of Object.entries(manifest.items)) {
     if (!item.plus || item.type !== "example") continue;
     const file = `plus/${name}.json`;
@@ -75,9 +75,15 @@ export function readVersionFolder(dir: string): VersionFolder {
     versionDocsSchema.parse(read("docs.json")),
     Object.keys(manifest.items),
   );
-  // The builder of an older commit does not write it.
-  if (fs.existsSync(join(dir, "guides.json"))) {
-    versionGuidesSchema.parse(read("guides.json"));
+  versionGuidesSchema.parse(read("guides.json"));
+  const readModel = (name: string, hash: string) => {
+    modelSchema.parse(read(name));
+    if (getHash(files.get(name) ?? "") === hash) return;
+    throw new Error(`The manifest has the hash of another ${name}`);
+  };
+  readModel("model.json", manifest.models.free);
+  if (manifest.models.plus) {
+    readModel("plus-model.json", manifest.models.plus);
   }
   files.set("manifest.json", manifestText);
   return { id: manifest.version, commit: manifest.commit, files };

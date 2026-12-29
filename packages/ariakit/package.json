@@ -36,8 +36,14 @@
   "type": "module",
   "exports": {
     "./api-examples": "./src/api-examples.ts",
+    "./compose": "./src/compose/compose.ts",
+    "./compose/find-css": "./src/compose/find-css.ts",
+    "./compose/model": "./src/compose/model.ts",
+    "./compose/parse-css": "./src/compose/parse-css.ts",
+    "./place-composed": "./src/place-composed.ts",
     "./place-files": "./src/place-files.ts",
     "./protocol": "./src/protocol.ts",
+    "./stylesheet": "./src/stylesheet.ts",
     "./test-utils/fixtures": "./src/test-utils/fixtures.ts",
     "./test-utils/server": "./src/test-utils/server.ts",
     "./package.json": "./package.json"
@@ -72,6 +78,7 @@
     "node-diff3": "4.0.0",
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
+    "postcss": "8.5.35",
     "prettier": "3.10.3",
     "rolldown": "1.6.0",
     "semver": "7.8.6",

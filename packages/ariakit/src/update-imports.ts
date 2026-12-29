@@ -6,7 +6,6 @@ import { hideText } from "./hide-text.ts";
 import type { CodeText } from "./hide-text.ts";
 import type { ImportMapping } from "./import-mappings.ts";
 import { getPackageName, removeEnding } from "./place-files.ts";
-import { importKinds } from "./protocol.ts";
 import type { ProjectConfig } from "./protocol.ts";
 
 function getParts(path: string) {
@@ -30,14 +29,12 @@ interface ImportSettings extends Partial<
   mappings?: ImportMapping[];
 }
 
-/** The import paths in `ariakit.json`, each with the folder that it means. */
-function getKnownPaths({ folders, imports }: ImportSettings) {
-  return importKinds.flatMap((kind) => {
-    // A person can write the path with a slash at the end.
-    const start = getParts(imports?.[kind] ?? "").join("/");
-    const folder = folders?.[kind];
-    return start && folder ? { start, folder } : [];
-  });
+/** The import path in `ariakit.json`, with the folder that it means. */
+function getKnownPath({ folders, imports }: ImportSettings) {
+  // A person can write the path with a slash at the end.
+  const start = getParts(imports?.components ?? "").join("/");
+  const folder = folders?.components;
+  return start && folder ? { start, folder } : undefined;
 }
 
 /**
@@ -88,7 +85,7 @@ export interface CreateFindImportedParams extends ImportSettings {
 }
 
 /**
- * The settings of the project and the import paths in `ariakit.json` say which
+ * The settings of the project and the import path in `ariakit.json` say which
  * file an import means. This does not read the settings of a bundler. An alias
  * from there stands for the first part of a path, and the other parts are
  * nearly always enough to find the file.
@@ -98,7 +95,7 @@ export function createFindImported({
   packages,
   ...settings
 }: CreateFindImportedParams): FindImported {
-  const knownPaths = getKnownPaths(settings);
+  const knownPath = getKnownPath(settings);
   const files = new Map<string, { path: string; parts: string[] }[]>();
   for (const path of paths) {
     const parts = getParts(removeEnding(path));
@@ -119,7 +116,6 @@ export function createFindImported({
         .filter((file) => file.parts.join("/") === parts.join("/"))
         .map((file) => file.path);
     });
-    // The helpers can be below the components, and then both kinds find them.
     const paths = [...new Set(found)];
     return { paths, isSure: paths.length === 1 };
   };
@@ -133,14 +129,11 @@ export function createFindImported({
     // Nobody knows if a place outside of the project has a file too.
     const hasAllPlaces = ownPlaces.length === places?.length;
     if (mapped.isSure && hasAllPlaces) return mapped;
-    const known = find(
-      knownPaths.flatMap(({ start, folder }) =>
-        importText.startsWith(`${start}/`)
-          ? [posix.join(folder, importText.slice(start.length))]
-          : [],
-      ),
-    );
-    if (known.paths.length) return known;
+    if (knownPath && importText.startsWith(`${knownPath.start}/`)) {
+      const { start, folder } = knownPath;
+      const known = find([posix.join(folder, importText.slice(start.length))]);
+      if (known.paths.length) return known;
+    }
     if (mapped.paths.length) return { ...mapped, isSure: false };
     // The settings say that it is not in the project.
     if (places && !ownPlaces.length) return mapped;
@@ -161,30 +154,30 @@ export function createFindImported({
   };
 }
 
-// `from("name")` is a call, such as `Array.from("name")`.
+// `from("name")` is a call, such as `Array.from("name")`. The quote is only in
+// the lookahead, because it can also be the end of another string, as in
+// `"don't"; import "./button"`.
 const textPattern =
-  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*)?(["'`])([^"'`\n]+)\2|url\(([^"'()\n]+)\)/g;
+  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*(?:\/\*[^*]*\*\/\s*)?)?(?=(["'`])([^"'`\n]+)\2)/g;
 
 /**
- * The files that a code file or a stylesheet may need, with the text of the
- * import. It looks at each string, because `vi.mock("./button")` needs the file
- * too.
+ * The files that a code file may need. It looks at each string, because
+ * `vi.mock("./button")` needs the file too.
  */
 export function getImportedFiles(
   path: string,
   text: string,
   findImported: FindImported,
 ) {
-  const imported = new Map<string, string>();
-  for (const match of text.matchAll(textPattern)) {
-    const [, before, , string, address] = match;
+  const imported = new Set<string>();
+  for (const [, before, , string = ""] of text.matchAll(textPattern)) {
     // Vite has options after the path, such as `./button.tsx?raw`.
-    const [importText] = (string ?? address ?? "").split("?");
-    if (!importText) continue;
-    // Another string can be a word that is the name of a file, such as "list".
-    if (!before && /^[\w-]+$/.test(importText)) continue;
+    const [importText = ""] = string.split("?");
+    // Another string can be a word that is the name of a file, such as "list",
+    // or a link, such as "/list".
+    if (!before && /^(?:[\w-]*$|\/)/.test(importText)) continue;
     for (const file of findImported(path, importText).paths) {
-      imported.set(file, importText);
+      imported.add(file);
     }
   }
   return imported;
@@ -204,35 +197,24 @@ function getAliasText(
   { importText, from, ...settings }: GetImportTextParams,
   target: string,
 ) {
-  const knownPaths = getKnownPaths(settings);
-  const isKnown = knownPaths.some(({ start }) =>
-    importText.startsWith(`${start}/`),
-  );
-  if (isKnown) {
-    // The folder of the helpers can be in the one of the components.
-    const known = knownPaths
-      .map(({ start, folder }) => ({
-        start,
-        rest: posix.relative(folder, target),
-      }))
-      .filter(({ rest }) => rest && !/^\.\.(?:\/|$)/.test(rest))
-      .sort((a, b) => a.rest.length - b.rest.length)[0];
-    if (known) return `${known.start}/${known.rest}`;
-  } else if (!importText.startsWith(".")) {
-    // Vite finds such a path in the root of the project.
-    const start = importText.startsWith("/") ? "/" : "";
-    const parts = getParts(removeEnding(importText));
-    const fromParts = getParts(removeEnding(from));
-    const count = countSameEnd(parts, fromParts);
-    const alias = parts.slice(0, parts.length - count);
-    // The folder that the alias stands for.
-    const folder = fromParts.slice(0, fromParts.length - count);
-    const targetParts = getParts(target);
-    if (folder.every((part, index) => part === targetParts[index])) {
-      return start + [...alias, ...targetParts.slice(folder.length)].join("/");
-    }
+  const knownPath = getKnownPath(settings);
+  if (knownPath && importText.startsWith(`${knownPath.start}/`)) {
+    const rest = posix.relative(knownPath.folder, target);
+    if (!rest || /^\.\.(?:\/|$)/.test(rest)) return;
+    return `${knownPath.start}/${rest}`;
   }
-  return;
+  if (importText.startsWith(".")) return;
+  // Vite finds such a path in the root of the project.
+  const start = importText.startsWith("/") ? "/" : "";
+  const parts = getParts(removeEnding(importText));
+  const fromParts = getParts(removeEnding(from));
+  const count = countSameEnd(parts, fromParts);
+  const alias = parts.slice(0, parts.length - count);
+  // The folder that the alias stands for.
+  const folder = fromParts.slice(0, fromParts.length - count);
+  const targetParts = getParts(target);
+  if (!folder.every((part, index) => part === targetParts[index])) return;
+  return start + [...alias, ...targetParts.slice(folder.length)].join("/");
 }
 
 /**
@@ -263,10 +245,6 @@ function getImportText(params: GetImportTextParams) {
 export interface MovedFile {
   /** From each name that is in another file now to the path of that file. */
   names: Map<string, string>;
-  /** The names that the file of the project had before this update. */
-  oldNames?: Set<string>;
-  /** The file with all of the names, when the old file goes away. */
-  to?: string;
   /**
    * The files that `export * from` this file means now. It can still have this
    * file.
@@ -277,7 +255,7 @@ export interface MovedFile {
 export interface MovedImport {
   from: string;
   to: string;
-  /** Empty when the import has all names of the file. */
+  /** Empty when the import has all names of the file, such as `export *`. */
   names: string[];
 }
 
@@ -317,21 +295,6 @@ function getSpecifiers(inBraces: string) {
     .filter((specifier) => specifier.trim());
 }
 
-const exportPattern =
-  /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(?:function(?:\s*\*)?|class|const|let|var|interface|type|enum)\s+([\w$]+)|^[ \t]*export\s+(?:type\s+)?\{([^{}]*)\}/gm;
-
-/** The names that a file of the project exports now. */
-export function getExportedNames(text: string) {
-  const names = [...text.matchAll(exportPattern)].flatMap(
-    ([, name, inBraces = ""]) =>
-      name ??
-      getSpecifiers(inBraces).map(
-        (specifier) => specifier.trim().split(/\s+/).at(-1) ?? "",
-      ),
-  );
-  return new Set(names);
-}
-
 /** The spaces and line breaks at the end of a text. */
 function getEndSpace(text: string) {
   return text.slice(text.trimEnd().length);
@@ -361,7 +324,10 @@ const declarationPattern =
   /^(import|export)\b(?:([\w$\s,*{}]*?)\bfrom)?\s*(["'])( *)\3;?/;
 const namesPattern =
   /^(\s+type(?=[\s{]))?\s*(?:([\w$]+)\s*,\s*)?\{([^{}]*)\}\s*$/;
-const callPattern = /\b(?:import|require)\s*\(\s*(["'])( *)\1/g;
+// Only with a whole path, and not with the start of one, as in
+// `import("./button" + name)`. `loader.import("./button")` is another function.
+const callPattern =
+  /\b(?:import|require)(?<!(?<!\.\.)\.\s*\w+)\s*\(\s*(["'`])( *)\1(?=\s*[,)])/g;
 
 /** All imports and exports with a path, but not the calls of `import()`. */
 function getDeclarations(text: string, { code, starts }: CodeText) {
@@ -395,32 +361,9 @@ function getDeclarations(text: string, { code, starts }: CodeText) {
   });
 }
 
-/** Each name that a file imports in braces, with the text of its import. */
-export function getNamedImports(text: string) {
-  return getDeclarations(text, hideText(text)).flatMap(
-    ({ inBraces = "", importText }) =>
-      getSpecifiers(inBraces).map((specifier) => ({
-        name: getExportedName(specifier),
-        importText,
-      })),
-  );
-}
-
 // Each text that looks like an import, also in a string, a template, or a mock.
 const anyPattern =
-  /(\b(?:export\s+(?:type\s+)?\*\s*)?\b(?:from|import)\s*|\b(?:import|require|mock|doMock)\s*\(\s*)(["'])([^"'\n]+)\2/g;
-
-/** Leaves out the path of each import for which the function returns true. */
-export function hideImports(
-  text: string,
-  isHidden: (importText: string) => boolean,
-) {
-  return text.replace(
-    anyPattern,
-    (match, before: string, quote: string, importText: string) =>
-      isHidden(importText) ? before + quote + quote : match,
-  );
-}
+  /(\b(?:export\s+(?:type\s+)?\*\s*)?\b(?:from|import)\s*|\b(?:import|require|mock|doMock)\s*\(\s*(?:\/\*[^*]*\*\/\s*)?)(["'`])([^"'`\n]+)\2/g;
 
 interface Edit {
   start: number;
@@ -457,13 +400,16 @@ export function moveImports({
   const { code, comments } = hidden;
   const declarations = getDeclarations(text, hidden);
 
-  const findMoved = (importText: string) => {
+  const findMoved = (text: string) => {
+    // Vite has options after the path, such as `./button.tsx?raw`.
+    const [importText = ""] = text.split("?");
+    const options = text.slice(importText.length);
     const { paths, isSure } = findImported(path, importText);
     return paths.flatMap((from) => {
       const file = movedFiles.get(from);
       if (!file) return [];
       const getText = (to: string) =>
-        getImportText({ path, importText, from, to, ...settings });
+        getImportText({ path, importText, from, to, ...settings }) + options;
       return { ...file, from, isSure, getText };
     });
   };
@@ -502,28 +448,15 @@ export function moveImports({
     }
   };
 
-  // With the lines of the person, a file of ours can still import names that it
-  // declares itself now. An import with another name for it works.
-  const declared = new Set(
-    [...text.matchAll(exportPattern)].flatMap(([, name]) => name ?? []),
-  );
-  const isDeclared = ({ names }: FoundFile, specifier: string) => {
-    const name = getExportedName(specifier);
-    if (names.get(name) !== path) return false;
-    return declared.has(name) && !/\sas\s/.test(specifier);
-  };
-
   const moveNames = (declaration: Declaration, file: FoundFile) => {
     const { from, isSure } = file;
     const { start, end, keyword, defaultName, importText, textStart } =
       declaration;
-    let { inBraces = "" } = declaration;
+    const { inBraces = "" } = declaration;
     const kept: string[] = [];
     const groups = new Map<string, string[]>();
     const imports: MovedImport[] = [];
-    const specifiers = getSpecifiers(inBraces);
-    const others = specifiers.filter((name) => !isDeclared(file, name));
-    for (const specifier of isSure ? others : specifiers) {
+    for (const specifier of getSpecifiers(inBraces)) {
       const name = getExportedName(specifier);
       const to = file.names.get(name);
       if (!to) {
@@ -546,44 +479,16 @@ export function moveImports({
       `${keyword} ${names.join(", ")} from ${quote}${text}${quote}${semicolon}`;
     const defaultNames = defaultName ? [defaultName] : [];
 
-    const isShorter = others.length < specifiers.length;
-    if (isShorter) {
-      const names = others.join(",").trimEnd();
-      inBraces = names && names + getEndSpace(inBraces);
-      if (!names && !defaultName) {
-        editLines(declaration, []);
-        return;
-      }
-    }
-    /** Changes the path. The names stay on their lines, with their comments. */
-    const changePath = (newText: string) => {
-      if (isShorter) {
-        const names = [...defaultNames, ...(inBraces ? [`{${inBraces}}`] : [])];
-        editLines(declaration, [write(names, newText)]);
-      } else if (newText !== importText) {
-        const pathEnd = textStart + importText.length;
-        edits.push({ start: textStart, end: pathEnd, text: newText });
-      }
-      return newText !== importText;
-    };
-
-    if (file.to) {
-      // All names of the file are in the other one.
-      if (changePath(file.getText(file.to))) {
-        moved.push({ from, to: file.to, names: [] });
-      }
-      return;
-    }
     const [target, ...otherTargets] = groups.keys();
-    if (!target) {
-      changePath(importText);
-      return;
-    }
+    if (!target) return;
     if (!kept.length && !defaultName && !otherTargets.length) {
+      // The names stay on their lines, with their comments.
+      const newText = file.getText(target);
       // The text is the same when only the ending of the file is different.
-      if (changePath(file.getText(target))) {
-        moved.push(...imports);
-      }
+      if (newText === importText) return;
+      const pathEnd = textStart + importText.length;
+      edits.push({ start: textStart, end: pathEnd, text: newText });
+      moved.push(...imports);
       return;
     }
     // Nobody knows which of the names a comment is about.
@@ -634,7 +539,7 @@ export function moveImports({
       if (isExported(to, star) && exportAll.includes(from)) return [];
       if (getText(to) === importText) return [];
       const movedNames = [...names.keys()].filter(
-        (name) => !file.to && names.get(name) === to,
+        (name) => names.get(name) === to,
       );
       return [{ from, to, names: movedNames }];
     });
@@ -658,14 +563,20 @@ export function moveImports({
     editLines(declaration, lines);
   };
 
+  /**
+   * Changes an import of all names of a file, when the file goes away, and
+   * another one has them now.
+   */
   const movePath = (importText: string, textStart: number) => {
     const [file] = findMoved(importText);
-    if (!file?.isSure || !file.to) return false;
-    const { from, to } = file;
-    const newText = file.getText(to);
+    if (!file?.isSure) return false;
+    const { from, exportAll, getText } = file;
+    const [to, ...others] = exportAll;
+    if (!to || to === from || others.length) return false;
+    const newText = getText(to);
     if (newText === importText) return true;
-    const pathEnd = textStart + importText.length;
-    edits.push({ start: textStart, end: pathEnd, text: newText });
+    const end = textStart + importText.length;
+    edits.push({ start: textStart, end, text: newText });
     moved.push({ from, to, names: [] });
     return true;
   };
@@ -673,13 +584,13 @@ export function moveImports({
   /** Where the paths start that need no other look. */
   const done = new Set<number>();
   for (const declaration of declarations) {
-    const { inBraces, namespace, star, importText, textStart } = declaration;
+    const { inBraces, star, importText, textStart } = declaration;
     if (inBraces != null || star) {
       const move = star ? moveStar : moveNames;
       for (const file of findMoved(importText)) {
         move(declaration, file);
       }
-    } else if (!movePath(importText, textStart) && namespace) {
+    } else if (!movePath(importText, textStart)) {
       continue;
     }
     done.add(textStart);
@@ -692,7 +603,6 @@ export function moveImports({
       done.add(textStart);
     }
   }
-
   // What stays can be an import that is not clear, a mock, or an example.
   const words = text.split(/[^\w$.]+/);
   for (const match of text.matchAll(anyPattern)) {
@@ -707,22 +617,26 @@ export function moveImports({
       (declaration) => declaration.textStart === textStart,
     );
     for (const file of findMoved(importText)) {
+      const { from, names, exportAll } = file;
+      const star = /^export\s+type\b/.test(before) ? "types" : "all";
+      const allMoves = getStarMoves(file, { star, importText });
       // This one has no names that the file can use.
       if (before.startsWith("export")) {
-        const star = /^export\s+type\b/.test(before) ? "types" : "all";
-        addUnsafe(getStarMoves(file, { star, importText }), importText);
+        addUnsafe(allMoves, importText);
         continue;
       }
-      for (const [name, to] of file.names) {
-        // Without a declaration, a word of the code only looks like the name.
-        const isOld = file.oldNames?.has(name) ?? true;
-        if (!declaration && !isOld) continue;
+      const used = [...names].filter(([name]) => {
         const usage = declaration ? `${declaration.namespace}.${name}` : name;
-        const isUsed = words.some(
+        return words.some(
           (word) => word === usage || word.endsWith(`.${usage}`),
         );
-        if (!isUsed) continue;
-        addUnsafe([{ from: file.from, to, names: [name] }], importText);
+      });
+      if (!used.length && !exportAll.includes(from)) {
+        // The file goes away, so the import breaks also without a name.
+        addUnsafe(allMoves, importText);
+      }
+      for (const [name, to] of used) {
+        addUnsafe([{ from, to, names: [name] }], importText);
       }
     }
   }

@@ -1,27 +1,8 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join, posix } from "node:path";
 import { readFolder, readTextFile } from "./files.ts";
-import { placePath } from "./place-files.ts";
-import type { FileId, Manifest, Plan, ProjectConfig } from "./protocol.ts";
-
-/**
- * The texts of our files that the project still has, as `placeFiles` takes them
- * in `existing`. A file that is not at its place is not in the result.
- */
-export function readOwnFiles(
-  project: string,
-  { files, folders }: Pick<ProjectConfig, "files" | "folders">,
-  manifest: Pick<Manifest, "items">,
-) {
-  const result: Record<FileId, string> = {};
-  for (const id of files) {
-    const path = placePath({ id, manifest, folders });
-    const text = readTextFile(join(project, path));
-    if (text == null) continue;
-    result[id] = text;
-  }
-  return result;
-}
+import { getIds, placePath } from "./place-files.ts";
+import type { FileId, Folders, Manifest, Plan } from "./protocol.ts";
 
 /**
  * The files that an import of our file could mean too: `button.js` and the
@@ -52,4 +33,24 @@ export function findFilesInWay(
     if (!existsSync(target)) return findHiddenFiles(project, path);
     return readTextFile(target) === text ? [] : [path];
   });
+}
+
+/** The composed files that the project has, by their paths and by their ids. */
+export function readComposedFiles(
+  project: string,
+  version: Manifest,
+  folders: Folders,
+) {
+  const mine = new Map<string, string>();
+  const existing: Record<FileId, string> = {};
+  for (const id of getIds(version.files)) {
+    // An example belongs to the person.
+    if (id.startsWith("examples/")) continue;
+    const path = placePath({ id, manifest: { items: {} }, folders });
+    const text = readTextFile(join(project, path));
+    if (text == null) continue;
+    mine.set(path, text);
+    existing[id] = text;
+  }
+  return { mine, existing };
 }

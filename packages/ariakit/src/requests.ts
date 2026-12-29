@@ -1,6 +1,8 @@
 import type { z } from "zod";
 import { request } from "./api.ts";
+import { composeDocs } from "./compose-docs.ts";
 import { readConfig } from "./config.ts";
+import { getModel } from "./get-model.ts";
 import type {
   Answer,
   Client,
@@ -83,9 +85,12 @@ export async function getDocs({
   client,
   name,
   project,
+  hasSource = false,
   signal,
 }: Parameters<GetDocs>[0]): ReturnType<GetDocs> {
-  return requestAnswer({
+  const config = project == null ? undefined : readConfig(project);
+  if (config?.ok === false) return config;
+  const answer = await requestAnswer({
     client,
     name: "docs",
     search: { name },
@@ -93,6 +98,13 @@ export async function getDocs({
     schema: docsAnswerSchema,
     signal,
   });
+  if (!answer.ok || !hasSource || !answer.value.source) return answer;
+  const { manifest } = answer.value;
+  const model = await getModel({ client, manifest, signal });
+  if (!model.ok) return { ...model, notice: answer.notice };
+  const params = { answer: answer.value, model: model.value };
+  const value = await composeDocs({ ...params, config: config?.value });
+  return { ...answer, value };
 }
 
 export async function getGuide({
@@ -111,13 +123,13 @@ export async function getGuide({
 
 export interface GetFilesParams {
   client: Client;
-  /** `ui/*` means all component files. At most `MAX_NAMES`. */
+  /** `ui/*` means all components. At most `MAX_NAMES`. */
   names: Name[];
   /** Without it, the newest one. */
   version?: string;
   /** The version of the project. It only goes with `version`. */
   from?: string;
-  /** False leaves out the files under `examples/`. */
+  /** False leaves out the texts of the examples. */
   examples?: boolean;
   /** When it aborts, the promise rejects with its reason. */
   signal?: AbortSignal;
@@ -139,9 +151,6 @@ export async function getFiles({
       version,
       from,
       examples: examples ? undefined : "false",
-      // An update keeps the files whose texts need Ariakit Plus, and `add`
-      // leaves out their components.
-      partial: names.includes("ui/*") ? "true" : undefined,
     },
     schema: filesAnswerSchema,
     signal,

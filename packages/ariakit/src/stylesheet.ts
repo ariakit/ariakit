@@ -1,50 +1,77 @@
 import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
+import CssSyntaxError from "postcss/lib/css-syntax-error";
+import { getCssEnd, readCssNodes } from "./compose/parse-css.ts";
 import { getSourceFolders, readFolder, readTextFile } from "./files.ts";
-import { hideCssComments, hideCssTexts } from "./place-files.ts";
 import type { Client, Result } from "./protocol.ts";
 import { projectPathSchema, stylesheetPathSchema } from "./protocol.ts";
 
-// The import of Tailwind CSS, or only of its classes. The import of its theme
-// alone brings none of our classes.
-const importPattern =
-  /@import\s*(?:url\(\s*)?["']?tailwindcss(?:\/(?:index|utilities))?(?:\.css)?["')\s;][^;]*;?/g;
+// Tailwind CSS, or only its classes. Its theme alone brings none of our
+// classes.
+const tailwindPattern = /^tailwindcss(?:\/(?:index|utilities))?(?:\.css)?$/;
 
 // A path in quotes can have spaces and brackets, such as `src/app/(site)`.
-const anyImportPattern =
-  /@import\s*(?:url\(\s*)?(?:"([^"\n]+)"|'([^'\n]+)'|([^"')\s;]+))/g;
+const importPathPattern = /^(?:url\(\s*)?(?:"([^"]+)"|'([^']+)'|([^"')\s]+))/i;
 
-// A complete import, in a text without strings and addresses.
-const importStatementPattern = /@import\b[^;]*;?/g;
+const MARK = "\uFEFF";
 
-// What can come before an import: the mark for the byte order, `@charset`, and
-// a list of layers.
-const headPattern = /^\uFEFF?(?:\s*@(?:charset|layer)\b[^{;]*;)*/;
-
-export interface TailwindImport {
-  /** The index of the text after the import. */
+interface Statement {
+  /** Such as `import`. A rule has none. */
+  name?: string;
+  /** What follows the name, such as `"tailwindcss" prefix(tw)`. */
+  params: string;
+  start: number;
   end: number;
-  hasPrefix: boolean;
 }
 
-/** Finds the import of Tailwind CSS in the text of a stylesheet. */
-export function findTailwindImport(css: string): TailwindImport | null {
-  const match = [...hideCssComments(css).matchAll(importPattern)].at(-1);
-  if (!match) return null;
-  const text = match[0].trimEnd();
-  return {
-    end: match.index + text.length,
-    hasPrefix: /\bprefix\(/.test(text),
-  };
+/**
+ * The statements of the stylesheet of a person, up to the first one with a
+ * syntax error. An import comes before all rules, so the others do not matter,
+ * and Tailwind CSS can read more than a parser of CSS, such as
+ * `// color: red;`.
+ */
+function readStatements(css: string): Statement[] {
+  // PostCSS does not count the mark for the byte order.
+  const markLength = css.startsWith(MARK) ? 1 : 0;
+  const text = css.slice(markLength);
+  try {
+    return readCssNodes(text).flatMap((node) => {
+      if (node.type === "comment") return [];
+      const start = (node.source?.start?.offset ?? 0) + markLength;
+      const end = getCssEnd(node, text) + markLength;
+      if (node.type !== "atrule") return { params: "", start, end };
+      return { name: node.name.toLowerCase(), params: node.params, start, end };
+    });
+  } catch (error) {
+    if (!(error instanceof CssSyntaxError) || !text) throw error;
+    const { line = 1, column = 1 } = error;
+    const lines = text.split("\n", line);
+    const lastLine = lines.pop()?.slice(0, column - 1) ?? "";
+    const above = [...lines, lastLine].join("\n").slice(0, text.length - 1);
+    // The next error can be the start of the rule that has this one.
+    return readStatements(css.slice(0, markLength) + above);
+  }
 }
 
-export interface AddStylesheetImportParams {
-  /** The text of the stylesheet. */
-  css: string;
-  /** Its path from the project folder. */
+interface StylesheetImport extends Statement {
+  /** As in the stylesheet, such as `./theme.css` or `tailwindcss`. */
   path: string;
-  /** The path of the CSS file to import, also from the project folder. */
-  target: string;
+}
+
+function findImports(css: string): StylesheetImport[] {
+  return readStatements(css).flatMap((statement) => {
+    if (statement.name !== "import") return [];
+    const [, double, single, bare] =
+      importPathPattern.exec(statement.params) ?? [];
+    return { ...statement, path: double ?? single ?? bare ?? "" };
+  });
+}
+
+/** Finds the import of Tailwind CSS in a stylesheet. */
+export function findTailwindImport(css: string) {
+  // Most stylesheets of a project have none.
+  if (!css.includes("tailwindcss")) return;
+  return findImports(css).findLast(({ path }) => tailwindPattern.test(path));
 }
 
 /**
@@ -53,51 +80,114 @@ export interface AddStylesheetImportParams {
  * index after the last import. Without an import, it is where one can be.
  */
 function getImportEnd(css: string) {
-  const tailwindImport = findTailwindImport(css);
-  if (tailwindImport) return tailwindImport.end;
-  const text = hideCssTexts(css);
-  const match = [...text.matchAll(importStatementPattern)].at(-1);
-  if (match) return match.index + match[0].trimEnd().length;
-  return headPattern.exec(text)?.[0].length ?? 0;
+  const found = findTailwindImport(css) ?? findImports(css).at(-1);
+  if (found) return found.end;
+  let end = css.startsWith(MARK) ? 1 : 0;
+  for (const statement of readStatements(css)) {
+    // Only these can come before an import. A layer can also be a rule.
+    const isList = css[statement.end - 1] === ";";
+    if (!isList || !/^(?:charset|layer)$/.test(statement.name ?? "")) break;
+    end = statement.end;
+  }
+  return end;
+}
+
+export interface PlaceStylesheetParams {
+  /** The text of the stylesheet of the person. */
+  css: string;
+  /** Its path from the project folder. */
+  path: string;
+  /**
+   * The paths of our CSS files, in the order in which they must be imported.
+   */
+  styles: string[];
+  /** The paths of our CSS files that go away. */
+  removed?: string[];
+  /**
+   * Our theme and our rules for the whole page. Only for the first `add`, and
+   * then they belong to the person.
+   */
+  globals?: string;
 }
 
 /**
- * Adds an import directly after the one of Tailwind CSS, or after the last one.
- * A stylesheet that has it stays as it is.
+ * Puts our imports and our theme at the start of the stylesheet of the person,
+ * so that their own rules win. An import that is there already stays where it
+ * is, and the others go to their place between our own ones.
  */
-export function addStylesheetImport({
+export function placeStylesheet({
   css,
   path,
-  target,
-}: AddStylesheetImportParams) {
+  styles,
+  removed = [],
+  globals,
+}: PlaceStylesheetParams) {
+  const eol = css.includes("\r\n") ? "\r\n" : "\n";
   const folder = posix.dirname(path);
-  const imports = [...hideCssComments(css).matchAll(anyImportPattern)];
-  const hasImport = imports.some(([, double, single, bare = ""]) => {
-    const importedPath = double ?? single ?? bare;
-    return posix.join(folder, importedPath) === posix.normalize(target);
-  });
-  if (hasImport) return css;
-  const end = getImportEnd(css);
-  const start = css.slice(0, end);
-  const lineEnd = css.includes("\r\n") ? "\r\n" : "\n";
-  const relativePath = posix.relative(folder, target);
-  const importPath = relativePath.startsWith(".")
-    ? relativePath
-    : `./${relativePath}`;
-  const line = `@import "${importPath}";`;
-  // Only the mark for the byte order can be there without a statement.
-  if (start.length < 2) return `${start}${line}${lineEnd}${css.slice(end)}`;
-  return [
-    start.endsWith(";") ? start : `${start};`,
-    lineEnd,
-    line,
-    css.slice(end),
-  ].join("");
+  /** The imports, with their paths from the project folder. */
+  const readImports = (css: string) =>
+    findImports(css).map((found) => ({
+      ...found,
+      target: posix.join(folder, found.path),
+    }));
+  let text = css;
+  let imports = readImports(css);
+  const quoted = imports.find(({ params }) => /^["']/.test(params));
+  const quote = quoted?.params.charAt(0) ?? '"';
+  for (const { target, start, end } of imports.toReversed()) {
+    if (!removed.some((style) => posix.normalize(style) === target)) continue;
+    const rest = text.slice(end);
+    text = text.slice(0, start) + rest.replace(/^[ \t]*\r?\n/, "");
+  }
+  if (text !== css) {
+    imports = readImports(text);
+  }
+  /** The text up to an import, which can miss its semicolon at the end. */
+  const getStart = (end: number) => {
+    const start = text.slice(0, end);
+    // Only the mark for the byte order can be there without a statement.
+    return start.length < 2 || start.endsWith(";") ? start : `${start};`;
+  };
+  const addLine = (newText: string) => {
+    text = newText;
+    imports = readImports(text);
+  };
+  for (const [index, style] of styles.entries()) {
+    const find = (paths: string[]) => {
+      const targets = new Set(paths.map((path) => posix.normalize(path)));
+      return imports.filter(({ target }) => targets.has(target));
+    };
+    if (find([style]).length) continue;
+    const before = find(styles.slice(0, index)).at(-1);
+    const [after] = find(styles.slice(index + 1));
+    const relativePath = posix.relative(folder, style);
+    const importPath = relativePath.startsWith(".")
+      ? relativePath
+      : `./${relativePath}`;
+    const line = `@import ${quote}${importPath}${quote};`;
+    if (!before && after) {
+      const { start } = after;
+      addLine(text.slice(0, start) + line + eol + text.slice(start));
+      continue;
+    }
+    const end = before?.end ?? getImportEnd(text);
+    const start = getStart(end);
+    const rest = text.slice(end);
+    addLine(
+      start.length < 2 ? start + line + eol + rest : start + eol + line + rest,
+    );
+  }
+  if (!globals) return text;
+  const end = imports.at(-1)?.end ?? 0;
+  const block = globals.replace(/\r?\n/g, eol);
+  const rest = text.slice(end).replace(/^\s*/, "");
+  const parts = [getStart(end), block, ...(rest ? [rest] : [])];
+  return `${parts.join(eol + eol).trimEnd()}${eol}`;
 }
 
 function readTailwindImport(project: string, path: string) {
   const css = readTextFile(join(project, path));
-  return css == null ? null : findTailwindImport(css);
+  return css == null ? undefined : findTailwindImport(css);
 }
 
 /** All stylesheets of a project that import Tailwind CSS. */
@@ -126,9 +216,8 @@ function getCssFailure(message: string, found: string[]) {
 
 /** Our classes have no prefix. */
 function checkPrefix(project: string, path: string): Result<string> {
-  if (!readTailwindImport(project, path)?.hasPrefix) {
-    return { ok: true, value: path };
-  }
+  const { params = "" } = readTailwindImport(project, path) ?? {};
+  if (!/\bprefix\(/.test(params)) return { ok: true, value: path };
   const message = `${path} gives the classes of Tailwind CSS a prefix, and our files have none.`;
   const data = { missing: ["tailwindcss without a prefix"] };
   return { ok: false, code: "REQUIREMENT", message, data };

@@ -1,5 +1,5 @@
 import type { Failure } from "../api.ts";
-import { getSimilarText, isGitConflict } from "../next-steps.ts";
+import { getSimilarText, isGitConflict, isCodeError } from "../next-steps.ts";
 import type { Code, ErrorData } from "../protocol.ts";
 import { addNotice, count, getCall } from "./answer.ts";
 import { MAX_ANSWER_BYTES, splitText } from "./pages.ts";
@@ -120,6 +120,7 @@ function getNextStep(
     case "PROJECT":
       return 'Pass the absolute path of the folder with the package.json of the app as "project".';
     case "CONFIG":
+      if (isCodeError(result)) return "Then call this tool again.";
       if (isGitConflict(result)) {
         const text = "Ask the user before you change this file.";
         if (tool === "update") return `${text} Then call this tool again.`;
@@ -155,6 +156,8 @@ function getNextStep(
         return 'This tool never replaces a file. On the first add, "folders" can name another folder.';
       }
       return "This tool never replaces a file. Move or rename these files, or keep them and leave out this name.";
+    case "EDITED":
+      return 'Call add again with "edited": "split" or "keep".';
     case "CHANGED":
       if (tool === "update") {
         return 'Call update again without "apply" and "version", because the plan can be a different one now.';

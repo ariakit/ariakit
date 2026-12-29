@@ -81,17 +81,16 @@ export const addInput = z.object({
   css: stylesheetPathSchema
     .optional()
     .describe(
-      'Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets one import.',
+      'Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets our imports and our theme at its start.',
     ),
   folders: z
     .strictObject({
       components: projectPathSchema.optional(),
       styles: projectPathSchema.optional(),
-      utils: projectPathSchema.optional(),
     })
     .optional()
     .describe(
-      'Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles" and "utils", the other files get their own folders.',
+      'Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles", the CSS files get their own folder.',
     ),
   useClient: z
     .boolean()
@@ -102,11 +101,16 @@ export const addInput = z.object({
   imports: z
     .strictObject({
       components: importPathSchema.optional(),
-      utils: importPathSchema.optional(),
     })
     .optional()
     .describe(
-      'Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths. "utils" is for a utils folder outside of the components folder.',
+      'Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths.',
+    ),
+  edited: z
+    .enum(["keep", "split"])
+    .optional()
+    .describe(
+      'Only for code that the user changed, and that a new component shares. "split" (default) moves the shared code to a file for both, and the changes of the user stay. "keep" leaves the changed code whole, so the project has the shared code twice.',
     ),
 });
 

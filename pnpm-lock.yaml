@@ -819,6 +819,9 @@ importers:
       oxlint:
         specifier: 1.99.0
         version: 1.99.0(oxlint-tsgolint@7.1.2000)
+      postcss:
+        specifier: 8.5.35
+        version: 8.5.35
       prettier:
         specifier: 3.10.3
         version: 3.10.3

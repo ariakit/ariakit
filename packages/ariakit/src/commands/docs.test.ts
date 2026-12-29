@@ -42,48 +42,34 @@ Or read it, write your own code, and add only its UI components with: npx ariaki
 test("docs follows the folders and the imports of the project", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("next-src");
-  const buttonStyles = `import { cv } from "clava";\n`;
   const config = {
     format: 1,
     version: "2026-12-15",
     css: "src/app/globals.css",
-    earlier: [],
     folders: {
       examples: "src/examples",
       components: "src/ui",
       styles: "src/styles",
-      utils: "src/lib",
     },
     endings: "remove",
     useClient: true,
-    files: ["components/button.styles.ts", "components/button.tsx"],
+    components: [],
   };
-  project.write("ariakit.json", JSON.stringify(config));
-  project.write("src/ui/button.styles.ts", buttonStyles);
-  // The person changed the import to an alias.
-  project.write(
-    "src/ui/button.tsx",
-    `import { button } from "@/ui/button.styles";\n`,
-  );
-  const options = { cwd: project.path };
-  const { stdout } = await runProgram(["docs", "dialog"], options);
-  expect(stdout).toContain(`### src/examples/dialog-example.tsx
+  const read = async (config: object) => {
+    project.write("ariakit.json", JSON.stringify(config));
+    const args = ["docs", "dialog"];
+    return (await runProgram(args, { cwd: project.path })).stdout;
+  };
+  const getText = (path: string) => `### src/examples/dialog-example.tsx
 
 \`\`\`tsx
 "use client";
 
-import { Button } from "@/ui/button";
-`);
-
-  // The import of a package is no alias for ours.
-  const dependencies = { react: "19.2.0", "@acme/ui": "1.0.0" };
-  project.write("package.json", JSON.stringify({ dependencies }));
-  project.write(
-    "src/ui/button.tsx",
-    `import { button } from "@acme/ui/button.styles";\n`,
-  );
-  const second = await runProgram(["docs", "dialog"], options);
-  expect(second.stdout).toContain(`import { Button } from "../ui/button";`);
+import { Button } from "${path}";
+`;
+  expect(await read(config)).toContain(getText("../ui/button"));
+  const imports = { components: "@/ui" };
+  expect(await read({ ...config, imports })).toContain(getText("@/ui/button"));
 });
 
 test("docs prints the code of a component without its stylesheet", async () => {
@@ -93,11 +79,8 @@ test("docs prints the code of a component without its stylesheet", async () => {
     cwd: folder.path,
   });
   const paths = [...stdout.matchAll(/^### (.+)$/gm)].map(([, path]) => path);
-  expect(paths).toEqual([
-    "src/components/ui/button.styles.ts",
-    "src/components/ui/button.tsx",
-  ]);
-  expect(stdout).toContain(`import { button } from "./button.styles";`);
+  expect(paths).toEqual(["src/components/ui/button.tsx"]);
+  expect(stdout).toContain("export const button = cv({");
   expect(stdout).toMatch(/\nAdd it with: npx ariakit@latest add ui\/button\n$/);
 });
 
@@ -138,16 +121,10 @@ test("docs says that a name is newer than the project", async () => {
     format: 1,
     version: "2026-12-01",
     css: "src/index.css",
-    earlier: [],
-    folders: {
-      examples: "src/components",
-      components: folder,
-      styles: folder,
-      utils: `${folder}/utils`,
-    },
+    folders: { examples: "src/components", components: folder, styles: folder },
     endings: "keep",
     useClient: false,
-    files: [],
+    components: [],
   };
   project.write("ariakit.json", JSON.stringify(config));
   const options = { cwd: project.path };
@@ -216,6 +193,7 @@ test("docs takes a title and a link", async () => {
   }
   expect(context.getRequests()).toEqual([
     "GET /api/cli/v1/docs?name=ui%2Fbutton",
+    "GET /api/cli/v1/model?version=2026-12-15&part=free",
     "GET /api/cli/v1/docs?name=dialog%2Fside-sheet",
   ]);
 });
@@ -245,7 +223,10 @@ test("--json has the source as add would write it", async () => {
       "@ariakit/react": manifest.packages["@ariakit/react"],
     }),
   });
-  expect(context.server.requests).toHaveLength(1);
+  expect(context.getRequests()).toEqual([
+    "GET /api/cli/v1/docs?name=dialog",
+    "GET /api/cli/v1/model?version=2026-12-15&part=free",
+  ]);
 
   const add = await runProgram(["add", "dialog", "--no-install"], options);
   expect(add).toMatchObject({ exitCode: 0, stderr: "" });

@@ -1,7 +1,14 @@
 import fs from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { placeFiles, placeIndexCss, placePath } from "ariakit/place-files";
+import type { Model } from "ariakit/compose/model";
+import {
+  createProjectComposer,
+  placeComposedPath,
+} from "ariakit/place-composed";
+import { placeFiles, placePath } from "ariakit/place-files";
 import type { FileId, Folders, Item, Manifest, Name } from "ariakit/protocol";
+import { placeStylesheet } from "ariakit/stylesheet";
+import type { WholeFiles } from "../../../../app/src/lib/cli-version.ts";
 
 const templatesDir = resolve(
   import.meta.dirname,
@@ -10,20 +17,42 @@ const templatesDir = resolve(
 
 export interface TestVersion {
   manifest: Manifest;
-  /** The text of all files, with those of the Plus examples. */
+  /** The texts of all examples, with those of the Plus examples. */
   files: Record<FileId, string>;
+  model: Model;
+  whole: WholeFiles;
 }
 
 export type ProjectKind = "vite" | "next";
 
+/**
+ * How the project has our files: as `add` writes them, or with `whole` as they
+ * are in the repository.
+ */
+export type ProjectLayout = "composed" | "whole";
+
 export interface Project {
+  /** For the output of the checks, such as `vite` or `vite, whole files`. */
+  name: string;
   kind: ProjectKind;
   dir: string;
 }
 
+interface ProjectFiles {
+  /** Our files, by their paths. */
+  texts: Record<string, string>;
+  /** What `placeFiles` writes. */
+  examples: Pick<TestVersion, "manifest" | "files">;
+  /** The paths of the CSS files, in the order of their imports. */
+  styles: string[];
+  globals?: string;
+}
+
 interface CreateProjectParams {
   kind: ProjectKind;
-  dir: string;
+  layout?: ProjectLayout;
+  /** The folder for all projects. */
+  root: string;
   version: TestVersion;
   /** The path of the archive for each package that does not come from npm. */
   archives: Record<string, string>;
@@ -41,7 +70,6 @@ function getFolders(components: string): Folders {
     examples: components,
     components: `${components}/ui`,
     styles: `${components}/ui`,
-    utils: `${components}/ui/utils`,
   };
 }
 
@@ -170,17 +198,6 @@ const kinds = {
   },
 } as const;
 
-/** The path of one of our CSS files from a stylesheet, such as `./ui/a.css`. */
-function getCssPath(from: string, to: string) {
-  const parts = from.split("/").slice(0, -1);
-  const target = to.split("/");
-  while (parts.length && parts[0] === target[0]) {
-    parts.shift();
-    target.shift();
-  }
-  return `${parts.map(() => "../").join("") || "./"}${target.join("/")}`;
-}
-
 function getFileIds(files: Record<FileId, string>) {
   // `Object.keys` has the type of any text.
   return Object.keys(files) as FileId[];
@@ -190,13 +207,15 @@ function getFileIds(files: Record<FileId, string>) {
  * Makes a new project from the template of its framework, with all of our files
  * and a page for each example.
  */
-export function createProject({
+export async function createProject({
   kind,
-  dir,
-  version: { manifest, files },
+  layout = "composed",
+  root,
+  version: { manifest, files, model, whole },
   archives,
-}: CreateProjectParams): Project {
+}: CreateProjectParams): Promise<Project> {
   const { folders, css, endings, useClient, writePages } = kinds[kind];
+  const dir = join(root, layout === "whole" ? `${kind}-whole` : kind);
   fs.cpSync(join(templatesDir, kind), dir, { recursive: true });
   // Without it, lint reads the packages too.
   write(dir, ".gitignore", "node_modules\ndist\n.next\n");
@@ -206,24 +225,52 @@ export function createProject({
   Object.assign(packageJson.dependencies, manifest.packages);
   write(dir, "package.json", `${JSON.stringify(packageJson, null, 2)}\n`);
   const examples = getExamplePaths(manifest, folders);
+  const settings = { folders, endings, useClient };
+  const packages = Object.keys({
+    ...packageJson.dependencies,
+    ...packageJson.devDependencies,
+  });
+  const exampleFiles = getAddedFiles(manifest, files);
+  const compose = async (): Promise<ProjectFiles> => {
+    const composer = createProjectComposer({
+      model,
+      manifest,
+      settings,
+      packages,
+    });
+    const { texts, version } = await composer.compose({
+      components: model.components,
+    });
+    return {
+      texts,
+      examples: await composer.getExamples(exampleFiles, version.manifest),
+      styles: version.styleOrder.map((id) => placeComposedPath(id, folders)),
+      globals: version.globals,
+    };
+  };
+  const getWhole = (): ProjectFiles => {
+    const isExample = (id: FileId) => id.startsWith("examples/");
+    const ownFiles = pickFiles(whole.texts, (id) => !isExample(id));
+    const styles = whole.styleOrder.map((id) => placeComposedPath(id, folders));
+    return {
+      texts: {},
+      examples: {
+        manifest: { ...manifest, files: whole.infos },
+        files: { ...ownFiles, ...exampleFiles },
+      },
+      styles,
+    };
+  };
+  const project = layout === "whole" ? getWhole() : await compose();
   const placed = placeFiles({
-    manifest,
-    files: getAddedFiles(manifest, files),
-    folders,
-    endings,
-    useClient,
-    packages: Object.keys({
-      ...packageJson.dependencies,
-      ...packageJson.devDependencies,
-    }),
+    ...project.examples,
+    ...settings,
+    packages,
     examples: examples.map(({ name }) => name),
   });
-  for (const [path, text] of Object.entries(placed)) {
+  for (const [path, text] of Object.entries({ ...placed, ...project.texts })) {
     write(dir, path, text);
   }
-  const indexCss = `${folders.styles}/index.css`;
-  const ids = getFileIds(files).filter((id) => !id.startsWith("examples/"));
-  write(dir, indexCss, placeIndexCss({ manifest, files: ids, folders }));
 
   // Both projects have the stylesheet of the Next.js template, so that a color
   // of the page is the same in both.
@@ -231,12 +278,17 @@ export function createProject({
   const tailwind = '@import "tailwindcss";';
   const styles = fs.readFileSync(globals, "utf8");
   if (!styles.includes(tailwind)) throw new Error(`${globals} has no Tailwind`);
-  const ours = `@import "${getCssPath(css, indexCss)}";`;
-  write(dir, css, styles.replace(tailwind, `${tailwind}\n${ours}`));
+  const text = placeStylesheet({
+    css: styles,
+    path: css,
+    styles: project.styles,
+    globals: project.globals,
+  });
+  write(dir, css, text);
 
   writePages(dir, examples);
 
-  const settings = {
+  const workspace = {
     overrides: Object.fromEntries(
       Object.entries(archives).map(([name, path]) => [name, `file:${path}`]),
     ),
@@ -247,17 +299,27 @@ export function createProject({
     enableGlobalVirtualStore: false,
   };
   // JSON is YAML too.
-  write(dir, "pnpm-workspace.yaml", JSON.stringify(settings, null, 2));
-  return { kind, dir };
+  write(dir, "pnpm-workspace.yaml", JSON.stringify(workspace, null, 2));
+  const name = layout === "whole" ? `${kind}, whole files` : kind;
+  return { name, kind, dir };
 }
 
 /** Leaves out the examples that `add` refuses. */
 function getAddedFiles(manifest: Manifest, files: Record<FileId, string>) {
   const own = getExamples(manifest).flatMap(([, item]) => item.own);
   const added = new Set<string>(own);
-  return Object.fromEntries(
-    Object.entries(files).filter(
-      ([id]) => !id.startsWith("examples/") || added.has(id),
-    ),
-  );
+  return pickFiles(files, (id) => !id.startsWith("examples/") || added.has(id));
+}
+
+function pickFiles(
+  files: Record<FileId, string>,
+  filter: (id: FileId) => boolean,
+) {
+  const result: Record<FileId, string> = {};
+  for (const id of getFileIds(files)) {
+    const text = files[id];
+    if (text == null || !filter(id)) continue;
+    result[id] = text;
+  }
+  return result;
 }

@@ -9,8 +9,10 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { manifestSchema } from "ariakit/protocol";
-import { buildVersion } from "../../../app/src/lib/cli-version.ts";
+import {
+  buildVersion,
+  previousManifestSchema,
+} from "../../../app/src/lib/cli-version.ts";
 import type { Version } from "../../../app/src/lib/cli-version.ts";
 import { hasPlusExamples } from "../../../app/src/lib/plus-folder.ts";
 
@@ -34,7 +36,7 @@ export function getCommit(dir: string) {
 
 function readManifest(dir: string) {
   const text = fs.readFileSync(join(dir, "manifest.json"), "utf8");
-  return manifestSchema.parse(JSON.parse(text));
+  return previousManifestSchema.parse(JSON.parse(text));
 }
 
 /** Empties the folder, but only when it is a version. */
@@ -47,7 +49,15 @@ function clearVersion(dir: string) {
     // Another program can have a file with this name too.
     throw new Error(`${dir} has files that are not a version`, { cause });
   }
-  const names = ["manifest.json", "files.json", "docs.json", "guides.json"];
+  const names = [
+    "manifest.json",
+    "files.json",
+    "docs.json",
+    "guides.json",
+    "model.json",
+    "plus-model.json",
+    "whole.json",
+  ];
   for (const name of [...names, "plus"]) {
     fs.rmSync(join(dir, name), { recursive: true, force: true });
   }
@@ -55,16 +65,25 @@ function clearVersion(dir: string) {
 
 export function writeVersion(
   dir: string,
-  { manifest, files, docs, plus, guides }: Version,
+  { manifest, files, docs, plus, guides, models, whole }: Version,
 ) {
-  const write = (name: string, data: unknown) => {
+  const writeText = (name: string, text: string) => {
     const path = join(dir, name);
     fs.mkdirSync(dirname(path), { recursive: true });
-    fs.writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+    fs.writeFileSync(path, text);
   };
+  const write = (name: string, data: unknown) =>
+    writeText(name, `${JSON.stringify(data, null, 2)}\n`);
   write("files.json", files);
   write("docs.json", docs);
   write("guides.json", guides);
+  // The manifest has their hashes, so nothing may change in them.
+  writeText("model.json", models.free);
+  if (models.plus) {
+    writeText("plus-model.json", models.plus);
+  }
+  // Only for `cli-version-test`, so nothing uploads it.
+  write("whole.json", whole);
   for (const [name, plusFiles] of Object.entries(plus)) {
     write(`plus/${name}.json`, plusFiles);
   }

@@ -18,7 +18,6 @@ const plan: Plan = {
     examples: "src/components",
     components: "src/components/ui",
     styles: "src/components/ui",
-    utils: "src/components/ui/utils",
   },
   write: [],
   remove: [],
@@ -191,7 +190,25 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
       ok: false,
       code: "CONFIG",
       message:
-        'ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.',
+        'ariakit.json has a Git conflict in line 3. Keep the "components" and the "whole" of both sides. If the "version" is different too, keep the older one, and then run update.',
+    },
+    {
+      ok: false,
+      code: "CONFIG",
+      message:
+        "src/ui/button.tsx has a syntax error in line 3, so nobody can tell your code from ours. Correct it first.",
+    },
+    {
+      ok: false,
+      code: "CONFIG",
+      message:
+        "src/ui/list.tsx would have button twice, because our new code needs the same name there. Rename what is there now, and its uses, first.",
+    },
+    {
+      ok: false,
+      code: "CONFIG",
+      message:
+        "src/ui/button.tsx would lose its default export, which you added. Put that export into a file of your own first.",
     },
   ],
   CSS: [
@@ -246,6 +263,25 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
       data: plan,
     },
   ],
+  EDITED: [
+    {
+      ok: false,
+      code: "EDITED",
+      message:
+        "ui/input needs code from button, which you changed (1 line in src/ui/button.tsx).",
+      data: {
+        names: ["ui/input"],
+        edited: [
+          {
+            name: "button",
+            path: "src/ui/button.tsx",
+            changedLines: 1,
+            fits: true,
+          },
+        ],
+      },
+    },
+  ],
   CHANGED: [
     {
       ok: false,
@@ -275,6 +311,21 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
     },
   ],
 };
+
+test.each([
+  "src/ui/a.tsx would import b from src/ui/b.ts, which would not export it.",
+  "src/ui/a.tsx would import src/ui/b.ts, which would not be there any more.",
+  "src/ui/a.tsx would use b, which it would not have any more.",
+  "src/ui/a.ts would have the JSX of B, which works only in a file with the ending .tsx.",
+])(
+  "a problem with the code of the person needs no other file: %s",
+  (message) => {
+    const failure: Failure = { ok: false, code: "CONFIG", message };
+    expect(getNextStep(failure, ["add", "dialog"])).toBe(
+      "Nothing was written. Then run the command again.",
+    );
+  },
+);
 
 test("each error says what to do next", () => {
   const args = ["add", "dialog", "--cwd", "apps/shop"];
@@ -350,8 +401,17 @@ test("each error says what to do next", () => {
     CONFIG: ariakit.json is broken. Line 3: "css" is missing.
     The first add writes ariakit.json, with the version and the folders of the project. Without that file, choose paths in the project: --css <file> for the stylesheet, and --folder components=<path> and --folder examples=<path> for the folders. Otherwise, check it, and then run the command again.
 
-    CONFIG: ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.
+    CONFIG: ariakit.json has a Git conflict in line 3. Keep the "components" and the "whole" of both sides. If the "version" is different too, keep the older one, and then run update.
     To update the project, run: npx ariakit@latest update --cwd apps/shop
+
+    CONFIG: src/ui/button.tsx has a syntax error in line 3, so nobody can tell your code from ours. Correct it first.
+    Nothing was written. Then run the command again.
+
+    CONFIG: src/ui/list.tsx would have button twice, because our new code needs the same name there. Rename what is there now, and its uses, first.
+    Nothing was written. Then run the command again.
+
+    CONFIG: src/ui/button.tsx would lose its default export, which you added. Put that export into a file of your own first.
+    Nothing was written. Then run the command again.
 
     CSS: More than one stylesheet imports Tailwind CSS: src/index.css, src/my admin.css.
     Run the command again with the stylesheet that your app loads:
@@ -381,6 +441,11 @@ test("each error says what to do next", () => {
       --mine src/components/ui/ui.css
       --mine src/components/ui/button.tsx
     The new version does not have these files, so --new deletes them: src/components/ui/button.tsx
+
+    EDITED: ui/input needs code from button, which you changed (1 line in src/ui/button.tsx).
+    Nothing was written. Run the command again with one of these:
+      --edited keep   the project has the shared code twice
+      --edited split  the shared code moves out, and your lines stay
 
     CHANGED: src/index.css changed in the meantime, so nothing was written.
     Run the command again.

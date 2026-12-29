@@ -31,7 +31,7 @@ const sourcePaths = [
   ":!*.perf.tsx",
 ];
 
-/** Each one has about 4 MB. A project of an older one needs a new start. */
+/** Each one has about 8 MB. A project of an older one needs a new start. */
 const MAX_VERSIONS = 20;
 
 /** The source can change while a build reads it. */
@@ -172,5 +172,10 @@ export function createLocalStore({
     prepare,
     read: (path) =>
       path === "versions.json" ? readList() : readJson(join(cacheDir, path)),
+    async open(path) {
+      const file = join(cacheDir, path);
+      if (!fs.existsSync(file)) return null;
+      return (await fs.openAsBlob(file)).stream();
+    },
   };
 }

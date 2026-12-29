@@ -320,14 +320,14 @@ test("two servers add two components to one project at the same time", async () 
 });
 
 /** A project of the first version with an edit that is in the way. */
-function createConflictProject() {
-  const project = createUpdateProject({
+async function createConflictProject() {
+  const project = await createUpdateProject({
     version: "2026-12-01",
-    ids: ["components/dialog.tsx", "components/separator.tsx"],
+    components: ["button", "separator"],
   });
   const path = project.getPath("components/button.tsx");
   const text = project.read(path);
-  const mine = text.replace(`role="group"`, `role="toolbar"`);
+  const mine = text.replace(`"touch-manipulation"`, `"touch-none"`);
   expect(mine).not.toBe(text);
   project.write(path, mine);
   return { project, path };
@@ -335,9 +335,9 @@ function createConflictProject() {
 
 test("update shows a plan, and then writes the files", async () => {
   await using _context = await startSignedInServer({ plus: true });
-  const { project: forTool, path } = createConflictProject();
+  const { project: forTool, path } = await createConflictProject();
   using _forTool = forTool;
-  using forPlan = createConflictProject().project;
+  using forPlan = (await createConflictProject()).project;
   const before = forTool.readAll();
   using program = await startProgram();
   const client = new TestClient(program.input, program.output, {
@@ -354,7 +354,7 @@ test("update shows a plan, and then writes the files", async () => {
   const input = { project, version: "2026-12-15", apply: true };
   const answer = await client.callTool("update", input);
   expect(answer.isError).toBe(false);
-  expect(answer.text).toContain(`role="toolbar"`);
+  expect(answer.text).toContain(`"touch-none"`);
   expect(answer.text).toContain("Now change these places yourself");
   const result = await changeProject({
     project: forPlan.path,
@@ -363,7 +363,7 @@ test("update shows a plan, and then writes the files", async () => {
   expect(result.ok).toBe(true);
   const files = forTool.readAll();
   expect(files).toEqual(forPlan.readAll());
-  expect(files[path]).toContain(`role="toolbar"`);
+  expect(files[path]).toContain(`"touch-none"`);
   expect(files["package.json"]).toBe(before["package.json"]);
   // The number of the line is the one in the new file.
   const [, line, mine] =
@@ -378,9 +378,9 @@ test("update shows a plan, and then writes the files", async () => {
 
 test("the output of a formatter does not get into an answer", async () => {
   await using _context = await startSignedInServer({ plus: true });
-  using folder = createUpdateProject({
+  using folder = await createUpdateProject({
     version: "2026-12-01",
-    ids: ["components/button.tsx"],
+    components: ["button"],
   });
   addFakePrettier(
     folder,

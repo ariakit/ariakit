@@ -3,8 +3,9 @@
 
 export interface CodeText {
   /**
-   * The text with spaces in place of each comment, template, and regular
-   * expression, and of what is in a string. So each character keeps its index.
+   * The text with spaces in place of each comment, regular expression, and
+   * template with code in it, and of what is in a string or another template.
+   * So each character keeps its index.
    */
   code: string;
   /** Where an `import` or `export` can start a declaration. */
@@ -83,7 +84,11 @@ export function hideText(text: string): CodeText {
     if (!match) return false;
     const [end] = match;
     const part = text.slice(index, templatePattern.lastIndex);
-    addToken(end === "`" ? end : "{", hide(part));
+    const isWhole = end === "`" && part.startsWith(end);
+    addToken(
+      end === "`" ? end : "{",
+      isWhole ? end + hide(part.slice(2)) + end : hide(part),
+    );
     if (end !== "`") {
       openBlock({ isTemplate: true, brackets: 0 });
     }

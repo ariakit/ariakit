@@ -97,6 +97,7 @@ export function createMachine(
     ...process.env,
     ARIAKIT_URL: url,
     XDG_CONFIG_HOME: configPath,
+    XDG_CACHE_HOME: configPath,
   };
   // Playwright sets it, and then the command would write colors.
   delete env.FORCE_COLOR;
@@ -108,6 +109,7 @@ export function createMachine(
     TERM: "xterm-256color",
     ARIAKIT_URL: url,
     XDG_CONFIG_HOME: configPath,
+    XDG_CACHE_HOME: configPath,
   };
   // The command deletes a secret from the file when it is used.
   const secrets = new Set<string>();

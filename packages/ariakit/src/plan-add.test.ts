@@ -1,13 +1,9 @@
-import { rmSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import { formatConfig } from "./config.ts";
 import { planAdd } from "./plan-add.ts";
-import type { AddOptions, FileId } from "./protocol.ts";
+import type { AddOptions } from "./protocol.ts";
 import { createProject, readAll } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
-import { createUpdateProject } from "./test-utils/update-project.ts";
 
 /** Makes a plan that must work, and checks that nothing changes. */
 async function getPlan(
@@ -28,14 +24,13 @@ test("changes nothing, and has the texts of all files", async () => {
   expect(plan).toMatchObject({ from: null, to: "2026-12-15", remove: [] });
   expect(plan.write).toContainEqual({
     path: "src/index.css",
-    text: expect.stringContaining('@import "./components/ui/index.css";'),
+    text: expect.stringContaining('@import "./components/ui/ui.css";'),
     before: before["src/index.css"],
   });
 });
 
 test.each([
   ["ui/button", "button.tsx, dialog.tsx", "ui/button to ariakit/button"],
-  // It brings the button too, but nobody asked for that.
   ["ui/dialog", "dialog.tsx, button.tsx", "ui/dialog to ariakit/dialog"],
 ] as const)(
   "says how to use our %s in place of the one that is there",
@@ -55,25 +50,27 @@ test.each([
   },
 );
 
-test("needs one request, and asks for the version of the project", async () => {
+test("asks for the version of the project, and for each model once", async () => {
   await using context = await startSignedInServer();
   using project = createProject("vite");
   const names = ["ui/button"];
-  const getPaths = async () => {
+  const getRequests = async () => {
     context.server.requests.length = 0;
     const plan = await getPlan(project, { client: "cli", names });
-    const paths = context.server.requests.map(({ path }) => path);
-    return { plan, paths };
+    return { plan, requests: context.getRequests() };
   };
-  const files = "/api/cli/v1/files?";
+  const files = "GET /api/cli/v1/files?";
   const search = "names=ui%2Fbutton";
-  const { plan, paths } = await getPaths();
-  expect(paths).toEqual([`${files}${search}`]);
+  const { plan, requests } = await getRequests();
+  expect(requests).toEqual([
+    `${files}${search}`,
+    "GET /api/cli/v1/model?version=2026-12-15&part=free",
+  ]);
   for (const { path, text } of plan.write) {
     project.write(path, text);
   }
-  const second = await getPaths();
-  expect(second.paths).toEqual([`${files}version=2026-12-15&${search}`]);
+  const second = await getRequests();
+  expect(second.requests).toEqual([`${files}version=2026-12-15&${search}`]);
   expect(second.plan).toMatchObject({ from: "2026-12-15", write: [] });
 });
 
@@ -98,9 +95,7 @@ test.each([
   expect(all.names).toEqual(expect.arrayContaining(names));
   expect(all.notes).toEqual([]);
 
-  server.lockedIds = names.map(
-    (name): FileId => `components/${name.slice(3)}.tsx`,
-  );
+  server.lockedNames = names.map((name) => name.slice(3));
   const free = await getItems();
   expect(free.names).toEqual(all.names.filter((name) => !names.includes(name)));
   const message = `${names.join(", ")} ${text}.`;
@@ -108,28 +103,6 @@ test.each([
 
   server.plus = true;
   expect(await getItems()).toEqual(all);
-});
-
-test("forgets the version of a file that it writes again", async () => {
-  await using _context = await startSignedInServer();
-  const button = "components/button.tsx";
-  const separator = "components/separator.tsx";
-  const version = "2026-12-15";
-  using project = createUpdateProject({ version, ids: [button, separator] });
-  const pinned = { [button]: "2026-12-01", [separator]: "2026-12-01" };
-  const config = formatConfig({ ...project.readConfig(), pinned });
-  project.write("ariakit.json", config);
-  const getConfig = async () => {
-    const names = ["ui/button"];
-    const plan = await getPlan(project, { client: "cli", names });
-    return plan.write.find(({ path }) => path === "ariakit.json")?.text;
-  };
-  expect(await getConfig()).toBeUndefined();
-  rmSync(join(project.path, project.getPath(button)));
-  expect(JSON.parse((await getConfig()) ?? "")).toMatchObject({
-    pinned: { [separator]: "2026-12-01" },
-  });
-  expect(await getConfig()).not.toContain(`"${button}": "2026-12-01"`);
 });
 
 test("an example of the MCP server is only for its components", async () => {
@@ -169,14 +142,14 @@ test("our own stylesheet cannot get our styles", async () => {
     project.write(path, text);
   }
   const config = JSON.parse(project.read("ariakit.json"));
-  const css = "./src/components/ui/index.css";
+  const css = "./src/components/ui/ui.css";
   project.write("ariakit.json", JSON.stringify({ ...config, css }));
   for (const client of ["cli", "mcp"] as const) {
     const params = { ...options, client, project: project.path };
     expect(await planAdd(params)).toMatchObject({
       ok: false,
       code: "CONFIG",
-      message: `ariakit.json has ${css} as the stylesheet, but this is a file of ours. Change "css" to the stylesheet that your app loads.`,
+      message: `${css} cannot be the stylesheet, because this is a file of ours. Choose the stylesheet that your app loads.`,
     });
   }
 });
@@ -203,10 +176,7 @@ test("the license says if an example needs Plus", async () => {
 test("a component that needs Plus is refused, also for an agent", async () => {
   await using context = await startSignedInServer();
   const { server } = context;
-  server.lockedIds = [
-    "components/separator.tsx",
-    "components/separator.styles.ts",
-  ];
+  server.lockedNames = ["separator"];
   using project = createProject("vite");
   const options = {
     names: ["ui/separator", "ui/dialog"],
@@ -254,6 +224,7 @@ test.each([
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (url, init) => {
         const response = await fetch(url, init);
+        if (!response.url.includes("/files?")) return response;
         const answer = await response.json();
         answer.manifest[field][name] = range;
         return Response.json(answer, response);

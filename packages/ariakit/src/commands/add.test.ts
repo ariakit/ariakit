@@ -29,13 +29,7 @@ function add(folder: TestFolder, ...args: string[]) {
 
 const ui = "src/components/ui";
 
-const buttonFiles = [
-  `${ui}/button.css`,
-  `${ui}/button.styles.ts`,
-  `${ui}/button.tsx`,
-  `${ui}/index.css`,
-  `${ui}/ui.css`,
-];
+const buttonFiles = [`${ui}/button.css`, `${ui}/button.tsx`, `${ui}/ui.css`];
 
 /** The paths of the files that are new or that have another text. */
 function getChanges(
@@ -55,7 +49,7 @@ test("adds an example with its components", async () => {
   const { exitCode, stdout, stderr } = await add(project, "dialog");
   expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
   expect(stdout)
-    .toBe(`Added dialog to src/components/ui (10 files, version 2026-12-15)
+    .toBe(`Added dialog to src/components/ui (6 files, version 2026-12-15)
 Example   src/components/dialog-example.tsx (import it in a page to see it)
 Styles    imported in src/index.css
 Website   ${context.server.url}/react/recipes/dialog/
@@ -63,8 +57,7 @@ Website   ${context.server.url}/react/recipes/dialog/
 Now install the packages:
 npm install "@ariakit/react@^0.4.45" "@ariakit/tailwind@^0.3.0" "clava@^0.7.5"
 
-To change the brand color, add this to src/index.css after our import:
-  :root { --color-brand: #c2410c; }
+To change the brand color, set another --color-brand in src/index.css.
 `);
   const after = readAll(project);
   expect(getChanges(before, after)).toEqual(
@@ -73,17 +66,12 @@ To change the brand color, add this to src/index.css after our import:
       "src/components/dialog-example.tsx",
       ...buttonFiles,
       `${ui}/dialog.css`,
-      `${ui}/dialog.styles.ts`,
       `${ui}/dialog.tsx`,
-      `${ui}/utils/use-description.ts`,
       "src/index.css",
     ].sort(),
   );
-  expect(after["src/index.css"]).toBe(
-    before["src/index.css"]?.replace(
-      '@import "tailwindcss";\n',
-      '@import "tailwindcss";\n@import "./components/ui/index.css";\n',
-    ),
+  expect(after["src/index.css"]).toMatch(
+    /^@import "tailwindcss";\n(@import "\.\/components\/ui\/(ui|button|dialog)\.css";\n){3}\n/,
   );
   expect(after["src/components/dialog-example.tsx"]).toContain(
     'import { Button } from "./ui/button.tsx";',
@@ -92,25 +80,10 @@ To change the brand color, add this to src/index.css after our import:
     format: 1,
     version: "2026-12-15",
     css: "src/index.css",
-    earlier: [],
-    folders: {
-      examples: "src/components",
-      components: ui,
-      styles: ui,
-      utils: `${ui}/utils`,
-    },
+    folders: { examples: "src/components", components: ui, styles: ui },
     endings: "keep",
     useClient: false,
-    files: [
-      "components/button.styles.ts",
-      "components/button.tsx",
-      "components/dialog.styles.ts",
-      "components/dialog.tsx",
-      "styles/button.css",
-      "styles/dialog.css",
-      "styles/ui.css",
-      "utils/use-description.ts",
-    ],
+    components: ["button", "dialog"],
   });
 
   // The same again changes no byte.
@@ -132,24 +105,23 @@ test("adds a component without an example, and then more", async () => {
   );
   expect(first[`${ui}/button.tsx`]).toMatch(/^"use client";\n/);
   expect(first["src/app/globals.css"]).toContain(
-    '@import "tailwindcss";\n@import "../components/ui/index.css";\n',
+    '@import "tailwindcss";\n@import "../components/ui/ui.css";\n@import "../components/ui/button.css";\n',
   );
 
   // Edits of the person stay.
-  project.write(`${ui}/button.tsx`, "// Mine.\n");
-  project.write(`${ui}/index.css`, `${first[`${ui}/index.css`]}/* Mine. */\n`);
-  const { stdout } = await add(project, "ui/dialog");
-  expect(stdout).toContain(
-    `Kept      ${ui}/button.tsx (different from ours)\n`,
-  );
+  const mine = "// Mine.\n";
+  project.write(`${ui}/button.tsx`, first[`${ui}/button.tsx`] + mine);
+  const css = "src/app/globals.css";
+  project.write(css, `${first[css]}/* Mine. */\n`);
+  const { stdout } = await add(project, "ui/input");
+  expect(stdout).toContain(`Changed   ${ui}/button.tsx (with your changes)\n`);
   // Only the first time.
   expect(stdout).not.toContain("brand color");
   const second = readAll(project);
-  expect(second[`${ui}/button.tsx`]).toBe("// Mine.\n");
-  expect(second[`${ui}/index.css`]).toMatch(
-    /button\.css";\n@import "\.\/dialog\.css";[^]*\/\* Mine\. \*\/\n$/,
+  expect(second[`${ui}/button.tsx`]).toContain(mine);
+  expect(second[css]).toMatch(
+    /button\.css";\n@import "[./]+\/components\/ui\/input\.css";[^]*\/\* Mine\. \*\/\n$/,
   );
-  expect(second["src/app/globals.css"]).toBe(first["src/app/globals.css"]);
 });
 
 test("an example file that is there stays", async () => {
@@ -231,8 +203,8 @@ Run the command again with the stylesheet that your app loads:
   const after = readAll(project);
   expect(after).toHaveProperty(["src/ui/button.tsx"]);
   expect(after).toHaveProperty(["src/styles/button.css"]);
-  expect(after["src/admin.css"]).toBe(
-    '@import "tailwindcss";\n@import "./styles/index.css";',
+  expect(after["src/admin.css"]).toMatch(
+    /^@import "tailwindcss";\n@import "\.\/styles\/ui\.css";\n/,
   );
   // The same values are fine.
   expect(await add(project, "ui/button", ...args)).toMatchObject({
@@ -270,11 +242,6 @@ Run the command again with the stylesheet that your app loads:
   });
   expect(readAll(project)).toEqual({ ...after, "ariakit.json": config });
   project.write("ariakit.json", after["ariakit.json"] ?? "");
-
-  rmSync(join(project.path, "src/styles/button.css"));
-  const { stdout } = await add(project, "ui/button");
-  expect(stdout).toMatch(/^Added ui\/button to src\/styles \(1 file, /);
-  expect(readAll(project)).toEqual(after);
 });
 
 test("--import sets the imports of our files, and docs has them too", async () => {
@@ -284,18 +251,13 @@ test("--import sets the imports of our files, and docs has them too", async () =
   const args = [...folder, "--import", "components=@/components/ui"];
   expect(await add(project, "dialog", ...args)).toMatchObject({ exitCode: 0 });
   expect(JSON.parse(project.read("ariakit.json"))).toMatchObject({
-    imports: {
-      components: "@/components/ui",
-      utils: "@/components/ui/utils",
-    },
+    imports: { components: "@/components/ui" },
   });
   const line = 'import { Button } from "@/components/ui/button";';
-  expect(project.read("components/ui/dialog.tsx")).toContain(
-    'from "@/components/ui/utils/use-description";',
-  );
+  expect(project.read("components/ui/dialog.tsx")).toContain(line);
   expect(project.read("components/dialog-example.tsx")).toContain(line);
   expect(project.read("app/globals.css")).toContain(
-    '@import "../components/ui/index.css";',
+    '@import "../components/ui/dialog.css";',
   );
   // A later command needs no option.
   expect(await add(project, "dialog/side-sheet")).toMatchObject({
@@ -321,7 +283,7 @@ test("--use-client is for a package that a Next.js app uses", async () => {
       exitCode: 0,
     });
     // A later command needs no option.
-    expect(await add(project, "ui/separator")).toMatchObject({ exitCode: 0 });
+    expect(await add(project, "ui/input")).toMatchObject({ exitCode: 0 });
     const files = readAll(project);
     expect(JSON.parse(files["ariakit.json"] ?? "")).toHaveProperty(
       "useClient",
@@ -331,12 +293,7 @@ test("--use-client is for a package that a Next.js app uses", async () => {
       .filter((path) => path.includes("components/ui/"))
       .filter((path) => files[path]?.startsWith('"use client";\n'))
       .map((path) => path.slice(path.lastIndexOf("/") + 1));
-    const names = [
-      "button.tsx",
-      "dialog.tsx",
-      "separator.tsx",
-      "use-description.ts",
-    ];
+    const names = ["dialog.tsx", "input.tsx"];
     expect(starts.sort()).toEqual(useClient ? names : []);
   }
 });
@@ -349,7 +306,7 @@ test.each(["examples", "styles"])(
       await add(folder, "dialog", "--import", `${kind}=@/a`),
     ).toMatchObject({
       exitCode: 1,
-      stderr: expect.stringContaining("The kinds are components, utils."),
+      stderr: expect.stringContaining("The kinds are components."),
     });
   },
 );
@@ -385,15 +342,15 @@ test.each([
   expect(readAll(project)).toEqual(before);
 });
 
-test("the first add with --folder does not take an index.css", async () => {
+test("the first add with --folder does not take a ui.css", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("vite");
-  project.write("src/ui/index.css", "a {}\n");
+  project.write("src/ui/ui.css", "a {}\n");
   const before = readAll(project);
   const args = ["ui/button", "--folder", "components=src/ui"];
   expect(await add(project, ...args)).toMatchObject({
     exitCode: 1,
-    stderr: expect.stringContaining("in the way of ours: src/ui/index.css."),
+    stderr: expect.stringContaining("in the way of ours: src/ui/ui.css."),
   });
   expect(readAll(project)).toEqual(before);
 });
@@ -402,34 +359,40 @@ test("names the folder of an example that brings only a helper", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("vite");
   const { stdout } = await add(project, "code-block");
-  expect(stdout).toMatch(/^Added code-block to src\/components \(/);
-  const helper = `${ui}/utils/highlight.server.ts`;
+  expect(stdout).toMatch(/^Added code-block to src\/components\/ui \(/);
+  const helper = `${ui}/highlight.server.ts`;
   rmSync(join(project.path, helper));
   const again = await add(project, "code-block");
   expect(again.stdout).toMatch(
-    /^Added code-block to src\/components\/ui\/utils \(1 file, /,
+    /^Added code-block to src\/components\/ui \(1 file, /,
   );
 });
 
-test("does not import the styles of a component that is gone", async () => {
+test("a component is gone when ariakit.json does not name it", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("vite");
   await add(project, "ui/button", "ui/dialog");
-  const index = project.read(`${ui}/index.css`);
-  const line = '@import "./dialog.css";\n';
-  expect(index).toContain(line);
-  // The person does not need the dialog any more.
-  for (const name of ["dialog.tsx", "dialog.styles.ts", "dialog.css"]) {
-    rmSync(join(project.path, ui, name));
-  }
-  project.write(`${ui}/index.css`, index.replace(line, ""));
+  const css = "src/index.css";
+  const line = '@import "./components/ui/dialog.css";\n';
+  expect(project.read(css)).toContain(line);
+  const remove = () => {
+    for (const name of ["dialog.tsx", "dialog.css"]) {
+      rmSync(join(project.path, ui, name));
+    }
+    project.write(css, project.read(css).replace(line, ""));
+  };
+  remove();
+  // All of its files come back, and so does the import of its styles.
   expect(await add(project, "ui/separator")).toMatchObject({ exitCode: 0 });
-  const newIndex = project.read(`${ui}/index.css`);
-  expect(newIndex).toContain('@import "./button.css";');
-  expect(newIndex).not.toContain("dialog.css");
-  // It can come back.
-  expect(await add(project, "ui/dialog")).toMatchObject({ exitCode: 0 });
-  expect(project.read(`${ui}/index.css`)).toContain(line);
+  expect(project.read(css)).toContain(line);
+  expect(readAll(project)).toHaveProperty([`${ui}/dialog.css`]);
+  remove();
+  const config = JSON.parse(project.read("ariakit.json"));
+  config.components = ["button", "separator"];
+  project.write("ariakit.json", JSON.stringify(config));
+  expect(await add(project, "ui/input")).toMatchObject({ exitCode: 0 });
+  expect(project.read(css)).not.toContain("dialog.css");
+  expect(readAll(project)).not.toHaveProperty([`${ui}/dialog.tsx`]);
 });
 
 test.each([
@@ -508,8 +471,7 @@ test("says which license is for an example of Ariakit Plus", async () => {
   );
   const free = await add(other, "navigation");
   expect(free.stdout).not.toContain("License");
-  expect(plus.stdout).toMatch(/^Added navigation\/steps to src\/components \(/);
-  expect(plus.stdout).not.toContain("brand color");
+  expect(free.stdout).toMatch(/^Added navigation to src\/components \(/);
 });
 
 test("a name that is newer than the project writes nothing", async () => {
@@ -559,7 +521,7 @@ test("a package that is too old writes nothing", async () => {
     stdout: "",
     stderr: `error: These packages are too old for our files: clava.
 Run this in ${project.path}, and then run the command again:
-  npm install "@ariakit/react@^0.4.45" "@ariakit/tailwind@^0.3.0" "clava@^0.7.5"
+  npm install "@ariakit/tailwind@^0.3.0" "clava@^0.7.5"
 `,
   });
   expect(readAll(project)).toEqual(before);
@@ -787,8 +749,8 @@ test("says what to do when no stylesheet imports Tailwind CSS", async () => {
   const args = ["ui/button", "--css", "src/index.css"];
   expect(await add(project, ...args)).toMatchObject({ exitCode: 0 });
   const after = readAll(project);
-  expect(after["src/index.css"]).toBe(
-    '@import "@acme/ui/globals.css";\n@import "./components/ui/index.css";\n\nbody {}\n',
+  expect(after["src/index.css"]).toMatch(
+    /^@import "@acme\/ui\/globals\.css";\n@import "\.\/components\/ui\/ui\.css";\n/,
   );
   expect(await add(project, "ui/button")).toMatchObject({ exitCode: 0 });
   expect(readAll(project)).toEqual(after);
@@ -850,10 +812,9 @@ test("two at once both work", async () => {
     add(project, "dialog"),
   ]);
   expect(results.map((result) => result.exitCode)).toEqual([0, 0, 0]);
-  const { files } = JSON.parse(project.read("ariakit.json"));
-  expect(files).toContain("components/separator.tsx");
-  expect(files).toContain("components/dialog.tsx");
-  const index = project.read(`${ui}/index.css`);
+  const { components } = JSON.parse(project.read("ariakit.json"));
+  expect(components).toEqual(["button", "dialog", "separator"]);
+  const index = project.read("src/index.css");
   expect(index.match(/button\.css/g)).toHaveLength(1);
   expect(index).toContain("dialog.css");
 });

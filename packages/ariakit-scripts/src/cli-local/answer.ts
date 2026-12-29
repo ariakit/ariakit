@@ -8,6 +8,7 @@ import {
   getFilesAnswer,
   getGuideAnswer,
   getListAnswer,
+  getModelText,
 } from "../../../../app/src/lib/cli-answers.ts";
 import type { AnswerParams } from "../../../../app/src/lib/cli-answers.ts";
 import { CliError } from "../../../../app/src/lib/cli-error.ts";
@@ -45,6 +46,7 @@ async function getAnswer(request: Request, api: LocalApi) {
     docs: getDocsAnswer,
     files: getFilesAnswer,
     guide: getGuideAnswer,
+    model: getModelText,
   };
   const [, name = ""] = pathname.match(/^\/api\/cli\/v1\/(\w+)$/) ?? [];
   if (name === "session") {
@@ -62,6 +64,7 @@ async function getAnswer(request: Request, api: LocalApi) {
   };
   // `hasOwn` does not narrow the name.
   const answer = await getAnswers[name as keyof typeof getAnswers](params);
+  if (answer instanceof ReadableStream) return answer;
   if (answer.version === answer.latest) {
     return { ...answer, notice: api.notice };
   }
@@ -88,7 +91,10 @@ export function getBuildFailure(error: unknown) {
 export async function answerLocally(request: Request, api: LocalApi) {
   try {
     if (request.method === "DELETE") return new Response(null, { status: 204 });
-    return Response.json(await getAnswer(request, api));
+    const answer = await getAnswer(request, api);
+    return answer instanceof ReadableStream
+      ? new Response(answer)
+      : Response.json(answer);
   } catch (error) {
     if (error instanceof CliError) {
       const answer = getErrorAnswer(error);

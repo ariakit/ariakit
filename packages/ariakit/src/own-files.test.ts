@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { findFilesInWay, readOwnFiles } from "./own-files.ts";
+import { findFilesInWay } from "./own-files.ts";
 import { createFolder } from "./test-utils/project.ts";
 
 const text = "export {};\n";
@@ -9,23 +9,6 @@ const text = "export {};\n";
 function findInWay(folder: { path: string }, path = "src/ui/button.tsx") {
   return findFilesInWay(folder.path, [{ path, text }]);
 }
-
-test("reads the files that are at their place", () => {
-  using folder = createFolder();
-  folder.write("src/ui/button.tsx", text);
-  const folders = {
-    examples: "src",
-    components: "src/ui",
-    styles: "src/ui",
-    utils: "src/ui/utils",
-  };
-  const result = readOwnFiles(
-    folder.path,
-    { folders, files: ["components/button.tsx", "components/dialog.tsx"] },
-    { items: {} },
-  );
-  expect(result).toEqual({ "components/button.tsx": text });
-});
 
 test("a new file is in no way", () => {
   using folder = createFolder();

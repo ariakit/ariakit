@@ -97,7 +97,7 @@ test.each([
       );
       const files = getNewFiles(before, project);
       expect(files).toContain("ariakit.json");
-      expect(files).toContain("src/components/ui/index.css");
+      expect(files).toContain("src/components/ui/ui.css");
       // It throws when a file has another format.
       execFileSync(process.execPath, [program, ...args, ...files], {
         cwd: project.path,
@@ -122,7 +122,7 @@ test.each([
     const again = getValue(await add(project, ["dialog", "ui/separator"]));
     expect(again).toMatchObject({ write: [], kept: [], notes: [] });
 
-    const path = "src/components/ui/separator.tsx";
+    const path = "src/components/ui/button.tsx";
     project.write(path, `// mine\n${project.read(path)}`);
     context.server.latest = "2026-12-15";
     const update = await changeProject({
@@ -171,17 +171,19 @@ test("our files are no edit when they change what the formatter does", async () 
     `(text, { filepath }) => {
       if (!filepath.endsWith(".tsx")) return text;
       const { existsSync } = require("node:fs");
-      const hasStyles = existsSync("src/components/ui/index.css");
+      const hasStyles = existsSync("src/components/ui/ui.css");
       return text.trimEnd() + (hasStyles ? "\\n" : "\\n\\n");
     }`,
   );
-  await add(project, ["ui/dialog"]);
+  await add(project, ["ui/button"]);
   const path = "src/components/ui/button.tsx";
   expect(project.read(path)).toMatch(/\n\n$/);
-  expect(getValue(await add(project, ["ui/dialog"])).kept).toEqual([]);
+  // The button must change, because both share some styles.
+  expect(getValue(await add(project, ["ui/input"])).kept).toEqual([]);
+  expect(project.read(path)).toMatch(/[^\n]\n$/);
   project.write(path, `${project.read(path)}export const mine = 1;\n`);
-  const { kept } = getValue(await add(project, ["ui/dialog"]));
-  expect(kept).toEqual([path]);
+  const { kept } = getValue(await add(project, ["ui/frame"]));
+  expect(kept).toEqual([]);
 });
 
 test("says nothing about an edit in a project without a formatter", async () => {
@@ -190,7 +192,7 @@ test("says nothing about an edit in a project without a formatter", async () => 
   await add(project, ["ui/button"]);
   const path = "src/components/ui/button.tsx";
   project.write(path, `${project.read(path)}export const mine = 1;\n`);
-  const { kept, notes } = getValue(await add(project, ["ui/button"]));
+  const { kept, notes } = getValue(await add(project, ["ui/input"]));
   expect({ kept, notes }).toEqual({ kept: [path], notes: [] });
 });
 
@@ -218,9 +220,9 @@ test("says when a difference can be only the format", async () => {
     `(text, { filepath }) =>
       filepath.endsWith(".json") ? text : text.replaceAll('"', "'")`,
   );
-  await add(project, ["ui/separator"]);
-  const paths = Object.keys(readAll(project)).filter((path) =>
-    /^src\/components\/ui\/(?!index)/.test(path),
+  await add(project, ["navigation"]);
+  const paths = ["index.tsx", "router.tsx"].map(
+    (name) => `src/components/navigation-example/${name}`,
   );
   // A fresh clone has no packages, and a plugin can be missing too.
   const removePackages = () =>
@@ -229,10 +231,12 @@ test("says when a difference can be only the format", async () => {
     addFakePrettier(project, `() => { throw new Error("No plugin"); }`);
   for (const change of [breakPrettier, removePackages]) {
     change();
-    const { kept, notes } = getValue(await add(project, ["ui/separator"]));
-    const message = `Prettier did not run on ${kept.length} files, such as ${kept[0]}, so a difference there can be only the format.`;
-    expect(notes).toEqual([{ code: "FORMAT", message }]);
-    expect(paths).toEqual(expect.arrayContaining(kept));
+    const { kept, notes } = getValue(await add(project, ["navigation"]));
+    const message = `Prettier did not run on 2 files, such as ${paths[0]}, so a difference there can be only the format.`;
+    expect({ kept, notes }).toEqual({
+      kept: paths,
+      notes: [{ code: "FORMAT", message }],
+    });
   }
 });
 
@@ -244,9 +248,9 @@ test("says when a missing fix can be the only difference", async () => {
     `(text, { path }) =>
       path.endsWith(".json") ? text : text.replaceAll('"', "'")`,
   );
-  await add(project, ["ui/separator"]);
+  await add(project, ["navigation"]);
   addFakeEslint(project, `() => { throw new Error("No plugin"); }`);
-  const { kept, notes } = getValue(await add(project, ["ui/separator"]));
+  const { kept, notes } = getValue(await add(project, ["navigation"]));
   const message = `ESLint did not run on ${kept.length} files, such as ${kept[0]}, so a difference there can be only the format.`;
   expect(notes).toEqual([{ code: "FORMAT", message }]);
 });
@@ -262,12 +266,14 @@ test("files from before the project had a formatter stay as they are", async () 
   expect(again).toMatchObject({ write: [], kept: [], notes: [] });
   expect(readAll(project)).toEqual(before);
 
-  // The import in the stylesheet of the person gets no format.
+  // The imports in the stylesheet of the person get no format.
   project.write("src/index.css", css);
   const { write, notes } = getValue(await add(project));
   expect(write.map(({ path }) => path)).toEqual(["src/index.css"]);
   expect(notes).toEqual([]);
-  expect(readAll(project)).toEqual(before);
+  expect(project.read("src/index.css")).toContain(
+    '@import "./components/ui/ui.css";',
+  );
 });
 
 test("stops when the signal aborts", async () => {
@@ -341,24 +347,43 @@ test("a file is no format of ours when the time is over", async () => {
   });
   const file = { path: "a.ts", text: "a", before: "b" };
   expect(await fileFormat.isFormatted(file)).toBe(false);
-  expect(await fileFormat.isFormatted({ ...file, before: null })).toBe(false);
   expect(fileFormat.getMessage([])).toBe(
     "Prettier did not run on a.ts, so a difference there can be only the format.",
   );
 });
 
-test("index.css gets a format only when it had the same one before", async () => {
+test("the forms of our files have no limit for all files together", async () => {
+  using project = createProjectWith();
+  addFakePrettier(
+    project,
+    `async (text) => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return text.replace(/;?$/, ";");
+    }`,
+  );
+  const fileFormat = createFileFormat(project.path, {
+    client: "mcp",
+    times: { fix: 100, format: 100 },
+  });
+  const [form] = fileFormat.getForms();
+  const texts = ["a", "b", "c"].map(async (text) =>
+    form?.format(`${text}.ts`, text),
+  );
+  expect(await Promise.all(texts)).toEqual(["a;", "b;", "c;"]);
+});
+
+test("a file gets a format only when it had the same one before", async () => {
   using project = createProjectWith();
   addFakePrettier(project, `(text) => text.replaceAll('"', "'")`);
   const fileFormat = createFileFormat(project.path, { client: "cli" });
-  const path = "index.css";
-  const text = `@import "a";\n@import "b";\n`;
+  const path = "app.tsx";
+  const text = `import "a";\nimport "b";\n`;
   const formatted = text.replaceAll('"', "'");
   const getText = async (before: string | null) =>
     (await fileFormat.format([{ path, text, before }])).get(path);
   expect(await getText(null)).toBe(formatted);
-  expect(await getText(`@import 'a';\n`)).toBe(formatted);
-  expect(await getText(`@import "a";\n`)).toBe(text);
+  expect(await getText(`import 'a';\n`)).toBe(formatted);
+  expect(await getText(`import "a";\n`)).toBe(text);
 });
 
 test("formats a text again when the first run is not enough", async () => {
@@ -415,7 +440,11 @@ test.each([
     for (const formatter of formatters) {
       linkFormatter(project.path, formatter);
     }
-    await add(project, ["ui/dialog"]);
+    // `biome check` also makes this change, and `add` does not.
+    const biome = JSON.parse(project.read("biome.json"));
+    biome.assist = { actions: { source: { useSortedAttributes: "on" } } };
+    project.write("biome.json", JSON.stringify(biome));
+    await add(project, ["input/labeled"]);
     const program = join(dirname(require.resolve(`${name}/package.json`)), bin);
     const before = readAll(project);
     execFileSync(process.execPath, [program, ...args, "src/components"], {
@@ -423,9 +452,10 @@ test.each([
       stdio: "pipe",
     });
     expect(readAll(project)).not.toEqual(before);
-    const path = "src/components/ui/button.tsx";
+    const path = "src/components/input-labeled-example.tsx";
+    expect(getValue(await add(project, ["input/labeled"])).kept).toEqual([]);
     project.write(path, `${project.read(path)}// mine\n`);
-    const { kept, notes } = getValue(await add(project, ["ui/dialog"]));
+    const { kept, notes } = getValue(await add(project, ["input/labeled"]));
     expect({ kept, notes }).toEqual({ kept: [path], notes: [] });
   },
   FORMAT_TIMEOUT,

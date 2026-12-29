@@ -1,0 +1,5 @@
+@custom-variant ui-pressed (&[aria-pressed="true"]);
+
+@utility ui-button {
+  cursor: default;
+}

@@ -9,7 +9,6 @@ import type {
   Manifest,
   Name,
 } from "./protocol.ts";
-import { importKinds } from "./protocol.ts";
 
 /** Two files that cannot be in one project, or a file that nobody can place. */
 export class PlaceError extends Error {
@@ -56,21 +55,10 @@ export interface PlaceFilesParams {
    */
   examples?: Name[];
   /**
-   * All of our files as the project has them now, also those that the manifest
-   * does not have any more. Imports get the same text as there, such as
-   * `@/lib/keys`.
+   * Our files as the project has them now. Imports get the same text as there,
+   * such as `@/lib/button`.
    */
   existing?: Record<FileId, string>;
-}
-
-export interface PlaceIndexCssParams {
-  manifest: Pick<Manifest, "items" | "styleOrder">;
-  /** All of our files in the project. */
-  files: FileId[];
-  folders: Folders;
-  /** The text that the project has now. */
-  existing?: string;
-  removed?: FileId[];
 }
 
 /** The names come from a person, and `constructor` is a valid one. */
@@ -112,27 +100,12 @@ function getRelativePath(from: string, to: string) {
   return up.length ? path : `./${path}`;
 }
 
-/** Resolves the import text of a file to a path from the project folder. */
-function resolvePath(from: string, text: string) {
-  const parts = getParts(from).slice(0, -1);
-  for (const part of getParts(text)) {
-    if (part === "..") {
-      parts.pop();
-    } else {
-      parts.push(part);
-    }
-  }
-  return parts.join("/");
-}
-
 /**
  * The path of a file from the project folder.
  *
  * An example becomes `<examples>/dialog-side-sheet-example.tsx`. One with more
  * files of its own gets a folder, such as
  * `<examples>/navigation-top-bar-example/index.tsx`, next to its `router.tsx`.
- *
- * `index.css` is in no version. Its path is always `<styles>/index.css`.
  */
 export function placePath({
   id,
@@ -142,6 +115,8 @@ export function placePath({
 }: PlacePathParams) {
   const kind = getKind(id);
   const rest = id.slice(kind.length + 1);
+  // A helper goes next to the components.
+  if (kind === "utils") return joinPath(folders.components, rest);
   if (kind !== "examples") return joinPath(folders[kind], rest);
   const item = example ? getOwn(manifest.items, example) : undefined;
   if (!example || !item?.own.includes(id)) {
@@ -210,6 +185,18 @@ function replaceImports(
 /** The ids of a record, whose keys are strings for TypeScript. */
 export function getIds(record: Record<FileId, unknown>) {
   return Object.keys(record) as FileId[];
+}
+
+/** The files that some files need, with themselves. */
+export function getNeededIds(own: FileId[], files: Manifest["files"]) {
+  const ids = new Set(own);
+  // A set also visits what the loop adds.
+  for (const needed of ids) {
+    for (const target of Object.values(files[needed]?.imports ?? {})) {
+      ids.add(target);
+    }
+  }
+  return [...ids].sort();
 }
 
 function getEnding(path: string) {
@@ -307,15 +294,14 @@ function getAlias(text: string): Alias {
 }
 
 /**
- * The alias that most of these imports use for one kind, such as `@/lib/`.
- * Undefined when at least as many are relative.
+ * The alias that most of these imports use, such as `@/lib/`. Undefined when at
+ * least as many are relative.
  */
-function findAlias(maps: Iterable<KnownImports>, kind: Kind) {
+function findAlias(maps: Iterable<KnownImports>) {
   const aliases = new Map<string, Alias & { count: number }>();
   let relative = 0;
   for (const map of maps) {
-    for (const [id, text] of map) {
-      if (getKind(id) !== kind) continue;
+    for (const text of map.values()) {
       if (text.startsWith(".")) {
         relative++;
         continue;
@@ -354,15 +340,11 @@ export function placeFiles({
   const importedAs = new Map<string, FileId>();
   const ids = getIds(files).sort();
 
-  const getImportStart = (kind: Kind) => {
-    const importKind = importKinds.find((importKind) => importKind === kind);
-    return importKind && imports[importKind];
-  };
-
   const getImportText = (from: string, id: FileId, example?: Name) => {
     const kind = getKind(id);
-    const start = getImportStart(kind);
-    if (start) {
+    const start = imports.components;
+    // Only the files of one example import each other.
+    if (start && kind !== "examples") {
       const parts = [...getParts(start), id.slice(kind.length + 1)];
       // The `exports` of a package can add the ending, and no bundler needs it.
       return removeEnding(parts.join("/"));
@@ -377,14 +359,6 @@ export function placeFiles({
   const existingIds = getIds(existing).filter(
     (id) => getKind(id) !== "examples",
   );
-  // True when the project has the file in the folder of another kind. Then its
-  // import has the old path, which is not the choice of the person.
-  const isMoved = (target: FileId) =>
-    existingIds.some(
-      (id) =>
-        getKind(id) !== getKind(target) && getStem(id) === getStem(target),
-    );
-
   const isPackage = (text: string) => packages.includes(getPackageName(text));
 
   const knownImports = new Map<FileId, KnownImports>();
@@ -398,9 +372,10 @@ export function placeFiles({
     if (!info || text == null) continue;
     const path = placePath({ id, manifest, folders });
     const targets = new Map(
-      Object.values(info.imports)
-        .filter((target) => !isMoved(target))
-        .map((target) => [target, manifest.files[target]?.exports ?? []]),
+      Object.values(info.imports).map((target) => [
+        target,
+        manifest.files[target]?.exports ?? [],
+      ]),
     );
     const known = learnImports({
       existing: text,
@@ -448,14 +423,13 @@ export function placeFiles({
       // Only the package knows its files, so this text keeps its ending.
       if (knownText && isPackage(knownText)) return knownText;
       if (knownText) return getAliasText(getAlias(knownText), target);
-      const kind = getKind(target);
-      const hasKind = own && [...own.keys()].some((id) => getKind(id) === kind);
+      const defaultText = getImportText(path, target, example);
+      if (getKind(target) === "examples") return defaultText;
       // An import path in `ariakit.json` says more than the other files, which
       // can still have an earlier one.
-      const others = getImportStart(kind) ? [] : aliasImports.values();
-      const alias = findAlias(hasKind ? [own] : others, kind);
-      if (alias) return getAliasText(alias, target);
-      return getImportText(path, target, example);
+      const others = imports.components ? [] : aliasImports.values();
+      const alias = findAlias(own?.size ? [own] : others);
+      return alias ? getAliasText(alias, target) : defaultText;
     };
     let code = replaceImports(text, getText);
     if (missing.size) {
@@ -489,176 +463,4 @@ export function placeFiles({
     throw new PlaceError(`No example was asked for that has the file ${id}`);
   }
   return result;
-}
-
-const cssStatementPattern = /^\s*@(?:import|source)\b/;
-const cssImportPattern = /^\s*@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/;
-const cssSourcePattern = /^\s*@source\s+["']([^"']+)["']/;
-// What can come before an import: `@charset "utf-8";` and `@layer a, b;`.
-const cssHeadPattern = /^(?:\s*@(?:charset|layer)\b[^{;]*;)+/;
-
-/** A statement of `index.css`, from its first line to its last one. */
-interface CssStatement {
-  path: string;
-  start: number;
-  end: number;
-}
-
-// A comment, or something that can have `/*` or a quote in it: an escape such
-// as `.it\'s`, a string such as `@source "../emails/*.tsx"`, and an address. As
-// in CSS, a string without its last quote ends with the line. Each part ends in
-// one search, also in a very long line.
-const cssCommentPattern =
-  /\/\*[\s\S]*?(?:\*\/|$)|\\[^\n]|"(?:\\(?:\r\n|[\s\S])|[^"\\\n])*"?|'(?:\\(?:\r\n|[\s\S])|[^'\\\n])*'?|url\((?:\\[^\n]|[^\\()"'\n])*\)/g;
-
-/** The text without its comments, and with the same length. */
-export function hideCssComments(css: string) {
-  return css.replace(cssCommentPattern, (match) =>
-    match.startsWith("/*") ? " ".repeat(match.length) : match,
-  );
-}
-
-/**
- * The text without its comments, strings, and addresses, and with the same
- * length. Each of them can have a `;`, such as the address of a font. A string
- * can follow a word without a space, so it gets no letters.
- */
-export function hideCssTexts(css: string) {
-  return css.replace(cssCommentPattern, (match) =>
-    (match.startsWith("/*") ? " " : ".").repeat(match.length),
-  );
-}
-
-interface CssLine {
-  text: string;
-  /** The text without its comments, which can have code in them. */
-  code: string;
-}
-
-/**
- * Splits a text into lines, but not inside a comment, so that nobody can put a
- * new line into one.
- */
-function getCssLines(text: string) {
-  const code = hideCssComments(text);
-  let start = 0;
-  return code.split("\n").map((line): CssLine => {
-    const lineStart = start;
-    const end = start + line.length;
-    start = end + 1;
-    return { text: text.slice(lineStart, end), code: line };
-  });
-}
-
-/**
- * Makes `<styles>/index.css`, with one import for each CSS file, in
- * `styleOrder`, and an `@source` line for each of our folders. In an existing
- * text, it adds the missing lines in the right place, takes out the imports of
- * `removed`, and keeps all other lines.
- *
- * It reads the text by lines, so it does not see a second statement on a line.
- */
-export function placeIndexCss({
-  manifest,
-  files,
-  folders,
-  existing = "",
-  removed = [],
-}: PlaceIndexCssParams) {
-  const indexPath = joinPath(folders.styles, "index.css");
-  const eol = existing.includes("\r\n") ? "\r\n" : "\n";
-  // Some editors save a mark for the byte order, which has to stay the first
-  // character of the file.
-  const mark = existing.startsWith("\uFEFF") ? "\uFEFF" : "";
-  const css = existing.slice(mark.length).replaceAll("\r\n", "\n");
-  const lines = css ? getCssLines(css) : [];
-  const getPath = (id: FileId) => placePath({ id, manifest, folders });
-
-  const insert = (index: number, newLines: string[]) => {
-    lines.splice(
-      index,
-      0,
-      ...newLines.map((line) => ({ text: line, code: line })),
-    );
-  };
-
-  const findStatements = (pattern: RegExp) =>
-    lines.flatMap(({ code }, start): CssStatement[] => {
-      // Looking for the end from each line would take long in a large file.
-      if (!cssStatementPattern.test(code)) return [];
-      const length = lines
-        .slice(start)
-        .findIndex((line) => line.code.includes(";"));
-      const end = start + Math.max(0, length);
-      const codes = lines.slice(start, end + 1).map((line) => line.code);
-      const text = pattern.exec(codes.join("\n"))?.[1];
-      if (!text) return [];
-      return [{ path: resolvePath(indexPath, text), start, end }];
-    });
-
-  // The line after the imports, and after what has to come before them.
-  const findImportsEnd = () => {
-    const ends = findStatements(cssImportPattern).map(({ end }) => end);
-    const code = lines.map((line) => line.code).join("\n");
-    const head = cssHeadPattern.exec(code)?.[0];
-    if (head) {
-      ends.push(head.split("\n").length - 1);
-    }
-    return Math.max(-1, ...ends) + 1;
-  };
-
-  const removedPaths = new Set(removed.map(getPath));
-  // From the last one, so that the lines of the others stay the same.
-  for (const statement of findStatements(cssImportPattern).reverse()) {
-    if (!removedPaths.has(statement.path)) continue;
-    lines.splice(statement.start, statement.end - statement.start + 1);
-  }
-
-  const styles = new Set(files.filter((id) => getKind(id) === "styles"));
-  for (const id of styles) {
-    if (manifest.styleOrder.includes(id)) continue;
-    throw new PlaceError(`${id} is not in the order of the styles`);
-  }
-  for (const [order, id] of manifest.styleOrder.entries()) {
-    if (!styles.has(id)) continue;
-    const path = getPath(id);
-    const imports = findStatements(cssImportPattern);
-    if (imports.some((statement) => statement.path === path)) continue;
-    const findImports = (ids: FileId[]) => {
-      const paths = new Set(ids.map(getPath));
-      return imports.filter((statement) => paths.has(statement.path));
-    };
-    const before = findImports(manifest.styleOrder.slice(0, order));
-    const after = findImports(manifest.styleOrder.slice(order + 1));
-    // After all files that it needs. Without one of them, before the files that
-    // need it, or after the imports of the person.
-    const index = before.length
-      ? Math.max(...before.map(({ end }) => end)) + 1
-      : after.length
-        ? Math.min(...after.map(({ start }) => start))
-        : findImportsEnd();
-    insert(index, [`@import "${getRelativePath(indexPath, path)}";`]);
-  }
-
-  const missingSources = new Set(
-    Object.values(folders).map((path) => joinPath(path)),
-  );
-  const sources = findStatements(cssSourcePattern);
-  for (const { path } of sources) {
-    missingSources.delete(path);
-  }
-  const sourceLines = [...missingSources].map(
-    (path) => `@source "${getRelativePath(indexPath, path)}";`,
-  );
-  if (sourceLines.length && sources.length) {
-    const index = Math.max(...sources.map(({ end }) => end)) + 1;
-    insert(index, sourceLines);
-  } else if (sourceLines.length) {
-    insert(findImportsEnd(), ["", ...sourceLines]);
-  }
-  if (lines.at(-1)?.text !== "") {
-    insert(lines.length, [""]);
-  }
-  const text = lines.map((line) => line.text).join("\n");
-  return mark + text.replaceAll("\n", eol);
 }

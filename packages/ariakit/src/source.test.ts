@@ -3,15 +3,15 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { chooseConfig } from "./choose-config.ts";
 import { formatConfig } from "./config.ts";
-import { placeFiles } from "./place-files.ts";
 import { planAdd } from "./plan-add.ts";
 import { readProject } from "./project.ts";
-import type { Name, ProjectConfig } from "./protocol.ts";
-import { getDocs, getFiles } from "./requests.ts";
+import type { Name } from "./protocol.ts";
+import { getDocs } from "./requests.ts";
 import { placeSource } from "./source.ts";
+import { getModel, getVersion } from "./test-utils/fixtures.ts";
 import { createProject } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
-import { startSignInServer } from "./test-utils/sign-in.ts";
+import { startSignedInServer } from "./test-utils/sign-in.ts";
 
 function getProject({ path }: TestFolder) {
   const project = readProject(path);
@@ -19,20 +19,10 @@ function getProject({ path }: TestFolder) {
   return project.value;
 }
 
-async function startSignedIn() {
-  const context = await startSignInServer();
-  context.writeLogin({ token: context.server.addLogin() });
-  return context;
-}
-
 async function read(name: Name, folder?: TestFolder) {
-  const answer = await getDocs({ client: "cli", name });
+  const answer = await getDocs({ client: "cli", name, hasSource: true });
   if (!answer.ok) throw new Error(answer.message);
-  const project = folder && getProject(folder);
-  const files = placeSource(answer.value, project) ?? {};
-  return Object.entries(files)
-    .map(([path, text]) => `// ${path}\n\n${text}`)
-    .join("\n");
+  return placeSource(answer.value, folder && getProject(folder)) ?? {};
 }
 
 test.each([
@@ -45,104 +35,64 @@ test.each([
 ] as const)(
   "shows the files that add writes in a new %s project",
   async (name) => {
-    await using _context = await startSignedIn();
+    await using _context = await startSignedInServer();
     using folder = createProject(name);
-    const examples = ["dialog", "code-block"];
-    const answer = await getFiles({ client: "cli", names: examples });
-    if (!answer.ok) throw new Error(answer.message);
-    const { manifest, files } = answer.value;
-    const chosen = chooseConfig({ project: getProject(folder), manifest });
-    if (!chosen.ok) throw new Error(chosen.message);
-    const { folders, endings, useClient } = chosen.value.config;
-    const added = placeFiles({
-      manifest,
-      files,
-      folders,
-      endings,
-      useClient,
-      packages: [],
-      examples,
+    const names = ["dialog", "code-block", "ui/input"];
+    const plan = await planAdd({
+      client: "cli",
+      names,
+      project: folder.path,
     });
-    const getAdded = (...paths: string[]) =>
-      paths.map((path) => `// ${path}\n\n${added[path]}`).join("\n");
-    const base = folders.examples;
-    expect(await read("dialog", folder)).toBe(
-      getAdded(`${base}/dialog-example.tsx`),
+    if (!plan.ok) throw new Error(plan.message);
+    const added = Object.fromEntries(
+      plan.value.write.map(({ path, text }) => [path, text]),
     );
-    expect(await read("code-block", folder)).toBe(
-      getAdded(
-        `${base}/code-block-example/index.tsx`,
-        `${base}/code-block-example/index.server.ts`,
-      ),
-    );
+    for (const name of ["dialog", "code-block"]) {
+      const source = await read(name, folder);
+      const paths = Object.keys(source);
+      expect(paths[0]).toContain(`/${name}-example`);
+      expect(added).toMatchObject(source);
+    }
+    // Alone, it has the style recipe that the button shares with it.
+    const [path = ""] = Object.keys(await read("ui/input", folder));
+    expect(added).toHaveProperty([path]);
   },
 );
 
 test("a project without a stylesheet has its folders and its framework", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedInServer();
   using folder = createProject("next");
   const source = await read("code-block", folder);
-  expect(source).toContain("// components/code-block-example/index.tsx\n");
-  expect(source).toContain('"use client";');
+  expect(source["components/code-block-example/index.tsx"]).toContain(
+    '"use client";',
+  );
   // Here, add stops and asks for the stylesheet.
   rmSync(join(folder.path, "app/globals.css"));
-  expect(await read("code-block", folder)).toBe(source);
+  expect(await read("code-block", folder)).toEqual(source);
 });
 
-test("the source has the aliases of the project, as add writes them", async () => {
-  await using _context = await startSignedIn();
-  using folder = createProject("vite");
-  const components = "src/components/ui";
-  const config: ProjectConfig = {
-    format: 1,
-    version: "2026-12-15",
-    css: "src/index.css",
-    earlier: [],
-    folders: {
-      examples: "src/components",
-      components,
-      styles: components,
-      utils: `${components}/utils`,
-    },
-    endings: "remove",
-    useClient: false,
-    files: ["components/button.styles.ts", "components/button.tsx"],
-  };
-  folder.write("ariakit.json", formatConfig(config));
-  folder.write(`${components}/button.styles.ts`, "");
-  folder.write(
-    `${components}/button.tsx`,
-    `import { button } from "@/components/ui/button.styles";\n`,
-  );
-  const plan = await planAdd({
-    project: folder.path,
-    names: ["dialog"],
-    client: "cli",
-  });
-  if (!plan.ok) throw new Error(plan.message);
-  const path = "src/components/dialog-example.tsx";
-  const added = plan.value.write.find((file) => file.path === path);
-  expect(added?.text).toContain(`from "@/components/ui/button";`);
-  expect(await read("dialog", folder)).toBe(`// ${path}\n\n${added?.text}`);
-});
-
-test("the source has the import paths when no file shows them", async () => {
-  await using _context = await startSignedIn();
+test("the source has the import path of the project", async () => {
+  await using _context = await startSignedInServer();
   using folder = createProject("vite");
   const chosen = chooseConfig({
     project: getProject(folder),
-    manifest: { version: "2026-12-15", files: {}, items: {} },
+    version: "2026-12-15",
+    model: getModel(getVersion("2026-12-15")),
     folders: { components: "src/ui" },
     imports: { components: "@/ui" },
   });
   if (!chosen.ok) throw new Error(chosen.message);
   folder.write("ariakit.json", formatConfig(chosen.value.config));
-  expect(await read("dialog", folder)).toContain('from "@/ui/button";');
+  const source = await read("dialog", folder);
+  expect(source["src/components/dialog-example.tsx"]).toContain(
+    'from "@/ui/button";',
+  );
 });
 
 test("without a project, the source has the imports of most projects", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedInServer();
   const source = await read("dialog");
-  expect(source).toContain("// src/components/dialog-example.tsx\n");
-  expect(source).toContain('from "./ui/button";');
+  expect(source["src/components/dialog-example.tsx"]).toContain(
+    'from "./ui/button";',
+  );
 });

@@ -1,8 +1,6 @@
 // The forms that our files can have in a project: as its linters and its
 // formatter write them.
-import { findFormatters, findLinters } from "./format.ts";
 import type {
-  FindFormattersOptions,
   Formatter,
   FormatText,
   Linter,
@@ -102,7 +100,6 @@ export function getForms(
         },
         // The code of a person gets no fixes.
         formatOnly: formatter?.format ?? (async (_path, text) => text),
-        isSlow: hasTypes,
       };
     });
   const forms = [...getForms(false), ...formatters];
@@ -110,11 +107,4 @@ export function getForms(
     ({ fix, fixWithTypes }) => fix !== fixWithTypes,
   );
   return hasTypes ? [...forms, ...getForms(true)] : forms;
-}
-
-export function findForms(project: string, options?: FindFormattersOptions) {
-  return getForms(
-    findLinters(project, options),
-    findFormatters(project, options),
-  );
 }

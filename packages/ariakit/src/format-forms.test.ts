@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { getForms } from "./format-forms.ts";
 import type { FormatText, Linter, ProjectFormatter } from "./format.ts";
-import { mergeFile } from "./merge.ts";
+import { replaceUnedited } from "./merge.ts";
 
 const path = "a.ts";
 
@@ -68,18 +68,16 @@ test("a person can run the formatter after a linter that disagrees", async () =>
   const base = `import { b, a } from "x";\nconst one = 1;\n`;
   const next = base.replace("one = 1", "one = 2");
   const merge = (mine: string) =>
-    mergeFile({
+    replaceUnedited({
       path,
       mine,
-      base: { version: "1", text: base },
+      base,
       next,
       formatters: getForms([linter], [formatter]),
     });
   const sorted = (text: string) => text.replace("b, a", "a, b");
-  const result = { ok: true, edited: false };
   for (const quote of ['"', "'"]) {
     const write = (text: string) => sorted(text).replaceAll('"', quote);
-    const text = write(next);
-    expect(await merge(write(base))).toMatchObject({ ...result, text });
+    expect(await merge(write(base))).toBe(write(next));
   }
 });

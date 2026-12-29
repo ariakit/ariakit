@@ -7,7 +7,7 @@ import type {
   Linter,
   ProjectFormatter,
 } from "./format.ts";
-import { mergeFile, readText, writeText } from "./merge.ts";
+import { readText, replaceUnedited, writeText } from "./merge.ts";
 import type { Client } from "./protocol.ts";
 
 /** How long the programs can take for all files together, in milliseconds. */
@@ -36,7 +36,7 @@ function getText(raw: string) {
   return readText(raw).text;
 }
 
-export interface FormatLikeParams {
+interface FormatLikeParams {
   path: string;
   text: string;
   /** The text of the file before the change. */
@@ -49,12 +49,7 @@ export interface FormatLikeParams {
  * of these formats. A formatter that cannot read the file from before says
  * nothing about it.
  */
-export async function formatLike({
-  path,
-  text,
-  before,
-  formats,
-}: FormatLikeParams) {
+async function formatLike({ path, text, before, formats }: FormatLikeParams) {
   const file = readText(before);
   for (const format of formats) {
     const formatted = await format(path, file.text);
@@ -233,6 +228,18 @@ export function createFileFormat(
   };
 
   return {
+    /**
+     * All forms that our files can have in this project. They have no limit for
+     * all files together, because without its form, a file looks edited.
+     */
+    getForms() {
+      const options = { signal, onFormat };
+      return getForms(
+        findLinters(project, options),
+        findFormatters(project, options),
+      );
+    },
+
     /** Returns the new texts by their paths. */
     async format(files: NewFile[]) {
       const texts = new Map(files.map(({ path, text }) => [path, text]));
@@ -250,23 +257,22 @@ export function createFileFormat(
     },
 
     /**
-     * True when the programs of the project can make the text of the file from
-     * ours. A person can run one that `format` does not use, such as
-     * `biome check`.
+     * True when the programs of the project can make the text of the file,
+     * which is `before`, from ours. A person can run one that `format` does not
+     * use, such as `biome check`.
      */
-    async isFormatted({ path, text, before }: NewFile) {
-      if (before == null) return false;
+    async isFormatted({ path, text, before }: NewFile & { before: string }) {
       const { linters, formatters } = getPrograms();
       const forms = getForms(linters, formatters);
       try {
-        const result = await mergeFile({
+        const unedited = await replaceUnedited({
           path,
           mine: before,
-          base: { version: "", text },
+          base: text,
           next: text,
           formatters: forms,
         });
-        if (result.ok && !result.edited) return true;
+        if (unedited != null) return true;
         // The first form is the one that `add` writes when nothing fails. Its
         // result is there already, so this runs nothing again.
         const [form] = forms;

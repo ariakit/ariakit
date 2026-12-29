@@ -105,6 +105,12 @@ function getDependencies(packageJson: PackageJson) {
   };
 }
 
+/** Without a `package.json` that anybody can read, a project has none. */
+export function readDependencies(project: string) {
+  const packageJson = readPackageJson(project);
+  return packageJson ? getDependencies(packageJson) : {};
+}
+
 function getFramework(dependencies: Record<string, string>) {
   const [, framework = "other"] =
     frameworkPackages.find(([name]) => Object.hasOwn(dependencies, name)) ?? [];

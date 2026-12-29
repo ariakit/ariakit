@@ -1,9 +1,8 @@
+import { posix } from "node:path";
 import { expect, test } from "vitest";
 import {
   createFindImported,
-  getExportedNames,
   getImportedFiles,
-  getNamedImports,
   moveImports,
 } from "./update-imports.ts";
 import type { MovedFile } from "./update-imports.ts";
@@ -320,104 +319,6 @@ test("an `export type *` does not stand for an `export *`", () => {
   expect(moveText(newTypes + oldTypes)).toBe(newTypes);
 });
 
-test("each import changes when all names of a file are in another one", () => {
-  const files = new Map<string, MovedFile>([
-    [
-      button,
-      {
-        names: new Map([["ButtonGroup", group]]),
-        to: group,
-        exportAll: [group],
-      },
-    ],
-  ]);
-  const text = `import * as ui from "@/components/ui/button";
-import { ButtonGroup, mine } from "../components/ui/button";
-export * from "../components/ui/button";
-const Lazy = lazy(() => import("../components/ui/button"));
-`;
-  expect(move(text, page, files)).toEqual({
-    text: text.replaceAll("ui/button", "ui/button-group"),
-    moved: Array.from({ length: 4 }, () => ({
-      from: button,
-      to: group,
-      names: [],
-    })),
-    unsafe: [],
-  });
-});
-
-test("a file does not import the names that it declares now", () => {
-  const files = new Map<string, MovedFile>([
-    [
-      part,
-      {
-        names: new Map([
-          ["getPart", button],
-          ["Part", button],
-          ["ButtonGroup", group],
-        ]),
-        exportAll: [button, group],
-      },
-    ],
-  ]);
-  const code = `export function getPart() {}\nexport interface Part {}\n`;
-  const expectButton = (text: string, expected: string) => {
-    expect(move(text + code, button, files).text).toBe(expected + code);
-  };
-  expectButton(
-    `import { cv } from "clava";
-import {
-  getPart, // ours
-  type Part,
-} from "./utils/button-part";
-import { useMemo } from "react";
-`,
-    `import { cv } from "clava";
-import { useMemo } from "react";
-`,
-  );
-  expectButton(
-    `import { getPart } from "./utils/button-part"; // mine\n`,
-    `// mine\n`,
-  );
-  expectButton(`import type { Part } from "./utils/button-part";\r\n`, "");
-  expectButton(
-    `import { getPart, ButtonGroup } from "./utils/button-part";\n`,
-    `import { ButtonGroup } from "./button-group";\n`,
-  );
-  expectButton(`export { getPart } from "./utils/button-part";\n`, "");
-  // The new version does not know this name.
-  expectButton(
-    `import { mine, getPart } from "./utils/button-part";\n`,
-    `import { mine } from "./utils/button-part";\n`,
-  );
-  // This name is not in the file already.
-  expectButton(
-    `import { getPart as get } from "./utils/button-part";\n`,
-    `import { getPart as get } from "./button";\n`,
-  );
-  expectButton(
-    `export * from "./utils/button-part";\n`,
-    `export * from "./button-group";\n`,
-  );
-  // Ours is in another file, so the person must choose one of the two.
-  const doubleName = `import { ButtonGroup } from "./utils/button-part";
-export function ButtonGroup() {}
-`;
-  expect(move(doubleName, button, files).text).toBe(
-    doubleName.replace("./utils/button-part", "./button-group"),
-  );
-  // Another file still imports them.
-  const line = `import { getPart } from "../components/ui/utils/button-part";\n`;
-  expect(move(line, page, files).text).toBe(
-    `import { getPart } from "../components/ui/button";\n`,
-  );
-  // Without the new lines, the file does not have the name.
-  const own = `import { getPart } from "./utils/button-part";\nexport { getPart };\n`;
-  expect(move(own, button, files).text).toContain("import { getPart }");
-});
-
 test("says which names a person has to change", () => {
   const texts = [
     `import * as ui from "../components/ui/button";
@@ -474,6 +375,71 @@ import { ButtonGroup } from "../components/ui/button";
       moved: [],
       unsafe: [{ from: button, to: group, names, importText }],
     });
+  }
+});
+
+test("an import of a whole file follows it to its new file", () => {
+  const importText = "../components/ui/button";
+  const getTexts = (path: string) => [
+    `import * as ui from "${path}";\n`,
+    `import code from "${path}?raw";\n`,
+    `export const load = () => import(\`${path}\`);\n`,
+    `const ui = await import(/* chunk */ "${path}", { with: {} });\n`,
+    `export * as ui from "${path}";\n`,
+    `export const load = () => import("${path}");\n`,
+    `const ui = require('${path}');\n`,
+    `module.exports = { ...require("${path}") };\n`,
+    `import "${path}";\n`,
+  ];
+  const names = new Map([
+    ["Button", group],
+    ["ButtonGroup", group],
+  ]);
+  const files = new Map([[button, { names, exportAll: [group] }]]);
+  const newTexts = getTexts("../components/ui/button-group");
+  for (const [index, text] of getTexts(importText).entries()) {
+    expect(move(text, page, files)).toEqual({
+      text: newTexts[index],
+      moved: [{ from: button, to: group, names: [] }],
+      unsafe: [],
+    });
+  }
+  const all = { from: button, to: group, names: [...names.keys()], importText };
+  const unclear = [
+    // A test can mock only some of the names.
+    `vi.mock("${importText}");\n`,
+    `vi.mock(\`${importText}\`);\n`,
+    // The path of another file, and the function of an object.
+    `export const load = () => import("${importText}" + "-preview.js");\n`,
+    `loader.import("${importText}");\n`,
+  ];
+  for (const text of unclear) {
+    expect(move(text, page, files)).toEqual({ text, moved: [], unsafe: [all] });
+  }
+  const other = `const load = (name) => import(\`${importText}\${name}\`);\n`;
+  expect(move(other, page, files)).toEqual({
+    text: other,
+    moved: [],
+    unsafe: [],
+  });
+  // Two files can have the names now.
+  const split = new Map([
+    [
+      button,
+      {
+        names: new Map([...names, ["getPart", part]]),
+        exportAll: [group, part],
+      },
+    ],
+  ]);
+  for (const text of getTexts(importText)) {
+    const unsafe = [all, { ...all, to: part, names: ["getPart"] }].map(
+      (item) => ({
+        ...item,
+        importText: text.includes("?raw") ? `${importText}?raw` : importText,
+      }),
+    );
+    expect(move(text, page, split)).toEqual({ text, moved: [], unsafe });
   }
 });
 
@@ -651,59 +617,8 @@ import { ButtonGroup } from "../components/ui/button";
   }
 });
 
-test("finds the files that a file may need", () => {
-  const text = `import { Menu } from "../lib/menu";
-import "../index.css";
-vi.mock('@/components/ui/dialog');
-const path = \`./orders\`;
-const text = "It isn't a path";
-import { cx } from "@acme/ui/button";
-`;
-  expect([...getImportedFiles(page, text, findImported).keys()].sort()).toEqual(
-    [
-      "src/components/ui/dialog.tsx",
-      "src/index.css",
-      "src/lib/menu/index.ts",
-      page,
-    ],
-  );
-  // An import that is not clear may need each of them.
-  const alias = `import { cx } from "@ui/button";`;
-  expect([...getImportedFiles(page, alias, findImported).keys()]).toEqual([
-    button,
-    "src/lib/button.ts",
-  ]);
-  // Vite has options after the path.
-  const raw = `import code from "../components/ui/button.tsx?raw";`;
-  expect([...getImportedFiles(page, raw, findImported)]).toEqual([
-    [button, "../components/ui/button.tsx"],
-  ]);
-  // A word is an import only in its place.
-  const word = `export const runtime = "dialog";
-const Dialog = lazy(() => import("button"));
-`;
-  expect([...getImportedFiles(page, word, findImported).keys()]).toEqual([
-    button,
-    "src/lib/button.ts",
-  ]);
-  // This is a function of the person, such as the one of a database.
-  const call = `client.from("button");`;
-  expect(getImportedFiles(page, call, findImported).size).toBe(0);
-  // Only the name of the file is the same.
-  const other = `import { Dialog } from "@/pages/forms/dialog";`;
-  expect(getImportedFiles(page, other, findImported).size).toBe(0);
-  const css = `@import "./components/ui/index.css";
-.logo { background: url(./components/ui/button.tsx); }
-`;
-  expect([
-    ...getImportedFiles("src/index.css", css, findImported).keys(),
-  ]).toEqual(["src/components/ui/index.css", button]);
-});
-
 test("reads long lines", () => {
   // These are over the time limit when each part looks for its end.
-  const css = `${"url(".repeat(200_000)}"./components/ui/button"`;
-  expect(getImportedFiles("src/index.css", css, findImported).size).toBe(1);
   const spaces = " ".repeat(200_000);
   const line = `import { ButtonGroup } from "../components/ui/button";`;
   const rest = `${spaces}mine();`;
@@ -726,40 +641,6 @@ export * from "../components/ui/utils/button-part";${rest}`,
     `import { Button,\n} from "../components/ui/button";
 import { ButtonGroup } from "../components/ui/button-group";`,
   );
-  const code = `export function${spaces};\nexport { a, ${"/* ".repeat(200_000)} };`;
-  expect([...getExportedNames(code)]).toEqual(["a"]);
-});
-
-test("reads the names of the imports", () => {
-  const text = `import react, { useState, type FC } from "react";
-import { button as b } from "./button";
-export { type } from "./type";
-export { type as kind } from "./type";
-import * as ui from "./ui";
-`;
-  expect(getNamedImports(text)).toEqual([
-    { name: "useState", importText: "react" },
-    { name: "FC", importText: "react" },
-    { name: "button", importText: "./button" },
-    { name: "type", importText: "./type" },
-    { name: "type", importText: "./type" },
-  ]);
-});
-
-test("reads the names of the exports", () => {
-  const text = `export function a() {}
-export async function b() {}
-export const c = 1;
-export interface D {}
-export type { E, F as G } from "./e";
-export { h as i, type J };
-export default function K() {}
-export function* L() {}
-export * from "./m";
-const n = "export const o = 1";
-// export const p = 1;
-`;
-  expect([...getExportedNames(text)].join("")).toBe("abcDEGiJKL");
 });
 
 test("an import path of ariakit.json means its folder", () => {
@@ -774,16 +655,9 @@ test("an import path of ariakit.json means its folder", () => {
     paths,
     // The project can have its own name as a dependency.
     packages: ["@acme/kit"],
-    folders: {
-      examples: "src/components",
-      components,
-      styles: components,
-      utils: `${components}/utils`,
-    },
-    imports: {
-      components: "@acme/kit/components",
-      utils: "@acme/kit/components/utils/",
-    },
+    folders: { examples: "src/components", components, styles: components },
+    // A person can write it with a slash.
+    imports: { components: "@acme/kit/components/" },
     // This alone is not sure, because the other place can have a file too.
     mappings: [
       { name: "@acme/kit/components/*", targets: [null, `${components}/*`] },
@@ -801,66 +675,82 @@ test("an import path of ariakit.json means its folder", () => {
   expect(find(page, "~/lib/button")).toEqual(["src/lib/button.ts"]);
 });
 
-test("a moved name gets the import path of its new folder", () => {
-  const folders = {
-    components: "src/components",
-    utils: "src/lib",
-    styles: "src/components",
-    examples: "src",
-  };
-  const start = "@acme/ui/components";
-  const files = ["src/components/button.tsx", "src/lib/edge.ts"] as const;
-  const moveEdge = (utils?: string, newFolders = folders) => {
-    const imports = { components: start, utils };
-    const settings = { folders: newFolders, imports };
+test("a moved name gets the import path of its folder", () => {
+  const moveEdge = (components: string, edge: string) => {
+    const settings = {
+      folders: { components, styles: components, examples: "src" },
+      imports: { components: "@acme/ui/components" },
+    };
+    const path = posix.join(components, "button.tsx");
     return moveImports({
       ...settings,
       path: page,
-      text: `import { edge } from "${start}/button";\n`,
+      text: `import { edge } from "@acme/ui/components/button";\n`,
       findImported: createFindImported({
         ...settings,
-        paths: [...files],
+        paths: [path, edge],
         packages: [],
       }),
       movedFiles: new Map([
-        [
-          files[0],
-          { names: new Map([["edge", files[1]]]), exportAll: [files[0]] },
-        ],
+        [path, { names: new Map([["edge", edge]]), exportAll: [path] }],
       ]),
     }).text;
   };
-  expect(moveEdge("@acme/ui/helpers")).toBe(
-    `import { edge } from "@acme/ui/helpers/edge";\n`,
-  );
-  // Nothing says how to import the other folder from the package.
-  expect(moveEdge()).toBe(`import { edge } from "../lib/edge";\n`);
+  const expected = `import { edge } from "@acme/ui/components/edge";\n`;
+  expect(moveEdge("src/components", "src/components/edge.ts")).toBe(expected);
   // A person can write a folder in another way in `ariakit.json`.
-  const otherFolders = { components: "src/components/", utils: "./src/lib/" };
-  expect(moveEdge("@acme/ui/helpers", { ...folders, ...otherFolders })).toBe(
-    `import { edge } from "@acme/ui/helpers/edge";\n`,
+  expect(moveEdge("./src/components/", "src/components/edge.ts")).toBe(
+    expected,
   );
-  // The folder of the helpers can have the name of a file.
-  const sameName = { ...folders, components: "src", utils: "src/lib/edge" };
-  expect(moveEdge("@acme/ui/helpers", sameName)).toBe(
-    `import { edge } from "@acme/ui/components/lib/edge";\n`,
+  // The components are in the project folder.
+  expect(moveEdge(".", "edge.ts")).toBe(expected);
+  // Nothing says how to import another folder from the package.
+  expect(moveEdge("src/components", "src/lib/edge.ts")).toBe(
+    `import { edge } from "../lib/edge";\n`,
   );
-  // The components are in the project folder, and the helpers below it.
-  const root = { ...folders, components: "." };
-  const imports = { components: "@acme/ui", utils: "@acme/ui/lib" };
-  const settings = { folders: root, imports };
-  const { text } = moveImports({
-    ...settings,
-    path: page,
-    text: `import { edge } from "@acme/ui/button";\n`,
-    findImported: createFindImported({
-      ...settings,
-      paths: ["button.tsx", "edge.ts"],
-      packages: [],
-    }),
-    movedFiles: new Map([
-      ["button.tsx", { names: new Map([["edge", "edge.ts"]]), exportAll: [] }],
-    ]),
-  });
-  expect(text).toBe(`import { edge } from "@acme/ui/edge";\n`);
+});
+
+test("finds the files that a file may need", () => {
+  const text = `import { Menu } from "../lib/menu";
+import "../index.css";
+vi.mock('@/components/ui/dialog');
+const path = \`./orders\`;
+const text = "It isn't a path";
+const name = "button";
+const link = "/orders/button";
+import { cx } from "@acme/ui/button";
+`;
+  const find = (text: string) =>
+    [...getImportedFiles(page, text, findImported)].sort();
+  expect(find(text)).toEqual([
+    "src/components/ui/dialog.tsx",
+    "src/index.css",
+    "src/lib/menu/index.ts",
+    page,
+  ]);
+  // An import that is not clear may need each of them.
+  expect(find('import { cx } from "@ui/button";')).toEqual([
+    button,
+    "src/lib/button.ts",
+  ]);
+  const importText = "../components/ui/button";
+  const texts = [
+    // Vite has options after the path.
+    `import code from "${importText}.tsx?raw";`,
+    `const text = "don't"; import { cx } from "${importText}";`,
+    `const text = 'say "it"'; import { cx } from '${importText}';`,
+    `import { cx } from /* ours */ "${importText}";`,
+  ];
+  for (const text of texts) {
+    expect(find(text)).toEqual([button]);
+  }
+  // An alias can be one word, and then only an import shows what it means.
+  const findWord = (text: string) =>
+    getImportedFiles(page, text, (_path, importText) => ({
+      paths: importText === "button" ? [button] : [],
+      isSure: true,
+    })).size;
+  expect(findWord('import { cx } from "button";')).toBe(1);
+  expect(findWord('import { cx } from /* ours */ "button";')).toBe(1);
+  expect(findWord('const name = "button";')).toBe(0);
 });

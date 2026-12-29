@@ -1,9 +1,13 @@
 import { expect, test } from "vitest";
-import { addStylesheetImport, getStylesheet } from "./stylesheet.ts";
+import { getStylesheet, placeStylesheet } from "./stylesheet.ts";
 import { createProject } from "./test-utils/project.ts";
 
 const path = "src/index.css";
 const target = "src/components/ui/index.css";
+
+function addImport(css: string, { from = path, to = target } = {}) {
+  return placeStylesheet({ css, path: from, styles: [to] });
+}
 
 test.each([
   [
@@ -32,7 +36,7 @@ test.each([
     '@import "tailwindcss";\n@import "./components/ui/index.css";\n/* @import "./components/ui/index.css"; */\n',
   ],
 ])("adds the import to a stylesheet with %s", (_name, css, expected) => {
-  expect(addStylesheetImport({ css, path, target })).toBe(expected);
+  expect(addImport(css)).toBe(expected);
 });
 
 test.each([
@@ -41,12 +45,12 @@ test.each([
   "@import '../src/components/ui/index.css';",
 ])("keeps a stylesheet with %s", (line) => {
   const css = `@import "tailwindcss";\n@import "./a.css";\n${line}\n`;
-  expect(addStylesheetImport({ css, path, target })).toBe(css);
+  expect(addImport(css)).toBe(css);
 });
 
 test("the import goes before the other ones of the project", () => {
   const css = '@import "tailwindcss";\n@import "./theme.css";\n';
-  expect(addStylesheetImport({ css, path, target })).toBe(
+  expect(addImport(css)).toBe(
     '@import "tailwindcss";\n@import "./components/ui/index.css";\n@import "./theme.css";\n',
   );
 });
@@ -55,21 +59,18 @@ test.each([
   ["src/app/globals.css", "../components/ui/index.css"],
   ["src/components/ui/app.css", "./index.css"],
   ["app.css", "./src/components/ui/index.css"],
-])("the import in %s starts at its folder", (path, expected) => {
+])("the import in %s starts at its folder", (from, expected) => {
   const css = '@import "tailwindcss";';
-  expect(addStylesheetImport({ css, path, target })).toBe(
-    `${css}\n@import "${expected}";`,
-  );
+  expect(addImport(css, { from })).toBe(`${css}\n@import "${expected}";`);
 });
 
 test.each(["src/app/(site)/ui", "src/my ui", "src/it's/ui"])(
   "finds its own import for the folder %s",
   (folder) => {
-    const target = `${folder}/index.css`;
-    const css = '@import "tailwindcss";\n';
-    const result = addStylesheetImport({ css, path, target });
+    const to = `${folder}/index.css`;
+    const result = addImport('@import "tailwindcss";\n', { to });
     expect(result).toContain("ui/index.css");
-    expect(addStylesheetImport({ css: result, path, target })).toBe(result);
+    expect(addImport(result, { to })).toBe(result);
   },
 );
 
@@ -119,11 +120,35 @@ test.each([
     '\uFEFF@charset "utf-8";\n@layer base, components;\na {}\n',
     `\uFEFF@charset "utf-8";\n@layer base, components;\n${line}\na {}\n`,
   ],
+  [
+    "after a list of layers below a comment",
+    "/* Mine. */\n@layer base, components;\n@layer base {}\n",
+    `/* Mine. */\n@layer base, components;\n${line}\n@layer base {}\n`,
+  ],
   ["after the mark for the byte order", "\uFEFFa {}", `\uFEFF${line}\na {}`],
 ])("without Tailwind CSS, the import goes %s", (_name, css, expected) => {
-  const result = addStylesheetImport({ css, path, target });
+  const result = addImport(css);
   expect(result).toBe(expected);
-  expect(addStylesheetImport({ css: result, path, target })).toBe(result);
+  expect(addImport(result)).toBe(result);
+});
+
+test.each([
+  ["a line that only Tailwind CSS can read", "a {\n  // color: red;\n}\n"],
+  ["a rule without its end", "@layer base {\n  a {\n    color: red;\n"],
+  ["one bracket too much", "a {\n}\n}\n"],
+  ["a string without its end", 'a {\n  content: "/*;\n}\n'],
+  ["a comment without its end", "/* a {\n}\n"],
+  ["the start of a comment in an address", "a { b: url(/c/*.png); }\n"],
+])("finds the imports above %s", (_name, rest) => {
+  const own = '@import "./a.css";\n';
+  const css = `@import "tailwindcss";\n${own}\n${rest}`;
+  const result = addImport(css);
+  expect(result).toBe(`@import "tailwindcss";\n${line}\n${own}\n${rest}`);
+  expect(addImport(result)).toBe(result);
+  // Also without any import, and with the path in a comment.
+  expect(addImport(`${rest}/* ${line} */`)).toBe(
+    `${line}\n${rest}/* ${line} */`,
+  );
 });
 
 test("only a person gets the other stylesheets for a wrong path", () => {
@@ -135,4 +160,94 @@ test("only a person gets the other stylesheets for a wrong path", () => {
   expect(getStylesheet(folder.path, missing, "mcp")).toMatchObject({
     data: { found: [] },
   });
+});
+
+const styles = ["ui", "control", "button"].map(
+  (name) => `src/components/ui/${name}.css`,
+);
+
+function getImport(name: string) {
+  return `@import "./components/ui/${name}.css";`;
+}
+
+test("puts all imports and the theme before the rules of the person", () => {
+  const css = '@import "tailwindcss";\r\n\r\na {}\r\n';
+  const globals = "@theme {\n  --color-brand: red;\n}";
+  const result = placeStylesheet({ css, path, styles, globals });
+  expect(result).toBe(
+    [
+      '@import "tailwindcss";',
+      ...["ui", "control", "button"].map(getImport),
+      "",
+      "@theme {",
+      "  --color-brand: red;",
+      "}",
+      "",
+      "a {}",
+      "",
+    ].join("\r\n"),
+  );
+  expect(placeStylesheet({ css: result, path, styles })).toBe(result);
+});
+
+test("the theme gets the line ends of the stylesheet", () => {
+  const css = '@import "tailwindcss";\r\n';
+  const globals = "@theme {\n  --color-brand: red;\n}";
+  const params = { css, path, styles };
+  const result = placeStylesheet({ ...params, globals });
+  // A formatter can write them already.
+  const formatted = globals.replaceAll("\n", "\r\n");
+  expect(placeStylesheet({ ...params, globals: formatted })).toBe(result);
+  expect(result).not.toMatch(/\r\r|[^\r]\n/);
+});
+
+test("the theme comes after a last import without a semicolon", () => {
+  const css = '@import "tailwindcss";\n@import "./theme.css"\n';
+  const globals = "@theme {\n  --color-brand: red;\n}";
+  expect(placeStylesheet({ css, path, styles: [target], globals })).toBe(
+    `@import "tailwindcss";
+@import "./components/ui/index.css";
+@import "./theme.css";
+
+${globals}
+`,
+  );
+});
+
+test("puts a new import between ours, and removes one that is gone", () => {
+  const css = `@import "tailwindcss";
+${getImport("ui")}
+${getImport("old")}
+@import "./mine.css";
+${getImport("button")}
+
+a {}
+`;
+  const removed = ["src/components/ui/old.css"];
+  expect(placeStylesheet({ css, path, styles, removed })).toBe(
+    `@import "tailwindcss";
+${getImport("ui")}
+${getImport("control")}
+@import "./mine.css";
+${getImport("button")}
+
+a {}
+`,
+  );
+});
+
+test("our imports have the quotes of the stylesheet", () => {
+  const css = "@import 'tailwindcss';\n";
+  const [ui = ""] = styles;
+  expect(placeStylesheet({ css, path, styles: [ui] })).toBe(
+    "@import 'tailwindcss';\n@import './components/ui/ui.css';\n",
+  );
+});
+
+test("an import of ours in a comment does not count", () => {
+  const css = `@import "tailwindcss";\n/* ${getImport("ui")} */\n`;
+  const [ui = ""] = styles;
+  expect(placeStylesheet({ css, path, styles: [ui] })).toBe(
+    `@import "tailwindcss";\n${getImport("ui")}\n/* ${getImport("ui")} */\n`,
+  );
 });

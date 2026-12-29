@@ -1,0 +1,1980 @@
+{
+  "format": 1,
+  "modules": [
+    "utils/styles.ts",
+    "utils/greeting.server.ts",
+    "utils/highlight.server.ts",
+    "utils/title.ts",
+    "styles/frame.ts",
+    "styles/badge.ts",
+    "styles/control.ts",
+    "styles/button.ts",
+    "styles/card.ts",
+    "styles/dialog.ts",
+    "styles/input.ts",
+    "styles/separator.ts",
+    "react-utils/use-description.react.ts",
+    "react-utils/use-label.react.ts",
+    "components/badge.ariakit.react.tsx",
+    "components/button.ariakit.react.tsx",
+    "components/card.ariakit.react.tsx",
+    "components/dialog.ariakit.react.tsx",
+    "components/frame.ariakit.react.tsx",
+    "components/input.ariakit.react.tsx",
+    "components/note.ariakit.react.tsx",
+    "components/separator.ariakit.react.tsx",
+    "components/tip.ariakit.react.tsx"
+  ],
+  "units": [
+    {
+      "key": "utils/greeting.server.ts#getGreeting",
+      "name": "getGreeting",
+      "module": "utils/greeting.server.ts",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** What the page says at first. */",
+      "code": {
+        "text": "async function getGreeting(name: string) {\n  return `Hello, ${name}. Leave ${getSpacing(2)} of space.`;\n}",
+        "names": [
+          {
+            "start": 15,
+            "end": 26,
+            "target": "utils/greeting.server.ts#getGreeting"
+          },
+          {
+            "start": 77,
+            "end": 87,
+            "target": "utils/styles.ts#getSpacing"
+          }
+        ]
+      }
+    },
+    {
+      "key": "utils/highlight.server.ts#highlight",
+      "name": "highlight",
+      "module": "utils/highlight.server.ts",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** Returns the HTML of a line of code. */",
+      "code": {
+        "text": "function highlight(code: string) {\n  const root: Root = {\n    type: \"root\",\n    children: [\n      {\n        type: \"element\",\n        tagName: \"code\",\n        properties: {},\n        children: [{ type: \"text\", value: code }],\n      },\n    ],\n  };\n  return toHtml(root);\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 18,
+            "target": "utils/highlight.server.ts#highlight"
+          },
+          {
+            "start": 49,
+            "end": 53,
+            "target": "~hast#Root#Root",
+            "type": true
+          },
+          {
+            "start": 255,
+            "end": 261,
+            "target": "~hast-util-to-html#toHtml#toHtml"
+          }
+        ]
+      }
+    },
+    {
+      "key": "utils/styles.ts#getSpacing",
+      "name": "getSpacing",
+      "module": "utils/styles.ts",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** The value of a step on the spacing scale. */",
+      "code": {
+        "text": "function getSpacing(value: number | string) {\n  return typeof value === \"number\" ? `--spacing(${value})` : value;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 19,
+            "target": "utils/styles.ts#getSpacing"
+          }
+        ]
+      }
+    },
+    {
+      "key": "utils/title.ts#getTitle",
+      "name": "getTitle",
+      "module": "utils/title.ts",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** The title of a part of the page. */",
+      "code": {
+        "text": "function getTitle(name: string) {\n  return `This is a ${name}`;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 17,
+            "target": "utils/title.ts#getTitle"
+          }
+        ]
+      }
+    },
+    {
+      "key": "styles/badge.ts#surface",
+      "name": "surface",
+      "module": "styles/badge.ts",
+      "kind": "alias",
+      "exported": false,
+      "doc": "// Another name of the same style recipe.",
+      "code": {
+        "text": "const surface = frame;",
+        "names": [
+          {
+            "start": 6,
+            "end": 13,
+            "target": "styles/badge.ts#surface"
+          },
+          {
+            "start": 16,
+            "end": 21,
+            "target": "styles/frame.ts#frame"
+          }
+        ]
+      },
+      "alias": "styles/frame.ts#frame"
+    },
+    {
+      "key": "styles/badge.ts#label",
+      "name": "label",
+      "module": "styles/badge.ts",
+      "kind": "recipe",
+      "exported": false,
+      "doc": "",
+      "code": {
+        "text": "const label = cv({\n  extend: [surface],\n  class: \"font-medium\",\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 11,
+            "target": "styles/badge.ts#label"
+          },
+          {
+            "start": 14,
+            "end": 16,
+            "target": "~clava#cv#cv"
+          },
+          {
+            "start": 30,
+            "end": 37,
+            "target": "styles/badge.ts#surface"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": ["styles/badge.ts#surface"],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"font-medium\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [],
+        "defaults": []
+      }
+    },
+    {
+      "key": "styles/badge.ts#badge",
+      "name": "badge",
+      "module": "styles/badge.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** The styles of a badge. */",
+      "code": {
+        "text": "const badge = cv({\n  extend: [label],\n  class: \"text-sm\",\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 11,
+            "target": "styles/badge.ts#badge"
+          },
+          {
+            "start": 14,
+            "end": 16,
+            "target": "~clava#cv#cv"
+          },
+          {
+            "start": 30,
+            "end": 35,
+            "target": "styles/badge.ts#label"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": ["styles/badge.ts#label"],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"text-sm\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [],
+        "defaults": []
+      }
+    },
+    {
+      "key": "styles/button.ts#button",
+      "name": "button",
+      "module": "styles/button.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** The styles of a button. */",
+      "code": {
+        "text": "const button = cv({\n  extend: [control],\n  class: [\"ui-button\", \"font-medium\"],\n  variants: {\n    /** The look of the button. */\n    $kind: {\n      plain: \"bg-transparent\",\n      brand: \"bg-brand text-white\",\n    },\n  },\n  defaultVariants: {\n    $kind: \"plain\",\n  },\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 12,
+            "target": "styles/button.ts#button"
+          },
+          {
+            "start": 15,
+            "end": 17,
+            "target": "~clava#cv#cv"
+          },
+          {
+            "start": 31,
+            "end": 38,
+            "target": "styles/control.ts#control"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": ["styles/control.ts#control"],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"ui-button\"",
+              "names": []
+            }
+          },
+          {
+            "comment": "",
+            "code": {
+              "text": "\"font-medium\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [
+          {
+            "key": "$kind",
+            "doc": "/** The look of the button. */",
+            "code": {
+              "text": "$kind: {\n      plain: \"bg-transparent\",\n      brand: \"bg-brand text-white\",\n    }",
+              "names": []
+            },
+            "shape": "map",
+            "entries": [
+              {
+                "key": "plain",
+                "comment": "",
+                "parts": [
+                  {
+                    "comment": "",
+                    "code": {
+                      "text": "\"bg-transparent\"",
+                      "names": []
+                    }
+                  }
+                ],
+                "joins": true
+              },
+              {
+                "key": "brand",
+                "comment": "",
+                "parts": [
+                  {
+                    "comment": "",
+                    "code": {
+                      "text": "\"bg-brand text-white\"",
+                      "names": []
+                    }
+                  }
+                ],
+                "joins": true
+              }
+            ]
+          }
+        ],
+        "defaults": [
+          {
+            "key": "$kind",
+            "comment": "",
+            "code": {
+              "text": "$kind: \"plain\"",
+              "names": []
+            },
+            "shape": "static",
+            "value": {
+              "text": "\"plain\"",
+              "names": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "styles/card.ts#card",
+      "name": "card",
+      "module": "styles/card.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** The styles of a card. */",
+      "code": {
+        "text": "const card = cv({\n  extend: [frame],\n  class: \"shadow-sm\",\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 10,
+            "target": "styles/card.ts#card"
+          },
+          {
+            "start": 13,
+            "end": 15,
+            "target": "~clava#cv#cv"
+          },
+          {
+            "start": 29,
+            "end": 34,
+            "target": "styles/frame.ts#frame"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": ["styles/frame.ts#frame"],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"shadow-sm\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [],
+        "defaults": []
+      }
+    },
+    {
+      "key": "styles/control.ts#control",
+      "name": "control",
+      "module": "styles/control.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** What each control has, such as a button or an input. */",
+      "code": {
+        "text": "const control = cv({\n  extend: [frame],\n  class: [\n    \"ui-control\",\n    // Touch screens need a larger target.\n    \"touch-manipulation\",\n  ],\n  variants: {\n    /** Makes the control as wide as its container. */\n    $wide: \"w-full\",\n  },\n  defaultVariants: {\n    $p: 2,\n  },\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 13,
+            "target": "styles/control.ts#control"
+          },
+          {
+            "start": 16,
+            "end": 18,
+            "target": "~clava#cv#cv"
+          },
+          {
+            "start": 32,
+            "end": 37,
+            "target": "styles/frame.ts#frame"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": ["styles/frame.ts#frame"],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"ui-control\"",
+              "names": []
+            }
+          },
+          {
+            "comment": "// Touch screens need a larger target.",
+            "code": {
+              "text": "\"touch-manipulation\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [
+          {
+            "key": "$wide",
+            "doc": "/** Makes the control as wide as its container. */",
+            "code": {
+              "text": "$wide: \"w-full\"",
+              "names": []
+            },
+            "shape": "class",
+            "parts": [
+              {
+                "comment": "",
+                "code": {
+                  "text": "\"w-full\"",
+                  "names": []
+                }
+              }
+            ]
+          }
+        ],
+        "defaults": [
+          {
+            "key": "$p",
+            "comment": "",
+            "code": {
+              "text": "$p: 2",
+              "names": []
+            },
+            "shape": "static",
+            "value": {
+              "text": "2",
+              "names": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "styles/dialog.ts#dialog",
+      "name": "dialog",
+      "module": "styles/dialog.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** A surface above the page. */",
+      "code": {
+        "text": "const dialog = cv({\n  class: \"ui-dialog flex-col gap-4 border bg-canvas data-open:flex\",\n  variants: {\n    /** Sets the place of the dialog. */\n    $placement: {\n      center: \"\",\n      end: \"ui-dialog-end\",\n    },\n  },\n  defaultVariants: {\n    $placement: \"center\",\n  },\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 12,
+            "target": "styles/dialog.ts#dialog"
+          },
+          {
+            "start": 15,
+            "end": 17,
+            "target": "~clava#cv#cv"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": [],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"ui-dialog flex-col gap-4 border bg-canvas data-open:flex\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [
+          {
+            "key": "$placement",
+            "doc": "/** Sets the place of the dialog. */",
+            "code": {
+              "text": "$placement: {\n      center: \"\",\n      end: \"ui-dialog-end\",\n    }",
+              "names": []
+            },
+            "shape": "map",
+            "entries": [
+              {
+                "key": "center",
+                "comment": "",
+                "parts": [
+                  {
+                    "comment": "",
+                    "code": {
+                      "text": "\"\"",
+                      "names": []
+                    }
+                  }
+                ],
+                "joins": true
+              },
+              {
+                "key": "end",
+                "comment": "",
+                "parts": [
+                  {
+                    "comment": "",
+                    "code": {
+                      "text": "\"ui-dialog-end\"",
+                      "names": []
+                    }
+                  }
+                ],
+                "joins": true
+              }
+            ]
+          }
+        ],
+        "defaults": [
+          {
+            "key": "$placement",
+            "comment": "",
+            "code": {
+              "text": "$placement: \"center\"",
+              "names": []
+            },
+            "shape": "static",
+            "value": {
+              "text": "\"center\"",
+              "names": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "styles/frame.ts#frame",
+      "name": "frame",
+      "module": "styles/frame.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** A box with a border and some space around its content. */",
+      "code": {
+        "text": "const frame = cv({\n  class: \"ui-frame border\",\n  variants: {\n    /** The space around the content. */\n    $p: (value: number | string) => ({\n      style: { \"--frame-padding\": getSpacing(value) },\n    }),\n  },\n  defaultVariants: {\n    $p: 4,\n  },\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 11,
+            "target": "styles/frame.ts#frame"
+          },
+          {
+            "start": 14,
+            "end": 16,
+            "target": "~clava#cv#cv"
+          },
+          {
+            "start": 175,
+            "end": 185,
+            "target": "utils/styles.ts#getSpacing",
+            "returned": true
+          }
+        ]
+      },
+      "recipe": {
+        "extends": [],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"ui-frame border\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [
+          {
+            "key": "$p",
+            "doc": "/** The space around the content. */",
+            "code": {
+              "text": "$p: (value: number | string) => ({\n      style: { \"--frame-padding\": getSpacing(value) },\n    })",
+              "names": [
+                {
+                  "start": 69,
+                  "end": 79,
+                  "target": "utils/styles.ts#getSpacing",
+                  "returned": true
+                }
+              ]
+            },
+            "shape": "function"
+          }
+        ],
+        "defaults": [
+          {
+            "key": "$p",
+            "comment": "",
+            "code": {
+              "text": "$p: 4",
+              "names": []
+            },
+            "shape": "static",
+            "value": {
+              "text": "4",
+              "names": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "styles/input.ts#input",
+      "name": "input",
+      "module": "styles/input.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** The styles of a text field. */",
+      "code": {
+        "text": "const input = cv({\n  extend: [control],\n  class: \"ui-input\",\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 11,
+            "target": "styles/input.ts#input"
+          },
+          {
+            "start": 14,
+            "end": 16,
+            "target": "~clava#cv#cv"
+          },
+          {
+            "start": 30,
+            "end": 37,
+            "target": "styles/control.ts#control"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": ["styles/control.ts#control"],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"ui-input\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [],
+        "defaults": []
+      }
+    },
+    {
+      "key": "styles/input.ts#inputHint",
+      "name": "inputHint",
+      "module": "styles/input.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** The styles of the text below a field. */",
+      "code": {
+        "text": "const inputHint = cv({\n  class: \"ui-input-hint\",\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 15,
+            "target": "styles/input.ts#inputHint"
+          },
+          {
+            "start": 18,
+            "end": 20,
+            "target": "~clava#cv#cv"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": [],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"ui-input-hint\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [],
+        "defaults": []
+      }
+    },
+    {
+      "key": "styles/separator.ts#separator",
+      "name": "separator",
+      "module": "styles/separator.ts",
+      "kind": "recipe",
+      "exported": true,
+      "doc": "/** A line between two sections. */",
+      "code": {
+        "text": "const separator = cv({\n  class: \"w-full border-t\",\n  variants: {\n    /** Sets the style of the line. */\n    $line: {\n      solid: \"border-solid\",\n      dashed: \"border-dashed\",\n    },\n  },\n  defaultVariants: {\n    $line: \"dashed\",\n  },\n});",
+        "names": [
+          {
+            "start": 6,
+            "end": 15,
+            "target": "styles/separator.ts#separator"
+          },
+          {
+            "start": 18,
+            "end": 20,
+            "target": "~clava#cv#cv"
+          }
+        ]
+      },
+      "recipe": {
+        "extends": [],
+        "classes": [
+          {
+            "comment": "",
+            "code": {
+              "text": "\"w-full border-t\"",
+              "names": []
+            }
+          }
+        ],
+        "variants": [
+          {
+            "key": "$line",
+            "doc": "/** Sets the style of the line. */",
+            "code": {
+              "text": "$line: {\n      solid: \"border-solid\",\n      dashed: \"border-dashed\",\n    }",
+              "names": []
+            },
+            "shape": "map",
+            "entries": [
+              {
+                "key": "solid",
+                "comment": "",
+                "parts": [
+                  {
+                    "comment": "",
+                    "code": {
+                      "text": "\"border-solid\"",
+                      "names": []
+                    }
+                  }
+                ],
+                "joins": true
+              },
+              {
+                "key": "dashed",
+                "comment": "",
+                "parts": [
+                  {
+                    "comment": "",
+                    "code": {
+                      "text": "\"border-dashed\"",
+                      "names": []
+                    }
+                  }
+                ],
+                "joins": true
+              }
+            ]
+          }
+        ],
+        "defaults": [
+          {
+            "key": "$line",
+            "comment": "",
+            "code": {
+              "text": "$line: \"dashed\"",
+              "names": []
+            },
+            "shape": "static",
+            "value": {
+              "text": "\"dashed\"",
+              "names": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "react-utils/use-description.react.ts#useDescription",
+      "name": "useDescription",
+      "module": "react-utils/use-description.react.ts",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** Returns an id for the element with the description, if there is one. */",
+      "code": {
+        "text": "function useDescription(description?: string) {\n  const id = useId();\n  if (!description) return;\n  return id;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 23,
+            "target": "react-utils/use-description.react.ts#useDescription"
+          },
+          {
+            "start": 61,
+            "end": 66,
+            "target": "~react#useId#useId"
+          }
+        ]
+      },
+      "callsHook": true
+    },
+    {
+      "key": "react-utils/use-label.react.ts#useLabel",
+      "name": "useLabel",
+      "module": "react-utils/use-label.react.ts",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** The id of the label of a field. */",
+      "code": {
+        "text": "function useLabel() {\n  return `label-${useId()}`;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 17,
+            "target": "react-utils/use-label.react.ts#useLabel"
+          },
+          {
+            "start": 40,
+            "end": 45,
+            "target": "~react#useId#useId"
+          }
+        ]
+      },
+      "callsHook": true
+    },
+    {
+      "key": "components/badge.ariakit.react.tsx#BadgeProps",
+      "name": "BadgeProps",
+      "module": "components/badge.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface BadgeProps\n  extends ComponentProps<\"div\">, VariantProps<typeof badge> {}",
+        "names": [
+          {
+            "start": 10,
+            "end": 20,
+            "target": "components/badge.ariakit.react.tsx#BadgeProps",
+            "type": true
+          },
+          {
+            "start": 31,
+            "end": 45,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          },
+          {
+            "start": 54,
+            "end": 66,
+            "target": "~clava#VariantProps#VariantProps",
+            "type": true
+          },
+          {
+            "start": 74,
+            "end": 79,
+            "target": "styles/badge.ts#badge",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/badge.ariakit.react.tsx#Badge",
+      "name": "Badge",
+      "module": "components/badge.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** A short label. */",
+      "code": {
+        "text": "function Badge(props: BadgeProps) {\n  const [variantProps, rest] = splitProps(props, badge);\n  const title = getTitle(\"badge\");\n  return <div title={title} {...badge.jsx(variantProps)} {...rest} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 14,
+            "target": "components/badge.ariakit.react.tsx#Badge"
+          },
+          {
+            "start": 22,
+            "end": 32,
+            "target": "components/badge.ariakit.react.tsx#BadgeProps",
+            "type": true
+          },
+          {
+            "start": 67,
+            "end": 77,
+            "target": "~clava#splitProps#splitProps"
+          },
+          {
+            "start": 85,
+            "end": 90,
+            "target": "styles/badge.ts#badge"
+          },
+          {
+            "start": 109,
+            "end": 117,
+            "target": "utils/title.ts#getTitle"
+          },
+          {
+            "start": 160,
+            "end": 165,
+            "target": "styles/badge.ts#badge"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/button.ariakit.react.tsx#ButtonProps",
+      "name": "ButtonProps",
+      "module": "components/button.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface ButtonProps\n  extends ComponentProps<\"button\">, VariantProps<typeof button> {}",
+        "names": [
+          {
+            "start": 10,
+            "end": 21,
+            "target": "components/button.ariakit.react.tsx#ButtonProps",
+            "type": true
+          },
+          {
+            "start": 32,
+            "end": 46,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          },
+          {
+            "start": 58,
+            "end": 70,
+            "target": "~clava#VariantProps#VariantProps",
+            "type": true
+          },
+          {
+            "start": 78,
+            "end": 84,
+            "target": "styles/button.ts#button",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/button.ariakit.react.tsx#Button",
+      "name": "Button",
+      "module": "components/button.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/**\n * A button.\n *\n * With `aria-pressed`, use `ui-pressed:` for the styles of the pressed one.\n */",
+      "code": {
+        "text": "function Button(props: ButtonProps) {\n  const [variantProps, rest] = splitProps(props, button);\n  return <button type=\"button\" {...button.jsx(variantProps)} {...rest} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 15,
+            "target": "components/button.ariakit.react.tsx#Button"
+          },
+          {
+            "start": 23,
+            "end": 34,
+            "target": "components/button.ariakit.react.tsx#ButtonProps",
+            "type": true
+          },
+          {
+            "start": 69,
+            "end": 79,
+            "target": "~clava#splitProps#splitProps"
+          },
+          {
+            "start": 87,
+            "end": 93,
+            "target": "styles/button.ts#button"
+          },
+          {
+            "start": 131,
+            "end": 137,
+            "target": "styles/button.ts#button"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/card.ariakit.react.tsx#CardProps",
+      "name": "CardProps",
+      "module": "components/card.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface CardProps\n  extends ComponentProps<\"div\">, VariantProps<typeof card> {}",
+        "names": [
+          {
+            "start": 10,
+            "end": 19,
+            "target": "components/card.ariakit.react.tsx#CardProps",
+            "type": true
+          },
+          {
+            "start": 30,
+            "end": 44,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          },
+          {
+            "start": 53,
+            "end": 65,
+            "target": "~clava#VariantProps#VariantProps",
+            "type": true
+          },
+          {
+            "start": 73,
+            "end": 77,
+            "target": "styles/card.ts#card",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/card.ariakit.react.tsx#Card",
+      "name": "Card",
+      "module": "components/card.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** A box with a shadow. */",
+      "code": {
+        "text": "function Card(props: CardProps) {\n  const [variantProps, rest] = splitProps(props, card);\n  return <div {...card.jsx(variantProps)} {...rest} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 13,
+            "target": "components/card.ariakit.react.tsx#Card"
+          },
+          {
+            "start": 21,
+            "end": 30,
+            "target": "components/card.ariakit.react.tsx#CardProps",
+            "type": true
+          },
+          {
+            "start": 65,
+            "end": 75,
+            "target": "~clava#splitProps#splitProps"
+          },
+          {
+            "start": 83,
+            "end": 87,
+            "target": "styles/card.ts#card"
+          },
+          {
+            "start": 108,
+            "end": 112,
+            "target": "styles/card.ts#card"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/card.ariakit.react.tsx#CardTitleProps",
+      "name": "CardTitleProps",
+      "module": "components/card.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface CardTitleProps extends ComponentProps<\"h2\"> {}",
+        "names": [
+          {
+            "start": 10,
+            "end": 24,
+            "target": "components/card.ariakit.react.tsx#CardTitleProps",
+            "type": true
+          },
+          {
+            "start": 33,
+            "end": 47,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/card.ariakit.react.tsx#CardTitle",
+      "name": "CardTitle",
+      "module": "components/card.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** The title of a card. */",
+      "code": {
+        "text": "function CardTitle(props: CardTitleProps) {\n  return <h2 {...props} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 18,
+            "target": "components/card.ariakit.react.tsx#CardTitle"
+          },
+          {
+            "start": 26,
+            "end": 40,
+            "target": "components/card.ariakit.react.tsx#CardTitleProps",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/dialog.ariakit.react.tsx#DialogProvider",
+      "name": "DialogProvider",
+      "module": "components/dialog.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** Shares the open state between a dialog and its button. */",
+      "code": {
+        "text": "function DialogProvider(props: ak.DialogProviderProps) {\n  return <ak.DialogProvider {...props} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 23,
+            "target": "components/dialog.ariakit.react.tsx#DialogProvider"
+          },
+          {
+            "start": 31,
+            "end": 33,
+            "target": "~@ariakit/react#*#ak",
+            "type": true
+          },
+          {
+            "start": 67,
+            "end": 69,
+            "target": "~@ariakit/react#*#ak"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/dialog.ariakit.react.tsx#DialogDisclosure",
+      "name": "DialogDisclosure",
+      "module": "components/dialog.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** Renders a button that opens the dialog. */",
+      "code": {
+        "text": "function DialogDisclosure(props: ak.DialogDisclosureProps) {\n  return <ak.DialogDisclosure render={<Button />} {...props} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 25,
+            "target": "components/dialog.ariakit.react.tsx#DialogDisclosure"
+          },
+          {
+            "start": 33,
+            "end": 35,
+            "target": "~@ariakit/react#*#ak",
+            "type": true
+          },
+          {
+            "start": 71,
+            "end": 73,
+            "target": "~@ariakit/react#*#ak"
+          },
+          {
+            "start": 100,
+            "end": 106,
+            "target": "components/button.ariakit.react.tsx#Button"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/dialog.ariakit.react.tsx#DialogProps",
+      "name": "DialogProps",
+      "module": "components/dialog.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface DialogProps\n  extends ak.DialogProps, VariantProps<typeof dialog> {\n  /** One sentence at the end of the dialog. */\n  description?: string;\n}",
+        "names": [
+          {
+            "start": 10,
+            "end": 21,
+            "target": "components/dialog.ariakit.react.tsx#DialogProps",
+            "type": true
+          },
+          {
+            "start": 32,
+            "end": 34,
+            "target": "~@ariakit/react#*#ak",
+            "type": true
+          },
+          {
+            "start": 48,
+            "end": 60,
+            "target": "~clava#VariantProps#VariantProps",
+            "type": true
+          },
+          {
+            "start": 68,
+            "end": 74,
+            "target": "styles/dialog.ts#dialog",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/dialog.ariakit.react.tsx#Dialog",
+      "name": "Dialog",
+      "module": "components/dialog.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** Renders a modal dialog. */",
+      "code": {
+        "text": "function Dialog({ description, children, ...props }: DialogProps) {\n  const [variantProps, rest] = splitProps(props, dialog);\n  const id = useDescription(description);\n  return (\n    <ak.Dialog aria-describedby={id} {...dialog.jsx(variantProps)} {...rest}>\n      {children}\n      {description && <p id={id}>{description}</p>}\n    </ak.Dialog>\n  );\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 15,
+            "target": "components/dialog.ariakit.react.tsx#Dialog"
+          },
+          {
+            "start": 53,
+            "end": 64,
+            "target": "components/dialog.ariakit.react.tsx#DialogProps",
+            "type": true
+          },
+          {
+            "start": 99,
+            "end": 109,
+            "target": "~clava#splitProps#splitProps"
+          },
+          {
+            "start": 117,
+            "end": 123,
+            "target": "styles/dialog.ts#dialog"
+          },
+          {
+            "start": 139,
+            "end": 153,
+            "target": "react-utils/use-description.react.ts#useDescription"
+          },
+          {
+            "start": 184,
+            "end": 186,
+            "target": "~@ariakit/react#*#ak"
+          },
+          {
+            "start": 220,
+            "end": 226,
+            "target": "styles/dialog.ts#dialog"
+          },
+          {
+            "start": 332,
+            "end": 334,
+            "target": "~@ariakit/react#*#ak"
+          }
+        ]
+      },
+      "callsHook": true
+    },
+    {
+      "key": "components/dialog.ariakit.react.tsx#DialogHeading",
+      "name": "DialogHeading",
+      "module": "components/dialog.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** Renders the heading that names the dialog. */",
+      "code": {
+        "text": "function DialogHeading(props: ak.DialogHeadingProps) {\n  return <ak.DialogHeading {...props} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 22,
+            "target": "components/dialog.ariakit.react.tsx#DialogHeading"
+          },
+          {
+            "start": 30,
+            "end": 32,
+            "target": "~@ariakit/react#*#ak",
+            "type": true
+          },
+          {
+            "start": 65,
+            "end": 67,
+            "target": "~@ariakit/react#*#ak"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/dialog.ariakit.react.tsx#DialogDismiss",
+      "name": "DialogDismiss",
+      "module": "components/dialog.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** Renders a button that closes the dialog. */",
+      "code": {
+        "text": "function DialogDismiss(props: ak.DialogDismissProps) {\n  return <ak.DialogDismiss render={<Button />} {...props} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 22,
+            "target": "components/dialog.ariakit.react.tsx#DialogDismiss"
+          },
+          {
+            "start": 30,
+            "end": 32,
+            "target": "~@ariakit/react#*#ak",
+            "type": true
+          },
+          {
+            "start": 65,
+            "end": 67,
+            "target": "~@ariakit/react#*#ak"
+          },
+          {
+            "start": 91,
+            "end": 97,
+            "target": "components/button.ariakit.react.tsx#Button"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/frame.ariakit.react.tsx#FrameProps",
+      "name": "FrameProps",
+      "module": "components/frame.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface FrameProps\n  extends ComponentProps<\"div\">, VariantProps<typeof frame> {}",
+        "names": [
+          {
+            "start": 10,
+            "end": 20,
+            "target": "components/frame.ariakit.react.tsx#FrameProps",
+            "type": true
+          },
+          {
+            "start": 31,
+            "end": 45,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          },
+          {
+            "start": 54,
+            "end": 66,
+            "target": "~clava#VariantProps#VariantProps",
+            "type": true
+          },
+          {
+            "start": 74,
+            "end": 79,
+            "target": "styles/frame.ts#frame",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/frame.ariakit.react.tsx#Frame",
+      "name": "Frame",
+      "module": "components/frame.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** A box around some content. */",
+      "code": {
+        "text": "function Frame(props: FrameProps) {\n  const [variantProps, rest] = splitProps(props, frame);\n  return <div {...frame.jsx(variantProps)} {...rest} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 14,
+            "target": "components/frame.ariakit.react.tsx#Frame"
+          },
+          {
+            "start": 22,
+            "end": 32,
+            "target": "components/frame.ariakit.react.tsx#FrameProps",
+            "type": true
+          },
+          {
+            "start": 67,
+            "end": 77,
+            "target": "~clava#splitProps#splitProps"
+          },
+          {
+            "start": 85,
+            "end": 90,
+            "target": "styles/frame.ts#frame"
+          },
+          {
+            "start": 111,
+            "end": 116,
+            "target": "styles/frame.ts#frame"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/input.ariakit.react.tsx#InputProps",
+      "name": "InputProps",
+      "module": "components/input.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface InputProps\n  extends ComponentProps<\"input\">, VariantProps<typeof input> {\n  label: ReactNode;\n}",
+        "names": [
+          {
+            "start": 10,
+            "end": 20,
+            "target": "components/input.ariakit.react.tsx#InputProps",
+            "type": true
+          },
+          {
+            "start": 31,
+            "end": 45,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          },
+          {
+            "start": 56,
+            "end": 68,
+            "target": "~clava#VariantProps#VariantProps",
+            "type": true
+          },
+          {
+            "start": 76,
+            "end": 81,
+            "target": "styles/input.ts#input",
+            "type": true
+          },
+          {
+            "start": 94,
+            "end": 103,
+            "target": "~react#ReactNode#ReactNode",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/input.ariakit.react.tsx#Input",
+      "name": "Input",
+      "module": "components/input.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** A text field with a label. */",
+      "code": {
+        "text": "function Input({ label, ...props }: InputProps) {\n  const id = useLabel();\n  const [variantProps, rest] = splitProps(props, input);\n  return (\n    <label id={id}>\n      {label}\n      <input aria-labelledby={id} {...input.jsx(variantProps)} {...rest} />\n    </label>\n  );\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 14,
+            "target": "components/input.ariakit.react.tsx#Input"
+          },
+          {
+            "start": 36,
+            "end": 46,
+            "target": "components/input.ariakit.react.tsx#InputProps",
+            "type": true
+          },
+          {
+            "start": 63,
+            "end": 71,
+            "target": "react-utils/use-label.react.ts#useLabel"
+          },
+          {
+            "start": 106,
+            "end": 116,
+            "target": "~clava#splitProps#splitProps"
+          },
+          {
+            "start": 124,
+            "end": 129,
+            "target": "styles/input.ts#input"
+          },
+          {
+            "start": 215,
+            "end": 220,
+            "target": "styles/input.ts#input"
+          }
+        ]
+      },
+      "callsHook": true
+    },
+    {
+      "key": "components/input.ariakit.react.tsx#InputHintProps",
+      "name": "InputHintProps",
+      "module": "components/input.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface InputHintProps\n  extends ComponentProps<\"p\">, VariantProps<typeof inputHint> {}",
+        "names": [
+          {
+            "start": 10,
+            "end": 24,
+            "target": "components/input.ariakit.react.tsx#InputHintProps",
+            "type": true
+          },
+          {
+            "start": 35,
+            "end": 49,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          },
+          {
+            "start": 56,
+            "end": 68,
+            "target": "~clava#VariantProps#VariantProps",
+            "type": true
+          },
+          {
+            "start": 76,
+            "end": 85,
+            "target": "styles/input.ts#inputHint",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/input.ariakit.react.tsx#InputHint",
+      "name": "InputHint",
+      "module": "components/input.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** The text below a field. */",
+      "code": {
+        "text": "function InputHint(props: InputHintProps) {\n  return <p {...inputHint.jsx({})} {...props} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 18,
+            "target": "components/input.ariakit.react.tsx#InputHint"
+          },
+          {
+            "start": 26,
+            "end": 40,
+            "target": "components/input.ariakit.react.tsx#InputHintProps",
+            "type": true
+          },
+          {
+            "start": 60,
+            "end": 69,
+            "target": "styles/input.ts#inputHint"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/note.ariakit.react.tsx#getTone",
+      "name": "getTone",
+      "module": "components/note.ariakit.react.tsx",
+      "kind": "function",
+      "exported": false,
+      "doc": "",
+      "code": {
+        "text": "function getTone(isUrgent = false) {\n  return isUrgent ? \"alert\" : \"note\";\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 16,
+            "target": "components/note.ariakit.react.tsx#getTone"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/note.ariakit.react.tsx#NoteProps",
+      "name": "NoteProps",
+      "module": "components/note.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface NoteProps extends ComponentProps<\"p\"> {\n  isUrgent?: boolean;\n}",
+        "names": [
+          {
+            "start": 10,
+            "end": 19,
+            "target": "components/note.ariakit.react.tsx#NoteProps",
+            "type": true
+          },
+          {
+            "start": 28,
+            "end": 42,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/note.ariakit.react.tsx#Note",
+      "name": "Note",
+      "module": "components/note.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** A text next to the content. */",
+      "code": {
+        "text": "function Note({ isUrgent, ...props }: NoteProps) {\n  const role = getTone(isUrgent);\n  return <p role={role} title={getTitle(\"note\")} {...props} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 13,
+            "target": "components/note.ariakit.react.tsx#Note"
+          },
+          {
+            "start": 38,
+            "end": 47,
+            "target": "components/note.ariakit.react.tsx#NoteProps",
+            "type": true
+          },
+          {
+            "start": 66,
+            "end": 73,
+            "target": "components/note.ariakit.react.tsx#getTone"
+          },
+          {
+            "start": 116,
+            "end": 124,
+            "target": "utils/title.ts#getTitle"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/separator.ariakit.react.tsx#SeparatorProps",
+      "name": "SeparatorProps",
+      "module": "components/separator.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface SeparatorProps\n  extends ak.RoleProps<\"hr\">, VariantProps<typeof separator> {}",
+        "names": [
+          {
+            "start": 10,
+            "end": 24,
+            "target": "components/separator.ariakit.react.tsx#SeparatorProps",
+            "type": true
+          },
+          {
+            "start": 35,
+            "end": 37,
+            "target": "~@ariakit/react#*#ak",
+            "type": true
+          },
+          {
+            "start": 55,
+            "end": 67,
+            "target": "~clava#VariantProps#VariantProps",
+            "type": true
+          },
+          {
+            "start": 75,
+            "end": 84,
+            "target": "styles/separator.ts#separator",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/separator.ariakit.react.tsx#Separator",
+      "name": "Separator",
+      "module": "components/separator.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** Renders a line between two sections. */",
+      "code": {
+        "text": "function Separator(props: SeparatorProps) {\n  const [variantProps, rest] = splitProps(props, separator);\n  return <ak.Role.hr {...separator.jsx(variantProps)} {...rest} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 18,
+            "target": "components/separator.ariakit.react.tsx#Separator"
+          },
+          {
+            "start": 26,
+            "end": 40,
+            "target": "components/separator.ariakit.react.tsx#SeparatorProps",
+            "type": true
+          },
+          {
+            "start": 75,
+            "end": 85,
+            "target": "~clava#splitProps#splitProps"
+          },
+          {
+            "start": 93,
+            "end": 102,
+            "target": "styles/separator.ts#separator"
+          },
+          {
+            "start": 115,
+            "end": 117,
+            "target": "~@ariakit/react#*#ak"
+          },
+          {
+            "start": 130,
+            "end": 139,
+            "target": "styles/separator.ts#separator"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/tip.ariakit.react.tsx#TipProps",
+      "name": "TipProps",
+      "module": "components/tip.ariakit.react.tsx",
+      "kind": "type",
+      "exported": true,
+      "doc": "",
+      "code": {
+        "text": "interface TipProps extends ComponentProps<\"p\"> {}",
+        "names": [
+          {
+            "start": 10,
+            "end": 18,
+            "target": "components/tip.ariakit.react.tsx#TipProps",
+            "type": true
+          },
+          {
+            "start": 27,
+            "end": 41,
+            "target": "~react#ComponentProps#ComponentProps",
+            "type": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/tip.ariakit.react.tsx#getTipTone",
+      "name": "getTipTone",
+      "module": "components/tip.ariakit.react.tsx",
+      "kind": "function",
+      "exported": false,
+      "doc": "",
+      "code": {
+        "text": "function getTipTone() {\n  return \"calm\";\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 19,
+            "target": "components/tip.ariakit.react.tsx#getTipTone"
+          }
+        ]
+      }
+    },
+    {
+      "key": "components/tip.ariakit.react.tsx#Tip",
+      "name": "Tip",
+      "module": "components/tip.ariakit.react.tsx",
+      "kind": "function",
+      "exported": true,
+      "doc": "/** A short advice. */",
+      "code": {
+        "text": "function Tip(props: TipProps) {\n  return <p title={getTitle(\"tip\")} data-tone={getTipTone()} {...props} />;\n}",
+        "names": [
+          {
+            "start": 9,
+            "end": 12,
+            "target": "components/tip.ariakit.react.tsx#Tip"
+          },
+          {
+            "start": 20,
+            "end": 28,
+            "target": "components/tip.ariakit.react.tsx#TipProps",
+            "type": true
+          },
+          {
+            "start": 51,
+            "end": 59,
+            "target": "utils/title.ts#getTitle"
+          },
+          {
+            "start": 79,
+            "end": 89,
+            "target": "components/tip.ariakit.react.tsx#getTipTone"
+          }
+        ]
+      }
+    }
+  ],
+  "externals": {
+    "~hast#Root#Root": {
+      "module": "hast",
+      "imported": "Root",
+      "local": "Root"
+    },
+    "~hast-util-to-html#toHtml#toHtml": {
+      "module": "hast-util-to-html",
+      "imported": "toHtml",
+      "local": "toHtml"
+    },
+    "~clava#cv#cv": {
+      "module": "clava",
+      "imported": "cv",
+      "local": "cv"
+    },
+    "~react#useId#useId": {
+      "module": "react",
+      "imported": "useId",
+      "local": "useId"
+    },
+    "~react#ComponentProps#ComponentProps": {
+      "module": "react",
+      "imported": "ComponentProps",
+      "local": "ComponentProps"
+    },
+    "~clava#VariantProps#VariantProps": {
+      "module": "clava",
+      "imported": "VariantProps",
+      "local": "VariantProps"
+    },
+    "~clava#splitProps#splitProps": {
+      "module": "clava",
+      "imported": "splitProps",
+      "local": "splitProps"
+    },
+    "~@ariakit/react#*#ak": {
+      "module": "@ariakit/react",
+      "imported": "*",
+      "local": "ak"
+    },
+    "~react#ReactNode#ReactNode": {
+      "module": "react",
+      "imported": "ReactNode",
+      "local": "ReactNode"
+    }
+  },
+  "css": [
+    {
+      "file": "ui.css",
+      "comment": "/* With default, the values of your own theme win. */",
+      "text": "@theme default {\n  --color-brand: oklch(56.7% 0.15 248);\n}",
+      "key": "ui.css:@theme default:--color-brand",
+      "kind": "global",
+      "declares": ["--color-brand"],
+      "uses": []
+    },
+    {
+      "file": "ui.css",
+      "comment": "",
+      "text": "body {\n  @apply antialiased;\n}",
+      "key": "ui.css:body:30",
+      "kind": "global",
+      "declares": [],
+      "uses": []
+    },
+    {
+      "file": "ui.css",
+      "comment": "/* The space around the content of a frame. */",
+      "text": "@property --frame-padding {\n  syntax: \"<length>\";\n  inherits: true;\n  initial-value: 0px;\n}",
+      "key": "property:--frame-padding",
+      "kind": "property",
+      "declares": ["--frame-padding"],
+      "uses": []
+    },
+    {
+      "file": "ui.css",
+      "comment": "",
+      "text": "@utility ui-spacing-em {\n  --spacing: 0.25em;\n}",
+      "key": "utility:ui-spacing-em",
+      "kind": "utility",
+      "declares": ["ui-spacing-em"],
+      "uses": []
+    },
+    {
+      "file": "frame.css",
+      "comment": "",
+      "text": "@utility ui-frame {\n  padding: var(--frame-padding);\n}",
+      "key": "utility:ui-frame",
+      "kind": "utility",
+      "declares": ["ui-frame"],
+      "uses": ["property:--frame-padding"]
+    },
+    {
+      "file": "control.css",
+      "comment": "",
+      "text": "@utility ui-control {\n  min-height: 2.5rem;\n}",
+      "key": "utility:ui-control",
+      "kind": "utility",
+      "declares": ["ui-control"],
+      "uses": []
+    },
+    {
+      "file": "button.css",
+      "comment": "",
+      "text": "@custom-variant ui-pressed (&[aria-pressed=\"true\"]);",
+      "key": "variant:ui-pressed",
+      "kind": "variant",
+      "declares": ["ui-pressed"],
+      "uses": []
+    },
+    {
+      "file": "button.css",
+      "comment": "",
+      "text": "@utility ui-button {\n  cursor: pointer;\n}",
+      "key": "utility:ui-button",
+      "kind": "utility",
+      "declares": ["ui-button"],
+      "uses": []
+    },
+    {
+      "file": "input.css",
+      "comment": "",
+      "text": "@utility ui-input {\n  cursor: text;\n}",
+      "key": "utility:ui-input",
+      "kind": "utility",
+      "declares": ["ui-input"],
+      "uses": []
+    },
+    {
+      "file": "input.css",
+      "comment": "",
+      "text": "@utility ui-input-hint {\n  opacity: 0.7;\n}",
+      "key": "utility:ui-input-hint",
+      "kind": "utility",
+      "declares": ["ui-input-hint"],
+      "uses": []
+    },
+    {
+      "file": "dialog.css",
+      "comment": "",
+      "text": "@utility ui-dialog {\n  position: fixed;\n  inset: 0;\n  margin: auto;\n  height: fit-content;\n  max-width: 25rem;\n  padding: 1rem;\n}",
+      "key": "utility:ui-dialog",
+      "kind": "utility",
+      "declares": ["ui-dialog"],
+      "uses": []
+    },
+    {
+      "file": "dialog.css",
+      "comment": "",
+      "text": "@utility ui-dialog-end {\n  margin-inline-end: 0;\n  height: auto;\n}",
+      "key": "utility:ui-dialog-end",
+      "kind": "utility",
+      "declares": ["ui-dialog-end"],
+      "uses": []
+    }
+  ],
+  "components": [
+    "badge",
+    "button",
+    "card",
+    "dialog",
+    "frame",
+    "input",
+    "note",
+    "separator",
+    "tip"
+  ],
+  "publicNames": [
+    {
+      "key": "styles/frame.ts#frame",
+      "component": "frame"
+    },
+    {
+      "key": "styles/separator.ts#separator",
+      "component": "separator"
+    }
+  ],
+  "publicCss": ["utility:ui-spacing-em"]
+}

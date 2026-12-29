@@ -59,16 +59,14 @@ const projectConfig: ProjectConfig = {
   format: 1,
   version: "2026-12-01",
   css: "app/globals.css",
-  earlier: [],
   folders: {
     examples: "app/parts",
     components: "app/ui",
     styles: "app/ui",
-    utils: "app/ui/lib",
   },
   endings: "keep",
   useClient: true,
-  files: [],
+  components: [],
 };
 
 /** Connects an editor to a server in this process. */
@@ -336,7 +334,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": true,
           },
-          "description": "Read one Ariakit example or UI component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. To put the components into the project, call add, which also brings their styles and helpers.",
+          "description": "Read one Ariakit example or UI component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code, as add writes it into the project. To put the components into the project, call add, which also brings their styles and helpers.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
@@ -404,17 +402,25 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": false,
           },
-          "description": "Add Ariakit UI components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It runs the formatter and the linter that the project has installed. It does not install npm packages: the answer has their names and versions.",
+          "description": "Add Ariakit UI components to a React project. It writes files with only the code that the components of the project need, and it puts its imports and its theme at the start of the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. A later add can move shared code from a file to a new one, and the changes of the user stay. It never replaces a file of the user. It runs the formatter and the linter that the project has installed. It does not install npm packages: the answer has their names and versions.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
               "css": {
-                "description": "Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets one import.",
+                "description": "Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets our imports and our theme at its start.",
+                "type": "string",
+              },
+              "edited": {
+                "description": "Only for code that the user changed, and that a new component shares. "split" (default) moves the shared code to a file for both, and the changes of the user stay. "keep" leaves the changed code whole, so the project has the shared code twice.",
+                "enum": [
+                  "keep",
+                  "split",
+                ],
                 "type": "string",
               },
               "folders": {
                 "additionalProperties": false,
-                "description": "Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles" and "utils", the other files get their own folders.",
+                "description": "Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles", the CSS files get their own folder.",
                 "properties": {
                   "components": {
                     "type": "string",
@@ -422,20 +428,14 @@ test("an agent reads what each tool and each input is for", async () => {
                   "styles": {
                     "type": "string",
                   },
-                  "utils": {
-                    "type": "string",
-                  },
                 },
                 "type": "object",
               },
               "imports": {
                 "additionalProperties": false,
-                "description": "Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths. "utils" is for a utils folder outside of the components folder.",
+                "description": "Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths.",
                 "properties": {
                   "components": {
-                    "type": "string",
-                  },
-                  "utils": {
                     "type": "string",
                   },
                 },
@@ -617,9 +617,10 @@ describe("the tools that change a project", () => {
     const input = {
       project,
       css: "src/index.css",
-      folders: { components: "src/ui", utils: "src/lib" },
+      folders: { components: "src/ui", styles: "src/css" },
       useClient: true,
-      imports: { components: "@/ui", utils: "~/lib" },
+      imports: { components: "@/ui" },
+      edited: "keep",
     };
     const { text, isError } = await client.callTool("add", {
       names: ["ui/Button", "https://next.ariakit.com/react/recipes/dialog/"],
@@ -657,12 +658,13 @@ describe("the tools that change a project", () => {
       input: {
         names: "ui/button",
         css: "src/app.css",
-        folders: { components: "src/ui", utils: "src/lib\u001b" },
+        folders: { components: "src/ui", styles: "src/css\u001b" },
         useClient: true,
-        imports: { components: "@/ui", utils: "@/lib" },
+        imports: { components: "@/ui" },
+        edited: "keep",
       },
       command:
-        "add ui/button --cwd /projects/shop --css src/app.css --folder components=src/ui --folder utils=src/lib --import components=@/ui --import utils=@/lib --use-client",
+        "add ui/button --cwd /projects/shop --css src/app.css --folder components=src/ui --folder styles=src/css --import components=@/ui --use-client --edited keep",
     },
     {
       tool: "update",
@@ -791,10 +793,10 @@ describe("the tools that change a project", () => {
     expect(add.text).toMatchInlineSnapshot(`
       "The input "names" is wrong. Names from list, such as ["ui/button", "ui/dialog"].
       The input "project" is wrong. The absolute path of the folder with the package.json of the app.
-      The input "css" is wrong. Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets one import.
-      The input "folders" is wrong. Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles" and "utils", the other files get their own folders.
+      The input "css" is wrong. Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets our imports and our theme at its start.
+      The input "folders" is wrong. Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles", the CSS files get their own folder.
       The input "useClient" is wrong. Needed for the first add, which keeps it in ariakit.json: true when an app with React Server Components uses the files, such as Next.js, also when the files are in a shared package, and false for any other app. The files that need it then start with "use client".
-      The input "imports" is wrong. Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths. "utils" is for a utils folder outside of the components folder."
+      The input "imports" is wrong. Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths."
     `);
     // The answer repeats it, and an answer has a limit.
     const list = await client.callTool("list", { group: "a".repeat(1001) });
@@ -1284,7 +1286,6 @@ test.each([
       examples,
       components,
       styles: components,
-      utils: `${components}/utils`,
     });
   },
 );
@@ -1311,8 +1312,8 @@ test("add writes also into a project that the command refuses", async () => {
   expect(text).toMatch(
     /^The files need these npm packages: react@>=19, tailwindcss@>=4/m,
   );
-  expect(folder.read("src/index.css")).toBe(
-    '@import "@acme/ui/globals.css";\n@import "./ui/index.css";\n',
+  expect(folder.read("src/index.css")).toContain(
+    '@import "@acme/ui/globals.css";\n@import "./ui/ui.css";\n',
   );
 });
 

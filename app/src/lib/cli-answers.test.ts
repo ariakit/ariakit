@@ -14,9 +14,13 @@ import {
   guideExample,
   plusWithoutComponents,
 } from "ariakit/api-examples";
-import type { FileId, Manifest } from "ariakit/protocol";
+import type { Manifest } from "ariakit/protocol";
 import { CLIENT_HEADER, manifestSchema } from "ariakit/protocol";
-import { getVersion, lockFiles, versions } from "ariakit/test-utils/fixtures";
+import {
+  getVersion,
+  lockComponents,
+  versions,
+} from "ariakit/test-utils/fixtures";
 import { startServer } from "ariakit/test-utils/server";
 import { eq } from "drizzle-orm";
 import { afterEach, expect, test, vi } from "vitest";
@@ -82,25 +86,20 @@ test.each(Object.entries(answers))(
   },
 );
 
-const plusComponents: FileId[] = [
-  "components/separator.tsx",
-  "components/separator.styles.ts",
-  // A Plus example uses this one, so its error cannot suggest it.
-  "components/dialog.tsx",
-  "components/dialog.styles.ts",
-  "styles/dialog.css",
-];
+// A Plus example uses the dialog, so its error cannot suggest it.
+const plusComponents = ["separator", "dialog"];
 
 /** Changes the newest version, so that these components need Ariakit Plus. */
-function lockComponents({ store }: Api, ids: FileId[]) {
-  if (!ids.length) return;
-  const { manifest, files, plus } = lockFiles(getVersion(newVersion), ids);
+function setPlusComponents({ store }: Api, names: string[]) {
+  if (!names.length) return;
+  const { manifest, modelTexts } = lockComponents(
+    getVersion(newVersion),
+    names,
+  );
   const path = `versions/${newVersion}`;
   store.files[`${path}/manifest.json`] = manifest;
-  store.files[`${path}/files.json`] = files;
-  store.files[`${path}/plus/ui.json`] = Object.fromEntries(
-    Object.entries(plus).filter(([id]) => !id.startsWith("examples/")),
-  );
+  store.files[`${path}/model.json`] = JSON.parse(modelTexts.free);
+  store.files[`${path}/plus-model.json`] = JSON.parse(modelTexts.plus ?? "");
 }
 
 /** Requests with each name and each option of the contract. */
@@ -137,12 +136,10 @@ function getPaths() {
     ...["design", "x", "constructor", ""].map(
       (topic) => `guide?topic=${topic}`,
     ),
+    "model?",
+    ...["free", "plus", "x"].map((part) => `model?part=${part}`),
   ];
-  // An old program does not say that it can read an answer without some texts.
-  const allPaths = paths.flatMap((path) =>
-    path.includes("ui/*") ? [path, `${path}&partial=true`] : path,
-  );
-  return allPaths.flatMap((path) =>
+  return paths.flatMap((path) =>
     versionOptions.map((version) => `${path}${version}`),
   );
 }
@@ -155,20 +152,30 @@ test.each([
   // Before the second version, and after a rollback.
   { plus: false, client: "mcp", latest: oldVersion },
   // Components that were free in the first version.
-  { plus: false, client: "cli", latest: newVersion, lockedIds: plusComponents },
-  { plus: true, client: "cli", latest: newVersion, lockedIds: plusComponents },
+  {
+    plus: false,
+    client: "cli",
+    latest: newVersion,
+    lockedNames: plusComponents,
+  },
+  {
+    plus: true,
+    client: "cli",
+    latest: newVersion,
+    lockedNames: plusComponents,
+  },
 ])(
   "all answers are the ones of the server of the contract: %o",
-  async ({ plus, client: clientName, latest, lockedIds = [] }) => {
+  async ({ plus, client: clientName, latest, lockedNames = [] }) => {
     using client = new DatabaseSync(":memory:");
     const api = await createCliApi(client);
     if (plus) await givePlus(api);
     const list = await api.store.read("versions.json");
     api.store.files["versions.json"] = Object.assign({}, list, { latest });
-    lockComponents(api, lockedIds);
+    setPlusComponents(api, lockedNames);
     await using server = await startServer();
     server.plus = plus;
-    server.lockedIds = lockedIds;
+    server.lockedNames = lockedNames;
     server.latest = latest;
     const headers = { [CLIENT_HEADER]: clientName };
     const authorization = `Bearer ${server.addLogin()}`;
@@ -186,6 +193,24 @@ test.each([
     }
   },
 );
+
+test("a model comes as it is saved, and the server never reads it", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { store, ask } = await createCliApi(client);
+  const { modelTexts } = getVersion(newVersion);
+  const path = `/api/cli/v1/model?version=${newVersion}&part=free`;
+  const response = await ask({ method: "GET", path, signedIn: true });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("application/json");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(await response.text()).toBe(modelTexts.free);
+  expect(store.paths).toEqual([
+    "versions.json",
+    `versions/${newVersion}/model.json`,
+  ]);
+  const signedOut = await ask({ method: "GET", path, signedIn: false });
+  expect(signedOut.status).toBe(401);
+});
 
 const people: Record<
   string,
@@ -248,22 +273,6 @@ test.each(Object.entries(people))(
   },
 );
 
-test("a version from before the guides has no topic", async () => {
-  using client = new DatabaseSync(":memory:");
-  const api = await createCliApi(client);
-  await givePlus(api);
-  api.store.files[`versions/${newVersion}/guides.json`] = null;
-  expect(await api.get("guide?topic=design", mcp)).toEqual({
-    status: 404,
-    answer: {
-      code: "NAME",
-      message: "Unknown topic: design",
-      names: ["design"],
-      similar: [],
-    },
-  });
-});
-
 test("a person without an account gets nothing", async () => {
   using client = new DatabaseSync(":memory:");
   const { database, store, get } = await createCliApi(client);
@@ -274,6 +283,7 @@ test("a person without an account gets nothing", async () => {
     "files?names=dialog",
     "files?names=dialog/wizard",
     "guide?topic=design",
+    `model?version=${newVersion}&part=free`,
   ]) {
     expect((await get(path)).status).toBe(401);
     expect((await get(path, { authorization: "" })).status).toBe(401);
@@ -317,47 +327,29 @@ test("no answer for a free person has the text of a Plus component", async () =>
   using client = new DatabaseSync(":memory:");
   const api = await createCliApi(client);
   const { store, get } = api;
-  lockComponents(api, plusComponents);
+  setPlusComponents(api, plusComponents);
+  const code = "<ak.Role.hr ";
   for (const path of getPaths()) {
     if (path.includes(`version=${oldVersion}`)) continue;
     waitForLimit();
-    await get(path);
+    const { answer } = await get(path);
+    expect(JSON.stringify(answer)).not.toContain(code);
   }
-  const plusPath = `versions/${newVersion}/plus/ui.json`;
   // The server never even read it.
+  const plusPath = `versions/${newVersion}/plus-model.json`;
   expect(store.paths).not.toContain(plusPath);
   waitForLimit();
-  const free = await get("files?names=ui/*&partial=true");
+  const free = await get("files?names=ui/*");
   expect(free.status).toBe(200);
-  // An update sees that the files are there, and why it has no text of them.
-  const info = { license: "Ariakit Plus" };
-  for (const id of plusComponents) {
-    expect(free.answer.manifest.files[id]).toMatchObject(info);
-    expect(free.answer.files).not.toHaveProperty([id]);
-  }
+  // An update sees that the component is there, and that it needs Plus.
+  expect(free.answer.manifest.items["ui/separator"].plus).toBe(true);
+  expect(free.answer.manifest.models).not.toHaveProperty("plus");
   await givePlus(api);
-  const { answer } = await get("files?names=ui/*");
-  expect(Object.keys(answer.files)).toEqual(
-    expect.arrayContaining(plusComponents),
-  );
-});
-
-test("an old program updates before it can remove a file that needs Plus", async () => {
-  using client = new DatabaseSync(":memory:");
-  const api = await createCliApi(client);
-  const { send } = api;
-  const { request, status, answer } = errorExamples.UPGRADE;
-  // Nothing needs Ariakit Plus yet.
-  expect((await send(request)).status).toBe(200);
-  lockComponents(api, plusComponents);
-  expect(await send(request)).toEqual({ status, answer });
-  const next = { ...request, path: `${request.path}&partial=true` };
-  expect((await send(next)).status).toBe(200);
-  // It can still add what is free, and a person with Plus gets all files.
-  const button = { ...request, path: "/api/cli/v1/files?names=ui/button" };
-  expect((await send(button)).status).toBe(200);
-  await givePlus(api);
-  expect((await send(request)).status).toBe(200);
+  waitForLimit();
+  const all = await get("files?names=ui/*");
+  expect(all.answer.manifest.models).toHaveProperty("plus");
+  const { answer } = await get(`model?version=${newVersion}&part=plus`);
+  expect(JSON.stringify(answer)).toContain(code);
 });
 
 test("no address answers with a cookie or a token", async () => {
@@ -377,18 +369,6 @@ test("no address answers with a cookie or a token", async () => {
   }
 });
 
-test("the CSS of an example comes also without the example", async () => {
-  using client = new DatabaseSync(":memory:");
-  const { store, get } = await createCliApi(client);
-  const { manifest } = getVersion(newVersion);
-  const file = manifest.files["examples/navigation.tsx"];
-  if (!file) throw new Error("The fixtures have no navigation example");
-  file.styles = ["styles/button.css"];
-  store.files[`versions/${newVersion}/manifest.json`] = manifest;
-  const { answer } = await get("files?names=navigation&examples=false");
-  expect(Object.keys(answer.files)).toEqual(["styles/button.css"]);
-});
-
 test("the error for an example that is only to read names it", async () => {
   using client = new DatabaseSync(":memory:");
   const { store, get } = await createCliApi(client);
@@ -399,6 +379,23 @@ test("the error for an example that is only to read names it", async () => {
   store.files[`versions/${newVersion}/manifest.json`] = manifest;
   const { answer } = await get("files?names=dialog,tabs/pages");
   expect(answer).toEqual(REQUEST.answer);
+});
+
+test("the docs have the packages of all files that are needed", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { store, get } = await createCliApi(client);
+  const { manifest } = getVersion(newVersion);
+  // The button imports only the file that imports this one.
+  const frame = manifest.files["components/frame.tsx"];
+  if (!frame) throw new Error("The fixtures have no ui/frame");
+  frame.packages = ["clava", "hast-util-to-html"];
+  store.files[`versions/${newVersion}/manifest.json`] = manifest;
+  const { answer } = await get("docs?name=ui/button");
+  expect(answer.manifest.files).not.toHaveProperty(["components/frame.tsx"]);
+  expect(Object.keys(answer.manifest.packages)).toEqual([
+    "clava",
+    "hast-util-to-html",
+  ]);
 });
 
 test("a new version does not change the old ones", async () => {
@@ -431,7 +428,7 @@ test("a new version does not change the old ones", async () => {
   expect(old.answer).toMatchObject({
     version: oldVersion,
     latest: lastVersion,
-    files: { "components/edge.ts": expect.any(String) },
+    files: { "examples/dialog.tsx": expect.any(String) },
   });
 
   // The first one with the name, not the last one.

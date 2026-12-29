@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { guideExample } from "../api-examples.ts";
 import type { Failure } from "../api.ts";
+import { composeDocs } from "../compose-docs.ts";
 import type {
   DocsAnswer,
   ErrorData,
@@ -9,7 +10,7 @@ import type {
   ProjectConfig,
 } from "../protocol.ts";
 import { CLIENT_HEADER } from "../protocol.ts";
-import { TEST_NOTICE } from "../test-utils/fixtures.ts";
+import { getModel, getVersion, TEST_NOTICE } from "../test-utils/fixtures.ts";
 import { startServer } from "../test-utils/server.ts";
 import { getCall, getUpdateSuggestion } from "./answer.ts";
 import { getErrorText } from "./error-texts.ts";
@@ -57,16 +58,14 @@ const config: ProjectConfig = {
   format: 1,
   version: "2026-12-15",
   css: "app/globals.css",
-  earlier: [],
   folders: {
     examples: "components",
     components: "components/ui",
     styles: "components/ui",
-    utils: "components/ui/utils",
   },
   endings: "remove",
   useClient: false,
-  files: [],
+  components: [],
 };
 
 const newProject = getTestProject("/projects/shop");
@@ -74,7 +73,10 @@ const newProject = getTestProject("/projects/shop");
 type ReadOptions = Omit<Partial<GetReadTextParams>, "answer">;
 
 async function read(name: Name, options: ReadOptions = {}) {
-  const answer = await getDocs(name);
+  const docs = await getDocs(name);
+  const model = getModel(getVersion("2026-12-15"));
+  const params = { answer: docs, model, config: options.project?.config };
+  const answer = options.part === "source" ? await composeDocs(params) : docs;
   return getReadText({ answer, part: "docs", page: 1, siteUrl, ...options });
 }
 
@@ -136,14 +138,26 @@ describe("list", () => {
       "Ariakit 2026-12-01, the version of this project (the newest is 2026-12-15). The group "ui":
       The newest version can have more names. They come with an update.
 
+      ui/badge: Badge
+        Use it for a short label.
       ui/button: Button
         Use it for an action on the page.
+      ui/card: Card
+        Use it for a box with a shadow.
       ui/dialog: Dialog
         Use it for content above the page.
+      ui/frame: Frame
+        Use it for a box around some content.
+      ui/input: Input
+        Use it for a text with one line.
+      ui/note: Note
+        Use it for a text next to the content.
       ui/separator: Separator
         Use it between two sections.
+      ui/tip: Tip
+        Use it for a short advice.
 
-      To read one: read({ "name": "ui/button", "project": "/projects/shop" })
+      To read one: read({ "name": "ui/badge", "project": "/projects/shop" })
 
       Before you build or change a whole screen, read the design rules once: guide({ "topic": "design" })"
     `);
@@ -190,7 +204,7 @@ describe("list", () => {
     expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
     expect(getByteLength(text)).toBeGreaterThan(MAX_ANSWER_BYTES - 200);
     expect(text.split("\n").slice(-3).join("\n")).toMatchInlineSnapshot(`
-      "The list is longer than one answer. Call list with a group to see the rest: code-block, dialog, navigation, tabs, ui
+      "The list is longer than one answer. Call list with a group to see the rest: code-block, dialog, frame, input, navigation, tabs, ui
 
       This is a local version of Ariakit."
     `);
@@ -308,7 +322,7 @@ describe("read", () => {
             <Dialog description="You cannot undo this.">
               <DialogHeading>Delete the project?</DialogHeading>
               <DialogDismiss>Cancel</DialogDismiss>
-              <Button $kind="bevel">Delete</Button>
+              <Button $kind="brand">Delete</Button>
             </Dialog>
           </DialogProvider>
         );
@@ -319,7 +333,7 @@ describe("read", () => {
   });
 
   test("an example with the settings of the project", async () => {
-    const imports = { utils: "@/ui/utils" };
+    const imports = { components: "@/ui" };
     const { text } = await read("code-block", {
       part: "source",
       project: {
@@ -349,7 +363,7 @@ describe("read", () => {
 
       // components/code-block-example/index.server.ts
 
-      import { highlight } from "@/ui/utils/highlight.server";
+      import { highlight } from "@/ui/highlight.server";
 
       /** Prepares the props of the example on the server. */
       export async function load() {
@@ -366,7 +380,7 @@ describe("read", () => {
       "Ariakit 2026-12-15. The docs of the component "ui/button".
       Use it for an action on the page.
       Page: https://next.ariakit.com/react/components/button/
-      Packages: @ariakit/react@^0.4.45, clava@^0.7.5
+      Packages: clava@^0.7.5
 
       # Button
 
@@ -383,41 +397,60 @@ describe("read", () => {
       "Ariakit 2026-12-15. The source of the component "ui/button".
       Use it for an action on the page.
       Page: https://next.ariakit.com/react/components/button/
-      Packages: @ariakit/react@^0.4.45, clava@^0.7.5
-
-      // src/components/ui/button.styles.ts
-
-      import { cv } from "clava";
-
-      /** A button with one line of text. */
-      export const button = cv({
-        class: "ui-button inline-flex items-center gap-2 border font-medium",
-        variants: {
-          /** Sets the look of the button. */
-          $kind: {
-            flat: "",
-            bevel: "shadow-xs",
-          },
-        },
-        defaultVariants: {
-          $kind: "flat",
-        },
-      });
+      Packages: clava@^0.7.5
 
       // src/components/ui/button.tsx
 
-      import * as ak from "@ariakit/react";
       import type { VariantProps } from "clava";
-      import { splitProps } from "clava";
-      import { button } from "./button.styles";
+      import { cv, splitProps } from "clava";
+      import type { ComponentProps } from "react";
+
+      /** The value of a step on the spacing scale. */
+      function getSpacing(value: number | string) {
+        return typeof value === "number" ? \`--spacing(\${value})\` : value;
+      }
+
+      /** The styles of a button. */
+      export const button = cv({
+        class: [
+          "ui-frame border",
+          "ui-control",
+          // Touch screens need a larger target.
+          "touch-manipulation select-none",
+          "ui-button",
+          "font-medium",
+        ],
+        variants: {
+          /** The space around the content. */
+          $p: (value: number | string) => ({
+            style: { "--frame-padding": getSpacing(value) },
+          }),
+          /** Makes the control as wide as its container. */
+          $wide: "w-full",
+          /** The look of the button. */
+          $kind: {
+            plain: "bg-transparent",
+            brand: "bg-brand text-white",
+            danger: "bg-danger text-white",
+          },
+        },
+        defaultVariants: {
+          $p: 2,
+          $kind: "plain",
+        },
+      });
 
       export interface ButtonProps
-        extends ak.ButtonProps, VariantProps<typeof button> {}
+        extends ComponentProps<"button">, VariantProps<typeof button> {}
 
-      /** Renders a button. */
+      /**
+       * A button that people can press.
+       *
+       * With \`aria-pressed\`, use \`ui-pressed:\` for the styles of the pressed one.
+       */
       export function Button(props: ButtonProps) {
         const [variantProps, rest] = splitProps(props, button);
-        return <ak.Button {...button.jsx(variantProps)} {...rest} />;
+        return <button type="button" {...button.jsx(variantProps)} {...rest} />;
       }
 
       To get it: add({ "names": ["ui/button"], "project": "<folder of the app>" })"
@@ -446,7 +479,7 @@ describe("read", () => {
 
       // src/components/code-block-example/index.server.ts
 
-      import { highlight } from "../ui/utils/highlight.server";
+      import { highlight } from "../ui/highlight.server";
 
       /** Prepares the props of the example on the server. */
       export async function load() {
@@ -632,17 +665,19 @@ describe("control characters", () => {
   });
 
   test("the docs do not have them, and the source is as it is", async () => {
-    const answer = await getDocs("ui/button");
-    const item = answer.manifest.items["ui/button"];
-    if (!item) throw new Error("No ui/button");
-    const items = { "ui/button": { ...item, use: `Use it.${controls}` } };
+    const answer = await getDocs("ui/separator");
+    const item = answer.manifest.items["ui/separator"];
+    if (!item) throw new Error("No ui/separator");
+    const items = {
+      "ui/separator": { ...item, use: `Use it.${controls}` },
+    };
     const file = `// ${controls}\texport {};\r\n`;
     const params = {
       answer: {
         ...answer,
         manifest: { ...answer.manifest, items },
-        docs: `# Button${controls}\n\tText\n`,
-        source: { "components/button.styles.ts": file },
+        docs: `# Separator${controls}\n\tText\n`,
+        source: { "components/separator.tsx": file },
       },
       page: 1,
       siteUrl,
@@ -650,7 +685,7 @@ describe("control characters", () => {
     };
     const docs = getReadText({ ...params, part: "docs" }).text;
     expect(docs).not.toMatch(anyControl);
-    expect(docs).toContain("# Button[2J\n\tText\n");
+    expect(docs).toContain("# Separator[2J\n\tText\n");
     const source = getReadText({ ...params, part: "source" }).text;
     const [header, footer] = source.split(file);
     expect(header).toContain("Use it.[2J\n");
@@ -782,7 +817,25 @@ describe("the errors", () => {
         ok: false,
         code: "CONFIG",
         message:
-          'ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.',
+          'ariakit.json has a Git conflict in line 3. Keep the "components" and the "whole" of both sides. If the "version" is different too, keep the older one, and then run update.',
+      },
+    ],
+    [
+      "CONFIG, a syntax error",
+      {
+        ok: false,
+        code: "CONFIG",
+        message:
+          "src/ui/button.tsx has a syntax error in line 3, so nobody can tell your code from ours. Correct it first.",
+      },
+    ],
+    [
+      "CONFIG, a name that a file would have twice",
+      {
+        ok: false,
+        code: "CONFIG",
+        message:
+          "src/ui/list.tsx would have button twice, because our new code needs the same name there. Rename what is there now, and its uses, first.",
       },
     ],
     [
@@ -872,9 +925,17 @@ describe("the errors", () => {
       Look at the ariakit.json of the project. Without "project", this tool uses the newest version.
 
       CONFIG, a Git conflict
-      ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.
+      ariakit.json has a Git conflict in line 3. Keep the "components" and the "whole" of both sides. If the "version" is different too, keep the older one, and then run update.
       Ask the user before you change this file. If the versions were different, then call update({ "project": "/projects/shop" })
       After that, call this tool again.
+
+      CONFIG, a syntax error
+      src/ui/button.tsx has a syntax error in line 3, so nobody can tell your code from ours. Correct it first.
+      Then call this tool again.
+
+      CONFIG, a name that a file would have twice
+      src/ui/list.tsx would have button twice, because our new code needs the same name there. Rename what is there now, and its uses, first.
+      Then call this tool again.
 
       INSTALL, which only a command has
       pnpm add did not work.

@@ -23,19 +23,25 @@ export interface TestStore extends VersionStore {
 export function createTestStore(): TestStore {
   const files: TestStore["files"] = {};
   const paths: string[] = [];
+  const readText = (path: string) => {
+    paths.push(path);
+    const file = join(fixturesPath, "versions", path.replace("versions/", ""));
+    return existsSync(file) ? readFileSync(file, "utf8") : null;
+  };
   return {
     files,
     paths,
     async read(path) {
-      paths.push(path);
+      const text = readText(path);
       if (Object.hasOwn(files, path)) return files[path];
-      const file = join(
-        fixturesPath,
-        "versions",
-        path.replace("versions/", ""),
-      );
-      if (!existsSync(file)) return null;
-      return JSON.parse(readFileSync(file, "utf8"));
+      return text == null ? null : JSON.parse(text);
+    },
+    async open(path) {
+      const saved = readText(path);
+      const text = Object.hasOwn(files, path)
+        ? JSON.stringify(files[path])
+        : saved;
+      return text == null ? null : new Blob([text]).stream();
     },
   };
 }

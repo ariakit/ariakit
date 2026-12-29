@@ -23,51 +23,58 @@ const rootDir = resolve(import.meta.dirname, "../../..");
 const version = "2027-01-14";
 const commit = "0".repeat(40);
 
-/** The files and all files that they import. */
-function followImports(manifest: Manifest, ids: FileId[]) {
-  const found = new Set(ids);
-  // A set also visits what the loop adds.
-  for (const id of found) {
-    const { imports = {} } = manifest.files[id] ?? {};
-    Object.values(imports).forEach((target) => found.add(target));
-  }
-  return [...found].sort();
-}
-
 function getHash(text: string) {
   return createHash("sha256").update(text).digest("hex");
 }
 
 /** The checks that a program needs to be true for each version. */
-function expectComplete({ manifest, files, docs, plus }: Version) {
-  const { items, styleOrder, packages, groups } = manifest;
-  const texts = Object.assign({}, files, ...Object.values(plus));
-  expect(Object.keys(texts).sort()).toEqual(Object.keys(manifest.files));
+function expectComplete({ manifest, files, docs, plus, ...rest }: Version) {
+  const { items, packages, groups } = manifest;
+  const { infos, texts, styleOrder } = rest.whole;
+  expect(Object.keys(texts)).toEqual(Object.keys(infos));
   expect(Object.keys(docs)).toEqual(Object.keys(items));
-  for (const [id, info] of Object.entries(manifest.files)) {
-    const text: string = texts[id];
-    expect(info.hash, id).toBe(getHash(text));
-    expect(id in files, id).toBe(info.license === "MIT");
+  for (const [id, info] of Object.entries(infos)) {
+    const text = texts[id as FileId] ?? "";
     for (const [path, target] of Object.entries(info.imports)) {
       // Not `toContain`, which would print a whole file in the log.
       expect(text.includes(`"${path}"`), `${id} ${path}`).toBe(true);
-      expect(manifest.files, id).toHaveProperty([target]);
+      expect(infos, id).toHaveProperty([target]);
     }
     const names = [...(info.packages ?? []), ...(info.devPackages ?? [])];
     for (const name of names) {
       expect(packages[name], id).toMatch(/^\^\d/);
     }
-    for (const style of info.styles ?? []) {
-      expect(styleOrder, id).toContain(style);
-    }
   }
   const styles = Object.keys(texts).filter((id) => id.endsWith(".css"));
   expect(styleOrder.toSorted()).toEqual(styles.sort());
+
+  // The manifest has the files that a program can ask for or name.
+  const ids = new Set<FileId>();
   for (const [name, item] of Object.entries(items)) {
     expect(groups, name).toHaveProperty([item.group]);
     expect(item.own[0], name).toBe(item.entry);
-    expect(item.files, name).toEqual(followImports(manifest, item.own));
+    for (const id of item.own) {
+      ids.add(id);
+      const { imports = {} } = infos[id] ?? {};
+      Object.values(imports).forEach((target) => ids.add(target));
+    }
   }
+  expect(Object.keys(manifest.files)).toEqual([...ids].sort());
+  expect(infos).toMatchObject(manifest.files);
+  const examples = Object.assign({}, files, ...Object.values(plus));
+  const exampleIds = [...ids].filter((id) => id.startsWith("examples/"));
+  expect(Object.keys(examples).sort()).toEqual(exampleIds.sort());
+  for (const id of exampleIds) {
+    expect(examples[id] === texts[id], id).toBe(true);
+    expect(id in files, id).toBe(infos[id]?.license === "MIT");
+  }
+
+  // A program knows the parts of the model by these.
+  const hashes = Object.entries(rest.models).map(([part, text]) => [
+    part,
+    getHash(text),
+  ]);
+  expect(manifest.models).toEqual(Object.fromEntries(hashes));
 }
 
 function getExampleNames(dir: string, prefix = "") {
@@ -96,10 +103,9 @@ describe("the version of this repository", () => {
     expectComplete(result);
     expect(result.manifest).toMatchObject({ format: 1, version, commit });
     // Only the names, because everybody can read the logs of CI.
-    const { ui, ...examples } = result.plus;
     const plusNames = getExampleNames("app/src/plus/recipes");
-    expect(Object.keys(examples).sort()).toEqual(plusNames.sort());
-    expect(!!ui).toBe(plusComponents.length > 0);
+    expect(Object.keys(result.plus).sort()).toEqual(plusNames.sort());
+    expect("plus" in result.models).toBe(plusComponents.length > 0);
     const guides = hasPlusExamples(join(rootDir, "app/src")) ? ["design"] : [];
     expect(Object.keys(result.guides)).toEqual(guides);
   });
@@ -129,7 +135,7 @@ describe("the version of this repository", () => {
       join(rootDir, "app/src/styles/base.css"),
       "utf8",
     );
-    const { files, styleOrder } = result.manifest;
+    const { infos: files, styleOrder } = result.whole;
     expect(styleOrder[0]).toBe("styles/ui.css");
     const freeOrder = styleOrder.filter((id) => files[id]?.license === "MIT");
     const places = freeOrder.map((id) =>
@@ -145,7 +151,7 @@ describe("the version of this repository", () => {
   });
 
   test("names nothing that only this repository has", () => {
-    const texts = Object.entries({ ...result.files, ...result.docs });
+    const texts = Object.entries({ ...result.whole.texts, ...result.docs });
     for (const [name, text] of texts) {
       expect(text, name).not.toContain("@ariakit/ui/");
       expect(text, name).not.toContain(".ariakit.react");
@@ -487,8 +493,8 @@ describe("a small repository", () => {
   test("gets the names, the imports, and the facts of the contract", async () => {
     const result = await build();
     expectComplete(result);
-    const { manifest, files, docs } = result;
-    expect(Object.keys(manifest.files)).toEqual([
+    const { manifest, files, docs, whole } = result;
+    expect(Object.keys(whole.texts)).toEqual([
       "components/card.tsx",
       "components/edge.ts",
       "examples/card.tsx",
@@ -508,7 +514,6 @@ describe("a small repository", () => {
       url: "/react/components/card/",
       entry: "components/card.tsx",
       own: ["components/card.tsx"],
-      files: ["components/card.tsx", "components/edge.ts"],
     });
     expect(manifest.items.card).toMatchObject({
       use: "Use it for Next.js pages.",
@@ -521,16 +526,12 @@ describe("a small repository", () => {
     });
     expect(manifest.files["components/card.tsx"]).toMatchObject({
       imports: { "./edge.ts": "components/edge.ts" },
-      styles: ["styles/ui.css", "styles/card.css"],
       exports: ["cardClass", "CardProps", "Card"],
     });
     // The style recipe comes first, because the component uses it.
-    expect(files["components/card.tsx"]).toMatch(
+    expect(whole.texts["components/card.tsx"]).toMatch(
       /^import type \{ ComponentProps \} from "react";\nimport \{ edgeClass \} from "\.\/edge\.ts";\n\nexport const cardClass = [^;]+;\n\nexport interface CardProps /,
     );
-    expect(manifest.files["components/edge.ts"]?.styles).toEqual([
-      "styles/ui.css",
-    ]);
     expect(Object.keys(manifest.packages)).toEqual(["@ariakit/tailwind"]);
     expect(files["examples/card/two-files.tsx"]).toBe(
       `import { Card } from "../../components/card.tsx";
@@ -541,7 +542,7 @@ export default function Example() {
 }
 `,
     );
-    expect(files["styles/card.css"]).toContain("The CSS of card.tsx.");
+    expect(whole.texts["styles/card.css"]).toContain("The CSS of card.tsx.");
     expect(docs).toMatchInlineSnapshot(`
       {
         "card": "# Card
@@ -602,7 +603,7 @@ export default function Example() {
   });
 
   test("marks the files that need the line for the client", async () => {
-    const { manifest } = await build({
+    const { whole } = await build({
       files: {
         "app/src/recipes/card/index.server.ts": `import { useState } from "react";
 
@@ -637,7 +638,7 @@ export default function Example() {
 `,
       },
     });
-    const files = Object.entries(manifest.files);
+    const files = Object.entries(whole.infos);
     const client = files.flatMap(([id, info]) => (info.client ? id : []));
     expect(client).toEqual([
       "components/card.tsx",
@@ -673,7 +674,9 @@ export default function Example() {
   });
 
   test("a component in the private folder needs Ariakit Plus", async () => {
-    const { manifest, files, docs, plus } = await build(gaugeRepository);
+    const result = await build(gaugeRepository);
+    expectComplete(result);
+    const { manifest, docs, plus, models, whole } = result;
     expect(manifest.items["ui/gauge"]).toEqual({
       type: "component",
       title: "Gauge",
@@ -682,30 +685,28 @@ export default function Example() {
       plus: true,
       entry: "components/gauge.tsx",
       own: ["components/gauge.tsx"],
-      files: ["components/edge.ts", "components/gauge.tsx", "utils/marks.ts"],
     });
     const ids = ["components/gauge.tsx", "styles/gauge.css", "utils/marks.ts"];
     // Only its folder decides, and not the license of what it uses.
-    const plusIds = Object.entries(manifest.files)
+    const plusIds = Object.entries(whole.infos)
       .filter(([, { license }]) => license === "Ariakit Plus")
       .map(([id]) => id);
     expect(plusIds.filter((id) => !id.startsWith("examples/"))).toEqual(ids);
-    expect(Object.keys(plus.ui ?? {})).toEqual(ids);
-    expect(Object.keys(files).filter((id) => ids.includes(id))).toEqual([]);
     expect(Object.keys(plus["card/gauge"] ?? {})).toEqual([
       "examples/card/gauge.tsx",
     ]);
-    // Its styles come after the free ones, and the free base is one of them.
-    expect(manifest.styleOrder).toEqual([
+    // Its code is only in the part of the model that needs Ariakit Plus.
+    for (const code of ["getMarks", "ui-gauge", "Renders a gauge"]) {
+      expect(models.plus).toContain(code);
+      expect(models.free).not.toContain(code);
+    }
+    // Its styles come after the free ones.
+    expect(whole.styleOrder).toEqual([
       "styles/ui.css",
       "styles/card.css",
       "styles/gauge.css",
     ]);
-    expect(manifest.files["components/gauge.tsx"]?.styles).toEqual([
-      "styles/ui.css",
-      "styles/gauge.css",
-    ]);
-    expect(plus.ui?.["components/gauge.tsx"]).toContain(
+    expect(whole.texts["components/gauge.tsx"]).toContain(
       'import { edgeClass } from "./edge.ts";',
     );
     // Everybody can read its docs.
@@ -730,8 +731,10 @@ export default function Example() {
     await expect(build({ files: long })).rejects.toThrow("more than 16000");
   });
 
-  test("a version without such a component has no file for them", async () => {
-    expect((await build()).plus).not.toHaveProperty("ui");
+  test("a version without such a component has no model for them", async () => {
+    const { manifest, models } = await build();
+    expect(Object.keys(models)).toEqual(["free"]);
+    expect(Object.keys(manifest.models)).toEqual(["free"]);
   });
 
   test("gives the same result in another folder", async () => {
@@ -853,7 +856,7 @@ export type CardSize = "small" | "large";
   });
 
   test("keeps a style recipe apart that our server code needs", async () => {
-    const { manifest, files } = await build({
+    const { manifest, files, whole } = await build({
       files: {
         "packages/ariakit-ui/src/utils/mark.server.ts": `import type { CardProps } from "../components/card.ariakit.react.tsx";
 import { cardClass } from "../styles/card.ts";
@@ -878,13 +881,11 @@ export default function Example() {
     });
     const { own } = manifest.items["ui/card"] ?? {};
     expect(own).toEqual(["components/card.tsx", "components/card.styles.ts"]);
-    expect(manifest.files["components/card.styles.ts"]).toMatchObject({
-      styles: ["styles/ui.css", "styles/card.css"],
-      exports: ["cardClass"],
-    });
+    expect(manifest.files["components/card.styles.ts"]?.exports).toEqual([
+      "cardClass",
+    ]);
     expect(manifest.files["components/card.styles.ts"]?.client).toBeUndefined();
-    expect(manifest.files["components/card.tsx"]?.styles).toBeUndefined();
-    expect(files["components/card.tsx"]).toContain(
+    expect(whole.texts["components/card.tsx"]).toContain(
       'import { cardClass } from "./card.styles.ts";',
     );
     expect(files["examples/card.tsx"]).toContain(

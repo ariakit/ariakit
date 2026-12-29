@@ -204,7 +204,7 @@ const problems: InstallPart[] = [
     id: "folders",
     title: "The files must go into other folders",
     blocks: [
-      "Choose them the first time that you add something. There is one folder each for `examples`, `components`, `styles`, and `utils`:",
+      "Choose them the first time that you add something. There is one folder each for `examples`, `components`, and `styles`:",
       shell(getCliCommand("add dialog --folder components=src/ui")),
       "With `--dry-run`, the command only shows what it would do.",
     ],
@@ -284,6 +284,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
               `\`${getCliCommand("update")}\` moves the UI components to the newest version, and keeps your edits. When you and Ariakit changed the same lines, it asks which ones to keep.`,
             ],
           },
+          "The files have only the code that your components need. When you add another component, the code that both share moves to a file for both, and your edits stay. If you edited code that has to come apart, `add` asks first.",
         ],
       },
       {

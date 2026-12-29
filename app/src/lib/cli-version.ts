@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { basename, dirname, join, posix, relative } from "node:path";
+import type { Model } from "ariakit/compose/model";
 import { placeFiles, placePath } from "ariakit/place-files";
 import { manifestSchema, nameSchema } from "ariakit/protocol";
 import type {
@@ -19,12 +20,15 @@ import type {
   GoneNames,
   Item,
   Manifest,
+  ModelHashes,
   Name,
   VersionDocs,
   VersionFiles,
   VersionGuides,
 } from "ariakit/protocol";
 import { format } from "oxfmt";
+import { splitModel } from "./cli-model-parts.ts";
+import { buildModel } from "./cli-model.ts";
 import {
   readCode,
   removeClientLine,
@@ -50,16 +54,9 @@ import { toPosixPath } from "./path.ts";
 import { isPlusFile, PLUS_DIR, PLUS_STYLES } from "./plus-folder.ts";
 import { discoverPreviews, readPreviewMetadata } from "./preview-discovery.ts";
 import type { DiscoveredPreview } from "./preview-discovery.ts";
-import {
-  getInlinedCompanionFiles,
-  getInlinedCssFile,
-  isInlinedFile,
-  isInlinedStyleFile,
-} from "./source-inline.ts";
+import { getInlinedCompanionFiles, isInlinedFile } from "./source-inline.ts";
 import { collectSource, FORMAT_OPTIONS } from "./source.ts";
 import type { CollectedSource, SourceFile } from "./source.ts";
-
-const BASE_STYLE: FileId = "styles/ui.css";
 
 /** The folders with our components, the free ones first. */
 const uiDirs = ["packages/ariakit-ui/src", `app/src/${PLUS_DIR}/ui`];
@@ -82,21 +79,38 @@ const folders: Folders = {
   examples: "@/components",
   components: "@/components/ui",
   styles: "@/components/ui",
-  utils: "@/components/ui/utils",
 };
 
 export interface Version {
   manifest: Manifest;
-  /** The files that everybody gets. */
+  /** The files of the free examples. */
   files: VersionFiles;
   docs: VersionDocs;
-  /**
-   * The own files of each Plus example, and as `ui` the components, styles, and
-   * helpers with Ariakit Plus. They are nowhere else.
-   */
+  /** The own files of each Plus example. They are nowhere else. */
   plus: Record<Name, VersionFiles>;
   /** They need Ariakit Plus too. */
   guides: VersionGuides;
+  /**
+   * What the program composes the components from, as JSON. The manifest has
+   * the hash of each text.
+   */
+  models: ModelTexts;
+  /** Nobody gets them. */
+  whole: WholeFiles;
+}
+
+export type ModelTexts = { [Part in keyof ModelHashes]: string };
+
+/**
+ * Our files as they are in the repository, each one whole. `cli-version-test`
+ * compares the composed files with them.
+ */
+export interface WholeFiles {
+  /** All of them, also the ones that only our own files import. */
+  infos: Manifest["files"];
+  texts: VersionFiles;
+  /** The CSS files, in the order in which they must be imported. */
+  styleOrder: FileId[];
 }
 
 export interface BuildVersionParams {
@@ -107,9 +121,18 @@ export interface BuildVersionParams {
   /** The folder of the checkout. */
   source: string;
   /** Without it, nothing checks for names that are gone. */
-  previous?: Manifest;
+  previous?: PreviousManifest;
   gone?: GoneEntry[];
 }
+
+/** The part of the last version that a new one needs. */
+export const previousManifestSchema = manifestSchema.pick({
+  items: true,
+  files: true,
+  gone: true,
+});
+
+export type PreviousManifest = Pick<Manifest, "items" | "files" | "gone">;
 
 interface VersionFile {
   source: string;
@@ -233,14 +256,6 @@ export class VersionFileSet {
     return [path, ...getInlinedCompanionFiles(path, inlineOptions)];
   }
 
-  #getStyles(file: SourceFile): Pick<FileInfo, "styles"> {
-    const recipe = this.#getSources(file.id).find(isInlinedStyleFile);
-    if (!recipe) return {};
-    const cssFile = getInlinedCssFile(recipe);
-    if (!cssFile) return { styles: [BASE_STYLE] };
-    return { styles: [BASE_STYLE, this.getId(cssFile)] };
-  }
-
   async #getFile(
     id: FileId,
     file: SourceFile,
@@ -249,7 +264,6 @@ export class VersionFileSet {
     if (id.endsWith(".css")) {
       const text = file.content.replaceAll("\r\n", "\n");
       const info = {
-        hash: getHash(text),
         imports: {},
         ...this.#getPackages(id, file, Object.keys(file.dependencies ?? {})),
         exports: [],
@@ -279,9 +293,7 @@ export class VersionFileSet {
       : id.endsWith(".tsx");
     const isClient = isClientFile || facts.callsHook;
     const info = {
-      hash: getHash(code),
       imports: sortKeys(imports),
-      ...this.#getStyles(file),
       ...(isClient && !id.endsWith(".server.ts")
         ? { client: true as const }
         : {}),
@@ -323,19 +335,8 @@ export class VersionFileSet {
   /** Returns the files of an item, from the paths of its own ones. */
   getItemFiles([entry, ...others]: Entry["own"]) {
     // A component and its style recipe are often one file.
-    const own = [
-      ...new Set([entry, ...others].map((path) => this.getId(path))),
-    ];
-    const files = new Set(own);
-    // A set also visits what the loop adds.
-    for (const id of files) {
-      this.getImports([id]).forEach((target) => files.add(target));
-    }
-    return {
-      entry: this.getId(entry),
-      own,
-      files: [...files].sort(compare),
-    } satisfies Partial<Item>;
+    const ids = new Set([entry, ...others].map((path) => this.getId(path)));
+    return { entry: this.getId(entry), own: [...ids] } satisfies Partial<Item>;
   }
 
   /** Adds the files that an item needs. */
@@ -365,6 +366,15 @@ export class VersionFileSet {
 
 function getHash(text: string) {
   return createHash("sha256").update(text).digest("hex");
+}
+
+function getModelTexts(model: Model): ModelTexts {
+  const { free, plus } = splitModel(model);
+  return {
+    // Nobody reads them, and spaces would make them more than twice as large.
+    free: JSON.stringify(free),
+    ...(plus.units.length && { plus: JSON.stringify(plus) }),
+  };
 }
 
 function getNextjsEntry(source: string, name: string) {
@@ -563,20 +573,23 @@ interface ExportedName {
   name: string;
 }
 
-/** Without our examples, because a person edits them freely. */
-function getExportedNames(manifest: Pick<Manifest, "files">): ExportedName[] {
-  // The keys of a record are strings for TypeScript.
-  const files = Object.entries(manifest.files) as [FileId, FileInfo][];
-  return files.flatMap(([file, { exports }]) => {
-    if (file.startsWith("examples/")) return [];
-    return exports.map((name) => ({ file, name }));
-  });
+/** Only the names of components, because no code imports our other ones. */
+function getExportedNames({
+  items,
+  files,
+}: Pick<Manifest, "items" | "files">): ExportedName[] {
+  return Object.values(items).flatMap(({ type, own, entry }) =>
+    type === "component"
+      ? own
+          .flatMap((id) => files[id]?.exports ?? [])
+          .map((name) => ({ file: entry, name }))
+      : [],
+  );
 }
 
-interface GetGoneParams {
+interface GetGoneParams extends Pick<Manifest, "items" | "files"> {
   version: string;
-  files: Manifest["files"];
-  previous?: Manifest;
+  previous?: PreviousManifest;
   entries: GoneEntry[];
 }
 
@@ -586,11 +599,13 @@ interface GetGoneParams {
  */
 function getGone({
   version,
+  items,
   files,
   previous,
   entries,
 }: GetGoneParams): GoneNames[] {
-  const names = new Set(getExportedNames({ files }).map(({ name }) => name));
+  const exported = getExportedNames({ items, files });
+  const names = new Set(exported.map(({ name }) => name));
   const getSavedSince = (file: FileId, name: string) =>
     previous?.gone.find(
       (entry) => entry.file === file && entry.names.includes(name),
@@ -638,7 +653,7 @@ function assertAliases(items: Manifest["items"]) {
   }
 }
 
-function assertStyleOrder({ files, styleOrder }: Manifest) {
+function assertStyleOrder({ infos: files, styleOrder }: WholeFiles) {
   // The keys of a record are strings for TypeScript.
   const ids = Object.keys(files) as FileId[];
   const styles = ids.filter((id) => id.endsWith(".css"));
@@ -698,7 +713,7 @@ function markClientFiles(files: Manifest["files"], texts: VersionFiles) {
  * Fails when a server file uses a file for the client, also through others. On
  * the server, that file has no values, so the call of a function throws.
  */
-function assertServerFiles({ files }: Manifest, texts: VersionFiles) {
+function assertServerFiles({ infos: files, texts }: WholeFiles) {
   const ids = Object.keys(files) as FileId[];
   const serverFiles = new Set(ids.filter((id) => id.endsWith(".server.ts")));
   // A set also visits what the loop adds.
@@ -725,7 +740,6 @@ function assertPlaces(manifest: Manifest, files: VersionFiles) {
       examples: "src/examples",
       components: "src/components",
       styles: "src/styles",
-      utils: "src/utils",
     },
     endings: "remove",
     useClient: true,
@@ -862,8 +876,12 @@ export async function buildVersion({
   // The keys of a record are strings for TypeScript.
   const ids = [...fileSet.files.keys()].sort(compare);
   assertFileNames(ids);
-  const files: Manifest["files"] = {};
-  const texts: VersionFiles = {};
+  const whole: WholeFiles = {
+    infos: {},
+    texts: {},
+    styleOrder: getStyleOrder(source),
+  };
+  const { infos, texts } = whole;
   for (const id of ids) {
     const file = fileSet.files.get(id);
     if (!file) continue;
@@ -872,10 +890,34 @@ export async function buildVersion({
     const isPlus = id.startsWith("examples/")
       ? !freeFiles.has(id)
       : isPlusFile(file.source);
-    files[id] = { ...file.info, license: isPlus ? "Ariakit Plus" : "MIT" };
+    infos[id] = { ...file.info, license: isPlus ? "Ariakit Plus" : "MIT" };
     texts[id] = file.text;
   }
-  markClientFiles(files, texts);
+  markClientFiles(infos, texts);
+  assertStyleOrder(whole);
+  assertServerFiles(whole);
+  const models = getModelTexts(
+    buildModel({
+      packageDir: join(source, "app"),
+      roots: uiDirs.map((dir, index) => ({
+        dir: join(source, dir),
+        importPath: uiPaths[index] ?? dir,
+        isPlus: index > 0,
+      })),
+      styleOrder: whole.styleOrder,
+      examples: Object.fromEntries(
+        examples.map(({ name }) => [
+          name,
+          pickFiles(texts, items[name]?.own ?? [], () => true),
+        ]),
+      ),
+    }),
+  );
+  const own = Object.values(items).flatMap((item) => item.own);
+  const neededIds = new Set([...own, ...fileSet.getImports(own)]);
+  const files = Object.fromEntries(
+    Object.entries(infos).filter(([id]) => neededIds.has(id as FileId)),
+  );
   const groups = new Set(Object.values(items).map(({ group }) => group));
   const manifest: Manifest = {
     format: 1,
@@ -888,34 +930,31 @@ export async function buildVersion({
     ),
     items: sortKeys(items),
     files,
-    styleOrder: getStyleOrder(source),
+    models: {
+      free: getHash(models.free),
+      ...(models.plus && { plus: getHash(models.plus) }),
+    },
     packages: sortKeys(Object.fromEntries(fileSet.packages)),
     requires,
-    gone: getGone({ version, files, previous, entries: gone }),
+    gone: getGone({ version, items, files: infos, previous, entries: gone }),
   };
   manifestSchema.parse(manifest);
   assertAliases(items);
-  assertStyleOrder(manifest);
-  assertServerFiles(manifest, texts);
-  assertPlaces(manifest, texts);
+  assertPlaces({ ...manifest, files: infos }, texts);
 
   const plus: Version["plus"] = {};
   for (const [name, item] of Object.entries(manifest.items)) {
     if (!item.plus || item.type !== "example") continue;
     plus[name] = pickFiles(texts, item.own, (id) => !freeFiles.has(id));
   }
-  const plusParts = ids.filter(
-    (id) => !id.startsWith("examples/") && files[id]?.license !== "MIT",
-  );
-  if (plusParts.length) {
-    plus.ui = pickFiles(texts, plusParts, () => true);
-  }
   return {
     manifest,
-    files: pickFiles(texts, ids, (id) => files[id]?.license === "MIT"),
+    files: pickFiles(texts, [...freeFiles].sort(compare), () => true),
     docs: sortKeys(docs),
     plus,
     guides: getGuides(source),
+    models,
+    whole,
   };
 }
 

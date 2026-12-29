@@ -17,7 +17,8 @@ function createApi(prepare: LocalStore["prepare"] = async () => latest) {
     if (name === "manifest") return version.manifest;
     return name === "docs" ? version.docs : version.files;
   };
-  return { notice: "local", buildTimeout: 1, store: { prepare, read } };
+  const open = async () => new Blob([JSON.stringify({ units: [] })]).stream();
+  return { notice: "local", buildTimeout: 1, store: { prepare, read, open } };
 }
 
 async function ask(path: string, api: LocalApi, client: Client = "cli") {
@@ -35,6 +36,14 @@ test("answers with the notice of the local version", async () => {
   expect(older.body.notice).toBe(
     "local The project still has an older version of this checkout. To get the newest one, run: pnpm -w ariakit update --cwd <project>",
   );
+});
+
+test("answers with the saved model, without the notice", async () => {
+  const path = `/api/cli/v1/model?version=${latest}&part=plus`;
+  expect(await ask(path, createApi())).toEqual({
+    status: 200,
+    body: { units: [] },
+  });
 });
 
 test("needs no account", async () => {

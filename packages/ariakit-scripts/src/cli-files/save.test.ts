@@ -3,6 +3,7 @@ import { getVersion } from "ariakit/test-utils/fixtures";
 import { expect, test } from "vitest";
 import {
   createBucketStore,
+  openModel,
   readDocs,
   readFiles,
   readManifest,
@@ -46,7 +47,8 @@ const fixtures = join(
 function createVersion(id: string, commit: string): VersionFolder {
   const { files } = readVersionFolder(join(fixtures, "2026-12-15"));
   const { manifest } = getVersion("2026-12-15");
-  const text = JSON.stringify({ ...manifest, version: id, commit });
+  const gone = manifest.gone.map((entry) => ({ ...entry, since: id }));
+  const text = JSON.stringify({ ...manifest, version: id, commit, gone });
   return { id, commit, files: new Map(files).set("manifest.json", text) };
 }
 
@@ -61,17 +63,20 @@ async function readLatest({ files }: MemoryBucket) {
     async get(path) {
       const text = files.get(path);
       if (text == null) return null;
-      return { json: async () => JSON.parse(text) };
+      const body = new Blob([text]).stream();
+      return { body, json: async () => JSON.parse(text) };
     },
   });
   const list = await readVersionList(store);
   if (!list) return null;
-  const [manifest] = await Promise.all([
+  const [manifest, model] = await Promise.all([
     readManifest(store, list.latest),
+    openModel(store, list.latest, "free"),
     readFiles(store, list.latest),
     readDocs(store, list.latest),
     readPlusFiles(store, list.latest, "dialog/wizard"),
   ]);
+  if (!model) throw new Error("The version has no model");
   return manifest.version;
 }
 
@@ -199,7 +204,7 @@ test("keeps the id of a commit, and counts the other ones of that day", async ()
 test("compares with the last version before the one of the commit", async () => {
   const bucket = new MemoryBucket();
   const readPreviousId = async (commit: string) =>
-    (await readPreviousManifest(bucket, commit))?.version;
+    (await readPreviousManifest(bucket, commit))?.gone[0]?.since;
   expect(await readPreviousId("a")).toBeUndefined();
   await saveVersion(bucket, createVersion("2027-01-14", "a"));
   await saveVersion(bucket, createVersion("2027-01-15", "b"));

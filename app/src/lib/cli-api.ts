@@ -28,6 +28,7 @@ import {
   getFilesAnswer,
   getGuideAnswer,
   getListAnswer,
+  getModelText,
   getNamesAnswer,
 } from "./cli-answers.ts";
 import { CliError } from "./cli-error.ts";
@@ -36,7 +37,7 @@ import { endCliSession, getCliUser } from "./cli-user.ts";
 import { getCliCommand, isCliPublic } from "./cli.ts";
 import { logError } from "./log-error.ts";
 import { hasPlus } from "./plus.ts";
-import { privateJson } from "./private-route.ts";
+import { privateJson, privateJsonStream } from "./private-route.ts";
 import type { VersionStore } from "./versions.ts";
 
 /** The path of all addresses for programs. */
@@ -49,7 +50,13 @@ export interface CliApi {
   isPublic?: boolean;
 }
 
-type VersionAnswer = ListAnswer | DocsAnswer | FilesAnswer | GuideAnswer;
+type VersionAnswer =
+  | ListAnswer
+  | DocsAnswer
+  | FilesAnswer
+  | GuideAnswer
+  /** The text of a model. */
+  | ReadableStream;
 
 function getVersionAnswer(
   address: string,
@@ -64,6 +71,8 @@ function getVersionAnswer(
       return getFilesAnswer(params);
     case `GET ${API_PATH}guide`:
       return getGuideAnswer(params);
+    case `GET ${API_PATH}model`:
+      return getModelText(params);
   }
   const message = `There is no address ${address}`;
   throw new CliError({ code: "REQUEST", message });
@@ -134,7 +143,10 @@ export async function answerCli(request: Request, api: CliApi) {
       const headers = { "cache-control": "public, max-age=300" };
       return Response.json({ ...answer, names }, { headers });
     }
-    return privateJson(await getAnswer(request, api));
+    const answer = await getAnswer(request, api);
+    return answer instanceof ReadableStream
+      ? privateJsonStream(answer)
+      : privateJson(answer);
   } catch (error) {
     if (error instanceof CliError) {
       const { answer, headers } = error;

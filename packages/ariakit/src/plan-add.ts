@@ -1,29 +1,30 @@
 import { existsSync } from "node:fs";
-import { join, posix } from "node:path";
+import { join } from "node:path";
 import { getOrigin } from "./api.ts";
 import { checkPlan } from "./change-project.ts";
 import { chooseConfig } from "./choose-config.ts";
-import { CONFIG_FILE, formatConfig, parseConfig } from "./config.ts";
+import type { Model } from "./compose/model.ts";
 import { catchFileFailure } from "./file-failure.ts";
 import { isInside, readTextFile } from "./files.ts";
 import { createFileFormat } from "./format-files.ts";
 import type { FileFormat } from "./format-files.ts";
 import type { FindFormattersOptions } from "./format.ts";
+import { getModel } from "./get-model.ts";
 import { getInstallCommand } from "./install-command.ts";
-import { findFilesInWay, readOwnFiles } from "./own-files.ts";
+import { findFilesInWay } from "./own-files.ts";
 import {
   anyRequirements,
   checkRanges,
   checkRequirements,
   comparePackages,
 } from "./packages.ts";
-import { getIds, placeFiles, placeIndexCss, placePath } from "./place-files.ts";
+import { getIds, placeFiles, placePath } from "./place-files.ts";
+import { getComponentNames, planComposed } from "./plan-composed.ts";
 import { readProject } from "./project.ts";
 import type { Project } from "./project.ts";
 import type {
   AddOptions,
   Client,
-  FileId,
   FilesAnswer,
   Item,
   Name,
@@ -34,22 +35,20 @@ import type {
   Result,
 } from "./protocol.ts";
 import { getFiles } from "./requests.ts";
-import { addStylesheetImport } from "./stylesheet.ts";
 
 type Write = Plan["write"][number];
 
-interface PlanFilesParams {
+interface PlanExamplesParams {
   project: Project;
   config: ProjectConfig;
-  answer: FilesAnswer;
+  /** The examples as this project needs them, with their helpers. */
+  answer: Pick<FilesAnswer, "manifest" | "files">;
   /** The names of the examples whose files go into the project. */
   examples: Name[];
-  /** Our files that the project has already. */
-  ownFiles: ReturnType<typeof readOwnFiles>;
   fileFormat: FileFormat;
 }
 
-interface PlannedFiles {
+interface PlannedExamples {
   /** Also the files that do not change. */
   files: Write[];
   kept: string[];
@@ -57,41 +56,34 @@ interface PlannedFiles {
   taken: string[];
 }
 
-function isExampleFile(id: FileId) {
-  return id.startsWith("examples/");
-}
-
 /** Git can change the line ends on Windows, and this is no edit. */
 function hasText(before: string | null, text: string) {
   return before?.replaceAll("\r\n", "\n") === text.replaceAll("\r\n", "\n");
 }
 
-/** Decides for each file of the answer if it is written. */
-async function planFiles({
+/** Decides for each file of the examples if it is written. */
+async function planExamples({
   project,
   config,
-  answer,
+  answer: { manifest, files: texts },
   examples,
-  ownFiles,
   fileFormat,
-}: PlanFilesParams): Promise<PlannedFiles> {
-  const { manifest } = answer;
-  const { folders } = config;
+}: PlanExamplesParams): Promise<PlannedExamples> {
   const placed = placeFiles({
     manifest,
-    files: answer.files,
-    folders,
+    files: texts,
+    folders: config.folders,
     imports: config.imports,
     endings: config.endings,
     useClient: config.useClient,
     packages: Object.keys(project.dependencies),
     examples,
-    existing: ownFiles,
   });
-  const ids = new Map(
-    getIds(answer.files)
-      .filter((id) => !isExampleFile(id))
-      .map((id) => [placePath({ id, manifest, folders }), id]),
+  // A helper for the server comes with an example.
+  const helperPaths = new Set(
+    getIds(texts)
+      .filter((id) => !id.startsWith("examples/"))
+      .map((id) => placePath({ id, manifest, folders: config.folders })),
   );
   const files: Write[] = [];
   const newFiles: Write[] = [];
@@ -100,25 +92,26 @@ async function planFiles({
     const before = readTextFile(join(project.path, path));
     return { path, text, before };
   });
-  // A file from before the project had a formatter still has our own format.
   const formatted = await fileFormat.format(
     placedFiles.filter(({ text, before }) => !hasText(before, text)),
   );
   // In parallel, because each text can start a process.
   const plannedFiles = placedFiles.map(async ({ path, text, before }) => {
     const newText = formatted.get(path) ?? text;
+    if (before == null) return { path, text: newText, before };
     const isSame =
       hasText(before, newText) ||
       (await fileFormat.isFormatted({ path, text, before }));
-    return { path, text: isSame && before != null ? before : newText, before };
+    return { path, text: isSame ? before : newText, before };
   });
   for (const file of await Promise.all(plannedFiles)) {
-    const { path, text } = file;
+    const { path, text, before } = file;
     const isThere = existsSync(join(project.path, path));
-    const id = ids.get(path);
-    if (id && !(isThere && config.files.includes(id))) {
+    // After the first `add`, a helper that is there belongs to the person, as
+    // the example.
+    if (helperPaths.has(path) && !(isThere && project.config)) {
       newFiles.push(file);
-    } else if (isThere && file.before !== text) {
+    } else if (isThere && before !== text) {
       kept.push(path);
       continue;
     }
@@ -127,126 +120,48 @@ async function planFiles({
   return { files, kept, taken: findFilesInWay(project.path, newFiles) };
 }
 
-/** Plans the two stylesheets and `ariakit.json`. */
-async function planSettings(
-  {
-    project,
-    config,
-    answer,
-    ownFiles,
-    fileFormat,
-  }: Omit<PlanFilesParams, "examples">,
-  taken: string[],
-): Promise<Result<Write[]>> {
-  const { manifest, files } = answer;
-  const { folders } = config;
-  const newIds = getIds(files).filter((id) => !isExampleFile(id));
-  const ids = [...new Set([...config.files, ...newIds])].sort();
-  // Without the file, an import of its styles would break the stylesheet.
-  const existingIds = ids.filter(
-    (id) => newIds.includes(id) || Object.hasOwn(ownFiles, id),
-  );
-  const readFile = (path: string) => readTextFile(join(project.path, path));
-
-  const indexPath = posix.join(posix.normalize(folders.styles), "index.css");
-  const index = readFile(indexPath);
-  if (index != null && !project.config) {
-    taken.push(indexPath);
-  }
-  const indexText = placeIndexCss({
-    manifest,
-    files: existingIds,
-    folders,
-    existing: index ?? undefined,
-  });
-
-  // The file would import itself, and the app would get none of our styles.
-  if (project.config && posix.normalize(config.css) === indexPath) {
-    const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this is a file of ours. Change "css" to the stylesheet that your app loads.`;
-    return { ok: false, code: "CONFIG", message };
-  }
-  const css = readFile(config.css);
-  if (css == null) {
-    const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this file is not there.`;
-    return { ok: false, code: "CONFIG", message };
-  }
-  const newCss = addStylesheetImport({
-    css,
-    path: config.css,
-    target: indexPath,
-  });
-
-  const { configText: configBefore } = project;
-  // A file that is not there gets the text of this version now.
-  const pins = Object.entries(config.pinned ?? {});
-  const pinned = Object.fromEntries(
-    pins.filter(([id]) => Object.hasOwn(ownFiles, id)),
-  );
-  // A formatter can have another format, so only a new list is a change.
-  const isConfigSame =
-    configBefore != null &&
-    ids.every((id) => config.files.includes(id)) &&
-    pins.every(([id]) => Object.hasOwn(pinned, id));
-  const configText = isConfigSame
-    ? configBefore
-    : formatConfig({ ...config, files: ids, pinned });
-
-  // The options of a formatter can allow what we cannot read, such as a comma
-  // after the last value.
-  const canRead = (text: string) => parseConfig(text).ok;
-
-  // The stylesheet is a file of the person, so it gets no other format.
-  const newTexts = await fileFormat.format([
-    { path: indexPath, text: indexText, before: index },
-    ...(isConfigSame ? [] : [{ path: CONFIG_FILE, text: configText, canRead }]),
-  ]);
-  const getText = (path: string, text: string) => newTexts.get(path) ?? text;
-
-  const value = [
-    { path: indexPath, text: getText(indexPath, indexText), before: index },
-    { path: config.css, text: newCss, before: css },
-    {
-      path: CONFIG_FILE,
-      text: getText(CONFIG_FILE, configText),
-      before: configBefore,
-    },
-  ];
-  return { ok: true, value };
-}
-
 /**
  * Whether the answer to `ui/*` leaves out a component, without Ariakit Plus.
  */
-function isLeftOut({ files }: FilesAnswer, item: Item) {
-  return item.type === "component" && item.files.some((id) => !files[id]);
+function isLeftOut(model: Model, name: Name, { type }: Item) {
+  if (type !== "component") return false;
+  return !model.components.includes(name.replace(/^ui\//, ""));
 }
 
-function getItems(answer: FilesAnswer, config: ProjectConfig): PlanItem[] {
-  const { manifest, files } = answer;
+function getItems(
+  { manifest, files }: FilesAnswer,
+  model: Model,
+  { folders }: ProjectConfig,
+): PlanItem[] {
   const items = Object.entries(manifest.items).filter(
-    ([, item]) => !isLeftOut(answer, item),
+    ([name, item]) => !isLeftOut(model, name, item),
   );
   return items.map(([name, item]) => {
+    const { type, own, entry, url } = item;
     // Without the file, the example is not a part of this project.
-    const hasExample = item.type === "example" && !!files[item.entry];
-    const licenses = item.files
-      .filter((id) => files[id] != null)
-      .map((id) => manifest.files[id]?.license);
-    const { folders } = config;
+    const hasExample = type === "example" && files[entry] != null;
+    const imports = own.flatMap((id) =>
+      Object.values(manifest.files[id]?.imports ?? {}),
+    );
+    const ids =
+      type === "component" || hasExample ? [...own, ...imports] : imports;
+    const isPlus = ids.some(
+      (id) => manifest.files[id]?.license === "Ariakit Plus",
+    );
     return {
       name,
-      license: licenses.includes("Ariakit Plus") ? "Ariakit Plus" : "MIT",
-      url: item.url && new URL(item.url, getOrigin()).href,
+      license: isPlus ? "Ariakit Plus" : "MIT",
+      url: url && new URL(url, getOrigin()).href,
       example: hasExample
-        ? placePath({ id: item.entry, manifest, folders, example: name })
+        ? placePath({ id: entry, manifest, folders, example: name })
         : undefined,
     };
   });
 }
 
-function getPlusNotes(answer: FilesAnswer): Plan["notes"] {
-  const names = Object.entries(answer.manifest.items).flatMap(([name, item]) =>
-    isLeftOut(answer, item) ? name : [],
+function getPlusNotes({ manifest }: FilesAnswer, model: Model): Plan["notes"] {
+  const names = Object.entries(manifest.items).flatMap(([name, item]) =>
+    isLeftOut(model, name, item) ? name : [],
   );
   if (!names.length) return [];
   const [verb, rest] =
@@ -257,9 +172,8 @@ function getPlusNotes(answer: FilesAnswer): Plan["notes"] {
 
 function getNotes({ manifest, files }: FilesAnswer, project: Project) {
   const messages = Object.values(manifest.items).flatMap(({ note, entry }) => {
-    if (!note) return [];
     // The note is about a file that the project does not get.
-    if (!files[entry]) return [];
+    if (!note || files[entry] == null) return [];
     const isNext = Object.hasOwn(project.dependencies, "next");
     return (isNext && note.next) || note.any;
   });
@@ -294,6 +208,23 @@ function checkPackages(
   return { ok: true, value: { packages, install: install.value } };
 }
 
+/** The manifest with only these files, and with the packages that they need. */
+function getNeeded(
+  manifest: FilesAnswer["manifest"],
+  files: FilesAnswer["manifest"]["files"],
+): FilesAnswer["manifest"] {
+  const names = Object.values(files).flatMap(
+    ({ packages = [], devPackages = [] }) => [...packages, ...devPackages],
+  );
+  const packages = Object.fromEntries(
+    [...new Set(names)].sort().flatMap((name) => {
+      const range = manifest.packages[name];
+      return range ? [[name, range]] : [];
+    }),
+  );
+  return { ...manifest, files, packages };
+}
+
 export interface PlanAddOptions
   extends AddOptions, Pick<FindFormattersOptions, "onFormat"> {}
 
@@ -305,6 +236,7 @@ async function makePlan({
   folders,
   imports,
   useClient,
+  edited,
   signal,
   onFormat,
 }: PlanAddOptions): ReturnType<PlanAdd> {
@@ -329,17 +261,19 @@ async function makePlan({
 
   const wrongRange = checkRanges(manifest);
   if (wrongRange) return { ...wrongRange, notice };
-  const packages = checkPackages(client, project, manifest);
-  if (!packages.ok) return { ...packages, notice };
-  const ownIds = Object.values(manifest.items).flatMap(({ own }) => own);
-  const newFiles = getIds(answer.files).sort(
-    (a, b) => Number(ownIds.includes(b)) - Number(ownIds.includes(a)),
-  );
+  // Before the stylesheet, because an old Tailwind CSS has another import. The
+  // packages of our files are known only at the end.
+  const required = checkPackages(client, project, getNeeded(manifest, {}));
+  if (!required.ok) return { ...required, notice };
+  const modelResult = await getModel({ client, manifest, signal });
+  if (!modelResult.ok) return { ...modelResult, notice };
+  const { value: model } = modelResult;
   const chosen = chooseConfig({
     client,
     project,
-    manifest,
-    newFiles,
+    version: manifest.version,
+    model,
+    components: getComponentNames(answer, model),
     css,
     folders,
     imports,
@@ -348,20 +282,43 @@ async function makePlan({
   if (!chosen.ok) return { ...chosen, notice };
   const { config, notes } = chosen.value;
 
-  const items = getItems(answer, config);
-  const examples = items.filter((item) => item.example).map(({ name }) => name);
-  const ownFiles = readOwnFiles(project.path, config, manifest);
   const fileFormat = createFileFormat(project.path, {
     client,
     signal,
     onFormat,
   });
-  const params = { project, config, answer, ownFiles, fileFormat };
-  const planned = await planFiles({ ...params, examples });
-  const { taken, kept } = planned;
-  const settings = await planSettings(params, taken);
-  if (!settings.ok) return { ...settings, notice };
-  const write = [...planned.files, ...settings.value];
+  const composed = await planComposed({
+    client,
+    project,
+    config,
+    answer,
+    model,
+    fileFormat,
+    edited,
+  });
+  if (!composed.ok) return { ...composed, notice };
+  const { examples } = composed.value;
+  const items = getItems(answer, model, config);
+  const planned = await planExamples({
+    project,
+    config,
+    answer: examples,
+    examples: items.filter((item) => item.example).map(({ name }) => name),
+    fileFormat,
+  });
+  const taken = [...planned.taken, ...composed.value.taken];
+  const kept = [...planned.kept, ...composed.value.kept];
+  const write = [...planned.files, ...composed.value.write];
+  const exampleInfos = getIds(examples.files).flatMap((id) => {
+    const info = examples.manifest.files[id];
+    return info ? [[id, info] as const] : [];
+  });
+  const needed = getNeeded(manifest, {
+    ...composed.value.manifest.files,
+    ...Object.fromEntries(exampleInfos),
+  });
+  const packages = checkPackages(client, project, needed);
+  if (!packages.ok) return { ...packages, notice };
   const outside = write.find((file) => !isInside(project.path, file.path));
   if (outside) {
     const message = `${outside.path} leads out of the project.`;
@@ -386,14 +343,15 @@ async function makePlan({
     css: config.css,
     folders: config.folders,
     write: changed,
-    remove: [],
+    remove: composed.value.remove,
     kept,
     conflicts: [],
-    needs: { ...manifest.requires, ...manifest.packages },
+    needs: { ...needed.requires, ...needed.packages },
     ...packages.value,
     notes: [
       ...notes,
-      ...getPlusNotes(answer),
+      ...composed.value.notes,
+      ...getPlusNotes(answer, model),
       ...getNotes(answer, project),
       ...(formatMessage
         ? [{ code: "FORMAT", message: formatMessage } as const]

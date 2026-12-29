@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import type { Plan } from "../src/protocol.ts";
-import { projectConfigSchema } from "../src/protocol.ts";
 import {
   checkDialog,
   dialogCode,
@@ -18,7 +17,7 @@ import {
 } from "./utils/project.ts";
 import { getSignIn, getValue, runWhenAllowed } from "./utils/results.ts";
 import { signIn } from "./utils/sign-in.ts";
-import { getFileIds, readVersion, saveVersions } from "./utils/versions.ts";
+import { readVersion, saveVersions } from "./utils/versions.ts";
 
 test("a person without an account adds a component to a Vite project", async ({
   page,
@@ -51,24 +50,21 @@ test("a person without an account adds a component to a Vite project", async ({
   await runWhenAllowed(add);
 
   const { manifest } = readVersion("second");
-  const config = projectConfigSchema.parse(readJson(path, "ariakit.json"));
-  expect(config).toEqual({
+  expect(readJson(path, "ariakit.json")).toEqual({
     format: 1,
     version: manifest.version,
     css: "src/index.css",
-    earlier: [],
     folders: {
       examples: "src/components",
       components: "src/components/ui",
       styles: "src/components/ui",
-      utils: "src/components/ui/utils",
     },
     endings: "keep",
     useClient: false,
-    files: getFileIds(manifest, "ui/dialog").sort(),
+    components: expect.arrayContaining(["dialog"]),
   });
   expect(readFile(path, "src/index.css")).toMatch(
-    /^@import "tailwindcss";\n@import "\.\/components\/ui\/index\.css";$/m,
+    /^@import "tailwindcss";\n@import "\.\/components\/ui\/ui\.css";\n/m,
   );
 
   const addedFiles = readFolder(path);
@@ -103,7 +99,7 @@ test("a server component of Next.js uses our files", async ({
     `import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { focus } from "@/components/ui/focus";
+import { ink } from "@/components/ui/ink";
 import { Frame } from "@/components/ui/frame";
 ${getDialogImport("@/components/ui/dialog")}
 
@@ -117,7 +113,7 @@ export default async function Home() {
         <h2>Sales report</h2>
       </Frame>
       <Badge $layer="success" render={<strong />}>Paid</Badge>
-      <a href="#more" {...focus.jsx({ $focus: 3 })}>
+      <a href="#more" {...ink.jsx({ $ink: 50 })}>
         Read more
       </a>
       ${dialogCode}
@@ -148,9 +144,7 @@ export default async function Home() {
 
   // Server code can call a style recipe that has a file of its own.
   const link = staticPage.getByRole("link", { name: "Read more" });
-  // The recipe shows its ring only after a key press.
-  await link.press("Shift");
-  await expect(link).toHaveCSS("outline-width", "3px");
+  await expect(link).toHaveClass(/ak-ink/);
 });
 
 test("add installs the packages that a project does not have", async ({
@@ -166,19 +160,17 @@ test("add installs the packages that a project does not have", async ({
   });
   const { path } = project;
   await signIn({ page, machine, path });
-  getValue(await machine.runJson(path, "add", "ui/dialog"));
-
-  const { manifest } = readVersion("second");
-  const ids = getFileIds(manifest, "ui/dialog");
-  const infos = ids.flatMap((id) => manifest.files[id] ?? []);
-  const names = infos.flatMap(({ packages = [] }) => packages);
-  const devNames = infos.flatMap(({ devPackages = [] }) => devPackages);
-  expect(names).toContain("@ariakit/react");
-  const { dependencies, devDependencies } = readPackageJson(path);
-  expect(Object.keys(dependencies)).toEqual(expect.arrayContaining(names));
-  expect(Object.keys(devDependencies)).toEqual(
-    expect.arrayContaining(devNames),
+  const { needs } = getValue(
+    await machine.runJson<Plan>(path, "add", "ui/dialog"),
   );
+
+  const names = Object.keys(needs);
+  expect(names).toEqual(
+    expect.arrayContaining(["@ariakit/react", "@ariakit/tailwind", "clava"]),
+  );
+  const { dependencies, devDependencies } = readPackageJson(path);
+  const installed = Object.keys({ ...dependencies, ...devDependencies });
+  expect(installed).toEqual(expect.arrayContaining(names));
 
   writeFile(path, "src/App.tsx", viteApp);
   await runScript(project, "build");

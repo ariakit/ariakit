@@ -2,12 +2,13 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { formatConfig } from "../config.ts";
 import { findFormatters } from "../format.ts";
-import { placeFiles, placeIndexCss } from "../place-files.ts";
+import { createProjectComposer, placeComposedPath } from "../place-composed.ts";
 import { readProject } from "../project.ts";
-import type { FileId, Manifest, Plan, ProjectConfig } from "../protocol.ts";
+import type { FileId, Plan, ProjectConfig } from "../protocol.ts";
 import { projectConfigSchema } from "../protocol.ts";
+import { placeStylesheet } from "../stylesheet.ts";
 import { getEndings } from "../tsconfig.ts";
-import { getFiles, getVersion } from "./fixtures.ts";
+import { getModel, getVersion } from "./fixtures.ts";
 import type { Version } from "./fixtures.ts";
 import {
   getFakeEslint,
@@ -17,23 +18,11 @@ import {
 import { createProject, readAll } from "./project.ts";
 import type { TestFolder, TestProjectName } from "./project.ts";
 
-/** The ids with everything that they need. */
-export function getAllIds(manifest: Manifest, ids: FileId[]) {
-  const result = new Set(ids);
-  for (const id of result) {
-    const { imports = {}, styles = [] } = manifest.files[id] ?? {};
-    for (const other of [...Object.values(imports), ...styles]) {
-      result.add(other);
-    }
-  }
-  return [...result].sort();
-}
-
 export interface CreateUpdateProjectParams {
   name?: TestProjectName;
   version: Version;
-  /** Each file gets everything that it needs. */
-  ids: FileId[];
+  /** The names of the components, such as `button`. */
+  components: string[];
   folders?: ProjectConfig["folders"];
   imports?: ProjectConfig["imports"];
   /** Formatters that this package has too. The project gets a link to each. */
@@ -41,6 +30,8 @@ export interface CreateUpdateProjectParams {
 }
 
 export interface UpdateProject extends TestFolder {
+  /** The paths of our files at the start. */
+  paths: string[];
   /** The path of one of our files. */
   getPath: (id: FileId) => string;
   readConfig: () => ProjectConfig;
@@ -85,19 +76,18 @@ export function addFakeEslint(
 }
 
 /** Creates a project with our files, as the first `add` leaves it. */
-export function createUpdateProject({
+export async function createUpdateProject({
   name = "vite",
   version,
-  ids,
+  components,
   folders = {
     examples: "src/components/examples",
     components: "src/components/ui",
     styles: "src/components/ui",
-    utils: "src/components/ui/utils",
   },
   imports,
   installed = [],
-}: CreateUpdateProjectParams): UpdateProject {
+}: CreateUpdateProjectParams): Promise<UpdateProject> {
   const folder = createProject(name);
   const packageJson = JSON.parse(folder.read("package.json"));
   for (const packageName of installed) {
@@ -108,42 +98,45 @@ export function createUpdateProject({
 
   const project = readProject(folder.path);
   if (!project.ok) throw new Error(project.message);
-  const { manifest } = getVersion(version);
-  const files = getAllIds(manifest, ids);
+  const versionData = getVersion(version);
+  const settings = {
+    folders,
+    ...(imports && { imports }),
+    endings: getEndings(folder.path, folders.components),
+    useClient: project.value.framework === "next",
+  };
+  const composer = createProjectComposer({
+    model: getModel(versionData),
+    manifest: versionData.manifest,
+    settings,
+    packages: Object.keys(project.value.dependencies),
+  });
+  const composed = await composer.compose({ components });
+  for (const [path, text] of Object.entries(composed.texts)) {
+    folder.write(path, text);
+  }
+  const css = name === "next" ? "app/globals.css" : "src/index.css";
+  const getPath = (id: FileId) => placeComposedPath(id, folders);
+  const text = placeStylesheet({
+    css: folder.read(css),
+    path: css,
+    styles: composed.version.styleOrder.map(getPath),
+    globals: composed.version.globals,
+  });
+  folder.write(css, text);
   const config: ProjectConfig = {
     format: 1,
     version,
-    css: "src/index.css",
-    earlier: [],
-    folders,
-    imports,
-    endings: getEndings(folder.path, folders.components),
-    useClient: project.value.framework === "next",
-    files,
+    css,
+    ...settings,
+    components: composed.version.components,
   };
-  const texts = placeFiles({
-    ...config,
-    manifest,
-    files: getFiles(version, files),
-    packages: Object.keys(project.value.dependencies),
-  });
-  for (const [path, text] of Object.entries(texts)) {
-    folder.write(path, text);
-  }
-  const indexCss = placeIndexCss({ manifest, files, folders });
-  folder.write(`${folders.styles}/index.css`, indexCss);
   folder.write("ariakit.json", formatConfig(config));
-
-  const getPath = (id: FileId) => {
-    const kind = id.slice(0, id.indexOf("/"));
-    const parent = Object.entries(folders).find(([name]) => name === kind)?.[1];
-    return `${parent}${id.slice(kind.length)}`;
-  };
+  const paths = Object.keys(composed.texts);
   const readConfig = () =>
     projectConfigSchema.parse(JSON.parse(folder.read("ariakit.json")));
   const change: UpdateProject["change"] = async (change) => {
-    const files = readConfig().files.map(async (id) => {
-      const path = getPath(id);
+    const files = paths.map(async (path) => {
       folder.write(path, await change(folder.read(path), path));
     });
     await Promise.all(files);
@@ -151,6 +144,7 @@ export function createUpdateProject({
   const remove = (path: string) => rmSync(join(folder.path, path));
   return {
     ...folder,
+    paths,
     remove,
     [Symbol.dispose]: folder[Symbol.dispose],
     getPath,
