@@ -154,6 +154,33 @@ export function createFindImported({
   };
 }
 
+// `from("name")` is a call, such as `Array.from("name")`.
+const textPattern =
+  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*)?(["'`])([^"'`\n]+)\2/g;
+
+/**
+ * The files that a code file may need. It looks at each string, because
+ * `vi.mock("./button")` needs the file too.
+ */
+export function getImportedFiles(
+  path: string,
+  text: string,
+  findImported: FindImported,
+) {
+  const imported = new Set<string>();
+  for (const [, before, , string = ""] of text.matchAll(textPattern)) {
+    // Vite has options after the path, such as `./button.tsx?raw`.
+    const [importText = ""] = string.split("?");
+    // Another string can be a word that is the name of a file, such as "list",
+    // or a link, such as "/list".
+    if (!before && /^(?:[\w-]*$|\/)/.test(importText)) continue;
+    for (const file of findImported(path, importText).paths) {
+      imported.add(file);
+    }
+  }
+  return imported;
+}
+
 interface GetImportTextParams extends ImportSettings {
   /** The file with the import. */
   path: string;
@@ -295,6 +322,7 @@ const declarationPattern =
   /^(import|export)\b(?:([\w$\s,*{}]*?)\bfrom)?\s*(["'])( *)\3;?/;
 const namesPattern =
   /^(\s+type(?=[\s{]))?\s*(?:([\w$]+)\s*,\s*)?\{([^{}]*)\}\s*$/;
+const callPattern = /\b(?:import|require)\s*\(\s*(["'])( *)\1/g;
 
 /** All imports and exports with a path, but not the calls of `import()`. */
 function getDeclarations(text: string, { code, starts }: CodeText) {
@@ -527,19 +555,45 @@ export function moveImports({
     editLines(declaration, lines);
   };
 
+  /**
+   * Changes an import of all names of a file, when the file goes away, and
+   * another one has them now.
+   */
+  const movePath = (importText: string, textStart: number) => {
+    const [file] = findMoved(importText);
+    if (!file?.isSure) return false;
+    const { from, exportAll, getText } = file;
+    const [to, ...others] = exportAll;
+    if (!to || to === from || others.length) return false;
+    const newText = getText(to);
+    if (newText === importText) return true;
+    const end = textStart + importText.length;
+    edits.push({ start: textStart, end, text: newText });
+    moved.push({ from, to, names: [] });
+    return true;
+  };
+
   /** Where the paths start that need no other look. */
   const done = new Set<number>();
   for (const declaration of declarations) {
-    const { inBraces, namespace, star, importText, textStart } = declaration;
+    const { inBraces, star, importText, textStart } = declaration;
     if (inBraces != null || star) {
       const move = star ? moveStar : moveNames;
       for (const file of findMoved(importText)) {
         move(declaration, file);
       }
-    } else if (namespace) {
+    } else if (!movePath(importText, textStart)) {
       continue;
     }
     done.add(textStart);
+  }
+  for (const match of code.matchAll(callPattern)) {
+    const [call, , string = ""] = match;
+    const textStart = match.index + call.length - 1 - string.length;
+    const importText = text.slice(textStart, textStart + string.length);
+    if (movePath(importText, textStart)) {
+      done.add(textStart);
+    }
   }
   // What stays can be an import that is not clear, a mock, or an example.
   const words = text.split(/[^\w$.]+/);
@@ -555,19 +609,26 @@ export function moveImports({
       (declaration) => declaration.textStart === textStart,
     );
     for (const file of findMoved(importText)) {
+      const { from, names, exportAll } = file;
+      const star = /^export\s+type\b/.test(before) ? "types" : "all";
+      const allMoves = getStarMoves(file, { star, importText });
       // This one has no names that the file can use.
       if (before.startsWith("export")) {
-        const star = /^export\s+type\b/.test(before) ? "types" : "all";
-        addUnsafe(getStarMoves(file, { star, importText }), importText);
+        addUnsafe(allMoves, importText);
         continue;
       }
-      for (const [name, to] of file.names) {
+      const used = [...names].filter(([name]) => {
         const usage = declaration ? `${declaration.namespace}.${name}` : name;
-        const isUsed = words.some(
+        return words.some(
           (word) => word === usage || word.endsWith(`.${usage}`),
         );
-        if (!isUsed) continue;
-        addUnsafe([{ from: file.from, to, names: [name] }], importText);
+      });
+      if (!used.length && !exportAll.includes(from)) {
+        // The file goes away, so the import breaks also without a name.
+        addUnsafe(allMoves, importText);
+      }
+      for (const [name, to] of used) {
+        addUnsafe([{ from, to, names: [name] }], importText);
       }
     }
   }

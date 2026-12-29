@@ -50,8 +50,11 @@ test("finds an export that is gone", () => {
     "ui/a.ts would lose its default export, which you added.",
   );
   expect(find('export { one, default } from "./b.ts";')).toBeUndefined();
-  // Nobody can tell, or the file is gone.
-  expect(find('export * from "./b.ts";')).toBeUndefined();
+  // Nobody can tell, but a default export never comes with the others.
+  const all = 'export * from "./b.ts";';
+  expect(find(`${all}\nexport default 1;`)).toBeUndefined();
+  expect(find(all)).toMatch("ui/a.ts would lose its default export");
+  // The file is gone.
   expect(find("")).toBeUndefined();
 });
 

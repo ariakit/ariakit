@@ -101,7 +101,9 @@ export function createProjectComposer({
         const names = getImportedNames(splitCode(id, files[id] ?? "").head);
         const imports = { ...info.imports };
         for (const [text, target] of Object.entries(info.imports)) {
-          if (!target.startsWith("utils/")) continue;
+          // A composed style recipe has no file with this ending.
+          const isStyles = target.endsWith(".styles.ts");
+          if (!target.startsWith("utils/") && !isStyles) continue;
           if (target.endsWith(".server.ts")) {
             const file = composer.composeModule(target);
             const helper = await writeModule(file, manifest);
@@ -134,18 +136,16 @@ export function createProjectComposer({
       const composition = composer.compose({ components, whole });
       const version = await composeVersion(composition, manifest);
       const { folders, imports, endings, useClient } = settings;
-      const files = components.length
-        ? placeFiles({
-            manifest: version.manifest,
-            files: version.files,
-            folders,
-            imports,
-            endings,
-            useClient,
-            packages,
-            existing,
-          })
-        : {};
+      const files = placeFiles({
+        manifest: version.manifest,
+        files: version.files,
+        folders,
+        imports,
+        endings,
+        useClient,
+        packages,
+        existing,
+      });
       const pieces: PlacedFiles["pieces"] = {};
       for (const id of getIds(version.files)) {
         const path = placeComposedPath(id, folders);

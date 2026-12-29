@@ -2,12 +2,20 @@
 // break the code of a person stops, also for a reason that no other rule knows.
 import { findLinks } from "./import-graph.ts";
 import { getImportedNames } from "./merge-imports.ts";
-import { getUsedNames, splitCode, trySplitCode } from "./split-code.ts";
+import { getUsedNames, hasJsx, splitCode, trySplitCode } from "./split-code.ts";
 import type { CodeBlock, SplitCode } from "./split-code.ts";
 
 /** The names that other files can import, with `*` for all of a module. */
 export function getExports(blocks: Pick<CodeBlock, "exports">[]) {
   return new Set(blocks.flatMap(({ exports }) => exports));
+}
+
+/**
+ * Whether other files can have a name of a file. With `export *`, nobody can
+ * tell, but this never exports the default of the other file.
+ */
+function canImport(exported: Set<string>, name: string) {
+  return exported.has(name) || (exported.has("*") && name !== "default");
 }
 
 /** The names that a file has twice, also when it only exports them twice. */
@@ -86,8 +94,7 @@ export function findBrokenCode({
     const code = readCode(after, path);
     if (!code || !after.get(path)) continue;
     const exported = getExports(code.blocks);
-    if (exported.has("*")) continue;
-    const [name] = names.difference(exported);
+    const name = [...names].find((name) => !canImport(exported, name));
     if (!name) continue;
     const text = name === "default" ? "default export" : `export ${name}`;
     return `${path} would lose its ${text}, which you added. Put that export into a file of your own first.`;
@@ -99,10 +106,10 @@ export function findBrokenCode({
       [...targets].flatMap(([from, links]) => {
         const code = readCode(texts, from);
         const exported = getExports(code?.blocks ?? []);
-        // Nobody can tell, also when the file has a syntax error.
-        if (!code || exported.has("*")) return [];
+        // With a syntax error, nobody can tell.
+        if (!code) return [];
         return links.flatMap(({ imported: name }) =>
-          name === "*" || exported.has(name) ? [] : { path, name, from },
+          name === "*" || canImport(exported, name) ? [] : { path, name, from },
         );
       }),
     );
@@ -119,6 +126,13 @@ export function findBrokenCode({
   for (const [path, sources] of codePaths) {
     const code = readCode(after, path);
     if (!code) continue;
+    const findJsx = ({ blocks }: SplitCode) =>
+      blocks.find(({ text }) => hasJsx(text));
+    const jsx = path.endsWith(".ts") && findJsx(code);
+    if (jsx && !findJsx(readCode(before, path) ?? code)) {
+      const [name = "your code"] = jsx.names;
+      return `${path} would have the JSX of ${name}, which works only in a file with the ending .tsx. Move this JSX to a component of your own first.`;
+    }
     const codes = [ours[path], ...[...sources].map((path) => before.get(path))]
       .map((text) => trySplitCode(path, text ?? ""))
       .filter((code) => code != null);

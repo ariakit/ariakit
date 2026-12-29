@@ -1,5 +1,6 @@
 // Shows the source of a component as `add` writes it, so that a person or an
 // agent knows the code before it is in the project.
+import { getNeededIds } from "./compose/compose-version.ts";
 import type { Model } from "./compose/model.ts";
 import { createProjectComposer } from "./place-composed.ts";
 import { getIds } from "./place-files.ts";
@@ -17,9 +18,9 @@ function getImports({ files }: Manifest, ids: FileId[]) {
   return ids.flatMap((id) => Object.values(files[id]?.imports ?? {}));
 }
 
-/** The packages of the own files, and of the files that they import. */
+/** The packages of the own files, and of all files that they need. */
 function getPackages(manifest: Manifest, own: FileId[]) {
-  const names = [...own, ...getImports(manifest, own)].flatMap((id) => {
+  const names = getNeededIds(own, manifest.files).flatMap((id) => {
     const { packages = [], devPackages = [] } = manifest.files[id] ?? {};
     return [...packages, ...devPackages];
   });

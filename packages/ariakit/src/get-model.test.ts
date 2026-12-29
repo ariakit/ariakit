@@ -59,6 +59,15 @@ test("loads a model once, and keeps it for the next command", async () => {
   expect(takeParts(context)).toEqual([]);
 });
 
+test("a stopped command loads no model, also from its file", async () => {
+  await using context = await startSignedInServer();
+  const manifest = await getManifest();
+  const reason = new Error("stopped");
+  await load(manifest);
+  takeParts(context);
+  await expect(load(manifest, AbortSignal.abort(reason))).rejects.toBe(reason);
+});
+
 test("loads a model again when its file is broken", async () => {
   await using context = await startSignedInServer();
   const manifest = await getManifest();

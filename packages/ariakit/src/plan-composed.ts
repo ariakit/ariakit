@@ -15,17 +15,15 @@ import type { Model } from "./compose/model.ts";
 import { CONFIG_FILE, formatConfig, parseConfig } from "./config.ts";
 import { readTextFile } from "./files.ts";
 import type { FileFormat } from "./format-files.ts";
+import { readText, writeText } from "./merge.ts";
 import { getCommand } from "./next-steps.ts";
-import { findFilesInWay } from "./own-files.ts";
+import { findFilesInWay, readComposedFiles } from "./own-files.ts";
 import { createProjectComposer, placeComposedPath } from "./place-composed.ts";
 import type { ComposedProject } from "./place-composed.ts";
-import { getIds } from "./place-files.ts";
 import type { Project } from "./project.ts";
 import type {
   Client,
-  FileId,
   FilesAnswer,
-  Folders,
   Manifest,
   Name,
   Plan,
@@ -69,30 +67,13 @@ export function getComponentNames({ manifest }: FilesAnswer, model: Model) {
     // An example imports only components.
     return item.own.flatMap((id) =>
       Object.values(manifest.files[id]?.imports ?? {}).flatMap(
-        (target) => /^components\/([\w-]+)\.tsx$/.exec(target)?.[1] ?? [],
+        (target) =>
+          /^components\/([\w-]+)(?:\.styles)?\.tsx?$/.exec(target)?.[1] ?? [],
       ),
     );
   });
   // Without Ariakit Plus, `ui/*` leaves out the ones that need it.
   return [...new Set(names)].filter((name) => model.components.includes(name));
-}
-
-/** The composed files that the project has, by their paths and by their ids. */
-export function readComposedFiles(
-  project: string,
-  version: Manifest,
-  folders: Folders,
-) {
-  const mine = new Map<string, string>();
-  const existing: Record<FileId, string> = {};
-  for (const id of getIds(version.files)) {
-    const path = placeComposedPath(id, folders);
-    const text = readTextFile(join(project, path));
-    if (text == null) continue;
-    mine.set(path, text);
-    existing[id] = text;
-  }
-  return { mine, existing };
 }
 
 function getEditedNote(
@@ -286,9 +267,13 @@ export async function planConfig(
   // after the last value.
   const canRead = (text: string) => parseConfig(text).ok;
   const texts = await fileFormat.format([{ path: CONFIG_FILE, text, canRead }]);
+  const newText = texts.get(CONFIG_FILE) ?? text;
   return {
     path: CONFIG_FILE,
-    text: texts.get(CONFIG_FILE) ?? text,
+    text:
+      configText == null
+        ? newText
+        : writeText(readText(newText).text, readText(configText)),
     before: configText,
   };
 }
@@ -320,18 +305,19 @@ export async function planComposed({
       plain.version.manifest,
       folders,
     );
-    // The person can import our files in another way than we do.
-    const base = await composer.compose({
-      components: before,
-      whole,
-      existing,
-    });
+    // Before the first `add`, no file is ours. After it, `ui.css` stays also
+    // without a component, because the stylesheet imports it.
+    const isNew = !project.config;
+    const base = isNew
+      ? { texts: {}, pieces: {} }
+      : // The person can import our files in another way than we do.
+        await composer.compose({ components: before, whole, existing });
     const components = composer.add({ components: before, names, whole });
     let next: ComposedProject | undefined;
     const changes = await changeFiles({
       base,
       whole,
-      mine: before.length ? mine : new Map(),
+      mine: isNew ? new Map() : mine,
       importPath: config.imports?.components,
       forms: fileFormat.getForms(),
       answer: edited ?? (client === "mcp" ? "split" : undefined),

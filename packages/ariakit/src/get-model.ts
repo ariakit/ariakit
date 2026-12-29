@@ -40,6 +40,7 @@ async function loadPart({
 }
 
 async function getPart(params: GetPartParams): Promise<Result<Model>> {
+  params.signal?.throwIfAborted();
   const saved = readSavedModel(params.hash);
   const result: Result<unknown> =
     saved == null

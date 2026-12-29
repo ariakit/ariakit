@@ -26,7 +26,8 @@ test("reads what each file imports from the others", () => {
     ["src/ui/b.tsx", ["src/ui/c.ts", ["c"]]],
     ["src/ui/c.ts"],
     ["src/ui/d.ts", ["src/ui/a.tsx", ["*"]], ["src/ui/b.tsx", ["b"]]],
-    ["src/ui/e.tsx"],
+    // An import without a name runs the file too.
+    ["src/ui/e.tsx", ["src/ui/a.tsx", []]],
   ]);
 });
 

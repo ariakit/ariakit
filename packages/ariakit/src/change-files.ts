@@ -26,7 +26,6 @@ import {
   findLine,
   mergeTexts,
   readText,
-  removeFormat,
   replaceUnedited,
   writeText,
 } from "./merge.ts";
@@ -34,6 +33,7 @@ import type { FileText, Side } from "./merge.ts";
 import { getDeclaredNames, keepOrder, placeOwnCode } from "./own-code.ts";
 import type { NewBlock, NewBlocks } from "./own-code.ts";
 import type { Conflict, Result } from "./protocol.ts";
+import { isSameCode } from "./same-code.ts";
 import {
   addNamedExport,
   getUsedNames,
@@ -105,9 +105,11 @@ export interface LeftCode {
   component: string;
   /**
    * Whether the new version does not have the component at all. The person then
-   * keeps it only with an edit, and when they choose their side.
+   * keeps it with an edit, when they choose their side.
    */
   isGone?: boolean;
+  /** Whether the app imports it. Then it also stays without an edit. */
+  isUsed?: boolean;
 }
 
 export interface ChangedFile {
@@ -374,7 +376,7 @@ export async function changeFiles({
         text != null &&
         (removeExport(text) === removeExport(baseText) ||
           // Without a formatter that we know, each line can look like an edit.
-          (!forms.length && removeFormat(text) === removeFormat(baseText)));
+          (!forms.length && isSameCode(path, text, baseText)));
       states.set(piece.key, {
         key: piece.key,
         path,
@@ -489,8 +491,7 @@ export async function changeFiles({
         return { result: { path, text, before: raw } };
       }
       const isOnlyFormat =
-        !forms.length &&
-        removeFormat(readText(raw).text) === removeFormat(baseText);
+        !forms.length && isSameCode(path, readText(raw).text, baseText);
       if (!isOnlyFormat) return { file: await openFile(path, raw) };
       const text = nextText == null ? null : writeText(nextText, readText(raw));
       return { result: { path, text, before: raw }, hasOtherFormat: true };
@@ -728,12 +729,13 @@ export async function changeFiles({
     conflict.parts.sort((a, b) => a.line - b.line);
     conflictsByPath.set(path, conflict);
   }
-  /** The file of each removed component that has an edit. */
-  const goneFiles = new Map<string, string>();
+  /** The files of each removed component that have an edit. */
+  const goneFiles = new Map<string, Set<string>>();
   for (const { component, path, isGone } of left) {
     const file = editedFiles.get(path);
-    if (!isGone || !file || goneFiles.has(component)) continue;
-    goneFiles.set(component, path);
+    const paths = goneFiles.get(component) ?? new Set();
+    if (!isGone || !file || paths.has(path)) continue;
+    goneFiles.set(component, paths.add(path));
     const baseText = await file.format(base.texts[path] ?? "");
     const parts = findEdits(file.file.text, baseText);
     conflictsByPath.set(path, { path, kind: "removed", parts });
@@ -741,6 +743,15 @@ export async function changeFiles({
   const chosen = chooseSides?.([...conflictsByPath.values()]);
   if (chosen && !chosen.ok) return { ok: false, failure: chosen };
   const sides = chosen?.value ?? new Map<string, Side>();
+  for (const [component, paths] of goneFiles) {
+    const [mine, deleted] = (["mine", "new"] as const).map((side) =>
+      [...paths].find((path) => sides.get(path) === side),
+    );
+    if (!mine || !deleted) continue;
+    // The code needs its styles, and nothing else would use them.
+    const message = `The new version has no ui/${component}, and you chose to keep ${mine} and to delete ${deleted}. Choose the same side for both files.`;
+    return { ok: false, failure: { ok: false, code: "CONFIG", message } };
+  }
   for (const [key, { state, texts }] of conflicts) {
     mergedTexts.set(key, texts[sides.get(state.path) ?? "mine"]);
   }
@@ -995,9 +1006,10 @@ export async function changeFiles({
 
   // The files that the code of `left` comes from, also when they do not change.
   const sources = new Map(editedFiles);
-  const stays = ({ component, isGone }: LeftCode) => {
-    const path = goneFiles.get(component);
-    return !isGone || (!!path && sides.get(path) !== "new");
+  const stays = ({ component, isGone, isUsed }: LeftCode) => {
+    if (!isGone) return true;
+    const [path] = goneFiles.get(component) ?? [];
+    return path ? sides.get(path) !== "new" : !!isUsed;
   };
   const groups = Map.groupBy(left.filter(stays), ({ path }) => path);
   for (const [path, codes] of groups) {
@@ -1288,7 +1300,7 @@ export async function changeFiles({
 
   const editedPaths = new Set<string>();
   // With the new side, such a file goes away with the own code in it.
-  for (const path of goneFiles.values()) {
+  for (const path of [...goneFiles.values()].flatMap((paths) => [...paths])) {
     if (sides.get(path) !== "new") continue;
     if (newBlocks.get(path)?.some(({ key }) => key)) continue;
     newBlocks.set(path, []);
@@ -1372,7 +1384,8 @@ export async function changeFiles({
   // Nobody writes the plan before each conflict has a side, and the new side
   // can solve what this finds.
   const hasSides = conflictsByPath.keys().every((path) => sides.has(path));
-  if (editedFiles.size && hasSides) {
+  // The code that stays is ours, but only here it is a file of its own.
+  if ((editedFiles.size || groups.size) && hasSides) {
     const paths = [...new Set([...mine.keys(), ...results.keys()])].filter(
       (path) => !path.endsWith(".css"),
     );
@@ -1478,9 +1491,10 @@ function getClashFailure({ path, from, names }: ClashFailureParams) {
 type ImportLoop = NonNullable<ReturnType<typeof findImportLoop>>;
 
 function getLoopFailure({ importer, imported, names }: ImportLoop) {
-  const list = names.includes("*")
-    ? "everything"
-    : new Intl.ListFormat("en").format(new Set(names));
+  const list =
+    !names.length || names.includes("*")
+      ? "everything"
+      : new Intl.ListFormat("en").format(new Set(names));
   const message = `${importer} would import ${list} from ${imported}, and ${imported} needs ${importer} too, so the app could not load. Move that code to a file of your own, or use it in another place, first.`;
   return { ok: false, code: "CONFIG", message } as const;
 }

@@ -1,6 +1,10 @@
 import { posix } from "node:path";
 import { expect, test } from "vitest";
-import { createFindImported, moveImports } from "./update-imports.ts";
+import {
+  createFindImported,
+  getImportedFiles,
+  moveImports,
+} from "./update-imports.ts";
 import type { MovedFile } from "./update-imports.ts";
 
 const page = "src/pages/orders.tsx";
@@ -374,6 +378,54 @@ import { ButtonGroup } from "../components/ui/button";
   }
 });
 
+test("an import of a whole file follows it to its new file", () => {
+  const importText = "../components/ui/button";
+  const getTexts = (path: string) => [
+    `import * as ui from "${path}";\n`,
+    `export * as ui from "${path}";\n`,
+    `export const load = () => import("${path}");\n`,
+    `const ui = require('${path}');\n`,
+    `import "${path}";\n`,
+  ];
+  const names = new Map([
+    ["Button", group],
+    ["ButtonGroup", group],
+  ]);
+  const files = new Map([[button, { names, exportAll: [group] }]]);
+  const newTexts = getTexts("../components/ui/button-group");
+  for (const [index, text] of getTexts(importText).entries()) {
+    expect(move(text, page, files)).toEqual({
+      text: newTexts[index],
+      moved: [{ from: button, to: group, names: [] }],
+      unsafe: [],
+    });
+  }
+  // A test can mock only some of the names, and two files can have them now.
+  const mock = `vi.mock("${importText}");\n`;
+  const all = { from: button, to: group, names: [...names.keys()], importText };
+  expect(move(mock, page, files)).toEqual({
+    text: mock,
+    moved: [],
+    unsafe: [all],
+  });
+  const split = new Map([
+    [
+      button,
+      {
+        names: new Map([...names, ["getPart", part]]),
+        exportAll: [group, part],
+      },
+    ],
+  ]);
+  for (const text of getTexts(importText)) {
+    expect(move(text, page, split)).toEqual({
+      text,
+      moved: [],
+      unsafe: [all, { ...all, to: part, names: ["getPart"] }],
+    });
+  }
+});
+
 test("says which names an `export *` leaves out", () => {
   const importText = "../components/ui/button";
   const star = `export * from "${importText}";`;
@@ -639,4 +691,33 @@ test("a moved name gets the import path of its folder", () => {
   expect(moveEdge("src/components", "src/lib/edge.ts")).toBe(
     `import { edge } from "../lib/edge";\n`,
   );
+});
+
+test("finds the files that a file may need", () => {
+  const text = `import { Menu } from "../lib/menu";
+import "../index.css";
+vi.mock('@/components/ui/dialog');
+const path = \`./orders\`;
+const text = "It isn't a path";
+const name = "button";
+const link = "/orders/button";
+import { cx } from "@acme/ui/button";
+`;
+  const find = (text: string) =>
+    [...getImportedFiles(page, text, findImported)].sort();
+  expect(find(text)).toEqual([
+    "src/components/ui/dialog.tsx",
+    "src/index.css",
+    "src/lib/menu/index.ts",
+    page,
+  ]);
+  // An import that is not clear may need each of them.
+  expect(find('import { cx } from "@ui/button";')).toEqual([
+    button,
+    "src/lib/button.ts",
+  ]);
+  // Vite has options after the path.
+  expect(find('import code from "../components/ui/button.tsx?raw";')).toEqual([
+    button,
+  ]);
 });

@@ -53,7 +53,9 @@ interface PrintParams {
 function printImports({ from, names, sample, before }: PrintParams) {
   const quote = sample.includes("'") ? "'" : '"';
   const end = sample.trimEnd().endsWith(";") || !sample ? ";" : "";
-  const source = `from ${quote}${from}${quote}${before?.end ?? ""}${end}`;
+  // A name can come from another file, together with its import.
+  const attributes = before?.end || names.find(({ end }) => end)?.end || "";
+  const source = `from ${quote}${from}${quote}${attributes}${end}`;
   const lines = names
     .filter(({ imported }) => imported === "*")
     .map(
@@ -66,7 +68,7 @@ function printImports({ from, names, sample, before }: PrintParams) {
     );
     const main = group.find(({ imported }) => imported === "default");
     const others = group
-      .filter(({ imported }) => imported !== "default")
+      .filter((name) => name !== main)
       .map(({ imported, local }) =>
         imported === local ? local : `${imported} as ${local}`,
       );

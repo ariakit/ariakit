@@ -1,4 +1,5 @@
 import { chooseImports } from "./choose-config.ts";
+import { readComposedFiles } from "./own-files.ts";
 import { placeFiles } from "./place-files.ts";
 import type { Project } from "./project.ts";
 import type {
@@ -26,7 +27,18 @@ export const defaultImports: ImportConfig = {
   useClient: false,
 };
 
-function placeCode(answer: DocsAnswer, config: ImportConfig) {
+interface PlaceCodeOptions {
+  /** Our files that the project has, so that new imports look the same. */
+  existing?: Record<FileId, string>;
+  /** The names of all dependencies of the project. */
+  packages?: string[];
+}
+
+function placeCode(
+  answer: DocsAnswer,
+  config: ImportConfig,
+  { existing, packages = [] }: PlaceCodeOptions = {},
+) {
   const { name, manifest, source } = answer;
   if (!source) return null;
   const files = placeFiles({
@@ -36,7 +48,8 @@ function placeCode(answer: DocsAnswer, config: ImportConfig) {
     imports: config.imports,
     endings: config.endings,
     useClient: config.useClient,
-    packages: [],
+    packages,
+    existing,
     examples: manifest.items[name]?.type === "example" ? [name] : [],
   });
   const entries = Object.entries(files).filter(([path]) =>
@@ -53,8 +66,14 @@ export function placeSource(answer: ComposedDocs, project?: Project) {
   const { version, model } = answer;
   if (!project || !model) return placeCode(answer, defaultImports);
   const { config } = project;
-  const imports = config ?? chooseImports({ project, version, model });
-  return placeCode(answer, imports);
+  if (!config) {
+    return placeCode(answer, chooseImports({ project, version, model }));
+  }
+  const { path, dependencies } = project;
+  return placeCode(answer, config, {
+    ...readComposedFiles(path, answer.manifest, config.folders),
+    packages: Object.keys(dependencies),
+  });
 }
 
 /** The code as one text, with the path of each file above it. */

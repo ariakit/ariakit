@@ -100,9 +100,7 @@ export function getAddCommand({
 
 export function getAddText(plan: Plan, notice?: string) {
   const { project, from, to, items, css, write, remove, kept } = plan;
-  const changedPaths = new Set(
-    write.flatMap(({ path, before }) => (before == null ? [] : path)),
-  );
+  const changedPaths = new Set(write.map(({ path }) => path));
   const names = new Intl.ListFormat("en").format(
     items.map((item) =>
       isExample(item) ? `the UI components of ${item.name}` : item.name,
@@ -128,7 +126,7 @@ export function getAddText(plan: Plan, notice?: string) {
         remove.map(({ path }) => path),
       ),
       getPathList(
-        "Changed files that keep the changes of the user:",
+        "New and changed files with changes of the user:",
         kept.filter((path) => changedPaths.has(path)),
       ),
       getPathList(

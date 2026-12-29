@@ -94,11 +94,6 @@ export function mergeTexts(mine: string, base: string, next: string) {
   };
 }
 
-/** Takes out what a formatter adds, removes, or replaces. */
-export function removeFormat(text: string) {
-  return text.replace(/[\s"'`,;()]/g, "");
-}
-
 /** The lines that the person changed in a file of ours. */
 export function findEdits(text: string, ourText: string): Conflict["parts"] {
   const lines = text.split("\n");

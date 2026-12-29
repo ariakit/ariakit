@@ -1,8 +1,8 @@
+import { createHash } from "node:crypto";
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { joinModels, modelSchema } from "../compose/model.ts";
 import type { Model } from "../compose/model.ts";
-import { getModelHash } from "../model-cache.ts";
 import type { FileId } from "../protocol.ts";
 import {
   manifestSchema,
@@ -17,6 +17,14 @@ export const TEST_NOTICE = "This is a local version of Ariakit.";
 export const fixturesPath = join(import.meta.dirname, "../../fixtures");
 
 const versionsPath = join(fixturesPath, "versions");
+
+/**
+ * As the server makes it. The one of the program is in a module with `using`,
+ * which Node.js 22 does not know, and `test-package.ts` runs there too.
+ */
+function getHash(text: string) {
+  return createHash("sha256").update(text).digest("hex");
+}
 
 function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -102,8 +110,8 @@ export function lockComponents(
   };
   const modelTexts = { free: pick(false), plus: pick(true) };
   const models = {
-    free: getModelHash(modelTexts.free),
-    plus: getModelHash(modelTexts.plus),
+    free: getHash(modelTexts.free),
+    plus: getHash(modelTexts.plus),
   };
   return {
     ...version,

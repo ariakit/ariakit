@@ -240,6 +240,11 @@ test.each([
   ["for (const text of value) use(text);", ["value", "use"]],
   ["try {} catch (text) { use(text); }", ["use"]],
   ["type Get = (text: Value) => typeof value", ["Get", "Value", "value"]],
+  ["function get() { type value = 1; return value(); }", ["get", "value"]],
+  [
+    "switch (value) { case 1: { let text; } default: const value = 1; }",
+    ["value"],
+  ],
   ["function get<T>(text: T) {}", ["get", "T"]],
   ["const get = <T>(text: T) => value", ["get", "T", "value"]],
   ["export { a, b as c };", ["a", "b"]],
@@ -293,16 +298,17 @@ export function get(value: unknown) {
   return String(value);
 }
 type Tone = 1;
-export const Tone = 1;
+export const Tone = 1, HUE = 2;
 export { a } from "./a.ts";
 export { type b } from "./a.ts";
 `,
   );
+  expect(blocks[1]?.names).toEqual(["Tone", "HUE"]);
   expect(
     blocks.map(({ id, exports, isType }) => ({ id, exports, isType })),
   ).toEqual([
     { id: "get", exports: ["get"], isType: false },
-    { id: "Tone", exports: ["Tone"], isType: false },
+    { id: "Tone", exports: ["Tone", "HUE"], isType: false },
     { id: "export from ./a.ts", exports: ["a"], isType: false },
     { id: "export from ./a.ts #2", exports: ["b"], isType: false },
   ]);

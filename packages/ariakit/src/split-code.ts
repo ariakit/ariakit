@@ -12,6 +12,8 @@ export interface ImportedName {
   /** The name in this file. */
   local: string;
   type: boolean;
+  /** What follows the path, such as `with { type: "json" }`. */
+  end?: string;
 }
 
 export interface ImportStatement {
@@ -64,7 +66,7 @@ export class CodeError extends Error {
 
 // The parts of a syntax tree of Babel that this file reads. Each other property
 // is one of these too, or nothing that we need.
-interface Node {
+export interface Node {
   type: string;
   start: number;
   end: number;
@@ -91,26 +93,39 @@ interface Node {
   param?: Node | null;
   cases?: Node[];
   consequent?: Node | Node[] | null;
+  expression?: Node;
 }
 
 interface Statement extends CodeBlock {
   isHead: boolean;
 }
 
-function parseStatements(path: string, text: string): Node[] {
+interface ParsedCode {
+  statements: Node[];
+  comments: Node[];
+}
+
+export function parseFile(path: string, text: string): ParsedCode {
   const parser = babel.parsers["babel-ts"];
   if (!parser) throw new Error("Prettier has no parser for TypeScript");
   try {
     // The type of the options is the one of the whole formatter.
     const options = { filepath: path } as Parameters<typeof parser.parse>[1];
-    const { program }: { program: { directives: Node[]; body: Node[] } } =
+    const {
+      program,
+      comments,
+    }: { program: { directives: Node[]; body: Node[] }; comments: Node[] } =
       parser.parse(text, options);
-    return [...program.directives, ...program.body];
+    return { statements: [...program.directives, ...program.body], comments };
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
     const [, line] = /\((\d+):\d+\)/.exec(error.message) ?? [];
     throw new CodeError(path, line ? Number(line) : undefined);
   }
+}
+
+function parseStatements(path: string, text: string) {
+  return parseFile(path, text).statements;
 }
 
 /** The name of an identifier, or the text of a name in quotes. */
@@ -150,6 +165,7 @@ function getImport(node: Node, text: string, comment: string) {
   const { source } = node;
   if (node.type !== "ImportDeclaration" || !source) return;
   const from = getName(source);
+  const end = text.slice(source.end, node.end).replace(/;?\s*$/, "");
   const isType = node.importKind === "type";
   const names = (node.specifiers ?? []).map((specifier): ImportedName => {
     const imported =
@@ -159,9 +175,9 @@ function getImport(node: Node, text: string, comment: string) {
           ? "*"
           : getName(specifier.imported);
     const type = isType || specifier.importKind === "type";
-    return { from, imported, local: getName(specifier.local), type };
+    const local = getName(specifier.local);
+    return { from, imported, local, type, ...(end && { end }) };
   });
-  const end = text.slice(source.end, node.end).replace(/;?\s*$/, "");
   return { from, names, comment, end };
 }
 
@@ -215,9 +231,7 @@ function getCodeStatements(path: string, text: string) {
       id,
       text: comment + code,
       names,
-      isType: /^TS(?:TypeAlias|Interface)Declaration$/.test(
-        (node.declaration ?? node).type,
-      ),
+      isType: isTypeNode(node.declaration ?? node),
       exports: getExportedNames(node),
       import: getImport(node, text, comment),
       reexport: getReexport(node, comment),
@@ -239,14 +253,20 @@ function parseStylesheet(path: string, text: string) {
 function getCssStatements(path: string, text: string) {
   const { statements, rest } = parseStylesheet(path, text);
   return {
-    statements: statements.map(({ comment, text }): Statement => {
-      const [start = ""] = text.split(/[{;]/);
+    statements: statements.map(({ node, comment, text }): Statement => {
+      const name = node.type === "atrule" ? node.name : "";
+      const id =
+        node.type === "atrule"
+          ? `@${name} ${node.params}`
+          : node.type === "rule"
+            ? node.selector
+            : text;
       return {
-        id: start.trim().replace(/\s+/g, " "),
+        id: id.trim().replace(/\s+/g, " "),
         text: comment + text,
         names: [],
         exports: [],
-        isHead: /^@(?:import|source|charset)\b/.test(text),
+        isHead: ["import", "source", "charset"].includes(name),
       };
     }),
     rest,
@@ -282,6 +302,7 @@ export function splitCode(path: string, text: string): SplitCode {
     if (block.names.length && previous?.id === id) {
       previous.text += `\n${block.text}`;
       previous.isType &&= block.isType;
+      previous.names = [...new Set([...previous.names, ...block.names])];
       previous.exports = [...new Set([...previous.exports, ...block.exports])];
       continue;
     }
@@ -398,12 +419,24 @@ const nameKeys: Record<string, string[]> = {
   ExportSpecifier: ["exported"],
 };
 
-function isNode(value: unknown): value is Node {
+export function isNode(value: unknown): value is Node {
   return !!value && typeof value === "object" && "type" in value;
 }
 
 function getNodes(value: unknown): Node[] {
   return (Array.isArray(value) ? value : [value]).filter(isNode);
+}
+
+/** Whether a code has elements, which a file with the ending `.ts` cannot. */
+export function hasJsx(code: string) {
+  const isJsx = (node: Node): boolean =>
+    /^JSX(?:Element|Fragment)$/.test(node.type) ||
+    Object.values(node).flatMap(getNodes).some(isJsx);
+  return parseCode(code).some(isJsx);
+}
+
+function isTypeNode({ type }: Node) {
+  return /^TS(?:TypeAlias|Interface)Declaration$/.test(type);
 }
 
 /** The names that a node declares for the code inside of it. */
@@ -417,7 +450,8 @@ function getScopeNames(node: Node): string[] {
   ];
   return [
     ...patterns.flatMap(getPatternNames),
-    ...statements.flatMap(getDeclaredNames),
+    // A type hides no value, and with a name too many, nothing gets lost.
+    ...statements.filter((node) => !isTypeNode(node)).flatMap(getDeclaredNames),
   ];
 }
 
@@ -440,7 +474,8 @@ function addUsedNames(names: Set<string>, node: Node, scope: Set<string>) {
       // Such as `<button>`, which is no variable.
       const isTag = /^JSX(?:Opening|Closing)Element$/.test(type);
       if (isTag && /^[a-z]/.test(child.name ?? "")) continue;
-      addUsedNames(names, child, innerScope);
+      // `switch (value)` is outside of its cases.
+      addUsedNames(names, child, key === "discriminant" ? scope : innerScope);
     }
   }
 }

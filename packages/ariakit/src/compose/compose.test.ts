@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { createProjectComposer } from "../place-composed.ts";
+import type { FileId, Manifest } from "../protocol.ts";
 import { fixturesPath, getModel, getVersion } from "../test-utils/fixtures.ts";
 import { ComposeError, createComposer } from "./compose.ts";
 
@@ -8,11 +9,11 @@ const folder = "src/ui";
 const version = getVersion("2026-12-01");
 const model = getModel(version);
 
-function getProjectComposer() {
+function getProjectComposer(manifest: Manifest = version.manifest) {
   const folders = { examples: "src", components: folder, styles: folder };
   return createProjectComposer({
     model,
-    manifest: version.manifest,
+    manifest,
     settings: { folders, endings: "keep", useClient: false },
     packages: [],
   });
@@ -49,6 +50,28 @@ test("the files of a saved version never change", async () => {
   await expect(texts.join("\n")).toMatchFileSnapshot(
     join(fixturesPath, "composed.txt"),
   );
+});
+
+test("an example gets the composed file of a style recipe", async () => {
+  const id = "examples/dialog.tsx";
+  const text = "../components/frame.styles.ts";
+  const styles: FileId = "components/frame.styles.ts";
+  const { manifest } = version;
+  const info = manifest.files[id];
+  if (!info) throw new Error(`There is no ${id}`);
+  const files = {
+    ...manifest.files,
+    [id]: { ...info, imports: { [text]: styles } },
+  };
+  const composer = getProjectComposer({ ...manifest, files });
+  const composed = await composer.compose({ components: ["frame"] });
+  const examples = await composer.getExamples(
+    { [id]: `import { frame } from "${text}";\n` },
+    composed.version.manifest,
+  );
+  expect(examples.manifest.files[id]?.imports).toEqual({
+    [text]: "components/frame.tsx",
+  });
 });
 
 test("the order of the components changes nothing", () => {

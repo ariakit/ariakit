@@ -109,7 +109,8 @@ async function addTo(version: Version) {
 await check("update keeps an edit and the line ends", async () => {
   const project = await addTo(oldVersion);
   const other = await addTo(newVersion);
-  const path = "src/components/ui/dialog.tsx";
+  // The new version has other code in this file.
+  const path = "src/components/ui/button.tsx";
   for (const folder of [project, other]) {
     folder.write(path, `// mine\n${folder.read(path)}`);
     // Git for Windows writes each file with these line ends.
@@ -130,9 +131,10 @@ await check("update keeps an edit and the line ends", async () => {
 
 await check("update writes nothing with a conflict", async () => {
   const project = await addTo(oldVersion);
-  // The new version has this function in another file.
   const path = "src/components/ui/button.tsx";
-  const text = project.read(path).replace(`role="group"`, `role="toolbar"`);
+  // The new version has another class in this line.
+  const text = project.read(path).replace("touch-manipulation", "touch-none");
+  assert.match(text, /touch-none/);
   project.write(path, text);
   const files = readAll(project);
   const first = await runIn(project, "update");
@@ -144,7 +146,7 @@ await check("update writes nothing with a conflict", async () => {
   // On Windows, a person writes this path with `\\`.
   const second = await runIn(project, "update", "--mine", normalize(path));
   assert.equal(second.exitCode, 0, second.stdout);
-  assert.match(project.read(path), /role="toolbar"/);
+  assert.match(project.read(path), /touch-none/);
   project[Symbol.dispose]();
 });
 
@@ -196,10 +198,15 @@ await check("add installs the packages and writes the files", async () => {
   assert.match(project.read("package.json"), /"@ariakit\/react"/);
   assert(existsSync(join(project.path, "node_modules/@ariakit/react")));
   assert(existsSync(join(project.path, button)), `There is no ${button}`);
-  assert.equal(
-    project.read("src/index.css"),
-    '@import "tailwindcss";\r\n@import "./components/ui/index.css";\r\n',
+  const css = project.read("src/index.css");
+  const imports = ["tailwindcss", "./components/ui/ui.css"];
+  assert.deepEqual(
+    css.split("\r\n").slice(0, 2),
+    imports.map((path) => `@import "${path}";`),
   );
+  assert.match(css, /@theme default \{/);
+  // The new lines have the line ends of the file.
+  assert.doesNotMatch(css, /(?<!\r)\n/);
   assert(!existsSync(join(project.path, ".ariakit.lock")));
 });
 

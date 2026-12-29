@@ -7,8 +7,14 @@ import { ComposeError } from "./compose/compose.ts";
 import { createCssFinder, createDocCssFinder } from "./compose/find-css.ts";
 import type { Model } from "./compose/model.ts";
 import type { FileFormat } from "./format-files.ts";
-import { findMovedKeys, moveKeys, moveNames } from "./move-names.ts";
+import {
+  findImporters,
+  findMovedKeys,
+  moveKeys,
+  moveNames,
+} from "./move-names.ts";
 import type { MovedKeys, MovedNames } from "./move-names.ts";
+import { readComposedFiles } from "./own-files.ts";
 import { createProjectComposer, placeComposedPath } from "./place-composed.ts";
 import type { ComposedProject } from "./place-composed.ts";
 import {
@@ -18,7 +24,6 @@ import {
   planChangedFiles,
   planConfig,
   planStylesheet,
-  readComposedFiles,
 } from "./plan-composed.ts";
 import type { Project } from "./project.ts";
 import type {
@@ -163,6 +168,11 @@ function createGetUses(base: ComposedProject, model: Model): GetUses {
   const cssUnits = new Map(model.css.map((unit) => [unit.key, unit]));
   const findCssUnits = createCssFinder(model.css);
   const findDocUnits = createDocCssFinder(model.css);
+  /** A merged style recipe has the first name of one that has more of them. */
+  const getAliases = (key: string): string[] => {
+    const { alias } = units.get(key) ?? {};
+    return alias ? [key, ...getAliases(alias)] : [key];
+  };
   return (key) => {
     const css = cssUnits.get(key);
     const piece = pieces.get(key);
@@ -170,7 +180,10 @@ function createGetUses(base: ComposedProject, model: Model): GetUses {
       if (!piece) return [];
       // The code of a style recipe that merged into it can use more.
       const targets = [key, ...(piece.merged ?? [])].flatMap(
-        (key) => units.get(key)?.code.names.map(({ target }) => target) ?? [],
+        (key) =>
+          units
+            .get(key)
+            ?.code.names.flatMap(({ target }) => getAliases(target)) ?? [],
       );
       const words = getUsedNames(piece.text);
       const used = targets.filter((target) =>
@@ -339,9 +352,28 @@ export async function updateComposed({
     const nextKeys = new Set(
       Object.values(nextFiles).flatMap((list) => list.map(({ key }) => key)),
     );
+    const getCodePath = (name: string) =>
+      placeComposedPath(`components/${name}.tsx`, config.folders);
+    // An agent changes the app itself, so it only gets the names.
+    const importers =
+      client === "cli" && leftNames.some((name) => !isLocked(name))
+        ? findImporters({
+            project: project.path,
+            settings,
+            packages,
+            ourPaths: new Set(Object.keys(base.texts)),
+          })
+        : new Map<string, string>();
     const possibleCode = allLeftCode
       .filter(({ key, path }) => !path.endsWith(".css") || !nextKeys.has(key))
-      .map((code) => ({ ...code, isGone: !isLocked(code.component) }));
+      .map((code) => {
+        const path = getCodePath(code.component);
+        return {
+          ...code,
+          isGone: !isLocked(code.component),
+          isUsed: mine.has(path) && importers.has(path),
+        };
+      });
     // Our other components can still need a style recipe with the name of one
     // that stays, and both cannot have the file.
     const getPlainPath = (path: string) => path.replace(/\.tsx?$/, "");
@@ -459,13 +491,21 @@ export async function updateComposed({
         inWay: taken,
         manifest: version.manifest,
         notes: [
-          ...goneNames.map(
-            (name) =>
-              ({
-                code: "GONE",
-                message: `The new version has no ui/${name}.`,
-              }) as const,
-          ),
+          ...goneNames.map((name) => {
+            const path = getCodePath(name);
+            // Code that moved has notes of its own, one for each name.
+            const importer = leftNames.includes(name)
+              ? importers.get(path)
+              : undefined;
+            const hint = leftPaths.has(path)
+              ? `Its code stays as it is, because ${importer} seems to import it.`
+              : `${importer} seems to import it, so change that code.`;
+            const message = `The new version has no ui/${name}.`;
+            return {
+              code: "GONE",
+              message: importer ? `${message} ${hint}` : message,
+            } as const;
+          }),
           ...getLeftNote(lockedNames),
           ...getMovedNotes(movedNames),
           ...app.notes,

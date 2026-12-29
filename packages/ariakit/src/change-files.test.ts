@@ -305,6 +305,38 @@ test("keeps the styles that the code of the person uses", async () => {
   ).toMatchObject({ [css]: `${other}\n` });
 });
 
+test("a changed selector is an edit, also without a formatter", async () => {
+  const css = "ui/a.css";
+  const sharedCss = "ui/shared.css";
+  const rule = "@utility ui-a {\n  &[data-text] {\n    color: red;\n  }\n}";
+  const other = "@utility ui-b {\n  color: red;\n}";
+  const mine = rule.replace("&[data-text]", "& [data-text]");
+  const base = { [css]: [rule, other] };
+  // The rule stays in its file, or it goes to another one.
+  expect(
+    await change({
+      base,
+      next: { [css]: [rule] },
+      mine: { [css]: `${mine}\n` },
+    }),
+  ).toEqual({ [css]: `${mine}\n` });
+  expect(
+    await change({
+      base,
+      next: { [css]: [other], [sharedCss]: [rule] },
+      mine: { [css]: `${mine}\n\n${other}\n` },
+    }),
+  ).toEqual({ [css]: `${other}\n`, [sharedCss]: `${mine}\n` });
+  // Without its last bracket, this file has a syntax error.
+  await expect(
+    change({
+      base: { [a]: [gap, getComponent("A", "gap()")] },
+      next: { [a]: [getComponent("A", "1")] },
+      mine: { [a]: `${gap}\n\n${getComponent("A", "gap(")}\n` },
+    }),
+  ).rejects.toThrow("ui/a.tsx has a syntax error in line 6");
+});
+
 test("keeps the imports of a stylesheet above its other lines", async () => {
   const css = "ui/ui.css";
   const [line, source] = ['@import "tailwind";', '@source ".";'];

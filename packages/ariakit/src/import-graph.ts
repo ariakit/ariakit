@@ -44,7 +44,10 @@ export function leadsTo({ from, importer, path, importPath }: LeadsToParams) {
 /** Files with their paths. */
 export type Texts = Iterable<readonly [path: string, text: string]>;
 
-/** Finds the names that each of these files has from another one of them. */
+/**
+ * Finds the names that each of these files has from another one of them. An
+ * import such as `import "./button.tsx"` has none.
+ */
 export function findLinks(texts: Texts, importPath?: string) {
   const codes = [...texts].filter(([path]) => /\.tsx?$/.test(path));
   const links = new Map<string, Map<string, ImportedName[]>>();
@@ -53,8 +56,15 @@ export function findLinks(texts: Texts, importPath?: string) {
     links.set(importer, targets);
     // Nothing changes in a file with an error, so it is not for this command.
     const code = trySplitCode(importer, text);
-    const names = code ? getLinkedNames(code) : [];
-    for (const [from, group] of Map.groupBy(names, ({ from }) => from)) {
+    const names = Map.groupBy(
+      code ? getLinkedNames(code) : [],
+      ({ from }) => from,
+    );
+    for (const { import: statement } of code?.head ?? []) {
+      if (!statement || names.has(statement.from)) continue;
+      names.set(statement.from, []);
+    }
+    for (const [from, group] of names) {
       const path = codes.find(
         ([path]) =>
           path !== importer && leadsTo({ from, importer, path, importPath }),
@@ -74,7 +84,8 @@ export function createImportGraph(texts: Texts, importPath?: string) {
     graph.set(importer, imports);
     for (const [path, names] of targets) {
       const values = names.filter(({ type }) => !type);
-      if (!values.length) continue;
+      // An import without any name runs the file too.
+      if (names.length && !values.length) continue;
       imports.set(
         path,
         values.map(({ imported }) => imported),

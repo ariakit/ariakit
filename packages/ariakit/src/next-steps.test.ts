@@ -204,6 +204,12 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
       message:
         "src/ui/list.tsx would have button twice, because our new code needs the same name there. Rename what is there now, and its uses, first.",
     },
+    {
+      ok: false,
+      code: "CONFIG",
+      message:
+        "src/ui/button.tsx would lose its default export, which you added. Put that export into a file of your own first.",
+    },
   ],
   CSS: [
     {
@@ -387,6 +393,9 @@ test("each error says what to do next", () => {
     Nothing was written. Then run the command again.
 
     CONFIG: src/ui/list.tsx would have button twice, because our new code needs the same name there. Rename what is there now, and its uses, first.
+    Nothing was written. Then run the command again.
+
+    CONFIG: src/ui/button.tsx would lose its default export, which you added. Put that export into a file of your own first.
     Nothing was written. Then run the command again.
 
     CSS: More than one stylesheet imports Tailwind CSS: src/index.css, src/my admin.css.

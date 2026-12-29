@@ -135,12 +135,11 @@ test("an update keeps CRLF, another folder, and the lines of Next.js", async () 
   expect(files[page]).toBe(
     `import { CardTitle } from "@/components/ui/card-title";`,
   );
-  const settings = ["ariakit.json", page, "components/ui/card-title.tsx"];
   // The new files have our line breaks.
+  const newPaths = [page, "components/ui/card-title.tsx"];
   const getOthers = (files: Record<string, string>) =>
-    Object.entries(files).filter(([path]) => !settings.includes(path));
+    Object.entries(files).filter(([path]) => !newPaths.includes(path));
   expect(getOthers(files)).toEqual(getOthers(other.readAll()));
-  expect(project.readConfig()).toEqual(other.readConfig());
 });
 
 test("an update keeps an edit in each file", async () => {
@@ -474,7 +473,10 @@ test("a person can remove the line of useClient from the files", async () => {
 test("says when only the format differs", async () => {
   await using _context = await startSignedInServer();
   using project = await createUpdateProject(old);
-  await project.change((text) => text.replaceAll(";\n", "\n"));
+  // Without its semicolon, a line of a stylesheet has another meaning.
+  await project.change((text, path) =>
+    path.endsWith(".css") ? text : text.replaceAll(";\n", "\n"),
+  );
   const { notes, conflicts, kept } = getValue(await plan(project));
   expect({ conflicts, kept }).toEqual({ conflicts: [], kept: [] });
   const paths = notes.flatMap(({ code, path }) =>

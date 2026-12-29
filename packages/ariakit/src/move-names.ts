@@ -8,7 +8,11 @@ import type { ComposedProject } from "./place-composed.ts";
 import type { Plan } from "./protocol.ts";
 import { readCode } from "./read-code.ts";
 import type { ImportConfig } from "./source.ts";
-import { createFindImported, moveImports } from "./update-imports.ts";
+import {
+  createFindImported,
+  getImportedFiles,
+  moveImports,
+} from "./update-imports.ts";
 import type { MovedFile, MovedImport } from "./update-imports.ts";
 
 /** From the key of a piece in one version to its key in the next one. */
@@ -71,32 +75,17 @@ export function moveKeys<T extends Pick<ComposedProject, "pieces">>(
 /** From the path of our old file to its names, with their new files. */
 export type MovedNames = Map<string, Map<string, string>>;
 
-interface MoveNamesParams {
+interface ReadAppParams {
   project: string;
   settings: ImportConfig;
   /** The names of all dependencies of the project. */
   packages: string[];
   /** The paths of our files before and after the update. */
   ourPaths: Set<string>;
-  names: MovedNames;
-  /** Whether the update deletes a file of ours. */
-  isDeleted: (path: string) => boolean;
-  fileFormat: FileFormat;
 }
 
-/** Changes the imports in the files of the person. */
-export async function moveNames({
-  project,
-  settings,
-  packages,
-  ourPaths,
-  names,
-  isDeleted,
-  fileFormat,
-}: MoveNamesParams): Promise<Pick<Plan, "write" | "notes">> {
-  const write: Plan["write"] = [];
-  const notes: Plan["notes"] = [];
-  if (!names.size) return { write, notes };
+/** Reads the code of the person, and how it imports files. */
+function readApp({ project, settings, packages, ourPaths }: ReadAppParams) {
   const code = readCode(project);
   const mappings = readImportMappings(project);
   const findImported = createFindImported({
@@ -105,6 +94,41 @@ export async function moveNames({
     paths: [...new Set([...code.keys(), ...ourPaths])],
     packages,
   });
+  return { code, mappings, findImported };
+}
+
+/** From the path of each file of ours to a file of the app that needs it. */
+export function findImporters(params: ReadAppParams) {
+  const { code, findImported } = readApp(params);
+  const importers = new Map<string, string>();
+  for (const [path, text] of code) {
+    if (params.ourPaths.has(path)) continue;
+    for (const file of getImportedFiles(path, text, findImported)) {
+      importers.set(file, importers.get(file) ?? path);
+    }
+  }
+  return importers;
+}
+
+interface MoveNamesParams extends ReadAppParams {
+  names: MovedNames;
+  /** Whether the update deletes a file of ours. */
+  isDeleted: (path: string) => boolean;
+  fileFormat: FileFormat;
+}
+
+/** Changes the imports in the files of the person. */
+export async function moveNames({
+  names,
+  isDeleted,
+  fileFormat,
+  ...params
+}: MoveNamesParams): Promise<Pick<Plan, "write" | "notes">> {
+  const write: Plan["write"] = [];
+  const notes: Plan["notes"] = [];
+  if (!names.size) return { write, notes };
+  const { settings, ourPaths } = params;
+  const { code, mappings, findImported } = readApp(params);
   const movedFiles = new Map(
     Array.from(names, ([path, homes]): [string, MovedFile] => {
       const paths = new Set([path, ...homes.values()]);

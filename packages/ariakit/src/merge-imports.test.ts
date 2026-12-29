@@ -132,6 +132,15 @@ test("a value of the person is no import of a type", () => {
   );
 });
 
+test("keeps each name of a default import", () => {
+  const mine = getHead('import foo from "clava";', 'import bar from "clava";');
+  const next = getHead('import { cv } from "clava";');
+  const body = "cv(foo, bar);";
+  expect(mergeHead({ base: [], mine, next, body })).toBe(
+    'import foo, { cv, default as bar } from "clava";',
+  );
+});
+
 test("keeps a name with a comment in the list", () => {
   const mine = getHead(
     "import {",

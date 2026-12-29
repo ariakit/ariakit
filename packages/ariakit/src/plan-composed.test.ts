@@ -1,9 +1,10 @@
 import { rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { describe, expect, test } from "vitest";
 import { readConfig } from "./config.ts";
 import { planAdd } from "./plan-add.ts";
 import type { PlanAddOptions } from "./plan-add.ts";
+import { readProject } from "./project.ts";
 import type { Name, Plan } from "./protocol.ts";
 import { getDocs } from "./requests.ts";
 import { placeSource } from "./source.ts";
@@ -17,6 +18,20 @@ import type { PlanUpdateOptions } from "./update.ts";
 const folder = "src/components/ui";
 const button = `${folder}/button.tsx`;
 
+/**
+ * The files that a stylesheet of the project imports, but that are not there.
+ */
+function findMissingStyles(project: TestFolder) {
+  const files = readAll(project);
+  return Object.entries(files).flatMap(([path, text]) => {
+    if (!path.endsWith(".css")) return [];
+    const imports = text.matchAll(/^@import "(\.[^"]+)"/gm);
+    return Array.from(imports, ([, target = ""]) =>
+      posix.join(posix.dirname(path), target),
+    ).filter((target) => files[target] == null);
+  });
+}
+
 function apply(project: TestFolder, { write, remove }: Plan) {
   for (const { path, text } of write) {
     project.write(path, text);
@@ -24,6 +39,7 @@ function apply(project: TestFolder, { write, remove }: Plan) {
   for (const { path } of remove) {
     rmSync(join(project.path, path));
   }
+  expect(findMissingStyles(project)).toEqual([]);
 }
 
 type AddParams = Partial<Omit<PlanAddOptions, "names" | "project">>;
@@ -854,6 +870,37 @@ export const fancy = cv({ extend: [frame], class: "fancy" });
     expect(readAll(other)).toEqual(before);
   });
 
+  test("a moved helper keeps the attributes of its import", async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    await add(project, ["ui/button"]);
+    const line = 'import tokens from "./tokens.json" with { type: "json" };';
+    project.write(`${folder}/tokens.json`, "{}");
+    edit(project, button, "return typeof", "return tokens.brand ?? typeof");
+    project.write(button, `${line}\n${project.read(button)}`);
+    await add(project, ["ui/input"], { edited: "split" });
+    const control = project.read(`${folder}/control.ts`);
+    expect(control).toContain("tokens.brand ??");
+    expect(control).toContain(line);
+  });
+
+  test("stops when elements would go to a file without them", async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    await add(project, ["ui/button"]);
+    edit(
+      project,
+      button,
+      "return typeof",
+      "if (!value) return <b />;\n  return typeof",
+    );
+    const result = await runAdd(project, ["ui/input"], { edited: "split" });
+    expect(result).toMatchObject({
+      code: "CONFIG",
+      message: `${folder}/control.ts would have the JSX of getSpacing, which works only in a file with the ending .tsx. Move this JSX to a component of your own first.`,
+    });
+  });
+
   test("a file with a syntax error stops the command", async () => {
     await using _context = await startSignedInServer();
     using project = createProject("vite");
@@ -970,6 +1017,7 @@ export const fancy = cv({ extend: [frame], class: "fancy" });
     const select = `${folder}/select.css`;
     const own = '@import "./mine.css";\n';
     project.write(select, `${own}\n${project.read(select)}`);
+    project.write(`${folder}/mine.css`, "");
     // All of our rules in this file are for the input too.
     await add(project, ["ui/input"]);
     expect(project.read(select)).toBe(own);
@@ -1050,6 +1098,14 @@ test("the docs show a component as add writes it", async () => {
   expect(manifest.files["components/input.tsx"]?.imports).toMatchObject({
     "./control.ts": "components/control.ts",
   });
+  // `add` writes new imports as the person has them in our files.
+  const input = `${folder}/input.tsx`;
+  const alias = '"@/components/ui/control.ts"';
+  edit(project, input, '"./control.ts"', alias);
+  const config = readProject(project.path);
+  if (!config.ok) throw new Error(config.message);
+  const placed = placeSource(await read(project.path), config.value);
+  expect(placed?.[input]).toContain(alias);
 });
 
 describe("an update", () => {
@@ -1205,7 +1261,10 @@ describe("an update", () => {
   test("follows a component whose whole file has another name", async () => {
     const note = `${folder}/note.tsx`;
     const message = `${folder}/message.tsx`;
-    const text = 'export * from "./components/ui/note";\n';
+    const text = `export * from "./components/ui/note";
+export * as Tips from "./components/ui/note";
+export const loadTips = () => import("./components/ui/note");
+`;
     const ownComment = "/** Our text. */";
     for (const isEdited of [false, true]) {
       const { context, project } = await createOldProject(["ui/note"]);
@@ -1222,7 +1281,9 @@ describe("an update", () => {
       expect(getComponents(project)).toEqual(["message"]);
       expect(project.read(message)).toContain('isUrgent ? "alert" : "note";');
       expect(project.read(message).includes(ownComment)).toBe(isEdited);
-      expect(project.read("src/ui.ts")).toBe(text.replace("note", "message"));
+      expect(project.read("src/ui.ts")).toBe(
+        text.replaceAll("ui/note", "ui/message"),
+      );
       expect(notes).toContainEqual({
         code: "MOVED",
         path: note,
@@ -1478,6 +1539,126 @@ describe("an update", () => {
     }
   });
 
+  test("keeps a component that is gone and that the app imports", async () => {
+    const badge = `${folder}/badge.tsx`;
+    const page = "src/page.tsx";
+    const text = 'import { Badge } from "./components/ui/badge";\n';
+    for (const client of ["cli", "mcp"] as const) {
+      const { context, project } = await createOldProject([
+        "ui/badge",
+        "ui/frame",
+        "ui/tip",
+      ]);
+      await using _context = context;
+      using _project = project;
+      project.write(page, text);
+      const { notes, conflicts } = await update(project, { client });
+      expect(conflicts).toEqual([]);
+      expect(getComponents(project)).not.toContain("badge");
+      // An agent changes the code of the app itself.
+      const isKept = client === "cli";
+      expect(getFiles(project).includes("badge.tsx")).toBe(isKept);
+      const stay = ` Its code stays as it is, because ${page} seems to import it.`;
+      expect(notes).toContainEqual({
+        code: "GONE",
+        message: `The new version has no ui/badge.${isKept ? stay : ""}`,
+      });
+      if (!isKept) continue;
+      expect(project.read(badge)).toContain("export function Badge");
+      expect(project.read(badge)).not.toContain('from "./');
+      // A style recipe that merged into its own extends another name of this
+      // one.
+      expect(project.read(badge)).toContain("const frame = cv(");
+      expect((await update(project)).write).toEqual([]);
+    }
+    {
+      // Nothing else has its styles here.
+      const { context, project } = await createOldProject(["ui/badge"]);
+      await using _context = context;
+      using _project = project;
+      project.write(page, text);
+      await update(project);
+      expect(getFiles(project)).toEqual(["badge.css", "badge.tsx", "ui.css"]);
+      expect(project.read("src/index.css")).toContain("ui/badge.css");
+    }
+    // The person can still delete their edited file.
+    const { context, project } = await createOldProject(["ui/badge"]);
+    await using _context = context;
+    using _project = project;
+    project.write(page, text);
+    edit(project, badge, "/** A short label. */", "/** Our label. */");
+    const { notes } = await update(project, { rest: "new" });
+    expect(getFiles(project)).toEqual(["ui.css"]);
+    expect(notes).toContainEqual({
+      code: "GONE",
+      message: `The new version has no ui/badge. ${page} seems to import it, so change that code.`,
+    });
+  });
+
+  test("a component with another name needs no change by hand", async () => {
+    const { context, project } = await createOldProject([
+      "ui/badge",
+      "ui/note",
+    ]);
+    await using _context = context;
+    using _project = project;
+    project.write(
+      "src/page.tsx",
+      `import { Badge } from "./components/ui/badge";
+import { Note } from "./components/ui/note";
+`,
+    );
+    const { notes } = await update(project);
+    expect(project.read("src/page.tsx")).toContain("ui/message");
+    expect(notes).toContainEqual({
+      code: "GONE",
+      message: "The new version has no ui/note.",
+    });
+  });
+
+  test("asks about each edited file of a component that is gone", async () => {
+    const names: Name[] = ["ui/badge", "ui/tip"];
+    const [code, css] = [`${folder}/badge.tsx`, `${folder}/badge.css`];
+    const cases: [Partial<PlanUpdateOptions>, string[]?][] = [
+      [{ rest: "mine" }, [code, css]],
+      [{ rest: "new" }, []],
+      [{ mine: [css], new: [code] }],
+      [{ rest: "mine", new: [css] }],
+    ];
+    for (const [sides, files] of cases) {
+      const { context, project } = await createOldProject(names);
+      await using _context = context;
+      using _project = project;
+      edit(project, code, "/** A short label. */", "/** Our label. */");
+      edit(project, css, ": ", ": 20px + ");
+      const options = { client: "cli", project: project.path } as const;
+      expect(await planUpdate(options)).toMatchObject({
+        code: "CONFLICT",
+        data: { conflicts: [{ path: code }, { path: css }] },
+      });
+      const result = await planUpdate({ ...options, ...sides });
+      if (!files) {
+        expect(result).toMatchObject({
+          code: "CONFIG",
+          message: expect.stringMatching(
+            /badge\.(?:css|tsx).*badge\.(?:css|tsx)/,
+          ),
+        });
+        continue;
+      }
+      if (!result.ok) throw new Error(result.message);
+      apply(project, result.value);
+      expect(getFiles(project).filter((path) => /badge/.test(path))).toEqual(
+        files.map((path) => posix.basename(path)).sort(),
+      );
+      if (!files.length) continue;
+      expect([code, css].map((path) => project.read(path))).toEqual([
+        expect.stringContaining("/** Our label. */"),
+        expect.stringContaining(": 20px + "),
+      ]);
+    }
+  });
+
   test("deletes the own code of the person with the file that it is in", async () => {
     const { context, project } = await createOldProject([
       "ui/button",
@@ -1630,8 +1811,23 @@ describe("an update", () => {
     const { notes } = await update(project);
     expect(notes).toMatchObject([{ code: "PLUS" }]);
     expect(getComponents(project)).toEqual([]);
-    expect(getFiles(project)).toEqual(["card.css", "card.tsx"]);
+    // Its styles still need the ones of `ui.css`.
+    expect(getFiles(project)).toEqual(["card.css", "card.tsx", "ui.css"]);
     expect(project.read(`${folder}/card.tsx`)).toBe(card);
+    await add(project, ["ui/button"]);
+    expect(getFiles(project)).toContain("button.tsx");
+    expect(project.read(`${folder}/card.tsx`)).toBe(card);
+  });
+
+  test("a project without a component can get one again", async () => {
+    const { context, project } = await createOldProject(["ui/badge"]);
+    await using _context = context;
+    using _project = project;
+    await update(project);
+    expect(getFiles(project)).toEqual(["ui.css"]);
+    expect((await update(project)).write).toEqual([]);
+    await add(project, ["ui/button"]);
+    expect(getFiles(project)).toEqual(["button.css", "button.tsx", "ui.css"]);
   });
 
   test("leaves a component alone that needs Ariakit Plus now", async () => {

@@ -124,7 +124,7 @@ function getConflictText({ conflicts }: ErrorData["CONFLICT"]) {
 
 /** Whether a `CONFIG` error is about something in the code of the person. */
 export function isCodeError({ message }: Failure) {
-  return / (?:has a syntax error|would have .+ twice|so the app could not load)/.test(
+  return / (?:has a syntax error|would (?:have|import|lose|use) )|Choose the same side/.test(
     message,
   );
 }

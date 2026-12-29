@@ -61,7 +61,8 @@ describe("add", () => {
       ],
       // Not the first `add`.
       from: "2026-12-15",
-      kept: ["src/components/ui/button.tsx"],
+      // An edit can go along to a new file.
+      kept: ["src/components/ui/button.css", "src/components/ui/frame.tsx"],
     });
     expect(getAddText(plan)).toMatchInlineSnapshot(`
       "Added ui/separator and the UI components of dialog to /projects/shop (Ariakit 2026-12-15).
@@ -74,8 +75,11 @@ describe("add", () => {
       Changed files:
       src/index.css
 
+      New and changed files with changes of the user:
+      src/components/ui/button.css
+
       Files that were there, and did not change:
-      src/components/ui/button.tsx
+      src/components/ui/frame.tsx
 
       The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5
 
