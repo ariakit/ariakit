@@ -217,8 +217,9 @@ export async function createProject({
   const { folders, css, endings, useClient, writePages } = kinds[kind];
   const dir = join(root, layout === "whole" ? `${kind}-whole` : kind);
   fs.cpSync(join(templatesDir, kind), dir, { recursive: true });
-  // Without it, lint reads the packages too.
-  write(dir, ".gitignore", "node_modules\ndist\n.next\n");
+  // Without it, lint reads the packages too, and Tailwind CSS the sets of
+  // components.
+  write(dir, ".gitignore", "node_modules\ndist\n.next\nsets\n");
   const packageJson = JSON.parse(
     fs.readFileSync(join(dir, "package.json"), "utf8"),
   );
