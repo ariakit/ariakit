@@ -157,9 +157,7 @@ const tocHeadings = [
   ...headings.filter((heading) => heading.depth <= 3),
 ];
 
-// The site navigation lists React pages only. Solid pages still build, but
-// they are not part of the navigation yet.
-const navigationFramework = "react";
+const navigationFramework = Astro.locals.framework ?? "react";
 
 const sectionTypes = [
   { type: "components", label: "Components" },
@@ -219,8 +217,10 @@ const sections = (
 // the page, so only one link in the menu is the page.
 const drawerSections = sections.map((link) => ({ ...link, current: false }));
 
-const installLink = getLink(INSTALL_PATH, "Install");
-const siteLinks = [...sections, installLink];
+// The CLI installation guide currently covers React projects only.
+const installLinks =
+  navigationFramework === "react" ? [getLink(INSTALL_PATH, "Install")] : [];
+const siteLinks = [...sections, ...installLinks];
 
 const getEntryLinks = async (type: EntrySection) => {
   const recipes = await getCachedCollection("recipes");
@@ -674,7 +674,7 @@ const hasSidebar = sidebar && navigation.length > 0;
             <AppNavigation
               client:load
               transition:persist={`drawer-navigation-${section ?? "site"}`}
-              links={[...drawerSections, installLink]}
+              links={[...drawerSections, ...installLinks]}
               groups={navigation}
               collapsible={collapsibleNavigation}
               {pathname}

@@ -11,8 +11,41 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { compareNavigationOrder, descriptionToText } from "./content.ts";
-import type { NavigationOrderData } from "./content.ts";
+import {
+  compareNavigationOrder,
+  descriptionToText,
+  getComponentRecipes,
+} from "./content.ts";
+import type { ComponentRecipeEntry, NavigationOrderData } from "./content.ts";
+
+test("component recipes match both the component and its framework", () => {
+  const recipes: ComponentRecipeEntry[] = [
+    {
+      id: "react-only",
+      collection: "recipes",
+      data: { components: [{ id: "separator" }], frameworks: ["react"] },
+    },
+    {
+      id: "shared",
+      collection: "recipes",
+      data: {
+        components: [{ id: "separator" }],
+        frameworks: ["react", "solid"],
+      },
+    },
+    {
+      id: "other",
+      collection: "recipes",
+      data: { components: [{ id: "button" }], frameworks: ["solid"] },
+    },
+  ];
+  expect(getComponentRecipes(recipes, "separator", "solid")).toEqual([
+    recipes[1],
+  ]);
+  expect(getComponentRecipes(recipes, "separator", "react")).toEqual(
+    recipes.slice(0, 2),
+  );
+});
 
 function getDescriptionFiles(path: string): string[] {
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {

@@ -18,7 +18,8 @@ import {
 } from "#app/components/mdx-components.react.tsx";
 import Meta from "#app/components/meta.astro";
 import PageIntro from "#app/components/page-intro.astro";
-import { descriptionToText } from "#app/lib/content.ts";
+import { descriptionToText, getComponentRecipes } from "#app/lib/content.ts";
+import { getFramework } from "#app/lib/framework.ts";
 import { getGalleryExamples } from "#app/lib/gallery.ts";
 import { getCollectionTrail } from "#app/lib/trail.ts";
 import type { AppTrail } from "#app/lib/trail.ts";
@@ -35,9 +36,6 @@ export const getStaticPaths = (async () => {
     const id = `docs/components/${entry.id}`;
     const gallery = galleries.find((gallery) => gallery.id === id);
     const description = descriptions.find((header) => header.id === id);
-    const componentRecipes = recipes.filter((recipe) =>
-      recipe.data.components.some((component) => component.id === entry.id),
-    );
     return entry.data.frameworks.flatMap((framework) => {
       const prefix = `${framework}/${entry.id}/`;
       const componentReferences = references.filter((reference) =>
@@ -51,7 +49,7 @@ export const getStaticPaths = (async () => {
         entry,
         gallery,
         description,
-        recipes: componentRecipes,
+        recipes: getComponentRecipes(recipes, entry.id, framework),
         references: componentReferences,
         reference,
         main: true,
@@ -119,6 +117,19 @@ if (!main && reference) {
   <PageIntro slot="intro" {title} {trail} pattern>
     {Description && (
       <Description {framework} components={descriptionComponents} />
+    )}
+    {entry.data.frameworks.length > 1 && (
+      <nav aria-label="Framework" class="flex gap-4 text-sm">
+        {entry.data.frameworks.map((option) => (
+          <a
+            href={`/${option}/components/${entry.id}/`}
+            aria-current={option === framework ? "true" : undefined}
+            class={option === framework ? "font-semibold" : "underline"}
+          >
+            {option === "solid" ? "Solid 2" : getFramework(option).label}
+          </a>
+        ))}
+      </nav>
     )}
   </PageIntro>
   {Gallery && <Gallery slot="gallery" {framework} />}
