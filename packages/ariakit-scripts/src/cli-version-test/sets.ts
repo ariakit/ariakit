@@ -157,9 +157,9 @@ export function findCircles({ main, pairs, edited }: ComponentSets) {
 }
 
 /**
- * Finds a component without one of its exports. A component can come along,
- * because other code needs its style recipe, and then a person can use all of
- * it.
+ * Finds a component whose file has not all of its exports. A component can come
+ * along, because other code needs its style recipe, and then a person can use
+ * all of it.
  */
 export function findIncompleteComponents(
   { units }: Model,
@@ -167,19 +167,19 @@ export function findIncompleteComponents(
 ) {
   const exported = units.filter((unit) => unit.exported);
   const byModule = Map.groupBy(exported, ({ module }) => module);
-  return [...main, ...pairs, ...edited].flatMap(
-    ({ name, components, composition }) => {
-      const pieces = getPieces(composition);
-      return components.flatMap((component) => {
-        const module = `components/${component}.ariakit.react.tsx`;
-        const missing = byModule
-          .get(module)
-          ?.find(({ key }) => !pieces.has(key));
-        if (!missing) return [];
-        return `${name}: ${component} has no ${missing.name}`;
-      });
-    },
-  );
+  return [...main, ...pairs, ...edited].flatMap(({ name, composition }) => {
+    const files = new Map(composition.files.map((file) => [file.path, file]));
+    return composition.components.flatMap((component) => {
+      const { pieces = [] } = files.get(`${component}.tsx`) ?? {};
+      const keys = new Set(
+        pieces.filter(({ isExported }) => isExported).map(({ key }) => key),
+      );
+      const module = `components/${component}.ariakit.react.tsx`;
+      const missing = byModule.get(module)?.find(({ key }) => !keys.has(key));
+      if (!missing) return [];
+      return `${name}: ${component} has no ${missing.name}`;
+    });
+  });
 }
 
 /** Finds a style recipe that changes, although the person edited it. */

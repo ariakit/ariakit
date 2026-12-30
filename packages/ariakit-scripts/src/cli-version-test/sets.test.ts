@@ -50,6 +50,27 @@ test("finds a component without one of its exports", () => {
   ]);
 });
 
+test("finds code of a component that has no export", () => {
+  const sets = composeSets(model);
+  const card = sets.main.find(({ name }) => name === "card");
+  const pieces = card?.composition.files.flatMap(({ pieces }) => pieces);
+  delete pieces?.find(({ name }) => name === "CardTitle")?.isExported;
+  expect(findIncompleteComponents(model, sets)).toEqual([
+    "card: card has no CardTitle",
+  ]);
+});
+
+test("finds a missing export of a component that came along", () => {
+  const sets = composeSets(model);
+  const name = "button+input, with edits in button";
+  const set = sets.edited.find((set) => set.name === name);
+  // Nobody asked for it, but other code needs its file.
+  set?.composition.components.push("card");
+  expect(findIncompleteComponents(model, sets)).toEqual([
+    `${name}: card has no CardProps`,
+  ]);
+});
+
 test("finds an edited style recipe that changes", () => {
   const sets = composeSets(model);
   expect(findLostEdits(sets)).toEqual([]);
