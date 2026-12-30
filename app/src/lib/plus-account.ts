@@ -7,20 +7,15 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { account } from "./auth-schema.ts";
 import { getBillingCustomerId, hasPersonalLicense } from "./checkout.ts";
-import { pendingCheckout, purchase, seat, team } from "./db-schema.ts";
+import { pendingCheckout, team } from "./db-schema.ts";
 import type { Database } from "./fulfillment.ts";
 import { getLogins } from "./logins.ts";
-import type {
-  Membership,
-  Person,
-  PlusAccount,
-  SignInMethods,
-} from "./membership.ts";
+import type { Membership, PlusAccount, SignInMethods } from "./membership.ts";
 import type { TeamUser } from "./teams.ts";
-import { getOwnedTeam, getUserInvitations } from "./teams.ts";
+import { getTeams, getUserInvitations } from "./teams.ts";
 
 async function getSignInMethods(
   database: Database,
@@ -35,58 +30,6 @@ async function getSignInMethods(
     providers: (["github", "google"] as const).filter((id) => ids.has(id)),
     password: ids.has("credential"),
   };
-}
-
-/** The seats and invitations of a team, without the owner. */
-async function getPeople(database: Database, teamId: string, ownerId: string) {
-  const found = await getOwnedTeam(database, { teamId, ownerId });
-  // The team ended, or another person got it, during this request.
-  if (!found) return [];
-  const people = found.invitations.map(({ id, email, expired }): Person => ({
-    id,
-    email,
-    status: expired ? "expired" : "invited",
-  }));
-  for (const { userId, email } of found.seats) {
-    if (userId === ownerId) continue;
-    people.push({ id: userId, email, status: "member" });
-  }
-  return people;
-}
-
-/** The active teams of a person, with a seat or as the owner. */
-async function getTeams(database: Database, userId: string) {
-  const teams = await database
-    .select({
-      id: team.id,
-      name: team.name,
-      owner: sql<boolean>`${team.ownerId} = ${userId}`.mapWith(Boolean),
-      seat: sql<boolean>`exists (
-        select 1 from ${seat}
-        where ${seat.teamId} = ${team.id} and ${seat.userId} = ${userId}
-      )`.mapWith(Boolean),
-    })
-    .from(team)
-    .innerJoin(purchase, eq(purchase.id, team.purchaseId))
-    .where(
-      and(
-        eq(purchase.status, "active"),
-        // Each side reads an index, so this reads the teams of the person and
-        // not all of them.
-        sql`(${team.ownerId} = ${userId} or ${team.id} in (
-          select ${seat.teamId} from ${seat} where ${seat.userId} = ${userId}
-        ))`,
-      ),
-    )
-    .orderBy(team.createdAt);
-  return Promise.all(
-    teams.map(async (item): Promise<Membership> => {
-      const membership: Membership = { ...item, license: "team" };
-      if (!item.owner) return membership;
-      const people = await getPeople(database, item.id, userId);
-      return { ...membership, people };
-    }),
-  );
 }
 
 /** The payments of a person that wait for a bank. */

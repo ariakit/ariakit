@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { account, session, user } from "./auth-schema.ts";
+import type { QueryHook } from "./database.test-helper.ts";
 import { createDatabase } from "./database.test-helper.ts";
 import {
   customer,
@@ -37,8 +38,8 @@ const empty = {
 
 const LATER = new Date(Date.now() + 60_000);
 
-async function createPeople(client: DatabaseSync) {
-  const database = createDatabase(client);
+async function createPeople(client: DatabaseSync, onQuery?: QueryHook) {
+  const database = createDatabase(client, onQuery);
   const people = ["ada", "bob", "cid"].map((id) => ({
     ...person(id),
     name: "",
@@ -131,6 +132,54 @@ test("the account shows its licenses, its active teams, and its billing", async 
   expect(await getPlusAccount(database, person("ada"))).toMatchObject({
     billing: true,
   });
+});
+
+test("many teams need no more queries than none", async () => {
+  using client = new DatabaseSync(":memory:");
+  let count = 0;
+  const database = await createPeople(client, async (time) => {
+    if (time === "before") count++;
+  });
+  const read = async () => {
+    count = 0;
+    const { memberships } = await getPlusAccount(database, person("ada"));
+    return { count, memberships };
+  };
+  const before = await read();
+  const ids = ["a", "b", "c"];
+  await database.insert(purchase).values(
+    ids.map((id) => ({
+      id,
+      userId: "ada",
+      grantReason: "A gift",
+      license: "team" as const,
+    })),
+  );
+  await database
+    .insert(team)
+    .values(
+      ids.map((id) => ({ id, name: id, ownerId: "ada", purchaseId: id })),
+    );
+  await database.insert(seat).values([
+    { teamId: "a", userId: "ada" },
+    { teamId: "a", userId: "bob" },
+    { teamId: "c", userId: "cid" },
+  ]);
+  await database.insert(invitation).values([
+    { teamId: "c", email: "bob@example.com", expiresAt: LATER },
+    { teamId: "b", email: "cid@example.com", expiresAt: LATER },
+  ]);
+  const after = await read();
+  expect(after.count).toBe(before.count);
+  const people = after.memberships.map(({ id, people = [] }) => [
+    id,
+    ...people.map(({ email, status }) => `${email} ${status}`),
+  ]);
+  expect(people).toEqual([
+    ["a", "bob@example.com member"],
+    ["b", "cid@example.com invited"],
+    ["c", "bob@example.com invited", "cid@example.com member"],
+  ]);
 });
 
 test("an account opens no billing page before a payment", async () => {

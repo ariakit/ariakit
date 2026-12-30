@@ -21,7 +21,7 @@ import {
   acceptInvitation,
   cancelInvitation,
   declineInvitation,
-  getOwnedTeam,
+  getTeams,
   getUserInvitations,
   inviteToTeam,
   passTeam,
@@ -82,6 +82,16 @@ async function fillSeats(database: TestDatabase, count: number) {
     .values(ids.map((userId) => ({ teamId: "team", userId })));
 }
 
+/** What the owner of an active team sees about it. */
+async function getOwnedTeam(
+  database: TestDatabase,
+  { teamId, ownerId }: typeof owner,
+  now?: number,
+) {
+  const teams = await getTeams(database, ownerId, now);
+  return teams.find(({ id, owner }) => owner && id === teamId) ?? null;
+}
+
 async function endTeam(database: TestDatabase) {
   await database
     .update(purchase)
@@ -138,11 +148,10 @@ test("a person with the invited address joins the team", async () => {
   expect(await getOwnedTeam(database, owner)).toEqual({
     id: "team",
     name: "ada's team",
-    seats: [
-      { userId: "ada", email: "ada@example.com" },
-      { userId: "bob", email: "bob@example.com" },
-    ],
-    invitations: [],
+    license: "team",
+    owner: true,
+    seat: true,
+    people: [{ id: "bob", email: "bob@example.com", status: "member" }],
   });
   expect(
     await inviteToTeam(database, { ...owner, email: "bob@example.com" }),
@@ -267,12 +276,12 @@ test("an invitation holds a place for 7 days", async () => {
   expect(await inviteToTeam(database, cid, late)).toEqual(full);
 
   const end = late + DAY;
-  expect(await getOwnedTeam(database, owner, end - 1)).toMatchObject({
-    invitations: [{ id, email: "bob@example.com", expired: false }],
-  });
-  expect(await getOwnedTeam(database, owner, end)).toMatchObject({
-    invitations: [{ id, email: "bob@example.com", expired: true }],
-  });
+  const invited = expect.objectContaining({ id, status: "invited" });
+  const expired = expect.objectContaining({ id, status: "expired" });
+  const before = await getOwnedTeam(database, owner, end - 1);
+  expect(before?.people).toContainEqual(invited);
+  const after = await getOwnedTeam(database, owner, end);
+  expect(after?.people).toContainEqual(expired);
   const bob = person("bob");
   expect(await getUserInvitations(database, bob, new Date(end))).toEqual([]);
   expect(await acceptInvitation(database, bob, id, end)).toBe(false);
@@ -330,11 +339,7 @@ test("nobody can accept an invitation between the lists of a team", async () => 
   const found = await getOwnedTeam(database, owner);
   // One batch leaves no moment between the lists for the acceptance.
   expect(accept).not.toBe(null);
-  const people = [...(found?.seats ?? []), ...(found?.invitations ?? [])];
-  expect(people.map(({ email }) => email)).toEqual([
-    "ada@example.com",
-    "bob@example.com",
-  ]);
+  expect(found?.people?.map(({ email }) => email)).toEqual(["bob@example.com"]);
 });
 
 test("a person accepts an invitation twice and gets one seat", async () => {
@@ -406,7 +411,7 @@ test("the owner passes the team to a person with a seat", async () => {
   expect(await getOwnedTeam(database, owner)).toBe(null);
   expect(
     await getOwnedTeam(database, { teamId: "team", ownerId: "bob" }),
-  ).toMatchObject({ seats: [{ userId: "ada" }, { userId: "bob" }] });
+  ).toMatchObject({ seat: true, people: [{ id: "ada" }] });
 });
 
 test("the owner renames the team", async () => {
@@ -504,11 +509,10 @@ test("an action of a request has the rights of the person who sends it", async (
   expect(await getOwnedTeam(database, { teamId, ownerId: "bob" })).toEqual({
     id: "team",
     name: "A",
-    seats: [
-      { userId: "bob", email: "bob@example.com" },
-      { userId: "ada", email: "ada@example.com" },
-    ],
-    invitations: [],
+    license: "team",
+    owner: true,
+    seat: true,
+    people: [{ id: "ada", email: "ada@example.com", status: "member" }],
   });
 });
 
