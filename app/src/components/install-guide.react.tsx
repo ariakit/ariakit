@@ -28,6 +28,7 @@ import type {
   InstallCode,
   InstallPart,
 } from "#app/lib/install.ts";
+import { ACCOUNT_PATH, newDocumentProps } from "#app/lib/paths.ts";
 
 /** A block whose code is highlighted already, so the browser needs no Shiki. */
 export type InstallGuideBlock =
@@ -63,6 +64,7 @@ function InstallText({ children: text }: InstallTextProps) {
         href={href}
         target={external ? "_blank" : undefined}
         rel={external ? "noopener noreferrer" : undefined}
+        {...(href === ACCOUNT_PATH && newDocumentProps)}
       >
         {label}
       </Link>,

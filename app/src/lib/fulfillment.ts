@@ -12,7 +12,13 @@ import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { Stripe } from "stripe";
 import { user } from "./auth-schema.ts";
-import { promotion, purchase, seat, team } from "./db-schema.ts";
+import {
+  pendingCheckout,
+  promotion,
+  purchase,
+  seat,
+  team,
+} from "./db-schema.ts";
 import type { License } from "./license.ts";
 import { isLicense } from "./license.ts";
 import { objectId } from "./object.ts";
@@ -145,9 +151,50 @@ export type FulfillResult =
   /** The session is not one of the checkout of the site. */
   | { status: "ignored" };
 
-function getTeamName(email: string) {
-  const name = email.split("@")[0] || "Ariakit Plus";
-  return `${name}'s team`;
+/**
+ * The first name of a new team, which its owner can change. A second team of
+ * the same owner gets a number, so that the two do not look the same.
+ */
+async function getTeamName(database: Database, userId: string, email: string) {
+  const base = `${email.split("@")[0] || "Ariakit Plus"}'s team`;
+  const teams = await database
+    .select({ name: team.name })
+    .from(team)
+    .where(eq(team.ownerId, userId));
+  const names = new Set(teams.map(({ name }) => name));
+  let name = base;
+  for (let number = 2; names.has(name); number++) {
+    name = `${base} ${number}`;
+  }
+  return name;
+}
+
+/** Keeps a payment that waits for a bank, so that the account shows it. */
+async function savePendingCheckout(
+  database: Database,
+  session: Stripe.Checkout.Session,
+) {
+  const metadata = readMetadata(session.metadata);
+  if (!metadata) return;
+  const { userId, license } = metadata;
+  // The buyer can delete the account before the payment ends.
+  await database
+    .insert(pendingCheckout)
+    .select(
+      sql`select ${session.id}, ${user.id}, ${license}, ${Date.now()}
+          from ${user} where ${user.id} = ${userId}`,
+    )
+    .onConflictDoNothing();
+}
+
+/** Forgets a payment that does not wait anymore. */
+export async function deletePendingCheckout(
+  database: BaseSQLiteDatabase<"async", unknown>,
+  sessionId: string,
+) {
+  await database
+    .delete(pendingCheckout)
+    .where(eq(pendingCheckout.sessionId, sessionId));
 }
 
 /**
@@ -213,6 +260,7 @@ export async function fulfillCheckout(
   if (license === "team") {
     const teamId = crypto.randomUUID();
     const email = session.customer_details?.email ?? "";
+    const name = await getTeamName(database, userId, email);
     const now = Date.now();
     const creditPurchaseId = credit?.purchaseId ?? null;
     // Empty when the license left the account of the buyer, who paid for the
@@ -226,7 +274,7 @@ export async function fulfillCheckout(
     statements.push(
       // The buyer owns the team and takes its first seat.
       database.insert(team).select(
-        sql`select ${teamId}, ${getTeamName(email)}, ${existingUserId},
+        sql`select ${teamId}, ${name}, ${existingUserId},
             ${purchaseId}, ${ownCreditId}, ${now} where exists (${inserted})`,
       ),
       database.insert(seat).select(
@@ -502,7 +550,11 @@ export async function fulfillAndSettle({
   session,
 }: FulfillAndSettleParams): Promise<FulfillResult> {
   const result = await fulfillCheckout(database, session);
+  if (result.status === "processing") {
+    await savePendingCheckout(database, session);
+  }
   if (result.status !== "fulfilled") return result;
+  await deletePendingCheckout(database, session.id);
   // A free checkout has no payment to refund or dispute.
   const paymentIntentId = objectId(session.payment_intent);
   if (paymentIntentId) {

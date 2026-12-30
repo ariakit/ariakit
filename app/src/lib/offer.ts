@@ -169,7 +169,36 @@ export interface Offer {
   credit: number;
   /** The amount after the credit and then the promotion, without tax. */
   total: number;
-  promotion: { percentOff: number } | null;
+  promotion: OfferPromotion | null;
+}
+
+/** What a page says about a promotion. */
+export interface OfferPromotion {
+  /** The same for both licenses when one promotion is for both. */
+  id: string;
+  percentOff: number;
+  /** Whom it is for: everybody, a person with its code, or one account. */
+  source: "sale" | "code" | "account";
+  code: string | null;
+  /** In milliseconds. */
+  endsAt: number | null;
+  /** The purchases that can still use it, when it has a limit. */
+  left: number | null;
+}
+
+/** The parts of a promotion that a buyer may see. */
+export function getOfferPromotion(
+  row: typeof promotion.$inferSelect,
+): OfferPromotion {
+  const { id, percentOff, code, expiresAt, maxRedemptions, redemptions } = row;
+  return {
+    id,
+    percentOff,
+    source: row.userId ? "account" : code ? "code" : "sale",
+    code,
+    endsAt: expiresAt?.getTime() ?? null,
+    left: maxRedemptions == null ? null : maxRedemptions - redemptions,
+  };
 }
 
 export interface GetOfferParams extends GetPromotionParams {
@@ -195,6 +224,26 @@ export async function getOffer<TSchema extends Record<string, unknown>>(
     amount: found.amount,
     credit: 0,
     total: best ? applyPercentOff(found.amount, best.percentOff) : found.amount,
-    promotion: best && { percentOff: best.percentOff },
+    promotion: best && getOfferPromotion(best),
   };
+}
+
+/**
+ * Why the code in a link takes nothing off, or `null` when it works for at
+ * least one license. A better promotion can still take its place.
+ */
+export async function getCodeProblem<TSchema extends Record<string, unknown>>(
+  database: BaseSQLiteDatabase<"async", unknown, TSchema>,
+  code: string,
+  now = new Date(),
+): Promise<"ended" | "unknown" | null> {
+  const row = await database
+    .select()
+    .from(promotion)
+    .where(eq(promotion.code, code.trim().toUpperCase()))
+    .get();
+  if (!row) return "unknown";
+  if (row.expiresAt && row.expiresAt <= now) return "ended";
+  const { left } = getOfferPromotion(row);
+  return left != null && left <= 0 ? "ended" : null;
 }

@@ -9,6 +9,7 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { APP_PLUS_LINK_ID } from "#app/lib/app.ts";
+import { ACCOUNT_PATH, newDocumentProps } from "#app/lib/paths.ts";
 
 export interface AppPlusLinkProps {
   current: boolean;
@@ -25,7 +26,13 @@ export function AppPlusLink({ current }: AppPlusLinkProps) {
       id={APP_PLUS_LINK_ID}
       // The surface of the other links of the header.
       $selectedPush
-      render={<a href="/plus/" aria-current={current ? "page" : undefined} />}
+      render={
+        <a
+          href={ACCOUNT_PATH}
+          aria-current={current ? "page" : undefined}
+          {...newDocumentProps}
+        />
+      }
     >
       Plus
     </Button>

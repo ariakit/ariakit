@@ -39,6 +39,7 @@ import { PlusOffer } from "#app/components/plus-offer.react.tsx";
 import { getCliCommand } from "#app/lib/cli.ts";
 import {
   CHECKOUT_PATH,
+  newDocumentProps,
   INSTALL_PATH,
   SIGN_IN_PATH,
   withNext,
@@ -389,7 +390,11 @@ function RefusalContent({ reason, sectionId }: RefusalContentProps) {
         {plusCodeTexts[reason]}
       </span>
       {reason !== "unsaved" && (
-        <Button $size="sm" $lightnessPush render={<a href={CHECKOUT_PATH} />}>
+        <Button
+          $size="sm"
+          $lightnessPush
+          render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
+        >
           Get Ariakit Plus
         </Button>
       )}
@@ -783,7 +788,7 @@ function PanelContent({
                 {locked ? (
                   <Button
                     $layer="brand"
-                    render={<a href={CHECKOUT_PATH} />}
+                    render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
                     className="flex-none"
                   >
                     Get Ariakit Plus

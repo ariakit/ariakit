@@ -1,0 +1,94 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import "#app/styles/global.css";
+import "#app/components/plus-page/style.css";
+import { ClientRouter } from "astro:transitions";
+import InterFont from "#app/components/inter-font.astro";
+import Meta from "#app/components/meta.astro";
+import { PlusPage } from "#app/components/plus-page/index.react.tsx";
+import ThemeScript from "#app/components/theme-script.astro";
+import type { ServedPage } from "#app/lib/plus-page.ts";
+import type { Place } from "#app/lib/plus-place.ts";
+import { getSignInStep } from "#app/lib/plus-place.ts";
+
+interface Props {
+  served: ServedPage;
+}
+
+const { served } = Astro.props;
+
+// The client router reads the title to people who use a screen reader, so each
+// step has its own.
+function getTitle(place: Place) {
+  const step = getSignInStep(place);
+  if (step === "code") return "Enter the code";
+  if (step === "password") return "Enter your password";
+  if (step) return "Sign in";
+  if (place.view === "account") return "Your account";
+  if (place.view === "device") return "Allow a sign-in";
+  if (place.view === "signIn") return "Sign in";
+  return place.step === "payment" ? "Pay for Ariakit Plus" : "Get Ariakit Plus";
+}
+
+const title = getTitle(served.place);
+// A search result can only open the first step.
+const isPublic =
+  served.place.view === "checkout" && served.place.step === "license";
+---
+
+<!doctype html>
+<html lang="en" transition:animate="none">
+  <head>
+    <Meta {title} />
+    {!isPublic && <meta name="robots" content="noindex" />}
+    <InterFont />
+    <ThemeScript />
+    <ClientRouter />
+    <script>
+      // The client router loads the next step, and the page of the last step
+      // stays: React moves its boxes to the next one. So the router must not
+      // scroll, and a picture of the old page must not cover the move.
+      const hasPage = (page: Document) =>
+        !!page.querySelector("[data-astro-transition-persist=plus-page]");
+      // The scripts of the site expect a new document.
+      document.addEventListener("astro:before-preparation", (event) => {
+        const { loader } = event;
+        event.loader = async () => {
+          await loader();
+          const { newDocument } = event;
+          if (!newDocument || hasPage(newDocument)) return;
+          event.preventDefault();
+        };
+      });
+      let top: number | null = null;
+      document.addEventListener("astro:before-swap", (event) => {
+        // Astro doesn't type its events on the document for this file.
+        const { newDocument, viewTransition } = event;
+        const stays = hasPage(document) && hasPage(newDocument);
+        top = stays ? window.scrollY : null;
+        // A skipped view transition rejects this promise, which no one reads.
+        viewTransition.ready.catch(() => {});
+        viewTransition.skipTransition();
+      });
+      document.addEventListener("astro:after-swap", () => {
+        if (top == null) return;
+        window.scrollTo({ top, behavior: "instant" });
+      });
+    </script>
+  </head>
+  <body>
+    <noscript>
+      <p>This page needs JavaScript.</p>
+    </noscript>
+    <PlusPage client:load transition:persist="plus-page" {served} />
+  </body>
+</html>

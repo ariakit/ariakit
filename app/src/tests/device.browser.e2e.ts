@@ -10,10 +10,10 @@
 import type { Page } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
+  addPurchase,
   createVisitor,
   expect,
-  fillSignUp,
-  mockSession,
+  signIn,
   signUpTwo,
 } from "./account.e2e-helper.ts";
 import { getToken, startCliSignIn } from "./cli.e2e-helper.ts";
@@ -25,56 +25,53 @@ function getButtons(page: Page) {
   };
 }
 
-function getDescription(name: string) {
-  return `${name} asks to use your account.`;
+function getHeading(page: Page, name: string | RegExp) {
+  return page.getByRole("heading", { name });
 }
 
-const warning = "Only allow this if you started it yourself just now.";
-const oldCode =
-  "This code does not work. It was used, it is too old, or it has a mistake.";
-const wrongAccount = "Is this the wrong account?";
+/** The code of a program, as a screen reader spells it. */
+function getCodeText(page: Page, code: string) {
+  return page.getByText(code.split("").join(" "), { exact: true });
+}
+
+const warning = "Only allow it if you started it yourself just now.";
+const allowed = "Go back to your terminal or agent";
+const refused = "You did not allow it";
 
 test("a person without an account allows a program", async ({
   page,
   request,
 }) => {
-  // The sign-up takes long on CI.
+  // The sign-in takes long on CI.
   test.slow();
   const email = await createVisitor(page);
   const code = await startCliSignIn(request);
   await page.goto(code.verification_uri_complete);
-  await page.getByRole("link", { name: "Create an account" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Create an account" }),
-  ).toBeVisible();
-  await fillSignUp(page, email);
+  await expect(page).toHaveURL(`/device/sign-in/?user_code=${code.user_code}`);
+  await signIn(page, email);
 
   await expect(page).toHaveURL(code.verification_uri_complete);
-  await expect(page.getByText(code.user_code)).toBeVisible();
-  await expect(page.getByText(getDescription("The Ariakit CLI"))).toBeVisible();
-  await expect(page.getByRole("definition")).toHaveText([
-    "Ariakit CLI on Linux",
-    "Brazil",
-    email,
-  ]);
+  await expect(getHeading(page, "Allow the Ariakit CLI?")).toBeVisible();
+  await expect(getCodeText(page, code.user_code)).toBeVisible();
+  await expect(page.getByText("Linux, Brazil")).toBeVisible();
+  await expect(page.getByText(`It gets access as ${email}.`)).toBeVisible();
   await expect(page.getByText(warning)).toBeVisible();
   const { allow, refuse } = getButtons(page);
   await allow.click();
   // The buttons are gone, so the result has the focus.
-  await expect(page.getByText(/^You allowed it/)).toBeFocused();
+  await expect(getHeading(page, allowed)).toBeFocused();
   await expect(allow).toBeHidden();
   await expect(refuse).toBeHidden();
-  await expect(page.getByText(wrongAccount)).toBeHidden();
 
   // The program did not ask yet, so the code is still there.
   await page.reload();
-  await expect(page.getByText(/^You allowed it/)).toBeVisible();
+  await expect(getHeading(page, allowed)).toBeVisible();
   await expect(allow).toBeHidden();
   expect(await getToken(request, code)).toHaveProperty("access_token");
   await page.reload();
-  await expect(page.getByText(oldCode)).toBeVisible();
+  await expect(getHeading(page, "This code does not work")).toBeVisible();
   await expect(page.getByText("npx ariakit@latest login")).toBeVisible();
-  await page.getByRole("link", { name: "type it again" }).click();
+  await page.getByRole("link", { name: "Enter another code" }).click();
   await expect(page.getByRole("textbox", { name: "Code" })).toBeVisible();
 });
 
@@ -87,80 +84,79 @@ test("only the account that opens a code first can answer it", async ({
   test.slow();
   await using context = await browser.newContext();
   const otherPage = await context.newPage();
-  const [email] = await signUpTwo(page, otherPage);
+  await signUpTwo(page, otherPage);
   const code = await startCliSignIn(request, "Linux", "mcp");
-  // A person who types the code can write it like this. The form opens a link
-  // with the same text, and a link of a stranger can have other signs too.
   const { user_code } = code;
-  const typed =
-    `${user_code.slice(0, 4)}-${user_code.slice(4)}é中`.toLowerCase();
   await page.goto(code.verification_uri);
-  // Before the page has a code, nobody knows which program asks.
-  await expect(page.getByText(getDescription("Ariakit"))).toBeVisible();
-  await page.getByRole("textbox", { name: "Code" }).fill(typed);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText(user_code, { exact: true })).toBeVisible();
-  const description = getDescription("The Ariakit MCP server");
-  await expect(page.getByText(description)).toBeVisible();
-  await expect(page.getByRole("definition")).toHaveText([
-    "Ariakit MCP server on Linux",
-    "Brazil",
-    email,
-  ]);
-  await expect(page.getByText(wrongAccount)).toBeVisible();
+  // A person can type the code like this. The last letter opens it.
+  await page
+    .getByRole("textbox", { name: "Code" })
+    .fill(`${user_code.slice(0, 4)}-${user_code.slice(4)}`.toLowerCase());
+  await expect(getCodeText(page, user_code)).toBeVisible();
+  await expect(getHeading(page, "Allow the Ariakit MCP server?")).toBeVisible();
+  await expect(page.getByText("Is this the wrong account?")).toBeVisible();
 
   await otherPage.goto(code.verification_uri_complete);
   await expect(
-    otherPage.getByText("This code is open in another account."),
+    getHeading(otherPage, "This code is open in another account"),
   ).toBeVisible();
-  await expect(otherPage.getByText(getDescription("Ariakit"))).toBeVisible();
-  await expect(otherPage.getByRole("definition")).toHaveCount(0);
+  // The other account learns nothing about the program.
+  await expect(otherPage.getByText("Linux")).toBeHidden();
   await expect(getButtons(otherPage).allow).toBeHidden();
 
   // The person answers in one tab, and then in the other one.
   const secondTab = await page.context().newPage();
   await secondTab.goto(code.verification_uri_complete);
   await getButtons(secondTab).refuse.click();
-  await expect(secondTab.getByText(/^You did not allow it/)).toBeFocused();
+  await expect(getHeading(secondTab, refused)).toBeFocused();
   await getButtons(page).allow.click();
-  await expect(page.getByText(/^You did not allow it/)).toBeFocused();
-  // The person still needs the steps to use another account.
-  await expect(page.getByText(wrongAccount)).toBeVisible();
+  await expect(getHeading(page, refused)).toBeVisible();
   await otherPage.reload();
   await expect(
-    otherPage.getByText(/^This code was answered in another account/),
+    getHeading(otherPage, "Another account answered this code"),
   ).toBeVisible();
   expect(await getToken(request, code)).toMatchObject({
     error: "access_denied",
   });
 });
 
-test("the page says what to do after each problem", async ({ page }) => {
-  await mockSession(page);
+test("the MCP server also needs a license", async ({ page, request }) => {
+  // Two sign-ins of a program take long on CI.
+  test.slow();
+  const email = await createVisitor(page);
+  const code = await startCliSignIn(request, "macOS", "mcp");
+  await page.goto(code.verification_uri_complete);
+  await signIn(page, email);
+  await getButtons(page).allow.click();
+  await expect(getHeading(page, "One more thing")).toBeFocused();
+  await page.getByRole("link", { name: "Choose a license" }).click();
+  await expect(page).toHaveURL("/plus/checkout/");
+
+  addPurchase(email, "personal");
+  const otherCode = await startCliSignIn(request, "macOS", "mcp");
+  await page.goto(otherCode.verification_uri_complete);
+  await getButtons(page).allow.click();
+  await expect(getHeading(page, allowed)).toBeFocused();
+});
+
+test("the page says what to do after each problem", async ({
+  page,
+  request,
+}) => {
+  test.slow();
+  const email = await createVisitor(page);
   await page.goto("/device/?user_code=ABCDEFGH");
-  await expect(page.getByText(oldCode)).toBeVisible();
+  await signIn(page, email);
+  await expect(getHeading(page, "This code does not work")).toBeVisible();
 
-  // This stands in for the server. Nobody knows where this program runs.
-  let status = 429;
-  await page.route("**/api/auth/device?*", (route) =>
-    route.fulfill({ status, json: { status: "pending", scope: "{}" } }),
-  );
-  await page.reload();
-  await expect(page.getByText(/^Too many tries/)).toBeVisible();
-  status = 500;
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("We could not load this sign-in.")).toBeVisible();
-  status = 200;
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("definition")).toHaveText([
-    "Ariakit",
-    "ada@example.com",
-  ]);
-
+  const code = await startCliSignIn(request);
+  await page.goto(code.verification_uri_complete);
   const { allow, refuse } = getButtons(page);
+  await expect(allow).toBeVisible();
   const answer = Promise.withResolvers<void>();
+  const approvePath = "**/api/auth/device/approve";
   await page.route(
-    "**/api/auth/device/approve",
+    approvePath,
     async (route) => {
       await answer.promise;
       await route.abort();
@@ -172,21 +168,21 @@ test("the page says what to do after each problem", async ({ page }) => {
   await expect(refuse).toBeDisabled();
   answer.resolve();
   await expect(page.getByText(/^We do not know if this worked/)).toBeVisible();
-  // The person signed out in another browser at the same moment. This answer
-  // comes from the server, which knows no session here.
-  await allow.click();
-  await expect(page.getByText(/^You are signed out/)).toBeVisible();
 
-  // Something in front of the server refuses the answer. Then it arrives, and
-  // the program takes it at once, so the code is gone.
-  let approveStatus = 403;
-  await page.route("**/api/auth/device/approve", (route) =>
-    route.fulfill({ status: approveStatus, json: {} }),
+  // Something in front of the server refuses the answer.
+  await page.route(
+    approvePath,
+    (route) => route.fulfill({ status: 403, json: {} }),
+    { times: 1 },
   );
   await allow.click();
   await expect(page.getByText("This did not work. Try again.")).toBeVisible();
-  approveStatus = 200;
-  status = 400;
+
+  // The person signed out in another tab at the same moment.
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/plus/");
+  await otherTab.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(otherTab).toHaveURL("/sign-in/");
   await allow.click();
-  await expect(page.getByText(/^You allowed it/)).toBeFocused();
+  await expect(page).toHaveURL(/\/device\/sign-in\/\?user_code=/);
 });

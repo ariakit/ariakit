@@ -60,7 +60,9 @@ export async function signInCli(
   const code = await startCliSignIn(request, system);
   await page.goto(code.verification_uri_complete);
   await page.getByRole("button", { name: "Allow", exact: true }).click();
-  await expect(page.getByText(/^You allowed it/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Go back to your terminal or agent" }),
+  ).toBeVisible();
   const answer = await getToken(request, code, system);
   expect(answer).toHaveProperty("access_token");
   return answer.access_token;

@@ -16,6 +16,7 @@ import { invitation, purchase, seat, team } from "./db-schema.ts";
 import type { Database } from "./fulfillment.ts";
 import { TEAM_SIZE } from "./license.ts";
 import { logError } from "./log-error.ts";
+import type { UserInvitation } from "./membership.ts";
 
 type AnyDatabase = BaseSQLiteDatabase<"async", unknown>;
 
@@ -173,14 +174,15 @@ export async function inviteToTeam(
     .insert(invitation)
     .select(
       sql`select ${crypto.randomUUID()}, ${teamId}, ${email},
-          ${expiresAt.getTime()}, ${now}
+          ${expiresAt.getTime()}, ${now}, ${ownerId}
           where ${ownsActiveTeam(teamId, ownerId)}
           and not ${isMember}
           and ${hasRoom({ teamId, email, now })}`,
     )
     .onConflictDoUpdate({
       target: [invitation.teamId, invitation.email],
-      set: { expiresAt },
+      // The new owner of a team can send an invitation of the old one again.
+      set: { expiresAt, invitedBy: ownerId },
     })
     .returning({ id: invitation.id });
   if (saved) {
@@ -225,17 +227,6 @@ export async function cancelInvitation(
 }
 
 /**
- * What a person sees about an invitation. It leaves out the address of the
- * owner, because the team can have another owner since the invitation. The
- * email names the one who sent it.
- */
-export interface UserInvitation {
-  id: string;
-  reference: string;
-  team: string;
-}
-
-/**
  * The invitations that a person can accept. An address that nobody confirmed
  * gets none, because anyone can sign up with the address of another person.
  */
@@ -246,10 +237,11 @@ export async function getUserInvitations(
 ): Promise<UserInvitation[]> {
   if (!emailVerified) return [];
   const invitations = await database
-    .select({ id: invitation.id, team: team.name })
+    .select({ id: invitation.id, team: team.name, invitedBy: user.email })
     .from(invitation)
     .innerJoin(team, eq(team.id, invitation.teamId))
     .innerJoin(purchase, eq(purchase.id, team.purchaseId))
+    .leftJoin(user, eq(user.id, invitation.invitedBy))
     .where(
       and(
         eq(invitation.email, email),
@@ -258,10 +250,9 @@ export async function getUserInvitations(
       ),
     )
     .orderBy(asc(invitation.createdAt));
-  return invitations.map(({ id, team }) => ({
-    id,
-    reference: getInvitationReference(id),
-    team,
+  return invitations.map((item) => ({
+    ...item,
+    reference: getInvitationReference(item.id),
   }));
 }
 

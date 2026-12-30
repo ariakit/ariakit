@@ -7,64 +7,22 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { once } from "node:events";
-import { globSync } from "node:fs";
-import { createServer } from "node:http";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
+  addPurchase,
+  addTeam,
+  changeAccount,
   createVisitor,
-  mockSession,
+  getSignOut,
   password,
   readCode,
   readEmail,
+  signIn,
+  signUp,
   signUpTwo,
 } from "./account.e2e-helper.ts";
-
-// The local servers keep one database file for the preview site and one for
-// production.
-const databases = join(import.meta.dirname, "../../.cloudflare/state/v3/d1");
-
-/**
- * Gives a team license to an account, as a payment does, and seats to it and
- * the other accounts. Stripe takes the payment on its own page, so this writes
- * to the database of the local server.
- */
-function addTeam(name: string, [email, ...members]: [string, ...string[]]) {
-  for (const path of globSync(join(databases, "*/*.sqlite"))) {
-    // This file has no tables of the site.
-    if (path.endsWith("metadata.sqlite")) continue;
-    using client = new DatabaseSync(path, { timeout: 5000 });
-    const user = client
-      .prepare("select id from user where email = ?")
-      .get(email);
-    if (!user) continue;
-    const id = crypto.randomUUID();
-    const userId = String(user.id);
-    client
-      .prepare(
-        "insert into purchase (id, user_id, license, grant_reason) values (?, ?, 'team', 'A test')",
-      )
-      .run(id, userId);
-    client
-      .prepare(
-        "insert into team (id, name, owner_id, purchase_id) values (?, ?, ?, ?)",
-      )
-      .run(id, name, userId, id);
-    for (const address of [email, ...members]) {
-      client
-        .prepare(
-          "insert into seat (id, team_id, user_id) select ?, ?, id from user where email = ?",
-        )
-        .run(crypto.randomUUID(), id, address);
-    }
-    return;
-  }
-  throw new Error("The account is in no local database");
-}
 
 /** The cards of the examples ask this before they show the prompt. */
 async function readAccess(page: Page) {
@@ -72,207 +30,182 @@ async function readAccess(page: Page) {
   return response.json();
 }
 
-test("create an account, sign out, sign in, and delete it", async ({
+function getEmail(page: Page) {
+  return page.getByRole("textbox", { name: "Email" });
+}
+
+function getCode(page: Page) {
+  return page.getByRole("textbox", { name: "Code" });
+}
+
+function getPassword(page: Page, name = "Password") {
+  return page.getByRole("textbox", { name });
+}
+
+function getContinue(page: Page) {
+  return page.getByRole("button", { name: "Continue", exact: true });
+}
+
+test("create an account, add a password, sign in with it, and delete it", async ({
   page,
 }) => {
+  // Many forms and three emails take long on CI.
+  test.slow();
   const email = await createVisitor(page);
-  // Anyone can do this with the address of another person. The password of the
-  // person with the code must replace this one.
-  await page.goto("/sign-up/");
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page
-    .getByRole("textbox", { name: "Password" })
-    .fill("the password of a stranger");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("textbox", { name: "Code" })).toBeVisible();
-
   await page.goto("/");
-  await page.getByRole("link", { name: "Plus" }).click();
-  await page.getByRole("link", { name: "Create an account" }).click();
-  // The sign-in page has the same fields.
-  await expect(
-    page.getByRole("heading", { name: "Create an account" }),
-  ).toBeVisible();
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-
-  const code = await readCode(email);
-  await page
-    .getByRole("textbox", { name: "Code" })
-    .fill(code === "000000" ? "111111" : "000000");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText(/^This code is not correct/)).toBeVisible();
-  // Some email apps copy the code with a space.
-  await page
-    .getByRole("textbox", { name: "Code" })
-    .fill(`${code.slice(0, 3)} ${code.slice(3)}`);
-  await page.getByRole("button", { name: "Continue" }).click();
-  const signOut = page.getByRole("button", { name: "Sign out", exact: true });
-  await expect(signOut).toBeVisible();
-  // The connection drops after the sign-out.
-  const sessionPath = "**/api/auth/get-session*";
-  await page.route(sessionPath, (route) => route.abort());
-  await signOut.click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await page.unroute(sessionPath);
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-
-  // An account without a password, and a slow answer about it.
-  const accountsPath = "**/api/auth/list-accounts*";
-  const answer = Promise.withResolvers<void>();
-  await page.route(accountsPath, async (route) => {
-    await answer.promise;
-    await route.fulfill({ json: [] });
-  });
-  await page.getByRole("button", { name: "Delete account…" }).click();
-  await expect(page.getByText("Loading…")).toBeVisible();
-  await expect(page.getByRole("dialog").locator(":focus")).toBeVisible();
-  answer.resolve();
-  const deleteAccount = page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Delete account" });
-  await expect(deleteAccount).toBeVisible();
-  await expect(page.getByRole("dialog").locator(":focus")).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
-  // The form stays until the dialog is gone.
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await page.unroute(accountsPath);
-
-  await page.getByRole("button", { name: "Delete account…" }).click();
-  await expect(page.getByRole("textbox", { name: "Password" })).toBeFocused();
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await deleteAccount.click();
-  await expect(page.getByText("Your account is deleted.")).toBeVisible();
-  await page.goto("/sign-in/");
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(
-    page.getByText(/^The email address or the password is not correct/),
-  ).toBeVisible();
-});
-
-test("a password reset repairs an account that nobody confirmed", async ({
-  page,
-}) => {
-  const email = await createVisitor(page);
-  // Each email arrives, but the answer to its request gets lost.
-  const sendPath = "**/api/auth/email-otp/request-password-reset";
-  await page.route(sendPath, async (route) => {
-    await route.fetch();
-    await route.abort();
-  });
-  await page.goto("/sign-up/");
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page
-    .getByRole("textbox", { name: "Password" })
-    .fill("a password that nobody remembers");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(
-    page.getByText(/^We do not know if the email was sent/),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Send another email" }),
-  ).toBeEnabled();
-  await expect(page.getByRole("textbox", { name: "Code" })).toBeVisible();
-
-  await page.goto("/sign-in/");
-  await page.getByRole("link", { name: "Forgot password?" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Reset your password" }),
-  ).toBeVisible();
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("button", { name: "Send the code" }).click();
-  await page.getByRole("textbox", { name: "Code" }).fill(await readCode(email));
-  await page.getByRole("textbox", { name: "New password" }).fill(password);
-  // The connection drops.
-  const savePath = "**/api/auth/email-otp/reset-password";
-  await page.route(savePath, (route) => route.abort(), { times: 1 });
-  await page.getByRole("button", { name: "Change password" }).click();
-  await expect(
-    page.getByText(/^We do not know if your password is saved/),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Change password" }).click();
-  await expect(
-    page.getByRole("button", { name: "Sign out", exact: true }),
-  ).toBeVisible();
+  await page.getByRole("link", { name: "Plus", exact: true }).click();
+  await expect(page).toHaveURL("/sign-in/");
+  await getEmail(page).fill("ada");
+  await getContinue(page).click();
+  await expect(page.getByText(/^Enter an email address/)).toBeVisible();
+  await getEmail(page).fill(email);
+  await getContinue(page).click();
+  // Nobody else may see the address of a person in the one of the page.
+  await expect(page).toHaveURL("/sign-in/code/");
   await expect(page.getByText(email)).toBeVisible();
+  const code = await readCode(email);
+  await getCode(page).fill(code === "000000" ? "111111" : "000000");
+  await expect(page.getByText(/^This code is not correct/)).toBeVisible();
+  await page.reload();
+  // Some email apps copy the code with a space.
+  await getCode(page).fill(`${code.slice(0, 3)} ${code.slice(3)}`);
+  await expect(page).toHaveURL("/plus/");
+
+  const addPassword = page.getByRole("button", { name: "Add a password" });
+  await addPassword.click();
+  const passwordCode = await readCode(email, "password");
+  await getCode(page).fill(passwordCode === "000000" ? "111111" : "000000");
+  const save = page.getByRole("button", { name: "Save the password" });
+  await getPassword(page, "New password").fill(password);
+  await save.click();
+  // A field with an error has the focus, so a screen reader reads both.
+  await expect(page.getByText(/^This code is not correct/)).toBeVisible();
+  await expect(getCode(page)).toBeFocused();
+  await expect(getCode(page)).toHaveValue("");
+  await page.keyboard.type(passwordCode);
+  await getPassword(page, "New password").fill("short");
+  await save.click();
+  await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
+  await expect(getPassword(page, "New password")).toBeFocused();
+  await getPassword(page, "New password").fill(password);
+  await save.click();
+  await expect(page.getByText("Your new password works")).toBeVisible();
+  await expect(page.getByText("password sign-in")).toBeVisible();
+
+  await getSignOut(page).click();
+  await expect(page).toHaveURL("/sign-in/");
+  await getEmail(page).fill(email);
+  await getContinue(page).click();
+  await page.getByRole("link", { name: "Use your password instead" }).click();
+  await expect(page).toHaveURL("/sign-in/password/");
+  await getPassword(page).fill("not the password");
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  await submit.click();
+  await expect(
+    page.getByText("The email address or the password is not correct."),
+  ).toBeVisible();
+  await getPassword(page).fill(password);
+  await submit.click();
+  await expect(getSignOut(page)).toBeVisible();
+
+  // This browser knows now how the person signs in.
+  await getSignOut(page).click();
+  await getEmail(page).fill(email);
+  await getContinue(page).click();
+  await expect(page).toHaveURL("/sign-in/password/");
+  await getPassword(page).fill(password);
+  await submit.click();
+
+  await page.getByRole("button", { name: "Delete account…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(getPassword(page)).toBeFocused();
+  await getPassword(page).fill("not the password");
+  const deleteAccount = dialog.getByRole("button", { name: "Delete account" });
+  await deleteAccount.click();
+  await expect(dialog.getByText("The password is not correct.")).toBeVisible();
+  await getPassword(page).fill(password);
+  await deleteAccount.click();
+  const deleted = page.getByRole("heading", {
+    name: "Your account is deleted",
+  });
+  await expect(deleted).toBeVisible();
+  await page.goBack();
+  await expect(getEmail(page)).toBeVisible();
+  await expect(deleted).toBeHidden();
+  await page.reload();
+  await expect(page).toHaveURL("/sign-in/");
 });
 
-test("a payment stays on the page when the session cannot be read again", async ({
+test("a person who mistypes the code types it again", async ({ page }) => {
+  const email = await createVisitor(page);
+  await page.goto("/sign-in/");
+  await getEmail(page).fill(email);
+  await getContinue(page).click();
+  await expect(getCode(page)).toBeFocused();
+  const code = await readCode(email);
+  await page.keyboard.type(code === "000000" ? "111111" : "000000");
+  await expect(page.getByText(/^This code is not correct/)).toBeVisible();
+  await expect(getCode(page)).toBeFocused();
+  await expect(getCode(page)).toHaveValue("");
+  await page.keyboard.type(code);
+  await expect(getSignOut(page)).toBeVisible();
+});
+
+test("an account without a password goes after a sign-out on all devices", async ({
   page,
 }) => {
   const email = await createVisitor(page);
-  // This stands in for Stripe. Each new payment form starts one checkout.
-  const licenses: string[] = [];
-  await page.route("**/api/plus/checkout", (route) => {
-    licenses.push(route.request().postDataJSON().license);
-    return route.fulfill({ status: 502, json: { error: "stripe" } });
-  });
-  const next = encodeURIComponent("/plus/checkout/?license=team");
-  await page.goto(`/sign-up/?next=${next}`);
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByRole("textbox", { name: "Code" }).fill(await readCode(email));
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("radio", { name: "Team" })).toBeChecked();
-  await expect.poll(() => licenses).toEqual(["team"]);
-
-  // The buyer comes back from the app of the bank while the connection drops.
-  await page.route("**/api/auth/get-session*", (route) => route.abort());
-  const failed = page.waitForEvent("requestfailed");
-  await page.evaluate(() =>
-    document.dispatchEvent(new Event("visibilitychange")),
-  );
-  await failed;
-  await page.getByText("Personal").click();
-  await expect.poll(() => licenses).toEqual(["team", "personal"]);
+  await page.goto("/sign-in/");
+  await signIn(page, email);
+  await page.getByRole("button", { name: "Sign out on all devices" }).click();
+  await expect(page).toHaveURL("/sign-in/");
+  await signIn(page, email);
+  await page.getByRole("button", { name: "Delete account…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(getPassword(page)).toBeHidden();
+  await dialog.getByRole("button", { name: "Delete account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your account is deleted" }),
+  ).toBeVisible();
 });
 
-test("the checkout shows what a personal license takes off a team", async ({
+test("a sign-in returns to the page that asked for it", async ({ page }) => {
+  const email = await createVisitor(page);
+  await page.goto("/sign-in/?next=%2Finstall%2F%23mcp-server");
+  await signIn(page, email);
+  await expect(page).toHaveURL(/\/install\/#mcp-server$/);
+  // The page of the site has its own scripts.
+  await page.getByRole("link", { name: "Plus", exact: true }).click();
+  await expect(getSignOut(page)).toBeVisible();
+  await page.getByRole("link", { name: "Back to site" }).click();
+  await expect(page).toHaveURL("/install/");
+  // Another link of the site also opens a new document.
+  await page.evaluate(() => Object.assign(window, { kept: true }));
+  await page.getByRole("link", { name: "Ariakit Plus" }).first().click();
+  await expect(getSignOut(page)).toBeVisible();
+  expect(await page.evaluate(() => "kept" in window)).toBe(false);
+  await page.goto("/sign-in/?next=https://example.com/");
+  await expect(page).toHaveURL("/plus/");
+});
+
+test("a person who takes too long starts the sign-in again", async ({
   page,
 }) => {
-  await mockSession(page);
-  // This stands in for Stripe, and the test does not load its form.
-  await page.route("https://js.stripe.com/**", (route) => route.abort());
-  await page.route("**/api/plus/checkout", (route) => {
-    const team = route.request().postDataJSON().license === "team";
-    const credit = team ? 26700 : 0;
-    return route.fulfill({
-      json: {
-        clientSecret: "cs_test_secret",
-        publishableKey: "pk_test_fake",
-        offer: {
-          license: team ? "team" : "personal",
-          currency: "usd",
-          amount: team ? 78900 : 26700,
-          credit,
-          total: team ? 41760 : 21360,
-          promotion: { percentOff: 20 },
-        },
-      },
-    });
-  });
-  // Each value of the summary follows its name.
-  const summary = page.getByRole("definition");
-  const upgrade = page.getByText(/^Your personal license counts toward/);
-
-  await page.goto("/plus/checkout/?license=team");
-  await expect(summary).toHaveText([
-    "$789.00",
-    "−$267.00",
-    "−$104.40",
-    "$417.60",
-  ]);
-  await expect(upgrade).toBeVisible();
-
-  await page.getByText("Personal", { exact: true }).click();
-  await expect(summary).toHaveText(["$267.00", "−$53.40", "$213.60"]);
-  await expect(upgrade).toBeHidden();
+  const email = await createVisitor(page);
+  await page.goto("/sign-in/");
+  await getEmail(page).fill(email);
+  await getContinue(page).click();
+  await expect(getCode(page)).toBeVisible();
+  const code = await readCode(email);
+  // The browser forgets the address after as long as the code works.
+  await page.context().clearCookies({ name: "sign-in" });
+  await getCode(page).fill(code);
+  await expect(page).toHaveURL("/sign-in/");
+  const problem = page.getByText(/^This took too long/);
+  await expect(problem).toBeVisible();
+  await page.reload();
+  await expect(getEmail(page)).toBeVisible();
+  await expect(problem).toBeHidden();
 });
 
 test("a person joins a team with the invitation of its owner", async ({
@@ -284,25 +217,19 @@ test("a person joins a team with the invitation of its owner", async ({
   await using context = await browser.newContext();
   const memberPage = await context.newPage();
   const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
-  addTeam("The first team", [ownerEmail]);
+  const teamId = addTeam("The first team", [ownerEmail]);
   await page.reload();
-  await page
-    .getByRole("link", { name: "Manage the team “The first team”" })
-    .click();
-  await expect(page.getByText("1 of 10 places are taken.")).toBeVisible();
+  await expect(page.getByText("1 of 10 seats")).toBeVisible();
 
-  const emailField = page.getByRole("textbox", { name: "Email" });
-  const send = page.getByRole("button", { name: "Send invitation" });
-  await emailField.fill(ownerEmail);
-  await send.click();
+  const field = page.getByRole("textbox", { name: /person to invite$/ });
+  const invite = page.getByRole("button", { name: "Invite", exact: true });
+  await field.fill(ownerEmail);
+  await invite.click();
   await expect(page.getByText("This person already has a seat.")).toBeVisible();
-  await emailField.fill(memberEmail);
-  await send.click();
-  await expect(
-    page.getByText(`We sent the invitation to ${memberEmail}.`),
-  ).toBeVisible();
-  await expect(page.getByText("2 of 10 places are taken.")).toBeVisible();
-  await expect(emailField).toHaveValue("");
+  await field.fill(memberEmail);
+  await invite.click();
+  await expect(page.getByText("2 of 10 seats")).toBeVisible();
+  await expect(field).toHaveValue("");
   const invitation = await readEmail(`${ownerEmail} invites you`);
   expect(invitation).toContain(memberEmail);
   expect(invitation).toContain(new URL("/plus/", page.url()).href);
@@ -310,83 +237,228 @@ test("a person joins a team with the invitation of its owner", async ({
 
   const oldPage = await page.context().newPage();
   await oldPage.goto(page.url());
-  await expect(oldPage.getByText("2 of 10 places are taken.")).toBeVisible();
+  await expect(oldPage.getByText("Invited", { exact: true })).toBeVisible();
   await memberPage.reload();
-  await memberPage
-    .getByRole("button", {
-      name: `Accept the invitation to “The first team” (reference ${reference})`,
-    })
-    .click();
+  const question = memberPage.getByRole("region", {
+    name: "Join The first team?",
+  });
+  await expect(question).toContainText(
+    `${ownerEmail} invited you. Invitation ${reference}`,
+  );
+  // The person can also buy a license, and gets to the settings.
+  await expect(
+    memberPage.getByRole("group", { name: "License" }),
+  ).toBeVisible();
+  await expect(getSignOut(memberPage)).toBeVisible();
+  await question.getByRole("button", { name: /^Accept/ }).click();
   // The button is gone, so the result has the focus.
   await expect(
-    memberPage.getByText("You joined the team “The first team”."),
+    memberPage.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
+  expect(await readAccess(memberPage)).toEqual({ access: "plus" });
+  await memberPage.reload();
   await expect(
-    memberPage.getByText(/^You have Ariakit Plus through the team/),
+    memberPage.getByRole("button", { name: "Leave the team…" }),
   ).toBeVisible();
   // Only the owner sees the addresses of the team.
-  await memberPage.goto(page.url());
-  await expect(
-    memberPage.getByText(/^You do not manage this team/),
-  ).toBeVisible();
+  await memberPage.goto(`/plus/?id=${teamId}`);
+  await expect(getSignOut(memberPage)).toBeVisible();
+  await expect(memberPage.getByText(ownerEmail)).toBeHidden();
 
-  // The pages of the owner still show the invitation.
+  // The page of the owner still shows the invitation.
   await oldPage
-    .getByRole("button", { name: `Send again (${memberEmail})` })
+    .getByRole("button", { name: `Actions for ${memberEmail}` })
     .click();
+  await oldPage.getByRole("menuitem", { name: "Send again" }).click();
   await expect(
     oldPage.getByText("This person already has a seat."),
-  ).toBeFocused();
-  await expect(
-    oldPage.getByRole("button", { name: `Remove… (${memberEmail})` }),
   ).toBeVisible();
+  await expect(oldPage.getByText("Invited", { exact: true })).toBeHidden();
   await page
-    .getByRole("button", { name: `Cancel invitation (${memberEmail})` })
+    .getByRole("button", { name: `Actions for ${memberEmail}` })
     .click();
+  await page.getByRole("menuitem", { name: "Cancel the invitation" }).click();
   await expect(
     page.getByText("This invitation is not open anymore."),
-  ).toBeFocused();
-  await expect(
-    page.getByRole("button", { name: `Remove… (${memberEmail})` }),
   ).toBeVisible();
+  await expect(page.getByText("2 of 10 seats")).toBeVisible();
 });
 
-test("a person tells apart two teams with the same name", async ({ page }) => {
-  await mockSession(page);
-  let invitations = ["1A2B3C", "4D5E6F"].map((reference) => ({
-    id: reference,
-    reference,
-    team: "design's team",
-  }));
-  await page.route("**/api/plus/account", (route) =>
-    route.fulfill({
-      json: { personal: false, teams: [], invitations, billing: false },
-    }),
-  );
-  await page.route("**/api/plus/team", (route) => {
-    const { invitationId } = route.request().postDataJSON();
-    invitations = invitations.filter(({ id }) => id !== invitationId);
-    return route.fulfill({ json: {} });
-  });
-  await page.goto("/plus/");
-  const second = "“design's team” (reference 4D5E6F)";
-  await expect(
-    page.getByText(`You have an invitation to the team ${second}.`),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: `Decline the invitation to ${second}` })
+test("a person tells apart two teams with the same name", async ({
+  page,
+  browser,
+}) => {
+  test.slow();
+  await using context = await browser.newContext();
+  const memberPage = await context.newPage();
+  const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
+  addTeam("My own", [memberEmail]);
+  const references: string[] = [];
+  for (const _ of [1, 2]) {
+    const id = addTeam("Design", [ownerEmail]);
+    const data = { action: "invite", teamId: id, email: memberEmail };
+    const headers = { origin: new URL(page.url()).origin };
+    await page.request.post("/api/plus/team", { data, headers });
+  }
+  await memberPage.reload();
+  const decline = memberPage.getByRole("button", { name: /^Decline/ });
+  await expect(decline).toHaveCount(2);
+  // An action of the team gives the focus to its box, below the invitations.
+  await memberPage
+    .getByRole("button", { name: "Actions for your seat" })
     .click();
+  await memberPage.getByRole("menuitem", { name: "Free your seat" }).click();
   await expect(
-    page.getByText("You declined the invitation to the team “design's team”."),
-  ).toBeVisible();
+    memberPage.getByRole("region", { name: "Team", exact: true }),
+  ).toBeFocused();
+  for (const button of await decline.all()) {
+    const name = (await button.textContent()) ?? "";
+    references.push(name.slice(-6));
+  }
+  await decline.nth(1).click();
+  await expect(decline).toHaveCount(1);
+  // The button is gone, so the next box has the focus.
+  await expect(
+    memberPage.getByRole("region", { name: "Join Design?" }),
+  ).toBeFocused();
   // The email of this one still has its reference.
   await expect(
-    page.getByText("“design's team” (reference 1A2B3C)."),
+    memberPage.getByText(`invited you. Invitation ${references[0]}`),
   ).toBeVisible();
-  expect(invitations.map(({ id }) => id)).toEqual(["1A2B3C"]);
+  await memberPage.getByRole("button", { name: /^Accept/ }).click();
+  await expect(decline).toHaveCount(0);
+  await expect(
+    memberPage.getByRole("region", { name: "Design" }),
+  ).toBeFocused();
+  await memberPage.getByRole("button", { name: "your licenses" }).click();
+  await expect(
+    memberPage.getByRole("menuitem", { name: "Design" }),
+  ).toHaveCount(1);
 });
 
-test("the owner of a team passes it to a member and leaves", async ({
+test("an invitation shows in the account that is open", async ({
+  page,
+  browser,
+}) => {
+  test.slow();
+  await using context = await browser.newContext();
+  const memberPage = await context.newPage();
+  // The clock of this computer is behind.
+  await memberPage.addInitScript(() => {
+    const { now } = Date;
+    Date.now = () => now() - 5 * 60_000;
+  });
+  const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
+  const teamId = addTeam("Design", [ownerEmail]);
+  const invite = async () => {
+    const data = { action: "invite", teamId, email: memberEmail };
+    const headers = { origin: new URL(page.url()).origin };
+    await page.request.post("/api/plus/team", { data, headers });
+  };
+  await invite();
+  // The person is in the middle of something when the page reads the account.
+  await memberPage.getByRole("button", { name: "Add a password" }).click();
+  const newPassword = getPassword(memberPage, "New password");
+  await newPassword.fill(password);
+  await memberPage.evaluate(() => {
+    const { now } = Date;
+    Date.now = () => now() + 60_000;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const invitation = memberPage.getByRole("region", { name: "Join Design?" });
+  await expect(invitation).toBeVisible();
+  await expect(newPassword).toHaveValue(password);
+  await expect(newPassword).toBeFocused();
+  // Without the invitation, the licenses come first.
+  await invitation.getByRole("button", { name: /^Decline/ }).click();
+  await expect(
+    memberPage.getByRole("region", { name: "Licenses" }),
+  ).toBeFocused();
+  await invite();
+
+  // A person who wants to buy a license sees the invitation first.
+  await memberPage.goto("/plus/checkout/?code=LATER");
+  await expect(memberPage).toHaveURL("/plus/?code=LATER");
+  await expect(invitation).toBeVisible();
+  await invitation.getByRole("button", { name: /^Accept/ }).click();
+  await expect(
+    memberPage.getByRole("heading", { name: "Welcome to Plus" }),
+  ).toBeFocused();
+  // The seat did not use the code.
+  await memberPage.getByRole("button", { name: "Go to your account" }).click();
+  await expect(memberPage).toHaveURL(`/plus/?id=${teamId}&code=LATER`);
+
+  // A seat is not a team of the person, who can still buy a license.
+  addPurchase(memberEmail, "personal");
+  const value = JSON.stringify({ result: "paid", membershipId: "personal" });
+  const flash = { name: "plus-flash", value: encodeURIComponent(value) };
+  await context.addCookies([{ ...flash, url: new URL(page.url()).origin }]);
+  await memberPage.goto("/plus/");
+  await expect(
+    memberPage.getByRole("heading", { name: "Welcome to Plus" }),
+  ).toBeFocused();
+});
+
+test("an invitation that ends does not surprise either person", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.slow();
+  await using context = await browser.newContext();
+  const memberPage = await context.newPage();
+  const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
+  const teamId = addTeam("Design", [ownerEmail]);
+  const send = async (data: object) => {
+    const headers = { origin: new URL(page.url()).origin };
+    const url = "/api/plus/team";
+    const response = await page.request.post(url, { data, headers });
+    expect(response.status()).toBe(200);
+  };
+  await send({ action: "invite", teamId, email: memberEmail });
+  await page.reload();
+  const invited = page.getByText("Invited", { exact: true });
+  await expect(invited).toBeVisible();
+
+  // A payment that needs an answer shows first, and the invitation with it.
+  const value = JSON.stringify({ problem: "unconfirmed" });
+  const flash = { name: "plus-flash", value: encodeURIComponent(value) };
+  await context.addCookies([{ ...flash, url: baseURL }]);
+  await memberPage.reload();
+  const accept = memberPage.getByRole("button", { name: /^Accept/ });
+  await expect(
+    memberPage.getByText("We are confirming your payment"),
+  ).toBeVisible();
+  await expect(accept).toBeVisible();
+
+  let invitationId = "";
+  changeAccount(ownerEmail, (client) => {
+    const row = client
+      .prepare("select id from invitation where team_id = ?")
+      .get(teamId);
+    invitationId = String(row?.id);
+  });
+  await send({ action: "cancel", teamId, invitationId });
+  await accept.click();
+  await expect(
+    memberPage.getByRole("region", {
+      name: "This invitation does not work anymore",
+    }),
+  ).toBeFocused();
+
+  // The page of the owner reads the team again while the owner types.
+  const field = page.getByRole("textbox", { name: /person to invite$/ });
+  await field.fill("ada");
+  await page.evaluate(() => {
+    const { now } = Date;
+    Date.now = () => now() + 60_000;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(invited).toBeHidden();
+  await expect(field).toBeFocused();
+});
+
+test("the owner of a team renames it, passes it on, and leaves", async ({
   page,
   browser,
 }) => {
@@ -398,89 +470,84 @@ test("the owner of a team passes it to a member and leaves", async ({
   addTeam("The first team", [ownerEmail, memberEmail]);
   expect(await readAccess(page)).toEqual({ access: "plus" });
   await page.reload();
-  await page.getByRole("link", { name: /^Manage the team/ }).click();
-  const makeOwner = `Make owner… (${memberEmail})`;
-  await expect(page.getByRole("button", { name: makeOwner })).toBeVisible();
+  await page.getByRole("button", { name: "Rename the team" }).click();
+  const name = page.getByRole("textbox", { name: "Name of the team" });
+  await expect(name).toBeFocused();
+  await name.fill("Compiler crew");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Compiler crew" }),
+  ).toBeVisible();
+
+  // Each button is gone after its action, so the box has the focus.
+  const team = page.getByRole("region", { name: "Team", exact: true });
+  await page.getByRole("button", { name: "Actions for your seat" }).click();
+  await page.getByRole("menuitem", { name: "Free your seat" }).click();
+  await expect(page.getByText("You, without a seat")).toBeVisible();
+  await page.getByRole("button", { name: "Take a seat" }).click();
+  await expect(page.getByText("You, without a seat")).toBeHidden();
+  await expect(team).toBeFocused();
+  const addPassword = page.getByRole("button", { name: "Add a password" });
+  await addPassword.click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(addPassword).toBeFocused();
+
+  // The account of the owner of an active team cannot go.
+  await page.getByRole("button", { name: "Delete account…" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "You own Compiler crew" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
   const oldPage = await page.context().newPage();
   await oldPage.goto(page.url());
-  await expect(oldPage.getByRole("button", { name: makeOwner })).toBeVisible();
   const passTeam = async (page: Page) => {
-    await page.getByRole("button", { name: makeOwner }).click();
+    await page
+      .getByRole("button", { name: `Actions for ${memberEmail}` })
+      .click();
+    await page.getByRole("menuitem", { name: "Make owner…" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Make owner" }).click();
   };
   await passTeam(page);
-  await expect(page.getByText("The team has a new owner.")).toBeVisible();
+  const leave = page.getByRole("button", { name: "Leave the team…" });
+  await expect(leave).toBeVisible();
+  await expect(page.getByText(memberEmail)).toBeHidden();
   await passTeam(oldPage);
-  await expect(oldPage.getByText(/^You do not manage this team/)).toBeVisible();
+  await expect(
+    oldPage.getByRole("button", { name: "Leave the team…" }),
+  ).toBeVisible();
   await expect(oldPage.getByText(memberEmail)).toBeHidden();
 
   await memberPage.reload();
   await expect(
-    memberPage.getByRole("link", { name: /^Manage the team/ }),
+    memberPage.getByRole("button", { name: `Actions for ${ownerEmail}` }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /^Leave the team/ }).click();
+  await leave.click();
   await page.getByRole("dialog").getByRole("button", { name: "Leave" }).click();
-  await expect(
-    page.getByText("You left the team “The first team”."),
-  ).toBeFocused();
-  await expect(
-    page.getByText("You do not have Ariakit Plus yet."),
-  ).toBeVisible();
+  await expect(leave).toBeHidden();
+  await expect(getSignOut(page)).toBeVisible();
   expect(await readAccess(page)).toEqual({ access: "none" });
 });
 
-test("the team page shows the result and the list of the last action", async ({
+test("a page of a person who signed out in another tab asks for a sign-in", async ({
   page,
 }) => {
-  const user = await mockSession(page);
-  // This stands in for the server, whose answers can get out of order.
-  let emails = ["bob@example.com", "cid@example.com"];
-  let error = "";
-  let answer: Promise<void> | null = null;
-  await page.route("**/api/plus/team*", async (route) => {
-    const request = route.request();
-    if (request.method() === "POST") {
-      const { action, invitationId } = request.postDataJSON();
-      if (error) return route.fulfill({ status: 409, json: { error } });
-      if (action === "cancel") {
-        emails = emails.filter((email) => email !== invitationId);
-      }
-      return route.fulfill({ json: {} });
-    }
-    const json = {
-      id: "team",
-      name: "The first team",
-      seats: [{ userId: user.id, email: user.email }],
-      invitations: emails.map((email) => ({ id: email, email })),
-    };
-    const wait = answer;
-    answer = null;
-    await wait;
-    await route.fulfill({ json }).catch(() => {});
-  });
-  await page.goto("/plus/team/?id=team");
-
-  const result = page.getByText(/^We sent the invitation to bob/);
-  const sendAgain = page.getByRole("button", { name: "Send again (bob" });
-  await sendAgain.click();
-  await expect(result).toBeVisible();
-  error = "full";
-  await sendAgain.click();
-  await expect(page.getByText(/^All 10 places are taken/)).toBeVisible();
-  await expect(result).toBeHidden();
-  error = "";
-
-  // The list after the first change arrives after the second one.
-  const first = Promise.withResolvers<void>();
-  answer = first.promise;
-  await page.getByRole("button", { name: "Cancel invitation (bob" }).click();
-  await expect.poll(() => answer === null).toBe(true);
-  await page.getByRole("button", { name: "Cancel invitation (cid" }).click();
-  await expect(page.getByText("1 of 10 places are taken.")).toBeVisible();
-  first.resolve();
-  await page.waitForTimeout(100);
-  await expect(page.getByText("1 of 10 places are taken.")).toBeVisible();
+  const email = await createVisitor(page);
+  await page.goto("/sign-in/");
+  await signIn(page, email);
+  await expect(getSignOut(page)).toBeVisible();
+  addTeam("The first team", [email]);
+  await page.reload();
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/plus/");
+  await getSignOut(otherTab).click();
+  await expect(otherTab).toHaveURL("/sign-in/");
+  await page
+    .getByRole("textbox", { name: /person to invite$/ })
+    .fill("grace@example.com");
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page).toHaveURL("/sign-in/");
 });
 
 test("a bot check without an answer does not block the form", async ({
@@ -491,10 +558,11 @@ test("a bot check without an answer does not block the form", async ({
   await page.route("https://challenges.cloudflare.com/**", () => {});
   // The load event can wait for the script.
   await page.goto("/sign-in/", { waitUntil: "domcontentloaded" });
-  await page.getByRole("textbox", { name: "Email" }).fill("ada@example.com");
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
+  await expect(async () => {
+    await getEmail(page).fill("ada@example.com");
+    await getContinue(page).click();
+    await expect(getContinue(page)).toBeDisabled({ timeout: 500 });
+  }).toPass();
   // The first try can end just before the form needs it. Then the form waits
   // for a second one.
   await expect(async () => {
@@ -503,87 +571,120 @@ test("a bot check without an answer does not block the form", async ({
       page.getByText(/^We could not check that you are not a bot/),
     ).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 5000 });
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  await expect(getContinue(page)).toBeEnabled();
 });
 
-// This test uses the real bot check.
-test("an answer that stops halfway does not block the form", async ({
+test("an answer that does not come does not block the form", async ({
   page,
 }) => {
-  const server = createServer((_request, response) => {
-    response.write("{");
-  });
-  await once(server.listen(0), "listening");
-  const address = server.address();
-  const port = typeof address === "object" ? address?.port : address;
-  const url = `http://localhost:${port}/`;
-  await page.route("**/api/auth/sign-in/email", (route) =>
-    route.continue({ url }),
-  );
-  await page.clock.install();
+  await createVisitor(page);
   await page.goto("/sign-in/");
-  await page.getByRole("textbox", { name: "Email" }).fill("ada@example.com");
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  const started = page.waitForResponse(url);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await started;
-  server.close();
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
+  await page.clock.install();
+  const sent = Promise.withResolvers<void>();
+  await page.route("**/sign-in/", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    sent.resolve();
+    return undefined;
+  });
+  await getEmail(page).fill("ada@example.com");
+  await getContinue(page).click();
+  await sent.promise;
+  await expect(getContinue(page)).toBeDisabled();
   await page.clock.fastForward(30_000);
   await expect(page.getByText(/^Something went wrong/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  await expect(getContinue(page)).toBeEnabled();
 });
 
 test("the bot check asks for a click while a request needs it", async ({
   page,
 }) => {
-  await page.clock.install();
   const email = await createVisitor(page, { suspicious: true });
-  await page.goto("/sign-up/");
+  await page.goto("/sign-in/");
   const human = page.getByText("I am human");
   await expect(human).toBeAttached();
   await expect(human).toBeHidden();
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await getEmail(page).fill(email);
+  await getContinue(page).click();
   await expect(page.getByText(/^Confirm that you are not a bot/)).toBeVisible();
-  // The new account and its email need one check each.
   await human.click();
-  await human.click();
-
-  await page.getByRole("textbox", { name: "Code" }).fill(await readCode(email));
+  await expect(getCode(page)).toBeVisible();
   await expect(human).toBeAttached();
   await expect(human).toBeHidden();
   // Another email is possible after 30 seconds.
-  await page.clock.runFor(30_000);
-  await page.getByRole("button", { name: "Send another email" }).click();
-  await expect(human).toBeVisible();
-  // The email still waits, so the person cannot ask for a third one.
-  await page.clock.runFor(30_000);
-  await expect(
-    page.getByRole("button", { name: "Send another email" }),
-  ).toBeDisabled();
+  const sendAgain = page.getByRole("button", { name: /^Send again/ });
+  await expect(sendAgain).toBeDisabled();
   // The code needs no check.
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(
-    page.getByRole("button", { name: "Sign out", exact: true }),
-  ).toBeVisible();
+  await getCode(page).fill(await readCode(email));
+  await expect(getSignOut(page)).toBeVisible();
 });
 
-test("a cancel at GitHub leads back to the sign-in page", async ({ page }) => {
+test("a cancel at GitHub leads back to the step of the person", async ({
+  page,
+}) => {
   await createVisitor(page);
-  // The answer of GitHub when the person cancels there.
-  await page.route("https://github.com/login/oauth/authorize?*", (route) => {
-    const { searchParams } = new URL(route.request().url());
+  // Playwright cannot answer in place of GitHub after a redirect, so this sends
+  // the browser to where GitHub returns when the person cancels there.
+  await page.route("**/plus/checkout/team/sign-in/", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const { origin: site } = new URL(route.request().url());
+    const response = await route.fetch({
+      // Playwright does not tell the origin of such a form.
+      headers: { ...route.request().headers(), origin: site },
+      maxRedirects: 0,
+    });
+    const { searchParams, origin } = new URL(response.headers().location ?? "");
+    expect(origin).toBe("https://github.com");
     const answer = new URLSearchParams({
       error: "access_denied",
       state: searchParams.get("state") ?? "",
     });
     const location = `${searchParams.get("redirect_uri")}?${answer}`;
-    return route.fulfill({ status: 302, headers: { location } });
+    const headers = { ...response.headers(), location };
+    return route.fulfill({ response, headers });
   });
-  await page.goto("/sign-up/");
+  await page.goto("/plus/checkout/team/sign-in/");
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText("You did not finish the sign-in.")).toBeVisible();
+  await expect(page).toHaveURL(/\/plus\/checkout\/team\/sign-in\/\?error=/);
+});
+
+test("the sign-in has its size before the scripts of the page run", async ({
+  browser,
+}) => {
+  await using context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  // GitHub returns to this address after a cancel, so the box has an error too.
+  await page.goto("/sign-in/?error=access_denied");
+  await expect(page.getByText("You did not finish the sign-in.")).toBeVisible();
+  const box = await page.locator("[data-step] section").boundingBox();
+  const field = await page.locator("input[name=email]").boundingBox();
+  const button = await page
+    .locator("button", { hasText: "Continue" })
+    .boundingBox();
+  const padding = 33;
+  expect(field?.width).toBeCloseTo((box?.width ?? 0) - 2 * padding, 0);
+  // The box hides what is outside of it.
+  const end = (button?.y ?? Infinity) + (button?.height ?? 0);
+  expect(end).toBeLessThan((box?.y ?? 0) + (box?.height ?? 0));
+  // This page first scrolls to the open step, and must not wait for that long.
+  await page.goto("/plus/checkout/team/sign-in/");
+  await expect(page.locator("main")).toHaveCSS("opacity", "1");
+});
+
+test("a button of the account waits for the scripts of the page", async ({
+  page,
+  browser,
+}) => {
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  addPurchase(email, "personal");
+  await using context = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const plainPage = await context.newPage();
+  await plainPage.goto("/plus/");
+  await expect(
+    plainPage.locator("header [inert] button[title='Your account']"),
+  ).toBeVisible();
 });

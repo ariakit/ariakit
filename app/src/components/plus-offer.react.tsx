@@ -15,6 +15,7 @@ import { cx } from "clava";
 import type { Ref } from "react";
 import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
 import { PlusIcon } from "#app/icons/plus.react.tsx";
+import { newDocumentProps } from "#app/lib/paths.ts";
 import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
 
 /**
@@ -125,7 +126,10 @@ export function PlusOffer({
           </Text>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button $layer="brand" render={<a href={checkoutPath} />}>
+          <Button
+            $layer="brand"
+            render={<a href={checkoutPath} {...newDocumentProps} />}
+          >
             Get Ariakit Plus
           </Button>
           {signInPath && (
@@ -133,7 +137,7 @@ export function PlusOffer({
               $border
               $borderType="inset"
               $edgeWeight={20}
-              render={<a href={signInPath} />}
+              render={<a href={signInPath} {...newDocumentProps} />}
             >
               Sign in
             </Button>

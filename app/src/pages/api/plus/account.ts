@@ -7,21 +7,23 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { getPlusAccount } from "#app/lib/checkout.ts";
-import { getDatabase, getRequestUser } from "#app/lib/plus.server.ts";
+import { readPlusAccount } from "#app/lib/plus-page.server.ts";
+import { getRequestUser } from "#app/lib/plus.server.ts";
 import { privateJson, privateRoute } from "#app/lib/private-route.ts";
 
 export const prerender = false;
 
 /**
- * The licenses, teams, and invitations of the person who is signed in. The
- * account page is the same file for everyone, so it reads them from here.
+ * The licenses, teams, invitations, and machines of the person who is signed
+ * in. The account page comes with them, and reads them again here after a
+ * change.
  */
 export const GET = privateRoute(async ({ request }) => {
   const { user, headers } = await getRequestUser(request);
   if (!user) {
     return privateJson({ error: "signedOut" }, { status: 401, headers });
   }
-  const account = await getPlusAccount(getDatabase(), user);
-  return privateJson(account, { headers });
+  const account = await readPlusAccount(user);
+  // Another tab can have signed in another person since the page opened.
+  return privateJson({ userId: user.id, account }, { headers });
 });

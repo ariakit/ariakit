@@ -22,7 +22,7 @@ test("the two versions have different files", () => {
 test("a person signs up", async ({ page }) => {
   await signUp(page, `${getContext().url}/sign-in/`);
   await expect(
-    page.getByRole("heading", { name: "Your account" }),
+    page.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();
 
   // The end of a login is only tested when the server takes our own cookies.

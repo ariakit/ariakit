@@ -9,6 +9,7 @@
  */
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { Page } from "@playwright/test";
 import { expect as baseExpect } from "@playwright/test";
 
@@ -18,34 +19,53 @@ import { expect as baseExpect } from "@playwright/test";
  */
 export const expect = baseExpect.configure({ timeout: 20_000 });
 
+const localFiles = join(import.meta.dirname, "../../.cloudflare");
+
 // The local servers write each email to a file instead of sending it.
-const inbox = join(import.meta.dirname, "../../.cloudflare/tmp/email");
+const inbox = join(localFiles, "tmp/email");
+
+// They keep one database file for the preview site and one for production.
+const databases = join(localFiles, "state/v3/d1");
 
 export const password = "orchid lantern 7 gravel";
 
 /** The script with which Cloudflare checks that a visitor is a person. */
 const checkUrl = "https://challenges.cloudflare.com/**";
 
-/** Waits for an email that starts with the given line, and returns its text. */
+// The emails that a test read already. A person can get more than one with the
+// same first line.
+const readPaths = new Set<string>();
+
+/**
+ * Waits for a new email that starts with the given line, and returns its text.
+ */
 export async function readEmail(firstLine: string) {
   let text = "";
   const findEmail = () => {
-    text =
-      globSync(join(inbox, "*/email-text/*.txt"))
-        .map((path) => readFileSync(path, "utf8"))
-        .find((text) => text.startsWith(firstLine)) ?? "";
+    for (const path of globSync(join(inbox, "*/email-text/*.txt"))) {
+      if (readPaths.has(path)) continue;
+      const content = readFileSync(path, "utf8");
+      if (!content.startsWith(firstLine)) continue;
+      readPaths.add(path);
+      text = content;
+    }
     return text;
   };
   await expect.poll(findEmail).not.toBe("");
   return text;
 }
 
-/**
- * Waits for the email to the given address and returns the code in it.
- */
-export async function readCode(email: string) {
+type CodePurpose = "sign-in" | "password";
+
+/** Waits for the email to the given address and returns the code in it. */
+export async function readCode(
+  email: string,
+  purpose: CodePurpose = "sign-in",
+) {
   const text = await readEmail(
-    `Enter this code to confirm ${email} and save your password:`,
+    purpose === "sign-in"
+      ? `Enter this code to sign in as ${email}:`
+      : `Enter this code to save a new password for ${email}:`,
   );
   return text.match(/^\d{6}$/m)?.[0] ?? "";
 }
@@ -53,6 +73,8 @@ export async function readCode(email: string) {
 interface VisitorOptions {
   /** Cloudflare asks the visitor to click in each check. */
   suspicious?: boolean;
+  /** The country that Cloudflare tells the server. */
+  country?: string;
 }
 
 // Each test is a new visitor with a new address, so the tests can run at the
@@ -60,11 +82,14 @@ interface VisitorOptions {
 // try.
 export async function createVisitor(
   page: Page,
-  { suspicious = false }: VisitorOptions = {},
+  { suspicious = false, country }: VisitorOptions = {},
 ) {
   const id = crypto.randomUUID();
   const [a, b] = crypto.getRandomValues(new Uint8Array(2));
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": `198.18.${a}.${b}` });
+  await page.setExtraHTTPHeaders({
+    "cf-connecting-ip": `198.18.${a}.${b}`,
+    ...(country && { "cf-ipcountry": country }),
+  });
   // The real check needs seconds on CI, and these tests need many of them.
   await page.route(checkUrl, (route) =>
     route.fulfill({
@@ -87,25 +112,32 @@ export async function createVisitor(
   return `${id}@example.com`;
 }
 
-/** Creates an account with a confirmed address, on the page for it. */
-export async function fillSignUp(page: Page, email: string) {
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByRole("textbox", { name: "Code" }).fill(await readCode(email));
-  // A route turns off the cache of the browser, so each further page would load
-  // all of its scripts again. After the code, no page has the check.
-  await page.unroute(checkUrl);
-  await page.getByRole("button", { name: "Continue" }).click();
+/** The button that only the account page has. */
+export function getSignOut(page: Page) {
+  return page.getByRole("button", { name: "Sign out", exact: true });
 }
 
-/** Creates an account with a confirmed address, and opens it. */
+/**
+ * Signs in with an emailed code, on a page with the sign-in. The first sign-in
+ * of an address creates its account.
+ */
+export async function signIn(page: Page, email: string) {
+  await page.getByRole("textbox", { name: "Email" }).fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const code = page.getByRole("textbox", { name: "Code" });
+  await expect(code).toBeVisible();
+  // The last digit sends the form.
+  await code.fill(await readCode(email));
+}
+
+/** Creates an account, and opens it. */
 export async function signUp(page: Page, email: string) {
-  await page.goto("/sign-up/");
-  await fillSignUp(page, email);
-  await expect(
-    page.getByText("You do not have Ariakit Plus yet."),
-  ).toBeVisible();
+  await page.goto("/sign-in/");
+  await signIn(page, email);
+  await expect(getSignOut(page)).toBeVisible();
+  // A route turns off the cache of the browser, so each further page would load
+  // all of its scripts again.
+  await page.unroute(checkUrl);
 }
 
 /** Creates two accounts at the same time, because each one takes seconds. */
@@ -118,18 +150,62 @@ export async function signUpTwo(page: Page, otherPage: Page) {
   return Promise.all([signUpNew(page), signUpNew(otherPage)]);
 }
 
-/** Signs in without an account, for a page whose answers a test mocks. */
-export async function mockSession(page: Page) {
-  const now = new Date().toISOString();
-  const dates = { createdAt: now, updatedAt: now };
-  const user = { id: "ada", email: "ada@example.com", emailVerified: true };
-  await page.route("**/api/auth/get-session*", (route) =>
-    route.fulfill({
-      json: {
-        session: { id: "1", userId: user.id, expiresAt: now, ...dates },
-        user: { ...user, name: "", ...dates },
-      },
-    }),
-  );
-  return user;
+/**
+ * Changes the database of the local server that has an account, for what a test
+ * cannot do on the page, such as a payment.
+ */
+export function changeAccount(
+  email: string,
+  change: (client: DatabaseSync, userId: string) => void,
+) {
+  for (const path of globSync(join(databases, "*/*.sqlite"))) {
+    // This file has no tables of the site.
+    if (path.endsWith("metadata.sqlite")) continue;
+    using client = new DatabaseSync(path, { timeout: 5000 });
+    const user = client
+      .prepare("select id from user where email = ?")
+      .get(email);
+    if (!user) continue;
+    change(client, String(user.id));
+    return;
+  }
+  throw new Error("The account is in no local database");
+}
+
+/** Gives a license to an account, and returns the id of its purchase. */
+export function addPurchase(email: string, license: "personal" | "team") {
+  const id = crypto.randomUUID();
+  changeAccount(email, (client, userId) => {
+    client
+      .prepare(
+        `insert into purchase
+          (id, user_id, license, stripe_account, stripe_payment_id, amount, currency)
+          values (?, ?, ?, 'fz-llc', ?, 26700, 'usd')`,
+      )
+      .run(id, userId, license, `pi_${id}`);
+  });
+  return id;
+}
+
+/** Gives a team to an account, and seats to it and the other accounts. */
+export function addTeam(
+  name: string,
+  [email, ...members]: [string, ...string[]],
+) {
+  const id = addPurchase(email, "team");
+  changeAccount(email, (client, userId) => {
+    client
+      .prepare(
+        "insert into team (id, name, owner_id, purchase_id) values (?, ?, ?, ?)",
+      )
+      .run(id, name, userId, id);
+    for (const address of [email, ...members]) {
+      client
+        .prepare(
+          "insert into seat (id, team_id, user_id) select ?, ?, id from user where email = ?",
+        )
+        .run(crypto.randomUUID(), id, address);
+    }
+  });
+  return id;
 }

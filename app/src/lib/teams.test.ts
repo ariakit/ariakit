@@ -120,7 +120,14 @@ test("a person with the invited address joins the team", async () => {
 
   const invitations = await getUserInvitations(database, person("bob"));
   const id = invitations[0]?.id ?? "";
-  expect(invitations).toMatchObject([{ id, team: "ada's team" }]);
+  expect(invitations).toEqual([
+    {
+      id,
+      reference: id.slice(0, 6).toUpperCase(),
+      team: "ada's team",
+      invitedBy: "ada@example.com",
+    },
+  ]);
   expect(await acceptInvitation(database, person("cid"), id)).toBe(false);
   expect(await acceptInvitation(database, stranger, id)).toBe(false);
   expect(await hasPlus(database, "bob")).toBe(false);
@@ -551,4 +558,17 @@ test("an invitation stays when its email does not go out", async () => {
     ],
   ]);
   log.mockRestore();
+});
+
+test("an invitation stays when the person who sent it deletes the account", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = await createTeam(client);
+  await inviteToTeam(database, { ...owner, email: "bob@example.com" });
+  const getSender = async () => {
+    const [found] = await getUserInvitations(database, person("bob"));
+    return found?.invitedBy;
+  };
+  expect(await getSender()).toBe("ada@example.com");
+  await database.delete(user).where(eq(user.id, "ada"));
+  expect(await getSender()).toBe(null);
 });

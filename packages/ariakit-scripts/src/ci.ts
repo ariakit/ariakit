@@ -178,10 +178,10 @@ function isCLIServerPath(file: string) {
     file.startsWith("app/src/pages/api/auth/") ||
     file.startsWith("app/src/pages/api/cli/") ||
     file.startsWith("app/src/recipes/") ||
-    /^app\/src\/(?:components|pages)\/(?:_account-layout|account|action-button|auth-|bot-check|device|logins|plus|provider-sign-in|sign-in|sign-up)[^/]*$/.test(
+    /^app\/src\/(?:components|pages)\/(?:_plus-layout|auth-|bot-check|device|plus|sign-in)/.test(
       file,
     ) ||
-    /^app\/src\/lib\/(?:auth|bot-check|cli|db-schema|email|framework|license|log-error|logins|nextjs|offer|path|plus|preview-config|preview-discovery|private-route|source|versions)[^/]*$/.test(
+    /^app\/src\/lib\/(?:auth|bot-check|cli|db-schema|email|flash|framework|license|log-error|logins|membership|nextjs|offer|path|plus|preview-config|preview-discovery|private-route|sign-in-form|source|versions)[^/]*$/.test(
       file,
     ) ||
     // The examples that are pages of a Next.js app.

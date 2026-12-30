@@ -8,22 +8,22 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { DatabaseSync } from "node:sqlite";
-import { eq } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { user } from "./auth-schema.ts";
 import {
   getCustomerId,
-  getPlusAccount,
+  getPageOffers,
   getRetryPath,
+  settlePendingCheckouts,
   startCheckout,
 } from "./checkout.ts";
 import { createDatabase } from "./database.test-helper.ts";
 import {
   customer,
+  pendingCheckout,
   price,
   promotion,
   purchase,
-  seat,
   team,
 } from "./db-schema.ts";
 import type { StripeRequest } from "./stripe.test-helper.ts";
@@ -32,10 +32,6 @@ import { createFakeStripe, stripeError } from "./stripe.test-helper.ts";
 type Database = ReturnType<typeof createDatabase>;
 
 const ada = { id: "ada", email: "ada@example.com" };
-
-function person(id: string) {
-  return { id, email: `${id}@example.com`, emailVerified: true };
-}
 
 async function addPrices(database: Database) {
   await database.insert(user).values({ ...ada, name: "" });
@@ -206,6 +202,7 @@ test("a checkout pays the price of the country in Stripe's form", async () => {
 
   expect(await start(database, stripe)).toEqual({
     ok: true,
+    sessionId: "cs_1",
     clientSecret: "cs_1_secret",
     offer: {
       license: "personal",
@@ -242,6 +239,8 @@ test("a checkout pays the price of the country in Stripe's form", async () => {
     "metadata[license]": "personal",
     "payment_intent_data[metadata][user_id]": "ada",
     "payment_intent_data[metadata][license]": "personal",
+    // Without this, only a setting in the dashboard sends the receipt.
+    "payment_intent_data[receipt_email]": "ada@example.com",
     // Stripe writes the id of the session in place of the braces.
     return_url:
       "https://pr-1.preview.ariakit.com/plus/checkout/complete/?session_id={CHECKOUT_SESSION_ID}",
@@ -270,7 +269,11 @@ test("a checkout applies the best promotion, and the customer of the account", a
 
   expect(result).toMatchObject({
     ok: true,
-    offer: { amount: 78900, total: 63120, promotion: { percentOff: 20 } },
+    offer: {
+      amount: 78900,
+      total: 63120,
+      promotion: expect.objectContaining({ percentOff: 20 }),
+    },
   });
   // A team checkout does not touch other sessions.
   expect(getPaths(requests)).toEqual([
@@ -1120,14 +1123,14 @@ test("a buyer who did not pay goes back to the same license and code", async () 
   };
 
   expect(await getPath({ license: "team", code: "friends" })).toBe(
-    "/plus/checkout/?license=team&code=friends",
+    "/plus/checkout/team/payment/?code=friends",
   );
   // This license cannot use the code, but the buyer can still choose a team.
   expect(await getPath({ license: "personal", code: "friends" })).toBe(
-    "/plus/checkout/?license=personal&code=friends",
+    "/plus/checkout/personal/payment/?code=friends",
   );
   expect(await getPath({ license: "personal" })).toBe(
-    "/plus/checkout/?license=personal",
+    "/plus/checkout/personal/payment/",
   );
   // Stripe refuses a longer value in the metadata.
   const path = await getPath({ license: "personal", code: "a".repeat(501) });
@@ -1163,86 +1166,102 @@ test("a checkout that Stripe refuses answers with the error of Stripe", async ()
   log.mockRestore();
 });
 
-test("the account shows its licenses, its active teams, and its billing", async () => {
+test("the page shows the price that a buyer pays, before the checkout", async () => {
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);
-  await database.insert(user).values([
-    { ...ada, name: "" },
-    { id: "bob", name: "", email: "bob@example.com" },
-  ]);
-  expect(await getPlusAccount(database, person("ada"))).toEqual({
-    personal: false,
-    teams: [],
-    invitations: [],
-    billing: false,
-  });
-  await database.insert(purchase).values([
-    { id: "mine", userId: "ada", grantReason: "A gift" },
-    {
-      id: "active",
-      userId: "ada",
-      stripeAccount: "fz-llc",
-      stripePaymentId: "pi_1",
-      stripeCustomerId: "cus_ada",
-      license: "team",
-    },
-    {
-      id: "ended",
-      userId: "bob",
-      stripeAccount: "fz-llc",
-      stripePaymentId: "pi_2",
-      license: "team",
-      status: "refunded",
-    },
-  ]);
-  await database.insert(team).values([
-    { id: "a", name: "Ada's team", ownerId: "ada", purchaseId: "active" },
-    { id: "b", name: "Bob's team", ownerId: "bob", purchaseId: "ended" },
-  ]);
-  await database.insert(seat).values([
-    { teamId: "a", userId: "bob" },
-    { teamId: "b", userId: "ada" },
-  ]);
-  // The customer of Ada paid for the team, so its billing page has an invoice.
+  await addPrices(database);
   await database
-    .insert(customer)
-    .values({ userId: "ada", stripeCustomerId: "cus_ada" });
-  expect(await getPlusAccount(database, person("ada"))).toEqual({
-    personal: true,
-    teams: [{ id: "a", name: "Ada's team", owner: true, seat: false }],
-    invitations: [],
-    billing: true,
+    .insert(user)
+    .values({ id: "bob", name: "", email: "bob@example.com" });
+  const get = async (userId: string | null) => {
+    const params = { userId, country: null, code: null };
+    const offers = await getPageOffers(database, params);
+    return offers.map(({ license, credit, total }) => [license, credit, total]);
+  };
+  const full = [
+    ["personal", 0, 26700],
+    ["team", 0, 78900],
+  ];
+  expect(await get(null)).toEqual(full);
+  await addPersonalPurchase(database);
+  expect(await get("ada")).toEqual([
+    ["personal", 0, 26700],
+    ["team", 26700, 52200],
+  ]);
+  expect(await get("bob")).toEqual(full);
+  expect(await get(null)).toEqual(full);
+
+  // As the checkout: the promotion comes after the credit.
+  await database.insert(promotion).values({
+    id: "sale",
+    percentOff: 20,
+    license: "team",
+    stripePromotionCodeId: "promo_sale",
   });
-  expect(await getPlusAccount(database, person("bob"))).toEqual({
-    personal: false,
-    teams: [{ id: "a", name: "Ada's team", owner: false, seat: true }],
-    invitations: [],
-    billing: false,
-  });
-  // Staff link the purchase of Ada to Bob. Bob gets the team, and the billing
-  // page of Ada stays with Ada.
-  await database
-    .update(purchase)
-    .set({ userId: "bob" })
-    .where(eq(purchase.id, "active"));
-  await database.update(team).set({ ownerId: "bob" }).where(eq(team.id, "a"));
-  expect(await getPlusAccount(database, person("bob"))).toMatchObject({
-    billing: false,
-  });
-  expect(await getPlusAccount(database, person("ada"))).toMatchObject({
-    billing: true,
-  });
+  expect(await get("ada")).toEqual([
+    ["personal", 0, 26700],
+    ["team", 26700, 41760],
+  ]);
+  // A free team leaves the personal license as it is.
+  await database.update(promotion).set({ percentOff: 100 });
+  expect(await get("ada")).toEqual([
+    ["personal", 0, 26700],
+    ["team", 0, 0],
+  ]);
 });
 
-test("an account opens no billing page before a payment", async () => {
+test("a visit settles the payments that waited for a bank", async () => {
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);
-  await database.insert(user).values({ ...ada, name: "" });
-  // A checkout made the customer, and the buyer left.
-  await database
-    .insert(customer)
-    .values({ userId: "ada", stripeCustomerId: "cus_ada" });
-  expect(await getPlusAccount(database, person("ada"))).toMatchObject({
-    billing: false,
+  await addPrices(database);
+  await database.insert(pendingCheckout).values(
+    ["cs_waits", "cs_paid", "cs_failed", "cs_lost"].map((sessionId) => ({
+      sessionId,
+      userId: "ada",
+      license: "personal" as const,
+    })),
+  );
+  const { stripe, requests } = createFakeStripe(({ path }) => {
+    const id = path.split("/").at(-1);
+    if (id === "cs_lost") return stripeError({ code: "resource_missing" });
+    const paid = id === "cs_paid";
+    if (path.startsWith("/v1/payment_intents/")) {
+      return { id, object: "payment_intent", latest_charge: null };
+    }
+    return {
+      id,
+      object: "checkout.session",
+      status: "complete",
+      payment_status: paid ? "paid" : "unpaid",
+      payment_intent: {
+        id: `pi_${id}`,
+        object: "payment_intent",
+        status: paid
+          ? "succeeded"
+          : id === "cs_waits"
+            ? "processing"
+            : "requires_payment_method",
+      },
+      currency: "usd",
+      amount_subtotal: 26700,
+      metadata: { user_id: "ada", license: "personal" },
+    };
   });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const settle = (userId: string) =>
+    settlePendingCheckouts({ database, stripe, userId });
+  // Most people have none, and then this does not wait for Stripe.
+  await settle("bob");
+  expect(requests).toEqual([]);
+
+  await settle("ada");
+  const rows = await database
+    .select({ id: pendingCheckout.sessionId })
+    .from(pendingCheckout);
+  // Nobody knows about the lost one yet, so the next visit asks again.
+  expect(rows.map(({ id }) => id).sort()).toEqual(["cs_lost", "cs_waits"]);
+  expect(await database.select().from(purchase)).toEqual([
+    expect.objectContaining({ userId: "ada", stripePaymentId: "pi_cs_paid" }),
+  ]);
+  log.mockRestore();
 });

@@ -7,79 +7,66 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { useCallback, useEffect, useRef, useState } from "react";
 import { TEAM_SIZE } from "./license.ts";
+import type { PlusAccount } from "./membership.ts";
 import type { TeamAction, TeamError } from "./teams.ts";
 
-export type AnswerState<T> =
-  | { type: "loading" }
-  | { type: "error"; status: number | null }
-  | { type: "ready"; data: T };
+// The answer can also get lost after the change.
+export const UNKNOWN_ERROR_TEXT =
+  "We do not know if this worked. Reload the page to check.";
 
-async function readAnswer<T>(
-  url: string,
-  isAnswer: (value: unknown) => value is T,
-  signal: AbortSignal,
-): Promise<AnswerState<T>> {
-  try {
-    const response = await fetch(url, { signal });
-    const { ok, status } = response;
-    const body: unknown = ok ? await response.json() : null;
-    if (isAnswer(body)) return { type: "ready", data: body };
-    return { type: "error", status };
-  } catch {
-    return { type: "error", status: null };
-  }
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object";
+}
+
+// A connection can stop without an error, and a person must hear about it.
+const TIMEOUT = 30 * 1000;
+
+/** `fetch` that fails when the answer takes too long. */
+export function fetchInTime(url: string, init: RequestInit = {}) {
+  const signals = [AbortSignal.timeout(TIMEOUT), init.signal ?? []].flat();
+  return fetch(url, { ...init, signal: AbortSignal.any(signals) });
+}
+
+async function post(url: string, body: unknown) {
+  const response = await fetchInTime(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const answer: unknown = await response.json().catch(() => null);
+  return { ok: response.ok, answer: isObject(answer) ? answer : {} };
+}
+
+function isPlusAccount(value: unknown): value is PlusAccount {
+  return isObject(value) && "memberships" in value && "invitations" in value;
 }
 
 /**
- * Reads an answer of the server, fresh on each visit. A `reload` keeps the last
- * answer on the page until the next one arrives, and a `retry` does not.
+ * Reads what the account has now. Returns `null` when the server did not tell,
+ * and `"signedOut"` when the person is signed out, or is another one now.
  */
-export function useAnswer<T>(
-  url: string,
-  isAnswer: (value: unknown) => value is T,
-) {
-  const [state, setState] = useState<AnswerState<T>>({ type: "loading" });
-  const lastRead = useRef<AbortController>(null);
-
-  // Returns nothing when a newer read started, because this answer can be older
-  // than the change that the newer one is for.
-  const read = useCallback(async () => {
-    lastRead.current?.abort();
-    const controller = new AbortController();
-    lastRead.current = controller;
-    const answer = await readAnswer(url, isAnswer, controller.signal);
-    return controller.signal.aborted ? null : answer;
-  }, [url, isAnswer]);
-
-  useEffect(() => {
-    void read().then((answer) => {
-      if (!answer) return;
-      setState(answer);
-    });
-    return () => lastRead.current?.abort();
-  }, [read]);
-
-  const reload = async () => {
-    const answer = await read();
-    if (!answer) return;
-    setState(answer);
-  };
-
-  const retry = () => {
-    setState({ type: "loading" });
-    void reload();
-  };
-
-  return { state, reload, retry };
+export async function readAccount(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<PlusAccount | "signedOut" | null> {
+  try {
+    const response = await fetchInTime("/api/plus/account", { signal });
+    if (response.status === 401) return "signedOut";
+    const answer: unknown = await response.json();
+    if (!response.ok || !isObject(answer)) return null;
+    if (answer.userId !== userId) return "signedOut";
+    return isPlusAccount(answer.account) ? answer.account : null;
+  } catch {
+    return null;
+  }
 }
 
 const teamErrorText: Record<TeamError, string> = {
   team: "You do not manage this team anymore, or the team ended.",
-  email: "Enter an email address, such as ada@example.com.",
+  email: "Enter an email address, such as grace@example.com.",
   member: "This person already has a seat.",
-  full: `All ${TEAM_SIZE} places are taken. Remove a person or cancel an invitation first.`,
+  full: `All ${TEAM_SIZE} seats are taken. Remove a person or cancel an invitation first.`,
   send: "The invitation is saved, but we could not send the email. Send it again from the list.",
   owner: "This person does not have a seat anymore.",
   name: "Enter a name of up to 60 characters.",
@@ -87,87 +74,50 @@ const teamErrorText: Record<TeamError, string> = {
   invitation: "This invitation does not work anymore. Ask for a new one.",
 };
 
-// The answer can also get lost after the change.
-const UNKNOWN_ERROR_TEXT =
-  "We do not know if this worked. Reload the page to check.";
-
-interface TeamFailure {
-  error: TeamError | "unknown";
-  text: string;
-}
-
 function isTeamError(value: unknown): value is TeamError {
   return typeof value === "string" && Object.hasOwn(teamErrorText, value);
 }
 
-/** Sends an action of a team, and returns what went wrong, if anything. */
-async function sendTeamAction(action: TeamAction): Promise<TeamFailure | null> {
+/** Sends an action of a team, and returns the text of what went wrong. */
+export async function sendTeamAction(action: TeamAction) {
   try {
-    const response = await fetch("/api/plus/team", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(action),
-    });
-    if (response.ok) return null;
-    const body: unknown = await response.json();
-    const error =
-      body && typeof body === "object" && "error" in body ? body.error : null;
-    if (isTeamError(error)) return { error, text: teamErrorText[error] };
+    const { ok, answer } = await post("/api/plus/team", action);
+    if (ok) return null;
+    if (isTeamError(answer.error)) return teamErrorText[answer.error];
   } catch {
     // The text below is for this too.
   }
-  return { error: "unknown", text: UNKNOWN_ERROR_TEXT };
+  return UNKNOWN_ERROR_TEXT;
 }
 
-/** The result of an action, as a new object for each one. */
-export interface Notice {
-  text: string;
+/** Signs out a machine, and returns the text of what went wrong. */
+export async function endLogin(id: string) {
+  try {
+    const { ok } = await post("/api/plus/logins", { action: "end", id });
+    return ok ? null : UNKNOWN_ERROR_TEXT;
+  } catch {
+    return UNKNOWN_ERROR_TEXT;
+  }
 }
 
-// The page must show these changes, although the action has an error: the new
-// invitation in the list, and a team that ended or has another owner.
-const changingErrors: TeamFailure["error"][] = ["send", "team"];
+export interface CompletedCheckout {
+  result: "paid" | "processing";
+  membershipId: string;
+  account: PlusAccount;
+}
 
-// Another person changed the list before. The row with the button is gone from
-// the new list, so the result shows the text of the error.
-const goneErrors: TeamFailure["error"][] = ["owner", "answered", "invitation"];
-
-/**
- * Runs actions, and reads the data of the page again after each change. Pass
- * the other errors after which the row with the button is gone.
- */
-export function useTeamAction(
-  onChange: () => Promise<void>,
-  otherGoneErrors: TeamFailure["error"][] = [],
-) {
-  const [notice, setNotice] = useState<Notice | null>(null);
-
-  /**
-   * Returns the text of an error. After a success, it shows the text of the
-   * result, or calls the function, such as to open another page.
-   */
-  const run = async (action: TeamAction, result: string | (() => void)) => {
-    // So that a screen reader also reads the same result again.
-    setNotice(null);
-    const failure = await sendTeamAction(action);
-    if (!failure) {
-      if (typeof result === "function") {
-        result();
-        return null;
-      }
-      await onChange();
-      setNotice({ text: result });
-      return null;
-    }
-    const { error, text } = failure;
-    const gone = goneErrors.includes(error) || otherGoneErrors.includes(error);
-    if (gone || changingErrors.includes(error)) {
-      await onChange();
-    }
-    if (!gone) return text;
-    setNotice({ text });
+/** Gives the license of a payment. Returns `null` when nobody knows yet. */
+export async function completeCheckout(
+  sessionId: string,
+): Promise<CompletedCheckout | null> {
+  try {
+    const { ok, answer } = await post("/api/plus/complete", { sessionId });
+    const { status, membershipId, account } = answer;
+    if (!ok || !isPlusAccount(account)) return null;
+    if (status !== "paid" && status !== "processing") return null;
+    if (typeof membershipId !== "string") return null;
+    return { result: status, membershipId, account };
+  } catch {
     return null;
-  };
-
-  return { notice, run };
+  }
 }
