@@ -370,7 +370,7 @@ function PreviousAccount() {
       $borderType="inset"
       $edgeWeight={16}
       $lighten={2}
-      render={<PageLink href={getLicenseHref(license)} />}
+      render={<PageLink href={getLicenseHref(license, false)} />}
     >
       <ButtonSlot $kind="box" $rowSpan={2} $size="md">
         <PersonAvatar email={previousUser.email} />

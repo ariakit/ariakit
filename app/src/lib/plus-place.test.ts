@@ -129,6 +129,10 @@ test("a person who is signed in skips the sign-in", () => {
   expect(open("/plus/checkout/personal/payment/", other).place).toBe(
     "/plus/checkout/personal/payment/",
   );
+  // The choice of a license has the form too, also for a person with access.
+  expect(open("/plus/checkout/", { ...other, hasAccess: true }).place).toBe(
+    "/plus/checkout/",
+  );
 });
 
 test("nobody pays for the same thing twice by accident", () => {
@@ -181,7 +185,12 @@ test("an address keeps only what its page needs", () => {
   const getHref = (path: keyof typeof paths) =>
     getPlaceHref(paths[path], params);
   expect(getHref("/plus/")).toBe("/plus/?id=team&code=LAUNCH25");
-  expect(getHref("/plus/checkout/")).toBe("/plus/checkout/?code=LAUNCH25");
+  expect(getHref("/plus/checkout/")).toBe(
+    "/plus/checkout/?code=LAUNCH25&change=1",
+  );
+  expect(getHref("/plus/checkout/personal/payment/")).toBe(
+    "/plus/checkout/personal/payment/?code=LAUNCH25",
+  );
   expect(getHref("/plus/checkout/sign-in/")).toBe(
     "/plus/checkout/sign-in/?code=LAUNCH25&change=1",
   );

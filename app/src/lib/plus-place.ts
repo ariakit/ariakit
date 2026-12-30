@@ -53,6 +53,15 @@ export function getSignInStep(place: Place): SignInStep | null {
   return isSignInStep(place.step) ? place.step : null;
 }
 
+/**
+ * Whether a person can sign in on the page of a place. The choice of a license
+ * also has the form, before the sign-in has its own address.
+ */
+export function hasSignInForm(place: Place) {
+  if (place.view === "checkout" && place.step === "license") return true;
+  return !!getSignInStep(place);
+}
+
 /** The address of a place, such as `/plus/checkout/team/sign-in/code/`. */
 export function getPlacePath(place: Place): string {
   if (place.view === "account") return ACCOUNT_PATH;
@@ -143,7 +152,7 @@ export interface OpenPlace {
 export function getOpenPlace(place: Place, visitor: Visitor): OpenPlace {
   const { signedIn, changesAccount, email, codeSent } = visitor;
   const step = getSignInStep(place);
-  if (signedIn && !(step && changesAccount)) {
+  if (signedIn && !(changesAccount && hasSignInForm(place))) {
     return getSignedInPlace(place, visitor);
   }
   if (place.view === "account") {
@@ -221,7 +230,7 @@ export function getPlaceHref(place: Place, params: PlaceParams = {}) {
   if (place.view === "device") set("user_code", params.userCode);
   // The account sells licenses too, and a sign-in can lead there.
   if (place.view !== "device") set("code", params.code);
-  if (getSignInStep(place) && params.changesAccount) set(CHANGE_PARAM, "1");
+  if (hasSignInForm(place) && params.changesAccount) set(CHANGE_PARAM, "1");
   const query = search.toString();
   const path = getPlacePath(place);
   return query ? `${path}?${query}` : path;

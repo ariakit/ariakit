@@ -39,7 +39,11 @@ import type {
 } from "#app/lib/plus-page.ts";
 import { getPromotionEnd, SEND_CODE_ACTION } from "#app/lib/plus-page.ts";
 import type { SignInStep } from "#app/lib/plus-place.ts";
-import { getPlaceHref, getSignInStep } from "#app/lib/plus-place.ts";
+import {
+  getPlaceHref,
+  getSignInStep,
+  hasSignInForm,
+} from "#app/lib/plus-place.ts";
 import type { TeamAction } from "#app/lib/teams.ts";
 import { scrollPage, updateSticks } from "./stick.react.tsx";
 
@@ -82,8 +86,11 @@ export interface FlowValue {
   license: License | null;
   /** The license that the person did not pay for yet. */
   buying: License | null;
-  /** The address of a license, or of the choice. */
-  getLicenseHref: (license: License | null) => string;
+  /**
+   * The address of a license, or of the choice. A person who signs in with
+   * another account goes on with that.
+   */
+  getLicenseHref: (license: License | null, changesAccount?: boolean) => string;
   /** Goes to a license, or to the choice, and does not wait for the server. */
   openLicense: (license: License | null) => void;
 
@@ -281,9 +288,9 @@ function getMode({ page, result }: PageState): Mode {
 }
 
 /** Whether the person had something before the path of a page. */
-function isShortPath({ account, flash, place }: ServedPage) {
+function isShortPath({ account, flash, place, params }: ServedPage) {
   // Only the long path has the sign-in.
-  if (getSignInStep(place)) return false;
+  if (params.changesAccount && hasSignInForm(place)) return false;
   const memberships = account?.memberships ?? [];
   return memberships.some(({ id }) => id !== flash.membershipId);
 }
@@ -368,9 +375,10 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
 
   const { place, params } = page;
   const signInStep = getSignInStep(place);
+  const isChanging = !!params.changesAccount && hasSignInForm(place);
   // Both are the same person until another one signs in.
-  const user = signInStep || deleted ? null : page.user;
-  const previousUser = signInStep ? page.user : null;
+  const user = isChanging || deleted ? null : page.user;
+  const previousUser = isChanging ? page.user : null;
 
   const { memberships } = account;
   const membershipId = boughtId ?? params.membershipId;
@@ -392,8 +400,10 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
   const step = getStep();
 
   // The next step is the current one, wherever the person was before. A license
-  // is progress too, for a person who opened the sign-in before the choice.
-  const stepKey = `${license}:${step}`;
+  // is progress too, for a person who opened the sign-in before the choice. The
+  // choice of a license stays the current one when "Continue as" ends the
+  // change of the account.
+  const stepKey = `${license}:${step}:${!!user}`;
   const [lastStepKey, setLastStepKey] = useState(stepKey);
   if (stepKey !== lastStepKey) {
     setLastStepKey(stepKey);
@@ -542,20 +552,24 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
     return getPlaceHref({ view: "account" }, { membershipId: id, code });
   };
 
-  const getLicenseHref = (next: License | null) => {
+  const getLicenseHref = (
+    next: License | null,
+    changesAccount = !!previousUser,
+  ) => {
     const { code } = params;
     if (next) {
+      const paysNow = !!page.user && !changesAccount;
       // A person whose code is on its way does not ask for it again.
-      const openStep = page.user ? "payment" : (signInStep ?? "email");
+      const openStep = paysNow ? "payment" : (signInStep ?? "email");
       return getPlaceHref(
         { view: "checkout", license: next, step: openStep },
-        { code },
+        { code, changesAccount },
       );
     }
-    if (memberships.length) return getMembershipHref();
+    if (memberships.length && !changesAccount) return getMembershipHref();
     return getPlaceHref(
       { view: "checkout", license: null, step: "license" },
-      { code },
+      { code, changesAccount },
     );
   };
 
@@ -569,7 +583,6 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
         : { ...place, step: next };
     return getPlaceHref(target, { ...params, changesAccount });
   };
-  // The first page of the checkout has the form too, before its own address.
   const formStep = signInStep ?? "email";
 
   const value: FlowValue = {

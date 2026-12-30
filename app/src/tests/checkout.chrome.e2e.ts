@@ -269,6 +269,34 @@ test("a visitor can sign in before the choice of a license", async ({
     page.getByRole("link", { name: /use another account$/ }),
   ).toBeVisible();
   await expect(getLicense(page, "Personal")).toBeFocused();
+
+  // The choice of a license does not bring back the account that the buyer
+  // wants to change.
+  await page.getByRole("link", { name: /use another account$/ }).click();
+  await page.getByRole("textbox", { name: "Email" }).fill(`new-${email}`);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page).toHaveURL(
+    "/plus/checkout/sign-in/code/?code=LATER&change=1",
+  );
+  await getLicense(page, "Team").click();
+  await expect(page).toHaveURL(
+    "/plus/checkout/team/sign-in/code/?code=LATER&change=1",
+  );
+  await expect(page.getByText(`new-${email}`)).toBeVisible();
+  await getLicense(page, "Team").click();
+  await expect(page).toHaveURL("/plus/checkout/?code=LATER&change=1");
+  await getLicense(page, "Personal").click();
+  await expect(page).toHaveURL(
+    "/plus/checkout/personal/sign-in/?code=LATER&change=1",
+  );
+  // Only this button does.
+  const goBack = page.getByRole("link", { name: /^Continue as/ });
+  await goBack.click();
+  await expect(page).toHaveURL("/plus/checkout/personal/payment/?code=LATER");
+  await page.goto("/plus/checkout/?code=LATER&change=1");
+  await goBack.click();
+  await expect(page).toHaveURL("/plus/checkout/?code=LATER");
+  await expect(getLicense(page, "Personal")).toBeFocused();
 });
 
 test("the page follows a visitor who chooses a license after the sign-in opened", async ({
@@ -495,7 +523,12 @@ test("a person who signs in and has a team decides again", async ({ page }) => {
   await expect.poll(() => licenses).toEqual(["team"]);
   // An old page of the person can still ask for another account.
   await page.goto("/plus/checkout/team/sign-in/?change=1");
-  await expect(page.getByRole("link", { name: /^Continue as/ })).toBeVisible();
+  const goBack = page.getByRole("link", { name: /^Continue as/ });
+  await expect(goBack).toBeVisible();
+  await getLicense(page, "Team").click();
+  await expect(page).toHaveURL("/plus/checkout/?change=1");
+  await expect(getLicense(page, "Personal")).toBeVisible();
+  await expect(goBack).toBeVisible();
 });
 
 test("a buyer who comes back from a bank sees the new license once", async ({
