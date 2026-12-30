@@ -7,7 +7,6 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { cx } from "clava";
 import { useId } from "react";
 import type { ReactNode } from "react";
 
@@ -178,13 +177,11 @@ export interface TagProps {
   children?: ReactNode;
 }
 
-const anchors = {
-  center: "-translate-1/2",
-  start: "-translate-y-1/2",
-  end: "-translate-x-full -translate-y-1/2",
-};
-
-/** A value or a name beside its line. It covers the lines under it. */
+/**
+ * A value or a name beside its line. It covers the lines under it. One that
+ * starts or ends at its point moves back as far as it would go over the edge of
+ * the stage, such as on a phone.
+ */
 export function Tag({
   x,
   y,
@@ -192,13 +189,16 @@ export function Tag({
   anchor = "center",
   children,
 }: TagProps) {
+  // A percentage is of the width of the tag, and `cqw` of the stage.
+  const shifts = {
+    center: "-50%",
+    start: `min(0px, 100cqw - ${x}px - 100%)`,
+    end: `max(-100%, ${-x}px)`,
+  };
   return (
     <span
-      className={cx(
-        "pointer-events-none absolute w-max rounded-xs bg-(--ak-layer) px-1 font-mono text-[0.6875rem] leading-4 font-medium tabular-nums",
-        anchors[anchor],
-      )}
-      style={{ left: x, top: y }}
+      className="absolute w-max rounded-xs bg-(--ak-layer) px-1 font-mono text-[0.6875rem] leading-4 font-medium tabular-nums"
+      style={{ left: x, top: y, translate: `${shifts[anchor]} -50%` }}
     >
       <span className={inks[tone]}>{children}</span>
     </span>

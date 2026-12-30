@@ -11,6 +11,7 @@ import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { showDrawing } from "./drawings.e2e-helper.ts";
 
 // The computed style writes a color in its own format, so the brand color goes
 // through an element too.
@@ -29,15 +30,12 @@ test("a drawing scrolls instead of the page only after a click in it", async ({
   page,
 }) => {
   await gotoAndSettle(page, "/react/recipes/app-shell/");
+  const figure = await showDrawing(page, "nested shells");
   const view = page.getByRole("group", { name: "Scrollable window" });
   // This drawing is the last part of the page. At the end of the screen, the
   // page still has room to scroll down.
   await view.evaluate((element) => element.scrollIntoView({ block: "end" }));
-  const figure = page.getByRole("figure", { name: "nested shells" });
   const box = figure.locator("> div").filter({ has: view });
-  // The drawing measures its subject once it hydrated. The caption, which the
-  // server renders, also has these words, but in lowercase.
-  await expect(figure.getByText("inner Shell", { exact: true })).toBeVisible();
   // Where the drawing is on the screen shows how far the page scrolled. The
   // scroll position of the page also changes when an example above loads.
   const getTop = async () => (await view.boundingBox())?.y ?? 0;

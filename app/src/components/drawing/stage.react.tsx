@@ -59,7 +59,11 @@ export function Stage({ ref, overlay, children }: StageProps) {
       >
         {children}
       </div>
-      <div aria-hidden className="contents">
+      {/* The tags read the width of the stage from this container. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 @container"
+      >
         {overlay}
       </div>
     </div>

@@ -7,9 +7,53 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { showDrawing } from "./drawings.e2e-helper.ts";
+
+// Checks that no label goes over an edge of its drawing or covers another one.
+async function expectReadableLabels(page: Page, figure: Locator) {
+  // The labels follow a change on the next frame, which no page state reports.
+  await flushFrames(page);
+  const problems = await figure.evaluate((element) => {
+    const drawing = element.firstElementChild ?? element;
+    const edge = drawing.getBoundingClientRect();
+    // The labels are the texts of the hidden layer over the picture.
+    const labels = Array.from(
+      drawing.querySelectorAll("[aria-hidden] > span.w-max"),
+      (label) => ({
+        text: label.textContent,
+        box: label.getBoundingClientRect(),
+      }),
+    );
+    const problems: string[] = [];
+    labels.forEach(({ text, box }, index) => {
+      const fits =
+        box.left >= edge.left &&
+        box.right <= edge.right &&
+        box.top >= edge.top &&
+        box.bottom <= edge.bottom;
+      if (!fits) {
+        problems.push(`${text} is cut`);
+      }
+      for (const other of labels.slice(index + 1)) {
+        const width =
+          Math.min(box.right, other.box.right) -
+          Math.max(box.left, other.box.left);
+        const height =
+          Math.min(box.bottom, other.box.bottom) -
+          Math.max(box.top, other.box.top);
+        if (width > 1 && height > 1) {
+          problems.push(`${other.text} covers ${text}`);
+        }
+      }
+    });
+    return problems;
+  });
+  expect(problems).toEqual([]);
+}
 
 // The drawings measure the real components, but the names of the zones and the
 // next press come from copies of what the components do. These tests fail when
@@ -17,8 +61,7 @@ import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
 test("the centered column drawing says what it measures", async ({ page }) => {
   await gotoAndSettle(page, "/react/recipes/app-shell/");
-  const figure = page.getByRole("figure", { name: "centered column" });
-  await figure.scrollIntoViewIfNeeded();
+  const figure = await showDrawing(page, "centered column");
   const width = figure.getByRole("slider", { name: "Window width" });
   const navigation = figure.getByRole("switch", { name: "Navigation" });
   const contents = figure.getByRole("switch", { name: "Contents" });
@@ -27,7 +70,6 @@ test("the centered column drawing says what it measures", async ({ page }) => {
   const offset = figure.getByText(/^-?\d+ off center$/);
 
   // With one sidebar, the column is in the center of the window from 1350px.
-  await expect(offset).toHaveText(/off center/);
   await width.fill("1350");
   await expect(zone).toContainText("Centered on the window.");
   await expect(offset).toHaveText("0 off center");
@@ -58,12 +100,51 @@ test("the centered column drawing says what it measures", async ({ page }) => {
   await expect(mainCenter).toBeVisible();
 });
 
+test("the values of the drawings stay in view on a narrow screen", async ({
+  page,
+}) => {
+  // Three page loads in place of one.
+  test.setTimeout(test.info().timeout * 2);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await gotoAndSettle(page, "/react/recipes/app-shell/");
+  const bar = await showDrawing(page, "controls of a header");
+  await expect(bar.getByText("57", { exact: true })).toBeVisible();
+  await expectReadableLabels(page, bar);
+  const column = await showDrawing(page, "centered column");
+  // With only the navigation, the center of main is after the one of the
+  // window.
+  await expect(column.getByText("85 off center")).toBeVisible();
+  await expectReadableLabels(page, column);
+  // With only the contents, it's before it, once the sidebars stop moving.
+  await column.getByRole("switch", { name: "Contents" }).check();
+  await column.getByRole("switch", { name: "Navigation" }).uncheck();
+  await expect(column.getByText("-85 off center")).toBeVisible();
+  await expectReadableLabels(page, column);
+
+  await gotoAndSettle(page, "/react/recipes/avatar/");
+  const avatar = await showDrawing(page, "parts of an avatar");
+  await expect(avatar.getByText("45°", { exact: true })).toBeVisible();
+  for (const size of ["24px", "56px", "80px"]) {
+    await avatar.getByRole("button", { name: size }).click();
+    for (const part of ["Slot", "Initials", "Cut", "Ring"]) {
+      await avatar.getByRole("button", { name: part }).click();
+      await expectReadableLabels(page, avatar);
+    }
+  }
+
+  await gotoAndSettle(page, "/react/recipes/carousel/");
+  const rowEnd = await showDrawing(page, "end of a row");
+  await expect(rowEnd.getByText("0 of 32")).toBeVisible();
+  await rowEnd.getByRole("slider", { name: "Scrolled" }).press("End");
+  await expect(rowEnd.getByText("32 of 32")).toBeVisible();
+  await expectReadableLabels(page, rowEnd);
+});
+
 test("a press scrolls the row by the distance in the drawing", async ({
   page,
 }) => {
   await gotoAndSettle(page, "/react/recipes/carousel/");
-  const figure = page.getByRole("figure", { name: "row of cards" });
-  await figure.scrollIntoViewIfNeeded();
+  const figure = await showDrawing(page, "row of cards");
   const row = figure.getByRole("list", { name: "Integrations" });
   const nextPress = figure.getByText(/^next press \d+$/);
   const next = figure.getByRole("button", { name: "Scroll forward" });

@@ -161,6 +161,9 @@ function Overlay({ window, main, column, center, scale }: OverlayProps) {
   const middle = (column.left + column.right) / 2;
   const mainMiddle = (main.left + main.right) / 2;
   const offset = Math.round((middle - center) / scale);
+  // The names of the two centers are on the sides that face away from each
+  // other. Main is before the center of the window with only an end sidebar.
+  const nameSide = mainMiddle < center ? 1 : -1;
   const top = main.top;
   const height = window.bottom - top;
   const sides = [
@@ -195,15 +198,20 @@ function Overlay({ window, main, column, center, scale }: OverlayProps) {
             </Tag>
           ),
       )}
-      <Tag x={center - 6} y={MARGIN.top / 2 + 2} tone="guide" anchor="end">
+      <Tag
+        x={center + nameSide * 6}
+        y={MARGIN.top / 2 + 2}
+        tone="guide"
+        anchor={nameSide < 0 ? "end" : "start"}
+      >
         center of the window
       </Tag>
       {Math.abs(mainMiddle - center) > 1 && (
         <Tag
-          x={mainMiddle + 6}
+          x={mainMiddle - nameSide * 6}
           y={MARGIN.top / 2 + 2}
           tone="quiet"
-          anchor="start"
+          anchor={nameSide < 0 ? "start" : "end"}
         >
           center of main
         </Tag>

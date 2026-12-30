@@ -62,6 +62,8 @@ export default function BarSpaceDetail() {
     };
   });
   const value = (length: number) => Math.round((length / SCALE) * 10) / 10;
+  // On a phone, the header goes on past the edge of the stage.
+  const heightLine = Math.min((drawing?.header.right ?? 0) - 72, width - 12);
   const overlay = drawing && (
     <>
       <Lines>
@@ -95,16 +97,11 @@ export default function BarSpaceDetail() {
           vertical
           from={drawing.header.top}
           to={drawing.header.bottom}
-          at={drawing.header.right - 72}
+          at={heightLine}
           tone="guide"
         />
       </Lines>
-      <Tag
-        x={drawing.header.right - 62}
-        y={(drawing.header.top + drawing.header.bottom) / 2}
-        tone="guide"
-        anchor="start"
-      >
+      <Tag x={heightLine} y={drawing.header.bottom + 14} tone="guide">
         {value(drawing.header.height)}
       </Tag>
       {space > 1 && (

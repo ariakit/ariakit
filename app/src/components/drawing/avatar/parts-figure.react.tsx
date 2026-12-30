@@ -24,13 +24,16 @@ type Part = "initials" | "slot" | "cut" | "ring";
 const SIZES = [24, 32, 40, 56, 80];
 const DRAWN = 232;
 const HEIGHT = 380;
+// The least room at each side of the avatar, for a line and its value.
+const ROOM = 64;
 
 export default function AvatarPartsFigure() {
   const stageRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(40);
   const [part, setPart] = useState<Part>("slot");
   const width = useWidth(stageRef, 814);
-  const scale = DRAWN / size;
+  const drawn = Math.min(DRAWN, width - ROOM * 2);
+  const scale = drawn / size;
   const center = { x: width / 2, y: HEIGHT / 2 };
 
   const drawing = useMeasure(stageRef, (stage) => {
@@ -48,13 +51,15 @@ export default function AvatarPartsFigure() {
     };
   });
 
-  const radius = DRAWN / 2;
+  const radius = drawn / 2;
+  // Where the line for the height of the initials is, beside the avatar.
+  const capLine = Math.min(radius + 32, width / 2 - ROOM + 10);
   const slotRadius = (drawing?.slot.width ?? 0) / 2;
   const slotCenter = drawing && {
     x: (drawing.slot.left + drawing.slot.right) / 2,
     y: (drawing.slot.top + drawing.slot.bottom) / 2,
   };
-  const cap = DRAWN * 0.3;
+  const cap = drawn * 0.3;
   const round = (value: number) => `${Math.round(value * 10) / 10}px`;
   const ring = drawing ? drawing.ring : 0;
   const gap = drawing ? drawing.room - drawing.ring : 0;
@@ -79,7 +84,7 @@ export default function AvatarPartsFigure() {
               vertical
               from={center.y - cap / 2}
               to={center.y + cap / 2}
-              at={center.x + radius + 32}
+              at={center.x + capLine}
             />
           </>
         )}
@@ -154,7 +159,7 @@ export default function AvatarPartsFigure() {
         {size}px
       </Tag>
       {part === "initials" && (
-        <Tag x={center.x + radius + 42} y={center.y} anchor="start">
+        <Tag x={center.x + capLine + 8} y={center.y} anchor="start">
           {round(size * 0.3)}
         </Tag>
       )}
@@ -174,11 +179,7 @@ export default function AvatarPartsFigure() {
         </Tag>
       )}
       {part === "ring" && (
-        <Tag
-          x={center.x + radius + drawing.room * scale + 8}
-          y={center.y}
-          anchor="start"
-        >
+        <Tag x={center.x} y={center.y + radius + drawing.room * scale + 16}>
           {round(gap)} + {round(ring)}
         </Tag>
       )}
