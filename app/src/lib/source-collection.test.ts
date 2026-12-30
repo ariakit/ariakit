@@ -402,6 +402,25 @@ test("points the import of a helper from another folder at the shown file", asyn
   }
 });
 
+test("keeps the relative import of a folder that starts with a dot", async () => {
+  const root = await createRoot();
+  const entry = join(root, "index.tsx");
+  const content = 'export { data } from "./.helpers/data.ts";\n';
+
+  try {
+    await mkdir(join(root, ".helpers"));
+    await writeFile(entry, content);
+    await writeFile(join(root, ".helpers/data.ts"), "export const data = 1;\n");
+
+    const { files } = await collectSource({ entry });
+
+    expect(Object.keys(files)).toEqual(["index.tsx", ".helpers/data.ts"]);
+    expect(files["index.tsx"]?.content).toBe(content);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("flattens shared alias imports without changing class order", async () => {
   const root = await createRoot();
   const exampleDir = join(root, "example");

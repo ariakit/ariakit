@@ -466,7 +466,7 @@ function normalizeImportPath(importPath: string) {
  */
 function getShownImportPath(importerFilename: string, targetFilename: string) {
   const path = relative(dirname(importerFilename), targetFilename);
-  return path.startsWith(".") ? path : `./${path}`;
+  return path.startsWith("../") ? path : `./${path}`;
 }
 
 function isCodeFile(filename: string) {
