@@ -16,3 +16,10 @@ test("the Solid disclosure preview responds to clicks", async ({ page }) => {
   await disclosure.click();
   await expect(disclosure).toHaveAttribute("aria-expanded", "true");
 });
+
+for (const pageName of ["collection", "collection__solid"]) {
+  test(`registers items in the ${pageName} preview`, async ({ page }) => {
+    await page.goto(`/previews/${pageName}`);
+    await expect(page.getByText("Items count: 3")).toBeVisible();
+  });
+}
