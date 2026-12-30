@@ -308,6 +308,7 @@ test("the move to the next step goes on while the address changes", async ({
   page,
 }) => {
   await createPricedVisitor(page);
+  await page.evaluate(() => localStorage.setItem("app-theme:mode", "dark"));
   await page.goto("/plus/checkout/");
   await waitForScripts(page);
   await page.evaluate(() => {
@@ -320,6 +321,17 @@ test("the move to the next step goes on while the address changes", async ({
       // The other license closes with this one.
       if (propertyName !== "flex-grow") return;
       breaks.push(propertyName);
+    });
+    // Without the saved theme for a moment, colors would change too.
+    const observer = new MutationObserver((records) => {
+      for (const { oldValue } of records) {
+        if (oldValue != null) continue;
+        breaks.push("data-theme");
+      }
+    });
+    observer.observe(document.documentElement, {
+      attributeFilter: ["data-theme"],
+      attributeOldValue: true,
     });
     Object.assign(window, { breaks });
   });

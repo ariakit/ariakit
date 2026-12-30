@@ -88,11 +88,10 @@ const isPublic =
         viewTransition.skipTransition();
         if (!stays) return;
         // The router would put the page into another body. In some browsers,
-        // that ends each move and starts each animation again. The rest of the
-        // body is the same for all steps.
+        // that ends each move and starts each animation again. Only the head of
+        // the document and the data of the page differ between the steps.
         event.swap = () => {
           swapFunctions.deselectScripts(newDocument);
-          swapFunctions.swapRootAttributes(newDocument);
           swapFunctions.swapHeadElements(newDocument);
           // The router adds one with the title of each step.
           document.querySelector(".astro-route-announcer")?.remove();
