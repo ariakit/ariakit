@@ -10,6 +10,7 @@
  */
 
 import "#app/styles/global.css";
+import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
 import { BoundingBox } from "@ariakit/ui/components/bounding-box.ariakit.react";
 import {
   Button,
@@ -524,11 +525,16 @@ const hasSidebar = sidebar && navigation.length > 0;
             )}
             <a
               href="/"
-              aria-label="Ariakit"
+              aria-label="Ariakit Beta"
               class="flex items-center gap-2 px-1"
             >
               <LogoIcon size="1.5em" />
               <Logotype size="1.25em" className="ui-shell-max-xl:hidden" />
+              {/* Astro passes the text as an element, so Badge can't add the
+                  label itself. */}
+              <Badge>
+                <BadgeLabel>Beta</BadgeLabel>
+              </Badge>
             </a>
           </ShellStart>
           {/* The island stays across pages and takes the links of the next
@@ -558,7 +564,7 @@ const hasSidebar = sidebar && navigation.length > 0;
               <ButtonSlot>
                 <SwatchBook />
               </ButtonSlot>
-              <ButtonLabel className="ui-shell-max-lg:hidden">Theme</ButtonLabel>
+              <ButtonLabel className="ui-shell-max-3xl:hidden">Theme</ButtonLabel>
             </Button>
           </ShellEnd>
           <div data-app-ruler-part="top" aria-hidden="true" />
