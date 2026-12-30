@@ -57,6 +57,7 @@
     ".": "./src/index.ts",
     "./button": "./src/button.ts",
     "./checkbox": "./src/checkbox.ts",
+    "./collection": "./src/collection.ts",
     "./command": "./src/command.ts",
     "./disclosure": "./src/disclosure.ts",
     "./focus-trap": "./src/focus-trap.ts",

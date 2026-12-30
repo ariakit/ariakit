@@ -1,5 +1,6 @@
 export * from "./button.ts";
 export * from "./checkbox.ts";
+export * from "./collection.ts";
 export * from "./command.ts";
 export * from "./disclosure.ts";
 export * from "./focus-trap.ts";
