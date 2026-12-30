@@ -730,12 +730,14 @@ const hasSidebar = sidebar && navigation.length > 0;
         )}
         {/* The gutter stays in rem when main sets its own text size. Firefox
             resolves a variable that reads --spacing() against the parent's
-            text, so the gutter would differ between browsers. */}
+            text, so the gutter would differ between browsers. The space of the
+            intro is set here, and not on the intro, because `--app-wide`
+            doesn't inherit. */}
         <ShellMain
           $size={size}
           $p="var(--app-gutter)"
           $maxWidth={maxWidth}
-          className="[--app-gutter:calc(0.875rem*(1+var(--app-wide)))]"
+          className="[--app-gutter:calc(0.875rem*(1+var(--app-wide)))] [--app-intro-space:calc(1.75rem+1.25rem*var(--app-wide))]"
         >
           {/* The rulers around the content. Their active parts are in the header
               and the sidebars, with the links that they follow. See
@@ -749,7 +751,10 @@ const hasSidebar = sidebar && navigation.length > 0;
           {Astro.slots.has("intro") && (
             // The pattern of a page intro sits in the box of the intro, behind
             // its text.
-            <ShellMainIntro className="relative isolate">
+            <ShellMainIntro
+              $py="var(--app-intro-space)"
+              className="relative isolate"
+            >
               <slot name="intro" />
             </ShellMainIntro>
           )}

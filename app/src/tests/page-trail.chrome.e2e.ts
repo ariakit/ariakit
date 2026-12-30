@@ -32,13 +32,7 @@ const pages: Array<{
   name: string;
   path: string;
   steps: Step[];
-  /** The name of the page, which the structured data ends with. */
   current: string;
-  /**
-   * Whether the trail shows the name of the page. It doesn't where the title
-   * below it already says the name.
-   */
-  showsCurrent?: boolean;
 }> = [
   {
     name: "recipe",
@@ -73,7 +67,6 @@ const pages: Array<{
       ["Separator", "/react/components/separator/"],
     ],
     current: "API reference",
-    showsCurrent: true,
   },
 ];
 
@@ -81,7 +74,7 @@ const pages: Array<{
 // come from the server.
 test.use({ javaScriptEnabled: false });
 
-for (const { name, path, steps, current, showsCurrent } of pages) {
+for (const { name, path, steps, current } of pages) {
   test(`shows the trail above the title of a ${name} page`, async ({
     page,
   }) => {
@@ -99,15 +92,11 @@ for (const { name, path, steps, current, showsCurrent } of pages) {
       await expect(step).not.toHaveAttribute("aria-current");
       await expect(trail.getByRole("link", { name: label })).toHaveCount(0);
     }
-    const currentStep = trail.getByText(current, { exact: true });
-    if (showsCurrent) {
-      await expect(currentStep).toHaveAttribute("aria-current", "page");
-    } else {
-      await expect(currentStep).toHaveCount(0);
-    }
-    await expect(trail.getByRole("listitem")).toHaveCount(
-      steps.length + (showsCurrent ? 1 : 0),
+    await expect(trail.getByText(current, { exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
+    await expect(trail.getByRole("listitem")).toHaveCount(steps.length + 1);
     const linkSteps = steps.filter(([, href]) => href);
     const data = await getStructuredData(page);
     expect(data["@type"]).toBe("BreadcrumbList");

@@ -20,17 +20,14 @@ import { homeStep } from "#app/lib/trail.ts";
 
 export interface AppBreadcrumbProps {
   trail: AppTrail;
-  /** The title below the trail. */
-  title: string;
 }
 
 /**
  * The trail above the title of a page. It renders the whole list in React,
  * because Astro would wrap children written in an Astro file in an element
- * between the list and its items. The trail leaves out the name of the page
- * when the title already says it.
+ * between the list and its items.
  */
-export function AppBreadcrumb({ trail, title }: AppBreadcrumbProps) {
+export function AppBreadcrumb({ trail }: AppBreadcrumbProps) {
   return (
     <Breadcrumb aria-label="Breadcrumb">
       <BreadcrumbLink
@@ -53,9 +50,7 @@ export function AppBreadcrumb({ trail, title }: AppBreadcrumbProps) {
           </BreadcrumbText>
         ),
       )}
-      {trail.current !== title && (
-        <BreadcrumbCurrent separator>{trail.current}</BreadcrumbCurrent>
-      )}
+      <BreadcrumbCurrent separator>{trail.current}</BreadcrumbCurrent>
     </Breadcrumb>
   );
 }
