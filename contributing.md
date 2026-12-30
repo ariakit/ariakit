@@ -549,6 +549,7 @@ Coding agents get the same from the MCP server `ariakit-local`. The setup is in 
 
 - Run `pnpm install` before you start the agent. Otherwise, the first start of the server can take too long. If it failed, connect the server again, such as with `/mcp` in Claude Code.
 - After you change `packages/ariakit`, connect the server again too. A change of a component, an example, or a guide needs no new start.
+- The Claude desktop app reads `.mcp.json` from the main checkout and starts the server there, also for a session in a worktree. That server then starts the one of the worktree, so the main checkout needs a recent `main` and `pnpm install` too. The last line of a `list` answer has the folder that the files come from.
 - A project keeps the version of the files that it got first, as with the published package. To get the newest ones, run `pnpm -w ariakit update --cwd <project>`.
 - Packages such as `@ariakit/react` still come from npm, not from your checkout.
 

@@ -3,7 +3,8 @@
     "ariakit-local": {
       "type": "stdio",
       "command": "pnpm",
-      "args": ["--workspace-root", "--silent", "ariakit", "mcp"]
+      "args": ["--workspace-root", "--silent", "ariakit", "mcp"],
+      "env": { "ARIAKIT_SESSION_DIR": "${PWD:-}" }
     }
   }
 }
