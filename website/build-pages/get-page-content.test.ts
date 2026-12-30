@@ -15,8 +15,8 @@ test("discovers standalone Solid examples with a searchable title and source", (
   const file = resolve(examples, "disclosure/index.solid.tsx");
   expect(getPageEntryFiles(examples)).toContain(file);
   const { data, content } = matter(getPageContent(file));
-  expect(content).toContain("# Disclosure (Solid 2)");
-  expect(data.tags).toContain("Solid 2");
+  expect(content).toContain("# Disclosure (Solid)");
+  expect(data.tags).toContain("Solid");
   expect(content).toContain("@ariakit/solid");
   expect(content).toContain('href="./index.solid.tsx"');
   const { dependencies } = getExampleDeps(file);
@@ -29,7 +29,7 @@ test("discovers standalone Solid examples with a searchable title and source", (
 test("keeps access settings without including the React example guide", () => {
   const file = resolve(examples, "disclosure-animated/index.solid.tsx");
   const { data, content } = matter(getPageContent(file));
-  expect(content).toContain("# Animated Disclosure (Solid 2)");
+  expect(content).toContain("# Animated Disclosure (Solid)");
   expect(data.tags).toContain("Plus");
   expect(content).not.toMatch(/index\.react|\/reference\//);
   expect(content).toContain('href="./index.solid.tsx"');

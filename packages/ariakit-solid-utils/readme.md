@@ -17,7 +17,7 @@ npm i @ariakit/solid-utils
 
 ## Development status
 
-These internal helpers target Solid 2. See the [Solid contributing guide](../ariakit-solid/contributing.md) for rendering, reactivity and testing conventions.
+See the [Solid contributing guide](../ariakit-solid/contributing.md) for rendering, reactivity and testing conventions.
 
 <!-- ariakit-docs:start -->
 

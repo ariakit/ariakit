@@ -303,7 +303,7 @@ export function PlaygroundClient({
                   href={solidHref}
                   className="rounded px-3 py-2 text-sm font-medium underline underline-offset-4 focus-visible:ariakit-outline-input"
                 >
-                  View Solid 2 example
+                  View Solid example
                 </Link>
               )}
               {previewLink && (

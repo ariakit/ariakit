@@ -126,7 +126,7 @@ if (!main && reference) {
             aria-current={option === framework ? "true" : undefined}
             class={option === framework ? "font-semibold" : "underline"}
           >
-            {option === "solid" ? "Solid 2" : getFramework(option).label}
+            {getFramework(option).label}
           </a>
         ))}
       </nav>

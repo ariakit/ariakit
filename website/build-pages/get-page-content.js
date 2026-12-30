@@ -44,12 +44,12 @@ function createPageContent(filename) {
   const description =
     solidExampleDescriptions[slug] ??
     "Explore the live preview and its Solid source code.";
-  const tags = ["Solid 2"];
+  const tags = ["Solid"];
   for (const tag of ["Plus", "Abstracted examples"]) {
     if (data.tags?.includes(tag)) tags.push(tag);
   }
   return matter.stringify(
-    `# ${title} (Solid 2)
+    `# ${title} (Solid)
 
 <div data-description>
 
@@ -59,7 +59,7 @@ ${description}
 
 <div data-tags></div>
 
-This example uses the experimental workspace version of \`@ariakit/solid\` with Solid 2. Published releases may have a different API.
+This example uses the experimental workspace version of \`@ariakit/solid\`. Published releases may have a different API.
 
 ${playground}`,
     { tags, unlisted: !!data.unlisted },

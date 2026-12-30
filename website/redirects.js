@@ -21,5 +21,10 @@ export async function redirects() {
       destination: "/tags/motion",
       permanent: true,
     },
+    {
+      source: "/tags/solid-2",
+      destination: "/tags/solid",
+      permanent: true,
+    },
   ];
 }

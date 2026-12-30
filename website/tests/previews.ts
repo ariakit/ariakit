@@ -36,17 +36,14 @@ test("links the React playground to a standalone Solid example", async ({
   page,
 }) => {
   await page.goto("/components/disclosure");
-  await page
-    .getByRole("link", { name: "View Solid 2 example" })
-    .first()
-    .click();
+  await page.getByRole("link", { name: "View Solid example" }).first().click();
   await expect(page).toHaveURL(/\/examples\/disclosure__solid$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Disclosure (Solid 2)",
+    "Disclosure (Solid)",
   );
   await expect(
-    page.getByRole("link", { name: "Solid 2", exact: true }),
-  ).toHaveAttribute("href", "/tags/solid-2");
+    page.getByRole("link", { name: "Solid", exact: true }),
+  ).toHaveAttribute("href", "/tags/solid");
   await expect(page.locator('main pre a[href^="/reference/"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit example" })).toHaveCount(
     0,
