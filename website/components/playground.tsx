@@ -33,6 +33,7 @@ export async function Playground({ onRender, ...props }: PlaygroundProps) {
         codeBlock: (
           <CodeBlock
             type="editor"
+            linkReferences={!props.solid}
             filename={jsFilename}
             code={jsCode}
             onRender={deferred.resolve}
@@ -46,6 +47,7 @@ export async function Playground({ onRender, ...props }: PlaygroundProps) {
     codeBlocks[filename] = (
       <CodeBlock
         type="editor"
+        linkReferences={!props.solid}
         filename={filename}
         code={code}
         onRender={deferred.resolve}

@@ -1,8 +1,11 @@
-import { readFileSync } from "node:fs";
-import { basename, extname } from "node:path";
-import { camelCase, upperFirst } from "lodash-es";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, extname, join } from "node:path";
+import matter from "gray-matter";
+import { camelCase, startCase, upperFirst } from "lodash-es";
+import { PAGE_SOLID_REGEX } from "./const.js";
 import { getPageName } from "./get-page-name.js";
 import { pathToPosix } from "./path-to-posix.js";
+import { solidExampleDescriptions } from "./solid-example-descriptions.js";
 
 /**
  * Gets the page tree from a file path.
@@ -24,11 +27,43 @@ export function getPageContent(filename) {
  * @param {string} filename
  */
 function createPageContent(filename) {
-  const title = getPageName(filename);
   const importPath = pathToPosix(basename(filename));
-  const content = `# ${title}
-<a href="./${importPath}" data-playground>Example</a>`;
-  return content;
+  const playground = `<a href="./${importPath}" data-playground>Example</a>`;
+  if (!PAGE_SOLID_REGEX.test(filename)) {
+    return `# ${getPageName(filename)}\n${playground}`;
+  }
+
+  // The sibling README documents React. Only share its title and access
+  // settings, never its code, body, screenshots or framework-specific tags.
+  const readme = join(dirname(filename), "readme.md");
+  const { data, content } = matter(
+    existsSync(readme) ? readFileSync(readme, "utf8") : "",
+  );
+  const slug = basename(dirname(filename));
+  const title = content.match(/^# (.+)$/m)?.[1] ?? startCase(slug);
+  const description =
+    solidExampleDescriptions[slug] ??
+    "Explore the live preview and its Solid source code.";
+  const tags = ["Solid 2"];
+  for (const tag of ["Plus", "Abstracted examples"]) {
+    if (data.tags?.includes(tag)) tags.push(tag);
+  }
+  return matter.stringify(
+    `# ${title} (Solid 2)
+
+<div data-description>
+
+${description}
+
+</div>
+
+<div data-tags></div>
+
+This example uses the experimental workspace version of \`@ariakit/solid\` with Solid 2. Published releases may have a different API.
+
+${playground}`,
+    { tags, unlisted: !!data.unlisted },
+  );
 }
 
 /**

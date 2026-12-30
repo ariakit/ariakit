@@ -12,6 +12,7 @@ import { globSync } from "glob";
 import { readPackageUpSync } from "read-package-up";
 import resolveFrom from "resolve-from";
 import ts from "typescript";
+import { PAGE_SOLID_REGEX } from "./const.js";
 
 const host = ts.createCompilerHost({});
 let warnedAboutVersion = false;
@@ -97,13 +98,11 @@ function assignExternal(deps, source, filename) {
 
 /**
  * @param {string} filename
- * @param {{ [file: string]: Record<string, string>, dependencies:
- * Record<string, string>, devDependencies: Record<string, string>, }} deps
+ * @param {Deps} [deps]
  */
-export function getExampleDeps(
-  filename,
-  deps = { dependencies: {}, devDependencies: {} },
-) {
+export function getExampleDeps(filename, deps) {
+  const entry = !deps;
+  deps ??= { dependencies: {}, devDependencies: {} };
   if (!/\.[tj]sx?$/.test(filename)) return deps;
 
   if (deps[filename]) return deps;
@@ -120,8 +119,14 @@ export function getExampleDeps(
       ],
     });
 
-    assignExternal(deps, "react", filename);
-    assignExternal(deps, "react-dom", filename);
+    // Shared helpers have no framework suffix. Only the entry determines
+    // which JSX runtime to add alongside the explicit imports.
+    if (entry) {
+      const runtime = PAGE_SOLID_REGEX.test(filename)
+        ? ["solid-js", "@solidjs/web"]
+        : ["react", "react-dom"];
+      for (const source of runtime) assignExternal(deps, source, filename);
+    }
 
     const isAppDir = /\/app\/.*\/(page|layout)\.[mc]?[tj]sx?$/.test(filename);
 
@@ -141,6 +146,7 @@ export function getExampleDeps(
       }
     }
 
+    if (!parsed) return deps;
     traverse(parsed, {
       enter(nodePath) {
         const source = getSourceValue(nodePath);

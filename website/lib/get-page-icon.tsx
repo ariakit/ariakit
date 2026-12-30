@@ -8,6 +8,14 @@ import { Document } from "@/icons/document.tsx";
 export function getPageIcon(category: string, page?: string) {
   if (!page) return <Document />;
   if (category === "reference") return <APIReference />;
+  if (category === "examples" && page.endsWith("__solid")) {
+    // Reuse the example or component icon, never a React screenshot.
+    const slug = page.replace(/__solid$/, "");
+    const Icon =
+      icons[camelCase(`examples/${slug}`)] ??
+      icons[camelCase(`components/${slug}`)];
+    return Icon ? <Icon /> : <Document />;
+  }
   const iconName = camelCase(`${category}/${page}`);
   const imageNameLight = camelCase(`${iconName}SmallLight`);
   const imageNameDark = camelCase(`${iconName}SmallDark`);

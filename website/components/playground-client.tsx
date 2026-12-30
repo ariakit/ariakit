@@ -37,6 +37,8 @@ import { TooltipButton } from "./tooltip-button.tsx";
 
 export interface PlaygroundClientProps {
   id: string;
+  solid?: boolean;
+  solidHref?: string;
   files: Record<string, string>;
   codeBlocks: Record<string, ReactNode>;
   javascript?: Record<string, { code: string; codeBlock: ReactNode }>;
@@ -52,6 +54,8 @@ export interface PlaygroundClientProps {
 
 export function PlaygroundClient({
   id,
+  solid,
+  solidHref,
   files,
   // theme,
   previewLink,
@@ -168,6 +172,7 @@ export function PlaygroundClient({
   const playgroundToolbar = (
     <PlaygroundToolbar
       exampleId={id}
+      editable={!solid}
       files={files}
       javascriptFiles={javascriptFiles}
       dependencies={dependencies}
@@ -237,7 +242,7 @@ export function PlaygroundClient({
       >
         <Suspense>
           <AuthEnabled>
-            {inHero && (
+            {inHero && !solid && (
               <div className="grid w-full max-w-[calc(var(--size-content-box)+var(--page-padding)*2)] justify-end px-[--page-padding] max-md:hidden">
                 <PlaygroundEditButton
                   type="call-to-action"
@@ -293,6 +298,14 @@ export function PlaygroundClient({
             )}
           >
             <div className="flex items-center border border-transparent px-1">
+              {solidHref && (
+                <Link
+                  href={solidHref}
+                  className="rounded px-3 py-2 text-sm font-medium underline underline-offset-4 focus-visible:ariakit-outline-input"
+                >
+                  View Solid 2 example
+                </Link>
+              )}
               {previewLink && (
                 <TooltipButton
                   title="Open preview in a new tab"
