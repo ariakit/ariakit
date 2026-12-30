@@ -7,16 +7,22 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 
-/** Scrolls to a drawing of a page, and waits until it hydrates. */
+/** Finds the names and values in the hidden layer over a drawing. */
+export function getLabels(figure: Locator) {
+  return figure.locator("[aria-hidden] > span.w-max");
+}
+
+/** Scrolls to a drawing of a page, and waits until it works. */
 export async function showDrawing(page: Page, name: string) {
   const figure = page.getByRole("figure", { name });
   await figure.scrollIntoViewIfNeeded();
-  const island = page.locator("astro-island").filter({ has: figure });
-  // The script of a drawing loads once it's in view, at the same time as the
-  // examples near it, so it can take longer than an assertion waits.
-  await expect(island).not.toHaveAttribute("ssr", { timeout: 15_000 });
+  // The labels show once an effect of the drawing measured it. The effects that
+  // listen to the wheel run before that one, but after Astro marks the island
+  // as hydrated. The script loads at the same time as the examples near it, so
+  // it can take longer than an assertion waits.
+  await expect(getLabels(figure).first()).toBeVisible({ timeout: 15_000 });
   return figure;
 }

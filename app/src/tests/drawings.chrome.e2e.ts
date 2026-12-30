@@ -11,23 +11,26 @@ import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
-import { showDrawing } from "./drawings.e2e-helper.ts";
+import { getLabels, showDrawing } from "./drawings.e2e-helper.ts";
 
-// Checks that no label goes over an edge of its drawing or covers another one.
-async function expectReadableLabels(page: Page, figure: Locator) {
+// Checks that a drawing has this many labels, and that none of them goes over
+// an edge of the drawing or covers another one.
+async function expectReadableLabels(
+  page: Page,
+  figure: Locator,
+  count: number,
+) {
   // The labels follow a change on the next frame, which no page state reports.
   await flushFrames(page);
-  const problems = await figure.evaluate((element) => {
-    const drawing = element.firstElementChild ?? element;
+  await expect(getLabels(figure)).toHaveCount(count);
+  const problems = await getLabels(figure).evaluateAll((elements) => {
+    const drawing = elements[0]?.closest("figure")?.firstElementChild;
+    if (!drawing) return ["no drawing"];
     const edge = drawing.getBoundingClientRect();
-    // The labels are the texts of the hidden layer over the picture.
-    const labels = Array.from(
-      drawing.querySelectorAll("[aria-hidden] > span.w-max"),
-      (label) => ({
-        text: label.textContent,
-        box: label.getBoundingClientRect(),
-      }),
-    );
+    const labels = elements.map((label) => ({
+      text: label.textContent,
+      box: label.getBoundingClientRect(),
+    }));
     const problems: string[] = [];
     labels.forEach(({ text, box }, index) => {
       const fits =
@@ -141,26 +144,34 @@ test("the values of the drawings stay in view on a narrow screen", async ({
   await gotoAndSettle(page, "/react/recipes/app-shell/");
   const bar = await showDrawing(page, "controls of a header");
   await expect(bar.getByText("57", { exact: true })).toBeVisible();
-  await expectReadableLabels(page, bar);
+  await expectReadableLabels(page, bar, 4);
   const column = await showDrawing(page, "centered column");
   // With only the navigation, the center of main is after the one of the
   // window.
   await expect(column.getByText("85 off center")).toBeVisible();
-  await expectReadableLabels(page, column);
+  await expectReadableLabels(page, column, 3);
   // With only the contents, it's before it, once the sidebars stop moving.
   await column.getByRole("switch", { name: "Contents" }).check();
   await column.getByRole("switch", { name: "Navigation" }).uncheck();
   await expect(column.getByText("-85 off center")).toBeVisible();
-  await expectReadableLabels(page, column);
+  await expectReadableLabels(page, column, 3);
 
   await gotoAndSettle(page, "/react/recipes/avatar/");
   const avatar = await showDrawing(page, "parts of an avatar");
   await expect(avatar.getByText("45°", { exact: true })).toBeVisible();
   for (const size of ["24px", "56px", "80px"]) {
     await avatar.getByRole("button", { name: size }).click();
-    for (const part of ["Slot", "Initials", "Cut", "Ring"]) {
+    // The size of the avatar shows with each part, and the slot also has its
+    // angle.
+    for (const [part, value, count] of [
+      ["Slot", /^[\d.]+px$/, 3],
+      ["Initials", /^[\d.]+px$/, 2],
+      ["Cut", /^[\d.]+px$/, 2],
+      ["Ring", /^[\d.]+px \+ [\d.]+px$/, 2],
+    ] as const) {
       await avatar.getByRole("button", { name: part }).click();
-      await expectReadableLabels(page, avatar);
+      await expectReadableLabels(page, avatar, count);
+      await expect(getLabels(avatar).last()).toHaveText(value);
     }
   }
 
@@ -169,7 +180,7 @@ test("the values of the drawings stay in view on a narrow screen", async ({
   await expect(rowEnd.getByText("0 of 32")).toBeVisible();
   await rowEnd.getByRole("slider", { name: "Scrolled" }).press("End");
   await expect(rowEnd.getByText("32 of 32")).toBeVisible();
-  await expectReadableLabels(page, rowEnd);
+  await expectReadableLabels(page, rowEnd, 2);
 });
 
 test("the end of a row has room for its values with a larger font", async ({
@@ -182,7 +193,7 @@ test("the end of a row has room for its values with a larger font", async ({
   await expect(figure.getByText("40 of 40")).toBeVisible();
   for (const part of ["Button", "Target", "Fade", "Bleed"]) {
     await figure.getByRole("button", { name: new RegExp(`^${part}`) }).click();
-    await expectReadableLabels(page, figure);
+    await expectReadableLabels(page, figure, 2);
   }
 });
 
