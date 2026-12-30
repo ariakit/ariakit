@@ -19,8 +19,8 @@ export interface PlusLogoProps extends ComponentProps<"span"> {}
  * height of the "ariakit" outline, so all the other sizes are parts of it.
  *
  * In that outline, the letters stand on its bottom edge, the "k" is 0.958 tall,
- * and the "a" is 0.675 tall. Inter at 1.27 has an "l" of 0.96 and a "u" of
- * 0.69, so the two words have the same lines at the top, in the middle, and at
+ * and the "a" is 0.675 tall. Geist at 1.33 has an "l" of 0.94 and a "u" of
+ * 0.71, so the two words have the same lines at the top, in the middle, and at
  * the bottom.
  */
 export function PlusLogo({ className, ...props }: PlusLogoProps) {
@@ -42,7 +42,7 @@ export function PlusLogo({ className, ...props }: PlusLogoProps) {
       <Logotype size="1em" className="shrink-0 text-current!" />
       <span
         aria-hidden
-        className="relative ms-[0.56em] text-[1.27em] leading-none font-[450] tracking-[-0.02em]"
+        className="relative ms-[0.56em] text-[1.33em] leading-none font-[450] tracking-[-0.02em]"
       >
         Plus
         {/* As if a design tool selected the word. */}
