@@ -9,8 +9,6 @@
  */
 /// <reference types="astro/client" />
 
-declare module "@fontsource-variable/inter";
-
 declare module "*?source" {
   const source: import("./src/lib/source.ts").Source;
   export default source;

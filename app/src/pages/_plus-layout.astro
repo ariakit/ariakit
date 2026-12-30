@@ -12,7 +12,7 @@
 import "#app/styles/global.css";
 import "#app/components/plus-page/style.css";
 import { ClientRouter } from "astro:transitions";
-import InterFont from "#app/components/inter-font.astro";
+import GeistFont from "#app/components/geist-font.astro";
 import Meta from "#app/components/meta.astro";
 import { PlusPage } from "#app/components/plus-page/plus-page.react.tsx";
 import ThemeScript from "#app/components/theme-script.astro";
@@ -50,7 +50,7 @@ const isPublic =
   <head>
     <Meta {title} />
     {!isPublic && <meta name="robots" content="noindex" />}
-    <InterFont />
+    <GeistFont />
     <ThemeScript />
     <ClientRouter />
     <script>

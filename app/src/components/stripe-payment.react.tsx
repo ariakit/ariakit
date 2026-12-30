@@ -9,7 +9,7 @@
  */
 import { button } from "@ariakit/ui/styles/button";
 import { input, inputField, inputLabel } from "@ariakit/ui/styles/input";
-import inter from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline";
+import geist from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?inline";
 import {
   CheckoutForm,
   CheckoutFormProvider,
@@ -31,8 +31,8 @@ import { subscribeAppTheme } from "#app/lib/app-theme.ts";
 // that the page preloads so the frame can use it across origins.
 const fonts: StripeCheckoutFormSdkOptions["fonts"] = [
   {
-    family: "Inter Variable",
-    src: `url("${inter}") format("woff2")`,
+    family: "Geist Variable",
+    src: `url("${geist}") format("woff2")`,
     weight: "100 900",
     display: "swap",
   },
@@ -72,7 +72,7 @@ function getAppearance(
     labels: "above",
     disableAnimations: matchMedia("(prefers-reduced-motion: reduce)").matches,
     variables: {
-      fontFamily: '"Inter Variable", system-ui, sans-serif',
+      fontFamily: '"Geist Variable", system-ui, sans-serif',
       fontSizeBase: field.fontSize,
       fontSizeSm: label.fontSize,
       fontLineHeight: "1.5",

@@ -124,7 +124,7 @@
     },
     {
       "matchPackageNames": [
-        "@fontsource-variable/inter",
+        "@fontsource-variable/geist",
         "lefthook",
         "vite",
         "/^@vitejs/"

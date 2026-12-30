@@ -167,7 +167,11 @@ function countLoadingNearViewport(page: Page) {
       '[data-preview-card] [aria-busy="true"]',
     );
     const elements = [
-      ...Array.from(islands, (island) => island.firstElementChild ?? island),
+      // React puts a link that preloads each photo before the content.
+      ...Array.from(
+        islands,
+        (island) => island.querySelector(":scope > :not(link)") ?? island,
+      ),
       ...Array.from(frames),
     ];
     return elements.filter((element) => {

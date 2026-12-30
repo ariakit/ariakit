@@ -10,7 +10,7 @@
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve as resolveImportMeta } from "import-meta-resolve";
 import { format } from "oxfmt";
@@ -30,7 +30,6 @@ import {
   getNextjsEntryFile,
   isNextjsConventionFile,
 } from "./nextjs.ts";
-import { isInDirectory } from "./path.ts";
 import {
   isFreeFile,
   isPlusFile,
@@ -462,41 +461,12 @@ function normalizeImportPath(importPath: string) {
   return noFrameworkSuffix;
 }
 
-interface NormalizeNestedImportPathParams {
-  importPath: string;
-  importer: string;
-  baseDir: string;
-}
-
-/**
- * Points an import in a file nested under the base directory, such as a Next.js
- * route in a subfolder, to where the flattened output shows the imported file:
- * at its own path under the base directory, or at the top level when it comes
- * from an alias or from outside the base directory.
- */
-function normalizeNestedImportPath({
-  importPath,
-  importer,
-  baseDir,
-}: NormalizeNestedImportPathParams) {
-  const noFrameworkSuffix = removeFrameworkSuffix(importPath);
-  const isLib = isLibPath(noFrameworkSuffix);
-  // Package imports stay as they are.
-  if (!isLib && !noFrameworkSuffix.startsWith(".")) return noFrameworkSuffix;
-  const target = resolve(dirname(importer), noFrameworkSuffix);
-  const shownTarget =
-    !isLib && isInDirectory(target, baseDir)
-      ? relative(baseDir, target)
-      : basename(noFrameworkSuffix);
-  return getShownImportPath(normalizeFilename(importer, baseDir), shownTarget);
-}
-
 /**
  * Returns the import specifier that points from one shown file to another.
  */
 function getShownImportPath(importerFilename: string, targetFilename: string) {
   const path = relative(dirname(importerFilename), targetFilename);
-  return path.startsWith(".") ? path : `./${path}`;
+  return path.startsWith("../") ? path : `./${path}`;
 }
 
 function isCodeFile(filename: string) {
@@ -1047,28 +1017,23 @@ async function generateFlattenedFileCached({
   options,
 }: GenerateFlattenedFileParams) {
   const filename = normalizeFilename(file.id, baseDir);
-  // A nested file's imports depend on its place under the base directory.
-  const nested = isInDirectory(file.id, baseDir) && dirname(filename) !== ".";
-  const cacheId = nested ? `${file.id}?base=${baseDir}` : file.id;
-  // The shown names of the imports of the inlined package are in the key, since
-  // a name changes when a style recipe file gets a style component file.
-  const shownImports = getShownInlinedImports(imports, options);
-  const cacheKey = cacheKeyForFile(cacheId, `${file.content}\0${shownImports}`);
+  // Each import points to where the example shows the imported file.
+  const getImportPath = (path: string) => {
+    const target = imports[path];
+    // A package, or a file that this checkout does not have.
+    if (!target) return normalizeImportPath(path);
+    const shownTarget = isInlinedFile(target)
+      ? getInlinedFilePath(target, options)
+      : normalizeFilename(target, baseDir);
+    return getShownImportPath(filename, shownTarget);
+  };
+  // The new import paths are in the key, because they depend on the example,
+  // and on the names that the files of the inlined package get.
+  const shownImports = Object.keys(imports).map(getImportPath).join("\n");
+  const cacheKey = cacheKeyForFile(file.id, `${file.content}\0${shownImports}`);
   const cached = flattenedFileCache.get(cacheKey);
   if (cached) return { key: filename, file: cached };
-  let content = replaceImportPaths(file.content, (path) => {
-    const target = imports[path];
-    if (target && isInlinedFile(target)) {
-      const shownTarget = getInlinedFilePath(target, options);
-      return getShownImportPath(filename, shownTarget);
-    }
-    if (!nested) return normalizeImportPath(path);
-    return normalizeNestedImportPath({
-      importPath: path,
-      importer: file.id,
-      baseDir,
-    });
-  });
+  let content = replaceImportPaths(file.content, getImportPath);
   if (content !== file.content && isCodeFile(filename)) {
     content = mergeDuplicateImports(filename, content);
     content = await formatCode(content, basename(filename));

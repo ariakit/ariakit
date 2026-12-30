@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 /// <reference types="@vitest/browser-playwright" />
-import "@fontsource-variable/inter";
+import "@fontsource-variable/geist";
 import type { Page } from "playwright";
 import { locators } from "vitest/browser";
 import type { Locator } from "vitest/browser";
@@ -40,9 +40,9 @@ const metadata = import.meta.glob<{ fullscreen?: boolean }>(
 export async function createPreviewContainer(dir: string) {
   const [config] = await Promise.all([
     metadata[`${dir}/preview.json`]?.(),
-    // Preload Inter as the served page does. A late font swap moves items
+    // Preload Geist as the served page does. A late font swap moves items
     // after an initially open popup has scrolled to its selection.
-    document.fonts.load('16px "Inter Variable"'),
+    document.fonts.load('16px "Geist Variable"'),
     dir.includes("/sandbox/")
       ? import("#app/styles/sandbox.css")
       : import("#app/styles/global.css"),

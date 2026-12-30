@@ -5,9 +5,9 @@ import { page, userEvent } from "vitest/browser";
 // pixel past the space between the fades, and a scroll for it would move the
 // row past slides that already show.
 test("keeps the row still for a button in a slide that already shows", async () => {
-  const carousel = page.getByRole("region", { name: "Templates" });
+  const carousel = page.getByRole("region", { name: "Meal ideas" });
   const slides = carousel.getByRole("group");
-  const buttons = carousel.getByRole("button", { name: "Use template" });
+  const buttons = carousel.getByRole("button", { name: "Add to plan" });
   const getScrollLeft = () =>
     slides.first().element().parentElement?.scrollLeft ?? Number.NaN;
   buttons.first().element().focus();

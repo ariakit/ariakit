@@ -3,7 +3,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 export default function Example() {
   return (

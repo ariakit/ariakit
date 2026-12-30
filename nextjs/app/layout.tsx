@@ -1,7 +1,7 @@
-// Loads the same Inter font faces as the Astro app, which declare the "Inter
-// Variable" family that the Ariakit UI sans font asks for.
-import "@fontsource-variable/inter";
-import interLatinUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2";
+// Loads the same Geist font faces as the Astro app, which declare the "Geist
+// Variable" family that the sans font of the app styles asks for.
+import "@fontsource-variable/geist";
+import geistLatinUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2";
 import type { Metadata } from "next";
 import { previewEmbedScript } from "../../app/src/lib/preview-embed-script.ts";
 import "./globals.css";
@@ -23,14 +23,14 @@ export default function RootLayout({
         {/* Runs before hydration, so focus calls on mount already respect an
             inactive preview card. */}
         <script dangerouslySetInnerHTML={{ __html: previewEmbedScript }} />
-        {/* Preloads the Latin Inter file, like the Astro preview page. The
+        {/* Preloads the Latin Geist file, like the Astro preview page. The
             import resolves to the same file that the Latin @font-face loads,
             so the browser downloads it once. */}
         <link
           rel="preload"
           as="font"
           type="font/woff2"
-          href={interLatinUrl}
+          href={geistLatinUrl}
           crossOrigin=""
         />
       </head>

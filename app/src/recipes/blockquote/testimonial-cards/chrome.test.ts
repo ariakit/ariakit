@@ -16,7 +16,6 @@ test("names each quote in a caption outside it", async () => {
   }
   await expect.element(list.getByText("Rosa Delgado")).toBeVisible();
   // The name follows the avatar, so the avatar stays decorative.
-  await expect
-    .element(list.getByText("RD"))
-    .toHaveAttribute("aria-hidden", "true");
+  const initials = list.getByText("RD").element();
+  expect(initials.closest("[aria-hidden='true']")).not.toBeNull();
 });

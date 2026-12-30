@@ -48,7 +48,7 @@ import {
   AppThemeReset,
 } from "#app/components/app-theme-options.react.tsx";
 import { AppToc } from "#app/components/app-toc.react.tsx";
-import InterFont from "#app/components/inter-font.astro";
+import GeistFont from "#app/components/geist-font.astro";
 import Meta from "#app/components/meta.astro";
 import PanelScript from "#app/components/panel-script.astro";
 import ThemeScript from "#app/components/theme-script.astro";
@@ -302,7 +302,7 @@ const hasSidebar = sidebar && navigation.length > 0;
     <slot name="meta">
       <Meta {title} />
     </slot>
-    <InterFont />
+    <GeistFont />
     <ClientRouter />
     <ThemeScript />
     <script is:inline>
