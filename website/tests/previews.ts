@@ -1,4 +1,36 @@
+import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { PAGE_SOLID_REGEX } from "../build-pages/const.js";
+import { getPageEntryFiles } from "../build-pages/get-page-entry-files.js";
+import { getPageName } from "../build-pages/get-page-name.js";
+
+const examples = resolve(import.meta.dirname, "../../examples");
+
+for (const file of getPageEntryFiles(examples, PAGE_SOLID_REGEX)) {
+  const name = getPageName(file);
+  test(`mounts the ${name} preview without browser errors`, async ({
+    page,
+  }) => {
+    const issues: string[] = [];
+    page.on("pageerror", (error) => issues.push(error.message));
+    page.on("console", (message) => {
+      if (["error", "warning"].includes(message.type())) {
+        issues.push(message.text());
+      }
+    });
+    // The production build requests Vercel Analytics even on the local server.
+    await page.route("/_vercel/insights/script.js", (route) =>
+      route.fulfill({ contentType: "application/javascript", body: "" }),
+    );
+    const response = await page.goto(`/previews/${name}`);
+    expect(response?.status()).toBe(200);
+    const preview = page.locator("[data-preview-render-target] > div");
+    const content = preview.locator(":scope > :not(style, script)").first();
+    await expect(content).toBeAttached();
+    await expect(content).not.toHaveText("Loading...");
+    expect(issues).toEqual([]);
+  });
+}
 
 test("links the React playground to a standalone Solid example", async ({
   page,
