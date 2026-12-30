@@ -216,7 +216,9 @@ export default function RowEndDetail() {
             style={{
               paddingTop: TOP,
               paddingLeft: 48,
-              height: TOP + 40 * SCALE + 64,
+              // The space for the lines and the values around a row of 2.5rem,
+              // which grows with the font size of the page.
+              height: `calc(${TOP + 64}px + ${2.5 * SCALE}rem)`,
             }}
           >
             <div

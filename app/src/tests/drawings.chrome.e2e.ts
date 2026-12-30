@@ -100,6 +100,25 @@ test("the centered column drawing says what it measures", async ({ page }) => {
   await expect(mainCenter).toBeVisible();
 });
 
+test("the centered column drawing follows the font size of the page", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/app-shell/");
+  // As with a larger font size in the settings of the browser.
+  await page.addStyleTag({ content: "html { font-size: 20px !important }" });
+  const figure = await showDrawing(page, "centered column");
+  const width = figure.getByRole("slider", { name: "Window width" });
+  const zone = figure.getByRole("status");
+  const offset = figure.getByText(/^-?\d+ off center$/);
+  // The largest window has room for the column in its center.
+  await width.press("End");
+  await expect(zone).toContainText("Centered on the window.");
+  await expect(offset).toHaveText("0 off center");
+  await width.press("Home");
+  await expect(zone).toContainText("Centered in what’s left.");
+  await expect(offset).toHaveText("160 off center");
+});
+
 test("the values of the drawings stay in view on a narrow screen", async ({
   page,
 }) => {
@@ -138,6 +157,20 @@ test("the values of the drawings stay in view on a narrow screen", async ({
   await rowEnd.getByRole("slider", { name: "Scrolled" }).press("End");
   await expect(rowEnd.getByText("32 of 32")).toBeVisible();
   await expectReadableLabels(page, rowEnd);
+});
+
+test("the end of a row has room for its values with a larger font", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/carousel/");
+  await page.addStyleTag({ content: "html { font-size: 20px !important }" });
+  const figure = await showDrawing(page, "end of a row");
+  await figure.getByRole("slider", { name: "Scrolled" }).press("End");
+  await expect(figure.getByText("40 of 40")).toBeVisible();
+  for (const part of ["Button", "Target", "Fade", "Bleed"]) {
+    await figure.getByRole("button", { name: new RegExp(`^${part}`) }).click();
+    await expectReadableLabels(page, figure);
+  }
 });
 
 test("a press scrolls the row by the distance in the drawing", async ({

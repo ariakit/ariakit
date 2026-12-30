@@ -15,18 +15,26 @@ import { getBox, px, useMeasure, useWidth } from "../measure.ts";
 import { Scaled, ShellSpecimen, getPart } from "../shell-specimen.react.tsx";
 import { Stage } from "../stage.react.tsx";
 
-const MAX_WINDOW = 1440;
-const MIN_WINDOW = 800;
-const WINDOW_HEIGHT = 600;
+// The window and the parts of the shell in rem, because the shell grows with
+// the font size of the page.
+const MAX_WINDOW = 90;
+const MIN_WINDOW = 50;
+const WINDOW_HEIGHT = 37.5;
+const COLUMN = 42;
+const SIDEBAR = 16;
 // The space around the window on the sheet: above it for the names of the
 // guides, and below it for the dimensions.
 const MARGIN = { x: 24, top: 44, bottom: 52 };
 
-const COLUMN = 672;
-const SIDEBAR = 256;
-// The least space that the shell keeps at each side of the column before it
-// moves it: the gutter, a popout, and a feature.
-const SIDE = 11 + 16 + 56;
+/**
+ * The least space that the shell keeps at each side of the column before it
+ * moves it: the gutter, a popout, and a feature. The gutter is three steps of
+ * small text, in whole pixels.
+ */
+function getSide(rem: number) {
+  const step = rem * 0.875 * 0.25;
+  return Math.round(step * 3) + rem + 3.5 * rem;
+}
 
 interface Zone {
   name: string;
@@ -37,14 +45,14 @@ interface Zone {
 
 // The widths at which the shell changes what gives way, from the tracks of its
 // content grid. See ui-shell-content-grid in shell.css.
-function getZones(start: number, end: number): Zone[] {
-  const fits = COLUMN + SIDE * 2 + start + end;
+function getZones(rem: number, start: number, end: number): Zone[] {
+  const fits = COLUMN * rem + getSide(rem) * 2 + start + end;
   const centered = fits + Math.abs(start - end);
   const zones: Zone[] = [
     {
       name: "Centered in what’s left",
       text: "No free space is left to even out the sides, so the column sits in the middle of main.",
-      from: MIN_WINDOW,
+      from: MIN_WINDOW * rem,
       to: fits,
     },
     {
@@ -57,7 +65,7 @@ function getZones(start: number, end: number): Zone[] {
       name: "Centered on the window",
       text: "The space on both sides of the column adds up to the same, sidebars included.",
       from: centered,
-      to: MAX_WINDOW,
+      to: MAX_WINDOW * rem,
     },
   ];
   return zones.filter((zone) => zone.to > zone.from);
@@ -66,26 +74,31 @@ function getZones(start: number, end: number): Zone[] {
 export default function CenteredColumnFigure() {
   const stageRef = useRef<HTMLDivElement>(null);
   const windowRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState(1180);
+  const [sizeInRem, setSizeInRem] = useState(73.75);
   const [navigation, setNavigation] = useState(true);
   const [contents, setContents] = useState(false);
   const stageWidth = useWidth(stageRef, 814);
-  const room = Math.max(0, stageWidth - MARGIN.x * 2);
-  const scale = room / MAX_WINDOW;
   const center = stageWidth / 2;
 
   const drawing = useMeasure(stageRef, (stage) => {
     const main = getPart(stage, "main");
     const column = getPart(stage, "column");
     if (!windowRef.current || !main || !column) return null;
+    const { fontSize } = getComputedStyle(stage.ownerDocument.documentElement);
     return {
+      rem: Number.parseFloat(fontSize),
       window: getBox(windowRef.current, stage),
       main: getBox(main, stage),
       column: getBox(column, stage),
     };
   });
 
-  const zones = getZones(navigation ? SIDEBAR : 0, contents ? SIDEBAR : 0);
+  const rem = drawing?.rem ?? 16;
+  const size = Math.round(sizeInRem * rem);
+  const room = Math.max(0, stageWidth - MARGIN.x * 2);
+  const scale = room / (MAX_WINDOW * rem);
+  const sidebar = SIDEBAR * rem;
+  const zones = getZones(rem, navigation ? sidebar : 0, contents ? sidebar : 0);
   const zone = zones.findLast(({ from }) => size >= from);
 
   return (
@@ -108,8 +121,8 @@ export default function CenteredColumnFigure() {
             <Scaled
               ref={windowRef}
               width={size}
-              height={WINDOW_HEIGHT}
-              fullWidth={MAX_WINDOW}
+              height={WINDOW_HEIGHT * rem}
+              fullWidth={MAX_WINDOW * rem}
               className="rounded-md ring-1 ring-(--ak-edge)"
             >
               <ShellSpecimen
@@ -124,13 +137,13 @@ export default function CenteredColumnFigure() {
       <DrawingControls className="md:grid-cols-[minmax(0,1fr)_auto]">
         <Range
           label="Window width"
-          min={MIN_WINDOW}
-          max={MAX_WINDOW}
+          min={MIN_WINDOW * rem}
+          max={MAX_WINDOW * rem}
           step={2}
-          stops={zones.slice(1).map((zone) => zone.from)}
+          stops={zones.slice(1).map((zone) => Math.round(zone.from))}
           value={size}
           format={px}
-          onChange={setSize}
+          onChange={(value) => setSizeInRem(value / rem)}
         />
         <div className="flex gap-5 md:grid md:content-start md:gap-2">
           <Switch
