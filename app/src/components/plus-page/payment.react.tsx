@@ -194,14 +194,13 @@ function SessionForm({ license, userId, onError }: SessionFormProps) {
  */
 export function StripeForm() {
   const { license, offers, user, problem } = useFlow();
-  // Each try starts another session.
-  const [attempt, setAttempt] = useState(0);
+  const [retried, setRetried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!license) return null;
   if (!user) return null;
   return (
     <div className="grid gap-4">
-      {problem === "open" && !attempt && !error && (
+      {problem === "open" && !retried && !error && (
         <FormError>The payment did not finish. You can try again.</FormError>
       )}
       {!!offers[license]?.credit && (
@@ -218,20 +217,15 @@ export function StripeForm() {
             $lightnessPush
             onClick={() => {
               setError(null);
-              setAttempt((value) => value + 1);
+              setRetried(true);
             }}
           >
             Try again
           </Button>
         </div>
       ) : (
-        <SessionForm
-          // Another license or account starts another session.
-          key={`${license}:${user.id}:${attempt}`}
-          license={license}
-          userId={user.id}
-          onError={setError}
-        />
+        // It starts a session when it comes back after an error.
+        <SessionForm license={license} userId={user.id} onError={setError} />
       )}
       <Text $size="xs" $ink={50} render={<p />} className="text-pretty">
         By paying, you agree to the{" "}

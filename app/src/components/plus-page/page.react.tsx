@@ -281,7 +281,12 @@ function PaymentBox({ ended, onGo }: PaymentBoxProps) {
   const getContent = () => {
     if (ended) return { id: "result", node: <ResultText onGo={onGo} /> };
     if (returned) return { id: "form", node: <div className="h-36" /> };
-    if (open) return { id: "form", node: <StripeForm /> };
+    if (open) {
+      // Another license or account starts another payment, without the error of
+      // this one.
+      const key = `${license}:${user.id}`;
+      return { id: "form", node: <StripeForm key={key} /> };
+    }
     return { id: "closed", node: null };
   };
   const { id, node } = getContent();

@@ -691,6 +691,12 @@ test("a person who joined a team can buy another one at once", async ({
   await expect(page).toHaveURL("/plus/checkout/team/payment/");
   await expect(page.getByText("We could not start the payment.")).toBeVisible();
   expect(licenses).toEqual(["team"]);
+
+  // The error of one license does not stop the payment of another one.
+  await page.getByRole("button", { name: /your licenses/ }).click();
+  await page.getByRole("menuitem", { name: /^Personal/ }).click();
+  await expect(page).toHaveURL("/plus/checkout/personal/payment/");
+  await expect.poll(() => licenses).toEqual(["team", "personal"]);
 });
 
 test("a late answer to an invitation does not replace the payment", async ({
