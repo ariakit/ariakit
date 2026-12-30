@@ -54,11 +54,13 @@ const isPublic =
     <ThemeScript />
     <ClientRouter />
     <script>
+      import { swapFunctions } from "astro:transitions/client";
+
       // The client router loads the next step, and the page of the last step
       // stays: React moves its boxes to the next one. So the router must not
       // scroll, and a picture of the old page must not cover the move.
-      const hasPage = (page: Document) =>
-        !!page.querySelector("[data-astro-transition-persist=plus-page]");
+      const getPage = (page: Document) =>
+        page.querySelector("[data-astro-transition-persist=plus-page]");
       // The scripts of the site expect a new document.
       document.addEventListener("astro:before-preparation", (event) => {
         const { loader } = event;
@@ -69,7 +71,7 @@ const isPublic =
           // A link works before React takes over the page. The boxes that stay
           // would then get the data of the next step too early.
           const isReady = !document.querySelector("astro-island[ssr]");
-          if (isReady && hasPage(newDocument)) return;
+          if (isReady && getPage(newDocument)) return;
           event.preventDefault();
         };
       });
@@ -77,11 +79,27 @@ const isPublic =
       document.addEventListener("astro:before-swap", (event) => {
         // Astro doesn't type its events on the document for this file.
         const { newDocument, viewTransition } = event;
-        const stays = hasPage(document) && hasPage(newDocument);
+        const page = getPage(document);
+        const nextPage = getPage(newDocument);
+        const stays = page && nextPage;
         top = stays ? window.scrollY : null;
         // A skipped view transition rejects this promise, which no one reads.
         viewTransition.ready.catch(() => {});
         viewTransition.skipTransition();
+        if (!stays) return;
+        // The router would put the page into another body. In some browsers,
+        // that ends each move and starts each animation again. The rest of the
+        // body is the same for all steps.
+        event.swap = () => {
+          swapFunctions.deselectScripts(newDocument);
+          swapFunctions.swapRootAttributes(newDocument);
+          swapFunctions.swapHeadElements(newDocument);
+          // The router adds one with the title of each step.
+          document.querySelector(".astro-route-announcer")?.remove();
+          // The island renders again with these, as after the swap of Astro.
+          page.setAttribute("ssr", "");
+          page.setAttribute("props", nextPage.getAttribute("props") ?? "{}");
+        };
       });
       document.addEventListener("astro:after-swap", () => {
         if (top == null) return;

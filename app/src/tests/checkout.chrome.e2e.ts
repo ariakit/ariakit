@@ -304,6 +304,33 @@ test("the page follows a visitor who chooses a license after the sign-in opened"
   await expect(page).toHaveURL("/plus/checkout/team/sign-in/code/");
 });
 
+test("the move to the next step goes on while the address changes", async ({
+  page,
+}) => {
+  await createPricedVisitor(page);
+  await page.goto("/plus/checkout/");
+  await waitForScripts(page);
+  await page.evaluate(() => {
+    // The browser does this to the page when it leaves its place.
+    const breaks: string[] = [];
+    document.addEventListener("animationstart", ({ animationName }) => {
+      breaks.push(animationName);
+    });
+    document.addEventListener("transitioncancel", ({ propertyName }) => {
+      // The other license closes with this one.
+      if (propertyName !== "flex-grow") return;
+      breaks.push(propertyName);
+    });
+    Object.assign(window, { breaks });
+  });
+  await getLicense(page, "Team").click();
+  await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
+  // The field gets the focus after the move.
+  await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused();
+  const breaks = await page.evaluate(() => Reflect.get(window, "breaks"));
+  expect(breaks).toEqual([]);
+});
+
 test("a license works before React takes over the page", async ({ page }) => {
   await createPricedVisitor(page);
   const errors: string[] = [];
