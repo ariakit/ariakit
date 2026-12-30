@@ -75,6 +75,12 @@ const inRow = (from: string, to: string, progress = "var(--row)") =>
 const sideways = "min(1, var(--row) * 1.9)";
 
 /**
+ * The opacity of a part that another one passes on the way. On a phone, where
+ * the parts are close, it hides in the middle of the move.
+ */
+const dip = "1 - var(--dip) * var(--row) * (1 - var(--row))";
+
+/**
  * The seats of a license, as the dots of the page that are on. Each dot is on a
  * module, so the seats look like a part of the page.
  */
@@ -208,7 +214,7 @@ function LicenseName({ license, taken, detail, action }: LicenseNameProps) {
           top: inRow("var(--pad)", "50%"),
           translate: `0 ${inRow("0%", "-50%")}`,
           scale: inRow("1", mix("0.5", "0.36"), sideways),
-          opacity: "calc(1 - var(--p) * 4 * (1 - var(--seats)))",
+          opacity: `min(1 - var(--p) * 4 * (1 - var(--seats)), ${dip})`,
         }}
       >
         <Seats taken={taken} />
@@ -238,12 +244,8 @@ function LicenseName({ license, taken, detail, action }: LicenseNameProps) {
           {action && <span className="sr-only">{action}</span>}
         </ButtonLabel>
         <ButtonDescription
-          // On a phone, the price passes it on the way, so it hides then.
-          className="mb-[calc(-1lh*var(--p))] whitespace-nowrap [--dip:0] max-sm:[--dip:9]"
-          style={{
-            opacity:
-              "min(1 - var(--p) * 4, 1 - var(--dip) * var(--row) * (1 - var(--row)))",
-          }}
+          className="mb-[calc(-1lh*var(--p))] whitespace-nowrap"
+          style={{ opacity: `min(1 - var(--p) * 4, ${dip})` }}
         >
           {detail}
         </ButtonDescription>
@@ -253,7 +255,7 @@ function LicenseName({ license, taken, detail, action }: LicenseNameProps) {
 }
 
 const cardClass =
-  "relative block h-full min-w-0 -outline-offset-2 basis-0 overflow-clip text-start [--pad:1.25rem] max-sm:[--pad:1rem]";
+  "relative block h-full min-w-0 -outline-offset-2 basis-0 overflow-clip text-start [--dip:0] [--pad:1.25rem] max-sm:[--dip:9] max-sm:[--pad:1rem]";
 
 // The card is a part of its box, so the box has the corners and the lines.
 const buttonProps = {
