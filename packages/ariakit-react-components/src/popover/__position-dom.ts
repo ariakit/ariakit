@@ -341,6 +341,31 @@ function getContainer(popover: HTMLElement, fixed: boolean) {
   return null;
 }
 
+/** Returns the element whose size gives the scale of the container. */
+function getScaleElement(container: Element) {
+  if (!isWebKit()) return container;
+  const win = getWindow(container);
+  const hasUnreliableSize = (element: Element) => {
+    const { display } = win.getComputedStyle(element);
+    // WebKit rounds the offset size of an inline element outward, up to 2px
+    // more than its real size, which is a lot for a line of text.
+    if (/^(inline|contents)$/.test(display)) return true;
+    // The offset size of a block that continues in another column is the one of
+    // a single tall column. Skipping the block ignores its own transform, which
+    // is rare on a block that splits.
+    return element.getClientRects().length > 1;
+  };
+  // Transforms have no effect on inline elements, so they have the scale of
+  // their closest block, apart from their own zoom.
+  let current: Element | null = container;
+  while (current && hasUnreliableSize(current)) {
+    current = getParent(current);
+  }
+  // SVG elements, such as `foreignObject`, have no offset size.
+  if (!current || !("offsetWidth" in current)) return container;
+  return current;
+}
+
 /** Returns where the position of the popover starts, and its scale. */
 function getOrigin(popover: HTMLElement, fixed: boolean) {
   const zoom = popover.currentCSSZoom ?? 1;
@@ -349,11 +374,15 @@ function getOrigin(popover: HTMLElement, fixed: boolean) {
     return { ...getPageOrigin(popover, fixed), scale: { x: zoom, y: zoom } };
   }
   const rect = container.getBoundingClientRect();
-  const scale = getExactScale(container, rect);
+  const scaleElement = getScaleElement(container);
+  const scale = getExactScale(
+    scaleElement,
+    scaleElement.getBoundingClientRect(),
+  );
   const isPage = container === getDocument(container).scrollingElement;
   const scrollLeft = isPage ? 0 : container.scrollLeft;
   const scrollTop = isPage ? 0 : container.scrollTop;
-  const ownZoom = zoom / (container.currentCSSZoom ?? 1);
+  const ownZoom = zoom / (scaleElement.currentCSSZoom ?? 1);
   return {
     x: rect.x + (container.clientLeft - scrollLeft) * scale.x,
     y: rect.y + (container.clientTop - scrollTop) * scale.y,

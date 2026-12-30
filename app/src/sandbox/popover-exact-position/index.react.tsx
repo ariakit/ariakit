@@ -511,13 +511,86 @@ function RowMenu() {
   );
 }
 
-function TextShadow() {
+interface InlineTextProps {
+  label: string;
+  style: CSSProperties;
+  textStyle: CSSProperties;
+  fixed?: boolean;
+}
+
+// WebKit rounds the offset size of inline text outward. This font makes it more
+// than 1px larger than the text, whatever the font of the app is.
+const inlineFont = "16px / 1.5 Georgia, serif";
+
+function InlineText({ label, style, textStyle, fixed }: InlineTextProps) {
   return (
-    <div className="absolute" style={{ left: 700, top: 100 }}>
-      <span style={{ filter: "drop-shadow(0 1px 1px gray)" }}>
-        Text with a shadow
-        <PositionedPopover label="In text" left={0} top={40} fixed />
+    <div className="absolute" style={{ font: inlineFont, ...style }}>
+      <span style={textStyle}>
+        Text with a popover
+        <PositionedPopover label={label} left={0} top={40} fixed={fixed} />
       </span>
+    </div>
+  );
+}
+
+function InlineTexts() {
+  const shadow = { filter: "drop-shadow(0 1px 1px gray)" };
+  return (
+    <>
+      <InlineText
+        label="In filtered text"
+        style={{ left: 700, top: 100.5 }}
+        textStyle={shadow}
+        fixed
+      />
+      <InlineText
+        label="In scaled text"
+        // React 18 adds a unit to a number.
+        style={{ left: 100, top: 100.5, scale: "1.5", transformOrigin: "0 0" }}
+        textStyle={shadow}
+        fixed
+      />
+      <InlineText
+        label="In zoomed text"
+        style={{ left: 320, top: 320, zoom: 1.25 }}
+        textStyle={shadow}
+        fixed
+      />
+      <InlineText
+        label="In relative text"
+        style={{ left: 1000, top: 100.5 }}
+        textStyle={{ position: "relative" }}
+      />
+      <InlineText
+        label="In enlarged text"
+        style={{ left: 1000, top: 380.5 }}
+        textStyle={{ position: "relative", zoom: 1.25 }}
+      />
+    </>
+  );
+}
+
+function Columns() {
+  return (
+    <div
+      // Without this fill, the columns are too short for the popover.
+      className="absolute columns-2 [column-fill:auto]"
+      style={{
+        font: inlineFont,
+        left: 400,
+        top: 100.5,
+        width: 610,
+        height: 300,
+      }}
+    >
+      {/* Taller than a column, so it continues in the next one. */}
+      <div>
+        <span className="relative">
+          Text in columns
+          <PositionedPopover label="In columns" left={0} top={40} />
+        </span>
+        <div style={{ height: 400 }} />
+      </div>
     </div>
   );
 }
@@ -568,7 +641,8 @@ const layouts = {
   "Zoomed page": ZoomedPage,
   Containers,
   "Row menu": RowMenu,
-  "Text shadow": TextShadow,
+  "Inline text": InlineTexts,
+  Columns,
 };
 
 type LayoutName = keyof typeof layouts;

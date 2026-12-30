@@ -463,9 +463,55 @@ test("stays with its anchor in a table cell with collapsed borders", async () =>
 
 // The filter makes this text contain fixed elements.
 test("places a fixed popover inside text with a filter", async () => {
-  await showLayout("Text shadow");
-  const anchor = getAnchor("In text");
+  await showLayout("Inline text");
+  const anchor = getAnchor("In filtered text");
   await anchor.click();
   const { x, y } = getRect(anchor);
-  await expectPopoverAt(getPopover("In text"), [x - 40, y + 88]);
+  await expectPopoverAt(getPopover("In filtered text"), [x - 40, y + 88]);
+});
+
+test.each([
+  { name: "scaled", scale: 1.5 },
+  { name: "zoomed", scale: 1.25 },
+])(
+  "places a fixed popover inside $name text with a filter",
+  async ({ name, scale }) => {
+    await showLayout("Inline text");
+    const anchor = getAnchor(`In ${name} text`);
+    await anchor.click();
+    const { x, y } = getRect(anchor);
+    await expectRect(getPopover(`In ${name} text`), {
+      x: x - 40 * scale,
+      y: y + 88 * scale,
+      width: 200 * scale,
+      height: 100 * scale,
+    });
+  },
+);
+
+test.each([
+  { name: "relative", scale: 1 },
+  { name: "enlarged", scale: 1.25 },
+])(
+  "places a popover inside positioned text: $name",
+  async ({ name, scale }) => {
+    await showLayout("Inline text");
+    const anchor = getAnchor(`In ${name} text`);
+    await anchor.click();
+    const { x, y } = getRect(anchor);
+    await expectRect(getPopover(`In ${name} text`), {
+      x: x - 40 * scale,
+      y: y + 88 * scale,
+      width: 200 * scale,
+      height: 100 * scale,
+    });
+  },
+);
+
+test("places a popover inside text that continues in another column", async () => {
+  await showLayout("Columns");
+  const anchor = getAnchor("In columns");
+  await anchor.click();
+  const { x, y } = getRect(anchor);
+  await expectPopoverAt(getPopover("In columns"), [x - 40, y + 88]);
 });
