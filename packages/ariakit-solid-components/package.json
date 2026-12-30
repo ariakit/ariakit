@@ -34,15 +34,20 @@
   },
   "dependencies": {
     "@ariakit/components": "workspace:*",
+    "@ariakit/solid-store": "workspace:*",
     "@ariakit/solid-utils": "workspace:*",
+    "@ariakit/store": "workspace:*",
     "@ariakit/utils": "workspace:*"
   },
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
-    "solid-js": "1.9.21"
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "solid-js": "^1.8"
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6"
   },
   "exports": {
     ".": "./src/index.ts",

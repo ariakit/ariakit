@@ -74,12 +74,29 @@ function writeFiles(buildDir, pages) {
   const examples = [...new Set(sourceFilesWithoutAppDir)];
   const examplesFile = join(buildDir, "examples.js");
 
-  const examplesContents = `// @ts-nocheck\nimport { lazy } from "react";\nimport { lazy as solidLazy } from "solid-js";\n\nexport default {\n${examples
-    .map(
-      (path) =>
-        `  "${path}": ${path.includes(".solid.") ? "solidLazy" : "lazy"}(() => import("${pathToImport(path)}"))`,
-    )
-    .join(",\n")}\n};\n`;
+  /** @param {boolean} solid */
+  function exampleEntries(solid) {
+    return examples
+      .filter((path) => path.includes(".solid.") === solid)
+      .map(
+        (path) =>
+          `  "${path}": ${solid ? "solidLazy" : "lazy"}(() => import("${pathToImport(path)}"))`,
+      )
+      .join(",\n");
+  }
+
+  const examplesContents = `// @ts-nocheck
+import { lazy } from "react";
+import { lazy as solidLazy } from "solid-js";
+
+export const solidExamples = {
+${exampleEntries(true)}
+};
+
+export default {
+${exampleEntries(false)}
+};
+`;
 
   writeFileIfNeeded(examplesFile, examplesContents);
 

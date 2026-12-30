@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { createMemo, createSignal, onSettled } from "solid-js";
 import type { Component } from "solid-js";
 import {
   markPreviewHydrated,
@@ -24,12 +24,11 @@ export function withPreviewHydration<P extends object>(
 ) {
   return function PreviewHydration(props: P) {
     const [reloadCount, setReloadCount] = createSignal(0);
-    onMount(() => {
+    onSettled(() => {
       markPreviewHydrated();
-      const unsubscribe = subscribePreviewReload(id, () => {
+      return subscribePreviewReload(id, () => {
         setReloadCount((count) => count + 1);
       });
-      onCleanup(unsubscribe);
     });
     // Each reload creates the example again, which resets its state.
     const preview = createMemo(() => {

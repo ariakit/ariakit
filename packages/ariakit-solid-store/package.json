@@ -37,10 +37,15 @@
     "@ariakit/store": "workspace:*"
   },
   "devDependencies": {
-    "@ariakit/scripts": "workspace:*"
+    "@ariakit/scripts": "workspace:*",
+    "solid-js": "2.0.6",
+    "vitest": "5.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "solid-js": "^2.0.6"
   }
 }

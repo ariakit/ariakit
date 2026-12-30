@@ -1,12 +1,12 @@
 import { statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import solidPlugin from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { globSync } from "glob";
 import { version as reactVersion } from "react";
 import reactForwardRef from "rolldown-plugin-react-forward-ref";
-import solidPlugin from "vite-plugin-solid";
 import { configDefaults, defineConfig } from "vitest/config";
 import type { BrowserConfigOptions } from "vitest/node";
 import { getPreviewLoadContext } from "./app/src/lib/code-files.ts";
@@ -195,10 +195,18 @@ export default defineConfig({
         test: {
           name: framework,
           environment: "node",
-          // The Solid plugin inlines the packages that import Solid, but it
-          // finds only the ones that the root package.json leads to. For the
-          // others, Node would load a second copy of Solid.
-          server: { deps: { inline: [/@solid-primitives/] } },
+          // Solid's server export has no live DOM or reactive effects.
+          browser:
+            framework === "solid"
+              ? {
+                  enabled: true,
+                  headless: true,
+                  provider: playwright({
+                    launchOptions: { channel: "chromium" },
+                  }),
+                  instances: [{ name: "solid", browser: "chromium" as const }],
+                }
+              : undefined,
           setupFiles,
           include: packageTests(framework),
           exclude: [domTests],

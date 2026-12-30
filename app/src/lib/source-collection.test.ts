@@ -113,6 +113,13 @@ test("shows the import of a util in the folder of the utils", async () => {
   expect(code).toContain('import "./ui/utils/keys.ts";');
 });
 
+test("includes the Solid runtime and DOM renderer for Solid JSX", async () => {
+  const entry = join(COMPONENTS_DIR, "separator/index.solid.tsx");
+  const source = await collectSource({ entry });
+  expect(source.dependencies).toHaveProperty("solid-js");
+  expect(source.dependencies).toHaveProperty("@solidjs/web");
+});
+
 test("collects the files and packages of an example", async () => {
   const entry = join(COMPONENTS_DIR, "separator/index.react.tsx");
   const source = await collectSource({ entry });
