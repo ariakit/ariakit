@@ -43,16 +43,25 @@ export default function SlideWidthFigure() {
     const cover = getCover(scroller);
     const view = getBox(scroller, stage);
     const clear = { from: view.left + cover.start, to: view.right - cover.end };
-    const slides = Array.from(scroller.children, (slide) =>
+    const boxes = Array.from(scroller.children, (slide) =>
       getBox(slide, stage),
-    ).filter((slide) => {
-      return slide.left > clear.from - 2 && slide.right < clear.to + 2;
-    });
-    return { view, clear, slides };
+    );
+    const [first, second] = boxes;
+    if (!first || !second) return null;
+    return {
+      view,
+      clear,
+      // While the row moves, it's possible that no slide is fully in view.
+      width: first.width,
+      gap: second.left - first.right,
+      slides: boxes.filter((slide) => {
+        return slide.left > clear.from - 2 && slide.right < clear.to + 2;
+      }),
+    };
   });
   const slides = drawing?.slides ?? [];
   const total = drawing ? drawing.clear.to - drawing.clear.from : 0;
-  const slide = slides[0]?.width ?? 0;
+  const slide = drawing?.width ?? 0;
   const basis =
     count === 1
       ? "100%"
@@ -167,7 +176,7 @@ export default function SlideWidthFigure() {
             <>
               ({Math.round(total)} −{" "}
               <span className="ak-light:text-[oklch(from_var(--color-secondary)_0.52_c_h)] ak-dark:text-[oklch(from_var(--color-secondary)_0.78_c_h)]">
-                {count - 1} × {gap * 4}
+                {count - 1} × {Math.round(drawing?.gap ?? gap * 4)}
               </span>
               ) ÷ {count} = {Math.round(slide)}px
             </>

@@ -173,6 +173,32 @@ test("the end of a row has room for its values with a larger font", async ({
   }
 });
 
+test("the slide width stays known while the slides move", async ({ page }) => {
+  await gotoAndSettle(page, "/react/recipes/carousel/");
+  const figure = await showDrawing(page, "gaps between them");
+  const formula = figure.locator("p", { hasText: "basis = " });
+  await figure.getByRole("slider", { name: "Slides in view" }).fill("1");
+  await expect(formula).toHaveText(/100% = [1-9]\d*px$/);
+  // The width follows the count on the next frame, which no page state reports.
+  await flushFrames(page);
+  const width = await formula.textContent();
+  // While they move, no slide is fully in view.
+  const texts = await formula.evaluateHandle((element) => {
+    const texts: (string | null)[] = [];
+    new MutationObserver(() => texts.push(element.textContent)).observe(
+      element,
+      { characterData: true, childList: true, subtree: true },
+    );
+    return texts;
+  });
+  const slides = figure.getByRole("region", { name: "Templates" });
+  await slides.getByRole("button", { name: "Next slide" }).click();
+  await expect(slides.getByText("Showing slide 2 of 7")).toBeAttached();
+  await flushFrames(page);
+  expect(await texts.jsonValue()).toEqual([]);
+  await expect(formula).toHaveText(width ?? "");
+});
+
 test("a press scrolls the row by the distance in the drawing", async ({
   page,
 }) => {
