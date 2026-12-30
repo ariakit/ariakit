@@ -1,4 +1,7 @@
-import { Button } from "@ariakit/ui/components/button.ariakit.react";
+import {
+  Button,
+  ButtonSlot,
+} from "@ariakit/ui/components/button.ariakit.react";
 import {
   Heading,
   HeadingDescription,
@@ -27,14 +30,45 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import { Hexagon } from "lucide-react";
-import { Fragment } from "react";
+import { Hexagon, X } from "lucide-react";
+import { Fragment, useState } from "react";
 
 export default function Example() {
+  const [announcementOpen, setAnnouncementOpen] = useState(true);
   return (
     <Shell $maxWidth="80rem">
-      <ShellHeader $blur>
-        <ShellContent>
+      {/* The announcement scrolls away with the page. The inner shell has its
+          own header, which then sticks at the top. */}
+      {announcementOpen && (
+        <ShellHeader
+          render={<section aria-label="Announcement" />}
+          $sticky={false}
+          $layer="brand"
+          $border={false}
+          $p={1}
+          $px={3}
+        >
+          <ShellContent>
+            <ShellCenter>
+              <p>
+                Acme 4.0 is here. <Link href="#">See what’s new</Link>
+              </p>
+            </ShellCenter>
+            <ShellEnd>
+              <Button
+                aria-label="Dismiss announcement"
+                onClick={() => setAnnouncementOpen(false)}
+              >
+                <ButtonSlot>
+                  <X />
+                </ButtonSlot>
+              </Button>
+            </ShellEnd>
+          </ShellContent>
+        </ShellHeader>
+      )}
+      <Shell>
+        <ShellHeader $blur>
           <ShellStart>
             <SlotFrame $p={2} className="font-semibold" render={<a href="#" />}>
               <SlotFrameSlot $size="lg" aria-hidden>
@@ -54,9 +88,7 @@ export default function Example() {
           <ShellEnd>
             <Button>Sign in</Button>
           </ShellEnd>
-        </ShellContent>
-      </ShellHeader>
-      <Shell>
+        </ShellHeader>
         <ShellSidebar landmark="nav" aria-label="Guides">
           <ShellSidebarBody>
             <Nav $cover>
@@ -107,17 +139,15 @@ export default function Example() {
             </Nav>
           </ShellSidebarBody>
         </ShellSidebar>
-      </Shell>
-      <ShellFooter>
-        <ShellContent>
+        <ShellFooter>
           <ShellStart>
             <span className="ak-ink-70 text-sm">© 2026 Acme, Inc.</span>
           </ShellStart>
           <ShellEnd>
             <Link href="#">Back to top</Link>
           </ShellEnd>
-        </ShellContent>
-      </ShellFooter>
+        </ShellFooter>
+      </Shell>
     </Shell>
   );
 }
