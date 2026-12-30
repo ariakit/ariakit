@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
@@ -23,7 +23,7 @@ import {
 } from "./app/src/lib/preview-discovery.ts";
 import { sourcePlugin } from "./app/src/lib/source.ts";
 import { lowerCss } from "./app/src/test-utils/lower-css.ts";
-import { routePhotos } from "./app/src/test-utils/photos.ts";
+import { hasPhotos, routePhotos } from "./app/src/test-utils/photos.ts";
 import {
   frameworks,
   getVitestFrameworkExclude,
@@ -309,7 +309,11 @@ export default defineConfig({
               },
               emulateMedia: ({ page }, media) => page.emulateMedia(media),
               lowerCss: (_, css: string) => lowerCss(css),
-              routePhotos: ({ context }) => routePhotos(context),
+              async routePhotos({ testPath, context }) {
+                if (!testPath) throw new Error("Missing test path");
+                if (!hasPhotos(relative(srcDir, dirname(testPath)))) return;
+                await routePhotos(context);
+              },
               // Locator.wheel() would move the pointer before scrolling.
               wheel: ({ page }, x, y) => page.mouse.wheel(x, y),
               async lockClipboard({ page, context, sessionId }) {

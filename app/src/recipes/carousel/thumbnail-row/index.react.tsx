@@ -3,16 +3,17 @@ import {
   CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { getPhoto } from "../../photos.ts";
 
 const episodes = [
-  { id: "harbor", title: "The Harbor", hue: 220 },
-  { id: "orchard", title: "The Orchard", hue: 130 },
-  { id: "glacier", title: "The Glacier", hue: 190 },
-  { id: "canyon", title: "The Canyon", hue: 30 },
-  { id: "market", title: "The Market", hue: 330 },
-  { id: "lighthouse", title: "The Lighthouse", hue: 260 },
-  { id: "dunes", title: "The Dunes", hue: 60 },
-  { id: "forest", title: "The Forest", hue: 150 },
+  { id: "pier", title: "The Pier", photo: "1439066615861-d1af74d74000" },
+  { id: "forest", title: "The Forest", photo: "1441974231531-c6227db76b6e" },
+  { id: "canyon", title: "The Canyon", photo: "1474044159687-1ee9f3a51722" },
+  { id: "market", title: "The Market", photo: "1533900298318-6b8da08a523e" },
+  { id: "lodge", title: "The Lodge", photo: "1510798831971-661eb04b3739" },
+  { id: "dunes", title: "The Dunes", photo: "1473580044384-7ba9967e16a0" },
+  { id: "bridge", title: "The Bridge", photo: "1501594907352-04cda38ebc29" },
+  { id: "city", title: "The City", photo: "1480714378408-67cf0d13bc1b" },
 ];
 
 export default function Example() {
@@ -34,15 +35,24 @@ export default function Example() {
                 href={`#${episode.id}`}
                 className="group grid w-44 gap-1.5 rounded-lg outline-offset-2"
               >
+                {/* The title names the episode, so the photo is decorative. */}
                 <Frame
-                  $layer="brand"
-                  $hue={episode.hue}
+                  $lightnessPush
                   $rounded="lg"
-                  className="grid aspect-video place-items-center text-sm font-medium transition-transform group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:transition-none"
-                >
-                  Episode {index + 1}
-                </Frame>
-                <span className="text-sm">{episode.title}</span>
+                  $p="none"
+                  render={
+                    <img
+                      loading="lazy"
+                      {...getPhoto(episode.photo, 176, 99)}
+                      alt=""
+                    />
+                  }
+                  className="aspect-video w-full object-cover transition-transform group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:transition-none"
+                />
+                <span className="grid text-sm">
+                  <span className="font-medium">{episode.title}</span>
+                  <span className="ak-ink-70">Episode {index + 1}</span>
+                </span>
               </a>
             </li>
           ))}

@@ -1,24 +1,44 @@
 import * as ak from "@ariakit/react";
 import {
   Avatar,
+  AvatarFallback,
   AvatarGroup,
+  AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import {
   TooltipAnchor,
   TooltipPopover,
   TooltipProvider,
 } from "@ariakit/ui/components/tooltip.ariakit.react";
+import { getPhoto } from "../../photos.ts";
 
 interface Person {
   name: string;
   hue: "orange" | "green" | "cyan" | "blue" | "magenta";
+  photo: string;
 }
 
 const people: Person[] = [
-  { name: "Hana Kobayashi", hue: "magenta" },
-  { name: "Tom Becker", hue: "blue" },
-  { name: "Rosa Delgado", hue: "green" },
-  { name: "Owen Walsh", hue: "orange" },
+  {
+    name: "Hana Kobayashi",
+    hue: "magenta",
+    photo: "1531746020798-e6953c6e8e04",
+  },
+  {
+    name: "Tom Becker",
+    hue: "blue",
+    photo: "1500648767791-00dcc994a43e",
+  },
+  {
+    name: "Rosa Delgado",
+    hue: "green",
+    photo: "1580489944761-15a19d654956",
+  },
+  {
+    name: "Owen Walsh",
+    hue: "orange",
+    photo: "1472099645785-5658abf4ff4e",
+  },
 ];
 
 const MORE_COUNT = 3;
@@ -39,9 +59,10 @@ interface AvatarLinkProps {
   label: string;
   children: string;
   hue?: Person["hue"];
+  photo?: string;
 }
 
-function AvatarLink({ href, label, children, hue }: AvatarLinkProps) {
+function AvatarLink({ href, label, children, hue, photo }: AvatarLinkProps) {
   return (
     <TooltipAnchor
       render={
@@ -56,7 +77,8 @@ function AvatarLink({ href, label, children, hue }: AvatarLinkProps) {
         />
       }
     >
-      <span aria-hidden>{children}</span>
+      {photo && <AvatarImage {...getPhoto(photo, 36)} />}
+      <AvatarFallback aria-hidden>{children}</AvatarFallback>
     </TooltipAnchor>
   );
 }
@@ -82,6 +104,7 @@ export default function Example() {
             href={getHref(person.name)}
             label={person.name}
             hue={person.hue}
+            photo={person.photo}
           >
             {getInitials(person.name)}
           </AvatarLink>

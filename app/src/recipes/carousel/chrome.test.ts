@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
 test("names the carousel and its slides", async () => {
-  const carousel = page.getByRole("region", { name: "Tips" });
+  const carousel = page.getByRole("region", { name: "Trips" });
   await expect
     .element(carousel)
     .toHaveAttribute("aria-roledescription", "carousel");

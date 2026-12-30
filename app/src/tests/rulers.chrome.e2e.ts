@@ -10,6 +10,7 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
 const recipePath = "/react/recipes/dialog/";
@@ -190,6 +191,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.emulateMedia({ reducedMotion });
+    await routePhotos(page);
     await gotoAndSettle(page, recipePath);
     // A slower glide shows places on its way on a busy runner too.
     const session = await page.context().newCDPSession(page);
@@ -240,6 +242,7 @@ test("the active page part glides from its last place when the navigation scroll
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
+  await routePhotos(page);
   await gotoAndSettle(page, "/react/recipes/truncated-text/");
   // The part stays where its glide starts.
   const session = await page.context().newCDPSession(page);
@@ -265,6 +268,7 @@ test("the active page part glides from its last place when the navigation scroll
 
 test("a scroll ends the glide of the active page part", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await routePhotos(page);
   await gotoAndSettle(page, recipePath);
   // The glide takes 20 seconds, longer than the assertions wait.
   const session = await page.context().newCDPSession(page);

@@ -5,7 +5,7 @@ import {
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
 import { Bot } from "lucide-react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 export default function Example() {
   return (

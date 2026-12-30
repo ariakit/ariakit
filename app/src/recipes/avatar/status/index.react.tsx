@@ -5,7 +5,7 @@ import {
   AvatarSlot,
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Check, Clock, Minus, X } from "lucide-react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 type Status = "available" | "away" | "busy" | "offline";
 

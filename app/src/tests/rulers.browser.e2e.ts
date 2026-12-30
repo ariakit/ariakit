@@ -10,6 +10,7 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 // CSS anchors place the active parts of the rulers, and each browser keeps them
@@ -212,6 +213,7 @@ test("active parts move to the links of the next page", async ({ page }) => {
   // load on a slow runner.
   test.setTimeout(test.info().timeout * 2);
   await page.setViewportSize({ width: 1440, height: 800 });
+  await routePhotos(page);
   await gotoAndSettle(page, recipePath);
   await page
     .getByRole("navigation", { name: "Site" })

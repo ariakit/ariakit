@@ -5,78 +5,79 @@ import {
   CarouselTabList,
   CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
-import type { CarouselButtonProps } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { useState } from "react";
+import { getPhoto } from "../photos.ts";
 
-const tips = [
+const trips = [
   {
-    id: "tip-plan",
-    hue: "blue",
-    title: "Plan the week",
-    text: "Sort tasks by due date and pin the three that matter most.",
+    title: "Row across the lake",
+    text: "Rent a boat at the pier and cross in an hour.",
+    photo: "1501785888041-af3ef285b470",
+    alt: "A rowing boat on a green lake between steep mountains",
   },
   {
-    id: "tip-share",
-    hue: "cyan",
-    title: "Share a board",
-    text: "Invite a teammate by email and choose what they can change.",
+    title: "Walk to the falls",
+    text: "The path stays dry until the last bend.",
+    photo: "1476610182048-b716b8518aae",
+    alt: "A waterfall that drops from a green cliff under a pink sky",
   },
   {
-    id: "tip-track",
-    hue: "green",
-    title: "Track progress",
-    text: "Move a card to Done, and the chart counts it for this sprint.",
+    title: "Wait for the lights",
+    text: "Clear winter nights give you the best chance.",
+    photo: "1531366936337-7c912a4589a7",
+    alt: "Green and purple northern lights over a snowy hill",
   },
   {
-    id: "tip-catch-up",
-    hue: "orange",
-    title: "Catch up later",
-    text: "Mark a thread as unread to keep it at the top of your inbox.",
+    title: "Swim at sunrise",
+    text: "The beach is empty before eight.",
+    photo: "1507525428034-b723cf961d3e",
+    alt: "Low waves on a sandy beach at sunrise",
   },
   {
-    id: "tip-offline",
-    hue: "magenta",
-    title: "Work offline",
-    text: "Changes you make on a plane sync when you are back online.",
+    title: "Sleep above the clouds",
+    text: "The hut opens in June, and every bed has a view.",
+    photo: "1506905925346-21bda4d32df4",
+    alt: "Snowy peaks above a sea of clouds at dusk",
   },
-] as const;
+];
 
 export default function Example() {
-  const [selectedId, setSelectedId] = useState<string>(tips[0].id);
-  const tip = tips.find((tip) => tip.id === selectedId) ?? tips[0];
-  // The buttons sit beside the slides, so they take the color of the tip that
-  // shows from the selected slide.
-  const button: CarouselButtonProps = { $layer: "brand", $hue: tip.hue };
   return (
     <Carousel
-      aria-label="Tips"
-      selectedId={selectedId}
-      setSelectedId={setSelectedId}
-      previousButton={button}
-      nextButton={button}
+      aria-label="Trips"
       className="w-[28rem] max-w-full"
+      // The buttons lie on the photos. A ring lets the photo show through their
+      // line, also in dark mode.
+      previousButton={{ $borderType: "ring" }}
+      nextButton={{ $borderType: "ring" }}
     >
       <CarouselScroller>
-        {tips.map((tip) => (
-          <CarouselSlide key={tip.id} id={tip.id}>
+        {trips.map((trip) => (
+          <CarouselSlide key={trip.title}>
             <Frame
-              $layer="brand"
-              $hue={tip.hue}
+              $layer="black"
               $rounded="xl"
               $p={5}
-              // The buttons overlay the slide, so the text keeps clear of them.
-              className="grid h-44 content-end gap-1 px-14"
+              className="relative grid h-64 content-end"
             >
-              <p className="text-lg font-medium">{tip.title}</p>
-              <p>{tip.text}</p>
+              <img
+                {...getPhoto(trip.photo, 448, 256)}
+                alt={trip.alt}
+                className="absolute inset-0 size-full rounded-[inherit] object-cover"
+              />
+              {/* The shade keeps the text readable on a bright photo. */}
+              <div className="absolute inset-0 rounded-[inherit] bg-linear-to-t from-black/90 to-transparent to-85%" />
+              <div className="relative grid gap-1">
+                <p className="text-lg font-medium">{trip.title}</p>
+                <p>{trip.text}</p>
+              </div>
             </Frame>
           </CarouselSlide>
         ))}
       </CarouselScroller>
       <CarouselTabList>
-        {tips.map((tip) => (
-          <CarouselTab key={tip.id} />
+        {trips.map((trip) => (
+          <CarouselTab key={trip.title} />
         ))}
       </CarouselTabList>
     </Carousel>
