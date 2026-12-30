@@ -43,7 +43,14 @@ const trips = [
 
 export default function Example() {
   return (
-    <Carousel aria-label="Trips" className="w-[28rem] max-w-full">
+    <Carousel
+      aria-label="Trips"
+      className="w-[28rem] max-w-full"
+      // The buttons lie on the photos. A ring lets the photo show through their
+      // line, also in dark mode.
+      previousButton={{ $borderType: "ring" }}
+      nextButton={{ $borderType: "ring" }}
+    >
       <CarouselScroller>
         {trips.map((trip) => (
           <CarouselSlide key={trip.title}>
