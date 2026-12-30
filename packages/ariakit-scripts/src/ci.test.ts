@@ -622,6 +622,7 @@ test("runs CLI checks for the server and the files of the CLI", () => {
     "app/src/lib/flash.ts",
     "app/src/lib/framework.ts",
     "app/src/lib/fulfillment.ts",
+    "app/src/lib/install.ts",
     "app/src/lib/license.ts",
     "app/src/lib/log-error.ts",
     "app/src/lib/logins.ts",
