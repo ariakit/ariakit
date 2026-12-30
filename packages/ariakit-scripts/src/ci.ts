@@ -181,7 +181,7 @@ function isCLIServerPath(file: string) {
     /^app\/src\/(?:components|pages)\/(?:_plus-layout|auth-|bot-check|device|plus|sign-in)/.test(
       file,
     ) ||
-    /^app\/src\/lib\/(?:auth|bot-check|cli|db-schema|email|flash|framework|license|log-error|logins|membership|nextjs|offer|path|plus|preview-config|preview-discovery|private-route|sign-in-form|source|versions)[^/]*$/.test(
+    /^app\/src\/lib\/(?:auth|bot-check|checkout|cli|db-schema|email|flash|framework|fulfillment|license|log-error|logins|membership|nextjs|offer|path|plus|preview-config|preview-discovery|private-route|sign-in-form|source|stripe|teams|versions)[^/]*$/.test(
       file,
     ) ||
     // The examples that are pages of a Next.js app.
