@@ -69,6 +69,7 @@
     "./group": "./src/group.ts",
     "./heading": "./src/heading.ts",
     "./hovercard": "./src/hovercard.ts",
+    "./menu": "./src/menu.ts",
     "./menubar": "./src/menubar.ts",
     "./popover": "./src/popover.ts",
     "./portal": "./src/portal.ts",

@@ -12,6 +12,7 @@ export * from "./form.ts";
 export * from "./group.ts";
 export * from "./heading.ts";
 export * from "./hovercard.ts";
+export * from "./menu.ts";
 export * from "./menubar.ts";
 export * from "./popover.ts";
 export * from "./portal.ts";
