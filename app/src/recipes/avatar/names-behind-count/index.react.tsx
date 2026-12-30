@@ -10,7 +10,7 @@ import {
   PopoverHeading,
   PopoverProvider,
 } from "@ariakit/ui/components/popover.ariakit.react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 interface Person {
   name: string;

@@ -10,7 +10,7 @@ import {
   SkeletonLine,
 } from "@ariakit/ui/components/skeleton.ariakit.react";
 import { useEffect, useState } from "react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 interface Person {
   name: string;

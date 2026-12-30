@@ -8,6 +8,12 @@ import {
   SkeletonLine,
 } from "@ariakit/ui/components/skeleton.ariakit.react";
 import { useEffect, useState } from "react";
+import { getPhoto } from "../../photos.ts";
+
+interface PostImage {
+  photo: string;
+  alt: string;
+}
 
 interface Post {
   id: string;
@@ -15,7 +21,7 @@ interface Post {
   initials: string;
   time: string;
   text: string;
-  image?: boolean;
+  image?: PostImage;
 }
 
 const allPosts: Post[] = [
@@ -25,7 +31,10 @@ const allPosts: Post[] = [
     initials: "PR",
     time: "2m",
     text: "Shipped the new color tokens today. Every surface now adapts to dark mode and to high contrast.",
-    image: true,
+    image: {
+      photo: "1557672172-298e090bd0f1",
+      alt: "Swirls of pink, turquoise, and purple paint",
+    },
   },
   {
     id: "2",
@@ -39,8 +48,11 @@ const allPosts: Post[] = [
     author: "Ana Souza",
     initials: "AS",
     time: "1h",
-    text: "Our docs search now answers in under 100 ms, so it never flashes a loading state.",
-    image: true,
+    text: "Working from a cabin with one bar of signal. Every loading state gets a real test this week.",
+    image: {
+      photo: "1449158743715-0a90ebb6d2d8",
+      alt: "A small log cabin between tall pine trees",
+    },
   },
   {
     id: "4",
@@ -54,8 +66,11 @@ const allPosts: Post[] = [
     author: "Maya Chen",
     initials: "MC",
     time: "5h",
-    text: "Reminder that prefers-reduced-motion is not only for animations you think are large.",
-    image: true,
+    text: "Took the long way home after the release. Nothing to review here, only wheat and a sunset.",
+    image: {
+      photo: "1500382017468-9049fed747ef",
+      alt: "The sun setting over a golden wheat field",
+    },
   },
   {
     id: "6",
@@ -116,10 +131,10 @@ export default function Example() {
           >
             {page.posts
               ? page.posts.map((post) => (
-                  <PostCard key={post.id} post={post} image={post.image} />
+                  <PostCard key={post.id} post={post} hasImage={!!post.image} />
                 ))
-              : placeholders.map((image, index) => (
-                  <PostCard key={index} image={image} />
+              : placeholders.map((hasImage, index) => (
+                  <PostCard key={index} hasImage={hasImage} />
                 ))}
           </Skeleton>
         ))}
@@ -144,10 +159,10 @@ const placeholders = [true, false];
 
 interface PostCardProps {
   post?: Post;
-  image?: boolean;
+  hasImage: boolean;
 }
 
-function PostCard({ post, image }: PostCardProps) {
+function PostCard({ post, hasImage }: PostCardProps) {
   return (
     <Frame
       $lighten
@@ -176,15 +191,22 @@ function PostCard({ post, image }: PostCardProps) {
         <SkeletonLine className="w-full">{post?.text}</SkeletonLine>
         <SkeletonLine className="w-2/3" />
       </p>
-      {image && (
+      {hasImage && (
         <SkeletonBox $rounded="lg" className="aspect-2/1 w-full">
-          <Frame
-            $layer="brand"
-            $rounded="lg"
-            $p="none"
-            aria-hidden
-            className="aspect-2/1 w-full bg-linear-to-br from-transparent to-black/30"
-          />
+          {post?.image && (
+            <Frame
+              $lightnessPush
+              $rounded="lg"
+              $p="none"
+              render={
+                <img
+                  {...getPhoto(post.image.photo, 448, 224)}
+                  alt={post.image.alt}
+                />
+              }
+              className="aspect-2/1 w-full object-cover"
+            />
+          )}
         </SkeletonBox>
       )}
     </Frame>

@@ -54,6 +54,14 @@
 @import "@ariakit/ui/styles/toc.css";
 @import "@ariakit/ui/styles/tooltip.css";
 
+/* The site and its previews use Geist in place of the default sans font of
+   ui.css, which users copy into their projects. */
+@theme {
+  --font-sans:
+    "Geist Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
 @source "../../../packages/ariakit-ui/src/**";
 
 /* The Styles pages name many utilities in their text and code samples, and

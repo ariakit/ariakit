@@ -8,7 +8,7 @@ import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 export default function Example() {
   const [following, setFollowing] = useState(false);

@@ -87,10 +87,8 @@ export function setupFrameworkTests<T>(
     // A failed assertion in a drag may leave the mouse button down.
     onTestFailed(() => userEvent.pointer("[/MouseLeft]"));
 
-    // Only the examples of this recipe have photos from another server.
-    if (dir.startsWith("/app/src/recipes/avatar")) {
-      await commands.routePhotos();
-    }
+    // The photos of an example come from another server.
+    await commands.routePhotos();
 
     // A server module can use Node APIs, so only its result crosses into the
     // browser.

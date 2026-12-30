@@ -967,19 +967,7 @@ describe("stops for", () => {
     [
       "an import of a missing file",
       { files: { [example]: `import "./missing.ts";\n` } },
-      "missing.ts",
-    ],
-    [
-      // The site shows this file in another place than the import says.
-      "an import that leads nowhere",
-      {
-        files: {
-          [example]: `import "./two-files/other.ts";\n`,
-          "app/src/recipes/card/two-files/other.ts": "export {};\n",
-          "app/src/recipes/card/paid/index.react.tsx": `import "../two-files/other.ts";\n`,
-        },
-      },
-      "card/paid/index.react.tsx leads nowhere",
+      "The import ./missing.ts of",
     ],
     [
       "a package that is not installed",

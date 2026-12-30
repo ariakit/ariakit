@@ -26,6 +26,10 @@ To show several slides at once, divide the row. Take the gaps out first, or the 
 
 <SlideWidthFigure client:visible />
 
+## Text on a photo
+
+In the Carousel example, the text sits on top of the photo. A black gradient between them keeps the white text readable, also on a bright photo. The Multiple Slides per View and Thumbnail Row examples get the photos of later slides with `loading="lazy"`, so the browser loads them when they come near.
+
 ## Accessibility
 
 - **Slides:** screen readers announce a classic carousel as a carousel, so give it a name with `aria-label`. They read each slide by its position, such as “2 of 5”.

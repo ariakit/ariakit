@@ -58,6 +58,9 @@ import {
   Heart,
 } from "lucide-react";
 import { useId, useState } from "react";
+import { getPhoto } from "../../photos.ts";
+
+const cover = "1531366936337-7c912a4589a7";
 
 export default function Example() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -175,14 +178,12 @@ export default function Example() {
                 <div className="@container/album">
                   <div className="flex flex-col items-start gap-6 @md/album:flex-row @md/album:items-end">
                     <Frame
-                      $layer="secondary"
-                      $hue="magenta"
-                      $chroma="vivid"
+                      $lightnessPush
                       $rounded="xl"
-                      className="grid aspect-square w-40 shrink-0 place-items-center shadow-lg"
-                    >
-                      <Music className="size-16" strokeWidth={1.25} />
-                    </Frame>
+                      $p="none"
+                      render={<img {...getPhoto(cover, 160)} alt="" />}
+                      className="aspect-square w-40 shrink-0 object-cover shadow-lg"
+                    />
                     <div className="flex min-w-0 flex-col gap-3">
                       <p className="text-sm font-medium tracking-wider uppercase">
                         Album
@@ -273,12 +274,12 @@ export default function Example() {
           <ShellStart $shrink className="min-w-0">
             <div className="flex min-w-0 items-center gap-3">
               <Frame
-                $hue="magenta"
+                $lightnessPush
                 $rounded="md"
-                className="grid size-10 shrink-0 place-items-center"
-              >
-                <Music className="size-5" />
-              </Frame>
+                $p="none"
+                render={<img {...getPhoto(cover, 40)} alt="" />}
+                className="size-10 shrink-0 object-cover"
+              />
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{track?.title}</p>
                 <p className="ak-ink-70 truncate text-xs">{track?.artist}</p>

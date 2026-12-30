@@ -50,6 +50,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { getPhoto } from "../../photos.ts";
 
 type Mode = "design" | "prototype" | "inspect";
 type ToolId = "move" | "frame" | "rectangle" | "text" | "pen" | "hand";
@@ -243,8 +244,10 @@ export default function Example() {
                     </Button>
                   </div>
                 </div>
-                <div
-                  className={`aspect-16/7 rounded-lg bg-[linear-gradient(135deg,#fde68a,#fb923c)] ${outlineClass("image")}`}
+                <img
+                  {...getPhoto("1513694203232-719a280e022f", 640, 280)}
+                  alt="A living room with a dark sofa, a floor lamp, and a tall plant"
+                  className={`aspect-16/7 w-full rounded-lg object-cover ${outlineClass("image")}`}
                 />
                 <div className="@container/features">
                   <div
@@ -455,7 +458,7 @@ const layers: Layer[] = [
     y: 120,
     width: 624,
     height: 420,
-    fill: "#fdba74",
+    fill: "#dfe4ea",
   },
   {
     id: "features",

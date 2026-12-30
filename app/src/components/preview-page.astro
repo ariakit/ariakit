@@ -14,7 +14,7 @@
 
 import type { CollectionEntry } from "astro:content";
 import { render } from "astro:content";
-import InterFont from "#app/components/inter-font.astro";
+import GeistFont from "#app/components/geist-font.astro";
 import ThemeScript from "#app/components/theme-script.astro";
 import { previewEmbedScript } from "#app/lib/preview-embed-script.ts";
 
@@ -49,7 +49,7 @@ const contentSized = !fullscreen && !open;
     <meta name="viewport" content="width=device-width" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <title>Preview {title} - Ariakit</title>
-    <InterFont />
+    <GeistFont />
     <ThemeScript />
     {/* Runs before the preview renders, so focus calls on mount already
         respect an inactive preview card. */}
