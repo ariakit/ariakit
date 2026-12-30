@@ -196,6 +196,7 @@ overrides:
   '@ariakit/utils': workspace:*
 
 patchedDependencies:
+  '@astrojs/cloudflare': 2edf8ade975e5ba6c50973ed54df19e92c7c862cc104f3a4b5012f98ee16e522
   '@changesets/apply-release-plan': c487e25d22cbc0bccc1e448bb4b78d376e0ac7f747e4f84d9f4dc273d5d02257
   '@changesets/assemble-release-plan': 44d5caf20b77363c032cea5ce41a14d92f20fbe460b7e8c9d3ccc8628e71ebf0
   '@opennextjs/cloudflare': 527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d
@@ -336,7 +337,7 @@ importers:
         version: link:../packages/ariakit-ui
       '@astrojs/cloudflare':
         specifier: 15.0.0
-        version: 15.0.0(@types/node@24.19.5)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(workerd@1.20261217.1)(yaml@2.9.1)
+        version: 15.0.0(patch_hash=2edf8ade975e5ba6c50973ed54df19e92c7c862cc104f3a4b5012f98ee16e522)(@types/node@24.19.5)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(workerd@1.20261217.1)(yaml@2.9.1)
       '@astrojs/react':
         specifier: 7.1.11
         version: 7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
@@ -439,7 +440,7 @@ importers:
         version: link:../packages/ariakit-utils
       '@astrojs/cloudflare':
         specifier: 15.0.0
-        version: 15.0.0(@types/node@24.19.5)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(workerd@1.20261208.1)(yaml@2.9.1)
+        version: 15.0.0(patch_hash=2edf8ade975e5ba6c50973ed54df19e92c7c862cc104f3a4b5012f98ee16e522)(@types/node@24.19.5)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(workerd@1.20261208.1)(yaml@2.9.1)
       '@astrojs/markdown-remark':
         specifier: 7.4.0
         version: 7.4.0(supports-color@10.2.2)
@@ -477,8 +478,8 @@ importers:
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
       '@tanstack/react-query':
-        specifier: 5.108.10
-        version: 5.108.10(@types/react@19.3.4)(react@19.3.1)
+        specifier: 5.108.11
+        version: 5.108.11(@types/react@19.3.4)(react@19.3.1)
       '@wordpress/components':
         specifier: 45.2.1
         version: 45.2.1(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -498,8 +499,8 @@ importers:
         specifier: 4.0.5
         version: 4.0.5
       html-entities:
-        specifier: 2.6.2
-        version: 2.6.2
+        specifier: 2.6.3
+        version: 2.6.3
       import-meta-resolve:
         specifier: 4.2.0
         version: 4.2.0
@@ -5728,14 +5729,14 @@ packages:
   '@tannin/sprintf@1.3.4':
     resolution: {integrity: sha512-Kypdet5L0Hhkfbdkn2QREczNTjCXhiAnouRINyAePy1lZKHD/zcwiqN93HC7i/vVCAuzNAlp+wuT4yOZ5icOSQ==}
 
-  '@tanstack/query-core@5.108.10':
-    resolution: {integrity: sha512-/zvNRtTcdAwooC1zwUYbKBGS+/hEb2cBDqYK7fNjVIa4MiNlURN6LL4Eagb3ZQexJoIGcgSq8j2rW4SyFMFGEg==}
+  '@tanstack/query-core@5.108.11':
+    resolution: {integrity: sha512-+sNEl9tmsH9Zb2uQYH72ykLzINthofxFpaJP0F4vXpER7ok+EDXeJDq4bv50rMEpADd/RsTWuVkFecUOmnfbhQ==}
 
   '@tanstack/query-core@5.95.2':
     resolution: {integrity: sha512-o4T8vZHZET4Bib3jZ/tCW9/7080urD4c+0/AUaYVpIqOsr7y0reBc1oX3ttNaSW5mYyvZHctiQ/UOP2PfdmFEQ==}
 
-  '@tanstack/react-query@5.108.10':
-    resolution: {integrity: sha512-HkZpBMJxoi8ueAC2Zyz3QjcOIB6I0S6F2fkF07tH4M0SigD84rr+5VrIcavhfXgP9ihm67RE8WOiP53EpgzM6w==}
+  '@tanstack/react-query@5.108.11':
+    resolution: {integrity: sha512-ehgquVaqgCi8s+HfFvqKx/EZkiO3+RdO969OsdRI5EyIN1jiHXRGymWcGyOapIaP+573eNsqOaNwzprciAKJNg==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -8104,8 +8105,8 @@ packages:
   html-entities@2.3.3:
     resolution: {integrity: sha512-DV5Ln36z34NNTDgnz0EWGBLZENelNAtkiFA4kyNOG2tDI6Mz1uSWiq1wAKdyjnJwyDiDO7Fa2SO1CTxPXL8VxA==}
 
-  html-entities@2.6.2:
-    resolution: {integrity: sha512-1SrFITco95W+v2/sYvJB771+oz4RkKbLBP3AMXV/V/dTVXXop8IzNlB3H//N/4vKIuiFlvTwdfsn5QZMlhmrfQ==}
+  html-entities@2.6.3:
+    resolution: {integrity: sha512-48AzGsAcrhfx/6AUGaUYo80i3LGMIJdKobWL1A2LUv7jA+aFy/bL+9cMppN0ovSWDuqqZkKp43p1elFE68EH9g==}
 
   html-escaper@3.0.3:
     resolution: {integrity: sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ==}
@@ -11365,7 +11366,7 @@ snapshots:
       '@emnapi/runtime': 2.0.0-beta.3
       '@napi-rs/wasm-runtime': 1.2.7(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
 
-  '@astrojs/cloudflare@15.0.0(@types/node@24.19.5)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(workerd@1.20261208.1)(yaml@2.9.1)':
+  '@astrojs/cloudflare@15.0.0(patch_hash=2edf8ade975e5ba6c50973ed54df19e92c7c862cc104f3a4b5012f98ee16e522)(@types/node@24.19.5)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(workerd@1.20261208.1)(yaml@2.9.1)':
     dependencies:
       '@astrojs/internal-helpers': 0.14.1
       '@astrojs/underscore-redirects': 1.0.5
@@ -11392,7 +11393,7 @@ snapshots:
       - workerd
       - yaml
 
-  '@astrojs/cloudflare@15.0.0(@types/node@24.19.5)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(workerd@1.20261217.1)(yaml@2.9.1)':
+  '@astrojs/cloudflare@15.0.0(patch_hash=2edf8ade975e5ba6c50973ed54df19e92c7c862cc104f3a4b5012f98ee16e522)(@types/node@24.19.5)(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(workerd@1.20261217.1)(yaml@2.9.1)':
     dependencies:
       '@astrojs/internal-helpers': 0.14.1
       '@astrojs/underscore-redirects': 1.0.5
@@ -15537,13 +15538,13 @@ snapshots:
 
   '@tannin/sprintf@1.3.4': {}
 
-  '@tanstack/query-core@5.108.10': {}
+  '@tanstack/query-core@5.108.11': {}
 
   '@tanstack/query-core@5.95.2': {}
 
-  '@tanstack/react-query@5.108.10(@types/react@19.3.4)(react@19.3.1)':
+  '@tanstack/react-query@5.108.11(@types/react@19.3.4)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.10
+      '@tanstack/query-core': 5.108.11
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
@@ -18058,7 +18059,7 @@ snapshots:
 
   html-entities@2.3.3: {}
 
-  html-entities@2.6.2: {}
+  html-entities@2.6.3: {}
 
   html-escaper@3.0.3: {}
 

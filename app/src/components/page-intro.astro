@@ -13,68 +13,40 @@ import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import { AppBreadcrumb } from "#app/components/app-breadcrumb.react.tsx";
 import type { AppTrail } from "#app/lib/trail.ts";
-import {
-  Pattern,
-  PatternCell,
-} from "#app/plus/ui/components/pattern.ariakit.react.tsx";
+import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
 
 interface Props {
   title: string;
   /** The trail above the title. */
   trail?: AppTrail;
-  /**
-   * Puts the trail, the title, and the description in framed cells on dots
-   * that fill the intro from its start and top edges.
-   */
+  /** Puts dots in the empty corner of the intro. */
   pattern?: boolean;
 }
 
 const { title, trail, pattern } = Astro.props;
 ---
 
-{pattern ? (
-  // The cells start one side room of a cell before the content column and
-  // end one after it, so their text lines up with the body, and the tiles
-  // line up with the cells. Where the wide column leaves no room for that, the
-  // bounding boxes of the cells keep the gutter, and the text moves in. Print
-  // and forced colors hide the boxes, so there the text stays in line. The
-  // hang is a share of the wide column, so the pattern spans it. The padding
-  // takes the pattern past the start and the top of the intro, which clips
-  // it. A percentage fade would follow that padding, so the fade size is a
-  // length from the bottom and end edges. Print doesn't clip the intro, so
-  // there the pattern hides. The cells are one gutter apart, so their
-  // bounding boxes share the lines between them, and the brand one of the
-  // title paints over the others.
+{pattern && (
+  // The dots fade out toward the text, and go behind it on a phone and on a
+  // page without a trail. The automatic column places them in the box of the
+  // intro, not in the column of its text.
   <Pattern
     $kind="dots"
-    $center={false}
-    $fade="bottom-end"
-    $fadeSize={40}
-    cells
-    className="[.ui-shell-main-intro>&]:col-[wide] [--intro-room:calc((100%-min(var(--shell-main-max-width),100%-2*var(--shell-track-gutter,var(--shell-gutter))))/2-1rem)] [--intro-hang:max(var(--intro-room),var(--shell-track-gutter,var(--shell-gutter)))] print:[--intro-hang:var(--intro-room)] forced-colors:[--intro-hang:var(--intro-room)] ms-[calc(var(--intro-hang)-100vw)] me-[max(0px,var(--intro-hang))] -mt-[100vh] ps-[100vw] pt-[100vh] pb-8 print:before:hidden"
-  >
-    {trail && (
-      <PatternCell $corners $justify="start">
-        <AppBreadcrumb {trail} />
-      </PatternCell>
-    )}
-    <PatternCell $corners $edge="brand" $edgeRaw $justify="start" $py={2}>
-      <Heading>{title}</Heading>
-    </PatternCell>
-    <PatternCell $corners $justify="stretch" $py={2}>
-      <Prose>
-        <slot />
-      </Prose>
-    </PatternCell>
-  </Pattern>
-) : (
-  // The trail stays outside the Prose, which adds space above a heading that
-  // follows other content.
-  <div class="flex min-w-0 flex-col gap-2">
-    {trail && <AppBreadcrumb {trail} />}
-    <Prose>
-      <Heading>{title}</Heading>
-      <slot />
-    </Prose>
-  </div>
+    $fade="bottom-start"
+    $fadeSize="100%"
+    aria-hidden
+    className="[.ui-shell-main-intro>&]:col-auto absolute end-0 top-0 -z-1 h-36 w-136 max-w-3/5 print:hidden"
+  />
 )}
+{/* The trail stays outside the Prose, which adds space above a heading that
+    follows other content. It is navigation, so it stands apart from the
+    title. */}
+<div class="flex min-w-0 flex-col gap-8">
+  {trail && <AppBreadcrumb {trail} />}
+  {/* The negative margin takes the gap of the Prose down to 2, so the title and
+      its description read as one group. */}
+  <Prose className="[&>h1+.ui-heading-description]:-mt-3">
+    <Heading>{title}</Heading>
+    <slot />
+  </Prose>
+</div>

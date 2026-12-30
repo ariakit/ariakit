@@ -10,6 +10,7 @@
  */
 
 import "#app/styles/global.css";
+import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
 import { BoundingBox } from "@ariakit/ui/components/bounding-box.ariakit.react";
 import {
   Button,
@@ -524,11 +525,16 @@ const hasSidebar = sidebar && navigation.length > 0;
             )}
             <a
               href="/"
-              aria-label="Ariakit"
+              aria-label="Ariakit Beta"
               class="flex items-center gap-2 px-1"
             >
               <LogoIcon size="1.5em" />
               <Logotype size="1.25em" className="ui-shell-max-xl:hidden" />
+              {/* Astro passes the text as an element, so Badge can't add the
+                  label itself. */}
+              <Badge>
+                <BadgeLabel>Beta</BadgeLabel>
+              </Badge>
             </a>
           </ShellStart>
           {/* The island stays across pages and takes the links of the next
@@ -558,7 +564,7 @@ const hasSidebar = sidebar && navigation.length > 0;
               <ButtonSlot>
                 <SwatchBook />
               </ButtonSlot>
-              <ButtonLabel className="ui-shell-max-lg:hidden">Theme</ButtonLabel>
+              <ButtonLabel className="ui-shell-max-3xl:hidden">Theme</ButtonLabel>
             </Button>
           </ShellEnd>
           <div data-app-ruler-part="top" aria-hidden="true" />
@@ -730,12 +736,14 @@ const hasSidebar = sidebar && navigation.length > 0;
         )}
         {/* The gutter stays in rem when main sets its own text size. Firefox
             resolves a variable that reads --spacing() against the parent's
-            text, so the gutter would differ between browsers. */}
+            text, so the gutter would differ between browsers. The space of the
+            intro is set here, and not on the intro, because `--app-wide`
+            doesn't inherit. */}
         <ShellMain
           $size={size}
           $p="var(--app-gutter)"
           $maxWidth={maxWidth}
-          className="[--app-gutter:calc(0.875rem*(1+var(--app-wide)))]"
+          className="[--app-gutter:calc(0.875rem*(1+var(--app-wide)))] [--app-intro-space:calc(1.75rem+1.25rem*var(--app-wide))]"
         >
           {/* The rulers around the content. Their active parts are in the header
               and the sidebars, with the links that they follow. See
@@ -747,9 +755,12 @@ const hasSidebar = sidebar && navigation.length > 0;
           {/* Page content renders as direct grid items, so preview cards can
               use main bands. */}
           {Astro.slots.has("intro") && (
-            // The intro clips its width, and here its height too, so the
-            // pattern of a page intro ends at the rulers.
-            <ShellMainIntro className="overflow-y-clip">
+            // The pattern of a page intro sits in the box of the intro, behind
+            // its text.
+            <ShellMainIntro
+              $py="var(--app-intro-space)"
+              className="relative isolate"
+            >
               <slot name="intro" />
             </ShellMainIntro>
           )}
