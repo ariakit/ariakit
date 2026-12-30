@@ -175,8 +175,28 @@ function toValue(key: string) {
   return /^\d+$/.test(key) ? Number(key) : key;
 }
 
-/** All values that a style recipe names for each variant. */
-function getNamedValues({ units }: Model) {
+/** A style recipe with all that it extends, reads, or calls. */
+function getUsedUnits(units: Map<string, Unit>, key: string) {
+  const keys = new Set([key]);
+  const used: Unit[] = [];
+  // The loop also visits what it adds.
+  for (const key of keys) {
+    const unit = units.get(key);
+    if (!unit) continue;
+    used.push(unit);
+    for (const { target, type } of unit.code.names) {
+      if (type) continue;
+      keys.add(target);
+    }
+    if (unit.alias) {
+      keys.add(unit.alias);
+    }
+  }
+  return used;
+}
+
+/** All values that these units name for each variant. */
+function getNamedValues(units: Unit[]) {
   const values = new Map<string, Set<unknown>>();
   const members = units.flatMap(({ recipe, members = [] }) => [
     ...(recipe?.variants ?? []),
@@ -196,34 +216,23 @@ function getNamedValues({ units }: Model) {
 }
 
 /**
- * The variants that the code of a style recipe reads, also in what it extends
- * or calls. Only these can have an effect on another one.
+ * The variants that the code of these units reads. Only these can have an
+ * effect on another one.
  */
-function getReadVariants(units: Map<string, Unit>, key: string) {
-  const keys = new Set([key]);
-  const variants = new Set<string>();
-  // The loop also visits what it adds.
-  for (const key of keys) {
-    const { code, alias } = units.get(key) ?? {};
-    for (const [, name = ""] of code?.text.matchAll(/\bvariants\.(\$\w+)/g) ??
-      []) {
-      variants.add(name);
-    }
-    for (const { target, type } of code?.names ?? []) {
-      if (type) continue;
-      keys.add(target);
-    }
-    if (alias) {
-      keys.add(alias);
-    }
-  }
-  return variants;
+function getReadVariants(units: Unit[]) {
+  return new Set(
+    units.flatMap(({ code }) =>
+      Array.from(
+        code.text.matchAll(/\bvariants\.(\$\w+)/g),
+        ([, name = ""]) => name,
+      ),
+    ),
+  );
 }
 
 /** Returns a function that makes variants for a style recipe. */
-function createVariantMaker({ model }: TestVersion) {
+export function createVariantMaker(model: Model) {
   const units = new Map(model.units.map((unit) => [unit.key, unit]));
-  const namedValues = getNamedValues(model);
   const getAccepts = (key: string): Record<string, string[]> => {
     const unit = units.get(key);
     if (unit?.alias) return getAccepts(unit.alias);
@@ -233,7 +242,10 @@ function createVariantMaker({ model }: TestVersion) {
     const accepts = getAccepts(key);
     const random = createRandom(key);
     const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)];
-    const readVariants = getReadVariants(units, key);
+    // With the values of other components, a new one would change these.
+    const used = getUsedUnits(units, key);
+    const namedValues = getNamedValues(used);
+    const readVariants = getReadVariants(used);
     const readKeys = variantKeys.filter((name) => readVariants.has(name));
     return (max: number) => {
       const variants: Variants = {};
@@ -366,7 +378,7 @@ export async function checkSetRecipes(
 
   const { recipes: sources, cv } = await load(SOURCE);
   const units = new Map(version.model.units.map((unit) => [unit.key, unit]));
-  const createVariants = createVariantMaker(version);
+  const createVariants = createVariantMaker(version.model);
   const problems: string[] = [];
   for (const [index, { name, repeated }] of setFiles.entries()) {
     const { recipes } = await load(`set-${index}`);
