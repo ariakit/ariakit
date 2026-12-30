@@ -17,6 +17,48 @@ function getEventDescription(event: Event & { currentTarget: Element }) {
     .join(" | ");
 }
 
+function CancellableList() {
+  const [events, setEvents] = createSignal<string[]>([]);
+  const record = (phase: string) => {
+    setEvents((previous) => [...previous, phase]);
+  };
+  return (
+    <Ariakit.CompositeProvider virtualFocus>
+      <Ariakit.Composite
+        role="listbox"
+        aria-label="Actions"
+        id="actions"
+        onKeyDownCapture={(event) => {
+          record(`capture ${event.target.id}`);
+          if (event.key === "End") {
+            event.preventDefault();
+          }
+        }}
+        onKeyDown={(event) => record(`bubble ${event.target.id}`)}
+      >
+        <Ariakit.CompositeItem
+          role="option"
+          id="copy"
+          onKeyDown={(event) => {
+            record("item");
+            event.preventDefault();
+          }}
+        >
+          Copy
+        </Ariakit.CompositeItem>
+        <Ariakit.CompositeItem
+          role="option"
+          id="paste"
+          onFocus={(event) => event.preventDefault()}
+        >
+          Paste
+        </Ariakit.CompositeItem>
+      </Ariakit.Composite>
+      <output aria-label="Key events">{events().join(", ")}</output>
+    </Ariakit.CompositeProvider>
+  );
+}
+
 export default function Example() {
   const [events, setEvents] = createSignal<string[]>([]);
   function onEvent(event: Event & { currentTarget: Element }) {
@@ -49,6 +91,7 @@ export default function Example() {
       <ol aria-label="Event log">
         <For each={events()}>{(event) => <li>{event}</li>}</For>
       </ol>
+      <CancellableList />
     </main>
   );
 }

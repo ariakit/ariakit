@@ -1,9 +1,13 @@
 import * as Ariakit from "@ariakit/solid";
+import { button } from "@ariakit/ui/styles/button";
+import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 export default function Example() {
+  const [disabled, setDisabled] = createSignal(true);
   return (
     <Ariakit.RadioProvider>
-      <Ariakit.RadioGroup aria-label="Fruits" disabled>
+      <Ariakit.RadioGroup aria-label="Fruits" disabled={disabled()}>
         <label>
           <Ariakit.Radio value="apple" />
           Apple
@@ -23,6 +27,12 @@ export default function Example() {
           Banana
         </Ariakit.Radio>
       </Ariakit.RadioGroup>
+      <Ariakit.Button
+        {...styles(button)}
+        onClick={() => setDisabled(!disabled())}
+      >
+        {disabled() ? "Enable" : "Disable"} fruit selection
+      </Ariakit.Button>
     </Ariakit.RadioProvider>
   );
 }

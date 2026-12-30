@@ -27,17 +27,17 @@ Keep the same hydration IDs on the server and client. Place browser-specific gua
 
 ## Verification
 
-Run from the repository root. Add `index.solid.tsx` beside `index.react.tsx` in an example folder and use the existing browser test. Reserve framework-specific files for runtime-specific assertions, such as React Strict Mode or Solid owner disposal.
+Run from the repository root. Put component tests in [sandbox previews](../../app/src/sandbox). Add `index.solid.tsx` beside `index.react.tsx` and share the browser test when both previews have the same behavior. Interact with the rendered preview through Vitest browser locators and `userEvent`. Keep manual mounts, simulated events and DOM mocks out of these tests. New component documentation belongs in [the app](../../app/src/docs/components), outside the legacy `examples/` directory. Reserve framework-specific files for runtime-specific assertions, such as React Strict Mode or Solid owner disposal.
 
 ```sh
 pnpm exec playwright install chromium firefox webkit
-pnpm test --run --project solid
+pnpm test --run packages/ariakit-solid
 pnpm test --run --project solid-chrome --project react-chrome portal-tab-order
 pnpm test --run --project solid-chrome --project solid-firefox --project solid-safari
 pnpm exec tsc -b
 ```
 
-The `solid` project runs package tests in Chromium. For server rendering, run the Astro preview tests as well. Build both apps first so Playwright can start the preview servers. The button test marks a server node before hydration, then checks identity and interaction.
+Keep package tests for logic that requires no mounted component. The `solid` project runs pure tests in Node. The `dom` project runs store tests with the browser build of Solid so effects can run. For server rendering, run the Astro preview tests as well. Build both apps first so Playwright can start the preview servers. The button test marks a server node before hydration, then checks identity and interaction.
 
 ```sh
 pnpm build-app

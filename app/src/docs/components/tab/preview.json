@@ -1,0 +1,4 @@
+{
+  "title": "Tab",
+  "description": "A row of tabs shows museum hours for one day at a time. TabProvider sets the initial day and each TabPanel identifies its tab with tabId. Use it to switch between related views on the same page."
+}

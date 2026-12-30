@@ -51,3 +51,13 @@ test("FormRemove moves focus to the next field when the array name has regex met
   await page.getByRole("button", { name: "Remove c++.0" }).click();
   await expect.poll(activeFieldName).toBe("c++.1");
 });
+
+test("removing the last version returns focus to the add button", async () => {
+  const add = page.getByRole("button", { name: "Add version" });
+  await expect.element(add).toHaveAttribute("type", "button");
+  await page.getByRole("button", { name: "Remove c++.0" }).click();
+  await page.getByRole("button", { name: "Remove c++.1" }).click();
+  await expect.element(add).toHaveFocus();
+  const versions = page.getByRole("group", { name: "C++ versions" });
+  await expect.element(versions.getByRole("textbox")).toHaveLength(0);
+});

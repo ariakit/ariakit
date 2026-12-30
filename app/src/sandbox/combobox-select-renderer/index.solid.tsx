@@ -5,6 +5,8 @@ import type { ComboboxRendererItemObject } from "@ariakit/solid-components/combo
 import type { ComboboxRendererProps } from "@ariakit/solid-components/combobox/combobox-renderer";
 import { CompositeRenderer } from "@ariakit/solid-components/composite/composite-renderer";
 import { SelectRenderer } from "@ariakit/solid-components/select/select-renderer";
+import { button } from "@ariakit/ui/styles/button";
+import { comboboxSelect } from "@ariakit/ui/styles/combobox";
 import type { JSX } from "@solidjs/web";
 import {
   createContext,
@@ -17,6 +19,7 @@ import {
   omit,
   onSettled,
 } from "solid-js";
+import { styles } from "../styles.solid.ts";
 import "./style.css";
 
 const RendererModeContext = createContext(false);
@@ -1088,6 +1091,53 @@ function ScaledListRenderer({
   );
 }
 
+function SelectedRowRenderer() {
+  const store = Ariakit.createSelectStore({ defaultValue: "Plum" });
+  const rows = [
+    { value: "Apple" },
+    { items: [{ value: "Plum" }] },
+    { value: "Pear" },
+    { value: "Orange" },
+  ];
+  return (
+    <section aria-label="Saved fruit">
+      <Ariakit.Select
+        store={store}
+        aria-label="Fruit choice"
+        {...styles(comboboxSelect)}
+      />
+      <Ariakit.Button
+        {...styles(button)}
+        onClick={() => store.setValue("Pear")}
+      >
+        Use saved fruit
+      </Ariakit.Button>
+      <Ariakit.SelectList store={store} alwaysVisible>
+        <SelectRenderer
+          store={store}
+          items={rows}
+          scrollElement={null}
+          itemSize={32}
+        >
+          {(row) => (
+            <div ref={row.ref} style={row.style}>
+              {row.items ? (
+                <Ariakit.SelectGroup>
+                  {row.items.map((item) => (
+                    <Ariakit.SelectItem value={item.value} />
+                  ))}
+                </Ariakit.SelectGroup>
+              ) : (
+                <Ariakit.SelectItem value={row.value} />
+              )}
+            </div>
+          )}
+        </SelectRenderer>
+      </Ariakit.SelectList>
+    </section>
+  );
+}
+
 function DuplicateValueRenderer() {
   const scrollElementRef: { current: HTMLDivElement | null } = {
     current: null,
@@ -1722,6 +1772,7 @@ export default function Example() {
             <ControllerLifetimeRenderer />
             <InitialRefRenderer />
             <InheritedTargetRenderer />
+            {selectRenderer() && <SelectedRowRenderer />}
           </RendererModeContext>
         )}
       </Show>

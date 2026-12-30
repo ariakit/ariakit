@@ -1,0 +1,4 @@
+{
+  "title": "Radio",
+  "description": "A RadioGroup with a visible RadioGroupLabel offers three calendar views. RadioProvider sets the initial selection with defaultValue. Use it when people must choose one of a few visible options."
+}

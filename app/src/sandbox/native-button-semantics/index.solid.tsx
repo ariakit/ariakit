@@ -1,7 +1,9 @@
 import * as Ariakit from "@ariakit/solid";
 import { useTab } from "@ariakit/solid-components/tab/tab";
+import { button } from "@ariakit/ui/styles/button";
 import type { ComponentProps } from "@solidjs/web";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 function CustomButton(props: ComponentProps<"button">) {
   return <button {...props} />;
@@ -10,6 +12,28 @@ function CustomButton(props: ComponentProps<"button">) {
 function HookTab() {
   const props = useTab<"div">();
   return <Ariakit.Role {...props}>Hook tab</Ariakit.Role>;
+}
+
+function DisabledLink() {
+  const [accessible, setAccessible] = createSignal(false);
+  const [opened, setOpened] = createSignal(false);
+  return (
+    <div>
+      <Ariakit.Button {...styles(button)} onClick={() => setAccessible(true)}>
+        Include unavailable links
+      </Ariakit.Button>
+      <Ariakit.Button<"a">
+        disabled
+        accessibleWhenDisabled={accessible()}
+        tabindex={0}
+        render={(props) => <a {...props} href="#billing" />}
+        onClick={() => setOpened(true)}
+      >
+        Billing
+      </Ariakit.Button>
+      {opened() && <p>Billing details</p>}
+    </div>
+  );
 }
 
 function SubmitFocusFixture() {
@@ -108,6 +132,7 @@ export default function Example() {
         </Ariakit.Focusable>
       </div>
       <SubmitFocusFixture />
+      <DisabledLink />
     </div>
   );
 }

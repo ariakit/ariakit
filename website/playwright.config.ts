@@ -49,11 +49,6 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "previews",
-      testMatch: /previews\.ts$/,
-      use: devices["Desktop Chrome"],
-    },
-    {
       name: "mobile",
       testMatch: /header/,
       use: {

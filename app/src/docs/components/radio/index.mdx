@@ -1,0 +1,19 @@
+---
+title: Radio
+---
+
+## Overview
+
+Use a radio group when only one option can be selected at a time. In this example, the calendar opens in week view by default. Choosing a day or month view clears the previous selection.
+
+## Components
+
+`RadioProvider` shares the selected value with the group. Give each `Radio` a distinct `value` and set `defaultValue` on the provider to the value that should start selected.
+
+`RadioGroup` groups the options and `RadioGroupLabel` gives the group a visible name. Each `Radio` renders a native radio input. The `radio` style recipe draws a dot inside the selected one.
+
+## Accessibility
+
+Wrap each radio input and its text in a `label` so that people can click the text to select the option.
+
+Press Tab to focus the selected radio. The arrow keys move focus and select another option. Press Tab again to leave the group.

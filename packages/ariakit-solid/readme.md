@@ -74,7 +74,7 @@ export default function Example() {
 }
 ```
 
-You can also use a [DisclosureProvider](../../examples/disclosure/index.solid.tsx) to share a store implicitly. To customize the underlying element, pass a callback such as `render={(props) => <button {...props} />}`. Forward the props so the component retains its events, ref and accessibility attributes.
+You can also use a [DisclosureProvider](../../app/src/docs/components/disclosure/index.solid.tsx) to share a store implicitly. To customize the underlying element, pass a callback such as `render={(props) => <button {...props} />}`. Forward the props so the component retains its events, ref and accessibility attributes.
 
 ## Core Team
 

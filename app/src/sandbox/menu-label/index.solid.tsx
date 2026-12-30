@@ -140,6 +140,51 @@ function ReplacedButtonMenu() {
   );
 }
 
+function FolderMenu() {
+  const inbox = ak.createMenuStore();
+  const archive = ak.createMenuStore({ defaultOpen: true });
+  const [archived, setArchived] = createSignal(false);
+  const [inline, setInline] = createSignal(false);
+  return (
+    <section aria-label="Folders" class="flex gap-4">
+      <label>
+        <input
+          type="checkbox"
+          checked={archived()}
+          onChange={() => setArchived(!archived())}
+        />
+        Use archive
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={inline()}
+          onChange={() => setInline(!inline())}
+        />
+        Keep menu in panel
+      </label>
+      <ak.MenuProvider store={archived() ? archive : inbox}>
+        <ak.MenuButton {...styles(popoverDisclosure)}>
+          {archived() ? "Archive" : "Inbox"}
+          <ak.MenuButtonArrow />
+        </ak.MenuButton>
+        <ak.Menu
+          {...styles(popover)}
+          portal={!inline()}
+          hideOnInteractOutside={false}
+          unmountOnHide
+        >
+          <ak.MenuItem {...styles(option)}>New folder</ak.MenuItem>
+          <ak.MenuItem {...styles(option)}>Open folder</ak.MenuItem>
+          <ak.MenuItem {...styles(option)} disabled>
+            Delete folder
+          </ak.MenuItem>
+        </ak.Menu>
+      </ak.MenuProvider>
+    </section>
+  );
+}
+
 export function ShareMenu() {
   return (
     <ak.Menu gutter={4} {...styles(popover)}>
@@ -161,6 +206,7 @@ export default function Example({ LazyMenu = ShareMenu }: ExampleProps) {
       <TaskMenus />
       <InvoiceMenu />
       <ReplacedButtonMenu />
+      <FolderMenu />
       <ak.MenuProvider>
         <ak.MenuButton {...styles(popoverDisclosure)}>Share</ak.MenuButton>
         <Loading fallback={null}>

@@ -1,6 +1,11 @@
 import * as ak from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
-import { popover } from "@ariakit/ui/styles/popover";
+import {
+  popover,
+  popoverDescription,
+  popoverDismiss,
+  popoverHeading,
+} from "@ariakit/ui/styles/popover";
 import { Dynamic, Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import { createSignal, omit, Show } from "solid-js";
@@ -437,6 +442,52 @@ function LimitedSize() {
   );
 }
 
+function SelectionDetails() {
+  const [fit, setFit] = createSignal(true);
+  const selection = { x: 120, y: 100, width: 240, height: 40 };
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <div class="fixed top-[100px] left-[120px] h-[40px] w-[240px] border">
+        Selected time slot
+      </div>
+      <ak.PopoverDisclosure
+        {...styles(button, { class: "fixed top-12 left-2" })}
+      >
+        Selected event
+        <ak.PopoverDisclosureArrow />
+      </ak.PopoverDisclosure>
+      <ak.Popover
+        {...styles(popover, { class: "grid gap-2 transition-none" })}
+        unmountOnHide
+        fixed
+        getAnchorRect={() => selection}
+        wrapperProps={{ style: { width: "320px", "max-height": "240px" } }}
+        sameWidth={fit()}
+        fitViewport={fit()}
+        overflowPadding={fit() ? { left: 12, right: 16 } : { left: 24 }}
+        gutter={4}
+      >
+        <ak.PopoverArrow size={20} />
+        <ak.PopoverHeading {...styles(popoverHeading)}>
+          Design review
+        </ak.PopoverHeading>
+        <ak.PopoverDescription {...styles(popoverDescription)}>
+          Friday at noon
+        </ak.PopoverDescription>
+        <ak.PopoverDismiss {...styles(popoverDismiss)}>Close</ak.PopoverDismiss>
+        <label>
+          <input
+            type="checkbox"
+            checked={fit()}
+            onChange={() => setFit(!fit())}
+          />
+          Fit selection
+        </label>
+      </ak.Popover>
+    </ak.PopoverProvider>
+  );
+}
+
 function InlinePopover() {
   return (
     <ak.PopoverProvider placement="bottom">
@@ -577,6 +628,7 @@ const layouts = {
   Frame,
   "Growing content": GrowingContent,
   "Limited size": LimitedSize,
+  "Selection details": SelectionDetails,
   "Inline popover": InlinePopover,
   "Moved wrapper": MovedWrapper,
   "Zoomed page": ZoomedPage,

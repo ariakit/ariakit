@@ -4,6 +4,12 @@ import { expectNativeButtonTypes } from "./button-types.test-helper.ts";
 
 test("sets native button types and preserves custom tags", async () => {
   await expectNativeButtonTypes(page);
+  await expect
+    .element(page.getByRole("button", { name: "Default button" }))
+    .not.toHaveAttribute("role");
+  await expect
+    .element(page.getByRole("link", { name: "Link button" }))
+    .not.toHaveAttribute("role");
 });
 
 test("preserves custom element semantics", async () => {

@@ -1,5 +1,9 @@
 import * as Ariakit from "@ariakit/solid";
+import { button } from "@ariakit/ui/styles/button";
+import { input } from "@ariakit/ui/styles/input";
+import { separator } from "@ariakit/ui/styles/separator";
 import { createSignal, createUniqueId } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const alignments = ["Align Left", "Align Center", "Align Right"] as const;
 
@@ -86,6 +90,53 @@ function SelectToolbar() {
   );
 }
 
+function SearchToolbar() {
+  const toolbar = Ariakit.createToolbarStore();
+  const [orientation, setOrientation] = createSignal<
+    "horizontal" | "vertical" | "both"
+  >("horizontal");
+
+  return (
+    <Ariakit.ToolbarProvider store={toolbar} orientation={orientation()}>
+      <div class="flex gap-2">
+        {(["horizontal", "vertical", "both"] as const).map((value) => (
+          <Ariakit.Button
+            {...styles(button)}
+            aria-pressed={orientation() === value ? "true" : "false"}
+            onClick={() => setOrientation(value)}
+          >
+            {value}
+          </Ariakit.Button>
+        ))}
+      </div>
+      <Ariakit.Toolbar
+        aria-label="Find and replace"
+        class={
+          orientation() === "vertical" ? "grid gap-2" : "flex flex-wrap gap-2"
+        }
+      >
+        <Ariakit.ToolbarContainer role="group" aria-label="Search">
+          <input aria-label="Find" {...styles(input)} />
+        </Ariakit.ToolbarContainer>
+        <Ariakit.ToolbarSeparator
+          aria-label="Search options"
+          {...styles(separator)}
+        />
+        <Ariakit.ToolbarItem {...styles(button)}>Find next</Ariakit.ToolbarItem>
+        <Ariakit.ToolbarItem disabled {...styles(button)}>
+          Replace all
+        </Ariakit.ToolbarItem>
+        <Ariakit.ToolbarSeparator
+          aria-label="Replacement"
+          orientation="horizontal"
+          {...styles(separator)}
+        />
+        <Ariakit.ToolbarInput aria-label="Replace with" {...styles(input)} />
+      </Ariakit.Toolbar>
+    </Ariakit.ToolbarProvider>
+  );
+}
+
 export default function Example() {
   return (
     <main>
@@ -104,6 +155,10 @@ export default function Example() {
       <section>
         <h2>Select composition</h2>
         <SelectToolbar />
+      </section>
+      <section class="grid gap-2">
+        <h2>Search layout</h2>
+        <SearchToolbar />
       </section>
     </main>
   );

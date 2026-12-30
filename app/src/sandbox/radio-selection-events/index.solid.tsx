@@ -1,5 +1,8 @@
 import * as Ariakit from "@ariakit/solid";
+import { button } from "@ariakit/ui/styles/button";
+import { radio, radioField } from "@ariakit/ui/styles/radio";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 function BasicRadios() {
   return (
@@ -127,9 +130,11 @@ function ControlledCustomRadios() {
             render={(props) => <button {...props} />}
             value={value}
             checked={fruit() === value}
-            onChange={() => {
+            onChange={(event) => {
               setChanges((count) => count + 1);
-              setFruit(value);
+              if (event.currentTarget.checked) {
+                setFruit(event.currentTarget.value);
+              }
             }}
           >
             Controlled {value}
@@ -144,6 +149,50 @@ function ControlledCustomRadios() {
   );
 }
 
+function ShippingRadios() {
+  const shipping = Ariakit.createRadioStore();
+  const cost = Ariakit.useStoreState(shipping, "value");
+  const [price, setPrice] = createSignal(0);
+  const [pending, setPending] = createSignal(false);
+
+  return (
+    <Ariakit.RadioProvider
+      store={shipping}
+      value={price()}
+      setValue={(value) => {
+        if (value === 0) {
+          setPrice(0);
+        } else {
+          setPending(true);
+        }
+      }}
+    >
+      <Ariakit.RadioGroup aria-label="Shipping">
+        <label {...styles(radioField)}>
+          <Ariakit.Radio value={0} {...styles(radio)} />
+          Standard
+        </label>
+        <label {...styles(radioField)}>
+          <Ariakit.Radio value={5} {...styles(radio)} />
+          Express
+        </label>
+      </Ariakit.RadioGroup>
+      {pending() && (
+        <Ariakit.Button
+          {...styles(button)}
+          onClick={() => {
+            setPending(false);
+            setPrice(5);
+          }}
+        >
+          Confirm $5 upgrade
+        </Ariakit.Button>
+      )}
+      <output aria-label="Shipping cost">${cost()}</output>
+    </Ariakit.RadioProvider>
+  );
+}
+
 export default function Example() {
   return (
     <main>
@@ -154,6 +203,7 @@ export default function Example() {
       <ChangeRadios custom />
       <ControlledRadios />
       <ControlledCustomRadios />
+      <ShippingRadios />
     </main>
   );
 }

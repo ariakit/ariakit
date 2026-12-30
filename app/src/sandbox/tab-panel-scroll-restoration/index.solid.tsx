@@ -1,6 +1,9 @@
 import * as Ariakit from "@ariakit/solid";
+import { useTabPanel } from "@ariakit/solid-components/tab/tab-panel";
+import { button } from "@ariakit/ui/styles/button";
 import { cx } from "clava";
-import { Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 function Content() {
   return (
@@ -86,6 +89,35 @@ function Tabs(target: Target, mode: Mode, reset: boolean) {
   );
 }
 
+function CollapsiblePanel() {
+  const [visible, setVisible] = createSignal(true);
+  const store = Ariakit.createTabStore({ defaultSelectedId: "article" });
+  const panel = useTabPanel({
+    store,
+    tabId: "article",
+    "aria-label": "Article",
+    scrollRestoration: true,
+    scrollElement: (panel) => panel.parentElement,
+  });
+  return (
+    <div>
+      <Ariakit.Button
+        {...styles(button)}
+        onClick={() => setVisible(!visible())}
+      >
+        {visible() ? "Hide article" : "Show article"}
+      </Ariakit.Button>
+      <section aria-label="Reader" class="h-48 overflow-auto">
+        <Show when={visible()} fallback={<Content />}>
+          <Ariakit.Role {...panel}>
+            <Content />
+          </Ariakit.Role>
+        </Show>
+      </section>
+    </div>
+  );
+}
+
 export default function Example() {
   const targets = ["Default", "Child", "Parent"] as const;
   const modes = ["", "Unmount", "Single"] as const;
@@ -97,6 +129,7 @@ export default function Example() {
           Tabs(target, mode, true),
         ]),
       )}
+      <CollapsiblePanel />
     </div>
   );
 }

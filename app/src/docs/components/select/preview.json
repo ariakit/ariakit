@@ -1,0 +1,4 @@
+{
+  "title": "Select",
+  "description": "A seat preference button opens a list with ComboboxSelect and marks the selected seat with ComboboxItemCheck. Use it when people must choose one of the available options and some options may be disabled."
+}

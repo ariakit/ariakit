@@ -1,6 +1,9 @@
-import { createCompositeStore } from "@ariakit/solid";
+import { Button, createCompositeStore } from "@ariakit/solid";
 import { CompositeRenderer } from "@ariakit/solid-components/composite/composite-renderer";
 import type { CompositeRendererItem } from "@ariakit/solid-components/composite/composite-renderer";
+import { button } from "@ariakit/ui/styles/button";
+import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const items = [{}, {}, {}] satisfies readonly CompositeRendererItem[];
 
@@ -53,6 +56,61 @@ function Fixture({ activeId, baseId, items, label }: FixtureProps) {
   );
 }
 
+function Folders() {
+  const store = createCompositeStore({ defaultActiveId: "Work/Notes/Draft" });
+  const [expanded, setExpanded] = createSignal(false);
+  const [archive, setArchive] = createSignal(false);
+  const files = ["Photos", "Music", "Videos", "Books"].map((id) => ({ id }));
+  const folders = () => [
+    { id: "Trash", disabled: true },
+    { id: "Inbox" },
+    { id: "Work" },
+    { id: "Work/Notes" },
+    { id: "Home", items: expanded() ? files : files.slice(0, 2) },
+    { id: "Sent" },
+  ];
+  return (
+    <section class="grid gap-2">
+      <Button
+        {...styles(button)}
+        onClick={() => {
+          setExpanded(true);
+          store.setActiveId("Books");
+        }}
+      >
+        Open home folder
+      </Button>
+      <Button {...styles(button)} onClick={() => setArchive(true)}>
+        Show archive
+      </Button>
+      <div class="h-40 overflow-auto">
+        <CompositeRenderer<CompositeRendererItem>
+          role="list"
+          aria-label="Folders"
+          store={store}
+          items={archive() ? 1000 : folders()}
+          itemSize={25}
+          scrollElement={null}
+          aria-setsize={archive() ? 1005 : expanded() ? 11 : undefined}
+          aria-posinset={archive() ? 6 : expanded() ? 3 : 1}
+        >
+          {(item) => (
+            <div
+              ref={item.ref}
+              style={item.style}
+              role="listitem"
+              aria-posinset={item["aria-posinset"]}
+              aria-setsize={item["aria-setsize"]}
+            >
+              {archive() ? `Archive ${item.index + 1}` : item.id}
+            </div>
+          )}
+        </CompositeRenderer>
+      </div>
+    </section>
+  );
+}
+
 export default function Example() {
   return (
     <>
@@ -86,6 +144,7 @@ export default function Example() {
         items={getItemsWithPrefixAndExactIds("composite-longest-prefix")}
         label="longest-prefix"
       />
+      <Folders />
     </>
   );
 }

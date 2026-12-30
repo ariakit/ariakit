@@ -1,5 +1,7 @@
 import * as Ariakit from "@ariakit/solid";
+import { button } from "@ariakit/ui/styles/button";
 import { omit, onSettled, createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 interface NameFieldProps extends Ariakit.FormInputProps {
   store: Ariakit.FormStore;
@@ -127,6 +129,12 @@ export default function Example() {
         <RequiredField store={form} name={form.names.email} label="Email" />
       )}
       <Ariakit.FormSubmit class="button">Submit</Ariakit.FormSubmit>
+      <Ariakit.Button
+        {...styles(button)}
+        onClick={() => setShowEmail(!showEmail())}
+      >
+        {showEmail() ? "Hide email" : "Show email"}
+      </Ariakit.Button>
     </RequiredForm>
   );
 }

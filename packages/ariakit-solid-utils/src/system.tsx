@@ -21,8 +21,7 @@ export function createInstance<T extends ValidComponent>(
   if (
     staticRender &&
     staticWrapper &&
-    !("render" in props) &&
-    !("wrapInstance" in props)
+    untrack(() => !("render" in props) && !("wrapInstance" in props))
   ) {
     return <Render {...props} />;
   }

@@ -1,5 +1,13 @@
 import * as Ariakit from "@ariakit/solid";
+import { button } from "@ariakit/ui/styles/button";
+import { option } from "@ariakit/ui/styles/option";
+import {
+  popover,
+  popoverDescription,
+  popoverHeading,
+} from "@ariakit/ui/styles/popover";
 import { createSignal, flush } from "solid-js";
+import { styles } from "../styles.solid.ts";
 import { Menu, MenuItemCheckbox } from "./menu.solid.tsx";
 
 function WatchMenu() {
@@ -138,6 +146,43 @@ function ColumnsMenu() {
   );
 }
 
+function AlertsMenu() {
+  const menu = Ariakit.createMenuStore();
+  const [warning, setWarning] = createSignal("");
+  return (
+    <>
+      <Ariakit.MenuButton store={menu} {...styles(button)}>
+        Manage alerts
+      </Ariakit.MenuButton>
+      <Ariakit.Menu store={menu} {...styles(popover)}>
+        <Ariakit.MenuHeading {...styles(popoverHeading)}>
+          Account alerts
+        </Ariakit.MenuHeading>
+        <Ariakit.MenuDescription {...styles(popoverDescription)}>
+          Choose which emails to receive
+        </Ariakit.MenuDescription>
+        <Ariakit.MenuItemCheckbox
+          {...styles(option)}
+          name="signIn"
+          defaultChecked
+          onChange={(event) => {
+            event.preventDefault();
+            setWarning("Sign-in alerts are required");
+          }}
+        >
+          <Ariakit.MenuItemCheck>✓</Ariakit.MenuItemCheck>
+          Sign-ins
+        </Ariakit.MenuItemCheckbox>
+        <Ariakit.MenuItemCheckbox {...styles(option)} name="updates">
+          <Ariakit.MenuItemCheck>✓</Ariakit.MenuItemCheck>
+          Product updates
+        </Ariakit.MenuItemCheckbox>
+        <output>{warning()}</output>
+      </Ariakit.Menu>
+    </>
+  );
+}
+
 export default function Example() {
   return (
     <>
@@ -145,6 +190,7 @@ export default function Example() {
       <ChannelsMenu />
       <ViewMenu />
       <ColumnsMenu />
+      <AlertsMenu />
     </>
   );
 }

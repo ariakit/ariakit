@@ -2,12 +2,10 @@ import { readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import type { AnchorHTMLAttributes } from "react";
 import pagesConfig from "@/build-pages/config.js";
-import { PAGE_SOLID_REGEX } from "@/build-pages/const.js";
 import { getCSSFilesFromDeps } from "@/build-pages/get-css-files-from-deps.js";
 import { getExampleDeps } from "@/build-pages/get-example-deps.js";
 import { getPageEntryFilesCached } from "@/build-pages/get-page-entry-files.js";
 import { getPageName } from "@/build-pages/get-page-name.js";
-import pageIndex from "@/build-pages/index.ts";
 import { parseCSSFile } from "@/build-pages/parse-css-file.js";
 import { Playground } from "@/components/playground.tsx";
 import { Preview, SolidPreview } from "@/components/preview.tsx";
@@ -65,14 +63,7 @@ export async function PageExample({
   hovercards?.add(deferred);
 
   const path = resolve(dirname(pageFilename), href);
-  const isSolid = PAGE_SOLID_REGEX.test(path);
-  const solidPath = path.replace(/index\.react\.tsx$/, "index.solid.tsx");
-  const solidPage =
-    solidPath !== path && exampleFiles.includes(solidPath)
-      ? pageIndex.examples?.find(
-          (item) => item.slug === getPageName(solidPath) && !item.unlisted,
-        )
-      : undefined;
+  const isSolid = path.endsWith(".solid.tsx");
   const previewLink = getPreviewLink(path);
   const id = getExampleId(path);
   const { dependencies, devDependencies, ...files } = getExampleDeps(path);
@@ -108,7 +99,6 @@ export async function PageExample({
     <Playground
       id={id}
       solid={isSolid}
-      solidHref={solidPage ? `/examples/${solidPage.slug}` : undefined}
       type={type}
       files={finalContents}
       dependencies={dependencies}

@@ -213,6 +213,15 @@ export default function Example() {
       <TagGrid />
       <ListItems />
       <RecordSuggestions />
+      <Ariakit.ComboboxProvider>
+        <Ariakit.ComboboxLabel>Available fruit</Ariakit.ComboboxLabel>
+        <Ariakit.Combobox autoSelect autoComplete="both" showMinLength={2} />
+        <Ariakit.ComboboxList>
+          <Ariakit.ComboboxItem value="Apricot" disabled />
+          <Ariakit.ComboboxItem value="Apple" />
+          <Ariakit.ComboboxItem value="Pear" />
+        </Ariakit.ComboboxList>
+      </Ariakit.ComboboxProvider>
     </>
   );
 }

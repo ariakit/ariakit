@@ -1,5 +1,8 @@
 import * as Ariakit from "@ariakit/solid";
+import { CompositeContainer } from "@ariakit/solid-components/composite/composite-container";
+import { button } from "@ariakit/ui/styles/button";
 import { createSignal, flush, For, omit } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 type GridProps = Ariakit.CompositeProps & { focusShift?: boolean };
 
@@ -216,6 +219,79 @@ function DistantComposite() {
   );
 }
 
+function ColorTools() {
+  const [vertical, setVertical] = createSignal(false);
+  const [enabled, setEnabled] = createSignal(false);
+  const [accessible, setAccessible] = createSignal(false);
+  return (
+    <section>
+      <Ariakit.Button {...styles(button)} onClick={() => setVertical(true)}>
+        Stack colors
+      </Ariakit.Button>
+      <Ariakit.Button {...styles(button)} onClick={() => setEnabled(true)}>
+        Enable lime
+      </Ariakit.Button>
+      <Ariakit.Button
+        {...styles(button)}
+        onClick={() => setAccessible(!accessible())}
+      >
+        Toggle focus on disabled colors
+      </Ariakit.Button>
+      <Ariakit.CompositeProvider
+        orientation={vertical() ? "vertical" : "horizontal"}
+      >
+        <Ariakit.Composite role="toolbar" aria-label="Palette">
+          <Ariakit.CompositeGroup>
+            <Ariakit.CompositeGroupLabel>Colors</Ariakit.CompositeGroupLabel>
+            <Ariakit.CompositeRow
+              id={vertical() ? "stack" : "strip"}
+              aria-setsize={7}
+              aria-posinset={3}
+              class={vertical() ? "grid" : "flex"}
+            >
+              <Ariakit.CompositeItem {...styles(button)}>
+                Red
+              </Ariakit.CompositeItem>
+              <Ariakit.CompositeItem<"div">
+                {...styles(button)}
+                role="button"
+                disabled={!enabled()}
+                render={(props) => (
+                  <Ariakit.Focusable
+                    {...props}
+                    accessibleWhenDisabled={accessible()}
+                  />
+                )}
+              >
+                Lime
+              </Ariakit.CompositeItem>
+              <Ariakit.CompositeItem {...styles(button)}>
+                Blue
+              </Ariakit.CompositeItem>
+            </Ariakit.CompositeRow>
+            <Ariakit.CompositeSeparator />
+          </Ariakit.CompositeGroup>
+        </Ariakit.Composite>
+      </Ariakit.CompositeProvider>
+    </section>
+  );
+}
+
+function EditableTitle() {
+  const store = Ariakit.createCompositeStore();
+  return (
+    <CompositeContainer
+      store={store}
+      role="group"
+      aria-label="Title"
+      tabindex={0}
+    >
+      Title
+      <input aria-label="Document title" value="Untitled" />
+    </CompositeContainer>
+  );
+}
+
 export default function Example() {
   return (
     <main>
@@ -228,6 +304,8 @@ export default function Example() {
       <ConnectedStoresGrid />
       <SkippableComposite />
       <RefreshableComposite />
+      <ColorTools />
+      <EditableTitle />
       {/* Kept last so the first tab stop on the page stays in the basic
       composite, which the existing navigation tests rely on. */}
       <DistantComposite />

@@ -5,7 +5,6 @@ import fse from "fs-extra";
 import { camelCase, groupBy } from "lodash-es";
 import invariant from "tiny-invariant";
 import { nonNullable } from "../lib/non-nullable.js";
-import { PAGE_SOLID_REGEX } from "./const.js";
 import {
   getPageEntryFiles,
   getPageEntryFilesCached,
@@ -107,20 +106,16 @@ ${exampleEntries(false)}
   const indexFile = join(buildDir, "index.json");
   const contentsFile = join(buildDir, "contents.json");
 
-  // Solid examples have their own generated documentation, including those
-  // with no README. Keep the React source-only routes out of the index.
-  const meta = entryFiles
-    .filter((file) => file.endsWith(".md") || PAGE_SOLID_REGEX.test(file))
-    .map((file) => {
-      const page = otherPages.find((page) => {
-        const context = Array.isArray(page.sourceContext)
-          ? page.sourceContext
-          : [page.sourceContext];
-        return context.some((context) => file.startsWith(context));
-      });
-      if (!page) throw new Error(`Could not find page for file: ${file}`);
-      return getPageSections(file, page.slug, page.getGroup);
+  const meta = markdownFiles.map((file) => {
+    const page = otherPages.find((page) => {
+      const context = Array.isArray(page.sourceContext)
+        ? page.sourceContext
+        : [page.sourceContext];
+      return context.some((context) => file.startsWith(context));
     });
+    if (!page) throw new Error(`Could not find page for file: ${file}`);
+    return getPageSections(file, page.slug, page.getGroup);
+  });
 
   for (const { page, references } of referenceObjects) {
     const sections = references.map((reference) => {

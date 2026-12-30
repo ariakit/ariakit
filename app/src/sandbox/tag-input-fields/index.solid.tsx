@@ -4,13 +4,19 @@ import { TagInput } from "@ariakit/solid-components/tag/tag-input";
 import { TagLabel } from "@ariakit/solid-components/tag/tag-label";
 import { TagList } from "@ariakit/solid-components/tag/tag-list";
 import { TagProvider } from "@ariakit/solid-components/tag/tag-provider";
+import { TagRemove } from "@ariakit/solid-components/tag/tag-remove";
 import { createTagStore } from "@ariakit/solid-components/tag/tag-store";
 import { TagValue } from "@ariakit/solid-components/tag/tag-value";
-import { createUniqueId, createSignal, For } from "solid-js";
+import { TagValues } from "@ariakit/solid-components/tag/tag-values";
+import { button } from "@ariakit/ui/styles/button";
+import { input } from "@ariakit/ui/styles/input";
+import { option } from "@ariakit/ui/styles/option";
+import { createUniqueId, createSignal, For, Show } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 interface TagFieldProps {
   label: string;
-  delimiter: string;
+  delimiter: string | RegExp | (string | RegExp)[];
 }
 
 function TagField({ label, delimiter }: TagFieldProps) {
@@ -69,6 +75,82 @@ function ControlledTags() {
   );
 }
 
+function Topics() {
+  const personal = createTagStore({ defaultValues: ["News"] });
+  const work = createTagStore({
+    defaultValues: ["Design"],
+    defaultValue: "work",
+  });
+  const [editingWork, setEditingWork] = createSignal(false);
+  const [showRemove, setShowRemove] = createSignal(true);
+  const [typed, setTyped] = createSignal("");
+  const [pasted, setPasted] = createSignal("");
+  return (
+    <TagProvider
+      store={editingWork() ? work : personal}
+      orientation="horizontal"
+    >
+      <TagLabel>Topics</TagLabel>
+      <TagControl {...styles(input)}>
+        <TagList style={{ display: "contents" }}>
+          <TagValues>
+            {(values) => (
+              <For each={values} keyed={false}>
+                {(value) => (
+                  <Tag
+                    {...styles(option)}
+                    value={value()}
+                    removeOnKeyPress={false}
+                  >
+                    <span>{value()}</span>
+                    <Show when={showRemove()}>
+                      <TagRemove
+                        onClick={(event) => {
+                          if (value() === "News") event.preventDefault();
+                        }}
+                      >
+                        Remove
+                      </TagRemove>
+                    </Show>
+                  </Tag>
+                )}
+              </For>
+            )}
+          </TagValues>
+        </TagList>
+        <TagInput
+          removeOnBackspace={false}
+          addValueOnChange={(event) => {
+            setTyped(event.values.join(" / "));
+            return false;
+          }}
+          addValueOnPaste={(event) => {
+            setPasted(event.values.join(" / "));
+            return false;
+          }}
+        />
+      </TagControl>
+      <output aria-label="Typed">{typed()}</output>
+      <output aria-label="Pasted">{pasted()}</output>
+      <label>
+        <input
+          type="checkbox"
+          checked={showRemove()}
+          onChange={(event) => setShowRemove(event.currentTarget.checked)}
+        />
+        Show removal controls
+      </label>
+      <button
+        type="button"
+        {...styles(button)}
+        onClick={() => setEditingWork(!editingWork())}
+      >
+        Switch topics
+      </button>
+    </TagProvider>
+  );
+}
+
 export default function Example() {
   const first = createTagStore({ id: "draft" });
   const second = createTagStore({ id: "draft", defaultValues: ["one", "two"] });
@@ -89,6 +171,9 @@ export default function Example() {
         First draft: <TagValue store={first} />
       </output>
       <ControlledTags />
+      <TagField label="Space first" delimiter={[/\s/, ","]} />
+      <TagField label="Letters" delimiter={/x*/} />
+      <Topics />
     </div>
   );
 }

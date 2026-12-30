@@ -217,6 +217,10 @@ test("keeps the page disabled when the element of the modal Dialog changes", asy
   await expect
     .poll(() => isInert(page.getByRole("button", { name: "Complete Task 1" })))
     .toBe(true);
+  const profile = page.getByRole("dialog", { name: "Profile" });
+  await expect
+    .element(profile)
+    .toHaveAccessibleDescription("Your public information.");
   const states = await clickAndReadPaints(
     page.getByRole("button", { name: "Edit profile" }),
     "Profile",
@@ -229,6 +233,9 @@ test("keeps the page disabled when the element of the modal Dialog changes", asy
     { dialog: true, inert: true },
   ]);
   await expect
-    .element(page.getByRole("textbox", { name: "Bio" }))
+    .element(profile)
+    .toHaveAccessibleDescription("Describe yourself.");
+  await expect
+    .element(profile.getByRole("textbox", { name: "Bio" }))
     .toHaveFocus();
 });

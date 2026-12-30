@@ -1,0 +1,19 @@
+---
+title: Dialog
+---
+
+## Overview
+
+A modal dialog asks people to finish a task before they return to the page. In this example, you can discard a draft or cancel and keep writing.
+
+## Components
+
+`DialogProvider` shares the open state between `DialogDisclosure`, the button that opens the dialog, and `Dialog`. Both actions use `DialogDismiss` to close it. Only **Discard** clears the message.
+
+## Accessibility
+
+`DialogHeading` gives the dialog its accessible name. `DialogDescription` tells people what they stand to lose.
+
+The first button in the dialog is **Discard**. Setting `initialFocus` to **Cancel** makes it safe to press Enter as soon as the dialog opens.
+
+When you choose either action or press Escape, `finalFocus` moves focus to the message field. You can keep writing or start a new message right away.

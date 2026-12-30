@@ -86,6 +86,7 @@ test("completes an item that was just deselected in another list", async () => {
   await expect.element(combobox).toHaveValue("Apple");
 
   await page.getByRole("button", { name: "Show work list" }).click();
+  await expect.element(combobox).toHaveFocus();
   await userEvent.keyboard("A{ArrowDown}");
   await expect.element(apple).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Enter}");

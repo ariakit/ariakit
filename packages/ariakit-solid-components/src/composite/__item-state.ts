@@ -8,6 +8,7 @@ import {
   isHydrating,
   onCleanup,
   onSettled,
+  untrack,
   useContext,
 } from "solid-js";
 import type { Accessor } from "solid-js";
@@ -158,7 +159,7 @@ export function useItemState(
         return (active ? activeFlag : 0) | (inOrder ? tabbableFlag : 0);
       }
       const update = () => {
-        setFlags(read(store));
+        setFlags(untrack(() => read(store)));
       };
       if (!isServer) {
         onCleanup(itemSubscription.subscribe(store, key, update));

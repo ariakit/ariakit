@@ -128,6 +128,7 @@ export default function Example() {
           <div role="status">2 results</div>
           <Ariakit.ComboboxList role="grid" aria-label="Grouped directions">
             <Ariakit.ComboboxGroup>
+              <Ariakit.ComboboxGroupLabel>North</Ariakit.ComboboxGroupLabel>
               <Ariakit.ComboboxRow class="combobox-row">
                 <Ariakit.ComboboxItem
                   role="gridcell"

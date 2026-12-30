@@ -1,0 +1,17 @@
+---
+title: Select
+---
+
+## Overview
+
+A select shows the current choice on a button. Open the seat preference list to choose a different seat. A checkmark stays beside the current choice while you explore the options.
+
+## Components
+
+`ComboboxProvider` sets the initial choice with `defaultSelectedValue`. `ComboboxSelectLabel` names the button, and `ComboboxSelect` displays the current value and opens the list.
+
+`ComboboxPopover` contains a `ComboboxItem` for each seat. Each item has a `value` and a `ComboboxItemCheck` that shows a checkmark when the item is selected. The middle seat is unavailable, so its item has the `disabled` prop.
+
+## Accessibility
+
+Press Enter to open the list. The arrow keys move through the available seats and skip the disabled option. Press Enter to choose a seat or Escape to keep the current choice.

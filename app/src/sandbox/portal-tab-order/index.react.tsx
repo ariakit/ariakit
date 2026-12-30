@@ -6,13 +6,17 @@ export default function Example() {
   const [mounted, setMounted] = useState(true);
   return (
     <>
-      <button ref={setAnchor}>Before portal</button>
-      <button>After portal</button>
-      <button onClick={() => setMounted(false)}>Remove portal</button>
+      <button tabIndex={0} ref={setAnchor}>
+        Before portal
+      </button>
+      <button tabIndex={0}>After portal</button>
+      <button tabIndex={0} onClick={() => setMounted(false)}>
+        Remove portal
+      </button>
       {mounted && (
         <Portal id="panel" preserveTabOrder preserveTabOrderAnchor={anchor}>
-          <button>First control</button>
-          <button>Last control</button>
+          <button tabIndex={0}>First control</button>
+          <button tabIndex={0}>Last control</button>
         </Portal>
       )}
     </>

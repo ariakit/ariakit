@@ -6,7 +6,6 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import {
   createRenderEffect,
   createSignal,
-  isStatic,
   untrack,
   merge,
   omit,
@@ -137,11 +136,6 @@ export function useCheckbox(props: CheckboxProps = {}) {
     get name() {
       return native() ? props.name : undefined;
     },
-    get value() {
-      return native() && props.value != null
-        ? getPrimitiveValue(props.value)
-        : undefined;
-    },
   };
   return useCommand<TagName>(
     merge(
@@ -172,9 +166,11 @@ export function useCheckbox(props: CheckboxProps = {}) {
         onClick,
         wrapInstance,
       },
-      untrack(() => isStatic(props, "value") && props.value == null)
-        ? omit(field, "value")
-        : field,
+      field,
+      () =>
+        native() && props.value != null
+          ? { value: getPrimitiveValue(props.value) }
+          : {},
     ),
   );
 }

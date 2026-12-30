@@ -38,7 +38,6 @@ import { TooltipButton } from "./tooltip-button.tsx";
 export interface PlaygroundClientProps {
   id: string;
   solid?: boolean;
-  solidHref?: string;
   files: Record<string, string>;
   codeBlocks: Record<string, ReactNode>;
   javascript?: Record<string, { code: string; codeBlock: ReactNode }>;
@@ -55,7 +54,6 @@ export interface PlaygroundClientProps {
 export function PlaygroundClient({
   id,
   solid,
-  solidHref,
   files,
   // theme,
   previewLink,
@@ -298,14 +296,6 @@ export function PlaygroundClient({
             )}
           >
             <div className="flex items-center border border-transparent px-1">
-              {solidHref && (
-                <Link
-                  href={solidHref}
-                  className="rounded px-3 py-2 text-sm font-medium underline underline-offset-4 focus-visible:ariakit-outline-input"
-                >
-                  View Solid example
-                </Link>
-              )}
               {previewLink && (
                 <TooltipButton
                   title="Open preview in a new tab"

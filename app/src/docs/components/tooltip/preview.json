@@ -1,0 +1,4 @@
+{
+  "title": "Tooltip",
+  "description": "A link shows a short hint on hover or keyboard focus. The link’s aria-describedby points to the Tooltip so screen readers can read the hint before it appears. Use it to add context to a control that already has a visible name."
+}

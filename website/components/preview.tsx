@@ -59,25 +59,14 @@ export function Preview({ path, id, css }: Props) {
   );
 }
 
-export function SolidPreview({ path, css, id }: Props) {
+export function SolidPreview({ path, css }: Props) {
   const target = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!target.current) return;
-    // Inline example styles are scoped to the example id. Portals outside
-    // the preview need the same scope, just like their React counterparts.
-    const portalRoot = id ? document.createElement("div") : null;
-    if (portalRoot && id) {
-      portalRoot.className = id;
-      document.body.appendChild(portalRoot);
-    }
-    const dispose = render(
-      () => createComponent(SolidPreviewContent, { path, css, portalRoot }),
+    return render(
+      () => createComponent(SolidPreviewContent, { path, css }),
       target.current,
     );
-    return () => {
-      dispose();
-      portalRoot?.remove();
-    };
-  }, [path, css, id]);
+  }, [path, css]);
   return <div ref={target} className="contents" />;
 }
