@@ -662,9 +662,13 @@ function Ruby() {
 
 interface ColumnsProps {
   blockStyle?: CSSProperties;
+  textStyle?: CSSProperties;
 }
 
-function Columns({ blockStyle }: ColumnsProps) {
+function Columns({
+  blockStyle,
+  textStyle = { position: "relative" },
+}: ColumnsProps) {
   return (
     <div
       // Without this fill, the columns are too short for the scaled popover.
@@ -679,7 +683,7 @@ function Columns({ blockStyle }: ColumnsProps) {
     >
       {/* Taller than a column, so it continues in the next one. */}
       <div style={blockStyle}>
-        <span className="relative">
+        <span style={textStyle}>
           Text in columns
           <PositionedPopover label="In columns" left={0} top={40} />
         </span>
@@ -699,6 +703,17 @@ function WideColumns() {
 
 function TallColumns() {
   return <Columns blockStyle={{ ...scaledStyle, scale: "1 1.5" }} />;
+}
+
+/** The block contains the popover here, because its text isn't positioned. */
+function BlockColumns() {
+  return (
+    <Columns
+      // Firefox misplaces the popover when this block scales the x axis.
+      blockStyle={{ ...scaledStyle, scale: "1 1.5" }}
+      textStyle={{ position: "static" }}
+    />
+  );
 }
 
 function VerticalColumns() {
@@ -779,6 +794,7 @@ const layouts = {
   "Scaled columns": ScaledColumns,
   "Wide columns": WideColumns,
   "Tall columns": TallColumns,
+  "Block columns": BlockColumns,
   "Vertical columns": VerticalColumns,
   "Empty blocks": EmptyBlocks,
   "Stretched blocks": StretchedBlocks,

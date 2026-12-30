@@ -389,8 +389,9 @@ function getContainerScale(container: Element, rect: Rect): Point {
   // On a Mac, pinch zoom scales these points, but not the client rects. On iOS,
   // it scales neither.
   const pinchScale = win.visualViewport?.scale ?? 1;
-  const documentScale = getNodeScale(getDocument(container)).x;
-  const isPinched = Math.abs(documentScale - pinchScale) < 0.001;
+  const isPinched =
+    pinchScale !== 1 &&
+    Math.abs(getNodeScale(getDocument(container)).x - pinchScale) < 0.001;
   // The points also leave out the zoom.
   const zoom = container.currentCSSZoom ?? 1;
   const factor = isPinched ? zoom / pinchScale : zoom;

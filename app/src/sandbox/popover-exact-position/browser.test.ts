@@ -506,8 +506,9 @@ test.each([
   { layout: "Scaled columns", scale: [1.5, 1.5] },
   { layout: "Wide columns", scale: [1.5, 1] },
   { layout: "Tall columns", scale: [1, 1.5] },
+  { layout: "Block columns", scale: [1, 1.5] },
 ] as const)(
-  "places a popover inside text of a block that splits: $layout",
+  "places a popover inside a block that splits: $layout",
   async ({ layout, scale }) => {
     await showLayout(layout);
     await expectScaledPopover("In columns", scale);
