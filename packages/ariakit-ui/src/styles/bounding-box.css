@@ -36,10 +36,10 @@
   }
 
   &:where(.ui-bounding-box--corners) {
-    /* The squares at the start and at the end are two strips over the box,
-       which stick to the edges of the screen or of a scroll container, so a
-       square that the edge would cut moves in and shows whole. They're grid
-       items of the box, so they stretch with it. */
+    /* The squares at the start and at the end are two strips over the box. With
+       $sticky, they stick to the edges of the screen or of a scroll container,
+       so a square that the edge would cut moves in and shows whole. They're
+       grid items of the box, so they stretch with it. */
     display: grid;
     grid-template: 1fr / 1fr;
 
@@ -62,6 +62,14 @@
       );
       inset-inline-end: 0;
     }
+  }
+
+  /* Sticky positioning ignores the transforms of the ancestors. In a translated
+     parent, it would compare the wrong place with the edges and move the squares
+     off the corners, so $sticky can be false there. */
+  &:where(.ui-bounding-box--sticky)::before,
+  &:where(.ui-bounding-box--sticky)::after {
+    position: sticky;
   }
 
   &:where(.ui-bounding-box--edge) {
@@ -90,7 +98,6 @@
     var(--bounding-box-corner) - var(--bounding-box-line) * 2
   );
   grid-area: 1 / 1;
-  position: sticky;
   /* Above the lines of the boxes around, which go under the squares. */
   z-index: 1;
   width: var(--bounding-box-corner);
