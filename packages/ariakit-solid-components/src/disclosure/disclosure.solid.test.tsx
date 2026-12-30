@@ -423,3 +423,33 @@ test("unmounting a rendered Role releases its registration while the prop hooks 
   flush();
   expect(store.getState().disclosureElement).toBeNull();
 });
+
+test("a nested link follows a parent's reactive disclosure without relinking its content", () => {
+  const [second, setSecond] = createSignal(false);
+  let first!: DisclosureStore;
+  let next!: DisclosureStore;
+  let child!: DisclosureStore;
+  const root = mount(() => {
+    first = createDisclosureStore({ animated: false });
+    next = createDisclosureStore({ animated: false });
+    const props = merge(() => ({ disclosure: second() ? next : first }));
+    const parent = createDisclosureStore(props);
+    child = createDisclosureStore({
+      get store() {
+        return parent;
+      },
+    });
+    return <DisclosureContent store={child}>Panel</DisclosureContent>;
+  });
+  const panel = root.querySelector("div")!;
+  first.show();
+  flush();
+  expect(panel.hidden).toBe(false);
+  setSecond(true);
+  flush();
+  expect(panel.hidden).toBe(true);
+  expect(child.getState().contentElement).toBe(panel);
+  next.show();
+  flush();
+  expect(panel.hidden).toBe(false);
+});

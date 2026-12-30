@@ -139,7 +139,10 @@ function createLinkedStore(props: DisclosureStoreProps) {
         "contentElement",
         "disclosureElement",
       ]);
-      return link(mergeStore(parent, visibility));
+      // mergeStore copies the parent's getters. Only the two sources above
+      // determine the link, not the parent's own disclosure prop.
+      const source = untrack(() => mergeStore(parent, visibility));
+      return link(source);
     },
   );
   return store;
