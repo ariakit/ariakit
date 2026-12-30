@@ -747,9 +747,9 @@ const hasSidebar = sidebar && navigation.length > 0;
           {/* Page content renders as direct grid items, so preview cards can
               use main bands. */}
           {Astro.slots.has("intro") && (
-            // The intro clips its width, and here its height too, so the
-            // pattern of a page intro ends at the rulers.
-            <ShellMainIntro className="overflow-y-clip">
+            // The pattern of a page intro sits in the box of the intro, behind
+            // its text.
+            <ShellMainIntro className="relative isolate">
               <slot name="intro" />
             </ShellMainIntro>
           )}
