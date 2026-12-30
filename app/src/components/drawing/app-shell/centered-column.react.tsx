@@ -44,15 +44,17 @@ interface Zone {
 }
 
 // The widths at which the shell changes what gives way, from the tracks of its
-// content grid. See ui-shell-content-grid in shell.css.
+// content grid. See ui-shell-content-grid in shell.css. They are in whole
+// pixels, as the width of the window that they are compared with.
 function getZones(rem: number, start: number, end: number): Zone[] {
-  const fits = COLUMN * rem + getSide(rem) * 2 + start + end;
-  const centered = fits + Math.abs(start - end);
+  const least = COLUMN * rem + getSide(rem) * 2 + start + end;
+  const fits = Math.round(least);
+  const centered = Math.round(least + Math.abs(start - end));
   const zones: Zone[] = [
     {
       name: "Centered in what’s left",
       text: "No free space is left to even out the sides, so the column sits in the middle of main.",
-      from: MIN_WINDOW * rem,
+      from: Math.round(MIN_WINDOW * rem),
       to: fits,
     },
     {
@@ -65,7 +67,7 @@ function getZones(rem: number, start: number, end: number): Zone[] {
       name: "Centered on the window",
       text: "The space on both sides of the column adds up to the same, sidebars included.",
       from: centered,
-      to: MAX_WINDOW * rem,
+      to: Math.round(MAX_WINDOW * rem),
     },
   ];
   return zones.filter((zone) => zone.to > zone.from);
@@ -94,7 +96,11 @@ export default function CenteredColumnFigure() {
   });
 
   const rem = drawing?.rem ?? 16;
-  const size = Math.round(sizeInRem * rem);
+  const min = Math.round(MIN_WINDOW * rem);
+  const max = Math.round(MAX_WINDOW * rem);
+  // The size in rem comes from whole pixels, so at another font size it can be
+  // a little over a limit.
+  const size = Math.min(max, Math.max(min, Math.round(sizeInRem * rem)));
   const room = Math.max(0, stageWidth - MARGIN.x * 2);
   const scale = room / (MAX_WINDOW * rem);
   const sidebar = SIDEBAR * rem;
@@ -137,10 +143,10 @@ export default function CenteredColumnFigure() {
       <DrawingControls className="md:grid-cols-[minmax(0,1fr)_auto]">
         <Range
           label="Window width"
-          min={MIN_WINDOW * rem}
-          max={MAX_WINDOW * rem}
+          min={min}
+          max={max}
           step={2}
-          stops={zones.slice(1).map((zone) => Math.round(zone.from))}
+          stops={zones.slice(1).map((zone) => zone.from)}
           value={size}
           format={px}
           onChange={(value) => setSizeInRem(value / rem)}

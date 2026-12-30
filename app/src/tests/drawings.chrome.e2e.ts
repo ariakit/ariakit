@@ -117,6 +117,19 @@ test("the centered column drawing follows the font size of the page", async ({
   await width.press("Home");
   await expect(zone).toContainText("Centered in what’s left.");
   await expect(offset).toHaveText("160 off center");
+  // A size that gives the window a fraction of a pixel.
+  await page.addStyleTag({
+    content: "html { font-size: 16.125px !important }",
+  });
+  await expect(figure.getByText("806px", { exact: true })).toBeVisible();
+  await expect(zone).toContainText("Centered in what’s left.");
+  // The slider keeps the rounded size. At another font size, it's a little less
+  // than the smallest window.
+  await width.press("End");
+  await width.press("Home");
+  await page.addStyleTag({ content: "html { font-size: 33px !important }" });
+  await expect(figure.getByText(/^16(49|50)px$/)).toBeVisible();
+  await expect(zone).toContainText("Centered in what’s left.");
 });
 
 test("the values of the drawings stay in view on a narrow screen", async ({
