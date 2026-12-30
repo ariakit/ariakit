@@ -61,6 +61,18 @@ function A(props: ComponentProps<"a">) {
   return <Link target="_blank" rel="noopener noreferrer" {...props} />;
 }
 
+// The link of a page description looks like its text until it has the pointer
+// or the focus, so it doesn't compete with the title. Its weight never changes,
+// so the text doesn't move.
+function DescriptionLink(props: ComponentProps<"a">) {
+  return (
+    <A
+      className="font-normal not-hover:not-focus-visible:text-inherit! not-hover:not-focus-visible:decoration-current/40"
+      {...props}
+    />
+  );
+}
+
 function Keycap(props: ComponentProps<"kbd">) {
   return <Kbd $kind="keycap" {...props} />;
 }
@@ -136,5 +148,6 @@ export const mdxComponents = {
 // part. A wrapper part can't mute them because prose colors each paragraph.
 export const descriptionComponents = {
   ...inlineComponents,
+  a: DescriptionLink,
   p: HeadingDescription,
 };
