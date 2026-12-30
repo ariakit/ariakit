@@ -44,7 +44,7 @@
 
 This experimental port targets `solid-js` and `@solidjs/web` version 2.0.6 or later in the 2.x series. The examples below use the workspace version of `@ariakit/solid`. Published releases may have a different API. Follow [Ariakit Solid #7687](https://github.com/ariakit/ariakit/issues/7687) for progress.
 
-This checkout includes Role and its HTML tag helpers, Group, Heading, Separator, VisuallyHidden, Focusable, Command, Button, FocusTrap, Portal, Checkbox, Collection and Disclosure. See the [public entry points](./src/index.ts) for the current list.
+The [public entry points](./src/index.ts) cover the same component families as Ariakit React. The workspace also provides `create…Store` aliases for the `use…Store` functions. Call either inside a Solid owner so subscriptions are disposed with the component.
 
 ## Usage
 
