@@ -321,7 +321,7 @@ export default function Example() {
       />
       <DialogExample
         modal={false}
-        name="React portal child dialog"
+        name="Framework portal child dialog"
         portal={false}
         portalChild="react"
       />
@@ -335,7 +335,7 @@ export default function Example() {
         preventDefault
       />
       <HideOnEscapeExample
-        name="React portal callback dialog"
+        name="Framework portal callback dialog"
         portalChild
         stop
       />

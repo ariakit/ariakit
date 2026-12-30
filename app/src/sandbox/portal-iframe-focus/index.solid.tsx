@@ -22,6 +22,15 @@ export default function Example() {
         <AttachmentPreview />
       </Ariakit.Portal>
       <button>Save document</button>
+      <Ariakit.Toolbar aria-label="Editor tools">
+        <Ariakit.ToolbarItem>Bold</Ariakit.ToolbarItem>
+        <Ariakit.ToolbarContainer role="group" aria-label="Signature pad">
+          <iframe
+            title="Signature pad"
+            srcdoc="<button>Clear signature</button>"
+          />
+        </Ariakit.ToolbarContainer>
+      </Ariakit.Toolbar>
     </>
   );
 }
