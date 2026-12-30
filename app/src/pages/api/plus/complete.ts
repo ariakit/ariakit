@@ -7,9 +7,15 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { completeCheckout } from "#app/lib/complete-checkout.server.ts";
-import { readPlusAccount } from "#app/lib/plus-page.server.ts";
-import { getRequestUser, isSameOrigin } from "#app/lib/plus.server.ts";
+import {
+  completeCheckout,
+  completeForBuyer,
+} from "#app/lib/complete-checkout.ts";
+import {
+  getDatabase,
+  getRequestUser,
+  isSameOrigin,
+} from "#app/lib/plus.server.ts";
 import { privateJson, privateRoute } from "#app/lib/private-route.ts";
 import { getStripeClient } from "#app/lib/stripe.ts";
 
@@ -37,11 +43,16 @@ export const POST = privateRoute(async ({ request }) => {
     return privateJson({ error: "session" }, { status: 400, headers });
   }
   const session = await stripe.checkout.sessions.retrieve(sessionId);
-  // The license goes to the buyer in any case, but only the buyer may see it.
-  const result = await completeCheckout(stripe, session);
+  const params = { database: getDatabase(), stripe, session };
   if (session.metadata?.user_id !== user.id) {
+    // The license goes to the buyer in any case, but only the buyer may see it.
+    await completeCheckout(params);
     return privateJson({ error: "session" }, { status: 409, headers });
   }
-  const account = await readPlusAccount(user);
-  return privateJson({ ...result, account }, { headers });
+  const answer = await completeForBuyer({ ...params, user });
+  if (!answer) {
+    // The page then goes to the return page, which asks Stripe again.
+    return privateJson({ error: "license" }, { status: 409, headers });
+  }
+  return privateJson(answer, { headers });
 });

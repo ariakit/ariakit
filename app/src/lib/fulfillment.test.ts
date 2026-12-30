@@ -138,6 +138,9 @@ test("a payment that waits for a bank shows until it ends", async () => {
   ]);
   await settle({ payment_status: "paid" });
   expect(await getRows()).toEqual([]);
+  // An event with the state before the payment can come late.
+  await settle({ payment_status: "unpaid" });
+  expect(await getRows()).toEqual([]);
 
   // The buyer deleted the account before the payment ended.
   const metadata = { user_id: "gone", license: "personal" };

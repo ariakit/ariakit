@@ -177,12 +177,18 @@ async function savePendingCheckout(
   const metadata = readMetadata(session.metadata);
   if (!metadata) return;
   const { userId, license } = metadata;
-  // The buyer can delete the account before the payment ends.
+  // The buyer can delete the account before the payment ends. An event from
+  // before the payment can also come after the license.
   await database
     .insert(pendingCheckout)
     .select(
       sql`select ${session.id}, ${user.id}, ${license}, ${Date.now()}
-          from ${user} where ${user.id} = ${userId}`,
+          from ${user} where ${user.id} = ${userId}
+          and not exists (
+            select 1 from ${purchase}
+            where ${purchase.stripeAccount} = 'fz-llc'
+            and ${purchase.stripePaymentId} = ${getPaymentId(session)}
+          )`,
     )
     .onConflictDoNothing();
 }

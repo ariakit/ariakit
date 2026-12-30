@@ -1212,7 +1212,11 @@ test("the page shows the price that a buyer pays, before the checkout", async ()
 
 test("a visit settles the payments that waited for a bank", async () => {
   using client = new DatabaseSync(":memory:");
-  const database = createDatabase(client);
+  const queries: string[] = [];
+  const database = createDatabase(client, async (time, sql) => {
+    if (time !== "before") return;
+    queries.push(sql);
+  });
   await addPrices(database);
   await database.insert(pendingCheckout).values(
     ["cs_waits", "cs_paid", "cs_failed", "cs_lost"].map((sessionId) => ({
@@ -1249,7 +1253,7 @@ test("a visit settles the payments that waited for a bank", async () => {
   });
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const settle = (userId: string) =>
-    settlePendingCheckouts({ database, stripe, userId });
+    settlePendingCheckouts({ database, stripe, userId, waitUntil: () => {} });
   // Most people have none, and then this does not wait for Stripe.
   await settle("bob");
   expect(requests).toEqual([]);
@@ -1263,5 +1267,64 @@ test("a visit settles the payments that waited for a bank", async () => {
   expect(await database.select().from(purchase)).toEqual([
     expect.objectContaining({ userId: "ada", stripePaymentId: "pi_cs_paid" }),
   ]);
+  // One for the paid one, and one for the one that failed.
+  const isDelete = (sql: string) =>
+    sql.startsWith('delete from "pending_checkout"');
+  expect(queries.filter(isDelete)).toHaveLength(2);
   log.mockRestore();
+});
+
+test("a visit waits only a moment for all answers of Stripe", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  await database
+    .insert(pendingCheckout)
+    .values({ sessionId: "cs_1", userId: "ada", license: "personal" });
+  const answer = Promise.withResolvers<void>();
+  const asked = Promise.withResolvers<void>();
+  const { stripe } = createFakeStripe(async ({ path }) => {
+    if (path === "/v1/payment_intents/pi_1") {
+      asked.resolve();
+      await answer.promise;
+      return { id: "pi_1", object: "payment_intent", latest_charge: null };
+    }
+    return {
+      id: "cs_1",
+      object: "checkout.session",
+      status: "complete",
+      payment_status: "paid",
+      payment_intent: "pi_1",
+      currency: "usd",
+      amount_subtotal: 26700,
+      metadata: { user_id: "ada", license: "personal" },
+    };
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const rest: Promise<unknown>[] = [];
+    let settled = false;
+    const visit = settlePendingCheckouts({
+      database,
+      stripe,
+      userId: "ada",
+      waitUntil: (promise) => void rest.push(promise),
+    }).then(() => {
+      settled = true;
+    });
+    // The first answer comes at once, and the second one does not.
+    await asked.promise;
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(settled).toBe(true);
+    // The rest goes on after the page.
+    answer.resolve();
+    await Promise.all([visit, ...rest]);
+    expect(rest).toHaveLength(1);
+    expect(await database.$count(purchase)).toBe(1);
+    expect(await database.$count(pendingCheckout)).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

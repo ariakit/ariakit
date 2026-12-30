@@ -448,35 +448,45 @@ export async function getPageOffers(
   return found.map((offer) => (offer === team ? withCredit : offer));
 }
 
+/** How long a page waits for Stripe, for all of its answers together. */
+const SETTLE_TIMEOUT = 5000;
+
 export interface SettlePendingCheckoutsParams {
   database: Database;
   stripe: Stripe;
   userId: string;
+  /** Keeps the rest of the work going after the response. */
+  waitUntil: (promise: Promise<unknown>) => void;
 }
 
 /**
  * Asks Stripe about the payments of a person that waited for a bank. One that
  * the bank confirmed gives its license here too, so the account does not wait
  * for the webhook. Most people have none, and then this asks nobody.
+ *
+ * Each page of the person waits for this, but only for a moment. The account
+ * then still shows that the payment waits.
  */
 export async function settlePendingCheckouts({
   database,
   stripe,
   userId,
+  waitUntil,
 }: SettlePendingCheckoutsParams) {
   const rows = await database
     .select({ sessionId: pendingCheckout.sessionId })
     .from(pendingCheckout)
     .where(eq(pendingCheckout.userId, userId));
+  if (!rows.length) return;
   const settle = async (sessionId: string) => {
     try {
-      const session = await stripe.checkout.sessions.retrieve(
-        sessionId,
-        { expand: ["payment_intent"] },
-        // Each page of the person waits for this.
-        { timeout: 5000, maxNetworkRetries: 0 },
-      );
+      const session = await stripe.checkout.sessions.retrieve(sessionId, {
+        expand: ["payment_intent"],
+      });
       const { status } = await fulfillAndSettle({ database, stripe, session });
+      // This already forgot the payment that waited.
+      if (status === "fulfilled") return;
+      if (status === "ended") return;
       const { payment_intent: payment } = session;
       const waits =
         status === "processing" &&
@@ -491,7 +501,12 @@ export async function settlePendingCheckouts({
       logError(`Stripe did not tell about the session ${sessionId}:`, error);
     }
   };
-  await Promise.all(rows.map(({ sessionId }) => settle(sessionId)));
+  const settled = Promise.all(rows.map(({ sessionId }) => settle(sessionId)));
+  waitUntil(settled);
+  const { promise: timeout, resolve } = Promise.withResolvers<void>();
+  const timer = setTimeout(resolve, SETTLE_TIMEOUT);
+  await Promise.race([settled, timeout]);
+  clearTimeout(timer);
 }
 
 export interface StartCheckoutParams {

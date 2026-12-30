@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { AstroGlobal } from "astro";
+import { waitUntil } from "cloudflare:workers";
 import { getAuthErrorText, getProviderErrorText } from "./auth-errors.ts";
 import { getAuth } from "./auth.server.ts";
 import { handleAuthRequest } from "./auth.ts";
@@ -50,7 +51,8 @@ export async function readPlusAccount(user: TeamUser) {
   const database = getDatabase();
   const stripe = getStripeClient();
   if (stripe) {
-    await settlePendingCheckouts({ database, stripe, userId: user.id });
+    const userId = user.id;
+    await settlePendingCheckouts({ database, stripe, userId, waitUntil });
   }
   return getPlusAccount(database, user);
 }

@@ -9,12 +9,13 @@
  */
 import type { APIRoute } from "astro";
 import { getRetryPath } from "#app/lib/checkout.ts";
-import { completeCheckout } from "#app/lib/complete-checkout.server.ts";
+import { completeCheckout } from "#app/lib/complete-checkout.ts";
 import { setFlash } from "#app/lib/flash.ts";
 import { logError } from "#app/lib/log-error.ts";
 import { ACCOUNT_PATH } from "#app/lib/paths.ts";
 import type { Flash } from "#app/lib/plus-page.ts";
 import { getPlaceHref } from "#app/lib/plus-place.ts";
+import { getDatabase } from "#app/lib/plus.server.ts";
 import { getStripeClient } from "#app/lib/stripe.ts";
 
 export const prerender = false;
@@ -39,7 +40,8 @@ export const GET: APIRoute = async ({ cookies, request }) => {
   }
   try {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-    const result = await completeCheckout(stripe, session);
+    const database = getDatabase();
+    const result = await completeCheckout({ database, stripe, session });
     // The account shows what remains.
     if (result.status === "ended") return go(ACCOUNT_PATH);
     if (result.status === "open") {
