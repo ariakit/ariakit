@@ -402,7 +402,7 @@ function RefusalContent({ reason, sectionId }: RefusalContentProps) {
         <Button
           $size="sm"
           $lightnessPush
-          render={<a href={getSignInPath(sectionId)} />}
+          render={<a href={getSignInPath(sectionId)} {...newDocumentProps} />}
         >
           Sign in
         </Button>
@@ -822,7 +822,12 @@ function PanelContent({
                     {access === "signedOut" && (
                       <Button
                         {...outlineProps}
-                        render={<a href={getSignInPath(sectionId)} />}
+                        render={
+                          <a
+                            href={getSignInPath(sectionId)}
+                            {...newDocumentProps}
+                          />
+                        }
                       >
                         Sign in
                       </Button>
