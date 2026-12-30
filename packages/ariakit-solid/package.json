@@ -67,6 +67,7 @@
     "./form": "./src/form.ts",
     "./group": "./src/group.ts",
     "./heading": "./src/heading.ts",
+    "./hovercard": "./src/hovercard.ts",
     "./menubar": "./src/menubar.ts",
     "./popover": "./src/popover.ts",
     "./portal": "./src/portal.ts",
@@ -75,6 +76,7 @@
     "./separator": "./src/separator.ts",
     "./store": "./src/store.ts",
     "./toolbar": "./src/toolbar.ts",
+    "./tooltip": "./src/tooltip.ts",
     "./visually-hidden": "./src/visually-hidden.ts",
     "./package.json": "./package.json"
   }
