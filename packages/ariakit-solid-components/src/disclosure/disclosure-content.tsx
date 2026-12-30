@@ -4,9 +4,11 @@ import type { Options, Props, WrapInstance } from "@ariakit/solid-utils";
 import {
   afterPaint,
   getDocument,
+  hasOwnProperty,
   setProperty,
   supportsInert,
 } from "@ariakit/utils";
+import { isServer } from "@solidjs/web";
 import type { ValidComponent } from "@solidjs/web";
 import {
   createEffect,
@@ -28,6 +30,14 @@ import type { DisclosureStore } from "./disclosure-store.ts";
 const TagName = "div";
 type TagName = typeof TagName;
 type TransitionState = "enter" | "leave" | null;
+
+const TRANSITION_LONGHANDS = [
+  "transition-behavior",
+  "transition-delay",
+  "transition-duration",
+  "transition-property",
+  "transition-timing-function",
+] as const;
 
 function afterTimeout(timeoutMs: number, cb: () => void) {
   const timeoutId = setTimeout(cb, timeoutMs);
@@ -211,17 +221,19 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
       store: store(),
       node: element(),
       other: otherElement(),
+      related: props.unstable_otherElement,
       open: open(),
       animated: animated(),
       phase: transition(),
     }),
-    ({ store, node, other, open, animated, phase }) => {
+    ({ store, node, other, related, open, animated, phase }) => {
       if (!node || !animated || !phase || (phase === "enter") !== open) return;
       const stop = () => store.setState("animating", false);
       if (typeof animated === "number") return afterTimeout(animated, stop);
       const timeout = Math.max(
         getElementEndTime(node),
         other ? getElementEndTime(other) : 0,
+        related ? getElementEndTime(related) : 0,
       );
       if (!timeout) {
         if (open) store.setState("animated", false);
@@ -235,7 +247,7 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
 
   const wrapInstance: WrapInstance = (element) => {
     // The rendered panel may unmount while the prop hook is still alive.
-    onCleanup(() => setElement(undefined));
+    if (!isServer) onCleanup(() => setElement(undefined));
     return (
       <DisclosureScopedContextProvider value={store()}>
         {props.wrapInstance ? props.wrapInstance(element) : element()}
@@ -243,7 +255,13 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
     );
   };
 
-  const rest = omit(props, "store", "alwaysVisible", "unmountOnHide");
+  const rest = omit(
+    props,
+    "store",
+    "alwaysVisible",
+    "unmountOnHide",
+    "unstable_otherElement",
+  );
   return merge(rest, {
     get id() {
       return id();
@@ -270,9 +288,20 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
       // A discrete display transition would keep the content visible for
       // another duration after the exit animation already finished.
       if (typeof style === "string") {
-        return `${style};display:none;transition-behavior:normal`;
+        const behavior = animated() ? ";transition-behavior:normal" : "";
+        return `${style};display:none${behavior}`;
       }
-      return { ...style, display: "none", "transition-behavior": "normal" };
+      const hiddenStyle = { ...style, display: "none" } as const;
+      if (!animated()) return hiddenStyle;
+      if (!style || !hasOwnProperty(style, "transition")) {
+        return { ...hiddenStyle, "transition-behavior": "normal" };
+      }
+      // Solid diffs style keys individually. Removing a longhand on reopen
+      // would reset part of an unchanged shorthand. Preserve mixed styles.
+      if (TRANSITION_LONGHANDS.some((key) => hasOwnProperty(style, key))) {
+        return hiddenStyle;
+      }
+      return { ...hiddenStyle, transition: "none" };
     },
     get ref() {
       return ref();
@@ -307,6 +336,8 @@ export interface DisclosureContentOptions<
   store?: DisclosureStore;
   /** Keep the content visible even when the disclosure is closed. */
   alwaysVisible?: boolean;
+  /** @private Include the dialog backdrop when timing the exit transition. */
+  unstable_otherElement?: HTMLElement | null;
   /** Remove closed content from the DOM after its exit animation. */
   unmountOnHide?: boolean;
 }

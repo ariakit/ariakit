@@ -43,10 +43,11 @@ function getRootElement(
   element: Element | null | undefined,
   parentPortalNode: HTMLElement | null,
 ) {
-  const doc = getDocument(element);
+  // During hydration a placeholder can still belong to a template's inert
+  // document, which has no body. Use the live window's document in that case.
+  const { document: doc, HTMLElement: HTMLElementClass } = getWindow(element);
   const rootElement = parentPortalNode || doc.body;
   const { fullscreenElement } = doc;
-  const HTMLElementClass = getWindow(element).HTMLElement;
   if (!HTMLElementClass) {
     return rootElement;
   }
@@ -204,7 +205,6 @@ function keepTabOrder(portalNode: HTMLElement) {
     portalNode.removeEventListener("focusout", onFocus, true);
     win.removeEventListener("blur", onWindowBlur);
     win.removeEventListener("focus", onWindowFocus);
-    restoreFocusIn(portalNode);
   };
   return { isFocusOutside, cleanup };
 }
@@ -224,6 +224,7 @@ function Anchor(props: { anchor: Element; children: JSX.Element }) {
 
 function PortalContent(props: {
   node: HTMLElement;
+  getElement: () => HTMLElement | undefined;
   id: PortalProps["id"];
   preserveTabOrder?: boolean;
   anchor?: Element | null;
@@ -247,6 +248,9 @@ function PortalContent(props: {
       return () => {
         cancelAnimationFrame(frame);
         order.cleanup();
+        // Closed popovers restore their tab stops on reentry. A visible portal
+        // that opts out of tab management needs its controls back immediately.
+        if (!props.getElement()?.hidden) restoreFocusIn(props.node);
       };
     },
   );
@@ -285,6 +289,7 @@ function PortalContent(props: {
         }}
         data-focus-trap={props.id}
         class="__focus-trap-outer-after"
+        onFocusOut={() => cancelAnimationFrame(frame)}
         onFocusIn={(event) => {
           if (isFocusOutside(event)) return queueFocus(innerAfter);
           const nextTabbable = getNextTabbable();
@@ -419,9 +424,9 @@ export function usePortal(props: PortalProps = {}) {
     attach(node, ref);
   });
 
-  const wrapInstance: WrapInstance = (element) => {
+  const wrapInstance: WrapInstance = (render) => {
     const content = () =>
-      props.wrapInstance ? props.wrapInstance(element) : element();
+      props.wrapInstance ? props.wrapInstance(render) : render();
     return (
       <Show when={enabled()} fallback={content()}>
         <Show
@@ -442,6 +447,7 @@ export function usePortal(props: PortalProps = {}) {
           {(node) => (
             <PortalContent
               node={node}
+              getElement={() => element}
               id={props.id}
               preserveTabOrder={props.preserveTabOrder}
               anchor={props.preserveTabOrderAnchor}

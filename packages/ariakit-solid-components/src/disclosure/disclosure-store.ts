@@ -152,6 +152,13 @@ export function createDisclosureStore(props: DisclosureStoreProps = {}) {
   )
     ? createStore(Core.createDisclosureStore, props)
     : createLinkedStore(props);
+  return useDisclosureStoreProps(store, props);
+}
+
+export function useDisclosureStoreProps<T extends Core.DisclosureStore>(
+  store: T,
+  props: DisclosureStoreProps,
+) {
   createStoreProps(store, props, "open", "setOpen");
   createStoreProps(store, props, "mounted", "setMounted");
   createStoreProps(store, props, "animated");

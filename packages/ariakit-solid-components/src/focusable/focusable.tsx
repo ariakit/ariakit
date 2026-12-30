@@ -14,7 +14,8 @@ import {
   queueBeforeEvent,
 } from "@ariakit/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, merge, omit } from "solid-js";
+import { createEffect, createSignal, merge, omit, useContext } from "solid-js";
+import { FocusableContext } from "./focusable-context.tsx";
 
 const TagName = "div";
 type TagName = typeof TagName;
@@ -128,6 +129,7 @@ export function useFocusable(
     !(props.accessibleWhenDisabled ?? props["data-truly-disabled"] === "false");
   const tag = () => element()?.localName ?? defaultTag;
   const autoFocus = () => props.autoFocus ?? props.autofocus;
+  const shouldAutoFocus = useContext(FocusableContext);
   let observer: IntersectionObserver | undefined;
   let cancelPending: (() => void) | undefined;
 
@@ -239,6 +241,7 @@ export function useFocusable(
     node.addEventListener("focusout", onFocusOut);
     queueMicrotask(() => {
       if (!enabled() || !autoFocus() || !node.isConnected) return;
+      if (!shouldAutoFocus(node)) return;
       if (!hasFocus(node) && isFocusable(node)) node.focus();
     });
 

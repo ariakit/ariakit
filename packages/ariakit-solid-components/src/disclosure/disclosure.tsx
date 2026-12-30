@@ -3,6 +3,7 @@ import { createInstance, createMergedRef } from "@ariakit/solid-utils";
 import type { Props, WrapInstance } from "@ariakit/solid-utils";
 import { isFalsyBooleanCallback } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
+import { isServer } from "@solidjs/web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
   createEffect,
@@ -86,7 +87,7 @@ export function useDisclosure(props: DisclosureProps = {}) {
   // Prop hooks can outlive the Role that spreads their result. Solid refs only
   // report attachment, so release the trigger with its rendered scope.
   const wrapInstance: WrapInstance = (render) => {
-    onCleanup(() => setElement(undefined));
+    if (!isServer) onCleanup(() => setElement(undefined));
     return props.wrapInstance ? props.wrapInstance(render) : render();
   };
 
