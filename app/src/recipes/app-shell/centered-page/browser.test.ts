@@ -27,6 +27,7 @@ test("spans the bars across the page and lines up their parts with the sidebar r
     expect(box.x).toBeCloseTo(start.x, 0);
   }
   for (const part of [
+    page.getByRole("button", { name: "Dismiss announcement" }),
     page.getByRole("button", { name: "Sign in" }),
     page.getByRole("link", { name: "Back to top" }),
   ]) {
@@ -53,6 +54,7 @@ test("keeps the bar parts on the sidebar rows below the box width", async () => 
   const rowEnd = tocRow.x + tocRow.width;
   expect(rowEnd).toBeGreaterThan(1080);
   for (const part of [
+    page.getByRole("button", { name: "Dismiss announcement" }),
     page.getByRole("button", { name: "Sign in" }),
     page.getByRole("link", { name: "Back to top" }),
   ]) {
@@ -61,7 +63,37 @@ test("keeps the bar parts on the sidebar rows below the box width", async () => 
   }
 });
 
-test("fits the header on a 320px page", async () => {
+test("scrolls the announcement away and keeps the header at the top", async () => {
+  await page.viewport(1280, 500);
+  const announcement = page.getByRole("region", { name: "Announcement" });
+  const header = page.getByRole("banner");
+  const guides = page.getByRole("navigation", { name: "Guides" });
+  const configuration = page.getByRole("heading", { name: "Configuration" });
+  await expect.element(announcement).toBeVisible();
+  const headerHeight = getBox(header).height;
+  // At rest, the header starts where the announcement ends.
+  expect(getBox(header).y).toBeCloseTo(getBox(announcement).height, 0);
+  await guides.getByRole("link", { name: "Configuration" }).click();
+  await expect.element(announcement).not.toBeInViewport();
+  await expect.poll(() => getBox(header).y).toBeCloseTo(0, 0);
+  await expect.poll(() => getBox(guides).y).toBeCloseTo(headerHeight, 0);
+  // The target clears the header, without room for the announcement.
+  await expect
+    .poll(() => getBox(configuration).y - headerHeight)
+    .toBeGreaterThanOrEqual(0);
+  expect(getBox(configuration).y - headerHeight).toBeLessThan(headerHeight);
+});
+
+test("moves the page to the top when the announcement is dismissed", async () => {
+  await page.viewport(1280, 500);
+  const announcement = page.getByRole("region", { name: "Announcement" });
+  const header = page.getByRole("banner");
+  await page.getByRole("button", { name: "Dismiss announcement" }).click();
+  await expect.element(announcement).not.toBeInTheDocument();
+  await expect.poll(() => getBox(header).y).toBeCloseTo(0, 0);
+});
+
+test("fits the bars on a 320px page", async () => {
   await page.viewport(320, 640);
   await expect
     .element(page.getByRole("button", { name: "Sign in" }))
