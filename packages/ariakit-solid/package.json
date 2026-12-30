@@ -66,11 +66,14 @@
     "./focusable": "./src/focusable.ts",
     "./group": "./src/group.ts",
     "./heading": "./src/heading.ts",
+    "./menubar": "./src/menubar.ts",
     "./popover": "./src/popover.ts",
     "./portal": "./src/portal.ts",
+    "./radio": "./src/radio.ts",
     "./role": "./src/role.ts",
     "./separator": "./src/separator.ts",
     "./store": "./src/store.ts",
+    "./toolbar": "./src/toolbar.ts",
     "./visually-hidden": "./src/visually-hidden.ts",
     "./package.json": "./package.json"
   }
