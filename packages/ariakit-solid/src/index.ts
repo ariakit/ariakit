@@ -7,6 +7,7 @@ export * from "./dialog.ts";
 export * from "./disclosure.ts";
 export * from "./focus-trap.ts";
 export * from "./focusable.ts";
+export * from "./form.ts";
 export * from "./group.ts";
 export * from "./heading.ts";
 export * from "./menubar.ts";

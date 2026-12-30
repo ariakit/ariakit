@@ -64,6 +64,7 @@
     "./disclosure": "./src/disclosure.ts",
     "./focus-trap": "./src/focus-trap.ts",
     "./focusable": "./src/focusable.ts",
+    "./form": "./src/form.ts",
     "./group": "./src/group.ts",
     "./heading": "./src/heading.ts",
     "./menubar": "./src/menubar.ts",
