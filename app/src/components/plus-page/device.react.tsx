@@ -137,12 +137,9 @@ function CodeQuestion({ device, onAnswer }: CodeQuestionProps) {
             <br />
           </>
         )}
-        It gets access as {user?.email}.
+        Signs in as {user?.email}
       </Text>
       <div className="grid gap-4">
-        <Text $weight="medium" render={<p />} className="text-balance">
-          Only allow it if you started it yourself just now.
-        </Text>
         <FormError>{error}</FormError>
         <div className="grid gap-2 *:justify-center sm:grid-cols-2">
           <Button
@@ -162,11 +159,6 @@ function CodeQuestion({ device, onAnswer }: CodeQuestionProps) {
             Allow
           </Button>
         </div>
-        {/* The first account that opens a code owns it. */}
-        <Text $size="sm" $ink={60} render={<p />} className="text-balance">
-          Is this the wrong account? Do not allow it, sign in with the other
-          one, and start again.
-        </Text>
       </div>
     </Message>
   );
@@ -284,7 +276,7 @@ interface DeviceContent {
 // The heights for the page that the server sends.
 const estimates = {
   form: { heights: [13, 13] },
-  question: { heights: [27, 22] },
+  question: { heights: [22, 18] },
   answer: { heights: [9, 9] },
   problem: { heights: [14, 14] },
 } as const satisfies Record<string, BoxEstimate>;

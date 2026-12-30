@@ -83,9 +83,6 @@ export async function allowCode(
     page.getByRole("heading", { name: `Allow the ${name}?` }),
   ).toBeVisible();
   await expect(page.getByText(new RegExp(`^${system}`))).toBeVisible();
-  await expect(
-    page.getByText("Only allow it if you started it yourself just now"),
-  ).toBeVisible();
   const allow = page.getByRole("button", { name: "Allow", exact: true });
   await allow.click();
   await expect(allow).toBeHidden();

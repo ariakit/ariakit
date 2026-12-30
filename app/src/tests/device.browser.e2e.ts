@@ -35,7 +35,6 @@ function getCodeText(page: Page, code: string) {
   return page.getByText(code.split("").join(" "), { exact: true });
 }
 
-const warning = "Only allow it if you started it yourself just now.";
 const allowed = "Go back to your terminal or agent";
 const refused = "You did not allow it";
 
@@ -55,8 +54,7 @@ test("a person without an account allows a program", async ({
   await expect(getHeading(page, "Allow the Ariakit CLI?")).toBeVisible();
   await expect(getCodeText(page, code.user_code)).toBeVisible();
   await expect(page.getByText("Linux, Brazil")).toBeVisible();
-  await expect(page.getByText(`It gets access as ${email}.`)).toBeVisible();
-  await expect(page.getByText(warning)).toBeVisible();
+  await expect(page.getByText(`Signs in as ${email}`)).toBeVisible();
   const { allow, refuse } = getButtons(page);
   await allow.click();
   // The buttons are gone, so the result has the focus.
@@ -95,7 +93,6 @@ test("only the account that opens a code first can answer it", async ({
     .fill(`${user_code.slice(0, 4)}-${user_code.slice(4)}`.toLowerCase());
   await expect(getCodeText(page, user_code)).toBeVisible();
   await expect(getHeading(page, "Allow the Ariakit MCP server?")).toBeVisible();
-  await expect(page.getByText("Is this the wrong account?")).toBeVisible();
 
   await otherPage.goto(code.verification_uri_complete);
   await expect(
