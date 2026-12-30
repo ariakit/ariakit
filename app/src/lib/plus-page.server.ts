@@ -202,6 +202,7 @@ async function readPlusPage(
   };
 
   const step = getSignInStep(place);
+  const sitePath = getSitePath(request.headers.get("referer"), url.origin);
   const signIn = readSignIn(cookies);
   let signInError: SignInError | null = null;
   const account = user && (await readPlusAccount(user));
@@ -213,6 +214,7 @@ async function readPlusPage(
     email: signIn.email || null,
     codeSent: signIn.sentAt != null,
     hasAccess: !!memberships.length || !!account?.invitations.length,
+    fromSite: !!sitePath,
     owned: owned?.license ?? null,
   };
 
@@ -276,7 +278,7 @@ async function readPlusPage(
   }
   return {
     origin: url.origin,
-    sitePath: getSitePath(request.headers.get("referer"), url.origin),
+    sitePath,
     now: Date.now(),
     place: open.place,
     params,

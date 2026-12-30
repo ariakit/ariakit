@@ -81,6 +81,7 @@ const nobody: Visitor = {
   email: null,
   codeSent: false,
   hasAccess: false,
+  fromSite: false,
   owned: null,
 };
 
@@ -118,6 +119,13 @@ test("a person who is signed in skips the sign-in", () => {
   expect(open("/device/sign-in/", ada).place).toBe("/device/");
   expect(open("/plus/checkout/", ada).place).toBe("/plus/checkout/");
   expect(open("/plus/checkout/sign-in/", ada).place).toBe("/plus/checkout/");
+  // Such as with the link in the header of the site. The account also has the
+  // settings.
+  const fromSite = { ...ada, fromSite: true };
+  expect(open("/plus/checkout/", fromSite).place).toBe("/plus/");
+  expect(open("/plus/checkout/personal/payment/", fromSite).place).toBe(
+    "/plus/checkout/personal/payment/",
+  );
   expect(open("/plus/checkout/team/sign-in/password/", ada)).toEqual({
     place: "/plus/checkout/team/payment/",
   });
@@ -130,9 +138,10 @@ test("a person who is signed in skips the sign-in", () => {
     "/plus/checkout/personal/payment/",
   );
   // The choice of a license has the form too, also for a person with access.
-  expect(open("/plus/checkout/", { ...other, hasAccess: true }).place).toBe(
-    "/plus/checkout/",
-  );
+  expect(
+    open("/plus/checkout/", { ...other, hasAccess: true, fromSite: true })
+      .place,
+  ).toBe("/plus/checkout/");
 });
 
 test("nobody pays for the same thing twice by accident", () => {

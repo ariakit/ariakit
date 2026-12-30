@@ -66,6 +66,10 @@ test("create an account, add a password, sign in with it, and delete it", async 
   const email = await createVisitor(page);
   await page.goto("/");
   await page.getByRole("link", { name: "Plus", exact: true }).click();
+  // A visitor sees the prices, and the sign-in below them.
+  await expect(page).toHaveURL("/plus/checkout/");
+  await expect(getEmail(page)).toBeVisible();
+  await page.goto("/plus/");
   await expect(page).toHaveURL("/sign-in/");
   await getEmail(page).fill("ada");
   await getContinue(page).click();

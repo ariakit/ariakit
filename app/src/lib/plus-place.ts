@@ -129,6 +129,8 @@ export interface Visitor {
   codeSent: boolean;
   /** The person has a license or a seat, or an invitation to a team. */
   hasAccess: boolean;
+  /** The person comes from another page of the site, and not from a step. */
+  fromSite: boolean;
   /**
    * The license of the person, when a personal one would add nothing: a
    * personal license, or a team that the person owns.
@@ -167,14 +169,15 @@ export function getOpenPlace(place: Place, visitor: Visitor): OpenPlace {
 }
 
 function getSignedInPlace(place: Place, visitor: Visitor): OpenPlace {
-  const { hasAccess, owned } = visitor;
+  const { hasAccess, fromSite, owned } = visitor;
   const account: Place = { view: "account" };
   if (place.view === "account") return { place };
   if (place.view === "signIn") return { place: account };
   if (place.view === "device") return { place: { ...place, step: null } };
   const { license, step } = place;
-  // A person who comes back sees the licenses in the account.
-  if (!license && hasAccess) return { place: account };
+  // A person who comes back sees the licenses in the account, which also has
+  // the settings.
+  if (!license && (hasAccess || fromSite)) return { place: account };
   if (!license) return { place: { ...place, step: "license" } };
   // Only a sign-in opens its own address again, so the person chose the license
   // before the page knew about this one.
