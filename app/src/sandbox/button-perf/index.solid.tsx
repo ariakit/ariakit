@@ -1,16 +1,14 @@
 import * as Ariakit from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { checkbox } from "@ariakit/ui/styles/checkbox";
-import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const files = Array.from({ length: 300 }, (_, index) => `File ${index + 1}`);
 
 // Resolve the styles once so the benchmark measures the Ariakit components.
-// Keep style objects like React's. A string rewrites cssText on every change.
-type StyleProps = { class: string; style: JSX.CSSProperties };
-const buttonProps = button.htmlObj() as StyleProps;
-const checkboxProps = checkbox.htmlObj() as StyleProps;
+const buttonProps = styles(button);
+const checkboxProps = styles(checkbox);
 
 export default function Example() {
   const [selected, setSelected] = createSignal<string[]>([]);

@@ -2,28 +2,29 @@ import * as Ariakit from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { hovercard, hovercardHeading } from "@ariakit/ui/styles/hovercard";
 import { link } from "@ariakit/ui/styles/link";
+import { styles } from "../styles.solid.ts";
 
 // A hovercard with a nested hovercard in a portal, which isn't inside the
 // parent hovercard element.
 function TeamHovercard() {
   return (
     <Ariakit.HovercardProvider hideTimeout={200} showTimeout={20}>
-      <Ariakit.HovercardAnchor href="#team" {...link.html()}>
+      <Ariakit.HovercardAnchor href="#team" {...styles(link)}>
         Ariakit team
       </Ariakit.HovercardAnchor>
-      <Ariakit.Hovercard {...hovercard.html({ class: "gap-2" })}>
-        <Ariakit.HovercardHeading {...hovercardHeading.html()}>
+      <Ariakit.Hovercard {...styles(hovercard, { class: "gap-2" })}>
+        <Ariakit.HovercardHeading {...styles(hovercardHeading)}>
           Team members
         </Ariakit.HovercardHeading>
         <Ariakit.HovercardProvider hideTimeout={200} showTimeout={20}>
-          <Ariakit.HovercardAnchor href="#member" {...link.html()}>
+          <Ariakit.HovercardAnchor href="#member" {...styles(link)}>
             @diegohaz
           </Ariakit.HovercardAnchor>
-          <Ariakit.Hovercard portal {...hovercard.html({ class: "gap-2" })}>
-            <Ariakit.HovercardHeading {...hovercardHeading.html()}>
+          <Ariakit.Hovercard portal {...styles(hovercard, { class: "gap-2" })}>
+            <Ariakit.HovercardHeading {...styles(hovercardHeading)}>
               Member profile
             </Ariakit.HovercardHeading>
-            <Ariakit.Button {...button.html()}>Message</Ariakit.Button>
+            <Ariakit.Button {...styles(button)}>Message</Ariakit.Button>
           </Ariakit.Hovercard>
         </Ariakit.HovercardProvider>
       </Ariakit.Hovercard>

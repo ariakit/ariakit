@@ -8,6 +8,7 @@ import { tooltip } from "@ariakit/ui/styles/tooltip";
 import { Portal } from "@solidjs/web";
 import type { ComponentProps, JSX } from "@solidjs/web";
 import { createSignal, omit, Show } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const sections = [
   {
@@ -50,7 +51,7 @@ function SharedHovercard(props: SharedHovercardProps) {
   const styleProps = () =>
     props.portalElement
       ? { style: { background: "white", border: "1px solid", padding: "8px" } }
-      : popover.html();
+      : styles(popover);
   return (
     <ak.Hovercard portal portalElement={props.portalElement} {...styleProps()}>
       <ak.HovercardHeading>{anchor()?.textContent}</ak.HovercardHeading>
@@ -72,7 +73,7 @@ function ComponentNav(props: ComponentNavProps) {
         ref={props.navRef}
         aria-label={props.label}
         tabindex={0}
-        {...frame.html({
+        {...styles(frame, {
           $border: true,
           $rounded: "xl",
           $p: 4,
@@ -81,7 +82,7 @@ function ComponentNav(props: ComponentNavProps) {
       >
         {sections.map((section) => (
           <section aria-label={section.label}>
-            <ak.Heading {...heading.html({ $level: 5, class: "py-2" })}>
+            <ak.Heading {...styles(heading, { $level: 5, class: "py-2" })}>
               {section.label}
             </ak.Heading>
             <ul>
@@ -90,7 +91,7 @@ function ComponentNav(props: ComponentNavProps) {
                   <ak.HovercardAnchor
                     href={`#${item.toLowerCase()}`}
                     hoverOnScroll={props.hoverOnScroll}
-                    {...link.html({ class: "block" })}
+                    {...styles(link, { class: "block" })}
                   >
                     {item}
                   </ak.HovercardAnchor>
@@ -111,7 +112,7 @@ function MessagePreview() {
   const anchor = ak.useStoreState(store, "anchorElement");
   const subject = () => anchor()?.getAttribute("data-subject");
   return (
-    <ak.Hovercard portal {...popover.html()}>
+    <ak.Hovercard portal {...styles(popover)}>
       <ak.HovercardHeading>{subject()}</ak.HovercardHeading>
       <p>Preview of the {subject()} message.</p>
     </ak.Hovercard>
@@ -126,7 +127,7 @@ function Inbox() {
         role="region"
         aria-label="Inbox"
         tabindex={0}
-        {...frame.html({
+        {...styles(frame, {
           $border: true,
           $rounded: "xl",
           $p: 4,
@@ -147,12 +148,12 @@ function Inbox() {
               <ak.TooltipAnchor<"button">
                 hoverOnScroll
                 render={(props) => (
-                  <button {...props} type="button" {...button.html()} />
+                  <button {...props} type="button" {...styles(button)} />
                 )}
               >
                 Archive {subject}
               </ak.TooltipAnchor>
-              <ak.Tooltip {...tooltip.html()}>Move to the archive</ak.Tooltip>
+              <ak.Tooltip {...styles(tooltip)}>Move to the archive</ak.Tooltip>
             </ak.TooltipProvider>
           </ak.HovercardAnchor>
         ))}
@@ -201,7 +202,7 @@ function AuthorList() {
         role="region"
         aria-label="Authors"
         tabindex={0}
-        {...frame.html({
+        {...styles(frame, {
           $border: true,
           $rounded: "xl",
           $p: 4,
@@ -210,7 +211,7 @@ function AuthorList() {
       >
         {teams.map((team) => (
           <section aria-label={team.label}>
-            <ak.Heading {...heading.html({ $level: 5, class: "py-2" })}>
+            <ak.Heading {...styles(heading, { $level: 5, class: "py-2" })}>
               {team.label}
             </ak.Heading>
             <ul>
@@ -231,7 +232,7 @@ function AuthorList() {
                             <a
                               {...props}
                               href={`#${person.name.toLowerCase()}`}
-                              {...link.html({ class: "block" })}
+                              {...styles(link, { class: "block" })}
                             />
                           )}
                         />
@@ -239,7 +240,7 @@ function AuthorList() {
                     >
                       {person.name}
                     </ak.HovercardAnchor>
-                    <ak.Tooltip {...tooltip.html()}>{person.role}</ak.Tooltip>
+                    <ak.Tooltip {...styles(tooltip)}>{person.role}</ak.Tooltip>
                   </ak.TooltipProvider>
                 </li>
               ))}
@@ -247,7 +248,7 @@ function AuthorList() {
           </section>
         ))}
       </div>
-      <ak.Hovercard store={hovercard} portal {...popover.html()}>
+      <ak.Hovercard store={hovercard} portal {...styles(popover)}>
         <ak.HovercardHeading>
           {anchor()?.getAttribute("data-name")}
         </ak.HovercardHeading>
@@ -359,7 +360,7 @@ function FrameNeighborNav(props: FrameNeighborNavProps) {
                 <ak.HovercardAnchor
                   href={`#${page.toLowerCase()}`}
                   hoverOnScroll
-                  {...link.html({ class: "block" })}
+                  {...styles(link, { class: "block" })}
                 >
                   {page}
                 </ak.HovercardAnchor>
@@ -378,10 +379,10 @@ function FrameNeighborNav(props: FrameNeighborNavProps) {
 function FramePreviewLink() {
   return (
     <ak.HovercardProvider placement="bottom-start">
-      <ak.HovercardAnchor href="#embed" hoverOnScroll {...link.html()}>
+      <ak.HovercardAnchor href="#embed" hoverOnScroll {...styles(link)}>
         Embed
       </ak.HovercardAnchor>
-      <ak.Hovercard {...popover.html({ class: "gap-2" })}>
+      <ak.Hovercard {...styles(popover, { class: "gap-2" })}>
         <ak.HovercardHeading>Embed</ak.HovercardHeading>
         <EmbeddedFrame title="Embed preview" class="h-40 w-64 border">
           <p>Embed preview</p>
@@ -399,7 +400,7 @@ interface SectionProps {
 function Section(props: SectionProps) {
   return (
     <div class="flex flex-col gap-2">
-      <ak.Heading {...heading.html({ $level: 4 })}>{props.title}</ak.Heading>
+      <ak.Heading {...styles(heading, { $level: 4 })}>{props.title}</ak.Heading>
       <ak.HeadingLevel>{props.children}</ak.HeadingLevel>
     </div>
   );
@@ -471,7 +472,7 @@ export default function Example() {
             role="region"
             aria-label="Recent files"
             tabindex={0}
-            {...frame.html({
+            {...styles(frame, {
               $border: true,
               $rounded: "xl",
               $p: 4,
@@ -483,12 +484,12 @@ export default function Example() {
                 <ak.TooltipAnchor<"button">
                   hoverOnScroll
                   render={(props) => (
-                    <button {...props} type="button" {...button.html()} />
+                    <button {...props} type="button" {...styles(button)} />
                   )}
                 >
                   {file}
                 </ak.TooltipAnchor>
-                <ak.Tooltip {...tooltip.html()}>Open {file}</ak.Tooltip>
+                <ak.Tooltip {...styles(tooltip)}>Open {file}</ak.Tooltip>
               </ak.TooltipProvider>
             ))}
           </div>

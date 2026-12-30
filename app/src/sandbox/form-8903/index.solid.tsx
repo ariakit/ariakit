@@ -1,6 +1,7 @@
 import * as ak from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { For, Show, createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 interface PendingRemoval {
   index: number;
@@ -26,7 +27,7 @@ export default function Example() {
               <li class="flex items-center gap-2">
                 {tag()}
                 <ak.Button
-                  {...button.html({ $lightnessPush: true })}
+                  {...styles(button, { $lightnessPush: true })}
                   onClick={() => setPendingRemoval({ index, tag: tag() })}
                 >
                   Remove {tag()}
@@ -38,18 +39,18 @@ export default function Example() {
       </ul>
       <div class="flex gap-2">
         <ak.Button
-          {...button.html({ $lightnessPush: true })}
+          {...styles(button, { $lightnessPush: true })}
           onClick={() => form.pushValue(form.names.tags, "C")}
         >
           Add C
         </ak.Button>
-        <ak.FormReset {...button.html({ $lightnessPush: true })}>
+        <ak.FormReset {...styles(button, { $lightnessPush: true })}>
           Reset form
         </ak.FormReset>
         <Show when={pendingRemoval()}>
           {(removal) => (
             <ak.Button
-              {...button.html({ $lightnessPush: true })}
+              {...styles(button, { $lightnessPush: true })}
               onClick={() => confirmRemoval(removal())}
             >
               Confirm removal

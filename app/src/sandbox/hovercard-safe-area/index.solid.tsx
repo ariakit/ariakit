@@ -1,6 +1,7 @@
 import * as ak from "@ariakit/solid";
 import { hovercard, hovercardHeading } from "@ariakit/ui/styles/hovercard";
 import { link } from "@ariakit/ui/styles/link";
+import { styles } from "../styles.solid.ts";
 
 interface ArticleLinkProps {
   title: string;
@@ -11,11 +12,11 @@ interface ArticleLinkProps {
 function ArticleLink({ title }: ArticleLinkProps) {
   return (
     <ak.HovercardProvider placement="bottom-start">
-      <ak.HovercardAnchor href="#article" {...link.html()}>
+      <ak.HovercardAnchor href="#article" {...styles(link)}>
         {title}
       </ak.HovercardAnchor>
-      <ak.Hovercard gutter={64} {...hovercard.html({ class: "w-72" })}>
-        <ak.HovercardHeading {...hovercardHeading.html()}>
+      <ak.Hovercard gutter={64} {...styles(hovercard, { class: "w-72" })}>
+        <ak.HovercardHeading {...styles(hovercardHeading)}>
           {title}
         </ak.HovercardHeading>
         <p>Read the {title.toLowerCase()}.</p>

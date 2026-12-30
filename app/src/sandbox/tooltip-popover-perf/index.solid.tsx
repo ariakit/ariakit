@@ -3,6 +3,7 @@ import { button } from "@ariakit/ui/styles/button";
 import { popover } from "@ariakit/ui/styles/popover";
 import { tooltip } from "@ariakit/ui/styles/tooltip";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const orders = Array.from({ length: 200 }, (_, index) => ({
   id: index + 1,
@@ -27,14 +28,14 @@ function OrderRow({ order }: OrderRowProps) {
       <td>{order.customer}</td>
       <td>
         <ak.PopoverProvider>
-          <ak.PopoverDisclosure {...button.html()}>
+          <ak.PopoverDisclosure {...styles(button)}>
             Details
           </ak.PopoverDisclosure>
-          <ak.Popover {...popover.html({ class: "p-4" })}>
+          <ak.Popover {...styles(popover, { class: "p-4" })}>
             <ak.PopoverArrow />
             <ak.PopoverHeading>Order {order.id}</ak.PopoverHeading>
             <p>Total: {order.total}</p>
-            <ak.PopoverDismiss {...button.html()}>Close</ak.PopoverDismiss>
+            <ak.PopoverDismiss {...styles(button)}>Close</ak.PopoverDismiss>
           </ak.Popover>
         </ak.PopoverProvider>
       </td>
@@ -47,7 +48,7 @@ function OrderRow({ order }: OrderRowProps) {
                 <ak.Button
                   {...props}
                   aria-label={`${action.label} order ${order.id}`}
-                  {...button.html()}
+                  {...styles(button)}
                 />
               )}
             >
@@ -64,7 +65,7 @@ function ActionTooltip() {
   const store = ak.useTooltipContext();
   const anchorElement = ak.useStoreState(store, "anchorElement");
   return (
-    <ak.Tooltip {...tooltip.html()}>
+    <ak.Tooltip {...styles(tooltip)}>
       {anchorElement()?.dataset.tooltip}
     </ak.Tooltip>
   );
@@ -97,7 +98,7 @@ export default function Example() {
   const [showOrders, setShowOrders] = createSignal(false);
   return (
     <div class="flex w-3xl flex-col gap-4 p-4">
-      <ak.Button {...button.html()} onClick={() => setShowOrders(true)}>
+      <ak.Button {...styles(button)} onClick={() => setShowOrders(true)}>
         Show orders
       </ak.Button>
       {showOrders() && <Orders />}

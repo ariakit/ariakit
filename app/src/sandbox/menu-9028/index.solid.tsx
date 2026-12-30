@@ -5,12 +5,13 @@ import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
 import type { JSX } from "@solidjs/web";
 import type { Component } from "solid-js";
 import { createSignal, Loading } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 export function ReportActions() {
   return (
     <>
-      <ak.MenuItem {...option.html()}>Share</ak.MenuItem>
-      <ak.MenuItem {...option.html()}>Duplicate</ak.MenuItem>
+      <ak.MenuItem {...styles(option)}>Share</ak.MenuItem>
+      <ak.MenuItem {...styles(option)}>Duplicate</ak.MenuItem>
     </>
   );
 }
@@ -42,9 +43,11 @@ export function ReportMenu(props: ReportMenuProps) {
   const [open, setOpen] = createSignal(props.openOnLoad);
   return (
     <ak.MenuProvider>
-      <ak.MenuButton {...popoverDisclosure.html()}>{props.label}</ak.MenuButton>
+      <ak.MenuButton {...styles(popoverDisclosure)}>
+        {props.label}
+      </ak.MenuButton>
       <ak.Menu
-        {...popover.html({ class: "text-sm" })}
+        {...styles(popover, { class: "text-sm" })}
         open={open()}
         onClose={() => setOpen(undefined)}
         autoFocusOnShow={props.autoFocusOnShow}
@@ -64,10 +67,10 @@ export function ReportMenuList(props: ReportMenuListProps) {
   return (
     <ak.MenuProvider>
       <div>
-        <ak.MenuButton {...popoverDisclosure.html()}>
+        <ak.MenuButton {...styles(popoverDisclosure)}>
           {props.label}
         </ak.MenuButton>
-        <ak.MenuList {...floatingFrame.html({ class: "mt-2 text-sm" })}>
+        <ak.MenuList {...styles(floatingFrame, { class: "mt-2 text-sm" })}>
           {props.children}
         </ak.MenuList>
       </div>

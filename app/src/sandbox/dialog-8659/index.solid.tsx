@@ -1,6 +1,7 @@
 import * as Ariakit from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { dialog, dialogHeading } from "@ariakit/ui/styles/dialog";
+import { styles } from "../styles.solid.ts";
 
 // Reproduces https://github.com/ariakit/ariakit/issues/8659: a theme picker in
 // a modal dialog sets a CSS custom property on the body element while the
@@ -15,7 +16,7 @@ export default function Example() {
           the body element. The scroll lock also hides the body overflow, so
           its restore must keep this longhand. */}
       <Ariakit.Button
-        {...button.html()}
+        {...styles(button)}
         onClick={() => {
           document.body.style.setProperty("overflow-x", "hidden");
         }}
@@ -23,22 +24,22 @@ export default function Example() {
         Clip horizontal overflow
       </Ariakit.Button>
       <Ariakit.DialogProvider>
-        <Ariakit.DialogDisclosure {...button.html()}>
+        <Ariakit.DialogDisclosure {...styles(button)}>
           Open settings
         </Ariakit.DialogDisclosure>
-        <Ariakit.Dialog {...dialog.html({ class: "gap-3" })}>
-          <Ariakit.DialogHeading {...dialogHeading.html()}>
+        <Ariakit.Dialog {...styles(dialog, { class: "gap-3" })}>
+          <Ariakit.DialogHeading {...styles(dialogHeading)}>
             Settings
           </Ariakit.DialogHeading>
           <Ariakit.Button
-            {...button.html()}
+            {...styles(button)}
             onClick={() => {
               document.body.style.setProperty("--accent", "rgb(220, 38, 38)");
             }}
           >
             Use red accent
           </Ariakit.Button>
-          <Ariakit.DialogDismiss {...button.html()}>
+          <Ariakit.DialogDismiss {...styles(button)}>
             Close
           </Ariakit.DialogDismiss>
         </Ariakit.Dialog>

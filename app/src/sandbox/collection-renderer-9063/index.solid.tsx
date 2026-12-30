@@ -6,6 +6,7 @@ import { frame } from "@ariakit/ui/styles/frame";
 import { option } from "@ariakit/ui/styles/option";
 import { popover } from "@ariakit/ui/styles/popover";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const messages = Array.from({ length: 500 }, (_, index) => ({
   id: `message-${index + 1}`,
@@ -51,13 +52,13 @@ function Inbox() {
   return (
     <section class="grid content-start gap-2">
       <ak.DisclosureProvider defaultOpen>
-        <ak.Disclosure {...button.html({ $border: true })}>
+        <ak.Disclosure {...styles(button, { $border: true })}>
           Filters
         </ak.Disclosure>
         {/* Browsers with scroll anchoring would scroll the box when the panel
         opens above the messages in view. */}
         <div
-          {...frame.html({
+          {...styles(frame, {
             $border: true,
             class: "h-80 w-72 overflow-y-auto [overflow-anchor:none]",
           })}
@@ -101,13 +102,13 @@ function Upload() {
   return (
     <section class="grid content-start gap-2">
       <ak.Button
-        {...button.html({ $border: true })}
+        {...styles(button, { $border: true })}
         onClick={() => setUploading(false)}
       >
         Finish upload
       </ak.Button>
       <div
-        {...frame.html({
+        {...styles(frame, {
           $border: true,
           $p: 4,
           class: "box-content h-71 w-60 overflow-y-auto",
@@ -155,7 +156,7 @@ function Photo() {
         />
       </label>
       <div
-        {...frame.html({
+        {...styles(frame, {
           $border: 16,
           $borderType: "border",
           class: "box-content h-40 w-60 overflow-y-auto [overflow-anchor:none]",
@@ -165,7 +166,7 @@ function Photo() {
         tabindex={0}
       >
         <div
-          {...frame.html({
+          {...styles(frame, {
             $layer: "brand",
             style: { height: `${height()}px` },
           })}
@@ -205,7 +206,7 @@ function Places() {
   return (
     <section class="grid content-start gap-2">
       <ak.Button
-        {...button.html({ $border: true })}
+        {...styles(button, { $border: true })}
         onClick={() => setAllRendered(true)}
       >
         Prepare to print
@@ -222,7 +223,7 @@ function Places() {
         />
       </label>
       <div
-        {...frame.html({
+        {...styles(frame, {
           $border: true,
           class: "box-content h-40 w-40 overflow-y-auto [overflow-anchor:none]",
         })}
@@ -231,7 +232,7 @@ function Places() {
         tabindex={0}
       >
         <div
-          {...frame.html({
+          {...styles(frame, {
             $layer: "brand",
             style: { height: `${height()}px` },
           })}
@@ -276,13 +277,13 @@ function Log() {
         Live
       </label>
       <ak.Button
-        {...button.html({ $border: true })}
+        {...styles(button, { $border: true })}
         onClick={() => setNoticeVisible(false)}
       >
         Hide notice
       </ak.Button>
       <div
-        {...frame.html({
+        {...styles(frame, {
           $border: true,
           class: "box-content h-40 w-40 overflow-y-auto [overflow-anchor:none]",
         })}
@@ -320,7 +321,7 @@ function Tags() {
   return (
     <section class="grid gap-2" dir="rtl">
       <ak.Button
-        {...button.html({ $border: true })}
+        {...styles(button, { $border: true })}
         onClick={() => setExpanded(true)}
       >
         Show all 6 tags
@@ -350,10 +351,10 @@ function Sizes() {
     <section dir="rtl">
       <ak.ComboboxProvider defaultSelectedValue="XS" orientation="horizontal">
         <ak.ComboboxSelectLabel>Size</ak.ComboboxSelectLabel>
-        <ak.ComboboxSelect {...button.html({ $border: true })} />
-        <ak.ComboboxPopover gutter={8} {...popover.html()}>
+        <ak.ComboboxSelect {...styles(button, { $border: true })} />
+        <ak.ComboboxPopover gutter={8} {...styles(popover)}>
           <ak.Button
-            {...button.html({ $border: true })}
+            {...styles(button, { $border: true })}
             onClick={() => setExpanded(true)}
           >
             Show all 6 sizes
@@ -368,7 +369,7 @@ function Sizes() {
               {(item) => (
                 <ak.ComboboxItem
                   {...item}
-                  {...option.html()}
+                  {...styles(option)}
                   style={item.style}
                   value={item.value}
                 />

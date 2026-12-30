@@ -7,9 +7,10 @@ import {
 } from "@ariakit/ui/styles/combobox";
 import { dialog } from "@ariakit/ui/styles/dialog";
 import { createSignal, For, Show } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const pages = ["Calendar", "Inbox", "Projects"];
-const inputProps = comboboxInput.html();
+const inputProps = styles(comboboxInput);
 
 interface Task {
   id: number;
@@ -32,7 +33,7 @@ function CreateTaskItem({ store, onCreate }: CreateTaskItemProps) {
       hideOnClick
       focusOnHover
       onClick={() => onCreate(title())}
-      {...comboboxItem.html()}
+      {...styles(comboboxItem)}
     >
       Create task “{title()}”
     </ak.ComboboxItem>
@@ -59,7 +60,7 @@ function CommandMenu() {
   return (
     <section class="grid justify-items-start gap-2">
       <h2>{page()}</h2>
-      <ak.DialogDisclosure store={menu} {...button.html()}>
+      <ak.DialogDisclosure store={menu} {...styles(button)}>
         Open command menu
       </ak.DialogDisclosure>
       <ul aria-label="Tasks">
@@ -69,7 +70,7 @@ function CommandMenu() {
         store={menu}
         unmountOnHide
         aria-label="Command menu"
-        {...dialog.html({ class: "grid gap-2" })}
+        {...styles(dialog, { class: "grid gap-2" })}
       >
         <ak.ComboboxProvider<ak.ComboboxStoreState["selectedValue"]>
           store={combobox}
@@ -80,7 +81,7 @@ function CommandMenu() {
             placeholder="Create a task or go to a page"
             {...inputProps}
           />
-          <ak.ComboboxList {...comboboxList.html()}>
+          <ak.ComboboxList {...styles(comboboxList)}>
             <CreateTaskItem store={combobox} onCreate={createTask} />
             <For each={matches()}>
               {(name) => (
@@ -88,7 +89,7 @@ function CommandMenu() {
                   hideOnClick
                   focusOnHover
                   onClick={() => setPage(name)}
-                  {...comboboxItem.html()}
+                  {...styles(comboboxItem)}
                 >
                   Go to {name}
                 </ak.ComboboxItem>
@@ -107,15 +108,15 @@ function HideableToolbar() {
   const [visible, setVisible] = createSignal(true);
   return (
     <section class="grid justify-items-start gap-2">
-      <ak.Button {...button.html()} onClick={() => setVisible(!visible())}>
+      <ak.Button {...styles(button)} onClick={() => setVisible(!visible())}>
         {visible() ? "Hide formatting" : "Show formatting"}
       </ak.Button>
       {visible() && (
         <ak.Toolbar store={toolbar} aria-label="Formatting" class="flex gap-2">
-          <ak.ToolbarItem store={toolbar} {...button.html()}>
+          <ak.ToolbarItem store={toolbar} {...styles(button)}>
             Bold
           </ak.ToolbarItem>
-          <ak.ToolbarItem {...button.html()}>Italic</ak.ToolbarItem>
+          <ak.ToolbarItem {...styles(button)}>Italic</ak.ToolbarItem>
         </ak.Toolbar>
       )}
     </section>
@@ -128,17 +129,17 @@ function CollapsibleToolbar() {
   const [canUndo, setCanUndo] = createSignal(true);
   return (
     <section class="grid justify-items-start gap-2">
-      <ak.Button {...button.html()} onClick={() => setCanUndo(false)}>
+      <ak.Button {...styles(button)} onClick={() => setCanUndo(false)}>
         Clear history
       </ak.Button>
       <ak.Toolbar store={toolbar} aria-label="History" class="flex gap-2">
         {canUndo() && (
-          <ak.ToolbarItem store={toolbar} {...button.html()}>
+          <ak.ToolbarItem store={toolbar} {...styles(button)}>
             Undo
           </ak.ToolbarItem>
         )}
-        <ak.ToolbarItem {...button.html()}>Save</ak.ToolbarItem>
-        <ak.ToolbarItem {...button.html()}>Share</ak.ToolbarItem>
+        <ak.ToolbarItem {...styles(button)}>Save</ak.ToolbarItem>
+        <ak.ToolbarItem {...styles(button)}>Share</ak.ToolbarItem>
       </ak.Toolbar>
     </section>
   );
@@ -152,7 +153,7 @@ function HistorySection() {
       when={visible()}
       fallback={
         <ak.Button
-          {...button.html({ class: "justify-self-start" })}
+          {...styles(button, { class: "justify-self-start" })}
           onClick={() => setVisible(true)}
         >
           Show history

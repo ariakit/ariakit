@@ -3,6 +3,7 @@ import { CollectionRenderer } from "@ariakit/solid-components/collection/collect
 import { button } from "@ariakit/ui/styles/button";
 import { frame } from "@ariakit/ui/styles/frame";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const episodes = [
   { title: "How bridges stay up" },
@@ -27,12 +28,12 @@ function Episodes(props: EpisodesProps) {
   return (
     <section aria-label={props.title} class="grid gap-4">
       <h2>{props.title}</h2>
-      <Button {...button.html()} onClick={() => setOpen(true)}>
+      <Button {...styles(button)} onClick={() => setOpen(true)}>
         Show episodes
       </Button>
       {open() && (
         <div
-          {...frame.html({
+          {...styles(frame, {
             $border: true,
             class: "overflow-x-auto",
             style: { zoom: props.zoom },
@@ -73,11 +74,11 @@ function Playlist() {
   return (
     <section aria-label="Playlist" class="grid gap-4">
       <h2>Playlist</h2>
-      <Button {...button.html()} onClick={() => setOpen(true)}>
+      <Button {...styles(button)} onClick={() => setOpen(true)}>
         Show episodes
       </Button>
       {open() && (
-        <div {...frame.html({ $border: true, class: "overflow-x-auto" })}>
+        <div {...styles(frame, { $border: true, class: "overflow-x-auto" })}>
           <CollectionRenderer
             items={episodes}
             orientation="horizontal"

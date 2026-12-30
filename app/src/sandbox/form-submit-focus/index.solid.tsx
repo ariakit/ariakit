@@ -3,6 +3,7 @@ import { button } from "@ariakit/ui/styles/button";
 import { input } from "@ariakit/ui/styles/input";
 import { radio, radioField } from "@ariakit/ui/styles/radio";
 import { For, Show, createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 function SignUpForm() {
   // The email has no default value, so a submission doesn't mark it as touched
@@ -45,7 +46,7 @@ function SignUpForm() {
           name="email"
           value={email() ?? ""}
           required
-          {...input.html()}
+          {...styles(input)}
         />
         <ak.FormError name="email" />
         {/* Adds and removes a form item while the submission is pending. */}
@@ -62,7 +63,7 @@ function SignUpForm() {
             <ak.FormLabel name={field()}>
               {field() === "phone" ? "Phone" : "Nickname"}
             </ak.FormLabel>
-            <ak.FormInput name={field()} {...input.html()} />
+            <ak.FormInput name={field()} {...styles(input)} />
           </div>
         )}
       </Show>
@@ -70,24 +71,24 @@ function SignUpForm() {
       <ak.FormError name={form.names.nickname} />
       <div class="flex flex-wrap gap-2">
         <ak.Button
-          {...button.html({ $lightnessPush: true })}
+          {...styles(button, { $lightnessPush: true })}
           onClick={() => setDetail("phone")}
         >
           Edit phone
         </ak.Button>
         <ak.Button
-          {...button.html({ $lightnessPush: true })}
+          {...styles(button, { $lightnessPush: true })}
           onClick={() => setDetail("nickname")}
         >
           Edit nickname
         </ak.Button>
         <ak.Button
-          {...button.html({ $lightnessPush: true })}
+          {...styles(button, { $lightnessPush: true })}
           onClick={saveDraft}
         >
           Save draft
         </ak.Button>
-        <ak.FormSubmit {...button.html({ $lightnessPush: true })}>
+        <ak.FormSubmit {...styles(button, { $lightnessPush: true })}>
           Sign up
         </ak.FormSubmit>
       </div>
@@ -143,7 +144,7 @@ function UsernameForm() {
     >
       <div class="grid gap-1">
         <ak.FormLabel name={form.names.username}>Username</ak.FormLabel>
-        <ak.FormInput name={form.names.username} {...input.html()} />
+        <ak.FormInput name={form.names.username} {...styles(input)} />
         <ak.FormError name={form.names.username} />
       </div>
       {showPassword() && (
@@ -152,23 +153,23 @@ function UsernameForm() {
           <ak.FormInput
             id="password"
             name={form.names.password}
-            {...input.html()}
+            {...styles(input)}
           />
         </div>
       )}
       <ak.FormError name={form.names.password} />
       <div class="flex flex-wrap gap-2">
-        <button type="submit" {...button.html({ $lightnessPush: true })}>
+        <button type="submit" {...styles(button, { $lightnessPush: true })}>
           Save username
         </button>
         <ak.Button
-          {...button.html({ $lightnessPush: true })}
+          {...styles(button, { $lightnessPush: true })}
           onClick={() => setShowPassword(true)}
         >
           Enter password
         </ak.Button>
         <ak.Button
-          {...button.html({ $lightnessPush: true })}
+          {...styles(button, { $lightnessPush: true })}
           onClick={finishOldestRequest}
         >
           Finish oldest request
@@ -201,7 +202,7 @@ function ColorForm() {
       class="grid max-w-80 justify-items-start gap-4"
     >
       <ak.Button
-        {...button.html({ $lightnessPush: true })}
+        {...styles(button, { $lightnessPush: true })}
         onClick={() => setShowColors(!showColors())}
       >
         Toggle colors
@@ -211,8 +212,8 @@ function ColorForm() {
           <ak.FormGroupLabel>Color</ak.FormGroupLabel>
           <For each={colors()}>
             {(color) => (
-              <label {...radioField.html()}>
-                <ak.FormRadio name="color" value={color} {...radio.html()} />
+              <label {...styles(radioField)}>
+                <ak.FormRadio name="color" value={color} {...styles(radio)} />
                 {color}
               </label>
             )}
@@ -222,12 +223,12 @@ function ColorForm() {
       )}
       <div class="flex flex-wrap gap-2">
         <ak.Button
-          {...button.html({ $lightnessPush: true })}
+          {...styles(button, { $lightnessPush: true })}
           onClick={() => setColors(["Red", "Blue", "Green"])}
         >
           More colors
         </ak.Button>
-        <ak.FormSubmit {...button.html({ $lightnessPush: true })}>
+        <ak.FormSubmit {...styles(button, { $lightnessPush: true })}>
           Save color
         </ak.FormSubmit>
       </div>
@@ -274,23 +275,23 @@ function CompanyForm() {
             <ak.FormInput
               id="company"
               name={form.names.company}
-              {...input.html()}
+              {...styles(input)}
             />
           </div>
           <div class="grid gap-1">
             <ak.FormLabel name={form.names.city}>City</ak.FormLabel>
-            <ak.FormInput id="city" name={form.names.city} {...input.html()} />
+            <ak.FormInput id="city" name={form.names.city} {...styles(input)} />
           </div>
         </>
       )}
       <div class="flex flex-wrap gap-2">
         <ak.Button
-          {...button.html({ $lightnessPush: true })}
+          {...styles(button, { $lightnessPush: true })}
           onClick={() => setShowFields(true)}
         >
           Edit company
         </ak.Button>
-        <ak.FormSubmit {...button.html({ $lightnessPush: true })}>
+        <ak.FormSubmit {...styles(button, { $lightnessPush: true })}>
           Save company
         </ak.FormSubmit>
       </div>

@@ -7,6 +7,7 @@ import { tooltip } from "@ariakit/ui/styles/tooltip";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Loading, onSettled } from "solid-js";
 import type { Component } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 interface PopupProps {
   children: JSX.Element;
@@ -16,9 +17,9 @@ function DeliveryPopover(props: PopupProps) {
   const [open, setOpen] = createSignal(true);
   return (
     <ak.PopoverProvider>
-      <ak.PopoverDisclosure {...button.html()}>Delivery</ak.PopoverDisclosure>
+      <ak.PopoverDisclosure {...styles(button)}>Delivery</ak.PopoverDisclosure>
       <ak.Popover
-        {...popover.html()}
+        {...styles(popover)}
         aria-label="Delivery"
         open={open()}
         onClose={() => setOpen(false)}
@@ -38,7 +39,7 @@ function CustomerHovercard(props: PopupProps) {
     <ak.HovercardProvider>
       <ak.HovercardAnchor href="#customer">Customer</ak.HovercardAnchor>
       <ak.Hovercard
-        {...hovercard.html()}
+        {...styles(hovercard)}
         aria-label="Customer"
         open={open()}
         onClose={() => setOpen(false)}
@@ -55,12 +56,12 @@ function TotalTooltip(props: PopupProps) {
   return (
     <ak.TooltipProvider>
       <ak.TooltipAnchor<typeof ak.Button<"button">>
-        render={(props) => <ak.Button {...props} {...button.html()} />}
+        render={(props) => <ak.Button {...props} {...styles(button)} />}
       >
         Total
       </ak.TooltipAnchor>
       <ak.Tooltip
-        {...tooltip.html()}
+        {...styles(tooltip)}
         portal={false}
         open={open()}
         onClose={() => setOpen(false)}
@@ -75,8 +76,8 @@ function TotalTooltip(props: PopupProps) {
 function RefundPopover(props: PopupProps) {
   return (
     <ak.PopoverProvider>
-      <ak.PopoverDisclosure {...button.html()}>Refund</ak.PopoverDisclosure>
-      <ak.Popover {...popover.html()} aria-label="Refund">
+      <ak.PopoverDisclosure {...styles(button)}>Refund</ak.PopoverDisclosure>
+      <ak.Popover {...styles(popover)} aria-label="Refund">
         <ak.PopoverArrow />
         {props.children}
       </ak.Popover>
@@ -93,12 +94,12 @@ function NotesPopover(props: PopupProps) {
   return (
     <ak.PopoverProvider>
       <div>
-        <ak.PopoverDisclosure {...button.html()}>Notes</ak.PopoverDisclosure>
+        <ak.PopoverDisclosure {...styles(button)}>Notes</ak.PopoverDisclosure>
         {/* A closed popover has no position, so it shows at the start of this
         element. The popover style shows only an open popover. */}
         <div class="relative mt-4">
           <ak.Popover
-            {...floatingFrame.html()}
+            {...styles(floatingFrame)}
             aria-label="Notes"
             alwaysVisible={pinned()}
           >

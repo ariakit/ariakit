@@ -8,6 +8,7 @@ import {
   comboboxSelectLabel,
 } from "@ariakit/ui/styles/combobox";
 import { For } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 export type SelectComponent = "ComboboxSelect" | "Select";
 
@@ -22,7 +23,7 @@ interface SelectFieldProps<T extends string | string[]> {
 }
 
 const arrowProps = {
-  ...comboboxSelectArrow.html(),
+  ...styles(comboboxSelectArrow),
   // Let the style recipe size the arrow.
   style: { width: undefined, height: undefined },
 };
@@ -38,26 +39,26 @@ export function SelectField<T extends string | string[]>(
 ) {
   if (props.component === "Select") {
     return (
-      <div {...comboboxField.html()}>
+      <div {...styles(comboboxField)}>
         <ak.SelectProvider<T>
           value={props.value}
           setValue={props.setValue}
           defaultValue={props.defaultValue}
         >
-          <ak.SelectLabel {...comboboxSelectLabel.html()}>
+          <ak.SelectLabel {...styles(comboboxSelectLabel)}>
             {props.label}
           </ak.SelectLabel>
           <ak.Select
             name={props.name}
-            {...comboboxSelect.html({ $kind: "field" })}
+            {...styles(comboboxSelect, { $kind: "field" })}
           >
             <ak.SelectValue>{renderValue}</ak.SelectValue>
             <ak.SelectArrow {...arrowProps} />
           </ak.Select>
-          <ak.SelectPopover sameWidth {...comboboxPopover.html()}>
+          <ak.SelectPopover sameWidth {...styles(comboboxPopover)}>
             <For each={props.items}>
               {(item) => (
-                <ak.SelectItem value={item} {...comboboxItem.html()}>
+                <ak.SelectItem value={item} {...styles(comboboxItem)}>
                   {renderValue(item)}
                 </ak.SelectItem>
               )}
@@ -68,26 +69,26 @@ export function SelectField<T extends string | string[]>(
     );
   }
   return (
-    <div {...comboboxField.html()}>
+    <div {...styles(comboboxField)}>
       <ak.ComboboxProvider<T>
         selectedValue={props.value}
         setSelectedValue={props.setValue}
         defaultSelectedValue={props.defaultValue}
       >
-        <ak.ComboboxSelectLabel {...comboboxSelectLabel.html()}>
+        <ak.ComboboxSelectLabel {...styles(comboboxSelectLabel)}>
           {props.label}
         </ak.ComboboxSelectLabel>
         <ak.ComboboxSelect
           name={props.name}
-          {...comboboxSelect.html({ $kind: "field" })}
+          {...styles(comboboxSelect, { $kind: "field" })}
         >
           <ak.ComboboxSelectedValue>{renderValue}</ak.ComboboxSelectedValue>
           <ak.ComboboxSelectArrow {...arrowProps} />
         </ak.ComboboxSelect>
-        <ak.ComboboxPopover sameWidth {...comboboxPopover.html()}>
+        <ak.ComboboxPopover sameWidth {...styles(comboboxPopover)}>
           <For each={props.items}>
             {(item) => (
-              <ak.ComboboxItem value={item} {...comboboxItem.html()}>
+              <ak.ComboboxItem value={item} {...styles(comboboxItem)}>
                 {renderValue(item)}
               </ak.ComboboxItem>
             )}

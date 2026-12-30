@@ -4,6 +4,7 @@ import { popover } from "@ariakit/ui/styles/popover";
 import { Dynamic, Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import { createSignal, omit, Show } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 type Placement = NonNullable<ak.PopoverProviderProps["placement"]>;
 
@@ -43,7 +44,7 @@ function PositionedPopover(props: PositionedPopoverProps) {
   return (
     <ak.PopoverProvider placement={props.placement ?? "bottom"}>
       <ak.PopoverDisclosure
-        {...button.html({
+        {...styles(button, {
           $border: true,
           // The press effect scales the button, and the anchor with it.
           $active: false,
@@ -61,7 +62,7 @@ function PositionedPopover(props: PositionedPopoverProps) {
         {...omit(props, "placement", "label", "left", "top")}
         aria-label={`${props.label} details`}
         gutter={gutter}
-        {...popover.html({ class: "transition-none", style: popoverSize })}
+        {...styles(popover, { class: "transition-none", style: popoverSize })}
       >
         Details
       </ak.Popover>
@@ -187,7 +188,7 @@ function ContextMenu() {
         getAnchorRect={anchorRect}
         gutter={gutter}
         arrowPadding={arrow() ? 10 : undefined}
-        {...popover.html({ class: "transition-none", style: popoverSize })}
+        {...styles(popover, { class: "transition-none", style: popoverSize })}
       >
         {arrow() ? <ak.MenuArrow size={20} /> : null}
         <ak.MenuItem>Copy</ak.MenuItem>
@@ -301,7 +302,7 @@ function Frame() {
       <ak.Popover
         aria-label="In frame details"
         gutter={gutter}
-        {...popover.html({ class: "transition-none", style: popoverSize })}
+        {...styles(popover, { class: "transition-none", style: popoverSize })}
       >
         Details
       </ak.Popover>
@@ -314,7 +315,7 @@ function GrowingContent() {
   return (
     <ak.PopoverProvider placement="bottom">
       <ak.PopoverDisclosure
-        {...button.html({
+        {...styles(button, {
           $border: true,
           $active: false,
           class: "absolute",
@@ -326,7 +327,7 @@ function GrowingContent() {
       <ak.Popover
         aria-label="Messages"
         gutter={gutter}
-        {...popover.html({
+        {...styles(popover, {
           $border: false,
           $p: 0,
           class: "overflow-y-auto transition-none [scrollbar-width:none]",
@@ -340,7 +341,7 @@ function GrowingContent() {
         })}
       >
         <ak.Button
-          {...button.html({
+          {...styles(button, {
             $active: false,
             class: "w-full",
             style: { height: "40px" },
@@ -370,7 +371,7 @@ function LimitedSize() {
       <ak.PopoverProvider placement="bottom-start">
         <ak.PopoverDisclosure
           aria-label="Help"
-          {...button.html({
+          {...styles(button, {
             $active: false,
             $p: 0,
             class: "absolute",
@@ -388,7 +389,7 @@ function LimitedSize() {
           aria-label="Help details"
           gutter={gutter}
           arrowPadding={10}
-          {...popover.html({
+          {...styles(popover, {
             $border: false,
             $p: 0,
             class: "transition-none",
@@ -406,7 +407,7 @@ function LimitedSize() {
       </ak.PopoverProvider>
       <ak.PopoverProvider placement="bottom-start">
         <ak.PopoverDisclosure
-          {...button.html({
+          {...styles(button, {
             $border: true,
             $active: false,
             class: "absolute",
@@ -420,7 +421,7 @@ function LimitedSize() {
           gutter={gutter}
           flip="left-start"
           sameWidth
-          {...popover.html({
+          {...styles(popover, {
             $border: false,
             $p: 0,
             class: "transition-none",
@@ -440,7 +441,7 @@ function InlinePopover() {
   return (
     <ak.PopoverProvider placement="bottom">
       <ak.PopoverDisclosure
-        {...button.html({
+        {...styles(button, {
           $border: true,
           $active: false,
           class: "absolute",

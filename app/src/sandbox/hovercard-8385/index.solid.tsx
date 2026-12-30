@@ -1,6 +1,7 @@
 import * as ak from "@ariakit/solid";
 import { hovercard, hovercardHeading } from "@ariakit/ui/styles/hovercard";
 import { link } from "@ariakit/ui/styles/link";
+import { styles } from "../styles.solid.ts";
 
 // A box that the user can resize from its bottom-right corner. A press on the
 // resize grip doesn't move focus in Chromium and Firefox. The maximum size lets
@@ -21,19 +22,19 @@ export default function Example() {
   return (
     <div class="flex items-start gap-96">
       <ak.HovercardProvider placement="bottom-start">
-        <ak.HovercardAnchor href="#team" {...link.html()}>
+        <ak.HovercardAnchor href="#team" {...styles(link)}>
           Team
         </ak.HovercardAnchor>
-        <ak.Hovercard {...hovercard.html({ class: "gap-2" })}>
-          <ak.HovercardHeading {...hovercardHeading.html()}>
+        <ak.Hovercard {...styles(hovercard, { class: "gap-2" })}>
+          <ak.HovercardHeading {...styles(hovercardHeading)}>
             Team
           </ak.HovercardHeading>
           <ak.HovercardProvider placement="right-start">
-            <ak.HovercardAnchor href="#member" {...link.html()}>
+            <ak.HovercardAnchor href="#member" {...styles(link)}>
               Member
             </ak.HovercardAnchor>
-            <ak.Hovercard portal {...hovercard.html({ class: "gap-2" })}>
-              <ak.HovercardHeading {...hovercardHeading.html()}>
+            <ak.Hovercard portal {...styles(hovercard, { class: "gap-2" })}>
+              <ak.HovercardHeading {...styles(hovercardHeading)}>
                 Member
               </ak.HovercardHeading>
               <Notes />
@@ -42,11 +43,11 @@ export default function Example() {
         </ak.Hovercard>
       </ak.HovercardProvider>
       <ak.HovercardProvider placement="bottom-start">
-        <ak.HovercardAnchor href="#profile" {...link.html()}>
+        <ak.HovercardAnchor href="#profile" {...styles(link)}>
           Profile
         </ak.HovercardAnchor>
-        <ak.Hovercard {...hovercard.html({ class: "gap-2" })}>
-          <ak.HovercardHeading {...hovercardHeading.html()}>
+        <ak.Hovercard {...styles(hovercard, { class: "gap-2" })}>
+          <ak.HovercardHeading {...styles(hovercardHeading)}>
             Profile
           </ak.HovercardHeading>
           <Notes />

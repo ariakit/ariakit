@@ -10,6 +10,7 @@ import {
 import { option } from "@ariakit/ui/styles/option";
 import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
 import { createMemo, createSignal, For } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 interface Upload {
   // The client creates this key, so the element stays the same after the
@@ -53,11 +54,11 @@ function UploadsMenu() {
   return (
     <ak.MenuProvider>
       <ak.MenuButton
-        {...popoverDisclosure.html({ class: "justify-self-start" })}
+        {...styles(popoverDisclosure, { class: "justify-self-start" })}
       >
         Uploads
       </ak.MenuButton>
-      <ak.Menu {...popover.html({ class: "w-80 text-sm" })}>
+      <ak.Menu {...styles(popover, { class: "w-80 text-sm" })}>
         <For each={uploads()} keyed={(upload) => upload.key}>
           {(upload) => (
             <ak.MenuItem
@@ -67,7 +68,7 @@ function UploadsMenu() {
                 if (upload().status !== "Failed, retry") return;
                 void retry(upload().key);
               }}
-              {...option.html({ class: "flex justify-between" })}
+              {...styles(option, { class: "flex justify-between" })}
             >
               <span>{upload().name}</span>
               <span>{upload().status}</span>
@@ -124,9 +125,9 @@ function LabelsCombobox() {
         <ak.Combobox
           aria-label="Labels"
           placeholder="Find or create a label"
-          {...comboboxInput.html({ class: "w-80" })}
+          {...styles(comboboxInput, { class: "w-80" })}
         />
-        <ak.ComboboxPopover sameWidth {...comboboxPopover.html()}>
+        <ak.ComboboxPopover sameWidth {...styles(comboboxPopover)}>
           <For each={options()} keyed={(label) => label.name}>
             {(label) => (
               <ak.ComboboxItem
@@ -144,9 +145,9 @@ function LabelsCombobox() {
                   }
                   void createLabel(label().name);
                 }}
-                {...comboboxItem.html()}
+                {...styles(comboboxItem)}
               >
-                <ak.ComboboxItemCheck {...comboboxItemCheck.html()} />
+                <ak.ComboboxItemCheck {...styles(comboboxItemCheck)} />
                 {label().id === newLabelId
                   ? `Create “${label().name}”`
                   : label().name}
@@ -165,21 +166,21 @@ function PlayerToolbar() {
   return (
     <section class="flex gap-6">
       <ak.Toolbar aria-label="Player" class="flex gap-2">
-        <ak.ToolbarItem id="player-previous" {...button.html()}>
+        <ak.ToolbarItem id="player-previous" {...styles(button)}>
           Previous
         </ak.ToolbarItem>
         <ak.ToolbarItem
           id={playing() ? "player-pause" : "player-play"}
           onClick={() => setPlaying(!playing())}
-          {...button.html()}
+          {...styles(button)}
         >
           {playing() ? "Pause" : "Play"}
         </ak.ToolbarItem>
-        <ak.ToolbarItem id="player-next" {...button.html()}>
+        <ak.ToolbarItem id="player-next" {...styles(button)}>
           Next
         </ak.ToolbarItem>
       </ak.Toolbar>
-      <ak.Button {...button.html()}>Show queue</ak.Button>
+      <ak.Button {...styles(button)}>Show queue</ak.Button>
     </section>
   );
 }
@@ -227,7 +228,7 @@ function Inbox({
             <ak.CompositeItem
               role="option"
               id={getId(message, read())}
-              {...option.html({ class: "flex justify-between" })}
+              {...styles(option, { class: "flex justify-between" })}
             >
               <span>{message}</span>
               <span>{read() ? "Read" : "New"}</span>
@@ -245,7 +246,7 @@ function StepItem({ step }: { step: string }) {
   const store = ak.useToolbarContext();
   const active = ak.useStoreState(store, (state) => state?.activeId === step);
   return (
-    <ak.ToolbarItem id={active() ? "active-step" : step} {...button.html()}>
+    <ak.ToolbarItem id={active() ? "active-step" : step} {...styles(button)}>
       {step}
     </ak.ToolbarItem>
   );
@@ -292,7 +293,7 @@ function FileList() {
               ref={item.ref}
               aria-posinset={item["aria-posinset"]}
               aria-setsize={item["aria-setsize"]}
-              {...option.html({ class: "grid" })}
+              {...styles(option, { class: "grid" })}
               style={item.style}
             >
               <span>{item.id}</span>
@@ -319,14 +320,14 @@ export default function Example() {
       <Inbox label="Inbox with virtual focus" virtualFocus />
       <ak.Button
         onClick={() => setStepsVisible(true)}
-        {...button.html({ class: "justify-self-start" })}
+        {...styles(button, { class: "justify-self-start" })}
       >
         Show steps
       </ak.Button>
       {stepsVisible() && <StepsToolbar />}
       <ak.Button
         onClick={() => setFilesVisible(true)}
-        {...button.html({ class: "justify-self-start" })}
+        {...styles(button, { class: "justify-self-start" })}
       >
         Show files
       </ak.Button>

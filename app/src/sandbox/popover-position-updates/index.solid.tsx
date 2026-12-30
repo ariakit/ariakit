@@ -11,6 +11,7 @@ import {
   flush,
   omit,
 } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 // The tests compute each position from the pixels in this file, so no size or
 // offset here depends on a font or on the root font size.
@@ -18,7 +19,7 @@ const anchorSize = { width: "120px", height: "80px" };
 const popoverSize = { width: "200px", height: "100px" };
 
 function getAnchorProps(style?: JSX.CSSProperties) {
-  return button.html({
+  return styles(button, {
     $border: true,
     // The press effect scales the button, and the anchor with it.
     $active: false,
@@ -41,7 +42,7 @@ function DetailsPopover(
       autoFocusOnShow={false}
       hideOnInteractOutside={false}
       {...omit(props, "style", "children")}
-      {...popover.html({
+      {...styles(popover, {
         class: "transition-none",
         style: { ...popoverSize, ...props.style },
       })}
@@ -540,7 +541,7 @@ function RoundCorners() {
           gutter={8}
           autoFocusOnShow={false}
           hideOnInteractOutside={false}
-          {...popover.html({
+          {...styles(popover, {
             class: "transition-none max-[1200px]:rounded-[40px]!",
             style: {
               ...popoverSize,

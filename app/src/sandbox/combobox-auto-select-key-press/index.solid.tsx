@@ -8,6 +8,7 @@ import {
   comboboxPopover,
 } from "@ariakit/ui/styles/combobox";
 import { createMemo, createSignal, For } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const fruits = [
   "Apple",
@@ -49,16 +50,16 @@ function FruitCombobox() {
         setLimit(pageSize);
       }}
     >
-      <div {...comboboxField.html()}>
-        <ak.ComboboxLabel {...comboboxLabel.html()}>Fruit</ak.ComboboxLabel>
+      <div {...styles(comboboxField)}>
+        <ak.ComboboxLabel {...styles(comboboxLabel)}>Fruit</ak.ComboboxLabel>
         <ak.Combobox
           autoSelect
           placeholder="e.g., Apple"
-          {...comboboxInput.html()}
+          {...styles(comboboxInput)}
         />
       </div>
-      <ak.ComboboxPopover gutter={4} sameWidth {...comboboxPopover.html()}>
-        <ak.ComboboxList {...comboboxList.html()}>
+      <ak.ComboboxPopover gutter={4} sameWidth {...styles(comboboxPopover)}>
+        <ak.ComboboxList {...styles(comboboxList)}>
           <For each={visibleMatches()}>
             {(fruit, index) => (
               <ak.ComboboxItem
@@ -67,7 +68,7 @@ function FruitCombobox() {
                   if (index() < limit() - preloadCount) return;
                   setLimit(limit() + pageSize);
                 }}
-                {...comboboxItem.html()}
+                {...styles(comboboxItem)}
               />
             )}
           </For>
@@ -98,16 +99,16 @@ function CommandCombobox() {
       inputValue={searchValue()}
       setInputValue={setSearchValue}
     >
-      <div {...comboboxField.html()}>
-        <ak.ComboboxLabel {...comboboxLabel.html()}>Command</ak.ComboboxLabel>
+      <div {...styles(comboboxField)}>
+        <ak.ComboboxLabel {...styles(comboboxLabel)}>Command</ak.ComboboxLabel>
         <ak.Combobox
           autoSelect
           placeholder="e.g., Projects"
-          {...comboboxInput.html()}
+          {...styles(comboboxInput)}
         />
       </div>
-      <ak.ComboboxPopover gutter={4} sameWidth {...comboboxPopover.html()}>
-        <ak.ComboboxList {...comboboxList.html()}>
+      <ak.ComboboxPopover gutter={4} sameWidth {...styles(comboboxPopover)}>
+        <ak.ComboboxList {...styles(comboboxList)}>
           <For each={matches()}>
             {(command) => (
               <ak.ComboboxItem
@@ -119,7 +120,7 @@ function CommandCombobox() {
                   setPage(command);
                   setSearchValue("");
                 }}
-                {...comboboxItem.html()}
+                {...styles(comboboxItem)}
               />
             )}
           </For>

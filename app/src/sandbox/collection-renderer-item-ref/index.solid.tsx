@@ -9,6 +9,7 @@ import { button } from "@ariakit/ui/styles/button";
 import { frame } from "@ariakit/ui/styles/frame";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const messages = Array.from({ length: 100 }, (_, index) => ({
   id: `message-${index + 1}`,
@@ -36,13 +37,13 @@ function Messages() {
     <section class="grid gap-4">
       <h1>Messages</h1>
       <Button
-        {...button.html()}
+        {...styles(button)}
         onClick={() => elements.get("message-3")?.focus()}
       >
         Go to message 3
       </Button>
       <div
-        {...frame.html({ $border: true, class: "h-50 overflow-y-auto" })}
+        {...styles(frame, { $border: true, class: "h-50 overflow-y-auto" })}
         role="region"
         aria-label="Message list"
       >
@@ -119,18 +120,18 @@ function Notifications() {
   return (
     <section class="grid gap-4">
       <h1>Notifications</h1>
-      <Button {...button.html()} onClick={() => setOpen(true)}>
+      <Button {...styles(button)} onClick={() => setOpen(true)}>
         Show notifications
       </Button>
       <Button
-        {...button.html()}
+        {...styles(button)}
         onClick={() => elements.get("notification-3")?.focus()}
       >
         Go to notification 3
       </Button>
       {open() && (
         <div
-          {...frame.html({ $border: true, class: "h-50 overflow-y-auto" })}
+          {...styles(frame, { $border: true, class: "h-50 overflow-y-auto" })}
           role="region"
           aria-label="Notification list"
         >
@@ -247,20 +248,25 @@ function Tasks(props: TasksProps) {
   return (
     <section aria-label={props.title} class="grid gap-4">
       <h1>{props.title}</h1>
-      <Button {...button.html()} onClick={() => setOpen(true)}>
+      <Button {...styles(button)} onClick={() => setOpen(true)}>
         Show tasks
       </Button>
-      <Button {...button.html()} onClick={() => setCount((value) => value + 1)}>
+      <Button
+        {...styles(button)}
+        onClick={() => setCount((value) => value + 1)}
+      >
         Add task
       </Button>
-      <Button {...button.html()} onClick={() => setLarge(true)}>
+      <Button {...styles(button)} onClick={() => setLarge(true)}>
         Use large rows
       </Button>
-      <Button {...button.html()} onClick={() => setPadded(true)}>
+      <Button {...styles(button)} onClick={() => setPadded(true)}>
         Add padding
       </Button>
       {open() && (
-        <div {...frame.html({ $border: true, class: "h-80 overflow-y-auto" })}>
+        <div
+          {...styles(frame, { $border: true, class: "h-80 overflow-y-auto" })}
+        >
           <props.List tasks={tasks()} large={large()} padded={padded()} />
         </div>
       )}

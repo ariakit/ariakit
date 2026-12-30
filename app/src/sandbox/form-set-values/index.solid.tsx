@@ -2,6 +2,7 @@ import * as ak from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { input } from "@ariakit/ui/styles/input";
 import { flush, createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const minLength = 3;
 
@@ -29,11 +30,11 @@ export default function Example() {
   return (
     <ak.Form store={form} aria-label="Code" class="grid gap-2">
       <ak.FormLabel name={form.names.code}>Code</ak.FormLabel>
-      <ak.FormInput name={form.names.code} {...input.html()} />
+      <ak.FormInput name={form.names.code} {...styles(input)} />
       <ak.Button
         // Changes the value outside the click handler.
         onClick={() => setTimeout(() => form.setValue(form.names.code, "A"))}
-        {...button.html()}
+        {...styles(button)}
       >
         Shorten
       </ak.Button>

@@ -8,6 +8,7 @@ import {
   inputLabel,
 } from "@ariakit/ui/styles/input";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 export default function Example() {
   const form = ak.createFormStore({ defaultValues: { email: "invalid" } });
@@ -45,8 +46,8 @@ export default function Example() {
       resetOnSubmit={false}
       onSubmit={dismissKeyboard}
     >
-      <div {...inputField.html()}>
-        <ak.FormLabel name={form.names.email} {...inputLabel.html()}>
+      <div {...styles(inputField)}>
+        <ak.FormLabel name={form.names.email} {...styles(inputLabel)}>
           Email
         </ak.FormLabel>
         <ak.FormInput
@@ -54,13 +55,13 @@ export default function Example() {
             inputRef = node;
           }}
           name={form.names.email}
-          {...input.html()}
+          {...styles(input)}
         />
-        <div {...inputError.html()}>
-          <ak.FormError name={form.names.email} {...inputErrorText.html()} />
+        <div {...styles(inputError)}>
+          <ak.FormError name={form.names.email} {...styles(inputErrorText)} />
         </div>
       </div>
-      <ak.FormSubmit {...button.html({ $lightnessPush: true })}>
+      <ak.FormSubmit {...styles(button, { $lightnessPush: true })}>
         Sign up
       </ak.FormSubmit>
       <p>

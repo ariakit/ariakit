@@ -4,6 +4,7 @@ import { popover } from "@ariakit/ui/styles/popover";
 import { Portal } from "@solidjs/web";
 import type { ComponentProps, JSX } from "@solidjs/web";
 import { createSignal, omit, Show } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const sections = Array.from(
   { length: 12 },
@@ -59,10 +60,10 @@ function PreviewFrame(
 function ButtonPreview() {
   return (
     <ak.HovercardProvider placement="bottom-start">
-      <ak.HovercardAnchor href="#button" hoverOnScroll {...link.html()}>
+      <ak.HovercardAnchor href="#button" hoverOnScroll {...styles(link)}>
         Button
       </ak.HovercardAnchor>
-      <ak.Hovercard {...popover.html({ class: "gap-2" })}>
+      <ak.Hovercard {...styles(popover, { class: "gap-2" })}>
         <ak.HovercardHeading>Button</ak.HovercardHeading>
         <PreviewFrame
           title="Button preview"
@@ -88,16 +89,16 @@ function ButtonPreview() {
 function OverlaysPreview() {
   return (
     <ak.HovercardProvider placement="bottom-start">
-      <ak.HovercardAnchor href="#overlays" {...link.html()}>
+      <ak.HovercardAnchor href="#overlays" {...styles(link)}>
         Overlays
       </ak.HovercardAnchor>
-      <ak.Hovercard {...popover.html({ class: "gap-2" })}>
+      <ak.Hovercard {...styles(popover, { class: "gap-2" })}>
         <ak.HovercardHeading>Overlays</ak.HovercardHeading>
         <ak.HovercardProvider placement="right-start">
-          <ak.HovercardAnchor href="#dialog" {...link.html()}>
+          <ak.HovercardAnchor href="#dialog" {...styles(link)}>
             Dialog
           </ak.HovercardAnchor>
-          <ak.Hovercard portal {...popover.html({ class: "gap-2" })}>
+          <ak.Hovercard portal {...styles(popover, { class: "gap-2" })}>
             <ak.HovercardHeading>Dialog</ak.HovercardHeading>
             <PreviewFrame
               title="Dialog preview"
@@ -121,12 +122,12 @@ function DocsPreview() {
         aria-label="Sidebar"
         class="h-24 w-40 overflow-y-auto border p-2"
       >
-        <ak.HovercardAnchor href="#docs" {...link.html()}>
+        <ak.HovercardAnchor href="#docs" {...styles(link)}>
           Docs
         </ak.HovercardAnchor>
         <div class="h-64" />
       </div>
-      <ak.Hovercard {...popover.html({ class: "gap-2" })}>
+      <ak.Hovercard {...styles(popover, { class: "gap-2" })}>
         <ak.HovercardHeading>Docs</ak.HovercardHeading>
         <PreviewFrame
           title="Docs preview"
@@ -134,10 +135,10 @@ function DocsPreview() {
           button="Docs button"
         />
         <ak.HovercardProvider placement="right-start">
-          <ak.HovercardAnchor href="#guides" {...link.html()}>
+          <ak.HovercardAnchor href="#guides" {...styles(link)}>
             Guides
           </ak.HovercardAnchor>
-          <ak.Hovercard portal {...popover.html({ class: "gap-2" })}>
+          <ak.Hovercard portal {...styles(popover, { class: "gap-2" })}>
             <ak.HovercardHeading>Guides</ak.HovercardHeading>
             <PreviewFrame
               title="Guides preview"

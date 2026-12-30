@@ -4,6 +4,7 @@ import { option } from "@ariakit/ui/styles/option";
 import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
 import type { Component } from "solid-js";
 import { createSignal, Loading } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 // The id of each menu button includes the current task, so it changes while the
 // buttons and the menus stay in the page.
@@ -14,43 +15,43 @@ function TaskMenus() {
       <ak.MenuProvider>
         <ak.MenuButton
           id={`task-${task()}-status`}
-          {...popoverDisclosure.html()}
+          {...styles(popoverDisclosure)}
         >
           Status
         </ak.MenuButton>
-        <ak.Menu gutter={4} {...popover.html()}>
-          <ak.MenuItem {...option.html()}>Open</ak.MenuItem>
-          <ak.MenuItem {...option.html()}>Closed</ak.MenuItem>
+        <ak.Menu gutter={4} {...styles(popover)}>
+          <ak.MenuItem {...styles(option)}>Open</ak.MenuItem>
+          <ak.MenuItem {...styles(option)}>Closed</ak.MenuItem>
         </ak.Menu>
       </ak.MenuProvider>
       <ak.MenuProvider>
         <ak.MenuButton
           id={`task-${task()}-reviewers`}
-          {...popoverDisclosure.html()}
+          {...styles(popoverDisclosure)}
         >
           Reviewers
         </ak.MenuButton>
         <ak.Menu
           gutter={4}
-          {...popover.html()}
+          {...styles(popover)}
           render={(props) => (
             <div {...props} aria-label={`People who review task ${task()}`} />
           )}
         >
-          <ak.MenuItem {...option.html()}>Add</ak.MenuItem>
-          <ak.MenuItem {...option.html()}>Remove</ak.MenuItem>
+          <ak.MenuItem {...styles(option)}>Add</ak.MenuItem>
+          <ak.MenuItem {...styles(option)}>Remove</ak.MenuItem>
         </ak.Menu>
       </ak.MenuProvider>
       <ak.MenuProvider>
         <ak.MenuButton
           id={`task-${task()}-priority`}
-          {...popoverDisclosure.html()}
+          {...styles(popoverDisclosure)}
         >
           Priority
         </ak.MenuButton>
         <ak.Menu
           gutter={4}
-          {...popover.html()}
+          {...styles(popover)}
           render={(props) => (
             <div
               {...props}
@@ -59,11 +60,11 @@ function TaskMenus() {
             />
           )}
         >
-          <ak.MenuItem {...option.html()}>High</ak.MenuItem>
-          <ak.MenuItem {...option.html()}>Low</ak.MenuItem>
+          <ak.MenuItem {...styles(option)}>High</ak.MenuItem>
+          <ak.MenuItem {...styles(option)}>Low</ak.MenuItem>
         </ak.Menu>
       </ak.MenuProvider>
-      <ak.Button {...button.html()} onClick={() => setTask(task() + 1)}>
+      <ak.Button {...styles(button)} onClick={() => setTask(task() + 1)}>
         Next task
       </ak.Button>
     </div>
@@ -76,11 +77,11 @@ function InvoiceMenuButton() {
     <>
       <ak.MenuButton
         id={saved() ? "invoice-1-actions" : "invoice-draft-actions"}
-        {...popoverDisclosure.html()}
+        {...styles(popoverDisclosure)}
       >
         Invoice actions
       </ak.MenuButton>
-      <ak.Button {...button.html()} onClick={() => setSaved(true)}>
+      <ak.Button {...styles(button)} onClick={() => setSaved(true)}>
         Save invoice
       </ak.Button>
     </>
@@ -94,9 +95,9 @@ function InvoiceMenu() {
     <div class="flex gap-2">
       <ak.MenuProvider>
         <InvoiceMenuButton />
-        <ak.Menu gutter={4} hideOnInteractOutside={false} {...popover.html()}>
-          <ak.MenuItem {...option.html()}>Send</ak.MenuItem>
-          <ak.MenuItem {...option.html()}>Print</ak.MenuItem>
+        <ak.Menu gutter={4} hideOnInteractOutside={false} {...styles(popover)}>
+          <ak.MenuItem {...styles(option)}>Send</ak.MenuItem>
+          <ak.MenuItem {...styles(option)}>Print</ak.MenuItem>
         </ak.Menu>
       </ak.MenuProvider>
     </div>
@@ -113,13 +114,13 @@ function ReplacedButtonMenu() {
       <ak.MenuButton
         id="initial-disclosure"
         store={menu}
-        {...popoverDisclosure.html()}
+        {...styles(popoverDisclosure)}
       >
         Initial disclosure
       </ak.MenuButton>
       <button
         type="button"
-        {...button.html()}
+        {...styles(button)}
         onClick={(event) => menu.setDisclosureElement(event.currentTarget)}
       >
         Replacement disclosure
@@ -128,9 +129,9 @@ function ReplacedButtonMenu() {
         store={menu}
         gutter={4}
         hideOnInteractOutside={false}
-        {...popover.html()}
+        {...styles(popover)}
       >
-        <ak.MenuItem {...option.html()}>Edit</ak.MenuItem>
+        <ak.MenuItem {...styles(option)}>Edit</ak.MenuItem>
       </ak.Menu>
       <output aria-label="Current disclosure">
         {disclosureElement()?.textContent}
@@ -141,9 +142,9 @@ function ReplacedButtonMenu() {
 
 export function ShareMenu() {
   return (
-    <ak.Menu gutter={4} {...popover.html()}>
-      <ak.MenuItem {...option.html()}>Copy link</ak.MenuItem>
-      <ak.MenuItem {...option.html()}>Send email</ak.MenuItem>
+    <ak.Menu gutter={4} {...styles(popover)}>
+      <ak.MenuItem {...styles(option)}>Copy link</ak.MenuItem>
+      <ak.MenuItem {...styles(option)}>Send email</ak.MenuItem>
     </ak.Menu>
   );
 }
@@ -161,7 +162,7 @@ export default function Example({ LazyMenu = ShareMenu }: ExampleProps) {
       <InvoiceMenu />
       <ReplacedButtonMenu />
       <ak.MenuProvider>
-        <ak.MenuButton {...popoverDisclosure.html()}>Share</ak.MenuButton>
+        <ak.MenuButton {...styles(popoverDisclosure)}>Share</ak.MenuButton>
         <Loading fallback={null}>
           <LazyMenu />
         </Loading>

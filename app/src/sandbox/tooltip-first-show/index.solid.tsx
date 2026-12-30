@@ -2,6 +2,7 @@ import * as ak from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { tooltip } from "@ariakit/ui/styles/tooltip";
 import { createSignal, Show } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 // The store gets the open state from the Tooltip component, so the tooltip must
 // render for this to work, even though it was never open before.
@@ -10,14 +11,14 @@ function ControlledTooltip() {
   return (
     <ak.TooltipProvider>
       <ak.TooltipAnchor<typeof ak.Button<"button">>
-        render={(props) => <ak.Button {...props} {...button.html()} />}
+        render={(props) => <ak.Button {...props} {...styles(button)} />}
         onClick={() => setOpen(true)}
         showOnHover={false}
       >
         Copy link
       </ak.TooltipAnchor>
       <ak.Tooltip
-        {...tooltip.html()}
+        {...styles(tooltip)}
         open={open()}
         onClose={() => setOpen(false)}
       >
@@ -34,18 +35,18 @@ function LabelTooltip() {
     <Show
       when={show()}
       fallback={
-        <ak.Button {...button.html()} onClick={() => setShow(true)}>
+        <ak.Button {...styles(button)} onClick={() => setShow(true)}>
           Show favorites
         </ak.Button>
       }
     >
       <ak.TooltipProvider type="label">
         <ak.TooltipAnchor<typeof ak.Button<"button">>
-          render={(props) => <ak.Button {...props} {...button.html()} />}
+          render={(props) => <ak.Button {...props} {...styles(button)} />}
         >
           ★
         </ak.TooltipAnchor>
-        <ak.Tooltip {...tooltip.html()}>Add to favorites</ak.Tooltip>
+        <ak.Tooltip {...styles(tooltip)}>Add to favorites</ak.Tooltip>
       </ak.TooltipProvider>
     </Show>
   );
@@ -56,20 +57,20 @@ export default function Example() {
     <div class="flex flex-wrap gap-20 p-20">
       <ak.TooltipProvider timeout={20} hideTimeout={20}>
         <ak.TooltipAnchor<typeof ak.Button<"button">>
-          render={(props) => <ak.Button {...props} {...button.html()} />}
+          render={(props) => <ak.Button {...props} {...styles(button)} />}
         >
           Bold
         </ak.TooltipAnchor>
-        <ak.Tooltip {...tooltip.html()}>Makes the text bold</ak.Tooltip>
+        <ak.Tooltip {...styles(tooltip)}>Makes the text bold</ak.Tooltip>
       </ak.TooltipProvider>
       <ak.TooltipProvider>
         <ak.TooltipAnchor<typeof ak.Button<"button">>
-          render={(props) => <ak.Button {...props} {...button.html()} />}
+          render={(props) => <ak.Button {...props} {...styles(button)} />}
           aria-describedby="save-description"
         >
           Save
         </ak.TooltipAnchor>
-        <ak.Tooltip {...tooltip.html()} id="save-description">
+        <ak.Tooltip {...styles(tooltip)} id="save-description">
           Saves a copy to your account
         </ak.Tooltip>
       </ak.TooltipProvider>
@@ -77,21 +78,21 @@ export default function Example() {
       <LabelTooltip />
       <ak.TooltipProvider>
         <ak.TooltipAnchor<typeof ak.Button<"button">>
-          render={(props) => <ak.Button {...props} {...button.html()} />}
+          render={(props) => <ak.Button {...props} {...styles(button)} />}
         >
           Zoom
         </ak.TooltipAnchor>
-        <ak.Tooltip {...tooltip.html()} alwaysVisible>
+        <ak.Tooltip {...styles(tooltip)} alwaysVisible>
           Zoom level: 100%
         </ak.Tooltip>
       </ak.TooltipProvider>
       <ak.TooltipProvider>
         <ak.TooltipAnchor<typeof ak.Button<"button">>
-          render={(props) => <ak.Button {...props} {...button.html()} />}
+          render={(props) => <ak.Button {...props} {...styles(button)} />}
         >
           Sync
         </ak.TooltipAnchor>
-        <ak.Tooltip {...tooltip.html()} hidden={false}>
+        <ak.Tooltip {...styles(tooltip)} hidden={false}>
           Last sync: today
         </ak.Tooltip>
       </ak.TooltipProvider>

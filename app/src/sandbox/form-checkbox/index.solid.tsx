@@ -2,6 +2,7 @@ import * as ak from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { checkbox } from "@ariakit/ui/styles/checkbox";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const toppings = ["Basil", "Garlic", "Olives"];
 
@@ -22,7 +23,7 @@ function PizzaForm() {
             <ak.FormCheckbox
               name={form.names.toppings}
               value={topping}
-              {...checkbox.html()}
+              {...styles(checkbox)}
             />
             {topping}
           </label>
@@ -34,13 +35,13 @@ function PizzaForm() {
           name={form.names.toppings}
           value="Surprise me"
           onChange={() => form.setValue(form.names.toppings, [])}
-          {...checkbox.html()}
+          {...styles(checkbox)}
         />
         Surprise me
       </label>
       <ak.Button
         onClick={() => form.setValue(form.names.toppings, ["Garlic", "Olives"])}
-        {...button.html()}
+        {...styles(button)}
       >
         Use the special
       </ak.Button>
@@ -53,11 +54,11 @@ function PizzaForm() {
             input.click();
           }
         }}
-        {...button.html()}
+        {...styles(button)}
       >
         Add all the toppings
       </ak.Button>
-      <ak.FormReset {...button.html()}>Reset</ak.FormReset>
+      <ak.FormReset {...styles(button)}>Reset</ak.FormReset>
       <output>Order: {values().toppings.join(", ") || "plain"}</output>
     </ak.Form>
   );
@@ -85,7 +86,7 @@ function SidesForm() {
             <ak.FormCheckbox
               name={form.names.sides}
               value={side}
-              {...checkbox.html()}
+              {...styles(checkbox)}
             />
             {side}
           </label>

@@ -6,6 +6,7 @@ import { option } from "@ariakit/ui/styles/option";
 import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
 import type { JSX } from "@solidjs/web";
 import { createSignal, onSettled } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const fruits = ["Apple", "Banana", "Orange"];
 
@@ -14,22 +15,22 @@ function CitySelect() {
   const [recent, setRecent] = createSignal(true);
   return (
     <ak.SelectProvider defaultValue="">
-      <ak.Select aria-label="City" {...popoverDisclosure.html()}>
+      <ak.Select aria-label="City" {...styles(popoverDisclosure)}>
         Choose a city
       </ak.Select>
-      <ak.SelectPopover aria-label="Cities" {...popover.html()}>
+      <ak.SelectPopover aria-label="Cities" {...styles(popover)}>
         {recent() ? (
           <>
             <ak.SelectList aria-label="Recent cities">
-              <ak.SelectItem value="Lisbon" {...option.html()} />
+              <ak.SelectItem value="Lisbon" {...styles(option)} />
             </ak.SelectList>
-            <ak.Button onClick={() => setRecent(false)} {...button.html()}>
+            <ak.Button onClick={() => setRecent(false)} {...styles(button)}>
               Show all cities
             </ak.Button>
           </>
         ) : (
           ["Lisbon", "Oslo", "Tokyo"].map((city) => (
-            <ak.SelectItem value={city} {...option.html()} />
+            <ak.SelectItem value={city} {...styles(option)} />
           ))
         )}
       </ak.SelectPopover>
@@ -48,7 +49,7 @@ function FolderList() {
         aria-label="Folders"
       >
         {["Inbox", "Archive"].map((folder) => (
-          <ak.SelectItem value={folder} {...option.html()} />
+          <ak.SelectItem value={folder} {...styles(option)} />
         ))}
       </ak.SelectList>
     </ak.SelectProvider>
@@ -60,14 +61,14 @@ function CategorySelect() {
   return (
     <ak.ComboboxProvider>
       <ak.SelectProvider defaultValue="Fruits">
-        <ak.Select aria-label="Category" {...popoverDisclosure.html()} />
-        <ak.SelectPopover aria-label="Categories" {...popover.html()}>
-          <ak.Combobox aria-label="Search categories" {...input.html()} />
+        <ak.Select aria-label="Category" {...styles(popoverDisclosure)} />
+        <ak.SelectPopover aria-label="Categories" {...styles(popover)}>
+          <ak.Combobox aria-label="Search categories" {...styles(input)} />
           <ak.ComboboxList role="tree" aria-label="Category tree">
             {["Fruits", "Vegetables"].map((category) => (
               <ak.SelectItem
                 value={category}
-                {...option.html()}
+                {...styles(option)}
                 render={(props) => <ak.ComboboxItem {...props} />}
               />
             ))}
@@ -82,8 +83,8 @@ function FormatToolbar() {
   return (
     <ak.ToolbarProvider>
       <ak.Toolbar aria-label="Format" class="flex gap-2">
-        <ak.ToolbarItem {...button.html()}>Bold</ak.ToolbarItem>
-        <ak.ToolbarItem {...button.html()}>Italic</ak.ToolbarItem>
+        <ak.ToolbarItem {...styles(button)}>Bold</ak.ToolbarItem>
+        <ak.ToolbarItem {...styles(button)}>Italic</ak.ToolbarItem>
       </ak.Toolbar>
     </ak.ToolbarProvider>
   );
@@ -92,10 +93,12 @@ function FormatToolbar() {
 function NoteDialog() {
   return (
     <ak.DialogProvider>
-      <ak.DialogDisclosure {...button.html()}>Write a note</ak.DialogDisclosure>
-      <ak.Dialog unmountOnHide aria-label="Note" {...dialog.html()}>
+      <ak.DialogDisclosure {...styles(button)}>
+        Write a note
+      </ak.DialogDisclosure>
+      <ak.Dialog unmountOnHide aria-label="Note" {...styles(dialog)}>
         <FormatToolbar />
-        <ak.DialogDismiss {...button.html()}>Close</ak.DialogDismiss>
+        <ak.DialogDismiss {...styles(button)}>Close</ak.DialogDismiss>
       </ak.Dialog>
     </ak.DialogProvider>
   );
@@ -105,20 +108,22 @@ function NoteDialog() {
 function FruitDialog() {
   return (
     <ak.DialogProvider>
-      <ak.DialogDisclosure {...button.html()}>Find a fruit</ak.DialogDisclosure>
-      <ak.Dialog unmountOnHide aria-label="Fruit finder" {...dialog.html()}>
+      <ak.DialogDisclosure {...styles(button)}>
+        Find a fruit
+      </ak.DialogDisclosure>
+      <ak.Dialog unmountOnHide aria-label="Fruit finder" {...styles(dialog)}>
         {/* Solid resolves dialog focus after the items register, so use the
             combobox's automatic selection for the open list. */}
         <ak.ComboboxProvider defaultOpen>
           <ak.ComboboxList aria-label="Results">
             {fruits.map((fruit) => (
-              <ak.ComboboxItem value={fruit} {...option.html()} />
+              <ak.ComboboxItem value={fruit} {...styles(option)} />
             ))}
           </ak.ComboboxList>
           <ak.Combobox
             autoSelect="always"
             aria-label="Search fruits"
-            {...input.html()}
+            {...styles(input)}
           />
         </ak.ComboboxProvider>
       </ak.Dialog>
@@ -151,14 +156,14 @@ function SeatGrid(props: { children: JSX.Element }) {
 function SeatDialog() {
   return (
     <ak.DialogProvider>
-      <ak.DialogDisclosure {...button.html()}>
+      <ak.DialogDisclosure {...styles(button)}>
         Choose a seat
       </ak.DialogDisclosure>
-      <ak.Dialog unmountOnHide aria-label="Seat finder" {...dialog.html()}>
+      <ak.Dialog unmountOnHide aria-label="Seat finder" {...styles(dialog)}>
         <SeatGrid>
           <ak.CompositeRow role="row" aria-setsize={2} class="flex gap-2">
             {["1A", "1B"].map((seat) => (
-              <ak.CompositeItem role="gridcell" {...button.html()}>
+              <ak.CompositeItem role="gridcell" {...styles(button)}>
                 {seat}
               </ak.CompositeItem>
             ))}
@@ -173,7 +178,7 @@ function FormatTabs() {
   return (
     <ak.TabProvider defaultSelectedId="text">
       <ak.TabList aria-label="Tools">
-        <ak.Tab id="text" {...button.html()}>
+        <ak.Tab id="text" {...styles(button)}>
           Text
         </ak.Tab>
       </ak.TabList>

@@ -1,6 +1,7 @@
 import { input } from "@ariakit/ui/styles/input";
 import { optionLabel, optionSlot, option } from "@ariakit/ui/styles/option";
 import { createSignal, For } from "solid-js";
+import { styles } from "../styles.solid.ts";
 import * as Ariakit from "./ariakit-experimental.solid.ts";
 
 export default function Example() {
@@ -9,16 +10,16 @@ export default function Example() {
     <div class="wrapper">
       <Ariakit.TagProvider values={values()} setValues={setValues}>
         <Ariakit.TagLabel>Tags</Ariakit.TagLabel>
-        <Ariakit.TagControl {...input.html()}>
+        <Ariakit.TagControl {...styles(input)}>
           <Ariakit.TagList style={{ display: "contents" }}>
             <For each={values()}>
               {(value) => (
                 <Ariakit.Tag
                   value={value}
-                  {...option.html({ $lightnessOffset: true })}
+                  {...styles(option, { $lightnessOffset: true })}
                 >
-                  <span {...optionLabel.html()}>{value}</span>
-                  <span {...optionSlot.html()}>
+                  <span {...styles(optionLabel)}>{value}</span>
+                  <span {...styles(optionSlot)}>
                     <Ariakit.TagRemove />
                   </span>
                 </Ariakit.Tag>

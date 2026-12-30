@@ -2,6 +2,7 @@ import * as ak from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { input } from "@ariakit/ui/styles/input";
 import { Repeat, createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const participantCount = 100;
 
@@ -18,7 +19,7 @@ function Field({ name, label }: FieldProps) {
   return (
     <div>
       <ak.FormLabel name={name}>{label}</ak.FormLabel>
-      <ak.FormInput name={name} required {...input.html()} />
+      <ak.FormInput name={name} required {...styles(input)} />
       {/* Reserve the space so that an error doesn't move the fields below. */}
       <ak.FormError name={name} class="min-h-6" />
     </div>
@@ -41,7 +42,7 @@ function ParticipantForm() {
       <ak.FormPush
         name={form.names.participants}
         value={createParticipant()}
-        {...button.html()}
+        {...styles(button)}
       >
         Add participant
       </ak.FormPush>
@@ -65,7 +66,7 @@ export default function Example() {
   const [open, setOpen] = createSignal(false);
   return (
     <div class="grid gap-4">
-      <ak.Button onClick={() => setOpen(true)} {...button.html()}>
+      <ak.Button onClick={() => setOpen(true)} {...styles(button)}>
         Edit participants
       </ak.Button>
       {open() && <ParticipantForm />}

@@ -2,6 +2,7 @@ import { Button } from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { input, inputField, inputLabel } from "@ariakit/ui/styles/input";
 import { createSignal, createUniqueId, flush } from "solid-js";
+import { styles } from "../styles.solid.ts";
 import { SelectField } from "./select-field.solid.tsx";
 import type { SelectComponent } from "./select-field.solid.tsx";
 
@@ -48,10 +49,10 @@ function OrderForm({ component }: FormProps) {
         defaultValue={["Nuts"]}
       />
       <div class="flex gap-2">
-        <Button {...button.html()} type="submit">
+        <Button {...styles(button)} type="submit">
           Order
         </Button>
-        <Button {...button.html()} type="reset">
+        <Button {...styles(button)} type="reset">
           Reset
         </Button>
       </div>
@@ -83,10 +84,10 @@ function ShippingForm({ component }: FormProps) {
         setValue={setCountry}
       />
       <div class="flex gap-2">
-        <Button {...button.html()} type="submit">
+        <Button {...styles(button)} type="submit">
           Ship
         </Button>
-        <Button {...button.html()} type="reset">
+        <Button {...styles(button)} type="reset">
           Reset
         </Button>
       </div>
@@ -120,12 +121,12 @@ function SignUpForm({ component }: FormProps) {
         form.reset();
       }}
     >
-      <div {...inputField.html()}>
-        <label {...inputLabel.html()} for={id}>
+      <div {...styles(inputField)}>
+        <label {...styles(inputLabel)} for={id}>
           Username
         </label>
         <input
-          {...input.html()}
+          {...styles(input)}
           id={id}
           name="username"
           defaultValue={username()}
@@ -138,7 +139,7 @@ function SignUpForm({ component }: FormProps) {
         items={countries}
         defaultValue="United States"
       />
-      <Button {...button.html()} type="submit">
+      <Button {...styles(button)} type="submit">
         Create account
       </Button>
       <p role="status">{message()}</p>
@@ -176,19 +177,19 @@ function DeliveryForm({ component }: FormProps) {
           defaultValue="Noon"
         />
         <div class="flex gap-2">
-          <Button {...button.html()} type="submit">
+          <Button {...styles(button)} type="submit">
             Deliver
           </Button>
-          <Button {...button.html()} type="reset">
+          <Button {...styles(button)} type="reset">
             Reset
           </Button>
         </div>
       </form>
-      <Button {...button.html()} onClick={() => setLoaded(true)}>
+      <Button {...styles(button)} onClick={() => setLoaded(true)}>
         Load times
       </Button>
       <Button
-        {...button.html()}
+        {...styles(button)}
         onClick={() => {
           formRef?.reset();
           formRef?.reset();
@@ -197,7 +198,7 @@ function DeliveryForm({ component }: FormProps) {
         Reset twice
       </Button>
       <Button
-        {...button.html()}
+        {...styles(button)}
         onClick={() => setIncluded((included) => !included)}
       >
         {included() ? "Exclude time" : "Include time"}
@@ -240,7 +241,7 @@ function NewsletterForm({ component }: FormProps) {
         items={["Daily", "Weekly", "Monthly"]}
         defaultValue="Weekly"
       />
-      <Button {...button.html()} type="submit">
+      <Button {...styles(button)} type="submit">
         {subscribed() ? "Confirm" : "Subscribe"}
       </Button>
       <p role="status">{message()}</p>

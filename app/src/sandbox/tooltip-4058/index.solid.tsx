@@ -7,6 +7,7 @@ import { tooltip } from "@ariakit/ui/styles/tooltip";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 declare module "@solidjs/web" {
   namespace JSX {
@@ -65,7 +66,7 @@ function Panel(props: PanelProps) {
       role="region"
       aria-label={props.label}
       tabindex={0}
-      {...frame.html({
+      {...styles(frame, {
         $border: true,
         $rounded: "xl",
         $p: 4,
@@ -98,12 +99,12 @@ function TooltipButton({
     <ak.TooltipProvider {...props}>
       <ak.TooltipAnchor<"button">
         render={(props) => (
-          <button {...props} type="button" {...button.html()} />
+          <button {...props} type="button" {...styles(button)} />
         )}
       >
         {label}
       </ak.TooltipAnchor>
-      <ak.Tooltip {...tooltip.html()} {...tooltipProps}>
+      <ak.Tooltip {...styles(tooltip)} {...tooltipProps}>
         {description}
       </ak.Tooltip>
     </ak.TooltipProvider>
@@ -115,7 +116,7 @@ function NativeDialog() {
   return (
     <>
       <ak.Button
-        {...button.html({ $border: true })}
+        {...styles(button, { $border: true })}
         onClick={() => dialogRef?.showModal()}
       >
         Open native dialog
@@ -125,7 +126,12 @@ function NativeDialog() {
           dialogRef = element;
         }}
         aria-label="Native dialog"
-        {...frame.html({ $layer: true, $border: true, $rounded: "xl", $p: 4 })}
+        {...styles(frame, {
+          $layer: true,
+          $border: true,
+          $rounded: "xl",
+          $p: 4,
+        })}
       >
         {/* The dialog is in the top layer, so the tooltip renders inside it
             instead of in a portal. */}
@@ -137,7 +143,7 @@ function NativeDialog() {
           />
         </Panel>
         <ak.Button
-          {...button.html({ $border: true })}
+          {...styles(button, { $border: true })}
           onClick={() => dialogRef?.close()}
         >
           Close
@@ -220,13 +226,13 @@ function Notification() {
         <ak.TooltipAnchor<"button">
           onClick={() => setDismissed(true)}
           render={(props) => (
-            <button {...props} type="button" {...button.html()} />
+            <button {...props} type="button" {...styles(button)} />
           )}
         >
           Dismiss
         </ak.TooltipAnchor>
       )}
-      <ak.Tooltip {...tooltip.html()}>Dismiss this notification</ak.Tooltip>
+      <ak.Tooltip {...styles(tooltip)}>Dismiss this notification</ak.Tooltip>
     </ak.TooltipProvider>
   );
 }
@@ -270,15 +276,17 @@ export default function Example() {
       </Panel>
       <Panel label="Contributors">
         <ak.HovercardProvider>
-          <ak.HovercardAnchor href="#ariakit" {...link.html()}>
+          <ak.HovercardAnchor href="#ariakit" {...styles(link)}>
             @ariakit
           </ak.HovercardAnchor>
-          <ak.Hovercard {...popover.html()}>
+          <ak.Hovercard {...styles(popover)}>
             <ak.HovercardHeading>Ariakit</ak.HovercardHeading>
             <div class="flex gap-2">
-              <ak.Button {...button.html({ $border: true })}>Follow</ak.Button>
+              <ak.Button {...styles(button, { $border: true })}>
+                Follow
+              </ak.Button>
               <ak.PopoverProvider>
-                <ak.PopoverDisclosure {...button.html({ $border: true })}>
+                <ak.PopoverDisclosure {...styles(button, { $border: true })}>
                   Share profile
                 </ak.PopoverDisclosure>
                 {/* Page styles don't reach into the overlay layer. */}
@@ -296,11 +304,11 @@ export default function Example() {
                 </ak.Popover>
               </ak.PopoverProvider>
               <ak.MenuProvider>
-                <ak.MenuButton {...button.html({ $border: true })}>
+                <ak.MenuButton {...styles(button, { $border: true })}>
                   Profile actions
                 </ak.MenuButton>
-                <ak.Menu portal {...popover.html()}>
-                  <ak.MenuItem {...button.html()}>
+                <ak.Menu portal {...styles(popover)}>
+                  <ak.MenuItem {...styles(button)}>
                     Copy profile link
                   </ak.MenuItem>
                 </ak.Menu>
@@ -311,23 +319,23 @@ export default function Example() {
       </Panel>
       <Panel label="Filters">
         <ak.PopoverProvider>
-          <ak.PopoverDisclosure {...button.html({ $border: true })}>
+          <ak.PopoverDisclosure {...styles(button, { $border: true })}>
             Filter
           </ak.PopoverDisclosure>
-          <ak.Popover autoFocusOnShow={false} {...popover.html()}>
+          <ak.Popover autoFocusOnShow={false} {...styles(popover)}>
             Filter options
           </ak.Popover>
         </ak.PopoverProvider>
       </Panel>
       <Panel label="Sorting">
         <ak.PopoverProvider>
-          <ak.PopoverDisclosure {...button.html({ $border: true })}>
+          <ak.PopoverDisclosure {...styles(button, { $border: true })}>
             Sort
           </ak.PopoverDisclosure>
           <ak.Popover
             autoFocusOnShow={false}
             hideWhenAnchorHidden
-            {...popover.html()}
+            {...styles(popover)}
           >
             Sort options
           </ak.Popover>
@@ -335,12 +343,12 @@ export default function Example() {
       </Panel>
       <Panel label="Actions">
         <ak.MenuProvider>
-          <ak.MenuButton {...button.html({ $border: true })}>
+          <ak.MenuButton {...styles(button, { $border: true })}>
             More actions
           </ak.MenuButton>
-          <ak.Menu autoFocusOnShow={false} {...popover.html()}>
-            <ak.MenuItem {...button.html()}>Rename</ak.MenuItem>
-            <ak.MenuItem {...button.html()}>Delete</ak.MenuItem>
+          <ak.Menu autoFocusOnShow={false} {...styles(popover)}>
+            <ak.MenuItem {...styles(button)}>Rename</ak.MenuItem>
+            <ak.MenuItem {...styles(button)}>Delete</ak.MenuItem>
           </ak.Menu>
         </ak.MenuProvider>
       </Panel>

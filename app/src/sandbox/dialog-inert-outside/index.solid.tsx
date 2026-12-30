@@ -2,6 +2,7 @@ import * as ak from "@ariakit/solid";
 import { button } from "@ariakit/ui/styles/button";
 import { dialog } from "@ariakit/ui/styles/dialog";
 import { createSignal } from "solid-js";
+import { styles } from "../styles.solid.ts";
 
 const tasks = Array.from({ length: 40 }, (_, index) => `Task ${index + 1}`);
 
@@ -12,13 +13,13 @@ function SettingsDialogs() {
   const saved = ak.createDialogStore();
   return (
     <>
-      <ak.DialogDisclosure store={settings} {...button.html()}>
+      <ak.DialogDisclosure store={settings} {...styles(button)}>
         Open settings
       </ak.DialogDisclosure>
       <ak.Dialog
         store={settings}
         unmountOnHide
-        {...dialog.html({ class: "flex flex-col gap-3" })}
+        {...styles(dialog, { class: "flex flex-col gap-3" })}
       >
         <ak.DialogHeading>Settings</ak.DialogHeading>
         <label class="flex flex-col gap-1">
@@ -26,7 +27,7 @@ function SettingsDialogs() {
           <input class="rounded border px-2 py-1" />
         </label>
         <ak.Button
-          {...button.html()}
+          {...styles(button)}
           onClick={() => {
             settings.hide();
             saved.show();
@@ -38,10 +39,10 @@ function SettingsDialogs() {
       <ak.Dialog
         store={saved}
         unmountOnHide
-        {...dialog.html({ class: "flex flex-col gap-3" })}
+        {...styles(dialog, { class: "flex flex-col gap-3" })}
       >
         <ak.DialogHeading>Saved</ak.DialogHeading>
-        <ak.DialogDismiss {...button.html()}>Done</ak.DialogDismiss>
+        <ak.DialogDismiss {...styles(button)}>Done</ak.DialogDismiss>
       </ak.Dialog>
     </>
   );
@@ -52,17 +53,19 @@ function SettingsDialogs() {
 function FiltersDialog() {
   return (
     <ak.DialogProvider>
-      <ak.DialogDisclosure {...button.html()}>Open filters</ak.DialogDisclosure>
+      <ak.DialogDisclosure {...styles(button)}>
+        Open filters
+      </ak.DialogDisclosure>
       <ak.Dialog
         backdrop={false}
         unmountOnHide
-        {...dialog.html({
+        {...styles(dialog, {
           $placement: "top-end",
           class: "flex flex-col gap-3",
         })}
       >
         <ak.DialogHeading>Filters</ak.DialogHeading>
-        <ak.DialogDismiss {...button.html()}>Apply</ak.DialogDismiss>
+        <ak.DialogDismiss {...styles(button)}>Apply</ak.DialogDismiss>
       </ak.Dialog>
     </ak.DialogProvider>
   );
@@ -75,7 +78,9 @@ function ProfileDialog() {
   const [editing, setEditing] = createSignal(false);
   return (
     <ak.DialogProvider>
-      <ak.DialogDisclosure {...button.html()}>Open profile</ak.DialogDisclosure>
+      <ak.DialogDisclosure {...styles(button)}>
+        Open profile
+      </ak.DialogDisclosure>
       <ak.Dialog<"form">
         render={
           editing()
@@ -84,7 +89,7 @@ function ProfileDialog() {
               )
             : undefined
         }
-        {...dialog.html({ class: "flex flex-col gap-3" })}
+        {...styles(dialog, { class: "flex flex-col gap-3" })}
       >
         <ak.DialogHeading>Profile</ak.DialogHeading>
         {editing() ? (
@@ -95,10 +100,10 @@ function ProfileDialog() {
         ) : (
           <p>No bio yet.</p>
         )}
-        <ak.Button {...button.html()} onClick={() => setEditing(true)}>
+        <ak.Button {...styles(button)} onClick={() => setEditing(true)}>
           Edit profile
         </ak.Button>
-        <ak.DialogDismiss {...button.html()}>Close</ak.DialogDismiss>
+        <ak.DialogDismiss {...styles(button)}>Close</ak.DialogDismiss>
       </ak.Dialog>
     </ak.DialogProvider>
   );
@@ -118,7 +123,7 @@ export default function Example() {
         {tasks.map((task) => (
           <li>
             <ak.Button
-              {...button.html()}
+              {...styles(button)}
               onClick={() => setCompleted((count) => count + 1)}
             >
               Complete {task}
