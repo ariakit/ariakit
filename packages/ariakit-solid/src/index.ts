@@ -1,3 +1,6 @@
+export * from "./button.ts";
+export * from "./command.ts";
+export * from "./focusable.ts";
 export * from "./group.ts";
 export * from "./heading.ts";
 export * from "./role.ts";

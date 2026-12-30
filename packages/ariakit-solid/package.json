@@ -55,6 +55,9 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./button": "./src/button.ts",
+    "./command": "./src/command.ts",
+    "./focusable": "./src/focusable.ts",
     "./group": "./src/group.ts",
     "./heading": "./src/heading.ts",
     "./role": "./src/role.ts",

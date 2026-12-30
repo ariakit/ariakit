@@ -51,6 +51,9 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./button/button": "./src/button/button.tsx",
+    "./command/command": "./src/command/command.tsx",
+    "./focusable/focusable": "./src/focusable/focusable.tsx",
     "./group/group": "./src/group/group.tsx",
     "./group/group-label": "./src/group/group-label.tsx",
     "./group/group-label-context": "./src/group/group-label-context.tsx",
