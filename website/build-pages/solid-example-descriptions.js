@@ -50,6 +50,13 @@ export const solidExampleDescriptions = {
     "Use tabs to narrow the results of a command search inside a dialog.",
   "dialog-details":
     "Enhance a native details element with a dialog after the page loads.",
+  "dialog-framer-motion":
+    "Animate a modal and its backdrop with Motion's DOM API.",
+  "dialog-radix": "Build a Radix-style dialog API with Solid render callbacks.",
+  "dialog-react-router":
+    "Control a post dialog with React Router's memory history.",
+  "dialog-react-toastify":
+    "Keep React Toastify notifications interactive while a Solid dialog is open.",
   "dialog-hide-warning":
     "Ask for confirmation before closing a dialog with an unsaved draft.",
   "dialog-menu":
@@ -105,6 +112,7 @@ export const solidExampleDescriptions = {
     "Check several options and summarize the selection on the trigger.",
   separator: "Render a horizontal rule with an explicit orientation.",
   tab: "Switch grocery lists by selecting a tab.",
+  "tab-react-router": "Select a tab using React Router's memory history.",
   "tab-panel-animated":
     "Animate the change between panels when you switch tabs.",
   toolbar: "Move between editing commands with the arrow keys.",

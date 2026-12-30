@@ -94,3 +94,81 @@ test("switching tabs updates the Solid picker and its search field", async ({
   await expect(page.getByPlaceholder("Find a tag...")).toBeVisible();
   expect(await icon.innerHTML()).not.toBe(branch);
 });
+
+test("the Motion dialog exits and can be opened again", async ({ page }) => {
+  await page.goto("/previews/dialog-framer-motion__solid");
+  const trigger = page.getByRole("button", { name: "Show modal" });
+  const dialog = page.getByRole("dialog", { name: "Success" });
+  await trigger.click();
+  await expect(dialog).toHaveCSS("opacity", "1");
+  await expect(page.locator(".backdrop")).toHaveCSS("opacity", "1");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(page.locator(".dialog")).toHaveCount(0);
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+});
+
+test("the Solid dialog wrapper exposes state and returns focus", async ({
+  page,
+}) => {
+  await page.goto("/previews/dialog-radix__solid");
+  const trigger = page.getByRole("button", { name: "Edit profile" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Edit profile" });
+  await expect(dialog).toHaveAttribute("data-state", "open");
+  await expect(page.locator(".DialogOverlay")).toHaveAttribute(
+    "data-state",
+    "open",
+  );
+  await dialog.getByLabel("Name", { exact: true }).fill("Jo");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("the route controls the Solid post dialog on Escape and submit", async ({
+  page,
+}) => {
+  await page.goto("/previews/dialog-react-router__solid");
+  const post = page.getByRole("link", { name: "Post" });
+  const input = page.getByRole("textbox", { name: "Post" });
+  await post.click();
+  await expect(input).toBeFocused();
+  await input.press("Escape");
+  await expect(input).toBeHidden();
+  await post.click();
+  await input.fill("A new post");
+  await page.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(input).toBeHidden();
+});
+
+test("a notification remains interactive outside the Solid modal", async ({
+  page,
+}) => {
+  await page.goto("/previews/dialog-react-toastify__solid");
+  await page.getByRole("button", { name: "Show modal" }).click();
+  const dialog = page.getByRole("dialog", { name: "Notification" });
+  await dialog.getByRole("button", { name: "Say Hello" }).click();
+  const toast = page.locator(".Toastify").getByRole("alert");
+  await expect(toast).toHaveText("Hello!");
+  await page
+    .locator(".Toastify")
+    .getByRole("button", { name: /close/i })
+    .click();
+  await expect(toast).toBeHidden();
+  await expect(dialog).toBeVisible();
+});
+
+test("routed Solid tabs select a new panel only on activation", async ({
+  page,
+}) => {
+  await page.goto("/previews/tab-react-router__solid");
+  await page.getByRole("tab", { name: "Vegetables" }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel).toContainText("Carrot");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Meat" })).toBeFocused();
+  await expect(panel).toContainText("Carrot");
+  await page.keyboard.press("Enter");
+  await expect(panel).toContainText("Beef");
+});
