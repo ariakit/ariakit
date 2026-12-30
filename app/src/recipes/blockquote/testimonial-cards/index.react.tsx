@@ -1,4 +1,8 @@
-import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@ariakit/ui/components/avatar.ariakit.react";
 import {
   Blockquote,
   BlockquoteCaption,
@@ -9,11 +13,13 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
+import { getPhoto } from "../../photos.ts";
 
 interface Testimonial {
   quote: string;
   name: string;
   initials: string;
+  photo: string;
   role: string;
   hue: "magenta" | "blue";
 }
@@ -24,6 +30,7 @@ const testimonials: Testimonial[] = [
       "We replaced three hand-made menus in one week, and the keyboard bugs went away with them.",
     name: "Rosa Delgado",
     initials: "RD",
+    photo: "1580489944761-15a19d654956",
     role: "Product manager, Northwind",
     hue: "magenta",
   },
@@ -32,6 +39,7 @@ const testimonials: Testimonial[] = [
       "Our design system finally behaves the same in every app, from the settings page to the editor.",
     name: "Kenji Sato",
     initials: "KS",
+    photo: "1540569014015-19a7be504e3a",
     role: "Engineering lead, Lumen",
     hue: "blue",
   },
@@ -63,7 +71,8 @@ export default function Example() {
                       it decorative. */}
                   <SlotFrameSlot $kind="box" $rowSpan={2}>
                     <Avatar $layer="brand" $hue={testimonial.hue}>
-                      {testimonial.initials}
+                      <AvatarImage {...getPhoto(testimonial.photo, 40)} />
+                      <AvatarFallback>{testimonial.initials}</AvatarFallback>
                     </Avatar>
                   </SlotFrameSlot>
                   <SlotFrameText>

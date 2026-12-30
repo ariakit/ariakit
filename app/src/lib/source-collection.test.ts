@@ -379,6 +379,29 @@ test("keeps imports of nested route files pointing at the shown files", async ()
   }
 });
 
+test("points the import of a helper from another folder at the shown file", async () => {
+  const root = await createRoot();
+  const exampleDir = join(root, "example");
+  const sharedDir = join(root, "shared");
+  const entry = join(exampleDir, "index.tsx");
+
+  try {
+    await mkdir(exampleDir);
+    await mkdir(sharedDir);
+    await writeFile(entry, 'export { data } from "#app/shared/data.ts";\n');
+    await writeFile(join(sharedDir, "data.ts"), "export const data = 1;\n");
+
+    const { files } = await collectSource({ entry });
+
+    expect(Object.keys(files)).toEqual(["index.tsx", "shared/data.ts"]);
+    expect(files["index.tsx"]?.content).toBe(
+      'export { data } from "./shared/data.ts";\n',
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("flattens shared alias imports without changing class order", async () => {
   const root = await createRoot();
   const exampleDir = join(root, "example");

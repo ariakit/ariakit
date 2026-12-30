@@ -10,6 +10,8 @@ These examples build horizontal carousels with the Ariakit UI `Carousel` compone
 
 The gallery starts with a classic carousel that shows one slide at a time, with dots below it. Then it shows a row of cards that scrolls one card at a time, several slides per view that change with the width, a row of filter chips, and a row of video thumbnails.
 
+In the Carousel example, the text sits on top of the photo. A black gradient between them keeps the white text readable, also on a bright photo. The Multiple Slides per View and Thumbnail Row examples get the photos of later slides with `loading="lazy"`, so the browser loads them when they come near.
+
 ## Components
 
 `Carousel` holds the parts and sets the kind. Without `$kind`, it's a classic carousel of slides. `$kind="row"` makes a row of content that scrolls freely, such as chips, thumbnails, or cards. `CarouselScroller` is the part that scrolls, and it renders a previous button before it and a next button after it. Put `CarouselSlide` elements in the viewport of a classic carousel, and any elements in a row.
@@ -33,14 +35,14 @@ The viewport clips its content on both axes, so focus rings, borders drawn as ri
 
 `$step` on `CarouselScroller` sets how far a row button scrolls: `view` moves by the visible width less the fades and buttons, and `item` moves to the next item. No press moves the row by less than the fade and button cover: `item` skips items closer than that, and a step that would leave less than that goes on to the end. Slide buttons move one slide at a time, even at the end of a row with several slides per view.
 
-`selectedId` and `setSelectedId` on `Carousel` follow the `CarouselSlide` at the start of the row, by its `id`. With several slides per view, the last slides all show at the end of the row, where the selection stays on the slide that a dot or a button picked, or that was selected before a resize, or goes to the last slide after a scroll. Setting `selectedId` scrolls to that slide. In the Carousel example, they give the buttons the color of the tip that shows, because the buttons sit beside the slides and take their colors from the carousel. `defaultSelectedId` starts the carousel at another slide. It scrolls there at once when script runs, so server-rendered HTML shows the first slide until then. A carousel that mounts hidden, such as in a tab panel that isn't selected, keeps its selection and shows that slide once it shows.
+`selectedId` and `setSelectedId` on `Carousel` follow the `CarouselSlide` at the start of the row, by its `id`. With several slides per view, the last slides all show at the end of the row, where the selection stays on the slide that a dot or a button picked, or that was selected before a resize, or goes to the last slide after a scroll. Setting `selectedId` scrolls to that slide. Use them to show something about the selected slide outside of the row, such as its caption. `defaultSelectedId` starts the carousel at another slide. It scrolls there at once when script runs, so server-rendered HTML shows the first slide until then. A carousel that mounts hidden, such as in a tab panel that isn't selected, keeps its selection and shows that slide once it shows.
 
 `CarouselTabList` holds a `CarouselTab` dot for each slide, and each dot picks the slide at its position. Render the dots from the same items as the slides, so they show on the server, before script runs:
 
 ```tsx
 <CarouselTabList>
-  {tips.map((tip) => (
-    <CarouselTab key={tip.id} />
+  {trips.map((trip) => (
+    <CarouselTab key={trip.title} />
   ))}
 </CarouselTabList>
 ```

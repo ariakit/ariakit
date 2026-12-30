@@ -1,4 +1,8 @@
-import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@ariakit/ui/components/avatar.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
   Nav,
@@ -11,16 +15,19 @@ import {
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import type { LucideIcon } from "lucide-react";
-import { Disc3, Heart, House, ListMusic, Search } from "lucide-react";
+import { Disc3, Heart, House, ListMusic, Mic, Search } from "lucide-react";
+import { getPhoto } from "../../photos.ts";
 import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
 
 interface Item {
   title: string;
   description: string;
-  icon?: LucideIcon;
+  // Shows on its own, or until the photo loads.
+  icon: LucideIcon;
   hue?: "orange" | "green" | "cyan" | "blue" | "magenta";
+  photo?: string;
   // Artists show a round photo instead of square cover art.
-  artist?: string;
+  artist?: boolean;
 }
 
 const library: Item[] = [
@@ -38,18 +45,32 @@ const library: Item[] = [
   },
   {
     title: "Night Drive",
-    description: "Album · The Midnight",
+    description: "Album · Luna Novak",
     icon: Disc3,
     hue: "magenta",
+    photo: "1519681393784-d120267933ba",
   },
-  { title: "Nina Simone", description: "Artist", artist: "NS" },
+  {
+    title: "Luna Novak",
+    description: "Artist",
+    icon: Mic,
+    photo: "1534528741775-53994a69daeb",
+    artist: true,
+  },
   {
     title: "Road Trip",
     description: "Playlist · 42 songs",
     icon: ListMusic,
     hue: "orange",
+    photo: "1469854523086-cc02fe5d8800",
   },
-  { title: "Miles Davis", description: "Artist", artist: "MD" },
+  {
+    title: "Halo Parade",
+    description: "Artist",
+    icon: Mic,
+    photo: "1493225457124-a3eb161ffa5f",
+    artist: true,
+  },
 ];
 
 function getPath(title: string) {
@@ -82,20 +103,21 @@ export default function Example() {
                 <RouterNavLink key={item.title} to={getPath(item.title)}>
                   {/* A two-row slot spans the title and the description. */}
                   <NavSlot $kind="box" $size="xl" $rowSpan={2}>
-                    {item.artist ? (
-                      <Avatar>{item.artist}</Avatar>
-                    ) : (
-                      // Cover art takes the full color of its hue, not the
-                      // tint of an avatar for a person.
-                      <Avatar
-                        $rounded="md"
-                        $layer="brand"
-                        $hue={item.hue}
-                        $mix={false}
-                      >
-                        {item.icon && <item.icon />}
-                      </Avatar>
-                    )}
+                    {/* Cover art takes the full color of its hue, not the tint
+                        of an avatar for a person. */}
+                    <Avatar
+                      $rounded={item.artist ? "full" : "md"}
+                      $layer={item.artist ? undefined : "brand"}
+                      $hue={item.hue}
+                      $mix={item.artist ? undefined : false}
+                    >
+                      {item.photo && (
+                        <AvatarImage {...getPhoto(item.photo, 48)} />
+                      )}
+                      <AvatarFallback>
+                        <item.icon />
+                      </AvatarFallback>
+                    </Avatar>
                   </NavSlot>
                   <NavLinkContent>
                     <NavLinkLabel>{item.title}</NavLinkLabel>

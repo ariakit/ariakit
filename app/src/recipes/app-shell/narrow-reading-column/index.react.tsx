@@ -39,6 +39,7 @@ import {
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
 import { BookOpen, Calendar, CircleUser, Hexagon } from "lucide-react";
 import { useState } from "react";
+import { getPhoto } from "../../photos.ts";
 
 export default function Example() {
   const [readingMode, setReadingMode] = useState(false);
@@ -96,14 +97,19 @@ export default function Example() {
             </Prose>
             <ShellFeature render={<figure />}>
               <Frame
-                $layer="brand"
-                $hue="blue"
-                $chroma="vivid"
+                $lightnessPush
                 $rounded="xl"
-                className="aspect-[16/9]"
+                $p="none"
+                render={
+                  <img
+                    {...getPhoto("1500534314209-a25ddb2bd429", 832, 468)}
+                    alt="Layers of dark hills that fade into a pale orange sky"
+                  />
+                }
+                className="aspect-video w-full object-cover"
               />
               <figcaption className="ak-ink-70 mt-3 text-center">
-                Light falls across a 40rem reading column.
+                Each ridge is quieter than the one in front of it.
               </figcaption>
             </ShellFeature>
             <Prose className={readingMode ? "text-lg leading-8" : undefined}>

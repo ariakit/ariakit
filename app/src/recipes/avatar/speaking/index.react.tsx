@@ -7,7 +7,7 @@ import {
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { AudioLines, MicOff } from "lucide-react";
 import { useState } from "react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 interface Person {
   name: string;

@@ -4,7 +4,7 @@ import {
   AvatarGroup,
   AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 interface Person {
   name: string;

@@ -10,6 +10,7 @@ import {
   SkeletonCircle,
   SkeletonLine,
 } from "@ariakit/ui/components/skeleton.ariakit.react";
+import { getPhoto } from "../../photos.ts";
 import { useRequest } from "../use-request.ts";
 
 const post = {
@@ -18,6 +19,7 @@ const post = {
   initials: "PR",
   date: "October 19, 2026",
   readingTime: "4 min read",
+  photo: "1499951360447-b19be8fe80f5",
   paragraphs: [
     "A loading state works best when it has the same shape as the content it replaces. Readers see where the title, the image, and the text will go, and nothing moves when they arrive.",
     "Each placeholder line takes the height of one line of text in its own font size, so a heading placeholder is taller than a paragraph placeholder.",
@@ -61,13 +63,15 @@ export default function Example() {
           </div>
         </div>
         <SkeletonBox $rounded="xl" className="aspect-5/2 w-full">
-          <Frame
-            $layer="brand"
-            $rounded="xl"
-            $p="none"
-            aria-hidden
-            className="aspect-5/2 w-full bg-radial-[at_25%_25%] from-white/25 to-transparent"
-          />
+          {data && (
+            <Frame
+              $lightnessPush
+              $rounded="xl"
+              $p="none"
+              render={<img {...getPhoto(data.photo, 576, 230)} alt="" />}
+              className="aspect-5/2 w-full object-cover"
+            />
+          )}
         </SkeletonBox>
         {paragraphLines.map((lines, index) => (
           <p key={index} className="leading-relaxed text-pretty">

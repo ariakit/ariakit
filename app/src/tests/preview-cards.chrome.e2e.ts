@@ -559,7 +559,6 @@ test("inline preview cards give size containers their widths before the client r
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await recordContainerStage(page, "horizontal");
-  await routePhotos(page);
   await gotoAndSettle(page, "/react/recipes/avatar/");
   const root = page.locator("html");
   const navigation = page.getByRole("navigation", { name: "Site" });
@@ -755,6 +754,7 @@ test("preview card frames show their loader where their page centers the example
     await released;
     await route.continue();
   });
+  await routePhotos(page);
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
   const title = "Tooltip";
   const article = page.getByRole("region", { name: title });
@@ -798,6 +798,7 @@ test("preview card frames show their loader at once while their first page loads
     await released;
     await route.continue();
   });
+  await routePhotos(page);
   await page.goto("/react/recipes/app-shell/", { waitUntil: "commit" });
   const iframe = page.locator('iframe[title="App Shell"]');
   const viewport = iframe.locator("xpath=..");
@@ -824,6 +825,10 @@ test("preview card frames show their loader on a reload once the page takes a wh
   // so the page stays in the state that its embed script reports while it
   // parses.
   const { promise: released, resolve: release } = Promise.withResolvers();
+  // The first route of a page clears the memory cache of the browser. Without
+  // that, the reloaded page gets its scripts from there and never waits. The
+  // page already has a route for its photos, so that one goes and comes back.
+  await page.unrouteAll();
   await page.route("**/*", async (route) => {
     const request = route.request();
     const type = request.resourceType();
@@ -832,6 +837,7 @@ test("preview card frames show their loader on a reload once the page takes a wh
     }
     await route.continue();
   });
+  await routePhotos(page);
   // The page measures the time from the busy state to the loader, since a test
   // that checks in between can be late on a busy machine.
   const loaderDelay = viewport.evaluate(

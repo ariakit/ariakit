@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import { isFramework } from "#app/lib/framework.ts";
 import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import { test } from "#app/test-utils/fixtures.ts";
-import { routePhotos } from "#app/test-utils/photos.ts";
 import {
   flushFrames,
   gotoAndHydrate,
@@ -78,8 +77,6 @@ for (let batch = 0; batch < BATCH_COUNT; batch++) {
     test.setTimeout(
       paths.length * TIMEOUT_PER_STEP + SETTLED_CONTENT.size * SETTLED_TIMEOUT,
     );
-
-    await routePhotos(page);
 
     for (const path of paths) {
       const id = path.replace(/^\/+/, "");

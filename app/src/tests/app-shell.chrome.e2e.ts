@@ -127,6 +127,7 @@ test("saved panel states apply before the panels render", async ({ page }) => {
     });
     observer.observe(document, { childList: true, subtree: true });
   });
+  await routePhotos(page);
   await page.goto(recipePath);
   await expect(page.locator("html")).toHaveAttribute(
     "data-panel-states",
@@ -172,7 +173,6 @@ test("closed theme panel takes no space when the page is styled before its style
     await expect(root).toHaveAttribute("data-theme-early-width");
     await route.continue();
   });
-  await routePhotos(page);
   // The style sheet blocks the first inline script of the page. On this page,
   // that script is in the theme panel, so the panel parses before the style.
   // Only a production build can show the bug, because the development server
@@ -477,6 +477,7 @@ for (const { name, from } of [
   { name: "Components", from: recipePath },
 ]) {
   test(`top bar links ${name} to its first entry`, async ({ page }) => {
+    await routePhotos(page);
     await gotoAndSettle(page, from);
     const main = page.getByRole("navigation", { name: "Main" });
     await expect(main.getByRole("link", { name })).not.toHaveAttribute(

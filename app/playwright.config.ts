@@ -144,7 +144,12 @@ export default defineConfig({
           use: {
             ...devices["Desktop Chrome"],
             launchOptions: {
-              args: ["--enable-precise-memory-info"],
+              args: [
+                "--enable-precise-memory-info",
+                // Each sample has its own context, without a route for the
+                // photos of the examples. They fail at once instead.
+                "--host-resolver-rules=MAP images.unsplash.com ~NOTFOUND",
+              ],
             },
             // Fail a wedged navigation fast instead of letting it consume the
             // whole test budget; healthy CI page loads finish in a few seconds.

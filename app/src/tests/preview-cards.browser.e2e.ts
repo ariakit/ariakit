@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
@@ -709,6 +710,7 @@ test("preview cards wait for the reports of a page whose frame loads first", asy
 test("preview cards hover the trigger of an example that opens on hover", async ({
   page,
 }) => {
+  await routePhotos(page);
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
   const iframe = await waitForShownFrame(page, "Tooltip");
   await iframe.scrollIntoViewIfNeeded();
@@ -1288,6 +1290,7 @@ test("preview card links clicked while the page loads move focus to the card", a
     await released;
     await route.fulfill({ contentType: "text/javascript", body: "" });
   });
+  await routePhotos(page);
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
   await toc.getByRole("link", { name: "Keyboard Shortcuts" }).click();
   await expect(page).toHaveURL(/#shortcuts$/);
