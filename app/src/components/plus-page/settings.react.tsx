@@ -39,12 +39,16 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
 import {
-  authClient,
+  deleteAccount,
   savePassword,
   sendPasswordCode,
 } from "#app/lib/auth-client.react.ts";
 import type { AuthError } from "#app/lib/auth-errors.ts";
-import { getAuthErrorText, isPasswordError } from "#app/lib/auth-errors.ts";
+import {
+  ACCOUNT_CHANGED,
+  getAuthErrorText,
+  isPasswordError,
+} from "#app/lib/auth-errors.ts";
 import type { SignInMethods } from "#app/lib/membership.ts";
 import { UNKNOWN_ERROR_TEXT } from "#app/lib/plus-client.react.ts";
 import {
@@ -131,8 +135,10 @@ interface DeleteAccountProps {
 }
 
 function DeleteAccount({ open, onClose }: DeleteAccountProps) {
-  const { account, memberships, getMembershipHref, onDelete } = useFlow();
+  const { user, account, memberships, getMembershipHref, onDelete, refresh } =
+    useFlow();
   const [password, setPassword] = useState("");
+  if (!user) return null;
   const hasPassword = account.methods.password;
   const team = memberships.find(({ owner }) => owner);
   if (team) {
@@ -165,7 +171,12 @@ function DeleteAccount({ open, onClose }: DeleteAccountProps) {
       danger
       onConfirm={async () => {
         const values = hasPassword ? { password } : {};
-        const { error } = await authClient.deleteUser(values);
+        const { error } = await deleteAccount({ userId: user.id, ...values });
+        if (error?.code === ACCOUNT_CHANGED) {
+          // The page then shows the account that is signed in now.
+          refresh();
+          return null;
+        }
         if (error) return getAuthErrorText(error, UNKNOWN_ERROR_TEXT);
         onDelete();
         return null;
@@ -462,6 +473,12 @@ function PasswordPanel({ onBack, onSave }: PasswordPanelProps) {
 
 /** The account of the person, in the home. */
 export function SettingsCard() {
+  const { user } = useFlow();
+  // A dialog about one account must not stay open for the next one.
+  return <AccountSettings key={user?.id} />;
+}
+
+function AccountSettings() {
   const [changing, setChanging] = useState(false);
   const [returned, setReturned] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

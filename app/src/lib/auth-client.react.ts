@@ -65,6 +65,24 @@ export interface SavePasswordParams {
   password: string;
 }
 
+export interface DeleteAccountParams {
+  /** The account that the person confirmed. */
+  userId: string;
+  /** For an account that has one. */
+  password?: string;
+}
+
+/**
+ * Deletes an account. The server refuses with `ACCOUNT_CHANGED` when another
+ * one is signed in now. The function of the client cannot send the id.
+ */
+export function deleteAccount(body: DeleteAccountParams) {
+  return authClient.$fetch<unknown, { code?: string }>("/delete-user", {
+    method: "POST",
+    body,
+  });
+}
+
 /** Saves a new password with the code from the email, and signs in with it. */
 export function savePassword({ email, code, password }: SavePasswordParams) {
   return authClient.emailOtp.resetPassword({ email, otp: code, password });

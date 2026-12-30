@@ -25,6 +25,7 @@ import { and, eq, notExists } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { EmailContent } from "#app/components/auth-emails.react.tsx";
 import { createCodeEmail } from "#app/components/auth-emails.react.tsx";
+import { ACCOUNT_CHANGED } from "./auth-errors.ts";
 import * as authSchema from "./auth-schema.ts";
 import { botCheckedPaths } from "./bot-check.ts";
 import { cliSignIn, hideCliSessions } from "./cli-sign-in.ts";
@@ -176,13 +177,24 @@ export function createAuth({
           if (context.body?.type === "sign-in") return;
           throw new APIError("NOT_FOUND");
         }
+        if (context.path !== "/delete-user") return;
+        const { password, userId } = context.body ?? {};
+        const session = await getSessionFromCtx(context);
+        // Another person can have signed in since the page asked this one.
+        if (session && userId !== session.user.id) {
+          throw new APIError("CONFLICT", {
+            message: "Another account is signed in",
+            code: ACCOUNT_CHANGED,
+          });
+        }
+        if (password) {
+          if (session) return;
+          throw new APIError("UNAUTHORIZED");
+        }
         // The library deletes an account without a password when the session is
         // less than one day old. That is only right for a person who has no
         // password.
-        if (context.path !== "/delete-user") return;
-        if (context.body?.password) return;
         const { internalAdapter } = context.context;
-        const session = await getSessionFromCtx(context);
         const account =
           session &&
           (await internalAdapter.findCredentialAccount(session.user.id));

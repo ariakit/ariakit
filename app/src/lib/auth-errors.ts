@@ -9,6 +9,9 @@
  */
 export const BOT_CHECK_FAILED = "VERIFICATION_FAILED";
 
+/** The page shows another account than the one that is signed in now. */
+export const ACCOUNT_CHANGED = "ACCOUNT_CHANGED";
+
 export interface AuthError {
   status: number;
   code?: string;

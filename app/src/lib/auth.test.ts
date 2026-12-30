@@ -460,17 +460,20 @@ test("change or delete an account only with a code or the password", async () =>
   const list = await client.request("/list-sessions", undefined, { cookie });
   expect(list.status).toBe(404);
 
-  expect((await send("/delete-user", {})).status).toBe(400);
+  const { id: userId } = await client.getUser(session);
+  const deleteUser = (body: Record<string, string>) =>
+    send("/delete-user", { userId, ...body });
+  expect((await deleteUser({})).status).toBe(400);
   // The server cannot check whether there is a password.
   vi.spyOn(console, "error").mockImplementation(() => {});
   client.runBefore('select "id", "expires_at"', () =>
     Promise.reject(new Error("No connection to the database")),
   );
-  expect((await send("/delete-user", {})).status).toBe(400);
+  expect((await deleteUser({})).status).toBe(400);
   const wrong = { password: "not the password" };
-  expect((await send("/delete-user", wrong)).status).toBe(400);
+  expect((await deleteUser(wrong)).status).toBe(400);
   expect(await client.getUser(session)).toMatchObject({ email });
-  expect((await send("/delete-user", { password })).status).toBe(200);
+  expect((await deleteUser({ password })).status).toBe(200);
   expect(await client.getUser(session)).toBeUndefined();
 });
 
@@ -547,7 +550,10 @@ test("a new password or a deleted account ends the codes of waiting programs", a
   expect(getOwners()).toEqual([user.id, ...others]);
 
   const cookie = client.getCookie(session);
-  const body = { password: "another long password for ada" };
+  const body = {
+    userId: user.id,
+    password: "another long password for ada",
+  };
   const deleted = await client.request("/delete-user", body, { cookie });
   expect(deleted.status).toBe(200);
   expect(getOwners()).toEqual(others);
@@ -624,7 +630,9 @@ test("delete an account without a password soon after the sign-in", async () => 
   const client = createClient();
   const session = await client.signInWithGitHub();
   const cookie = client.getCookie(session);
-  const deleteUser = () => client.request("/delete-user", {}, { cookie });
+  const { id: userId } = await client.getUser(session);
+  const deleteUser = () =>
+    client.request("/delete-user", { userId }, { cookie });
 
   client.execute("UPDATE session SET created_at = created_at - 86400000");
   expect((await deleteUser()).status).toBe(400);
@@ -633,11 +641,42 @@ test("delete an account without a password soon after the sign-in", async () => 
   expect(await client.getUser(session)).toBeUndefined();
 });
 
+test("a page of another account deletes nothing", async () => {
+  const client = createClient();
+  // Another person signed in on this browser since the page opened.
+  await client.signUp(password);
+  const session = await client.signIn(password);
+  const cookie = client.getCookie(session);
+  client.execute(
+    "INSERT INTO user (id, name, email) VALUES ('bob', '', 'bob@example.com')",
+  );
+  const bodies = [{ userId: "bob", password }, { userId: "bob" }, { password }];
+  for (const body of bodies) {
+    const refused = await client.request("/delete-user", body, { cookie });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: "ACCOUNT_CHANGED" });
+  }
+  // Nobody knows which account this would delete.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  client.runBefore('select "id", "expires_at"', () =>
+    Promise.reject(new Error("No connection to the database")),
+  );
+  const body = { userId: "bob", password };
+  const unknown = await client.request("/delete-user", body, { cookie });
+  expect(unknown.status).toBe(401);
+  expect(client.query("SELECT email FROM user ORDER BY email")).toEqual([
+    { email },
+    { email: "bob@example.com" },
+  ]);
+});
+
 test("only the owner of an active team must pass it on before deleting the account", async () => {
   const client = createClient();
   const session = await client.signInWithGitHub();
   const cookie = client.getCookie(session);
-  const deleteUser = () => client.request("/delete-user", {}, { cookie });
+  const { id: userId } = await client.getUser(session);
+  const deleteUser = () =>
+    client.request("/delete-user", { userId }, { cookie });
   client.execute(`
     INSERT INTO purchase (id, user_id, grant_reason, license)
       SELECT 'order', id, 'A gift', 'team' FROM user WHERE email = '${email}';
@@ -680,7 +719,8 @@ async function createTeamMember() {
     client,
     id,
     getOwner: () => client.query("SELECT owner_id FROM team"),
-    deleteUser: () => client.request("/delete-user", {}, { cookie }),
+    deleteUser: () =>
+      client.request("/delete-user", { userId: id }, { cookie }),
     passTeam: () =>
       passTeam(client.database, {
         teamId: "team",
@@ -785,6 +825,7 @@ async function createCli() {
   const client = createClient();
   const session = await client.signUp(password);
   const cookie = client.getCookie(session);
+  const { id: userId } = await client.getUser(session);
 
   const start = async (body = {}, headers = {}): Promise<DeviceCodeAnswer> => {
     const fields = { client_id: CLIENT_ID, ...body };
@@ -814,7 +855,16 @@ async function createCli() {
   const getSessions = () =>
     client.query("SELECT token, program FROM session WHERE program NOT NULL");
 
-  return { client, cookie, start, open, answer, getToken, getSessions };
+  return {
+    client,
+    cookie,
+    userId,
+    start,
+    open,
+    answer,
+    getToken,
+    getSessions,
+  };
 }
 
 test("a program gets a session after the person allows it", async () => {
@@ -918,8 +968,8 @@ const ends = {
     client.request("/revoke-sessions", {}, { cookie }),
   "a sign-out on all other devices": ({ client, cookie }) =>
     client.request("/revoke-other-sessions", {}, { cookie }),
-  "the end of the account": ({ client, cookie }) =>
-    client.request("/delete-user", { password }, { cookie }),
+  "the end of the account": ({ client, cookie, userId }) =>
+    client.request("/delete-user", { userId, password }, { cookie }),
 } satisfies Record<
   string,
   (cli: Awaited<ReturnType<typeof createCli>>) => Promise<Response>
