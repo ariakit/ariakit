@@ -22,11 +22,16 @@ type Same<A, B> = [A] extends [B]
     : false
   : false;
 
-/** A prop that takes only \`undefined\` is as good as one that is not there. */
+/**
+ * An optional prop that takes only \`undefined\` is as good as one that is not
+ * there.
+ */
 type Get<T, K> = K extends keyof T
-  ? [T[K]] extends [null | undefined]
-    ? "missing"
-    : T[K]
+  ? {} extends Pick<T, K>
+    ? [T[K]] extends [null | undefined]
+      ? "missing"
+      : { optional: T[K] }
+    : { required: T[K] }
   : "missing";
 
 /** The props of a component, or the type of them. */
@@ -40,6 +45,31 @@ type Diff<A, B> = {
 
 /** The props that are not the same in both, which must be none. */
 export type OtherProps<A, B> = Diff<Props<A>, Props<B>>;
+`;
+
+/** Without an error for one of these, the types above find too little. */
+const propsTestText = `import type { OtherProps } from "./props.ts";
+
+interface OptionalProp {
+  disabled?: boolean;
+}
+
+interface RequiredProp {
+  disabled: boolean | undefined;
+}
+
+export const same: OtherProps<OptionalProp, OptionalProp> = {};
+export const unused: OtherProps<{ disabled?: undefined }, {}> = {};
+// @ts-expect-error The first one has no such prop.
+export const missing: OtherProps<{}, OptionalProp> = {};
+// @ts-expect-error The first one takes another value.
+export const other: OtherProps<{ disabled?: string }, OptionalProp> = {};
+// @ts-expect-error Only the first one is optional.
+export const required: OtherProps<OptionalProp, RequiredProp> = {};
+// @ts-expect-error Only the second one is optional.
+export const optional: OtherProps<RequiredProp, OptionalProp> = {};
+// @ts-expect-error The second one needs the prop.
+export const needed: OtherProps<{}, { disabled: undefined }> = {};
 `;
 
 function write(dir: string, path: string, text: string) {
@@ -93,6 +123,7 @@ export async function checkSetTypes(
   const root = join(dir, "sets/types");
   const mainDir = writeProgram(join(root, "main"), main);
   write(mainDir, "props.ts", propsText);
+  write(mainDir, "props.test.ts", propsTestText);
   for (const { name, components } of main) {
     for (const component of components) {
       const text = getPropsTest(version, component);
