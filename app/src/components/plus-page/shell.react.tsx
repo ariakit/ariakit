@@ -127,6 +127,7 @@ export function PageShell({
   end,
   children,
 }: PageShellProps) {
+  const { mode } = useFlow();
   // The text stays while its place closes.
   const [lastDescription, setLastDescription] = useState(description);
   if (description && description !== lastDescription) {
@@ -137,7 +138,8 @@ export function PageShell({
       $layer="canvas"
       $kind="dots"
       $size={`${MODULE}px`}
-      $opacity={26}
+      // The dots belong to the steps of a task, and the home has none.
+      $opacity={mode === "home" ? 0 : 26}
       $fade="radial"
       $fadeAt="50% 24rem"
       $fadeSize="52rem 34rem"
