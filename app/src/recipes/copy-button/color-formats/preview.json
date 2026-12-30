@@ -1,0 +1,4 @@
+{
+  "title": "Button per Format",
+  "description": "A color card with one CopyButton for each format of the same color: HEX, RGB, and OKLCH. The buttons have parts={false}. The value is a CopyButtonLabel that grows, and a text ButtonSlot with the format name and a CopyButtonIcon follow it, so the values and the icons line up in columns. Use it when all formats should be visible and one press away, and use the split button when a menu can hide the less common ones."
+}

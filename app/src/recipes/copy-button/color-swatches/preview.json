@@ -1,0 +1,4 @@
+{
+  "title": "Swatch and Value",
+  "description": "A grid of color buttons where each CopyButton has parts={false} and its own content: a thumbnail ButtonSlot with the exact color, a ButtonContent with a CopyButtonLabel and a ButtonDescription, and a CopyButtonIcon at the end. The feedback replaces only the color name, so the value stays and tells what was copied. Use it for design tokens, icons, and other items that people recognize by a picture and copy by a value."
+}
