@@ -59,6 +59,7 @@
     "./heading": "./src/heading.ts",
     "./role": "./src/role.ts",
     "./separator": "./src/separator.ts",
+    "./store": "./src/store.ts",
     "./visually-hidden": "./src/visually-hidden.ts",
     "./package.json": "./package.json"
   }
