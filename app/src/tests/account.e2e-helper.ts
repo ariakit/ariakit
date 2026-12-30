@@ -196,6 +196,33 @@ export function addPurchase(email: string, license: "personal" | "team") {
   return id;
 }
 
+interface PaymentResult {
+  /** The account that paid. */
+  buyer: string;
+  membershipId: string;
+}
+
+/**
+ * Leaves the result of a payment for the next page, as the return page does
+ * after it asked Stripe.
+ */
+export async function addPaymentResult(
+  page: Page,
+  { buyer, membershipId }: PaymentResult,
+) {
+  let buyerId = "";
+  changeAccount(buyer, (_client, userId) => {
+    buyerId = userId;
+  });
+  const value = JSON.stringify({ result: "paid", membershipId, buyerId });
+  const { origin } = new URL(page.url());
+  await page
+    .context()
+    .addCookies([
+      { name: "plus-flash", value: encodeURIComponent(value), url: origin },
+    ]);
+}
+
 /** Adds a payment of an account that waits for a bank. */
 export function addPendingCheckout(
   email: string,

@@ -56,6 +56,8 @@ export interface Flash {
   result?: "paid" | "processing";
   /** What the payment gave. */
   membershipId?: string;
+  /** The account that paid, which can be another one than the current one. */
+  buyerId?: string;
   /** The person tried to buy this license, and has it already. */
   duplicate?: License;
   problem?: PageProblem;

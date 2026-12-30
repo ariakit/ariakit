@@ -12,6 +12,7 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
   addInvitation,
+  addPaymentResult,
   addPurchase,
   addTeam,
   changeAccount,
@@ -46,6 +47,15 @@ function getPassword(page: Page, name = "Password") {
 
 function getContinue(page: Page) {
   return page.getByRole("button", { name: "Continue", exact: true });
+}
+
+/** Comes back to the page after a minute, so it reads the account again. */
+async function returnToPage(page: Page) {
+  await page.evaluate(() => {
+    const { now } = Date;
+    Date.now = () => now() + 60_000;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
 }
 
 test("create an account, add a password, sign in with it, and delete it", async ({
@@ -208,9 +218,30 @@ test("a saved password shows without an answer about the account", async ({
   await page.getByRole("button", { name: "Add a password" }).click();
   await getCode(page).fill(await readCode(email, "password"));
   await getPassword(page, "New password").fill(password);
+  // The page read the account when the person came back from the email, and
+  // that answer comes only after the save.
+  const read = Promise.withResolvers<void>();
+  const saved = Promise.withResolvers<void>();
+  const held = page.waitForRequest("**/api/plus/account");
   await page.route("**/api/plus/account", (route) => route.abort());
+  await page.route(
+    "**/api/plus/account",
+    async (route) => {
+      const response = await route.fetch();
+      read.resolve();
+      await saved.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await returnToPage(page);
+  await read.promise;
   await page.getByRole("button", { name: "Save the password" }).click();
   await expect(page.getByText("Your new password works")).toBeVisible();
+  saved.resolve();
+  await (await held).response();
+  // No state tells that the page got the late answer and kept the password.
+  await page.waitForTimeout(500);
   await expect(page.getByText("password sign-in")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Change your password" }),
@@ -410,11 +441,7 @@ test("an invitation shows in the account that is open", async ({
   await memberPage.getByRole("button", { name: "Add a password" }).click();
   const newPassword = getPassword(memberPage, "New password");
   await newPassword.fill(password);
-  await memberPage.evaluate(() => {
-    const { now } = Date;
-    Date.now = () => now() + 60_000;
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  await returnToPage(memberPage);
   const invitation = memberPage.getByRole("region", { name: "Join Design?" });
   await expect(invitation).toBeVisible();
   await expect(newPassword).toHaveValue(password);
@@ -440,9 +467,10 @@ test("an invitation shows in the account that is open", async ({
 
   // A seat is not a team of the person, who can still buy a license.
   addPurchase(memberEmail, "personal");
-  const value = JSON.stringify({ result: "paid", membershipId: "personal" });
-  const flash = { name: "plus-flash", value: encodeURIComponent(value) };
-  await context.addCookies([{ ...flash, url: new URL(page.url()).origin }]);
+  await addPaymentResult(memberPage, {
+    buyer: memberEmail,
+    membershipId: "personal",
+  });
   await memberPage.goto("/plus/");
   await expect(
     memberPage.getByRole("heading", { name: "Welcome to Plus" }),
@@ -470,18 +498,14 @@ test("a late answer about the account does not replace a newer one", async ({
     },
     { times: 1 },
   );
-  const answered = page.waitForResponse("**/api/plus/account");
-  await page.evaluate(() => {
-    const { now } = Date;
-    Date.now = () => now() + 60_000;
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  const held = page.waitForRequest("**/api/plus/account");
+  await returnToPage(page);
   await read.promise;
   await accept.click();
   const seat = page.getByText("You have a seat in Design.");
   await expect(seat).toBeVisible();
   joined.resolve();
-  await answered;
+  await (await held).response();
   // No state tells that the page got the late answer and did nothing.
   await page.waitForTimeout(500);
   await expect(seat).toBeVisible();
@@ -617,11 +641,7 @@ test("an invitation that ends does not surprise either person", async ({
   // The page of the owner reads the team again while the owner types.
   const field = page.getByRole("textbox", { name: /person to invite$/ });
   await field.fill("ada");
-  await page.evaluate(() => {
-    const { now } = Date;
-    Date.now = () => now() + 60_000;
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  await returnToPage(page);
   await expect(invited).toBeHidden();
   await expect(field).toBeFocused();
 });

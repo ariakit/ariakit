@@ -52,7 +52,8 @@ export const GET: APIRoute = async ({ cookies, request }) => {
     }
     const { status, membershipId } = result;
     const path = getPlaceHref({ view: "account" }, { membershipId });
-    return go(path, { result: status, membershipId });
+    const buyerId = session.metadata?.user_id;
+    return go(path, { result: status, membershipId, buyerId });
   } catch (error) {
     // The webhook gives the license too, so the account can show it soon.
     logError("The return page could not fulfill a checkout:", error);

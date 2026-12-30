@@ -241,7 +241,11 @@ function getPageState(page: ServedPage): PageState {
 function getNewest(current: PlusAccount | null, next: PlusAccount | null) {
   if (!current) return next;
   if (!next) return next;
-  return current.readAt > next.readAt ? current : next;
+  if (current.readAt > next.readAt) return current;
+  // An account never loses its password, so the server read this before the
+  // person saved one.
+  const password = current.methods.password || next.methods.password;
+  return { ...next, methods: { ...next.methods, password } };
 }
 
 /** The home shows these above everything else. */

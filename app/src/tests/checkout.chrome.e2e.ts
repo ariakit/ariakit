@@ -11,6 +11,7 @@ import type { Locator, Page } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
   addInvitation,
+  addPaymentResult,
   addPendingCheckout,
   addPurchase,
   addTeam,
@@ -52,6 +53,14 @@ async function createBuyer(page: Page) {
     }
   });
   return email;
+}
+
+/** A new visitor who sees the prices, because a license needs one. */
+async function createPricedVisitor(page: Page) {
+  await createBuyer(page);
+  await getSignOut(page).click();
+  await expect(page).toHaveURL("/sign-in/");
+  return createVisitor(page, { country: COUNTRY });
 }
 
 function addPromotion(
@@ -233,7 +242,8 @@ test("a buyer goes from the license to the payment on one page", async ({
 test("a visitor can sign in before the choice of a license", async ({
   page,
 }) => {
-  const email = await createVisitor(page);
+  test.slow();
+  const email = await createPricedVisitor(page);
   const signInPath = "/plus/checkout/sign-in/?code=LATER";
   await page.route(
     `**${signInPath}`,
@@ -264,7 +274,8 @@ test("a visitor can sign in before the choice of a license", async ({
 test("the page follows a visitor who chooses a license after the sign-in opened", async ({
   page,
 }) => {
-  const email = await createVisitor(page);
+  test.slow();
+  const email = await createPricedVisitor(page);
   const getTop = () => page.evaluate(() => window.scrollY);
   await page.goto("/plus/checkout/sign-in/");
   await waitForScripts(page);
@@ -294,7 +305,7 @@ test("the page follows a visitor who chooses a license after the sign-in opened"
 });
 
 test("a license works before React takes over the page", async ({ page }) => {
-  await createVisitor(page);
+  await createPricedVisitor(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const clicked = Promise.withResolvers<void>();
@@ -341,7 +352,7 @@ test("a long address stays in its box on a phone", async ({ page }) => {
 test("a key of the person stops the move to the next step", async ({
   page,
 }) => {
-  await createVisitor(page);
+  await createPricedVisitor(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/plus/checkout/");
   await waitForScripts(page);
@@ -450,17 +461,10 @@ test("a person who signs in and has a team decides again", async ({ page }) => {
 
 test("a buyer who comes back from a bank sees the new license once", async ({
   page,
-  baseURL,
 }) => {
   const email = await createBuyer(page);
   const membershipId = addTeam("The first team", [email]);
-  // The return page writes this after it asked Stripe.
-  const value = JSON.stringify({ result: "paid", membershipId });
-  await page
-    .context()
-    .addCookies([
-      { name: "plus-flash", value: encodeURIComponent(value), url: baseURL },
-    ]);
+  await addPaymentResult(page, { buyer: email, membershipId });
   await page.goto("/plus/");
   await expect(
     page.getByRole("heading", { name: "Welcome to Plus" }),
@@ -473,6 +477,11 @@ test("a buyer who comes back from a bank sees the new license once", async ({
   await expect(getSignOut(page)).toBeVisible();
   await expect(page).toHaveURL(`/plus/?id=${membershipId}`);
   await page.goto("/plus/");
+  await expect(getSignOut(page)).toBeVisible();
+
+  // The bank confirmed a payment that waited, and its id is gone with it.
+  await addPaymentResult(page, { buyer: email, membershipId: "cs_waited" });
+  await page.reload();
   await expect(getSignOut(page)).toBeVisible();
 });
 
@@ -695,17 +704,15 @@ test("a visitor sees the full price when a promotion ends", async ({
 
 test("a buyer who has to sign in after the bank sees how it ended", async ({
   page,
-  baseURL,
 }) => {
   test.slow();
   const email = await createBuyer(page);
-  const membershipId = addTeam("The first team", [email]);
+  const membershipId = "personal";
+  addPurchase(email, membershipId);
   await getSignOut(page).click();
   await expect(page).toHaveURL("/sign-in/");
   await createVisitor(page);
-  const value = JSON.stringify({ result: "paid", membershipId });
-  const flash = { name: "plus-flash", value: encodeURIComponent(value) };
-  await page.context().addCookies([{ ...flash, url: baseURL }]);
+  await addPaymentResult(page, { buyer: email, membershipId });
   await page.goto(`/plus/?id=${membershipId}`);
   await expect(page).toHaveURL("/sign-in/");
   await signIn(page, email);
@@ -713,13 +720,16 @@ test("a buyer who has to sign in after the bank sees how it ended", async ({
     page.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
 
-  // Another person who signs in did not pay.
+  // Another person who signs in did not pay, also one with the same license.
   await page.getByRole("button", { name: "Go to your account" }).click();
   await getSignOut(page).click();
   await expect(page).toHaveURL("/sign-in/");
-  await page.context().addCookies([{ ...flash, url: baseURL }]);
-  await signUp(page, await createVisitor(page));
-  await expect(page.getByRole("group", { name: "License" })).toBeVisible();
+  const otherEmail = await createVisitor(page);
+  await signUp(page, otherEmail);
+  addPurchase(otherEmail, membershipId);
+  await addPaymentResult(page, { buyer: email, membershipId });
+  await page.reload();
+  await expect(getSignOut(page)).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeHidden();

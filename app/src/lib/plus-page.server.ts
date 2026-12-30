@@ -149,23 +149,31 @@ export async function servePlusPage(
   }
 }
 
+interface ReadShownFlashParams {
+  cookies: AstroGlobal["cookies"];
+  step: SignInStep | null;
+  userId?: string;
+  memberships: Membership[];
+}
+
 /** Reads what this page shows once, and leaves the rest for a later page. */
-function readShownFlash(
-  { cookies }: AstroGlobal,
-  step: SignInStep | null,
-  memberships: Membership[],
-): Flash {
+function readShownFlash({
+  cookies,
+  step,
+  userId,
+  memberships,
+}: ReadShownFlashParams): Flash {
   const flash = readFlash(cookies);
   // A buyer can come back from a bank in a browser where they are not signed
   // in. The page after the sign-in then shows how the payment ended.
   if (step && flash.problem !== "expired") return {};
   clearFlash(cookies);
-  const { membershipId } = flash;
+  const { result, membershipId, buyerId } = flash;
+  if (!result) return flash;
   // Another person can have signed in since the payment.
-  if (!flash.result || memberships.some(({ id }) => id === membershipId)) {
-    return flash;
-  }
-  return {};
+  if (buyerId !== userId) return {};
+  // The payment that waited for a bank can have ended.
+  return memberships.some(({ id }) => id === membershipId) ? flash : {};
 }
 
 async function readPlusPage(
@@ -234,7 +242,8 @@ async function readPlusPage(
     signInError = answer;
     response.status = 422;
   }
-  const flash = readShownFlash(astro, step, memberships);
+  const userId = user?.id;
+  const flash = readShownFlash({ cookies, step, userId, memberships });
   const providerError = url.searchParams.get("error");
   if (!signInError && step === "email" && providerError) {
     const text = getProviderErrorText(providerError);
