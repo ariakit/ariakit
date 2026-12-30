@@ -341,29 +341,56 @@ function getContainer(popover: HTMLElement, fixed: boolean) {
   return null;
 }
 
+function isInline(style: CSSStyleDeclaration) {
+  return /^(inline|contents|ruby)$/.test(style.display);
+}
+
 /** Returns the element whose size gives the scale of the container. */
 function getScaleElement(container: Element) {
   if (!isWebKit()) return container;
   const win = getWindow(container);
-  const hasUnreliableSize = (element: Element) => {
-    const { display } = win.getComputedStyle(element);
-    // WebKit rounds the offset size of an inline element outward, up to 2px
-    // more than its real size, which is a lot for a line of text.
-    if (/^(inline|contents)$/.test(display)) return true;
-    // The offset size of a block that continues in another column is the one of
-    // a single tall column. Skipping the block ignores its own transform, which
-    // is rare on a block that splits.
-    return element.getClientRects().length > 1;
-  };
-  // Transforms have no effect on inline elements, so they have the scale of
-  // their closest block, apart from their own zoom.
+  // WebKit rounds the offset size of an inline element outward, up to 2px more
+  // than its real size, which is a lot for a line of text. Transforms have no
+  // effect on inline elements, so they have the scale of their closest block,
+  // apart from their own zoom.
   let current: Element | null = container;
-  while (current && hasUnreliableSize(current)) {
+  while (current && isInline(win.getComputedStyle(current))) {
     current = getParent(current);
   }
-  // SVG elements, such as `foreignObject`, have no offset size.
-  if (!current || !("offsetWidth" in current)) return container;
+  if (!current) return container;
+  const { offsetWidth, offsetHeight } = current as HTMLElement;
+  // An empty block can't tell the scale, and SVG elements, such as
+  // `foreignObject`, have no offset size.
+  if (!offsetWidth && !offsetHeight) return container;
   return current;
+}
+
+/**
+ * Like `getExactScale`, but also for an element with an axis that can't be
+ * measured in WebKit. That axis takes the scale of the other one, because most
+ * transforms scale both the same.
+ */
+function getUniformScale(element: Element): Point {
+  const rect = element.getBoundingClientRect();
+  if (!isWebKit()) return getExactScale(element, rect);
+  const { offsetWidth, offsetHeight } = element as HTMLElement;
+  if (isInline(getWindow(element).getComputedStyle(element))) {
+    // The rounded size matters less on the longer axis.
+    const { x, y } = getExactScale(element, rect);
+    return offsetWidth > offsetHeight ? { x, y: x } : { x: y, y };
+  }
+  const [firstRect = rect, secondRect] = element.getClientRects();
+  const { x, y } = getExactScale(element, firstRect);
+  if (secondRect) {
+    // The offset size of a block that continues in another column is the one of
+    // a single long column. Its first part is shorter, so the axis that splits
+    // measures a smaller scale.
+    const max = Math.max(x, y);
+    return { x: max, y: max };
+  }
+  if (!offsetHeight) return { x, y: x };
+  if (!offsetWidth) return { x: y, y };
+  return { x, y };
 }
 
 /** Returns where the position of the popover starts, and its scale. */
@@ -375,10 +402,7 @@ function getOrigin(popover: HTMLElement, fixed: boolean) {
   }
   const rect = container.getBoundingClientRect();
   const scaleElement = getScaleElement(container);
-  const scale = getExactScale(
-    scaleElement,
-    scaleElement.getBoundingClientRect(),
-  );
+  const scale = getUniformScale(scaleElement);
   const isPage = container === getDocument(container).scrollingElement;
   const scrollLeft = isPage ? 0 : container.scrollLeft;
   const scrollTop = isPage ? 0 : container.scrollTop;

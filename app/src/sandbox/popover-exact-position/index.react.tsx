@@ -522,6 +522,9 @@ interface InlineTextProps {
 // than 1px larger than the text, whatever the font of the app is.
 const inlineFont = "16px / 1.5 Georgia, serif";
 
+// React 18 adds a unit to a number.
+const scaledStyle: CSSProperties = { scale: "1.5", transformOrigin: "0 0" };
+
 function InlineText({ label, style, textStyle, fixed }: InlineTextProps) {
   return (
     <div className="absolute" style={{ font: inlineFont, ...style }}>
@@ -545,8 +548,7 @@ function InlineTexts() {
       />
       <InlineText
         label="In scaled text"
-        // React 18 adds a unit to a number.
-        style={{ left: 100, top: 100.5, scale: "1.5", transformOrigin: "0 0" }}
+        style={{ ...scaledStyle, left: 100, top: 100.5 }}
         textStyle={shadow}
         fixed
       />
@@ -570,28 +572,104 @@ function InlineTexts() {
   );
 }
 
-function Columns() {
+function EmptyBlocks() {
+  const style = { ...scaledStyle, top: 100.5 };
+  const textStyle: CSSProperties = {
+    position: "relative",
+    whiteSpace: "nowrap",
+  };
+  return (
+    <>
+      <InlineText
+        label="Without height"
+        style={{ ...style, left: 100, height: 0 }}
+        textStyle={textStyle}
+      />
+      <InlineText
+        label="Without width"
+        style={{ ...style, left: 500, width: 0 }}
+        textStyle={textStyle}
+      />
+      <InlineText
+        label="Without size"
+        style={{ ...style, left: 900, width: 0, height: 0 }}
+        textStyle={textStyle}
+      />
+    </>
+  );
+}
+
+function Ruby() {
   return (
     <div
-      // Without this fill, the columns are too short for the popover.
+      className="absolute"
+      style={{ font: inlineFont, left: 400, top: 100.5, width: 200 }}
+    >
+      {/* It starts in the middle of a line and wraps between the words. */}
+      Some words first{" "}
+      <ruby lang="ja">
+        漢字<rt>kanji</rt>
+        <span className="relative">
+          漢字
+          <PositionedPopover label="In ruby" left={0} top={40} />
+        </span>
+        <rt>kanjikanji</rt>
+        漢字漢字漢<rt>kanji</rt>
+        漢字漢字<rt>kanji</rt>
+      </ruby>
+    </div>
+  );
+}
+
+interface ColumnsProps {
+  style?: CSSProperties;
+  blockStyle?: CSSProperties;
+}
+
+function Columns({ style, blockStyle }: ColumnsProps) {
+  return (
+    <div
+      // Without this fill, the columns are too short for the scaled popover.
       className="absolute columns-2 [column-fill:auto]"
       style={{
         font: inlineFont,
         left: 400,
         top: 100.5,
         width: 610,
-        height: 300,
+        height: 400,
+        ...style,
       }}
     >
-      {/* Taller than a column, so it continues in the next one. */}
-      <div>
+      {/* Longer than a column, so it continues in the next one. */}
+      <div style={blockStyle}>
         <span className="relative">
           Text in columns
           <PositionedPopover label="In columns" left={0} top={40} />
         </span>
-        <div style={{ height: 400 }} />
+        <div style={{ blockSize: 600 }} />
       </div>
     </div>
+  );
+}
+
+function ScaledColumns() {
+  return <Columns blockStyle={scaledStyle} />;
+}
+
+function VerticalColumns() {
+  return (
+    <Columns
+      style={{ writingMode: "vertical-lr", width: 400, height: 610 }}
+      blockStyle={scaledStyle}
+    />
+  );
+}
+
+function VerticalBlock() {
+  return (
+    <Columns
+      blockStyle={{ ...scaledStyle, writingMode: "vertical-lr", height: 600 }}
+    />
   );
 }
 
@@ -643,6 +721,11 @@ const layouts = {
   "Row menu": RowMenu,
   "Inline text": InlineTexts,
   Columns,
+  "Scaled columns": ScaledColumns,
+  "Vertical columns": VerticalColumns,
+  "Vertical block": VerticalBlock,
+  "Empty blocks": EmptyBlocks,
+  Ruby,
 };
 
 type LayoutName = keyof typeof layouts;
