@@ -199,7 +199,7 @@ function Gap() {
       data-gap
       aria-hidden
       className="flex-none"
-      style={{ width: span(2), height: span(2) }}
+      style={{ width: span(1), height: span(1) }}
     />
   );
 }

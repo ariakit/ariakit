@@ -472,7 +472,11 @@ function Path() {
   );
 }
 
-/** The room of a box above a page that starts with an icon on its line. */
+/**
+ * More room below the name, for the icon on the line of the first box, and so
+ * that the name is not as close to the cards of the home as they are to each
+ * other.
+ */
 function Room() {
   return <div aria-hidden className="flex-none" style={{ height: span(1) }} />;
 }
@@ -543,6 +547,7 @@ export function Page() {
         !account.invitations.length &&
         !isHomeProblem(problem)
       : mode === "path" && !short;
+  const hasRoom = mode === "path" ? short : !chooses;
   return (
     <PageShell
       late={late}
@@ -554,7 +559,7 @@ export function Page() {
       }
       end={settled && user && <AccountChip small />}
     >
-      {mode !== "home" && (mode !== "path" || short) && <Room />}
+      {hasRoom && <Room />}
       {/* A dialog or an error of one person must not stay for the next one. */}
       {mode === "home" && <Home key={user?.id} />}
       {mode === "path" && <Path />}
