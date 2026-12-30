@@ -143,6 +143,34 @@ test("a resized viewport updates the range while preserving persistent rows", as
   expect(root.querySelector("#list")?.lastElementChild).toBe(last);
 });
 
+test("follows the nearest scroller as an inner box gains and loses overflow", async () => {
+  const [height, setHeight] = createSignal(200);
+  const root = mount(() => (
+    <div style={{ height: "80px", overflow: "auto" }}>
+      <div style={{ height: `${height()}px`, overflow: "auto" }}>
+        <CollectionRenderer items={10} itemSize={20} overscan={0}>
+          {(item) => (
+            <div ref={item.ref} style={item.style}>
+              {item.index},
+            </div>
+          )}
+        </CollectionRenderer>
+      </div>
+    </div>
+  ));
+  const outer = root.firstElementChild!;
+  const inner = outer.firstElementChild!;
+  await expect.poll(() => root.textContent).toBe("0,1,2,3,");
+  setHeight(40);
+  await expect.poll(() => root.textContent).toBe("0,1,");
+  inner.scrollTop = 100;
+  await expect.poll(() => root.textContent).toBe("5,6,");
+  setHeight(200);
+  await expect.poll(() => root.textContent).toBe("0,1,2,3,");
+  outer.scrollTop = 80;
+  await expect.poll(() => root.textContent).toBe("4,5,6,7,");
+});
+
 test("measuring shorter items fills newly available space without replacing rows", async () => {
   const [height, setHeight] = createSignal(40);
   const root = mount(() => (
@@ -206,4 +234,32 @@ test("keeps a visible anchor in view until a user scrolls", async () => {
   setHeight(60);
   await expect.poll(() => anchor.style.top).toBe("80px");
   expect(scroller.scrollTop).toBe(20);
+});
+
+test("remeasures mounted rows without rereading offscreen items", async () => {
+  const [height, setHeight] = createSignal(20);
+  let reads = 0;
+  const items = Array.from({ length: 100 }, (_, index) => ({
+    id: `row-${index}`,
+    get style() {
+      if (index === 50) reads++;
+      return undefined;
+    },
+  }));
+  const root = mount(() => (
+    <CollectionRenderer items={items} initialItems={1} scrollElement={null}>
+      {(item) => (
+        <div
+          ref={item.ref}
+          style={{ ...item.style, height: `${height()}px` }}
+        />
+      )}
+    </CollectionRenderer>
+  ));
+  const list = root.firstElementChild as HTMLElement;
+  await expect.poll(() => list.style.height).toBe("2000px");
+  const before = reads;
+  setHeight(30);
+  await expect.poll(() => list.style.height).toBe("3000px");
+  expect(reads).toBe(before);
 });

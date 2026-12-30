@@ -10,6 +10,7 @@ import {
   shallowEqual,
 } from "@ariakit/utils";
 import type { AnyObject, BooleanOrCallback, EmptyObject } from "@ariakit/utils";
+import { isServer } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import {
   createContext,
@@ -101,10 +102,16 @@ type RawItemProps<T extends Item> = unknown extends T
     ? T
     : { value: T };
 
-type Data = Map<
-  string,
-  { index: number; rendered: boolean; start: number; end: number; size: number }
->;
+interface Data {
+  indices: Map<string, number>;
+  sizes: Map<string, number>;
+  averageSize: number;
+  estimatedItemSize: number;
+  gap: number;
+  paddingStart: number;
+  start: Float64Array;
+  end: Float64Array;
+}
 
 interface CollectionRendererContextValue {
   store: CollectionRendererOptions["store"];
@@ -539,8 +546,9 @@ function getItemsEnd<T extends Item>(props: {
   if (!props.baseId) return defaultEnd;
   const lastItem = getItem(props.items, lastIndex);
   const lastItemId = getItemId(lastItem, lastIndex, props.baseId);
-  const lastItemData = props.data.get(lastItemId);
-  if (lastItemData?.end) return lastItemData.end + props.paddingEnd;
+  const index = props.data.indices.get(lastItemId);
+  const lastEnd = index != null && props.data.end[index];
+  if (lastEnd) return lastEnd + props.paddingEnd;
   if (!Array.isArray(props.items)) return defaultEnd;
   const end = props.items.reduce<number>(
     (sum, item) => sum + getItemSize(item, props.horizontal, false),
@@ -556,88 +564,98 @@ function getItemsEnd<T extends Item>(props: {
 const layoutRoundingTolerance = 0.25;
 
 function getData<T extends Item>(props: {
-  baseId: string;
+  indices: Map<string, number>;
   items: Items<T>;
   data: Data;
   gap: number;
   horizontal: boolean;
+  sizedItems: Set<string>;
   elements: Map<string, HTMLElement>;
   paddingStart: number;
   estimatedItemSize: number;
 }) {
+  const { indices, data, gap, paddingStart } = props;
   const length = getItemsLength(props.items);
-  const ids: string[] = [];
-  // The known size of each item, or undefined if it has no size yet.
-  const sizes: Array<number | undefined> = [];
-  let sizesCount = 0;
-  let averageSize = props.estimatedItemSize;
+  let sizes = data.sizes;
 
-  // Items without a size get the average of the known sizes, so read all sizes
-  // before setting positions. Reading the size of an element is expensive, so
-  // read each one only once.
-  for (let index = 0; index < length; index += 1) {
+  // Only mounted rows and items with their own size information can change the
+  // layout. Reading the size of an element is expensive, so read it once.
+  function measure(itemId: string) {
+    const index = indices.get(itemId);
+    if (index == null) return;
     const item = getItem(props.items, index);
-    const itemId = getItemId(item, index, props.baseId);
-    let size: number | undefined = getItemSize(
-      item,
-      props.horizontal,
-      props.elements.get(itemId),
-    );
-    if (!size) {
-      // Reuse the measured size of an item that has no element now. The
-      // difference `end - start` can have a rounding error, which would change
-      // the average size and the offsets again on each pass.
-      // https://github.com/ariakit/ariakit/issues/7792
-      const itemData = props.data.get(itemId);
-      size = itemData?.rendered ? itemData.size : undefined;
-    } else if (props.horizontal && index === length - 1) {
-      // This item can only take the space that its previous size gave to the
-      // list. With rounding errors, it would get, and take, a little more on
-      // each pass. The other items also have the space of the items after them.
+    const previous = data.sizes.get(itemId);
+    let size = getItemSize(item, props.horizontal, props.elements.get(itemId));
+    if (size && props.horizontal && index === length - 1) {
+      // The last horizontal item can only take the space its previous size gave
+      // it. Ignore rounding errors so it doesn't grow on each pass.
       // https://github.com/ariakit/ariakit/issues/9045
-      const prevSize = props.data.get(itemId)?.size;
-      const isRoundingError =
-        prevSize != null && Math.abs(size - prevSize) < layoutRoundingTolerance;
-      if (isRoundingError) {
+      const prevSize =
+        previous ?? (data.indices.has(itemId) ? data.averageSize : undefined);
+      if (
+        prevSize != null &&
+        Math.abs(size - prevSize) < layoutRoundingTolerance
+      ) {
         size = prevSize;
       }
     }
-    if (size !== undefined) {
-      averageSize = (averageSize * sizesCount + size) / (sizesCount + 1);
-      sizesCount += 1;
+    // Keep measured sizes by id across reorders and filtering. Reconstructing
+    // them from the offsets introduces rounding errors on subsequent passes.
+    // https://github.com/ariakit/ariakit/issues/7792
+    if (size && size !== previous) {
+      if (sizes === data.sizes) sizes = new Map(sizes);
+      sizes.set(itemId, size);
     }
-    ids.push(itemId);
-    sizes.push(size);
+  }
+  for (const id of props.sizedItems) measure(id);
+  for (const id of props.elements.keys()) {
+    if (!props.sizedItems.has(id)) measure(id);
   }
 
-  let nextData: Data | undefined;
-  let start = props.paddingStart;
+  if (
+    indices === data.indices &&
+    sizes === data.sizes &&
+    gap === data.gap &&
+    paddingStart === data.paddingStart &&
+    data.estimatedItemSize === props.estimatedItemSize
+  )
+    return;
 
+  // Changing the average moves every estimated row. Store offsets in list order
+  // so updating them doesn't require cloning a map of all the items.
+  const start = new Float64Array(length);
+  const end = new Float64Array(length);
+  for (const [id, size] of sizes) {
+    const index = indices.get(id);
+    if (index != null) end[index] = size;
+  }
+
+  // Compute the average in list order, independent of the order in which items
+  // were measured. Use the end array for sizes until offsets are known.
+  let sizesCount = 0;
+  let averageSize = props.estimatedItemSize;
+  for (const size of end) {
+    if (!size) continue;
+    averageSize = (averageSize * sizesCount + size) / (sizesCount + 1);
+    sizesCount += 1;
+  }
+  let offset = paddingStart;
   for (let index = 0; index < length; index += 1) {
-    const itemId = ids[index];
-    if (itemId === undefined) continue;
-    const knownSize = sizes[index];
-    const rendered = knownSize !== undefined;
-    const size = knownSize ?? averageSize;
-    if (index > 0) {
-      start += props.gap;
-    }
-    const end = start + size;
-    const itemData = props.data.get(itemId);
-    const isSame =
-      itemData?.index === index &&
-      itemData.rendered === rendered &&
-      itemData.start === start &&
-      itemData.end === end &&
-      itemData.size === size;
-    if (!isSame) {
-      nextData ??= new Map(props.data);
-      nextData.set(itemId, { index, rendered, start, end, size });
-    }
-    start = end;
+    start[index] = offset;
+    offset += end[index] || averageSize;
+    end[index] = offset;
+    offset += gap;
   }
-
-  return nextData;
+  return {
+    indices,
+    sizes,
+    averageSize,
+    estimatedItemSize: props.estimatedItemSize,
+    start,
+    end,
+    gap,
+    paddingStart,
+  };
 }
 
 /** Returns live props for a virtualized collection. */
@@ -674,12 +692,22 @@ export function useCollectionRenderer<T extends Item = any>(
     { ownedWrite: true },
   );
   const ref = createMergedRef(props, setElement);
-  // A Solid ref can run before the element has been inserted. Wait for the
-  // whole tree to mount before inspecting the scrollable ancestors or refs.
+  // A Solid ref can run before insertion. A popup can also mount an empty
+  // renderer while hidden. Resolve its scroller after the items reach the DOM,
+  // before the popup presents the selected item.
   const [renderer, setRenderer] = createSignal<HTMLDivElement>();
-  createEffect(element, (node) => {
-    setRenderer(node);
-  });
+  createEffect(
+    () => (getItemsLength(items()) ? element() : undefined),
+    (node) => {
+      // Use the sizes of persistent groups before filling the first viewport. A
+      // single nested list can be much taller than the estimate for a row.
+      if (node && elements.size && untrack(() => itemIndices().hasGroups)) {
+        const next = untrack(() => computeData(data()));
+        if (next) setData(next);
+      }
+      setRenderer(node);
+    },
+  );
 
   // Only explicit scrollers are inherited. An automatic scroller can be
   // different for each nested list. A resolver can itself read signals.
@@ -689,22 +717,56 @@ export function useCollectionRenderer<T extends Item = any>(
     const node = renderer();
     return node ? getScrollElement(node, target) : null;
   });
-  const scroller = createMemo(() => {
+  const [scroller, setScroller] = createSignal(() => {
     const target = explicitScroller();
     if (target !== undefined) return target;
     const node = renderer();
     return node ? getScrollingElement(node) : null;
   });
-  const [offsets, setOffsets] = createSignal<Offsets | undefined>(undefined, {
-    equals: shallowEqual,
-  });
+  // A nearer ancestor can gain or lose overflow as the list or its available
+  // space changes. Switching scrollers can resize the observed boxes again, so
+  // wait for a new frame.
+  createEffect(
+    () => ({
+      node: renderer(),
+      target: explicitScroller() === undefined && scroller(),
+    }),
+    ({ node, target }) => {
+      if (!node || !target) return;
+      const task = createTask();
+      const observer = new ResizeObserver(() => {
+        task.run(() => setScroller(getScrollingElement(node)));
+      });
+      for (let box: Element | null = node; box; box = box.parentElement) {
+        observer.observe(box);
+        if (box === target) break;
+      }
+      return () => {
+        task.cancel();
+        observer.disconnect();
+      };
+    },
+  );
+
   const view = createMemo(() => {
     const node = renderer();
     const target = scroller();
     if (!node || !target) return;
     const axis = horizontal();
-    const update = () => setOffsets(getOffsets(node, target, axis));
-    return { renderer: node, scroller: target, horizontal: axis, update };
+    // A nested list can change overscan and inherit a new scroller in the same
+    // update. Never render that range with the old scroller's offsets.
+    const read = () => getOffsets(node, target, axis);
+    const [offsets, setOffsets] = createSignal<Offsets>(read(), {
+      equals: shallowEqual,
+    });
+    const update = (next = read()) => setOffsets(next);
+    return {
+      renderer: node,
+      scroller: target,
+      horizontal: axis,
+      offsets,
+      update,
+    };
   });
 
   const elements = new Map<string, HTMLElement>();
@@ -734,9 +796,28 @@ export function useCollectionRenderer<T extends Item = any>(
     },
   );
 
+  const itemIndices = createMemo(() => {
+    const indices = new Map<string, number>();
+    const sizedItems = new Set<string>();
+    let hasGroups = false;
+    if (props.itemSize != null) return { indices, sizedItems, hasGroups };
+    const list = items();
+    const id = baseId();
+    const length = getItemsLength(list);
+    for (let index = 0; index < length; index += 1) {
+      const item = getItem(list, index);
+      const itemId = getItemId(item, index, id);
+      indices.set(itemId, index);
+      const object = getItemObject(item);
+      if (object.items?.length) hasGroups = true;
+      if (object.style || object.items || object.element)
+        sizedItems.add(itemId);
+    }
+    return { indices, sizedItems, hasGroups };
+  });
   const computeData = (data: Data) =>
     getData({
-      baseId: baseId(),
+      ...itemIndices(),
       items: items(),
       data,
       gap: gap(),
@@ -746,7 +827,16 @@ export function useCollectionRenderer<T extends Item = any>(
       estimatedItemSize: estimatedItemSize(),
     });
   const initialData = untrack(() => {
-    const cached: Data = parent()?.childrenData.get(baseId()) ?? new Map();
+    const cached: Data = parent()?.childrenData.get(baseId()) ?? {
+      indices: new Map(),
+      sizes: new Map(),
+      averageSize: 0,
+      estimatedItemSize: 0,
+      gap: 0,
+      paddingStart: 0,
+      start: new Float64Array(),
+      end: new Float64Array(),
+    };
     if (props.itemSize != null) return cached;
     return computeData(cached) ?? cached;
   });
@@ -773,7 +863,18 @@ export function useCollectionRenderer<T extends Item = any>(
     },
   );
 
-  let pendingAnchor: PendingAnchor | undefined;
+  const [pendingAnchor, setPendingAnchor] = createSignal<PendingAnchor>();
+  // Initial layout can take several synchronous passes as nested lists replace
+  // estimates with measured sizes. There is no previous position to preserve
+  // until those passes finish or a scroll is requested.
+  let initialLayout = true;
+  createEffect(renderer, (node) => {
+    initialLayout = true;
+    if (!node) return;
+    queueMicrotask(() => {
+      initialLayout = false;
+    });
+  });
   let anchorReleased = false;
   const getAnchorElement = () => {
     if (anchorReleased) return null;
@@ -781,7 +882,7 @@ export function useCollectionRenderer<T extends Item = any>(
     if (!anchor) return null;
     for (const [id, element] of elements) {
       if (!element.contains(anchor)) continue;
-      if (!data().has(id)) {
+      if (!data().indices.has(id)) {
         // A nested list may already have recorded this anchor. Its first layout
         // in an ancestor also invalidates that position.
         const firstLayouts = anchorFirstLayouts.get(anchor) ?? 0;
@@ -805,6 +906,7 @@ export function useCollectionRenderer<T extends Item = any>(
       const unsubscribe = subscribeScrollIntoView(
         renderer,
         ({ element, isCurrent }) => {
+          initialLayout = false;
           cancelScroll?.();
           const view = getWindow(scroller);
           const style = view.getComputedStyle(scroller);
@@ -907,18 +1009,18 @@ export function useCollectionRenderer<T extends Item = any>(
     (nextData) => {
       if (!nextData) return;
       // Save the position before applying sizes that can move the anchor.
-      const anchor = untrack(getAnchorElement);
+      const anchor = !initialLayout && untrack(getAnchorElement);
       const current = untrack(view);
       if (anchor && current) {
         const { scroller: target, horizontal } = current;
-        pendingAnchor = {
+        setPendingAnchor({
           data: nextData,
           element: anchor,
           scroller: target,
           scrollOffset: getScrollOffset(target, horizontal),
           position: getAnchorPosition(anchor, target, horizontal),
           firstLayouts: anchorFirstLayouts.get(anchor) ?? 0,
-        };
+        });
       }
       setData(nextData);
     },
@@ -927,9 +1029,9 @@ export function useCollectionRenderer<T extends Item = any>(
   // Check the anchor after the new positions have reached the DOM.
   // https://github.com/ariakit/ariakit/issues/7628
   createEffect(data, (data) => {
-    if (pendingAnchor?.data !== data) return;
-    const anchor = pendingAnchor;
-    pendingAnchor = undefined;
+    const anchor = untrack(pendingAnchor);
+    if (anchor?.data !== data) return;
+    setPendingAnchor(undefined);
     const current = untrack(view);
     if (!current || current.scroller !== anchor.scroller) return;
     const { horizontal } = current;
@@ -957,11 +1059,11 @@ export function useCollectionRenderer<T extends Item = any>(
       wasInViewAt(anchor.scrollOffset) || wasInViewAt(scrollStart);
     if (wasInView) {
       const distance = getRevealDistance(element, anchorScroller, horizontal);
-      // The renderer finds its scroll element one time. A nearer ancestor can
-      // start to scroll later, for example a popup that the measured items no
-      // longer fit in. Only scrolling on this renderer's axis blocks its
-      // correction. Stop at the selected container, which can intentionally
-      // hide overflow on this axis while scrolling on the other.
+      // A nearer ancestor can start to scroll before the resize observer runs,
+      // for example a popup that the measured items no longer fit in. Only
+      // scrolling on this renderer's axis blocks its correction. Stop at the
+      // selected container, which can intentionally hide overflow on this axis
+      // while scrolling on the other.
       const nearestScroller =
         distance &&
         getScrollingElement(element.parentElement, {
@@ -995,19 +1097,20 @@ export function useCollectionRenderer<T extends Item = any>(
     }
     const item = getItem(items(), index);
     const itemId = getItemId(item, index, baseId());
-    return data().get(itemId)?.[prop] ?? 0;
+    const layout = data();
+    const position = layout.indices.get(itemId);
+    return position == null ? 0 : (layout[prop][position] ?? 0);
   };
 
   const defaultVisibleIndices = createMemo<number[]>(
     (previous) => {
-      const current = offsets();
+      // Apply the measured sizes to the current rows first. Measuring a new
+      // window at the old scroll offset would include rows the user never sees.
+      if (previous && pendingAnchor()) return previous;
+      const current = view()?.offsets();
       const list = items();
       const length = getItemsLength(list);
-      if (
-        !view() ||
-        !current?.end ||
-        (!data().size && props.itemSize == null)
-      ) {
+      if (!current?.end || (!data().indices.size && props.itemSize == null)) {
         if (previous) return previous;
         const count = props.initialItems ?? 0;
         return Array.from(
@@ -1045,8 +1148,7 @@ export function useCollectionRenderer<T extends Item = any>(
   createEffect(view, (current) => {
     if (!current) return;
     const { renderer, scroller, horizontal } = current;
-    const initial = getOffsets(renderer, scroller, horizontal);
-    setOffsets(initial);
+    const initial = untrack(current.offsets);
     let first = true;
     const observer = new IntersectionObserver(
       () => {
@@ -1062,7 +1164,7 @@ export function useCollectionRenderer<T extends Item = any>(
           )
             return;
         }
-        setOffsets(next);
+        current.update(next);
       },
       {
         root: scroller === getViewport(scroller) ? scroller : null,
@@ -1159,9 +1261,9 @@ export function useCollectionRenderer<T extends Item = any>(
       const { renderer, scroller, horizontal } = current;
       const onEnter = () => {
         const next = getOffsets(renderer, scroller, horizontal);
-        const prev = offsets();
-        if (canSkipRender && prev && !hasMoved(next, prev, scroller)) return;
-        setOffsets(next);
+        if (canSkipRender && !hasMoved(next, current.offsets(), scroller))
+          return;
+        current.update(next);
       };
       const params = { renderer, scroller, horizontal, onEnter };
       const cleanups: Array<() => void> = [];
@@ -1193,12 +1295,17 @@ export function useCollectionRenderer<T extends Item = any>(
     index: number;
   }
 
-  const rows = createMemo(() => {
+  const rows = createMemo<Row[]>((previous) => {
+    const byIndex = new Map(previous?.map((row) => [row.index, row]));
     const rows: Row[] = [];
     for (const index of visibleIndices()) {
       const item = getItem(items(), index);
       if (!item) continue;
-      rows.push({ id: getItemId(item, index, baseId()), item, index });
+      const id = getItemId(item, index, baseId());
+      const prev = byIndex.get(index);
+      rows.push(
+        prev?.item === item && prev.id === id ? prev : { id, item, index },
+      );
     }
     return rows;
   });
@@ -1269,7 +1376,7 @@ export function useCollectionRenderer<T extends Item = any>(
     childrenData: new Map(),
   };
   const wrapInstance: WrapInstance = (render) => {
-    onCleanup(() => setElement(undefined));
+    if (!isServer) onCleanup(() => setElement(undefined));
     return (
       <CollectionRendererContext value={providerValue}>
         {props.wrapInstance ? props.wrapInstance(render) : render()}
