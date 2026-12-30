@@ -1,7 +1,10 @@
 import * as ak from "@ariakit/solid";
 import { CollectionRenderer } from "@ariakit/solid-components/collection/collection-renderer";
+import { ComboboxRenderer } from "@ariakit/solid-components/combobox/combobox-renderer";
 import { button } from "@ariakit/ui/styles/button";
 import { frame } from "@ariakit/ui/styles/frame";
+import { option } from "@ariakit/ui/styles/option";
+import { popover } from "@ariakit/ui/styles/popover";
 import { createSignal } from "solid-js";
 
 const messages = Array.from({ length: 500 }, (_, index) => ({
@@ -35,6 +38,13 @@ const tags = ["Bug", "Docs", "Form", "Menu", "Tabs", "Test"].map((label) => ({
 }));
 
 const firstTags = tags.slice(0, 2);
+
+const sizes = ["XS", "S", "M", "L", "XL", "XXL"].map((value) => ({
+  id: `size-${value.toLowerCase()}`,
+  value,
+}));
+
+const firstSizes = sizes.slice(0, 2);
 
 /** A panel above the list, in the same scroll element, opens and closes. */
 function Inbox() {
@@ -333,6 +343,44 @@ function Tags() {
   );
 }
 
+/** The popup moves when its list gets wider. */
+function Sizes() {
+  const [expanded, setExpanded] = createSignal(false);
+  return (
+    <section dir="rtl">
+      <ak.ComboboxProvider defaultSelectedValue="XS" orientation="horizontal">
+        <ak.ComboboxSelectLabel>Size</ak.ComboboxSelectLabel>
+        <ak.ComboboxSelect {...button.html({ $border: true })} />
+        <ak.ComboboxPopover gutter={8} {...popover.html()}>
+          <ak.Button
+            {...button.html({ $border: true })}
+            onClick={() => setExpanded(true)}
+          >
+            Show all 6 sizes
+          </ak.Button>
+          <ak.ComboboxList>
+            <ComboboxRenderer
+              items={expanded() ? sizes : firstSizes}
+              orientation="horizontal"
+              itemSize={48}
+              class="h-10"
+            >
+              {(item) => (
+                <ak.ComboboxItem
+                  {...item}
+                  {...option.html()}
+                  style={item.style}
+                  value={item.value}
+                />
+              )}
+            </ComboboxRenderer>
+          </ak.ComboboxList>
+        </ak.ComboboxPopover>
+      </ak.ComboboxProvider>
+    </section>
+  );
+}
+
 export default function Example() {
   return (
     <main class="grid w-full gap-8 p-4">
@@ -344,6 +392,7 @@ export default function Example() {
         <Log />
       </div>
       <Tags />
+      <Sizes />
     </main>
   );
 }
