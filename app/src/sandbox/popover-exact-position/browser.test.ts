@@ -461,115 +461,116 @@ test("stays with its anchor in a table cell with collapsed borders", async () =>
   });
 });
 
-// The filter makes this text contain fixed elements.
-test("places a fixed popover inside text with a filter", async () => {
-  await showLayout("Inline text");
-  const anchor = getAnchor("In filtered text");
+/** Opens the popover of an anchor in a scaled container. */
+async function expectScaledPopover(
+  name: string,
+  [scaleX, scaleY]: readonly [x: number, y: number],
+) {
+  const anchor = getAnchor(name);
   await anchor.click();
   const { x, y } = getRect(anchor);
-  await expectPopoverAt(getPopover("In filtered text"), [x - 40, y + 88]);
-});
+  await expectRect(getPopover(name), {
+    x: x - 40 * scaleX,
+    y: y + 88 * scaleY,
+    width: 200 * scaleX,
+    height: 100 * scaleY,
+  });
+}
 
+// The filter makes this text contain fixed elements.
 test.each([
-  { name: "scaled", scale: 1.5 },
-  { name: "zoomed", scale: 1.25 },
-])(
-  "places a fixed popover inside $name text with a filter",
+  { name: "filtered", scale: [1, 1] },
+  { name: "scaled", scale: [1.5, 1.5] },
+  { name: "zoomed", scale: [1.25, 1.25] },
+] as const)(
+  "places a fixed popover inside text with a filter: $name",
   async ({ name, scale }) => {
     await showLayout("Inline text");
-    const anchor = getAnchor(`In ${name} text`);
-    await anchor.click();
-    const { x, y } = getRect(anchor);
-    await expectRect(getPopover(`In ${name} text`), {
-      x: x - 40 * scale,
-      y: y + 88 * scale,
-      width: 200 * scale,
-      height: 100 * scale,
-    });
+    await expectScaledPopover(`In ${name} text`, scale);
   },
 );
 
 test.each([
-  { name: "relative", scale: 1 },
-  { name: "enlarged", scale: 1.25 },
-])(
+  { name: "relative", scale: [1, 1] },
+  { name: "enlarged", scale: [1.25, 1.25] },
+] as const)(
   "places a popover inside positioned text: $name",
   async ({ name, scale }) => {
     await showLayout("Inline text");
-    const anchor = getAnchor(`In ${name} text`);
-    await anchor.click();
-    const { x, y } = getRect(anchor);
-    await expectRect(getPopover(`In ${name} text`), {
-      x: x - 40 * scale,
-      y: y + 88 * scale,
-      width: 200 * scale,
-      height: 100 * scale,
-    });
+    await expectScaledPopover(`In ${name} text`, scale);
   },
 );
 
 test.each([
-  { layout: "Columns", scale: 1 },
-  { layout: "Scaled columns", scale: 1.5 },
-  { layout: "Vertical columns", scale: 1.5 },
-  { layout: "Vertical block", scale: 1.5 },
-])(
+  { layout: "Columns", scale: [1, 1] },
+  { layout: "Scaled columns", scale: [1.5, 1.5] },
+  { layout: "Wide columns", scale: [1.5, 1] },
+  { layout: "Tall columns", scale: [1, 1.5] },
+] as const)(
   "places a popover inside text of a block that splits: $layout",
   async ({ layout, scale }) => {
     await showLayout(layout);
-    const anchor = getAnchor("In columns");
-    await anchor.click();
-    const { x, y } = getRect(anchor);
-    await expectRect(getPopover("In columns"), {
-      x: x - 40 * scale,
-      y: y + 88 * scale,
-      width: 200 * scale,
-      height: 100 * scale,
-    });
+    await expectScaledPopover("In columns", scale);
   },
 );
 
-test.each(["Without height", "Without width"])(
+test.each(["Without height", "Without width", "Without size"])(
   "places a popover inside overflowing text of a scaled block: %s",
   async (name) => {
     await showLayout("Empty blocks");
-    const anchor = getAnchor(name);
-    await anchor.click();
-    const { x, y } = getRect(anchor);
-    await expectRect(getPopover(name), {
-      x: x - 60,
-      y: y + 132,
-      width: 300,
-      height: 150,
-    });
+    await expectScaledPopover(name, [1.5, 1.5]);
   },
 );
 
-// Only the text itself can tell the scale here, and its size is rounded.
-test("keeps a popover near its anchor in a scaled block without a size", async () => {
-  await showLayout("Empty blocks");
-  const anchor = getAnchor("Without size");
+test.each([
+  { name: "Wide block", scale: [1.5, 1] },
+  { name: "Tall block", scale: [1, 1.5] },
+] as const)(
+  "places a popover inside an empty block that scales one axis: $name",
+  async ({ name, scale }) => {
+    await showLayout("Stretched blocks");
+    await expectScaledPopover(name, scale);
+  },
+);
+
+test("places a popover inside annotated text that wraps", async () => {
+  await showLayout("Ruby");
+  await expectScaledPopover("In ruby", [1, 1]);
+});
+
+// The perspective draws each point with another scale, so the position is only
+// near the expected one.
+test("keeps a popover near its anchor in a tilted block", async () => {
+  await showLayout("Tilted block");
+  const anchor = getAnchor("In tilted block");
   await anchor.click();
-  const popover = getPopover("Without size");
+  const popover = getPopover("In tilted block");
+  await expect.element(popover).toBeVisible();
+  const getGap = () => {
+    const { y, height } = getRect(anchor);
+    return getRect(popover).y - (y + height);
+  };
+  await expect.poll(getGap).toBeGreaterThan(0);
+  // No state tracks the next pass, as in `expectRect`.
+  await flushFrames();
+  expect(getGap()).toBeGreaterThan(0);
+  expect(getGap()).toBeLessThan(16);
+});
+
+// WebKit places the popover a few pixels off here, also at the right scale.
+test("keeps a popover near its anchor in vertical columns", async () => {
+  await showLayout("Vertical columns");
+  const anchor = getAnchor("In columns");
+  await anchor.click();
+  const popover = getPopover("In columns");
   await expect.element(popover).toBeVisible();
   const getOffset = () => {
-    const anchorRect = getRect(anchor);
-    const { x, y } = getRect(popover);
-    return Math.max(
-      Math.abs(x - (anchorRect.x - 60)),
-      Math.abs(y - (anchorRect.y + 132)),
-    );
+    const { x, y } = getRect(anchor);
+    const popoverRect = getRect(popover);
+    return Math.hypot(popoverRect.x - (x - 40), popoverRect.y - (y + 88));
   };
   await expect.poll(getOffset).toBeLessThan(3);
   // No state tracks the next pass, as in `expectRect`.
   await flushFrames();
   expect(getOffset()).toBeLessThan(3);
-});
-
-test("places a popover inside annotated text that wraps", async () => {
-  await showLayout("Ruby");
-  const anchor = getAnchor("In ruby");
-  await anchor.click();
-  const { x, y } = getRect(anchor);
-  await expectPopoverAt(getPopover("In ruby"), [x - 40, y + 88]);
 });

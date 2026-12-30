@@ -599,6 +599,45 @@ function EmptyBlocks() {
   );
 }
 
+function StretchedBlocks() {
+  const style: CSSProperties = {
+    ...scaledStyle,
+    position: "absolute",
+    top: 100,
+  };
+  return (
+    <>
+      <div
+        style={{ ...style, left: 100, width: 100, height: 0, scale: "1.5 1" }}
+      >
+        <PositionedPopover label="Wide block" left={0} top={40} />
+      </div>
+      <div
+        style={{ ...style, left: 700, width: 0, height: 100, scale: "1 1.5" }}
+      >
+        <PositionedPopover label="Tall block" left={0} top={40} />
+      </div>
+    </>
+  );
+}
+
+function TiltedBlock() {
+  return (
+    <div
+      className="absolute"
+      style={{
+        left: 300,
+        top: 20,
+        width: 600,
+        height: 500,
+        transform: "perspective(1000px) rotateX(10deg)",
+      }}
+    >
+      <PositionedPopover label="In tilted block" left={240} top={380} />
+    </div>
+  );
+}
+
 function Ruby() {
   return (
     <div
@@ -622,11 +661,10 @@ function Ruby() {
 }
 
 interface ColumnsProps {
-  style?: CSSProperties;
   blockStyle?: CSSProperties;
 }
 
-function Columns({ style, blockStyle }: ColumnsProps) {
+function Columns({ blockStyle }: ColumnsProps) {
   return (
     <div
       // Without this fill, the columns are too short for the scaled popover.
@@ -637,16 +675,15 @@ function Columns({ style, blockStyle }: ColumnsProps) {
         top: 100.5,
         width: 610,
         height: 400,
-        ...style,
       }}
     >
-      {/* Longer than a column, so it continues in the next one. */}
+      {/* Taller than a column, so it continues in the next one. */}
       <div style={blockStyle}>
         <span className="relative">
           Text in columns
           <PositionedPopover label="In columns" left={0} top={40} />
         </span>
-        <div style={{ blockSize: 600 }} />
+        <div style={{ height: 600 }} />
       </div>
     </div>
   );
@@ -656,20 +693,38 @@ function ScaledColumns() {
   return <Columns blockStyle={scaledStyle} />;
 }
 
-function VerticalColumns() {
-  return (
-    <Columns
-      style={{ writingMode: "vertical-lr", width: 400, height: 610 }}
-      blockStyle={scaledStyle}
-    />
-  );
+function WideColumns() {
+  return <Columns blockStyle={{ ...scaledStyle, scale: "1.5 1" }} />;
 }
 
-function VerticalBlock() {
+function TallColumns() {
+  return <Columns blockStyle={{ ...scaledStyle, scale: "1 1.5" }} />;
+}
+
+function VerticalColumns() {
   return (
-    <Columns
-      blockStyle={{ ...scaledStyle, writingMode: "vertical-lr", height: 600 }}
-    />
+    <div
+      className="absolute columns-2 [column-fill:auto]"
+      style={{
+        font: inlineFont,
+        writingMode: "vertical-rl",
+        left: 400,
+        top: 40,
+        width: 400,
+        height: 610,
+      }}
+    >
+      {/* It moves the text near the end of the first column. */}
+      <div style={{ width: 240 }} />
+      <div>
+        <span className="relative">
+          Text in columns
+          <PositionedPopover label="In columns" left={0} top={40} />
+        </span>
+      </div>
+      {/* It continues in the second column. */}
+      <div style={{ width: 600 }} />
+    </div>
   );
 }
 
@@ -722,9 +777,12 @@ const layouts = {
   "Inline text": InlineTexts,
   Columns,
   "Scaled columns": ScaledColumns,
+  "Wide columns": WideColumns,
+  "Tall columns": TallColumns,
   "Vertical columns": VerticalColumns,
-  "Vertical block": VerticalBlock,
   "Empty blocks": EmptyBlocks,
+  "Stretched blocks": StretchedBlocks,
+  "Tilted block": TiltedBlock,
   Ruby,
 };
 
