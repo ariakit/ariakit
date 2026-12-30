@@ -213,6 +213,7 @@ test("a buyer goes from the license to the payment on one page", async ({
   await expect(getLicense(page, "Personal")).toContainText("$267");
   const team = getLicense(page, "Team");
   await expect(team).toContainText("$789");
+  await expect(team).toContainText("plus tax");
   // The client router keeps this window, and a new page would not.
   await waitForScripts(page);
   await page.evaluate(() => Object.assign(window, { kept: true }));

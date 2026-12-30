@@ -140,6 +140,17 @@ function LicensePrice({ license }: { license: License }) {
             </s>
           </Text>
         )}
+        {total > 0 && (
+          // Stripe adds the tax of the buyer's country in its form.
+          <Text
+            $ink={70}
+            className="absolute top-full text-sm font-normal tracking-normal max-sm:inset-s-0 sm:inset-e-0"
+            style={{ opacity: "calc(1 - var(--row) * 4)" }}
+          >
+            {" "}
+            plus tax
+          </Text>
+        )}
       </>
     );
   };
@@ -156,7 +167,8 @@ function LicensePrice({ license }: { license: License }) {
       )}
       style={{
         left: inRow("var(--pad)", "100% - var(--price-end)", x),
-        top: inRow("100% - var(--price-bottom, var(--pad))", "50%", y),
+        // The line below it is for the tax.
+        top: inRow("100% - var(--pad) - 1.25rem", "50%", y),
         translate: `calc(-100% * ${x}) ${inRow("-100%", "-50%", y)}`,
         scale: sizes(
           "var(--two-scale, 1)",
@@ -202,7 +214,7 @@ function LicenseName({ license, taken, detail, action }: LicenseNameProps) {
         <Seats taken={taken} />
       </Text>
       <ButtonContent
-        className="absolute w-max max-sm:[--name-bottom:3.25rem] max-sm:[--name-row:calc(0.75rem+4.625rem*var(--one))] max-sm:[--name-small:0.75rem] [--name-row:5.375rem] [--name-bottom:var(--pad)] [--name-small:3.625rem]"
+        className="absolute w-max max-sm:[--name-bottom:4.5rem] max-sm:[--name-row:calc(0.75rem+4.625rem*var(--one))] max-sm:[--name-small:0.75rem] [--name-row:5.375rem] [--name-bottom:var(--pad)] [--name-small:3.625rem]"
         style={{
           // It leaves its place to the side first, so it never meets the seats.
           left: inRow(
