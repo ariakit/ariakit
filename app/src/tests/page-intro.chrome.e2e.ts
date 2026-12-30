@@ -29,6 +29,31 @@ for (const width of [390, 900, 1440]) {
   });
 }
 
+for (const width of [390, 1440]) {
+  test(`has the same space above and below the text of the intro at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, "/react/components/separator/");
+    const main = page.locator("main");
+    const introBox = await main.locator(".ui-shell-main-intro").boundingBox();
+    const trailBox = await main
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .boundingBox();
+    const descriptionBox = await main
+      .locator(".ui-shell-main-intro .ui-heading-description")
+      .boundingBox();
+    const galleryBox = await main.locator("[data-tile-band]").boundingBox();
+    if (!introBox || !trailBox) throw new Error("The intro has no trail");
+    if (!descriptionBox) throw new Error("The intro has no description");
+    if (!galleryBox) throw new Error("The page has no gallery");
+    const spaceAbove = trailBox.y - introBox.y;
+    const spaceBelow =
+      galleryBox.y - (descriptionBox.y + descriptionBox.height);
+    expect(spaceBelow).toBeCloseTo(spaceAbove);
+  });
+}
+
 test("puts the dots of the intro in its empty corner", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/components/separator/");

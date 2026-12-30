@@ -39,10 +39,13 @@ const { title, trail, pattern } = Astro.props;
   />
 )}
 {/* The trail stays outside the Prose, which adds space above a heading that
-    follows other content. */}
-<div class:list={["flex min-w-0 flex-col gap-3.5", pattern && "pb-10"]}>
-  {trail && <AppBreadcrumb {trail} {title} />}
-  <Prose>
+    follows other content. It is navigation, so it stands apart from the
+    title. */}
+<div class="flex min-w-0 flex-col gap-8">
+  {trail && <AppBreadcrumb {trail} />}
+  {/* The negative margin takes the gap of the Prose down to 2, so the title and
+      its description read as one group. */}
+  <Prose className="[&>h1+.ui-heading-description]:-mt-3">
     <Heading>{title}</Heading>
     <slot />
   </Prose>
