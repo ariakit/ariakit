@@ -5,5 +5,10 @@
     "jsxImportSource": "@solidjs/web"
   },
   "files": [],
-  "include": ["**/*solid.test.tsx", "**/*solid.*.test.tsx"]
+  "exclude": ["admin/**/*test.ts", "app/**/*test.ts"],
+  "include": [
+    "packages/ariakit-solid*/**/*test.ts",
+    "**/*solid.test.tsx",
+    "**/*solid.*.test.tsx"
+  ]
 }

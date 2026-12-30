@@ -1,6 +1,5 @@
+import { createStoreContext } from "@ariakit/solid-utils";
 import { invariant } from "@ariakit/utils";
-import type { JSX } from "@solidjs/web";
-import { createContext, Show, useContext } from "solid-js";
 import type { DisclosureStore } from "./disclosure-store.ts";
 
 // The core store tracks the element by identity. Keep its reactive id available
@@ -10,45 +9,14 @@ export const disclosureContentIds = new WeakMap<
   () => string | false
 >();
 
-export const DisclosureContextProvider = createContext<DisclosureStore | null>(
-  null,
-);
-const ScopedContext = createContext<DisclosureStore | null>(null);
+const ctx = createStoreContext<DisclosureStore>();
 
-/** Returns the store from the nearest disclosure provider, if any. */
-export function useDisclosureContext() {
-  return useContext(DisclosureContextProvider) ?? undefined;
-}
-
-export function useDisclosureScopedContext(onlyScoped = false) {
-  return (
-    useContext(ScopedContext) ??
-    (onlyScoped ? undefined : useDisclosureContext())
-  );
-}
-
-export function useDisclosureProviderContext() {
-  const store = useDisclosureContext();
-  if (store === useContext(ScopedContext)) return;
-  return store;
-}
-
-export function DisclosureScopedContextProvider(props: {
-  value: DisclosureStore;
-  children?: JSX.Element;
-}) {
-  return (
-    <Show when={props.value} keyed>
-      {(store) => (
-        <ScopedContext value={store}>
-          <DisclosureContextProvider value={store}>
-            {props.children}
-          </DisclosureContextProvider>
-        </ScopedContext>
-      )}
-    </Show>
-  );
-}
+/** Returns the store from the nearest disclosure context, if any. */
+export const useDisclosureContext = ctx.useContext;
+export const useDisclosureScopedContext = ctx.useScopedContext;
+export const useDisclosureProviderContext = ctx.useProviderContext;
+export const DisclosureContextProvider = ctx.ContextProvider;
+export const DisclosureScopedContextProvider = ctx.ScopedContextProvider;
 
 /** A nested trigger requires its own provider or an explicit store. */
 export function useDisclosureStoreSource(

@@ -139,7 +139,9 @@ export function useStoreState(
     () => {
       const store = read(source);
       if (!store) return;
-      if (keys?.length !== 0) {
+      // Server rendering takes a snapshot. No later store write can update
+      // markup that has already been emitted.
+      if (typeof window !== "undefined" && keys?.length !== 0) {
         onCleanup(
           subscribe(store, keys, () => {
             setSnapshot(store.getState());
@@ -157,7 +159,12 @@ export function useStoreState(
     () => {
       const state = snapshot();
       if (select) return select(state);
-      if (!state || key === undefined || !Object.hasOwn(state, key)) return;
+      if (
+        !state ||
+        key === undefined ||
+        !Object.prototype.hasOwnProperty.call(state, key)
+      )
+        return;
       return state[key];
     },
     { equals: Object.is, transparent: true },
