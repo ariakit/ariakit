@@ -39,6 +39,15 @@ overrides:
   "@ariakit/utils": "workspace:*"
 
 patchedDependencies:
+  # Vite's dependency scan fails on any `export` in Astro frontmatter since Vite
+  # 8.4.6 (Rolldown 1.6), so the first visit to a page in development bundles
+  # its dependencies again and again. The patch applies the compiled output of
+  # https://github.com/withastro/astro/pull/19190. Remove it once a released
+  # @astrojs/cloudflare version fixes
+  # https://github.com/withastro/astro/issues/19189. Keep the key versionless so
+  # compatible adapter updates reuse the patch and pnpm install fails loudly if
+  # a new version drifts or ships the fix.
+  "@astrojs/cloudflare": patches/@astrojs__cloudflare.patch
   # Delegates getChangelogEntry to .changeset/changelog.ts so Ariakit can render
   # its custom changelog layout. Keep the key versionless so compatible updates
   # reuse the patch and pnpm install fails loudly if upstream dist drifts.
