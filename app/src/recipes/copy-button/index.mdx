@@ -8,7 +8,7 @@ icon: copy
 
 These examples build copy-to-clipboard buttons with the Ariakit UI `CopyButton` component. A click copies a text and reports the result. After a short time, the button offers to copy again.
 
-The gallery starts with an icon button beside a code. Then it shows buttons with visible labels, a button inside a read-only field, and a button on a code block. The last two examples read the text at the moment of the click and change the feedback.
+The gallery starts with an icon button beside a code. Then it shows buttons with visible labels, color buttons with a swatch and a value, one color in several formats, and a split button that copies a table in several formats. After them come a button inside a read-only field and a button on a code block. The last two examples read the text at the moment of the click and change the feedback.
 
 ## Components
 
@@ -37,10 +37,43 @@ The shorter text has free space around it. `$stack` keeps the icon still, and th
 
 The icon changes to a check after a copy and to an X after a failed copy. `$stack` also animates the change of the icon and of the text. If the person prefers reduced motion, they change at once. `copiedLabel` and `failedLabel` set the feedback text, and `feedbackDuration` sets how long it stays. Each copy restarts this time.
 
+To put the icon in another place, or to add other parts of a `Button`, set `parts={false}`. The button then renders its children as they are. Place `CopyButtonIcon` and `CopyButtonLabel` where the feedback belongs:
+
+```tsx
+<CopyButton value="#4f46e5" parts={false} $border>
+  <ButtonSlot $kind="thumbnail" $aspect="square" $rowSpan={2}>
+    <span
+      className="forced-color-adjust-none"
+      style={{ backgroundColor: "#4f46e5" }}
+    />
+  </ButtonSlot>
+  <ButtonContent>
+    <CopyButtonLabel>
+      <span className="sr-only">Copy </span>
+      Indigo
+    </CopyButtonLabel>
+    <ButtonDescription>#4f46e5</ButtonDescription>
+  </ButtonContent>
+  <CopyButtonIcon $rowSpan={2} />
+</CopyButton>
+```
+
+`CopyButtonLabel` is the text that the feedback replaces. Everything else stays, such as the value in the example above, so the button can tell what it copied. Always include a `CopyButtonLabel`. The children name the button, screen readers skip the icon, and `label` has no effect on a button with children.
+
+To copy from another control, such as the list of a split button, press the copy button with its `ref`. The copy button then copies its own `value` and reports the result in one place. If the control also changes the value, render the change first with `flushSync`:
+
+```tsx
+flushSync(() => setFormat("JSON"));
+copyRef.current?.focus();
+copyRef.current?.click();
+```
+
 ## Accessibility
 
 The feedback also becomes the accessible name of the button while it shows, so a screen reader can read the result on the focused button. Screen readers differ in how they announce a name change, so some may not read it. Touch screens don't show tooltips, so on an icon button the icon is the only visible feedback there.
 
 Name the button after what it copies when the page has more than one, such as "Copy link" or "Copy API key". A name of "Copy" alone tells a screen reader user nothing about the target. To keep a short visible label, put the rest of the name in visually hidden text, as in the Visible Labels example. A name from `aria-label` stays during the feedback, so screen readers don't get the result from it.
+
+When another control starts the copy, move the focus to the copy button, as the split button does. A screen reader then reads the name of the focused button, which has the result. A list that closes would return the focus to the arrow, and the result would show in a button that the person isn't on.
 
 The Clipboard API needs a secure context and permission from the browser. If the browser refuses, the button reports the failure. Keep the text visible and selectable when you can, so that people can still copy it by hand.

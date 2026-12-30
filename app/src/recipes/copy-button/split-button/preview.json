@@ -1,0 +1,4 @@
+{
+  "title": "Split Button",
+  "description": "A CopyButton and an arrow in one bordered ButtonGroup with a full ButtonSeparator between them, above a table that it copies as CSV, JSON, or TSV. The arrow is a ComboboxSelect, and a choice closes the list, copies at once, and stays as the format of the button, which takes the focus and reports the result. Use it when one format is the usual choice and the others are needed at times."
+}
