@@ -36,7 +36,7 @@ function readLines(root: string, pattern: string) {
  * line breaks. Its test prints the errors of compilers.
  */
 function readVersionLines(root: string) {
-  const pattern = "app/.cli-version/plus/**/*.json";
+  const pattern = ".cli-version/plus/**/*.json";
   return globSync(pattern, { cwd: root }).flatMap((file) => {
     const texts: Record<string, string> = JSON.parse(
       readFileSync(join(root, file), "utf8"),

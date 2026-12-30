@@ -326,6 +326,210 @@ export const button = cv({ extend: [control], class: "button" });
     expect(text).not.toContain("const control");
   });
 
+  test("a style recipe does not extend what an edited one has already", () => {
+    const model = build({
+      "styles/segment.ts": `import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const segment = cv({ extend: [frame], class: "segment" });
+`,
+      "styles/button.ts": `import { cv } from "clava";
+import { control } from "./control.ts";
+import { segment } from "./segment.ts";
+
+export const button = cv({ extend: [control, segment], class: "button" });
+`,
+    });
+    const { files } = createComposer(model).compose({
+      components: ["button", "frame"],
+      whole: { "styles/control.ts#control": ["styles/frame.ts#frame"] },
+    });
+    const text = files.map(getText).join("\n");
+    // The frame comes with the control. After it, the padding of the frame
+    // would win over the one of the control.
+    expect(text).toMatch(/const button = cv\(\{\s+extend: \[control\],/);
+  });
+
+  test("another component changes no default that comes from an edited one", () => {
+    const model = build({
+      "styles/segment.ts": `import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const segment = cv({ extend: [frame], class: "segment" });
+`,
+      "styles/input.ts": `import { cv } from "clava";
+import { segment } from "./segment.ts";
+
+export const input = cv({ extend: [segment], class: "input" });
+export const inputHint = cv({ class: "input-hint" });
+`,
+      "styles/button.ts": `import { cv } from "clava";
+import { control } from "./control.ts";
+import { segment } from "./segment.ts";
+
+export const button = cv({ extend: [control, segment], class: "button" });
+`,
+    });
+    const compose = (components: string[]) => {
+      const { files } = createComposer(model).compose({
+        components,
+        whole: { "styles/control.ts#control": ["styles/frame.ts#frame"] },
+      });
+      return new Map(
+        files
+          .flatMap(({ pieces }) => pieces)
+          .map(({ name, text }) => [name, text]),
+      );
+    };
+    const before = compose(["button", "frame"]);
+    const after = compose(["button", "frame", "input"]);
+    // The input needs the segment too, which extends the frame. After the
+    // control, the padding of that frame would win over the edited one.
+    expect(before.has("segment")).toBe(false);
+    expect(after.has("segment")).toBe(true);
+    expect(after.get("button")).toMatch(/cv\(\{\s+extend: \[control\],/);
+    expect(after.get("button")).not.toContain("$p");
+    expect(after.get("button")).toBe(before.get("button"));
+  });
+
+  test("a type can name a base that each style recipe has a copy of", () => {
+    const createRecipe = (name: string) => `import { cv } from "clava";
+import { control } from "./control.ts";
+import { segment } from "./segment.ts";
+
+export const ${name} = cv({ extend: [control, segment], class: "${name}" });
+export const ${name}Hint = cv({ class: "${name}-hint" });
+`;
+    const model = build({
+      "styles/segment.ts": `import type { VariantProps } from "clava";
+import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const segment = cv({ extend: [frame], class: "segment" });
+
+export function hasPadding(variants: VariantProps<typeof segment>) {
+  return variants.$p != null;
+}
+`,
+      "styles/button.ts": createRecipe("button"),
+      "styles/input.ts": createRecipe("input"),
+      "components/button.ariakit.react.tsx": `import { button } from "../styles/button.ts";
+import { hasPadding } from "../styles/segment.ts";
+
+export function Button() {
+  return <button type="button" {...button.jsx({})} hidden={hasPadding({})} />;
+}
+`,
+    });
+    const text = createComposer(model)
+      .compose({
+        components: ["button", "input"],
+        whole: { "styles/control.ts#control": ["styles/frame.ts#frame"] },
+      })
+      .files.map(getText)
+      .join("\n");
+    expect(text).toMatch(/const button = cv\(\{\s+extend: \[control\],/);
+    expect(text).toMatch(/const input = cv\(\{\s+extend: \[control\],/);
+    expect(text).toContain("variants: VariantProps<typeof segment>");
+    expect(text).toContain("const segment = cv(");
+  });
+
+  test("an edited base takes no default of the one before it back", () => {
+    const model = build({
+      "styles/segment.ts": `import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const segment = cv({ extend: [frame], class: "segment" });
+`,
+      "styles/button.ts": `import { cv } from "clava";
+import { control } from "./control.ts";
+import { segment } from "./segment.ts";
+
+export const button = cv({ extend: [control, segment], class: "button" });
+`,
+    });
+    const text = createComposer(model)
+      .compose({
+        components: ["button", "frame", "input"],
+        whole: { "styles/segment.ts#segment": ["styles/frame.ts#frame"] },
+      })
+      .files.map(getText)
+      .join("\n");
+    // The segment has a frame inside, whose padding is 4.
+    expect(text).toMatch(
+      /const button = cv\(\{\s+extend: \[control, segment\],\s+class: "button",\s+defaultVariants: \{\s+\$p: 2,\s+\},/,
+    );
+  });
+
+  test("a base sees the fixed defaults of what extends it", () => {
+    const model = build({
+      "styles/frame.ts": `import { cv } from "clava";
+
+function hasNoGap(variants: { $gap?: number }) {
+  return variants.$gap == null;
+}
+
+export const frame = cv({
+  class: "frame",
+  variants: { $gap: (_value: number) => "gap", $open: "open" },
+  refine({ variants, setVariants }) {
+    if (!hasNoGap(variants)) return;
+    setVariants({ $open: true });
+  },
+});
+`,
+      "styles/control.ts": `import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const control = cv({
+  extend: [frame],
+  class: "control",
+  defaultVariants: { $gap: (defaultValue) => defaultValue ?? 2 },
+});
+`,
+      "styles/button.ts": `import { cv } from "clava";
+import { control } from "./control.ts";
+
+export const button = cv({
+  extend: [control],
+  class: "button",
+  defaultVariants: { $gap: 1 },
+});
+`,
+    });
+    const text = createComposer(model)
+      .compose({ components: ["button", "frame"] })
+      .files.map(getText)
+      .join("\n");
+    // In a function, as `defaultValue = 1`, the frame would not see it at
+    // first.
+    expect(text).toMatch(/const button = cv\(\{\s+extend: \[control\],/);
+    expect(text).toContain("defaultVariants: { $gap: 1 },");
+  });
+
+  test("a type with the names of the variants keeps its style recipe", () => {
+    const model = build({
+      "components/button.ariakit.react.tsx": `import type { VariantProps } from "clava";
+import { button } from "../styles/button.ts";
+import type { frame } from "../styles/frame.ts";
+
+type FrameKey = keyof VariantProps<typeof frame>;
+
+export interface ButtonProps extends Pick<
+  VariantProps<typeof button>,
+  FrameKey
+> {}
+
+export function Button(props: ButtonProps) {
+  return <button type="button" {...button.jsx(props)} />;
+}
+`,
+    });
+    const text = composeFile(model, ["button"], "button.tsx");
+    expect(text).toContain("type FrameKey = keyof VariantProps<typeof frame>;");
+    expect(text).toContain("const frame = cv(");
+  });
+
   test("only another name of a style recipe is an alias", () => {
     const button = readText(
       join(

@@ -2,7 +2,7 @@ import { ts } from "ts-morph";
 import { parseCode } from "../../../../app/src/lib/source-inline.ts";
 
 /** Returns the names of the classes that a built stylesheet has. */
-function getClassNames(css: string) {
+export function getClassNames(css: string) {
   // A name has a backslash before each special character, or before a code such
   // as `\32 ` for a digit at its start.
   const names = css.matchAll(/\.((?:\\[0-9a-f]{1,6} ?|\\.|[\w-])+)/gi);
@@ -18,7 +18,7 @@ function getClassNames(css: string) {
 }
 
 /** Returns the words of all strings, also of the ones with values in them. */
-function getWords(path: string, code: string) {
+export function getWords(path: string, code: string) {
   const words: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {

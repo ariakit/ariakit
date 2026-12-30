@@ -91,6 +91,9 @@ function isExactType(node: ts.Node) {
   if (!ts.isTypeQueryNode(query)) return false;
   const reference = query.parent;
   if (!ts.isTypeReferenceNode(reference)) return false;
+  const { parent } = reference;
+  // Such as `keyof VariantProps<typeof edge>`, which would have more names.
+  if (ts.isTypeOperatorNode(parent)) return true;
   const name = reference.typeName.getText();
   return name === "RecipeLike" || name === "VariantPropsWithRecipe";
 }

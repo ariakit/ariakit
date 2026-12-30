@@ -1,5 +1,6 @@
 // Proves that a version of our files works in a new project of Vite and of
-// Next.js, with all examples and components in it:
+// Next.js, with all examples and components in it, and that each set of
+// components works too:
 //
 //   pnpm -F app run cli-version-test --dir .cli-version --packages workspace
 //
@@ -22,7 +23,20 @@ import type {
   TestVersion,
 } from "./projects.ts";
 import { CommandError, run } from "./run.ts";
+import { checkSetEdits } from "./set-edits.ts";
+import { checkSetRecipes } from "./set-recipes.ts";
+import { checkSetStyles } from "./set-styles.ts";
+import { checkSetTypes } from "./set-types.ts";
+import {
+  composeSets,
+  findCircles,
+  findIncompleteComponents,
+  findLostEdits,
+} from "./sets.ts";
 import { getUnknownUtilities } from "./utilities.ts";
+
+/** One problem in our source can be in many sets of components. */
+const MAX_LINES = 20;
 
 interface CLIVersionTestOptions {
   dir: string;
@@ -53,7 +67,11 @@ async function check(name: string, getProblems: () => Promise<string[]>) {
   });
   const seconds = Math.round(performance.now() / 1000);
   const result = problems.length ? "FAILED" : "ok";
-  console.log([`${seconds} s: ${name}: ${result}`, ...problems].join("\n"));
+  const lines = problems.slice(0, MAX_LINES);
+  if (lines.length < problems.length) {
+    lines.push(`${problems.length - lines.length} more problems`);
+  }
+  console.log([`${seconds} s: ${name}: ${result}`, ...lines].join("\n"));
   return !problems.length;
 }
 
@@ -93,6 +111,40 @@ async function checkVite(project: Project, { files, whole }: TestVersion) {
     getUnknownUtilities({ ...files, ...whole.texts }, readStyles(project.dir)),
   );
   return { isBuilt, isRight: hasUtilities && results.every(Boolean) };
+}
+
+/** Checks the files of each set of components, such as only a button. */
+async function checkSets(project: Project, version: TestVersion) {
+  const sets = composeSets(version.model);
+  const { main, pairs, edited } = sets;
+  const count = main.length + pairs.length;
+  const total = count + edited.length;
+  const checkCode = async () => [
+    await check(`import circles in ${total} sets`, async () =>
+      findCircles(sets),
+    ),
+    await check(`complete components in ${total} sets`, async () =>
+      findIncompleteComponents(version.model, sets),
+    ),
+    await check(`edited code in ${edited.length} sets`, async () =>
+      findLostEdits(sets),
+    ),
+    await check(`style recipes in ${total} sets`, () =>
+      checkSetRecipes(project, version, sets),
+    ),
+    await check(`styles in ${main.length} sets`, () =>
+      checkSetStyles(project, version, main),
+    ),
+    await check("edits of a person", () => checkSetEdits(version, sets)),
+  ];
+  // TypeScript runs in processes of its own.
+  const results = await Promise.all([
+    check(`types in ${count} sets`, () =>
+      checkSetTypes(project, version, sets),
+    ),
+    checkCode(),
+  ]);
+  return results.flat().every(Boolean);
 }
 
 export async function runCLIVersionTest({
@@ -154,7 +206,16 @@ export async function runCLIVersionTest({
     (await check(`${names.length} pages (${whole.name} and ${next.name})`, () =>
       checkPages(whole, next, names),
     ));
-  if (!isViteRight || !wholeResult.isRight || !isNextRight || !hasPages) {
+  // After the pages, because it uses all processors, and a slow page fails.
+  const hasSets = await checkSets(vite, version);
+  const results = [
+    isViteRight,
+    wholeResult.isRight,
+    isNextRight,
+    hasPages,
+    hasSets,
+  ];
+  if (!results.every(Boolean)) {
     process.exitCode = 1;
   }
 }

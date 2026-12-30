@@ -883,10 +883,40 @@ function passesValue(definitions: DefaultDefinition[], text: string) {
   }
 }
 
+/**
+ * The variants that the `refine` of the style recipes that stay apart reads.
+ * What it sets because of them stays, also when they get another value later.
+ */
+function getWatchedVariants(
+  layers: Layer[],
+  getUnit: FlattenParams["getUnit"],
+) {
+  const watched = new Set<string>();
+  for (const { apart, recipe } of layers) {
+    if (!apart) continue;
+    const writer = new CodeWriter();
+    writeStatements(writer, recipe.refine ?? []);
+    if (!/\bsetVariants\b/.test(writer.text)) continue;
+    const codes = new Set([writer.code]);
+    // The loop also visits what it adds, such as the code of a helper.
+    for (const { text, names } of codes) {
+      for (const [, name = ""] of text.matchAll(/\bvariants\.(\$\w+)/g)) {
+        watched.add(name);
+      }
+      for (const { target, type } of names) {
+        if (type || target.startsWith("~")) continue;
+        codes.add(getUnit(target).code);
+      }
+    }
+  }
+  return watched;
+}
+
 function writeDefault(
   key: string,
   definitions: DefaultDefinition[],
   own: Layer,
+  watched: Set<string>,
 ): Code | undefined {
   const lastStatic = definitions.findLast(
     ({ member }) => member.shape === "static",
@@ -941,6 +971,14 @@ function writeDefault(
       );
     }
   }
+  if (start && watched.has(key)) {
+    // As `defaultValue = value`, the fixed one comes after that `refine`.
+    const other = start.layer === own ? functions : [start];
+    throw new UnsafeMerge(
+      getOther(other, own),
+      `an inherited style recipe reads the fixed default of ${key}`,
+    );
+  }
   if (functions.length === 1 && !start && !("isChanged" in first.member)) {
     const { comment, code } = first.member;
     return new CodeWriter().addComment(comment).add(code).code;
@@ -987,7 +1025,12 @@ function writeDefault(
   return writer.code;
 }
 
-function flattenDefaults(layers: Layer[], own: Layer, removed: Set<string>) {
+function flattenDefaults(
+  layers: Layer[],
+  own: Layer,
+  removed: Set<string>,
+  watched: Set<string>,
+) {
   const byKey = new Map<string, DefaultDefinition[]>();
   for (const [index, layer] of layers.entries()) {
     for (const member of layer.recipe.defaults) {
@@ -998,7 +1041,7 @@ function flattenDefaults(layers: Layer[], own: Layer, removed: Set<string>) {
   }
   const defaults: FlatRecipe["defaults"] = [];
   for (const [key, definitions] of byKey) {
-    const code = writeDefault(key, definitions, own);
+    const code = writeDefault(key, definitions, own, watched);
     if (code) {
       defaults.push({ key, code });
     }
@@ -1082,12 +1125,13 @@ export function flatten({
   const { variants, removed } = flattenVariants(layers, own, getUnit);
   const facts: Facts = { removed, accepts };
   const simplified = layers.map((layer) => simplifyLayer(layer, own, facts));
+  const watched = getWatchedVariants(layers, getUnit);
   return {
     extends: bases,
     classes: merged.flatMap(({ recipe }) => recipe.classes),
     style: style?.recipe.style,
     variants,
-    defaults: flattenDefaults(simplified, own, removed),
+    defaults: flattenDefaults(simplified, own, removed, watched),
     refine: flattenRefine(simplified),
   };
 }

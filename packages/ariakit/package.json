@@ -36,10 +36,12 @@
   "type": "module",
   "exports": {
     "./api-examples": "./src/api-examples.ts",
+    "./change-files": "./src/change-files.ts",
     "./compose": "./src/compose/compose.ts",
     "./compose/find-css": "./src/compose/find-css.ts",
     "./compose/model": "./src/compose/model.ts",
     "./compose/parse-css": "./src/compose/parse-css.ts",
+    "./import-graph": "./src/import-graph.ts",
     "./place-composed": "./src/place-composed.ts",
     "./place-files": "./src/place-files.ts",
     "./protocol": "./src/protocol.ts",
