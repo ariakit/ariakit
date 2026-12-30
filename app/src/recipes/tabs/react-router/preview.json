@@ -1,0 +1,4 @@
+{
+  "title": "Tabs with React Router",
+  "description": "Open files in an editor, as tabs whose selection lives in the route with React Router: each Tab renders a Link that does the navigation, Tabs reads selectedId from useLocation and draws no outer edge with $outerEdge={false}, and a single TabPanel renders the matched child route through Outlet. selectOnMove={false} keeps arrow keys from adding history entries, so Enter or a click follows the focused link, and a Back button over a memory router shows one entry for each selection. Use it with React Router when open files, sheets, or views of the same data need an address (in a Next.js app, use Tabs with the Next.js App Router), not for links to the pages or sections of an app, which need a Nav, as in Section Tabs on a Divider, Tabs with Counts, and Segmented Links with an Inverted Thumb of the Navigation recipe."
+}

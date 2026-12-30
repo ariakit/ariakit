@@ -92,10 +92,8 @@ export default function Example() {
     <main>
       <h1>Command keyboard click event</h1>
 
-      {/* Both commands render a non-native element on purpose, because that is
-          what makes `Command` synthesize the click for Enter and Space. On a
-          native button the browser dispatches it, and `@ariakit/test` simulates
-          it, so neither would exercise the code under test. */}
+      {/* Use a div so `Command` synthesizes the click for Enter and Space.
+          On a native button the browser dispatches the click. */}
       <Ariakit.Command
         role="button"
         render={<div />}

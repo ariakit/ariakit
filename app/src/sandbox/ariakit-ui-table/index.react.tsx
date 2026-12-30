@@ -21,6 +21,8 @@ import {
   Table,
   TableCaption,
   TableCell,
+  TableCellFrame,
+  TableCellSlot,
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
@@ -85,18 +87,20 @@ function TableRowsFixture() {
     {
       // Zero is a stable key, including when the row moves away from index 0.
       key: 0,
-      0: "Ada",
+      0: "Bruno",
       hours: 12,
       notes: {
-        children: <Input aria-label="Ada notes" defaultValue="Design review" />,
+        children: (
+          <Input aria-label="Bruno notes" defaultValue="Design review" />
+        ),
       },
     },
     {
-      key: "grace",
-      0: "Grace",
+      key: "claire",
+      0: "Claire",
       hours: 7,
       notes: {
-        children: <Input aria-label="Grace notes" defaultValue="Testing" />,
+        children: <Input aria-label="Claire notes" defaultValue="Testing" />,
       },
     },
   ]);
@@ -113,13 +117,11 @@ function TableRowsFixture() {
             setAdded(true);
             setRows((rows) => [
               {
-                key: "katherine",
-                0: "Katherine",
+                key: "irene",
+                0: "Irene",
                 // No hours have been recorded yet; the notes keep their column.
                 notes: {
-                  children: (
-                    <Input aria-label="Katherine notes" defaultValue="" />
-                  ),
+                  children: <Input aria-label="Irene notes" defaultValue="" />,
                 },
               },
               ...rows,
@@ -216,14 +218,14 @@ const elementValueRows: TableRows<"name" | "status" | "action"> = [
     action: { children: "Action", $fit: true },
   },
   {
-    key: "ada",
-    name: <TableCell header="row">Ada</TableCell>,
+    key: "bruno",
+    name: <TableCell header="row">Bruno</TableCell>,
     status: (
-      <Badge $forceRounded $layer="success">
+      <Badge $layer="success">
         <BadgeLabel>Active</BadgeLabel>
       </Badge>
     ),
-    action: <Button>Edit Ada</Button>,
+    action: <Button>Edit Bruno</Button>,
   },
 ];
 
@@ -335,7 +337,7 @@ const componentDetails: ComponentDetails[] = [
     coverage: "98%",
     updated: "2026-08-30",
     size: "4.1 kB",
-    notes: "Bevel and flat kinds, all sizes",
+    notes: "Filled and flat looks, all sizes",
   },
   {
     component: "Checkbox",
@@ -521,16 +523,16 @@ const reviewRows: TableRows<ReviewColumn> = [
     notes: "Notes",
   },
   {
-    key: "linus",
-    reviewer: "Linus",
+    key: "victor",
+    reviewer: "Victor",
     hours: 5,
-    notes: <Input aria-label="Linus notes" defaultValue="API review" />,
+    notes: <Input aria-label="Victor notes" defaultValue="API review" />,
   },
   {
-    key: "margaret",
-    reviewer: "Margaret",
+    key: "ruth",
+    reviewer: "Ruth",
     hours: 3,
-    notes: <Input aria-label="Margaret notes" defaultValue="Docs" />,
+    notes: <Input aria-label="Ruth notes" defaultValue="Docs" />,
   },
   {
     group: "foot",
@@ -552,7 +554,7 @@ const statusRows: TableRows<"component" | "status"> = [
     key: "button",
     component: "Button",
     status: (
-      <Badge $forceRounded $layer="success">
+      <Badge $layer="success">
         <BadgeLabel>Covered</BadgeLabel>
       </Badge>
     ),
@@ -561,7 +563,7 @@ const statusRows: TableRows<"component" | "status"> = [
     key: "tabs",
     component: "Tabs",
     status: (
-      <Badge $forceRounded $layer="warning">
+      <Badge $layer="warning">
         <BadgeLabel>Partial</BadgeLabel>
       </Badge>
     ),
@@ -687,6 +689,94 @@ function SelectedRowsGrid() {
     </ak.CompositeProvider>
   );
 }
+
+/**
+ * Slots sit as far from the side lines as from the row lines, while the text
+ * cells keep the text padding. A slot directly in a cell is as wide as what
+ * fills it, so the numeric column puts its badge at the end. A frame that
+ * covers its cell lays out a row, here a slot that the input fills.
+ */
+function CellSlots() {
+  return (
+    <Table aria-label="Component tasks" container={{ $border: true }}>
+      <TableRowGroup group="head">
+        <TableRow>
+          <TableCell $fit>Component</TableCell>
+          <TableCell $fit>Status</TableCell>
+          <TableCell $grow>Notes</TableCell>
+          <TableCell numeric $fit>
+            Variants
+          </TableCell>
+          <TableCell $fit>
+            <span className="sr-only">Actions</span>
+          </TableCell>
+        </TableRow>
+      </TableRowGroup>
+      <TableRowGroup>
+        {cellSlotRows.map((row) => (
+          <TableRow key={row.component}>
+            <TableCell header="row">{row.component}</TableCell>
+            <TableCell>
+              <TableCellSlot $kind="box">
+                <Badge $layer={row.layer}>
+                  <BadgeLabel>{row.status}</BadgeLabel>
+                </Badge>
+              </TableCellSlot>
+            </TableCell>
+            <TableCell>
+              {/* A slot directly in a cell is as wide as what fills it. A frame
+                  that covers the cell lets this slot fill the row. The input is
+                  taller than a line, so it sets the slot height. */}
+              <TableCellFrame>
+                <TableCellSlot $kind="box" $size="unset" className="flex-1">
+                  <Input
+                    aria-label={`${row.component} notes`}
+                    defaultValue={row.notes}
+                    className="w-full"
+                  />
+                </TableCellSlot>
+              </TableCellFrame>
+            </TableCell>
+            <TableCell numeric>
+              <TableCellSlot $kind="box">
+                <Badge>
+                  <BadgeLabel>{row.variants}</BadgeLabel>
+                </Badge>
+              </TableCellSlot>
+            </TableCell>
+            <TableCell>
+              {/* A button fills its slot, one line tall and square. */}
+              <TableCellSlot $kind="box" $aspect="square">
+                <Button $p={1} aria-label={`Edit ${row.component}`}>
+                  <ButtonSlot>
+                    <Pencil />
+                  </ButtonSlot>
+                </Button>
+              </TableCellSlot>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableRowGroup>
+    </Table>
+  );
+}
+
+const cellSlotRows = [
+  {
+    component: "Button",
+    status: "Covered",
+    layer: "success",
+    notes: "Filled and flat looks",
+    variants: 12,
+  },
+  {
+    component: "Tabs",
+    status: "Partial",
+    layer: "warning",
+    notes: "Needs a sticky row",
+    variants: 8,
+  },
+] as const;
 
 function CellEdgeOverride() {
   const [border, setBorder] = useState(true);
@@ -913,7 +1003,7 @@ export default function TableExamples() {
               <TableRow>
                 <TableCell header="row">Button</TableCell>
                 <TableCell $fit>
-                  <Badge $forceRounded $layer="success">
+                  <Badge $layer="success">
                     <BadgeLabel>Covered</BadgeLabel>
                   </Badge>
                 </TableCell>
@@ -922,7 +1012,7 @@ export default function TableExamples() {
               <TableRow>
                 <TableCell header="row">Glider</TableCell>
                 <TableCell $fit>
-                  <Badge $forceRounded $layer="warning">
+                  <Badge $layer="warning">
                     <BadgeLabel>Expanded</BadgeLabel>
                   </Badge>
                 </TableCell>
@@ -931,7 +1021,7 @@ export default function TableExamples() {
               <TableRow>
                 <TableCell header="row">Tabs</TableCell>
                 <TableCell $fit>
-                  <Badge $forceRounded $layer="brand">
+                  <Badge $layer="brand">
                     <BadgeLabel>In review</BadgeLabel>
                   </Badge>
                 </TableCell>
@@ -959,7 +1049,7 @@ export default function TableExamples() {
             <TableRow>
               <TableCell header="row">Button</TableCell>
               <TableCell $fit>
-                <Badge $forceRounded $layer="success">
+                <Badge $layer="success">
                   <BadgeLabel>Covered</BadgeLabel>
                 </Badge>
               </TableCell>
@@ -968,7 +1058,7 @@ export default function TableExamples() {
             <TableRow>
               <TableCell header="row">Glider</TableCell>
               <TableCell $fit>
-                <Badge $forceRounded $layer="warning">
+                <Badge $layer="warning">
                   <BadgeLabel>Expanded</BadgeLabel>
                 </Badge>
               </TableCell>
@@ -977,7 +1067,7 @@ export default function TableExamples() {
             <TableRow>
               <TableCell header="row">Tabs</TableCell>
               <TableCell $fit>
-                <Badge $forceRounded $layer="brand">
+                <Badge $layer="brand">
                   <BadgeLabel>In review</BadgeLabel>
                 </Badge>
               </TableCell>
@@ -1012,7 +1102,7 @@ export default function TableExamples() {
               <TableRow>
                 <TableCell>Button</TableCell>
                 <TableCell $fit>
-                  <Badge $forceRounded $layer="success">
+                  <Badge $layer="success">
                     <BadgeLabel>Covered</BadgeLabel>
                   </Badge>
                 </TableCell>
@@ -1044,7 +1134,7 @@ export default function TableExamples() {
             </TableRowGroup>
             <TableRowGroup>
               <TableRow>
-                <TableCell $grow>Linus</TableCell>
+                <TableCell $grow>Victor</TableCell>
                 <TableCell numeric $fit>5</TableCell>
                 <TableCell>
                   <Input />
@@ -1066,6 +1156,31 @@ export default function TableExamples() {
           rows={reviewRows}
           container={{ $border: true }}
         />
+      </Example>
+
+      <Example
+        title="Slots and frames in cells"
+        description="Badges and a button in TableCellSlot, and an input in a TableCellFrame, sit as far from the side lines as from the row lines. The text cells keep the text padding, and a slot in a numeric cell sits at the end."
+        wide
+        stretch
+        code={`
+          <TableCell>
+            <TableCellSlot $kind="box">
+              <Badge $layer="success">
+                <BadgeLabel>Covered</BadgeLabel>
+              </Badge>
+            </TableCellSlot>
+          </TableCell>
+          <TableCell>
+            <TableCellFrame>
+              <TableCellSlot $kind="box" $size="unset" className="flex-1">
+                <Input className="w-full" />
+              </TableCellSlot>
+            </TableCellFrame>
+          </TableCell>
+        `}
+      >
+        <CellSlots />
       </Example>
 
       <Example
@@ -1276,6 +1391,28 @@ export default function TableExamples() {
       </Example>
 
       <Example
+        title="Outer border off on every side"
+        description="The axis variants turn off each side that $border turns on, so the container has no visible edges. It's square, and the head has no tint, like a container without a border. The zero widths also remove the lines in the table."
+        stretch
+        code={`
+          <Table
+            rows={[…]}
+            container={{ $border: true, $borderInline: false, $borderBlock: false }}
+          />
+        `}
+      >
+        <Table
+          aria-label="Component coverage"
+          rows={componentRows}
+          container={{
+            $border: true,
+            $borderInline: false,
+            $borderBlock: false,
+          }}
+        />
+      </Example>
+
+      <Example
         title="Inset column dividers"
         description="The lines between columns stop short of the lines between rows, so each one reads as a separate stroke."
         stretch
@@ -1381,7 +1518,7 @@ export default function TableExamples() {
             <TableRowGroup>
               <TableRow>
                 <TableCell>Button</TableCell>
-                <TableCell>Bevel and flat kinds</TableCell>
+                <TableCell>Filled and flat looks</TableCell>
                 <TableCell $sticky="end" $fit>
                   <Button $p={1}>
                     <ButtonSlot>
@@ -1700,6 +1837,79 @@ export default function TableExamples() {
             aria-label="Component coverage"
             rows={componentRows}
             container={{ $border: true }}
+          />
+        </Frame>
+      </Example>
+
+      <Example
+        title="Covering a card"
+        description="The container covers the padding of the card. The text at the edges of the table lines up with the heading of the card, also with smaller text in the table."
+        stretch
+        code={`
+          <Frame $layer $rounded="xl" $p={5} $border>
+            <h3>Component coverage</h3>
+            <Table rows={[…]} $size="sm" $borderBlock container={{ $cover: true }} />
+          </Frame>
+        `}
+      >
+        <Frame $layer $rounded="xl" $p={5} $border>
+          <h3 className="mb-3 font-semibold">Component coverage</h3>
+          <Table
+            aria-label="Component coverage"
+            rows={componentRows}
+            $size="sm"
+            $borderBlock
+            container={{ $cover: true }}
+          />
+        </Frame>
+      </Example>
+
+      <Example
+        title="Covering a card with a start border"
+        description="The container draws an outer border at the start only. Each edge of the table takes the border on its side out of the gutter, so the text lines up with the heading of the card at both edges."
+        stretch
+        code={`
+          <Frame $layer $rounded="xl" $p={5} $border>
+            <h3>Component coverage</h3>
+            <Table
+              rows={[…]}
+              $borderBlock
+              $borderInline={false}
+              container={{ $cover: true, $borderInlineStart: 4 }}
+            />
+          </Frame>
+        `}
+      >
+        <Frame $layer $rounded="xl" $p={5} $border>
+          <h3 className="mb-3 font-semibold">Component coverage</h3>
+          <Table
+            aria-label="Component coverage"
+            rows={componentRows}
+            $borderBlock
+            // The cells take the border widths of the container unless the
+            // table sets its own, so the columns keep no lines between them.
+            $borderInline={false}
+            container={{ $cover: true, $borderInlineStart: 4 }}
+          />
+        </Frame>
+      </Example>
+
+      <Example
+        title="Covering a card without padding"
+        description="The container takes the corners of the card. It covers no padding, so the text at the edges keeps the side padding of the cells."
+        stretch
+        code={`
+          <Frame $layer $rounded="xl" $p="none" $border>
+            <Table rows={[…]} $borderBlock container={{ $cover: true }} />
+          </Frame>
+        `}
+      >
+        <Frame $layer $rounded="xl" $p="none" $border>
+          <Table
+            aria-label="Component coverage"
+            rows={componentRows}
+            $borderBlock
+            container={{ $cover: true }}
           />
         </Frame>
       </Example>

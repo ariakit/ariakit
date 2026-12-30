@@ -10,14 +10,24 @@ import {
   COLOR_VALUES,
 } from "../utils/styles.ts";
 import type { ChromaValues, HueValues, ColorValues } from "../utils/styles.ts";
+import { ink } from "./ink.ts";
 
 const DEFAULT_MIX_AMOUNT = 50;
-const DEFAULT_CONTRAST_AMOUNT = 25;
+const DEFAULT_FADE_AMOUNT = 50;
+
+/** The amount of `$contrast` when it is `true`. */
+export const DEFAULT_CONTRAST_AMOUNT = 30;
 
 /**
- * Checks whether a `$layer` value colors the layer. `"transparent"` is the one
- * string the layer accepts that is not a color: it keeps the layer without
- * coloring it.
+ * The lightness of an inverted layer: a push far past the lightness range,
+ * which the minimum and the maximum then bound. `$selectedInvert` of the
+ * selected style recipe uses the same values.
+ */
+export const INVERT_LIGHTNESS = { push: 20, min: 23, max: 96 } as const;
+
+/**
+ * Checks whether `$layer` supplies a color rather than a boolean or
+ * `"transparent"`.
  */
 export function isLayerColor(
   value: VariantProps<typeof layer>["$layer"],
@@ -39,28 +49,71 @@ export function hasLayerBackground(variants: VariantProps<typeof layer>) {
     if (key === "$layer") {
       return value !== "transparent";
     }
-    // Ink colors the text, not the layer.
     if (key === "$ink") return false;
-    return !!layer.class({ $layer: false, [key]: value });
+    return isLayerModifier(key, value);
   });
 }
 
+/**
+ * Resolves the `$layer` default of a part that only lays out content on the
+ * surface around it, such as an icon slot or a table cell. The part gets no
+ * layer, and skips its color calculations, unless a layer variant would paint
+ * it. Its text and edge colors then come from the element around it. A recipe
+ * that adds a state, or a border that needs the part's own edge color, keeps
+ * `"transparent"` instead.
+ */
+export function getStructuralLayer(variants: VariantProps<typeof layer>) {
+  // Test the modifiers on a transparent layer, because `$layer` can hold the
+  // `true` default of `layer` or the result of an earlier pass.
+  if (hasLayerBackground({ ...variants, $layer: "transparent" })) {
+    return "transparent";
+  }
+  return false;
+}
+
+/**
+ * Checks whether resolved layer variants get the automatic chroma cap of
+ * `layer`, which loses chroma near white and black.
+ */
+export function hasAutoChromaMax(variants: VariantProps<typeof layer>) {
+  if (variants.$chromaMax !== undefined) return false;
+  if (!variants.$layer) return false;
+  // The cap itself marks a layer as modified. Avoid changing inherited contrast
+  // or painting a transparent layer by applying it only to colors or other
+  // modifiers. Ignore $fade since it only approaches the parent color and
+  // extenders can repurpose it.
+  const $layer = variants.$layer === true ? "transparent" : variants.$layer;
+  return hasLayerBackground({ ...variants, $layer, $fade: undefined });
+}
+
+// Recipes check layer modifiers on every pass, and most values repeat.
+const layerModifierCache = new Map<string, boolean>();
+
+/** Checks whether a layer variant value adds a class. */
+function isLayerModifier(key: string, value: string | number | boolean) {
+  const cacheKey = `${key}:${typeof value}:${value}`;
+  const cached = layerModifierCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const result = !!layer.class({ $layer: false, [key]: value });
+  // Bound the cache for callers that pass a continuous range of values.
+  if (layerModifierCache.size >= 500) {
+    layerModifierCache.clear();
+  }
+  layerModifierCache.set(cacheKey, result);
+  return result;
+}
+
+/**
+ * A background color context with adaptive text contrast and color modifiers.
+ */
 export const layer = cv({
+  extend: [ink],
   variants: {
     /**
-     * Sets the element's base background color, which can be modified by other
-     * layer variants.
-     *
-     * - If set to `true`, the element will inherit the background color from
-     *   its parent.
-     * - If set to a color, the element will have that color as its base
-     *   background color.
-     * - If set to `"transparent"`, the element keeps the layer as the color
-     *   context for its text, its edges and its descendants, but paints no
-     *   background until another layer variant, or a state such as hover, moves
-     *   the color.
-     *
-     * Set to `false` to disable the layer system.
+     * Sets the base background and color context. `true` inherits the parent
+     * color; a color sets it directly. `"transparent"` keeps the context
+     * without a background until a modifier changes it. `false` disables the
+     * layer.
      */
     $layer(value?: "transparent" | ColorValues | (string & {}) | boolean) {
       if (!value) return;
@@ -85,58 +138,25 @@ export const layer = cv({
         style: { "--layer-color": value },
       };
     },
-    /**
-     * Sets the strength of the layer's own text, from `0` to `100`. `0` is the
-     * faintest text that still passes the contrast check, and `100` is full
-     * strength. The amount inherits: the layers inside this one, such as the
-     * slots of a control, keep it until one of them sets its own. Set to
-     * `false` to clear a default set by a component.
-     */
-    $ink(value?: (string & {}) | number | false) {
-      return getScaledStyleClass({
-        value,
-        allowZero: true,
-        property: "--ink",
-        class: "ak-ink-(--ink)",
-      });
-    },
-    /**
-     * Inverts the layer's base background color.
-     */
+    /** Inverts the layer's base background color. */
     $invert: "[--layer-lightness-multiplier:2]",
     /**
-     * Automatically adjusts the background color's lightness (0-20). The
-     * background color becomes lighter or darker depending on its current
-     * lightness. The value represents the **maximum** lightness offset, but
-     * it's not guaranteed. If the user has high-contrast preferences, the
-     * offset will be lower to allow for greater contrast between the layer and
-     * the text.
-     *
-     * If you want the opposite effect, where the offset increases as contrast
-     * goes up, use `$lightnessPush` instead.
-     *
-     * Set it to `0` to pin the layer to its parent's lightness. That still
-     * marks the layer as modified, which `false` does not.
+     * Adjusts lightness by a maximum offset (0–20), reduced at high contrast to
+     * protect text contrast. Use `$lightnessPush` for a minimum shift. `0` pins
+     * parent lightness and marks the layer as modified; `false` does neither.
      */
     $lightnessOffset(value?: string | number | boolean) {
       return getLightnessStyleClass({
         value,
-        // 0 is a real offset here, not an absent one: it is the only way to ask
-        // for the parent's lightness explicitly.
         allowZero: true,
         property: "--layer-lightness-offset",
         class: "ak-layer-offset-(--layer-lightness-offset)",
       });
     },
     /**
-     * Automatically adjusts the background color's lightness (0-20). The
-     * background color becomes lighter or darker depending on its current
-     * lightness. The value represents the **minimum** guaranteed lightness
-     * shift. If the user has high-contrast preferences, the shift will be
-     * greater to allow for more contrast between the layer and its parent.
-     *
-     * If you want the opposite effect, where the offset decreases as contrast
-     * goes up, use `$lightnessOffset` instead.
+     * Adjusts lightness by a minimum shift (0–20), increased at high contrast
+     * to separate the layer from its parent. Use `$lightnessOffset` for a
+     * maximum offset.
      */
     $lightnessPush(value?: string | number | boolean) {
       return getLightnessStyleClass({
@@ -236,13 +256,12 @@ export const layer = cv({
       });
     },
     /**
-     * Sets the maximum chroma (0-40) of the background color after all other
-     * layer variants have been applied. If set to `auto`, the maximum chroma is
-     * set to the highest value possible for the current lightness. This way, a
-     * layer with 100% lightness appears white instead of a very bright,
-     * saturated color.
+     * Caps background chroma (0–40) after other modifiers. `auto` follows
+     * lightness so a fully light layer becomes white instead of a saturated
+     * color. It's the default on colored layers and on layers that a modifier
+     * other than `$fade` changes. `null` removes the cap.
      */
-    $chromaMax(value?: ChromaValues | "auto" | (string & {}) | number) {
+    $chromaMax(value?: ChromaValues | "auto" | (string & {}) | number | null) {
       const mapValues = [...CHROMA_VALUES, "auto"] as const;
       if (includes(mapValues, value)) {
         const valueMap = {
@@ -324,8 +343,9 @@ export const layer = cv({
       };
     },
     /**
-     * Increases the contrast between the current layer and its parent. Setting
-     * it to `true` usually means a 3:1 contrast ratio.
+     * Increases the contrast between the current layer and its parent. `true`
+     * (30) keeps at least a 3:1 contrast ratio, and each further 30 multiplies
+     * the ratio by 3. Lower values give a separation without that guarantee.
      */
     $contrast(value?: string | number | boolean) {
       return getScaledStyleClass({
@@ -348,6 +368,21 @@ export const layer = cv({
         class: "ak-layer-mix ak-layer-mix-amount-(--layer-mix)",
       });
     },
+    /**
+     * Fades the background color toward the parent layer, as a percentage.
+     * Unlike `$mix`, it applies after the lightness offset, push, and bounds,
+     * so it can fade an inverted surface. Setting it to `true` means a 50%
+     * fade.
+     */
+    $fade: (value?: string | number | boolean) => {
+      return getScaledStyleClass({
+        value,
+        defaultValue: DEFAULT_FADE_AMOUNT,
+        unit: "%",
+        property: "--layer-fade",
+        class: "ak-layer-fade-(--layer-fade)",
+      });
+    },
   },
   defaultVariants: {
     $layer: true,
@@ -356,16 +391,22 @@ export const layer = cv({
       return defaultValue;
     },
     $lightnessPush(defaultValue, variants) {
-      if (variants.$invert) return 20;
+      if (variants.$invert) return INVERT_LIGHTNESS.push;
       return defaultValue;
     },
     $lightnessMin(defaultValue, variants) {
-      if (variants.$invert) return 23;
+      if (variants.$invert) return INVERT_LIGHTNESS.min;
       return defaultValue;
     },
     $lightnessMax(defaultValue, variants) {
-      if (variants.$invert) return 96;
+      if (variants.$invert) return INVERT_LIGHTNESS.max;
       return defaultValue;
     },
+  },
+  // Limit saturation near white and black. Adding the cap once variants settle
+  // costs less than changing a default between passes.
+  refine({ variants, addClass }) {
+    if (!hasAutoChromaMax(variants)) return;
+    addClass("ak-layer-max-c-auto");
   },
 });

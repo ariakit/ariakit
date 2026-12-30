@@ -45,14 +45,49 @@ export function memo<T extends React.FC<any>>(
 }
 
 /**
+ * Key for a function that a component hook can add to its props. When
+ * `createElement` knows the tag that it renders, it calls the function with the
+ * tag and the current props, and adds the props that the function returns. A
+ * hook can only see the tag after the element mounts, so this saves a render
+ * for the props that depend on it.
+ * @private
+ */
+export const tagNamePropsSymbol = Symbol("tagNameProps");
+
+/**
+ * Props of a component hook that uses `tagNamePropsSymbol`.
+ * @private
+ */
+export interface TagNameProps {
+  [tagNamePropsSymbol]?: (
+    tagName: string,
+    props: AnyObject,
+  ) => AnyObject | undefined;
+}
+
+/**
  * Creates a React element that supports the `render` and `wrapElement` props.
  */
 export function createElement(
   Type: React.ElementType,
   props: Props<React.ElementType, Options>,
 ) {
-  const { wrapElement, render, ...rest } = props;
+  const {
+    wrapElement,
+    render,
+    [tagNamePropsSymbol]: getTagNameProps,
+    ...rest
+  } = props as typeof props & TagNameProps;
   const mergedRef = useMergeRefs(props.ref, getRefProperty(render));
+
+  if (getTagNameProps) {
+    const tagName = React.isValidElement(render)
+      ? render.type
+      : !render && Type;
+    if (typeof tagName === "string") {
+      Object.assign(rest, getTagNameProps(tagName, rest));
+    }
+  }
 
   let element: React.ReactElement;
 
@@ -96,6 +131,50 @@ type StoreProvider<T extends Store> = React.ComponentType<{
   children?: React.ReactNode;
 }>;
 
+// The providers that each provider component from createStoreContext renders.
+// They all receive the same value, so a component that extends several of these
+// components renders the provider of each context only once.
+const contextProviders = new WeakMap<
+  StoreProvider<any>,
+  readonly StoreProvider<any>[]
+>();
+
+function flattenProviders(providers: readonly StoreProvider<any>[]) {
+  const flatProviders: StoreProvider<any>[] = [];
+  const currentProviders = new Set<StoreProvider<any>>();
+  for (const Provider of providers) {
+    for (const FlatProvider of contextProviders.get(Provider) ?? [Provider]) {
+      if (currentProviders.has(FlatProvider)) continue;
+      if (contextProviders.has(FlatProvider)) {
+        currentProviders.add(FlatProvider);
+      } else {
+        // A custom provider can read or replace the contexts around it.
+        currentProviders.clear();
+      }
+      flatProviders.push(FlatProvider);
+    }
+  }
+  return flatProviders;
+}
+
+function createContextProvider<T extends Store>(
+  Provider: React.Provider<T | undefined>,
+  providers: readonly StoreProvider<any>[],
+) {
+  contextProviders.set(Provider, [Provider]);
+  const flatProviders = flattenProviders(providers);
+  const ContextProvider = (
+    props: React.ComponentPropsWithoutRef<typeof Provider>,
+  ) => {
+    return flatProviders.reduceRight(
+      (children, Provider) => <Provider {...props}>{children}</Provider>,
+      <Provider {...props} />,
+    );
+  };
+  contextProviders.set(ContextProvider, [...flatProviders, Provider]);
+  return ContextProvider;
+}
+
 /**
  * Creates an Ariakit store context with hooks and provider components.
  */
@@ -122,29 +201,12 @@ export function createStoreContext<T extends Store>(
     return store;
   };
 
-  const ContextProvider = (
-    props: React.ComponentPropsWithoutRef<typeof context.Provider>,
-  ) => {
-    return providers.reduceRight(
-      (children, Provider) => <Provider {...props}>{children}</Provider>,
-      <context.Provider {...props} />,
-    );
-  };
+  const ContextProvider = createContextProvider(context.Provider, providers);
 
-  const ScopedContextProvider = (
-    props: React.ComponentPropsWithoutRef<typeof scopedContext.Provider>,
-  ) => {
-    return (
-      <ContextProvider {...props}>
-        {scopedProviders.reduceRight(
-          (children, Provider) => (
-            <Provider {...props}>{children}</Provider>
-          ),
-          <scopedContext.Provider {...props} />,
-        )}
-      </ContextProvider>
-    );
-  };
+  const ScopedContextProvider = createContextProvider(scopedContext.Provider, [
+    ContextProvider,
+    ...scopedProviders,
+  ]);
 
   return {
     context,

@@ -10,7 +10,14 @@
 import { readdirSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import fs from "node:fs/promises";
-import { basename, join, relative } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 import { fileURLToPath } from "node:url";
 import { invariant } from "@ariakit/utils";
 import type { Loader } from "astro/loaders";
@@ -31,6 +38,17 @@ export interface PreviewRootOptions {
   kind: string;
   dir: PathInput;
   metadataRequired: boolean;
+  /**
+   * Whether each preview in this root needs a `description` in its metadata.
+   */
+  descriptionRequired?: boolean;
+  /**
+   * A segment that starts the ids of the previews in this root, so they cannot
+   * collide with the previews of a root that uses the same folder names.
+   */
+  idPrefix?: string;
+  /** Whether all previews in this root need Ariakit Plus, without a mark. */
+  plus?: boolean;
 }
 
 export interface PreviewDiscoveryOptions {
@@ -44,15 +62,48 @@ export interface ResolvedPreviewRoot {
   kind: string;
   dir: string;
   metadataRequired: boolean;
+  descriptionRequired?: boolean;
+  idPrefix?: string;
+  plus?: boolean;
 }
+
+/**
+ * How an embedded preview opens the popup of its example: `true` clicks its
+ * trigger, and `"hover"` hovers it, for a tooltip or a hovercard.
+ */
+type PreviewOpen = boolean | "hover";
 
 interface PreviewMetadata {
   title?: string;
+  description?: string;
+  /**
+   * When to use the component of Ariakit UI that has the name of the folder,
+   * for the CLI. It needs one sentence that starts with "Use it". A component
+   * without an example has a folder with only this file, and such a folder is
+   * no preview, so the site does not show it.
+   */
+  componentDescription?: string;
   fullscreen?: boolean;
+  open?: PreviewOpen;
+  minHeight?: string;
   frameworks?: Framework[];
+  /** Whether the source of the example needs Ariakit Plus. */
+  plus?: boolean;
+  /** Old names of the example, which the CLI still takes. */
+  aliases?: string[];
 }
 
-const PREVIEW_METADATA_KEYS = ["title", "fullscreen", "frameworks"] as const;
+const PREVIEW_METADATA_KEYS = [
+  "title",
+  "description",
+  "componentDescription",
+  "fullscreen",
+  "open",
+  "minHeight",
+  "frameworks",
+  "plus",
+  "aliases",
+] as const;
 
 function isPreviewMetadataKey(key: string) {
   return PREVIEW_METADATA_KEYS.some((item) => item === key);
@@ -64,14 +115,24 @@ export interface DiscoveredPreview {
   source: string;
   frameworks: Framework[];
   entryFiles: Partial<Record<Framework, string>>;
+  /**
+   * The `index.server.ts` file next to the entry files. The preview calls its
+   * `load` function on the server and passes the result to the example as
+   * props.
+   */
+  serverFile?: string;
   metadata: PreviewMetadata;
 }
 
 export const PreviewDataSchema = z.object({
   title: z.string(),
+  description: z.string().optional(),
   fullscreen: z.boolean().optional(),
+  open: z.union([z.boolean(), z.literal("hover")]).optional(),
+  minHeight: z.string().optional(),
   frameworks: FrameworkSchema.array(),
   source: z.string(),
+  plus: z.boolean().optional(),
 });
 
 interface DiscoverRootContext {
@@ -95,6 +156,9 @@ export function resolvePreviewRoots(options: PreviewDiscoveryOptions) {
     kind: root.kind,
     dir: toFilePath(root.dir, srcDir),
     metadataRequired: root.metadataRequired,
+    descriptionRequired: root.descriptionRequired,
+    idPrefix: root.idPrefix,
+    plus: root.plus,
   }));
 }
 
@@ -120,6 +184,15 @@ function parseFrameworks(value: unknown, id: string) {
   return frameworks;
 }
 
+function parseStrings(value: unknown, key: string, id: string) {
+  if (value === undefined) return undefined;
+  invariant(
+    Array.isArray(value) && value.every((item) => typeof item === "string"),
+    `Invalid ${key} metadata for ${id}`,
+  );
+  return value;
+}
+
 function parsePreviewMetadata(value: unknown, id: string) {
   invariant(isRecord(value), `Invalid preview metadata for ${id}`);
   for (const key of Object.keys(value)) {
@@ -129,10 +202,25 @@ function parsePreviewMetadata(value: unknown, id: string) {
     );
   }
   const metadata: PreviewMetadata = {};
-  const { title, fullscreen } = value;
+  const { title, description, componentDescription } = value;
+  const { fullscreen, open, minHeight, plus } = value;
   if (title !== undefined) {
     invariant(typeof title === "string", `Invalid title metadata for ${id}`);
     metadata.title = title;
+  }
+  if (description !== undefined) {
+    invariant(
+      typeof description === "string",
+      `Invalid description metadata for ${id}`,
+    );
+    metadata.description = description;
+  }
+  if (componentDescription !== undefined) {
+    invariant(
+      typeof componentDescription === "string",
+      `Invalid componentDescription metadata for ${id}`,
+    );
+    metadata.componentDescription = componentDescription;
   }
   if (fullscreen !== undefined) {
     invariant(
@@ -141,14 +229,36 @@ function parsePreviewMetadata(value: unknown, id: string) {
     );
     metadata.fullscreen = fullscreen;
   }
+  if (open !== undefined) {
+    invariant(
+      typeof open === "boolean" || open === "hover",
+      `Invalid open metadata for ${id}`,
+    );
+    metadata.open = open;
+  }
+  if (minHeight !== undefined) {
+    invariant(
+      typeof minHeight === "string",
+      `Invalid minHeight metadata for ${id}`,
+    );
+    metadata.minHeight = minHeight;
+  }
   const frameworks = parseFrameworks(value.frameworks, id);
   if (frameworks) {
     metadata.frameworks = frameworks;
   }
+  if (plus !== undefined) {
+    invariant(typeof plus === "boolean", `Invalid plus metadata for ${id}`);
+    metadata.plus = plus;
+  }
+  const aliases = parseStrings(value.aliases, "aliases", id);
+  if (aliases) {
+    metadata.aliases = aliases;
+  }
   return metadata;
 }
 
-async function readPreviewMetadata(file: string, id: string) {
+export async function readPreviewMetadata(file: string, id: string) {
   let json: string;
   try {
     json = await fs.readFile(file, "utf8");
@@ -157,8 +267,13 @@ async function readPreviewMetadata(file: string, id: string) {
     if (code === "ENOENT") return undefined;
     throw error;
   }
-  const parsed: unknown = JSON.parse(json);
-  return parsePreviewMetadata(parsed, id);
+  try {
+    return parsePreviewMetadata(JSON.parse(json), id);
+  } catch (error) {
+    throw new Error(`Error in ${file}: ${getErrorMessage(error)}`, {
+      cause: error,
+    });
+  }
 }
 
 function isDirectoryIgnored(name: string) {
@@ -171,15 +286,24 @@ export function isPreviewEntryFile(filename: string) {
   return !!getFrameworkByFilename(filename);
 }
 
+/**
+ * The file of a preview that runs only on the server. Its `load` function
+ * returns the props of the example, such as code that Shiki highlights at build
+ * time.
+ */
+export const PREVIEW_SERVER_FILE_NAME = "index.server.ts";
+
 export function shouldRegeneratePreview(
   file: string,
   roots: ResolvedPreviewRoot[],
   metadataFileName = "preview.json",
 ) {
   const filename = basename(file);
-  if (filename !== metadataFileName) {
-    if (!isPreviewEntryFile(filename)) return false;
-  }
+  const isPreviewFile =
+    filename === metadataFileName ||
+    filename === PREVIEW_SERVER_FILE_NAME ||
+    isPreviewEntryFile(filename);
+  if (!isPreviewFile) return false;
   return roots.some((root) => isInDirectory(file, root.dir));
 }
 
@@ -219,18 +343,82 @@ export function getPreviewFrameworksSync(dir: string) {
   return getPreviewFrameworksFromEntries(dir, entries);
 }
 
+/**
+ * Resolves the frameworks of the preview in `dir` like preview discovery does.
+ * Metadata frameworks take precedence over entry files, so metadata-only
+ * previews, such as Next.js examples, also have frameworks.
+ */
+export async function resolvePreviewFrameworks(dir: string, id: string) {
+  const metadata = await readPreviewMetadata(join(dir, "preview.json"), id);
+  if (metadata?.frameworks) return metadata.frameworks;
+  return getPreviewFrameworks(dir);
+}
+
 function getFallbackTitle(dir: string) {
   return basename(dir);
 }
 
 function getPreviewId(root: ResolvedPreviewRoot, dir: string) {
-  return toPosixPath(relative(root.dir, dir));
+  const id = toPosixPath(relative(root.dir, dir));
+  // The root directory itself is not a preview, so it keeps the empty id.
+  if (!id || !root.idPrefix) return id;
+  return `${root.idPrefix}/${id}`;
+}
+
+/**
+ * Returns the preview id of a directory in one of the preview roots, or
+ * `undefined` when the directory is outside the roots or is a root itself.
+ */
+export function getPreviewIdFromDir(roots: ResolvedPreviewRoot[], dir: string) {
+  for (const root of roots) {
+    if (!isInDirectory(dir, root.dir)) continue;
+    return getPreviewId(root, dir) || undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Whether the code of a preview needs Ariakit Plus. The page of a Next.js
+ * example is in another folder, so this takes the id of the preview.
+ */
+export async function isPlusPreview(roots: ResolvedPreviewRoot[], id: string) {
+  for (const { dir, idPrefix, plus } of roots) {
+    const start = idPrefix ? `${idPrefix}/` : "";
+    if (!id.startsWith(start)) continue;
+    const file = join(dir, id.slice(start.length), "preview.json");
+    const metadata = await readPreviewMetadata(file, id);
+    // A folder can have only the texts of a component, and be no preview.
+    if (metadata && (plus ?? metadata.plus)) return true;
+  }
+  return false;
+}
+
+/**
+ * Returns the file that an import specifier points to when it is an absolute
+ * path, an `#app/*` path in `srcDir`, or a path relative to the importer. A
+ * package specifier has no file here. Query strings, such as `?source`, are
+ * dropped.
+ */
+export function resolvePreviewModuleFile(
+  id: string,
+  importer: string | undefined,
+  srcDir: string,
+) {
+  const specifier = id.split("?")[0] ?? id;
+  if (isAbsolute(specifier)) return specifier;
+  if (specifier.startsWith("#app/")) {
+    return join(srcDir, specifier.slice("#app/".length));
+  }
+  if (!importer) return;
+  if (!specifier.startsWith(".")) return;
+  return resolve(dirname(importer), specifier);
 }
 
 interface AddPreviewParams {
   context: DiscoverRootContext;
   dir: string;
   entryFiles: Partial<Record<Framework, string>>;
+  serverFile?: string;
   metadata?: PreviewMetadata;
 }
 
@@ -238,6 +426,7 @@ function addPreview({
   context,
   dir,
   entryFiles,
+  serverFile,
   metadata = {},
 }: AddPreviewParams) {
   const id = getPreviewId(context.root, dir);
@@ -247,12 +436,17 @@ function addPreview({
   );
   const frameworks = metadata.frameworks ?? entryFrameworks;
   if (frameworks.length === 0) return;
+  const plus = context.root.plus ?? metadata.plus;
   for (const framework of frameworks) {
     invariant(
       entryFrameworks.length === 0 || !!entryFiles[framework],
       `Preview "${id}" declares "${framework}" without an index.${framework} entry file`,
     );
   }
+  invariant(
+    !plus || frameworks.every((framework) => framework === "react"),
+    `Preview "${id}" needs Ariakit Plus, but the saved versions have only React`,
+  );
   const existing = context.previews.get(id);
   invariant(!existing, `Duplicate preview id: ${id}`);
   context.previews.set(id, {
@@ -261,7 +455,8 @@ function addPreview({
     source: context.root.kind,
     frameworks,
     entryFiles,
-    metadata,
+    ...(serverFile && { serverFile }),
+    metadata: { ...metadata, ...(plus && { plus }) },
   });
 }
 
@@ -278,8 +473,13 @@ async function discoverRoot(
   }
   const entryFiles = getPreviewEntryFiles(dir, entries);
   let metadata: PreviewMetadata | undefined;
+  let serverFile: string | undefined;
   for (const entry of entries) {
     if (!entry.isFile()) continue;
+    if (entry.name === PREVIEW_SERVER_FILE_NAME) {
+      serverFile = join(dir, entry.name);
+      continue;
+    }
     if (entry.name === metadataFileName) {
       metadata = await readPreviewMetadata(
         join(dir, entry.name),
@@ -299,7 +499,13 @@ async function discoverRoot(
     !!metadata?.title || !context.root.metadataRequired || !createsPreview,
     `Missing title metadata for ${getPreviewId(context.root, dir)}`,
   );
-  addPreview({ context, dir, entryFiles, metadata });
+  invariant(
+    !!metadata?.description ||
+      !context.root.descriptionRequired ||
+      !createsPreview,
+    `Missing description metadata for ${getPreviewId(context.root, dir)}`,
+  );
+  addPreview({ context, dir, entryFiles, serverFile, metadata });
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     if (isDirectoryIgnored(entry.name)) continue;
@@ -337,13 +543,24 @@ async function updatePreviewStore(
   const codegenDir = getPreviewCodegenDir(context.config.root);
   const previewsDir = join(codegenDir, "previews");
   await writePreviewCodegen({ codegenDir, previews });
-  context.store.clear();
+  // Do not clear the store here. Astro rewrites content-assets.mjs after a
+  // clear, which reloads the module runner during the request that the edit
+  // started. This splits React into two copies.
+  const previewIds = new Set(previews.map((preview) => preview.id));
+  for (const id of context.store.keys()) {
+    if (previewIds.has(id)) continue;
+    context.store.delete(id);
+  }
   for (const preview of previews) {
     const rawData = {
       title: preview.title,
+      description: preview.metadata.description,
       fullscreen: preview.metadata.fullscreen,
+      open: preview.metadata.open,
+      minHeight: preview.metadata.minHeight,
       frameworks: preview.frameworks,
       source: preview.source,
+      plus: preview.metadata.plus,
     };
     const data = await context.parseData({ id: preview.id, data: rawData });
     const hasEntryFiles = Object.keys(preview.entryFiles).length > 0;
@@ -362,6 +579,8 @@ async function updatePreviewStore(
       digest: context.generateDigest({
         data: rawData,
         entryFiles: preview.entryFiles,
+        serverFile: preview.serverFile,
+        filePath,
         id: preview.id,
       }),
       ...(filePath ? { deferredRender: true, filePath } : {}),

@@ -1,0 +1,37 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { ShellPopout } from "@ariakit/ui/components/shell.ariakit.react";
+import { CodeFence } from "./code-fence.react.tsx";
+import type { InstallGuideBlock as Block } from "./install-guide.react.tsx";
+import { InstallGuideBlock } from "./install-guide.react.tsx";
+
+interface Props {
+  blocks: Block[];
+  /** Puts code in a band wider than the text, as on the other pages. */
+  popout?: boolean;
+}
+
+const { blocks, popout } = Astro.props;
+const CodeBand = popout ? ShellPopout : Fragment;
+---
+
+{blocks.map((block) => {
+  if (typeof block === "string" || block.type !== "code") {
+    return <InstallGuideBlock block={block} />;
+  }
+  // Only code needs the browser, for its copy button.
+  return (
+    <CodeBand>
+      <CodeFence client:visible kind="code" file={block.file} />
+    </CodeBand>
+  );
+})}

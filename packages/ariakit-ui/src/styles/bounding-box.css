@@ -1,0 +1,115 @@
+/* The CSS of the bounding box style recipe in bounding-box.ts. Import this file
+   after ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./bounding-box.css"; */
+
+/**
+ * Paints the outline of a bounding box with a shadow outside its box, and the
+ * squares of $corners on its ::before and ::after. Each part paints the edge
+ * color over the layer color, so it's opaque: a line that two boxes share keeps
+ * one color, and a square covers the lines under it.
+ */
+@utility ui-bounding-box {
+  pointer-events: none;
+
+  @variant ui-base {
+    /* Zero specificity lets the host place the box with absolute positioning,
+       and another style recipe set the line to its own gap. */
+    position: relative;
+    /* The width of the outline and of the borders of the squares. */
+    --bounding-box-line: 1px;
+    /* The square reaches 3px past each side of the line, so it centers on a
+       line of any whole width: 7px on a line of 1px. */
+    --bounding-box-corner: calc(var(--bounding-box-line) + 6px);
+    /* How far the squares reach past the box: the line is outside the box,
+       and the square centers on its middle. */
+    --bounding-box-reach: calc(
+      (var(--bounding-box-corner) + var(--bounding-box-line)) / 2
+    );
+  }
+
+  &:where(.ui-bounding-box--outline) {
+    box-shadow:
+      0 0 0 var(--bounding-box-line) var(--ak-edge),
+      0 0 0 var(--bounding-box-line) var(--ak-layer);
+  }
+
+  &:where(.ui-bounding-box--corners) {
+    /* The squares at the start and at the end are two strips over the box,
+       which stick to the edges of the screen or of a scroll container, so a
+       square that the edge would cut moves in and shows whole. They're grid
+       items of the box, so they stretch with it. */
+    display: grid;
+    grid-template: 1fr / 1fr;
+
+    @variant before {
+      @apply ui-bounding-box-squares;
+      --bounding-box-room: var(--bounding-box-room-start, var(--bounding-box-reach));
+      justify-self: start;
+      margin-inline-start: calc(
+        min(var(--bounding-box-reach), var(--bounding-box-room)) * -1
+      );
+      inset-inline-start: 0;
+    }
+
+    @variant after {
+      @apply ui-bounding-box-squares;
+      --bounding-box-room: var(--bounding-box-room-end, var(--bounding-box-reach));
+      justify-self: end;
+      margin-inline-end: calc(
+        min(var(--bounding-box-reach), var(--bounding-box-room)) * -1
+      );
+      inset-inline-end: 0;
+    }
+  }
+
+  &:where(.ui-bounding-box--edge) {
+    /* Above the boxes without an edge color, so the colored lines and squares
+       stay whole where boxes share them. Its own squares stay above its
+       lines. */
+    z-index: 2;
+  }
+
+  @variant ui-selected {
+    /* A selected box takes the brand edge at full strength, as a selection
+       box does, and paints over the boxes around it as a colored one does. It
+       draws its outline even without $outline, over the lines of the host. */
+    @apply ak-edge-brand ak-edge-raw;
+    z-index: 2;
+    box-shadow:
+      0 0 0 var(--bounding-box-line) var(--ak-edge),
+      0 0 0 var(--bounding-box-line) var(--ak-layer);
+  }
+}
+
+/* A strip with the squares at the top and at the bottom of one side of a
+   bounding box. */
+@utility ui-bounding-box-squares {
+  --bounding-box-fill: calc(
+    var(--bounding-box-corner) - var(--bounding-box-line) * 2
+  );
+  grid-area: 1 / 1;
+  position: sticky;
+  /* Above the lines of the boxes around, which go under the squares. */
+  z-index: 1;
+  width: var(--bounding-box-corner);
+  /* The middle of the line is outside the box, half a line from it, and the
+     squares center on it. */
+  margin-block: calc(var(--bounding-box-reach) * -1);
+  /* The fill of each square inside its border, then the edge over the layer,
+     which the mask keeps at the top and at the bottom. */
+  background:
+    linear-gradient(var(--ak-layer), var(--ak-layer)) left
+      var(--bounding-box-line) top var(--bounding-box-line) /
+      var(--bounding-box-fill) var(--bounding-box-fill) no-repeat,
+    linear-gradient(var(--ak-layer), var(--ak-layer)) left
+      var(--bounding-box-line) bottom var(--bounding-box-line) /
+      var(--bounding-box-fill) var(--bounding-box-fill) no-repeat,
+    linear-gradient(var(--ak-edge), var(--ak-edge)) var(--ak-layer);
+  mask:
+    linear-gradient(#000, #000) top / var(--bounding-box-corner)
+      var(--bounding-box-corner) no-repeat,
+    linear-gradient(#000, #000) bottom / var(--bounding-box-corner)
+      var(--bounding-box-corner) no-repeat;
+}

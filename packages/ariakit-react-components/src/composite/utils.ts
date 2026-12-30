@@ -4,11 +4,12 @@ import { subscribe } from "@ariakit/store";
 import {
   getActiveElement,
   getDocument,
-  hasFocus,
   isTextField,
   isVisible,
 } from "@ariakit/utils";
 import { useCallback, useRef } from "react";
+import { prepareScrollIntoView } from "../collection/__scroll-into-view.ts";
+import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { CompositeStore, CompositeStoreState } from "./composite-store.ts";
 
 export const flipItems = Core.flipItems;
@@ -16,32 +17,6 @@ export const findFirstEnabledItem = Core.findFirstEnabledItem;
 export const groupItemsByRows = Core.groupItemsByRows;
 
 const unmountingItems = new WeakSet<Element>();
-
-function isShadowRoot(node: Node): node is ShadowRoot {
-  return node.nodeType === node.DOCUMENT_FRAGMENT_NODE && "host" in node;
-}
-
-/**
- * Returns the focused element as seen from the tree that contains `node`.
- * Inside a shadow tree, the document reports the shadow host as its active
- * element, so only the shadow root knows which element in it has focus. Focus
- * outside that tree, such as in a portal, is still read from the document.
- */
-export function getTreeActiveElement(node?: Node | null) {
-  const root = node?.getRootNode();
-  if (root && isShadowRoot(root) && root.activeElement) {
-    return root.activeElement;
-  }
-  return getActiveElement(node);
-}
-
-/**
- * Like `hasFocus`, but also sees focus on `element` when it is inside a shadow
- * tree.
- */
-export function hasTreeFocus(element: Element) {
-  return hasFocus(element) || getTreeActiveElement(element) === element;
-}
 
 /** Marks the brief window between a focused item's ref cleanup and removal. */
 export function markItemUnmounting(element: Element) {
@@ -53,6 +28,20 @@ export function markItemUnmounting(element: Element) {
 /** Clears a transient ref cleanup when React keeps the same node mounted. */
 export function markItemMounted(element: Element) {
   unmountingItems.delete(element);
+}
+
+const composingElements = new WeakSet<Element>();
+
+/**
+ * Records whether an IME composition is in progress in a composite element or
+ * in one of its descendants.
+ */
+export function markImeComposition(element: Element, composing: boolean) {
+  if (composing) {
+    composingElements.add(element);
+  } else {
+    composingElements.delete(element);
+  }
 }
 
 /**
@@ -167,6 +156,7 @@ function presentItem({
   let done = false;
   let wasMounted = false;
   let wasOpen = false;
+  let focusDropped = false;
   const compositeAtStart = store.getState().compositeElement;
   const activeAtStart = getTreeActiveElement(compositeAtStart);
   const owner = requireFocus ? focusOwner || activeAtStart : null;
@@ -209,7 +199,18 @@ function presentItem({
     // The user moved on. Clearing the active item doesn't count: the composite
     // does that itself when its element takes focus, while the item it was
     // showing is still the one worth presenting.
-    return id != null && state.activeId != null && state.activeId !== id;
+    if (id == null) return false;
+    if (state.activeId == null) return false;
+    return state.activeId !== (resolvedId ?? id);
+  };
+
+  // The user hasn't moved on when only the ID of the item changes, so keep
+  // presenting it under its new ID.
+  // https://github.com/ariakit/ariakit/issues/9056
+  const followItemId = ({ activeId }: ReturnType<typeof store.getState>) => {
+    if (activeId == null) return;
+    if (!Core.isSameItem(store, resolvedId ?? id, activeId)) return;
+    resolvedId = activeId;
   };
 
   // Whether focusing the item would take DOM focus out of a composite element
@@ -247,10 +248,12 @@ function presentItem({
     return item.element;
   };
   let removeFocusListeners: (() => void) | undefined;
+  let cancelScroll: (() => void) | undefined;
   let unsubscribe: (() => void) | undefined;
   const cancel = () => {
     done = true;
     removeFocusListeners?.();
+    cancelScroll?.();
     unsubscribe?.();
   };
   let consumed = false;
@@ -263,6 +266,7 @@ function presentItem({
   // caller already cancelled has handed its request on, so settling it
   // afterwards must not take it back.
   const settle = () => {
+    cancelScroll?.();
     if (done) return;
     consume();
     return cancel();
@@ -270,6 +274,7 @@ function presentItem({
   const present = () => {
     if (done) return;
     const state = store.getState();
+    followItemId(state);
     if (abandonedByState(state)) return settle();
     let restoreFocus = false;
     if (!element) {
@@ -297,10 +302,25 @@ function presentItem({
     } else if (!stillOwnsFocus(element)) {
       return settle();
     }
+    // Moving DOM focus during an IME composition commits the composing text.
+    // With virtual focus, DOM focus only visits the item to fire its focus
+    // events, so the visit is dropped rather than deferred to the end of the
+    // composition, when the user is still typing. The rest of the presentation
+    // still runs.
+    // https://github.com/ariakit/ariakit/issues/8741
+    const { compositeElement } = state;
+    const composing =
+      !!compositeElement && composingElements.has(compositeElement);
+    if (focus && !focused && state.virtualFocus && composing) {
+      focusDropped = true;
+    }
     // Only the focus half is withheld: a list that is already on screen still
     // scrolls to the item the user just made active.
     const focusWithheld =
-      focus && startedOnComposite && entersClosedPopup(state, element);
+      focus &&
+      !focusDropped &&
+      startedOnComposite &&
+      entersClosedPopup(state, element);
     // A request parked on positioning keeps presenting the item it resolved,
     // because the popup is open and the wait is short. This one waits for the
     // popup to open at all, so the user has time to pick another item, and the
@@ -309,7 +329,7 @@ function presentItem({
       const { activeId } = state;
       if (activeId != null && activeId !== resolvedId) return settle();
     }
-    if (focus && !focused && !focusWithheld) {
+    if (focus && !focused && !focusWithheld && !focusDropped) {
       focused = true;
       // Recorded before the focus call, so a handler that reaches back into the
       // store and starts a new request doesn't get this one's consumption.
@@ -356,6 +376,18 @@ function presentItem({
     if (!focusWithheld) {
       settle();
     }
+    const scrollTarget = element;
+    cancelScroll?.();
+    cancelScroll = prepareScrollIntoView({
+      element: scrollTarget,
+      isCurrent: () => {
+        const state = store.getState();
+        followItemId(state);
+        if (abandonedByState(state)) return false;
+        if (state.activeId !== resolvedId) return false;
+        return stillOwnsFocus(scrollTarget);
+      },
+    });
     if (scrollIntoView) {
       scrollIntoView(element);
       return;

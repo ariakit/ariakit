@@ -1,0 +1,4 @@
+{
+  "title": "Callout Types",
+  "description": "All five Callout types, note, tip, important, warning, and caution, each with its default color, icon, and title, in a grid of two equal columns that stacks the callouts in a narrow container. The types have the meanings of GitHub alerts, from information to notice to the risk of an action. Use it to choose the type of a callout."
+}

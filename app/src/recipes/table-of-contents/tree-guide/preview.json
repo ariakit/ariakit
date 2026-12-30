@@ -1,0 +1,5 @@
+{
+  "title": "Tree Guide with Icons",
+  "description": "A Toc with $guide set to tree, where the surface of every row has the full width and only its icon, or its number in the ordered list, and its label move in, after one line for each level above it. The bar runs straight, halfway between the rows and the edge. Use it for a page with different kinds of sections, like the layers of a design tool, rather than the Straight Rail Guide layout, whose nested rows move in with their surface.",
+  "fullscreen": true
+}

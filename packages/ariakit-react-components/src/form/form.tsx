@@ -1,3 +1,4 @@
+import { get } from "@ariakit/components/form/form-store";
 import { useStoreState } from "@ariakit/react-store";
 import {
   useEvent,
@@ -13,7 +14,7 @@ import {
 import type { Options, Props } from "@ariakit/react-utils";
 import { isTextField, invariant, sortBasedOnDOMPosition } from "@ariakit/utils";
 import type { ElementType, FocusEvent, FormEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { FormScopedContextProvider, useFormContext } from "./form-context.tsx";
 import type { FormStore, FormStoreState } from "./form-store.ts";
 
@@ -21,19 +22,50 @@ const TagName = "form" satisfies ElementType;
 type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
 
+interface Rejection {
+  errors: FormStoreState["errors"];
+  /**
+   * The names of the fields that were mounted at the failure, and of the
+   * rejected fields that have mounted since then.
+   */
+  mountedNames: Set<string>;
+}
+
 function isField(element: HTMLElement, items: FormStoreState["items"]) {
   return items.some(
     (item) => item.type === "field" && item.element === element,
   );
 }
 
-function getFirstInvalidField(items: FormStoreState["items"]) {
-  const sortedItems = sortBasedOnDOMPosition(items, (item) => item.element);
-  return sortedItems.find(
+function focusFirstInvalidField(items: FormStoreState["items"]) {
+  // Filter before sorting. An item without an element has no position in the
+  // document, so it could leave the items around it out of order.
+  const invalidFields = items.filter(
     (item) =>
       item.type === "field" &&
       item.element?.getAttribute("aria-invalid") === "true",
   );
+  const [field] = sortBasedOnDOMPosition(invalidFields, (item) => item.element);
+  const element = field?.element;
+  if (!element) return false;
+  element.focus();
+  if (isTextField(element)) {
+    element.select();
+  }
+  return true;
+}
+
+function addMountedFieldNames(
+  names: Set<string>,
+  items: FormStoreState["items"],
+) {
+  for (const item of items) {
+    if (item.type !== "field") continue;
+    // Items passed to the store have no element until their field mounts.
+    if (!item.element) continue;
+    names.add(item.name);
+  }
+  return names;
 }
 
 /**
@@ -88,30 +120,51 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     store?.reset();
   }, [resetOnSubmit, submitSucceed, store]);
 
-  const [shouldFocusOnSubmit, setShouldFocusOnSubmit] = useState(false);
+  // Whether a submission from the submit event is still waiting for its result.
+  const submittedRef = useRef(false);
+  // A failed submission that left no invalid field to focus. The rejected field
+  // may mount later.
+  const rejectionRef = useRef<Rejection>(null);
 
-  // Clear the flag once a submission succeeds so auto-focus stays tied to the
-  // submission outcome. The flag is armed on every submit but only cleared when
-  // the focus effect finds an invalid field; on success it finds none, so it
-  // would otherwise leak and steal focus on a later `items` change.
   useEffect(() => {
     if (!submitSucceed) return;
-    setShouldFocusOnSubmit(false);
+    submittedRef.current = false;
+    rejectionRef.current = null;
   }, [submitSucceed]);
 
   useEffect(() => {
-    if (!shouldFocusOnSubmit) return;
     if (!submitFailed) return;
-    const field = getFirstInvalidField(items);
-    const element = field?.element;
-    if (!element) return;
-    setShouldFocusOnSubmit(false);
-    element.focus();
-    if (isTextField(element)) {
-      element.select();
+    if (!submittedRef.current) {
+      // A later `form.submit()` call ends the wait. So does a return from a
+      // hidden `<Activity>`, which runs this effect again.
+      rejectionRef.current = null;
+      return;
     }
-    // oxlint-disable-next-line exhaustive-deps
-  }, [autoFocusOnSubmit, submitFailed, items]);
+    const { items, errors, submitting } = store.getState();
+    const focused = focusFirstInvalidField(items);
+    // When submissions overlap, a later one may still reject a mounted field.
+    submittedRef.current = !focused && submitting;
+    rejectionRef.current = focused
+      ? null
+      : { errors, mountedNames: addMountedFieldNames(new Set(), items) };
+  }, [submitFailed, store]);
+
+  // Focus a rejected field that first mounts after the submission fails.
+  // Mounted fields and fields that the submission didn't reject may become
+  // invalid in the meantime, but they must not take focus.
+  useEffect(() => {
+    if (!rejectionRef.current) return;
+    const { errors, mountedNames } = rejectionRef.current;
+    // Compare names, not ids. Errors are stored by name, radios in a group
+    // share one, and React may reuse an input for another field.
+    const lateItems = items.filter(
+      (item) => !mountedNames.has(item.name) && !!get(errors, item.name),
+    );
+    addMountedFieldNames(mountedNames, lateItems);
+    if (!focusFirstInvalidField(lateItems)) return;
+    submittedRef.current = false;
+    rejectionRef.current = null;
+  }, [items]);
 
   const onSubmitProp = props.onSubmit;
   // React 19 types submit handlers with SubmitEvent instead of FormEvent.
@@ -121,9 +174,9 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     onSubmitProp?.(event);
     if (event.defaultPrevented) return;
     event.preventDefault();
+    submittedRef.current = autoFocusOnSubmit;
+    rejectionRef.current = null;
     void store?.submit();
-    if (!autoFocusOnSubmit) return;
-    setShouldFocusOnSubmit(true);
   });
 
   const onBlurProp = props.onBlur;

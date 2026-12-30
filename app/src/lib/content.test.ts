@@ -11,11 +11,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { descriptionToText } from "./content.ts";
+import { compareNavigationOrder, descriptionToText } from "./content.ts";
+import type { NavigationOrderData } from "./content.ts";
 
-function getDescriptionFiles(
-  path = join(import.meta.dirname, "../examples"),
-): string[] {
+function getDescriptionFiles(path: string): string[] {
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = join(path, entry.name);
     if (entry.isDirectory()) {
@@ -53,11 +52,33 @@ Second paragraph.
 });
 
 test("descriptionToText handles real descriptions", async () => {
-  const files = getDescriptionFiles();
+  const files = ["../recipes", "../docs/components"].flatMap((dir) =>
+    getDescriptionFiles(join(import.meta.dirname, dir)),
+  );
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
     const body = readFileSync(file, "utf8");
     const text = await descriptionToText(body, "react");
     expect(text, file).toBeTruthy();
   }
+});
+
+test("compareNavigationOrder groups entries by category, then orders titles", () => {
+  const entries: NavigationOrderData[] = [
+    { title: "Tooltip", category: "overlays" },
+    { title: "Tabs", category: "navigation" },
+    { title: "Breadcrumb", category: "navigation" },
+    { title: "App Shell", category: "layout" },
+    { title: "Separator" },
+    { title: "Checkbox", category: "forms" },
+  ];
+  // Entries without a category, such as component pages, come first.
+  expect(entries.toSorted(compareNavigationOrder)).toEqual([
+    { title: "Separator" },
+    { title: "App Shell", category: "layout" },
+    { title: "Breadcrumb", category: "navigation" },
+    { title: "Tabs", category: "navigation" },
+    { title: "Checkbox", category: "forms" },
+    { title: "Tooltip", category: "overlays" },
+  ]);
 });

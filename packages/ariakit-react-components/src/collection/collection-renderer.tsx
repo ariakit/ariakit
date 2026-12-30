@@ -36,6 +36,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { subscribeScrollIntoView } from "./__scroll-into-view.ts";
 import { useCollectionContext } from "./collection-context.tsx";
 import type {
   CollectionStore,
@@ -83,13 +84,7 @@ interface ItemObject extends AnyObject, NestedRendererItemProps {
   element?: HTMLElement | null;
 }
 
-type Item =
-  | ItemObject
-  | Omit<string, string>
-  | Omit<number, string>
-  | Omit<boolean, string>
-  | null
-  | undefined;
+type Item = ItemObject | string | number | boolean | null | undefined;
 
 type Items<T extends Item> = number | readonly T[];
 
@@ -113,7 +108,7 @@ type RawItemProps<T extends Item> = unknown extends T
 
 type Data = Map<
   string,
-  { index: number; rendered: boolean; start: number; end: number }
+  { index: number; rendered: boolean; start: number; end: number; size: number }
 >;
 
 interface CollectionRendererContextValue {
@@ -198,6 +193,35 @@ function getItem<T extends Item = any>(
   return { value: item } as unknown as RawItemProps<T>;
 }
 
+// Observe the same box that getElementSize measures. The default content box
+// misses changes of the padding and the border.
+const elementObserverOptions: ResizeObserverOptions = { box: "border-box" };
+
+/**
+ * Returns the border-box layout size without CSS transforms or integer
+ * rounding.
+ */
+function getElementSize(element: HTMLElement, horizontal: boolean) {
+  if (!element.getClientRects().length) return 0;
+  const style = getWindow(element).getComputedStyle(element);
+  const size = Number.parseFloat(horizontal ? style.width : style.height);
+  if (!Number.isFinite(size)) {
+    return horizontal ? element.offsetWidth : element.offsetHeight;
+  }
+  if (style.boxSizing === "border-box") {
+    return size;
+  }
+  const start = horizontal ? "Left" : "Top";
+  const end = horizontal ? "Right" : "Bottom";
+  return (
+    size +
+    Number.parseFloat(style[`padding${start}`]) +
+    Number.parseFloat(style[`padding${end}`]) +
+    Number.parseFloat(style[`border${start}Width`]) +
+    Number.parseFloat(style[`border${end}Width`])
+  );
+}
+
 function getItemSize(
   item: Item,
   horizontal: boolean,
@@ -237,7 +261,7 @@ function getItemSize(
   const element =
     fallbackElement !== false ? itemObject.element || fallbackElement : null;
   if (element?.isConnected) {
-    return element.getBoundingClientRect()[prop];
+    return getElementSize(element, horizontal);
   }
   // The nested items run along the cross axis, so the item's extent along the
   // measured axis is the largest child extent rather than the sum.
@@ -249,40 +273,6 @@ function getItemSize(
     if (maxSize) return maxSize;
   }
   return 0;
-}
-
-function getAverageSize<T extends Item>(props: {
-  baseId: string;
-  data: Data;
-  items: Items<T>;
-  elements: Map<string, HTMLElement>;
-  estimatedItemSize: number;
-  horizontal: boolean;
-}) {
-  const length = getItemsLength(props.items);
-  let currentIndex = 0;
-  let averageSize = props.estimatedItemSize;
-
-  const setAverageSize = (size: number) => {
-    const prevIndex = currentIndex;
-    currentIndex = currentIndex + 1;
-    averageSize = (averageSize * prevIndex + size) / currentIndex;
-  };
-
-  for (let index = 0; index < length; index += 1) {
-    const item = getItem(props.items, index);
-    const itemId = getItemId(item, index, props.baseId);
-    const itemData = props.data.get(itemId);
-    const fallbackElement = props.elements.get(itemId);
-    const size = getItemSize(item, props.horizontal, fallbackElement);
-    if (size) {
-      setAverageSize(size);
-    } else if (itemData?.rendered) {
-      setAverageSize(itemData.end - itemData.start);
-    }
-  }
-
-  return averageSize;
 }
 
 function getScrollOffset(scroller: Element | Window, horizontal: boolean) {
@@ -430,36 +420,216 @@ function useScroller(
   return [scroller, scrollerRef, controller] as const;
 }
 
-function getRendererOffset(
-  renderer: HTMLElement,
+/**
+ * Returns the offset of the element from the start of the scroller's scrollable
+ * content.
+ */
+function getElementOffset(
+  element: HTMLElement,
   scroller: Element,
   horizontal: boolean,
 ): number {
-  const win = getWindow(renderer);
+  const win = getWindow(element);
   const htmlElement = win?.document.documentElement;
-  const rendererRect = renderer.getBoundingClientRect();
-  const rendererOffset = horizontal ? rendererRect.left : rendererRect.top;
+  const elementRect = element.getBoundingClientRect();
+  const elementOffset = horizontal ? elementRect.left : elementRect.top;
   if (scroller === htmlElement) {
     const scrollOffset = getScrollOffset(win, horizontal);
-    return scrollOffset + rendererOffset;
+    return scrollOffset + elementOffset;
   }
-  const scrollerRect = scroller.getBoundingClientRect();
-  const scrollerOffset = horizontal ? scrollerRect.left : scrollerRect.top;
   const scrollOffset = getScrollOffset(scroller, horizontal);
-  return rendererOffset - scrollerOffset + scrollOffset;
+  const view = getScrollerView(scroller, horizontal);
+  return (elementOffset - view.start) / view.scale + scrollOffset;
+}
+
+interface Offsets {
+  /** Where the view of the scroller starts in the renderer. */
+  start: number;
+  /** Where the view of the scroller ends in the renderer. */
+  end: number;
+  /** Where the renderer starts in the content of the scroller. */
+  position: number;
 }
 
 function getOffsets(
   renderer: HTMLElement,
   scroller: Element,
   horizontal: boolean,
-) {
+): Offsets {
   const scrollOffset = getScrollOffset(scroller, horizontal);
-  const rendererOffset = getRendererOffset(renderer, scroller, horizontal);
+  const position = getElementOffset(renderer, scroller, horizontal);
   const scrollSize = horizontal ? scroller.clientWidth : scroller.clientHeight;
-  const start = scrollOffset - rendererOffset;
+  const start = scrollOffset - position;
   const end = start + scrollSize;
-  return { start, end };
+  return { start, end, position };
+}
+
+interface ObserveShiftedViewParams {
+  renderer: HTMLElement;
+  scroller: Element;
+  horizontal: boolean;
+  /** Moves the view to the start (-1) or the end (1) of the content. */
+  direction: -1 | 1;
+  /** How far the view moves. */
+  distance: number;
+  onEnter: () => void;
+}
+
+/**
+ * Checks if the renderer moved in the content of the scroller. A scroll or a
+ * resize alone doesn't move it.
+ */
+function hasMoved(offsets: Offsets, prevOffsets: Offsets, scroller: Element) {
+  const distance = Math.abs(offsets.position - prevOffsets.position);
+  return distance > getScrollTolerance(scroller);
+}
+
+/**
+ * Calls `onEnter` when the renderer comes into the view of the scroller, with
+ * that view moved by a distance. This tells when a place in the renderer comes
+ * into the real view, even when that place has no element: when the distance is
+ * the one from that place to an edge of the renderer, the moved view gets to
+ * that edge at the same time as the real view gets to that place.
+ */
+function observeShiftedView({
+  renderer,
+  scroller,
+  horizontal,
+  direction,
+  distance,
+  onEnter,
+}: ObserveShiftedViewParams) {
+  // There is only one call until the renderer leaves the moved view again. Be a
+  // little late, because an earlier call could be for a place that only touches
+  // the view, or for a move that hasMoved ignores. Chrome rounds margins down
+  // to whole pixels.
+  const delay = getScrollTolerance(scroller) + layoutRoundingTolerance;
+  const margin = direction * Math.ceil(distance + delay);
+  const { IntersectionObserver } = getWindow(renderer);
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      onEnter();
+    },
+    {
+      // In an iframe, the default root is the view of the top page.
+      root:
+        getViewport(scroller) === scroller ? scroller : scroller.ownerDocument,
+      rootMargin: horizontal
+        ? `0px ${margin}px 0px ${-margin}px`
+        : `${-margin}px 0px ${margin}px`,
+    },
+  );
+  observer.observe(renderer);
+  return () => observer.disconnect();
+}
+
+interface AnchorPosition {
+  start: number;
+  end: number;
+}
+
+// How many times a renderer gave the item around each anchor element its first
+// layout. Nested renderers have the same anchor element, and each one records
+// its own position, because they can have different scroll elements and
+// orientations. A record is valid only while this number does not change.
+const anchorFirstLayouts = new WeakMap<HTMLElement, number>();
+
+function hasOffsetSize(element: Element): element is HTMLElement {
+  return "offsetHeight" in element;
+}
+
+/**
+ * Returns where the view of the scroller starts, in the units of
+ * `getBoundingClientRect()`, and the scale of those units. A CSS transform on
+ * the scroller or on an ancestor scales its rectangle, as the scale transition
+ * of a popup does. Scroll positions and layout sizes are not scaled.
+ */
+function getScrollerView(scroller: Element, horizontal: boolean) {
+  // The view of the document is the viewport.
+  if (getViewport(scroller) !== scroller) {
+    return { start: 0, scale: 1 };
+  }
+  const rect = scroller.getBoundingClientRect();
+  const rectSize = horizontal ? rect.width : rect.height;
+  let layoutSize = 0;
+  if (hasOffsetSize(scroller)) {
+    layoutSize = getElementSize(scroller, horizontal);
+  }
+  // offsetHeight and offsetWidth round fractional layout sizes, which makes
+  // their ratio drift from the scale of a transformed scroll element.
+  const scale = layoutSize ? rectSize / layoutSize || 1 : 1;
+  // The view of an element starts inside its border.
+  const border = horizontal ? scroller.clientLeft : scroller.clientTop;
+  const rectStart = horizontal ? rect.left : rect.top;
+  return { start: rectStart + border * scale, scale };
+}
+
+/**
+ * Returns the position of the anchor in the content of the scroller, in the
+ * units of the scroll position.
+ */
+function getAnchorPosition(
+  anchor: HTMLElement,
+  scroller: Element,
+  horizontal: boolean,
+): AnchorPosition {
+  const rect = anchor.getBoundingClientRect();
+  const rectStart = horizontal ? rect.left : rect.top;
+  const rectSize = horizontal ? rect.width : rect.height;
+  const view = getScrollerView(scroller, horizontal);
+  const viewport = getViewport(scroller) ?? scroller;
+  const scrollOffset = getScrollOffset(viewport, horizontal);
+  const start = scrollOffset + (rectStart - view.start) / view.scale;
+  return { start, end: start + rectSize / view.scale };
+}
+
+function getScrollTolerance(scroller: Element) {
+  const pixelRatio = getWindow(scroller).devicePixelRatio || 1;
+  // At reduced zoom, scroll positions round to device pixels larger than one
+  // CSS pixel. Keep that rounding from being treated as an item leaving view.
+  // Scale conversions also add floating-point error at the tolerance boundary.
+  return Math.max(1, 1 / pixelRatio) + 0.01;
+}
+
+/**
+ * Returns the distance to scroll the scroller so that the anchor is at the
+ * nearest edge of its view. Returns 0 when the anchor is in view.
+ */
+function getRevealDistance(
+  anchor: HTMLElement,
+  scroller: Element,
+  horizontal: boolean,
+) {
+  const rect = anchor.getBoundingClientRect();
+  const start = horizontal ? rect.left : rect.top;
+  const end = horizontal ? rect.right : rect.bottom;
+  const clientSize = horizontal ? scroller.clientWidth : scroller.clientHeight;
+  const view = getScrollerView(scroller, horizontal);
+  const viewEnd = view.start + clientSize * view.scale;
+  // Compare the edges and their tolerance in scroll-position units, including
+  // when a CSS transform scales the rectangles.
+  const startDistance = (start - view.start) / view.scale;
+  const endDistance = (end - viewEnd) / view.scale;
+  const tolerance = getScrollTolerance(scroller);
+  if (startDistance >= -tolerance && endDistance <= tolerance) return 0;
+  // An anchor that is larger than the view stops where it fills the view.
+  if (startDistance < 0 && endDistance < 0) {
+    return Math.max(startDistance, endDistance);
+  }
+  if (startDistance > 0 && endDistance > 0) {
+    return Math.min(startDistance, endDistance);
+  }
+  return 0;
+}
+
+interface PendingAnchor {
+  data: Data;
+  element: HTMLElement;
+  scroller: Element;
+  scrollOffset: number;
+  position: AnchorPosition;
+  firstLayouts: number;
 }
 
 function getItemsEnd<T extends Item>(props: {
@@ -496,6 +666,11 @@ function getItemsEnd<T extends Item>(props: {
   return end + totalGap + totalPadding;
 }
 
+// Browsers round the padding, the position, and the available space of an item
+// to layout units, such as 1/64 of a pixel. These errors add up to less than
+// three units, which is 3/16 of a CSS pixel when the browser zoom is 25%.
+const layoutRoundingTolerance = 0.25;
+
 function getData<T extends Item>(props: {
   baseId: string;
   items: Items<T>;
@@ -507,44 +682,75 @@ function getData<T extends Item>(props: {
   estimatedItemSize: number;
 }) {
   const length = getItemsLength(props.items);
-  let nextData: Data | undefined;
-  let start = props.paddingStart;
-  const avgSize = getAverageSize(props);
+  const ids: string[] = [];
+  // The known size of each item, or undefined if it has no size yet.
+  const sizes: Array<number | undefined> = [];
+  let sizesCount = 0;
+  let averageSize = props.estimatedItemSize;
 
+  // Items without a size get the average of the known sizes, so read all sizes
+  // before setting positions. Reading the size of an element is expensive, so
+  // read each one only once.
   for (let index = 0; index < length; index += 1) {
     const item = getItem(props.items, index);
     const itemId = getItemId(item, index, props.baseId);
-    const itemData = props.data.get(itemId);
-    const prevRendered = itemData?.rendered ?? false;
-
-    const setSize = (size: number, rendered = prevRendered) => {
-      if (index > 0) {
-        start += props.gap;
-      }
-      const end = start + size;
-      const nextItemData = { index, rendered, start, end };
-      if (!shallowEqual(itemData, nextItemData)) {
-        if (!nextData) {
-          nextData = new Map(props.data);
-        }
-        nextData.set(itemId, { index, rendered, start, end });
-      }
-      start = end;
-    };
-
-    const size = getItemSize(
+    let size: number | undefined = getItemSize(
       item,
       props.horizontal,
       props.elements.get(itemId),
     );
-
-    if (size) {
-      setSize(size, true);
-    } else if (itemData?.rendered) {
-      setSize(itemData.end - itemData.start, true);
-    } else {
-      setSize(avgSize);
+    if (!size) {
+      // Reuse the measured size of an item that has no element now. The
+      // difference `end - start` can have a rounding error, which would change
+      // the average size and the offsets again on each pass.
+      // https://github.com/ariakit/ariakit/issues/7792
+      const itemData = props.data.get(itemId);
+      size = itemData?.rendered ? itemData.size : undefined;
+    } else if (props.horizontal && index === length - 1) {
+      // This item can only take the space that its previous size gave to the
+      // list. With rounding errors, it would get, and take, a little more on
+      // each pass. The other items also have the space of the items after them.
+      // https://github.com/ariakit/ariakit/issues/9045
+      const prevSize = props.data.get(itemId)?.size;
+      const isRoundingError =
+        prevSize != null && Math.abs(size - prevSize) < layoutRoundingTolerance;
+      if (isRoundingError) {
+        size = prevSize;
+      }
     }
+    if (size !== undefined) {
+      averageSize = (averageSize * sizesCount + size) / (sizesCount + 1);
+      sizesCount += 1;
+    }
+    ids.push(itemId);
+    sizes.push(size);
+  }
+
+  let nextData: Data | undefined;
+  let start = props.paddingStart;
+
+  for (let index = 0; index < length; index += 1) {
+    const itemId = ids[index];
+    if (itemId === undefined) continue;
+    const knownSize = sizes[index];
+    const rendered = knownSize !== undefined;
+    const size = knownSize ?? averageSize;
+    if (index > 0) {
+      start += props.gap;
+    }
+    const end = start + size;
+    const itemData = props.data.get(itemId);
+    const isSame =
+      itemData?.index === index &&
+      itemData.rendered === rendered &&
+      itemData.start === start &&
+      itemData.end === end &&
+      itemData.size === size;
+    if (!isSame) {
+      nextData ??= new Map(props.data);
+      nextData.set(itemId, { index, rendered, start, end, size });
+    }
+    start = end;
   }
 
   return nextData;
@@ -566,6 +772,7 @@ export function useCollectionRenderer<T extends Item = any>({
   scrollElement: scrollElementProp,
   renderOnScroll = true,
   renderOnResize = !!renderOnScroll,
+  unstable_anchorId: anchorId,
   children: renderItem,
   ...props
 }: CollectionRendererProps<T>) {
@@ -601,6 +808,7 @@ export function useCollectionRenderer<T extends Item = any>({
   const baseId = useId(props.id);
   const horizontal = orientation === "horizontal";
   const elements = useMemo(() => new Map<string, HTMLElement>(), []);
+  const elementIds = useMemo(() => new WeakMap<HTMLElement, string>(), []);
   const [elementsUpdated, updateElements] = useForceUpdate();
   const computeData = useCallback(
     (currentData: Data, currentBaseId: string, currentItems: Items<T>) => {
@@ -628,7 +836,7 @@ export function useCollectionRenderer<T extends Item = any>({
     });
   });
 
-  const visibleIndices = useMemo(() => {
+  const nextVisibleIndices = useMemo(() => {
     if (!persistentIndices) return defaultVisibleIndices;
     const nextIndices = defaultVisibleIndices.slice();
     for (const index of persistentIndices) {
@@ -636,12 +844,17 @@ export function useCollectionRenderer<T extends Item = any>({
       if (nextIndices.includes(index)) continue;
       nextIndices.push(index);
     }
-    nextIndices.sort((a, b) => a - b);
-    if (shallowEqual(defaultVisibleIndices, nextIndices)) {
-      return defaultVisibleIndices;
-    }
-    return nextIndices;
+    return nextIndices.sort((a, b) => a - b);
   }, [defaultVisibleIndices, persistentIndices]);
+
+  // The persistent indices often change to ones that are already visible, such
+  // as when the active item moves. Keep the same array then, so the items don't
+  // render again.
+  const visibleIndicesKey = nextVisibleIndices.join();
+  const visibleIndices = useMemo(() => {
+    if (!visibleIndicesKey) return [];
+    return visibleIndicesKey.split(",").map(Number);
+  }, [visibleIndicesKey]);
 
   const [data, setData] = useState<Data>(() => {
     if (!baseId) return new Map();
@@ -683,19 +896,6 @@ export function useCollectionRenderer<T extends Item = any>({
     parentData?.set(baseId, data);
   }, [baseId, parentData, data]);
 
-  useEffect(() => {
-    if (itemSize != null) return;
-    if (!baseId) return;
-    if (!items) return;
-    const nextData = computeData(data, baseId, items);
-    if (nextData) {
-      // Measurement data changes only after rendered elements are measured.
-      // oxlint-disable-next-line react/set-state-in-effect
-      setData(nextData);
-    }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- element registration signal
-  }, [elementsUpdated, itemSize, baseId, items, data, computeData]);
-
   const [ownScroller, ownScrollerRef, ownScrollerController] = useScroller(
     items && inheritedScroller === undefined ? ref : null,
     scrollElementProp,
@@ -719,7 +919,258 @@ export function useCollectionRenderer<T extends Item = any>({
       : scrollElementProp === null
         ? undefined
         : ownScrollerController;
-  const offsetsRef = useRef({ start: 0, end: 0 });
+  const offsetsRef = useRef<Offsets>({ start: 0, end: 0, position: 0 });
+  const pendingAnchorRef = useRef<PendingAnchor | null>(null);
+  const anchorReleasedRef = useRef(false);
+
+  const getAnchorElement = useEvent(() => {
+    if (anchorReleasedRef.current) return null;
+    const anchor = store?.item(anchorId)?.element;
+    if (!anchor) return null;
+    for (const [id, element] of elements) {
+      if (!element.contains(anchor)) continue;
+      if (!data.has(id)) {
+        // An item without data renders at the start of the renderer until its
+        // first layout, so that first layout is not a move. A nested renderer
+        // can record the anchor in the same pass before this renderer runs, so
+        // its record is not valid either.
+        const firstLayouts = anchorFirstLayouts.get(anchor) ?? 0;
+        anchorFirstLayouts.set(anchor, firstLayouts + 1);
+        return null;
+      }
+      return anchor;
+    }
+    // A nested renderer that does not contain the anchor cannot move it.
+    return null;
+  });
+
+  // A smooth scroll targets the item's estimated position. Keep that explicit
+  // request until scrollend, when measurements may have moved the item away.
+  // https://github.com/ariakit/ariakit/issues/7767
+  const getScroller = useEvent(() => scrollerRef.current);
+  const scrollCleanupRef = useRef<(() => void) | undefined>(undefined);
+  const scrollIntoViewRef = useCallback(
+    (renderer: HTMLElement | null) => {
+      scrollCleanupRef.current?.();
+      if (!renderer) return;
+      if (itemSize != null) return;
+      let cancelScroll: (() => void) | undefined;
+      const unsubscribe = subscribeScrollIntoView(
+        renderer,
+        ({ element, isCurrent }) => {
+          cancelScroll?.();
+          const scroller = getScroller();
+          if (!scroller) return;
+          const view = getWindow(scroller);
+          const style = view.getComputedStyle(scroller);
+          if (style.scrollBehavior !== "smooth") return;
+          const distance = getRevealDistance(element, scroller, horizontal);
+          if (!distance) return;
+          const nearest = getScrollingElement(element.parentElement, {
+            axis: horizontal ? "x" : "y",
+            stopAt: scroller,
+          });
+          if (nearest !== scroller) return;
+          const viewport = getViewport(scroller);
+          if (!viewport) return;
+          let idleTimeout = 0;
+          const onScroll = () => {
+            view.clearTimeout(idleTimeout);
+            // Older engines have no scrollend event. Allow a 100 ms gap in
+            // scroll events before correcting the measured item position.
+            // https://github.com/ariakit/ariakit/pull/7837#discussion_r4240176150
+            idleTimeout = view.setTimeout(onScrollEnd, 100);
+          };
+          const cancel = () => {
+            view.clearTimeout(idleTimeout);
+            viewport.removeEventListener("scroll", onScroll);
+            viewport.removeEventListener("scrollend", onScrollEnd);
+            viewport.removeEventListener("pointerdown", cancel);
+          };
+          const onScrollEnd = () => {
+            cancel();
+            if (!isCurrent()) return;
+            if (getScroller() !== scroller) return;
+            if (getAnchorElement() !== element) return;
+            const nearest = getScrollingElement(element.parentElement, {
+              axis: horizontal ? "x" : "y",
+              stopAt: scroller,
+            });
+            if (nearest !== scroller) return;
+            const distance = getRevealDistance(element, scroller, horizontal);
+            if (!distance) return;
+            scroller.scrollTo({
+              [horizontal ? "left" : "top"]:
+                getScrollOffset(scroller, horizontal) + distance,
+              behavior: "instant",
+            });
+            offsetsRef.current = getOffsets(renderer, scroller, horizontal);
+          };
+          // A new move renews the anchor even when its active id is unchanged.
+          // https://github.com/ariakit/ariakit/pull/7837#discussion_r4239950657
+          anchorReleasedRef.current = false;
+          if ("onscrollend" in viewport) {
+            viewport.addEventListener("scrollend", onScrollEnd);
+          } else {
+            viewport.addEventListener("scroll", onScroll, { passive: true });
+          }
+          viewport.addEventListener("pointerdown", cancel, { passive: true });
+          cancelScroll = cancel;
+          return cancel;
+        },
+      );
+      scrollCleanupRef.current = () => {
+        cancelScroll?.();
+        unsubscribe();
+      };
+    },
+    [itemSize, getScroller, horizontal, getAnchorElement],
+  );
+
+  // The anchor holds from the moment an item becomes the anchor until the user
+  // scrolls. A scroll adjustment during the user's own scroll gesture would
+  // compete with that gesture.
+  useEffect(() => {
+    // A renderer with a fixed item size does not measure, so it never anchors.
+    if (itemSize != null) return;
+    if (anchorId == null) return;
+    if (!scroller) return;
+    const viewport = getViewport(scroller);
+    if (!viewport) return;
+    anchorReleasedRef.current = false;
+    const release = () => {
+      anchorReleasedRef.current = true;
+    };
+    viewport.addEventListener("wheel", release, { passive: true });
+    viewport.addEventListener("touchmove", release, { passive: true });
+    return () => {
+      viewport.removeEventListener("wheel", release);
+      viewport.removeEventListener("touchmove", release);
+    };
+  }, [itemSize, anchorId, scroller]);
+
+  useEffect(() => {
+    if (itemSize != null) return;
+    if (!baseId) return;
+    if (!items) return;
+    const nextData = computeData(data, baseId, items);
+    if (!nextData) return;
+    // Record where the anchor is before the new sizes move it, so the layout
+    // effect below can tell if it was in view. A nested renderer measures its
+    // items before its scroller reaches state, so this reads the ref.
+    const anchor = getAnchorElement();
+    const anchorScroller = scrollerRef.current;
+    if (anchor && anchorScroller) {
+      pendingAnchorRef.current = {
+        data: nextData,
+        element: anchor,
+        scroller: anchorScroller,
+        scrollOffset: getScrollOffset(anchorScroller, horizontal),
+        position: getAnchorPosition(anchor, anchorScroller, horizontal),
+        firstLayouts: anchorFirstLayouts.get(anchor) ?? 0,
+      };
+    }
+    // Measurement data changes only after rendered elements are measured.
+    // oxlint-disable-next-line react/set-state-in-effect
+    setData(nextData);
+  }, [
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- element registration signal
+    elementsUpdated,
+    itemSize,
+    baseId,
+    items,
+    data,
+    computeData,
+    getAnchorElement,
+    scrollerRef,
+    horizontal,
+  ]);
+
+  // Keep the anchor in view when the measured sizes of other items move it. A
+  // move to a far item scrolls to an estimated offset. The renderer measures
+  // the items around that offset only afterwards, which would otherwise push
+  // the anchor out of view.
+  // https://github.com/ariakit/ariakit/issues/7628
+  useSafeLayoutEffect(() => {
+    const pendingAnchor = pendingAnchorRef.current;
+    if (pendingAnchor?.data !== data) return;
+    pendingAnchorRef.current = null;
+    const renderer = ref.current;
+    if (!renderer) return;
+    const {
+      element,
+      scroller: anchorScroller,
+      position: previous,
+    } = pendingAnchor;
+    if (!element.isConnected) return;
+    const firstLayouts = anchorFirstLayouts.get(element) ?? 0;
+    if (firstLayouts !== pendingAnchor.firstLayouts) return;
+    const scrollStart = getScrollOffset(anchorScroller, horizontal);
+    const scrollSize = horizontal
+      ? anchorScroller.clientWidth
+      : anchorScroller.clientHeight;
+    const tolerance = getScrollTolerance(anchorScroller);
+    const wasInViewAt = (scrollOffset: number) => {
+      return (
+        previous.start >= scrollOffset - tolerance &&
+        previous.end <= scrollOffset + scrollSize + tolerance
+      );
+    };
+    // Only an anchor that was fully in view stays in view. A scroll to an
+    // anchor that was out of view, or that the user left partly in view, would
+    // move the items that the user is looking at. The scroll position from the
+    // measurement counts too, because the browser moves the scroll position
+    // back when the new sizes make the content end before it.
+    const wasInView =
+      wasInViewAt(pendingAnchor.scrollOffset) || wasInViewAt(scrollStart);
+    if (wasInView) {
+      const distance = getRevealDistance(element, anchorScroller, horizontal);
+      // The renderer finds its scroll element one time. A nearer ancestor can
+      // start to scroll later, for example a popup that the measured items no
+      // longer fit in. Only scrolling on this renderer's axis blocks its
+      // correction. Stop at the selected container, which can intentionally
+      // hide overflow on this axis while scrolling on the other.
+      const nearestScroller =
+        distance &&
+        getScrollingElement(element.parentElement, {
+          axis: horizontal ? "x" : "y",
+          stopAt: anchorScroller,
+        });
+      if (distance && nearestScroller === anchorScroller) {
+        // Scroll only the scroll element of this renderer. A native
+        // `scrollIntoView` would also scroll the ancestors, such as a page that
+        // the user scrolled away from this list. The target is a position,
+        // because Safari adds up the fractions of relative scroll distances
+        // that it gets before it renders the next frame.
+        anchorScroller.scrollTo({
+          [horizontal ? "left" : "top"]: scrollStart + distance,
+          behavior: "instant",
+        });
+      }
+    }
+    // The scroll event arrives on a later frame. Until then, the visible items
+    // would be calculated from the new sizes and the previous scroll position.
+    const scrollOffset = getScrollOffset(anchorScroller, horizontal);
+    if (scrollOffset === pendingAnchor.scrollOffset) return;
+    offsetsRef.current = getOffsets(renderer, anchorScroller, horizontal);
+  }, [data, horizontal]);
+
+  const getItemOffset = useCallback(
+    (index: number, prop: "start" | "end" = "start") => {
+      if (itemSize) {
+        const start = itemSize * index + gap * index + paddingStart;
+        if (prop === "start") return start;
+        return start + itemSize;
+      }
+      const item = getItem(items, index);
+      // React 17 has no id on the first render.
+      if (!baseId) return 0;
+      const itemId = getItemId(item, index, baseId);
+      const itemData = data.get(itemId);
+      return itemData?.[prop] ?? 0;
+    },
+    [itemSize, gap, paddingStart, items, baseId, data],
+  );
 
   const processVisibleIndices = useCallback(() => {
     const offsets = offsetsRef.current;
@@ -735,19 +1186,6 @@ export function useCollectionRenderer<T extends Item = any>({
     if (!data.size && !itemSize) return;
 
     const length = getItemsLength(items);
-
-    const getItemOffset = (index: number, prop: "start" | "end" = "start") => {
-      if (itemSize) {
-        const start = itemSize * index + gap * index + paddingStart;
-        if (prop === "start") return start;
-        return start + itemSize;
-      }
-      const item = getItem(items, index);
-      const itemId = getItemId(item, index, baseId);
-      const itemData = data.get(itemId);
-      return itemData?.[prop] ?? 0;
-    };
-
     const initialStart = findNearestIndex(items, offsets.start, getItemOffset);
 
     let initialEnd = initialStart;
@@ -779,8 +1217,7 @@ export function useCollectionRenderer<T extends Item = any>({
     baseId,
     data,
     itemSize,
-    gap,
-    paddingStart,
+    getItemOffset,
     overscan,
   ]);
 
@@ -843,7 +1280,6 @@ export function useCollectionRenderer<T extends Item = any>({
     const task = createTask();
 
     if (viewport === scroller) {
-      if (typeof ResizeObserver !== "function") return;
       let firstRun = true;
       const observer = new ResizeObserver(() => {
         if (firstRun) {
@@ -886,7 +1322,6 @@ export function useCollectionRenderer<T extends Item = any>({
 
   // Render on intersection
   useEffect(() => {
-    if (typeof IntersectionObserver !== "function") return;
     const renderer = ref.current;
     if (!renderer) return;
     if (!scroller) return;
@@ -905,7 +1340,77 @@ export function useCollectionRenderer<T extends Item = any>({
     };
   }, [scroller, horizontal, processVisibleIndicesEvent]);
 
+  // On a move, render again as soon as an overscan item comes into view, before
+  // the space after it does. When the app can skip the render on a scroll or a
+  // resize, wait for that space instead. Otherwise, a skipped scroll could
+  // bring the overscan item into view, and a later move would go unnoticed.
+  const canSkipRender = renderOnScroll !== true || renderOnResize !== true;
+  const renderedOverscan = canSkipRender ? 0 : overscan;
+
+  // Where the items next to the view are. This ignores the persistent indices,
+  // because items can be missing between them and the range.
+  const itemsLength = getItemsLength(items);
+  const startIndex = defaultVisibleIndices[0] ?? 0;
+  const endIndex =
+    (defaultVisibleIndices[defaultVisibleIndices.length - 1] ?? -1) + 1;
+  // Right after the overscan changes, the range is still the previous one, so
+  // stay in the list. The overscan can be infinite, which no margin can be.
+  const previousIndex = Math.min(
+    startIndex - 1 + renderedOverscan,
+    itemsLength - 1,
+  );
+  const nextIndex = Math.max(endIndex - renderedOverscan, 0);
+  const previousEnd =
+    startIndex > 0 ? getItemOffset(previousIndex, "end") : null;
+  const nextStart = endIndex < itemsLength ? getItemOffset(nextIndex) : null;
+
+  // Render on move. The list can move in the scroll element without a scroll,
+  // such as when the content above it gets smaller.
+  // https://github.com/ariakit/ariakit/issues/9063
+  useEffect(() => {
+    const renderer = ref.current;
+    if (!renderer) return;
+    if (!scroller) return;
+    const onEnter = () => {
+      const offsets = getOffsets(renderer, scroller, horizontal);
+      const prevOffsets = offsetsRef.current;
+      // A scroll or a resize also gets here, usually after the effects above
+      // rendered for it.
+      if (shallowEqual(offsets, prevOffsets)) return;
+      // When the app can skip that render, render only after a move.
+      if (canSkipRender && !hasMoved(offsets, prevOffsets, scroller)) return;
+      offsetsRef.current = offsets;
+      processVisibleIndicesEvent();
+    };
+    const params = { renderer, scroller, horizontal, onEnter };
+    const cleanups: Array<() => void> = [];
+    if (previousEnd != null) {
+      // A hidden renderer has no size yet.
+      const size = getElementSize(renderer, horizontal) || totalSize;
+      const distance = size - previousEnd;
+      cleanups.push(observeShiftedView({ ...params, direction: 1, distance }));
+    }
+    if (nextStart != null) {
+      const distance = nextStart;
+      cleanups.push(observeShiftedView({ ...params, direction: -1, distance }));
+    }
+    return () => {
+      for (const cleanup of cleanups) {
+        cleanup();
+      }
+    };
+  }, [
+    scroller,
+    horizontal,
+    previousEnd,
+    nextStart,
+    totalSize,
+    canSkipRender,
+    processVisibleIndicesEvent,
+  ]);
+
   const elementObserver = useMemo(() => {
+    // This also runs on the server, which has no observers.
     if (typeof ResizeObserver !== "function") return;
     return new ResizeObserver(() => {
       flushSync(updateElements);
@@ -919,7 +1424,7 @@ export function useCollectionRenderer<T extends Item = any>({
   // re-run the item ref callbacks.
   useEffect(() => {
     for (const element of elements.values()) {
-      elementObserver?.observe(element);
+      elementObserver?.observe(element, elementObserverOptions);
     }
     return () => elementObserver?.disconnect();
   }, [elementObserver, elements]);
@@ -928,19 +1433,34 @@ export function useCollectionRenderer<T extends Item = any>({
     (element) => {
       if (!element) return;
       if (itemSize) return;
+      const { id } = element;
+      const prevElement = elements.get(id);
+      // An inline ref in `children` runs again after each render. An update for
+      // an element that is already registered would render again without end.
+      // https://github.com/ariakit/ariakit/issues/9023
+      if (prevElement === element) return;
       // If an id is reassigned to a different node, stop observing the previous
       // node so its detached element isn't retained.
-      const prevElement = elements.get(element.id);
-      if (prevElement && prevElement !== element) {
+      if (prevElement) {
         elementObserver?.unobserve(prevElement);
       }
+      // A node that is reused for another item, such as when the key is the
+      // index, gives up its previous id. Otherwise, the next node that gets
+      // that id would stop the observation of this one.
+      const prevId = elementIds.get(element);
+      if (prevId != null && elements.get(prevId) === element) {
+        // Item refs are an imperative DOM registry coordinated by
+        // updateElements.
+        // oxlint-disable-next-line react/immutability
+        elements.delete(prevId);
+      }
       updateElements();
-      // Item refs are an imperative DOM registry coordinated by updateElements.
+      elements.set(id, element);
       // oxlint-disable-next-line react/immutability
-      elements.set(element.id, element);
-      elementObserver?.observe(element);
+      elementIds.set(element, id);
+      elementObserver?.observe(element, elementObserverOptions);
     },
-    [itemSize, elements, updateElements, elementObserver],
+    [itemSize, elements, elementIds, updateElements, elementObserver],
   );
 
   const getItemProps = useCallback(
@@ -1008,9 +1528,12 @@ export function useCollectionRenderer<T extends Item = any>({
     }
   }, [itemsProps, itemSize, elements, elementObserver]);
 
-  const children = itemsProps?.map((itemProps) => {
-    return renderItem?.(itemProps);
-  });
+  // The renderer also renders to register and measure elements, which often
+  // changes no item. Reuse the elements then, so React can skip the items.
+  const children = useMemo(
+    () => itemsProps.map((itemProps) => renderItem?.(itemProps)),
+    [itemsProps, renderItem],
+  );
 
   const styleProp = props.style;
   const sizeProperty = horizontal ? "width" : "height";
@@ -1065,7 +1588,7 @@ export function useCollectionRenderer<T extends Item = any>({
     id: baseId,
     ...props,
     style,
-    ref: useMergeRefs(ref, props.ref),
+    ref: useMergeRefs(ref, scrollIntoViewRef, props.ref),
   };
 
   return { ...props, children };
@@ -1203,9 +1726,19 @@ export interface CollectionRendererOptions<
    */
   persistentIndices?: number[];
   /**
+   * The id of the item that stays in view in the scroll element when the
+   * measured sizes of other items move it.
+   * @deprecated
+   * @private
+   */
+  unstable_anchorId?: string | null;
+  /**
    * The padding between the items and the container in pixels. This value will
    * be used for both the `paddingStart` and `paddingEnd` props, if they are not
    * explicitly provided.
+   *
+   * In a horizontal list without `itemSize`, see the `paddingEnd` prop for the
+   * width of the last item.
    * @default 0
    */
   padding?: number;
@@ -1218,7 +1751,29 @@ export interface CollectionRendererOptions<
   /**
    * The padding between the items and the container's end edge in pixels. This
    * value will override the `padding` prop if it is explicitly provided.
+   *
+   * In a horizontal list without `itemSize`, a last item without a width of its
+   * own may need many updates to reach its full width. To avoid this, set its
+   * width to `max-content`. The item then ignores the width of the list. If the
+   * renderer element has a limited width, such as `maxWidth: "100%"`, set a
+   * width that fits instead.
    * @default 0
+   * @example
+   * ```jsx {7}
+   * <CollectionRenderer items={items} orientation="horizontal" paddingEnd={8}>
+   *   {({ index, label, style, ...item }) => (
+   *     <div
+   *       key={item.id}
+   *       {...item}
+   *       style={
+   *         index === items.length - 1 ? { ...style, width: "max-content" } : style
+   *       }
+   *     >
+   *       {label}
+   *     </div>
+   *   )}
+   * </CollectionRenderer>
+   * ```
    */
   paddingEnd?: number;
   /**

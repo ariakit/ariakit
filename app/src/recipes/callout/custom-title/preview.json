@@ -1,0 +1,4 @@
+{
+  "title": "Custom Title and No Title",
+  "description": "A tip Callout whose CalloutTitle replaces the default title, and a note Callout with an empty CalloutTitle and $show={false}, which hides the title for sighted readers only. Both keep the type word for screen readers: the first in a hidden text before the title, the second in the hidden title. Use it when the title should say what the callout is about, or when the text around the callout already does."
+}

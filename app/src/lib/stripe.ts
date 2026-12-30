@@ -7,13 +7,12 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { env } from "cloudflare:workers";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
 import { createLogger } from "./logger.ts";
 
 const logger = createLogger("stripe");
-
-const SALE_PROMO_TYPE = "ariakit-plus-sale";
 
 function createHttpClient(enabled: boolean) {
   if (!enabled) return;
@@ -39,7 +38,9 @@ function createHttpClient(enabled: boolean) {
   );
 }
 
-const key = import.meta.env.STRIPE_SECRET_KEY;
+// Astro replaces `import.meta.env` values at build time, when the secrets are
+// not available, so they come from the Worker at run time.
+const key = env.STRIPE_SECRET_KEY;
 const stripe = key
   ? new Stripe(key, {
       maxNetworkRetries: 2,
@@ -47,18 +48,22 @@ const stripe = key
     })
   : null;
 
+/**
+ * The Stripe client of the site, or `null` without a key.
+ *
+ * The live and the test key are restricted keys with the permissions below, by
+ * their names in Stripe's dashboard. Stripe refuses a call that needs another
+ * one, so add it to both keys and to this list before you deploy the call. Keep
+ * the two keys equal, so that staging fails before production does.
+ *
+ * - Charges and Refunds: read
+ * - Checkout Sessions: write
+ * - Coupons: read
+ * - Customer Portal: write
+ * - Customers: write
+ * - Payment Disputes: read
+ * - Payment Intents: read
+ */
 export function getStripeClient() {
   return stripe;
-}
-
-export function isSalePromo(coupon: Stripe.Coupon | Stripe.DeletedCoupon) {
-  if (coupon.deleted) return false;
-  return coupon.metadata?.type === SALE_PROMO_TYPE;
-}
-
-export function getPromotionCoupon(promo: Stripe.PromotionCode) {
-  const coupon = promo.promotion.coupon;
-  if (!coupon) return null;
-  if (typeof coupon === "string") return null;
-  return coupon;
 }

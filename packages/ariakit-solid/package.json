@@ -1,6 +1,6 @@
 {
   "name": "@ariakit/solid",
-  "version": "0.2.8",
+  "version": "0.2.13",
   "description": "Toolkit for building accessible web apps with Solid",
   "keywords": [
     "a11y",
@@ -36,15 +36,15 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "ariakit build",
-    "clean": "ariakit clean"
+    "build": "ariakit-scripts build",
+    "clean": "ariakit-scripts clean"
   },
   "dependencies": {
     "@ariakit/solid-components": "workspace:*"
   },
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
-    "solid-js": "1.9.15"
+    "solid-js": "1.9.21"
   },
   "peerDependencies": {
     "solid-js": "^1.8"

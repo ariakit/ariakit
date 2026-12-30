@@ -1,9 +1,12 @@
-import { query } from "@ariakit/test/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { isPreviewHydrated } from "#app/lib/preview-hydration.ts";
 import { slugify } from "#app/lib/string.ts";
-import { withFramework } from "./preview.ts";
+import {
+  getIsolatedPreviewUrl,
+  getPreviewUrl,
+  withDeferredVisualLoad,
+} from "./preview.ts";
 import type { ScreenshotOptions, ScreenshotRegion } from "./visual.ts";
 import { viewports, waitForFonts } from "./visual.ts";
 
@@ -11,13 +14,15 @@ import { viewports, waitForFonts } from "./visual.ts";
 // examples of one Ariakit UI component in a grid of boxes built with
 // app/src/components/ariakit-ui-example.react.tsx.
 
-type WithFrameworkCallback = Parameters<typeof withFramework>[1];
+type WithFrameworkCallback = Parameters<typeof withDeferredVisualLoad>[1];
 type Visual = (options: ScreenshotOptions) => Promise<void>;
 
 // The color schemes that every Ariakit UI capture is taken in.
 const colorSchemes = ["light", "dark"] as const;
 
 export type ColorScheme = (typeof colorSchemes)[number];
+
+type Capture = (colorScheme: ColorScheme) => Promise<void>;
 
 // Safari on the macOS runners can take several seconds for one capture of a
 // tall sandbox, and a new baseline needs two identical captures in a row, which
@@ -38,7 +43,7 @@ export const OVERLAY_CLIP_MARGIN = 64;
  * captures and can take a capture in each color scheme.
  */
 export function withCaptures(dirname: string, callback: WithFrameworkCallback) {
-  withFramework(dirname, async (params) => {
+  withDeferredVisualLoad(dirname, async (params) => {
     params.test.use({ viewport: viewports.desktop });
     // Page captures extend this budget for each extra example card.
     params.test.describe.configure({ timeout: 120_000 });
@@ -52,11 +57,30 @@ export function withCaptures(dirname: string, callback: WithFrameworkCallback) {
  * mount, so the sandbox loads again in each scheme, and `capture` sets up the
  * state it captures from the start.
  */
-export async function forEachColorScheme(
+export function forEachColorScheme(page: Page, capture: Capture) {
+  return loadInEachColorScheme(page, getPreviewUrl(page), capture);
+}
+
+/**
+ * Runs `capture` in each color scheme, like `forEachColorScheme`, on a page
+ * that renders only the example boxes with the given titles. The other boxes
+ * hold their grid cells empty, so the page loads much faster and the boxes keep
+ * their widths. The boxes can sit higher on the page than in the full sandbox.
+ */
+export function forEachColorSchemeOf(
   page: Page,
-  capture: (colorScheme: ColorScheme) => Promise<void>,
+  examples: string[],
+  capture: Capture,
 ) {
-  const url = page.url();
+  const url = getIsolatedPreviewUrl(getPreviewUrl(page), examples);
+  return loadInEachColorScheme(page, url, capture);
+}
+
+async function loadInEachColorScheme(
+  page: Page,
+  url: string,
+  capture: Capture,
+) {
   for (const colorScheme of colorSchemes) {
     // A pointer left over an element from the previous scheme does not move
     // when the capture hovers that element again, and a tooltip waits for a
@@ -68,6 +92,10 @@ export async function forEachColorScheme(
     // position of the previous scheme after the capture started scrolling.
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(isPreviewHydrated);
+    // The text of a preview can start loading its font only after hydration,
+    // and a font swap can move the elements that the capture is about to
+    // interact with.
+    await waitForFonts(page);
     await capture(colorScheme);
   }
 }
@@ -117,27 +145,33 @@ export async function capturePage({
   colorScheme,
   item,
 }: CapturePageParams) {
-  const main = query(page).main();
-  await waitForFonts(page);
-  const boxes = await main.locator(":scope > article").all();
-  expect(boxes.length).toBeGreaterThan(0);
+  const main = page.getByRole("main");
+  const boxes = main.locator(":scope > article");
+  // One round trip reads the title and height of every card.
+  const cards = await boxes.evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      title:
+        node
+          .querySelector(
+            ":scope > header :is(h1, h2, h3, h4, h5, h6, [role='heading'])",
+          )
+          ?.textContent?.trim() ?? "",
+      height: node.getBoundingClientRect().height,
+    })),
+  );
+  expect(cards.length).toBeGreaterThan(0);
   // Oversize pages fall back to a separate capture budget for each card.
-  const extraCaptures = boxes.length - 1;
+  const extraCaptures = cards.length - 1;
   test.setTimeout(test.info().timeout + extraCaptures * CAPTURE_TIMEOUT);
   const regions: ScreenshotRegion[] = [];
   // Half the 16px grid gap keeps adjacent cards outside each crop.
   const clipMargin = 8;
-  for (const box of boxes) {
-    const title =
-      (
-        await query(box.locator(":scope > header")).heading().textContent()
-      )?.trim() ?? "";
-    expect(title).toBeTruthy();
-    const height = await box.evaluate(
-      (node) => node.getBoundingClientRect().height,
+  for (const [index, card] of cards.entries()) {
+    expect(card.title).toBeTruthy();
+    expect(card.height + clipMargin * 2).toBeLessThanOrEqual(
+      MAX_CAPTURE_HEIGHT,
     );
-    expect(height + clipMargin * 2).toBeLessThanOrEqual(MAX_CAPTURE_HEIGHT);
-    regions.push({ name: slugify(title), element: box });
+    regions.push({ name: slugify(card.title), element: boxes.nth(index) });
   }
   await visual(
     getCapture(main, colorScheme, {
@@ -185,55 +219,14 @@ export async function hoverOver(
 ) {
   await element.scrollIntoViewIfNeeded();
   await element.hover({ position });
+  await expectHovered(element);
+}
+
+/** Waits until the engine matches `:hover` on an element. */
+async function expectHovered(element: Locator) {
   await expect
     .poll(() => element.evaluate((node) => node.matches(":hover")))
     .toBe(true);
-}
-
-/**
- * Reads the alpha of an element's computed text color: the ink of a layer, or
- * of the text and icons that inherit it. An opaque color reads as 1.
- */
-export function inkAlpha(element: Locator) {
-  return element.evaluate((node) => {
-    const color = getComputedStyle(node).color;
-    // The ak-* colors serialize to the modern syntax, with the alpha after a
-    // slash. A plain sRGB color serializes to the legacy form, where only
-    // rgba() carries an alpha, as its fourth component.
-    const modern = /\/\s*([\d.]+)\s*\)$/.exec(color)?.[1];
-    const legacy = /^rgba\((?:[^,]+,){3}\s*([\d.]+)\s*\)$/.exec(color)?.[1];
-    const alpha = modern ?? legacy;
-    return alpha ? Number(alpha) : 1;
-  });
-}
-
-/**
- * Measures how far the capitals of a text element sit above the center of its
- * parent box, such as a badge. No layout API reports where the capitals are, so
- * a probe as tall as them sits on the text baseline.
- */
-export function getCapsOffset(text: Locator) {
-  return text.evaluate((node) => {
-    const box = node.parentElement;
-    if (!box) {
-      throw new Error("Missing parent box");
-    }
-    const probe = node.ownerDocument.createElement("span");
-    probe.style.display = "inline-block";
-    probe.style.height = "1cap";
-    node.append(probe);
-    const caps = probe.getBoundingClientRect();
-    probe.remove();
-    const rect = box.getBoundingClientRect();
-    return rect.top + rect.height / 2 - (caps.top + caps.height / 2);
-  });
-}
-
-/** Measures the height of the badge around a badge label. */
-export function getBadgeHeight(label: Locator) {
-  return label
-    .locator("..")
-    .evaluate((badge) => badge.getBoundingClientRect().height);
 }
 
 /** Waits until an element has focus that the engine shows as keyboard focus. */
@@ -267,21 +260,27 @@ export async function tabTo(page: Page, element: Locator) {
  * before the example, so a Tab from it moves to the example's first stop.
  */
 export async function tabInto(page: Page, box: Locator) {
-  await query(box).button("More info").focus();
+  await box.getByRole("button", { name: "More info" }).focus();
   await page.keyboard.press("Tab");
 }
 
 /**
  * Counts the animations running on an overlay and its content. Ariakit renders
  * the backdrop of a dialog as the element right before it, so a dialog passes
- * `withBackdrop` to count the backdrop too.
+ * `withBackdrop` to count the backdrop too. It leaves out animations that
+ * follow a scroll position, such as those of the scroller style recipe, which
+ * run as long as their element.
  */
 export function countAnimations(overlay: Locator, withBackdrop = false) {
   return overlay.evaluate((node, backdrop) => {
-    const count = node.getAnimations({ subtree: true }).length;
+    const countTimed = (animations: Animation[]) =>
+      animations.filter(
+        (animation) => animation.timeline instanceof DocumentTimeline,
+      ).length;
+    const count = countTimed(node.getAnimations({ subtree: true }));
     if (!backdrop) return count;
     const element = node.previousElementSibling;
     if (!element) return Number.NaN;
-    return count + element.getAnimations().length;
+    return count + countTimed(element.getAnimations());
   }, withBackdrop);
 }

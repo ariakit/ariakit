@@ -1,5 +1,6 @@
 import { useStoreState } from "@ariakit/react-store";
 import {
+  useEvent,
   useInitialValue,
   useWrapElement,
   createElement,
@@ -88,6 +89,15 @@ export const useMenuItemRadio = createHook<TagName, MenuItemRadioOptions>(
       (state) => state.values[name] === value,
     );
 
+    // The onChange prop can render the item before the value changes, such as
+    // with flushSync. An event function reads the props of that render. Without
+    // the checked prop, use true, because a change event always checks a radio.
+    const updateValue = useEvent(() => {
+      store?.setValue(name, (prevValue) => {
+        return getValue(prevValue, value, checked ?? true);
+      });
+    });
+
     props = useWrapElement(
       props,
       (element) => (
@@ -110,10 +120,7 @@ export const useMenuItemRadio = createHook<TagName, MenuItemRadioOptions>(
       onChange(event) {
         onChangeProp?.(event);
         if (event.defaultPrevented) return;
-        const element = event.currentTarget;
-        store?.setValue(name, (prevValue) => {
-          return getValue(prevValue, value, checked ?? element.checked);
-        });
+        updateValue();
       },
       ...props,
     });

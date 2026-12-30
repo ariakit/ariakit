@@ -8,8 +8,6 @@ permissions:
 
 env:
   VISONAUT_SERVER: https://visonaut.com
-  VISONAUT_COMPARISON_POLICY_DIGEST: 6a97812c0ad3a5e8e006904995e75f8f15671260fb2ee53d31a1527c7d990fd1
-  VISONAUT_PACKAGE_SHA256: 5d29257230b1d822b846af7670741e3195a58fddbe7c8cac61dedd3a8a403179
 
 jobs:
   build:
@@ -24,20 +22,22 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
           filters: app...
 
       - name: Build app
         env:
-          CLOUDFLARE_ENV: preview
-        run: pnpm -F app run build
+          # `cf previews deploy` accepts only Preview Build Output, and
+          # `cf deploy` refuses it. Pull requests deploy Workers Previews, and
+          # main deploys the staging Worker.
+          CLOUDFLARE_PREVIEW_BUILD: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run build --mode preview
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v7
         with:
           name: app-build
-          path: |
-            app/dist
-            app/.wrangler/deploy/config.json
+          path: app/.cloudflare/output/v1
           retention-days: 7
           include-hidden-files: true
 
@@ -59,7 +59,7 @@ jobs:
         run: pnpm -F nextjs run tsc
 
       - name: Build Next.js app
-        run: pnpm -F nextjs run build-worker
+        run: pnpm -F nextjs run build
 
       - name: Upload Next.js artifact
         uses: actions/upload-artifact@v7
@@ -70,7 +70,7 @@ jobs:
           include-hidden-files: true
 
   test:
-    name: Test ${{ matrix.name }}${{ matrix.shard && format(' ({0})', join(matrix.shard, '/')) || '' }}
+    name: Test ${{ matrix.name }}
     needs: [build, build-nextjs]
     runs-on: ${{ matrix.os }}
     strategy:
@@ -80,36 +80,28 @@ jobs:
           - os: ubuntu-latest
             name: Chrome
             engine: chromium
-            project: chrome
+            project: chrome android
             test: xvfb-run pnpm -F app run test
           - os: ubuntu-latest
             name: Firefox
             engine: firefox
             project: firefox
             test: xvfb-run pnpm -F app run test
-          - os: ubuntu-latest
-            name: Android
-            engine: chromium
-            project: android
-            test: xvfb-run pnpm -F app run test
           - os: macos-latest
             name: Safari
             engine: webkit
-            project: safari
-            test: pnpm -F app run test
-            shard: [1, 2]
-          - os: macos-latest
-            name: Safari
-            engine: webkit
-            project: safari
-            test: pnpm -F app run test
-            shard: [2, 2]
-          - os: macos-latest
-            name: iOS
-            engine: webkit
-            project: ios
+            project: safari ios
             test: pnpm -F app run test
     steps:
+      # Spotlight indexes the checkout and the `pnpm install` files on the macOS
+      # runners and adds CPU load. See https://github.com/ariakit/ariakit/pull/7937
+      - name: Turn off Spotlight indexing
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          sudo mdutil -a -i off
+          mdutil -sa
+
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
@@ -118,7 +110,25 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
           filters: app...
+
+      # TODO: Run these steps in parallel again when the runner stops
+      # rewriting event.json at the start of each step. A step that starts at
+      # the same time can read an empty or partial file and fail with a JSON
+      # SyntaxError, such as "Unexpected end of JSON input". See
+      # https://github.com/actions/runner/issues/4641
+      - name: Download app artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: app-build
+          path: app/.cloudflare/output/v1
+
+      - name: Download Next.js artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: nextjs-dist
+          path: nextjs/.open-next
 
       - name: Install Playwright
         uses: ./.github/workflows/install-playwright
@@ -126,52 +136,58 @@ jobs:
           engines: ${{ matrix.engine }}
           workspace: app
 
-      - name: Download app artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: app-build
-          path: app
-
-      - name: Download Next.js artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: nextjs-dist
-          path: nextjs/.open-next
-
       - name: Test
         id: test
-        run: ${{ matrix.test }} --project ${{ matrix.project }} --pass-with-no-tests --grep-invert @visual ${{ matrix.shard && format('--shard={0}', join(matrix.shard, '/')) || '' }}
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --pass-with-no-tests --grep-invert @visual
 
+      # The results of a Plus example can have the code of its test.
       - name: Upload test results to GitHub
         if: failure() && steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: app-${{ matrix.project }}${{ matrix.shard && format('-{0}', join(matrix.shard, '-')) || '' }}-test-results
-          path: app/test-results
+          name: app-${{ matrix.name }}-test-results
+          path: |
+            app/test-results
+            !app/test-results/**/plus-*/**
           retention-days: 7
 
+  # Visonaut accepts only pull requests to main. Without the captures, GitHub
+  # also skips the `submit` job.
   visual:
-    name: ${{ matrix.name }}
+    name: Visual Capture (${{ matrix.project }})
     needs: [build, build-nextjs]
+    if: github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     permissions:
+      actions: read
       contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
-            name: Visual
-            engines: chromium firefox
-            projects: chrome firefox
+            project: chrome
+            engine: chromium
+            test: xvfb-run pnpm -F app run test-visual
+          - os: ubuntu-latest
+            project: firefox
+            engine: firefox
             test: xvfb-run pnpm -F app run test-visual
           - os: macos-latest
-            name: Visual (Safari)
-            engines: webkit
-            projects: safari
+            project: safari
+            engine: webkit
             test: pnpm -F app run test-visual
     steps:
+      # Spotlight indexes the checkout and the `pnpm install` files on the macOS
+      # runners and adds CPU load. See https://github.com/ariakit/ariakit/pull/7937
+      - name: Turn off Spotlight indexing
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          sudo mdutil -a -i off
+          mdutil -sa
+
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
@@ -180,21 +196,21 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
           filters: |
             app...
             root
 
-      - name: Install Playwright
-        uses: ./.github/workflows/install-playwright
-        with:
-          engines: ${{ matrix.engines }}
-          workspace: app
-
+      # TODO: Run these steps in parallel again when the runner stops
+      # rewriting event.json at the start of each step. A step that starts at
+      # the same time can read an empty or partial file and fail with a JSON
+      # SyntaxError, such as "Unexpected end of JSON input". See
+      # https://github.com/actions/runner/issues/4641
       - name: Download app artifact
         uses: actions/download-artifact@v8
         with:
           name: app-build
-          path: app
+          path: app/.cloudflare/output/v1
 
       - name: Download Next.js artifact
         uses: actions/download-artifact@v8
@@ -202,45 +218,106 @@ jobs:
           name: nextjs-dist
           path: nextjs/.open-next
 
+      - name: Install Playwright
+        uses: ./.github/workflows/install-playwright
+        with:
+          engines: ${{ matrix.engine }}
+          workspace: app
+
+      # The capture of the base commit lets the adapter accept a first
+      # screenshot that has a known image digest. The digests are only hints,
+      # so this step never fails the job. Only main push runs are sources.
+      # See https://github.com/ariakit/visonaut/pull/565
+      - name: Download previous capture
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHARD: ${{ matrix.project }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          set +e
+          find_run() {
+            gh run list --repo "$REPOSITORY" --workflow ci.yml --branch main \
+              --event push "$@" --limit 1 \
+              --json databaseId --jq '.[0].databaseId // empty'
+          }
+          # The artifact name has the run attempt. Take the newest one that
+          # has not expired.
+          find_artifact() {
+            gh api "repos/$REPOSITORY/actions/runs/$1/artifacts?per_page=100" \
+              --jq "[.artifacts[] | select(.expired | not) | select(.name | test(\"^visonaut-capture-[0-9]+-[0-9]+-$SHARD\$\"))] | sort_by(.created_at) | last | .name // empty"
+          }
+          # A newer push to main often cancels the run of the base commit. Its
+          # capture artifact is still usable, because a shard uploads it only
+          # after its visual tests pass.
+          base_run=""
+          if [ -n "$BASE_SHA" ]; then
+            base_run="$(find_run --commit "$BASE_SHA" --status completed)"
+          fi
+          directory="$RUNNER_TEMP/visonaut-previous"
+          for run in "$base_run" "$(find_run --status success)"; do
+            [ -n "$run" ] || continue
+            artifact="$(find_artifact "$run")"
+            [ -n "$artifact" ] || continue
+            rm -rf "$directory"
+            if gh run download "$run" --repo "$REPOSITORY" --name "$artifact" --dir "$directory" &&
+              [ -f "$directory/manifest.json" ]; then
+              echo "VISONAUT_PREVIOUS_CAPTURE=$directory" >> "$GITHUB_ENV"
+              echo "Previous capture: run $run, artifact $artifact"
+              exit 0
+            fi
+          done
+          echo "Previous capture: none found"
+          exit 0
+
       - name: Test visual
-        run: ${{ matrix.test }} --project ${{ matrix.projects }} --grep @visual --output test-results/test-visual
+        env:
+          VISUAL_PROJECT: ${{ matrix.project }}
+        # The invocation must match discovery.expectedInvocation in
+        # app/playwright.config.ts exactly.
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --grep @visual --output test-results/test-visual
 
-      - name: Encrypt captures
-        run: pnpm exec visonaut pack --dir "${{ runner.temp }}/visonaut" --output "${{ runner.temp }}/visonaut-${{ runner.os }}.enc"
-
-      - name: Upload encrypted captures
+      - name: Upload captures
         uses: actions/upload-artifact@v7
         with:
-          name: visonaut-transfer-${{ runner.os }}
-          path: ${{ runner.temp }}/visonaut-${{ runner.os }}.enc
+          name: visonaut-capture-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}
+          path: ${{ runner.temp }}/visonaut
           if-no-files-found: error
-          retention-days: 1
+          # Pull requests download the capture of their base commit, which can
+          # be older than one day.
+          retention-days: ${{ github.event_name == 'push' && 7 || 1 }}
 
+      # The results of a Plus example can have the code of its test.
       - name: Upload test results to GitHub
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: app-test-results-${{ matrix.os }}
-          path: app/test-results
+          name: app-visual-${{ matrix.project }}-test-results
+          path: |
+            app/test-results
+            !app/test-results/**/plus-*/**
           if-no-files-found: ignore
           retention-days: 7
 
   submit:
-    name: Visual / Submit
+    name: Visual Submit
     needs: visual
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       actions: read
       contents: read
       id-token: write
     env:
-      VISONAUT_WORKFLOW_SOURCE_SHA: ${{ vars.VISONAUT_WORKFLOW_SOURCE_SHA }}
+      VISONAUT_CAPTURE_JOB_NAME: "App / Visual Capture ({shard})"
+      VISONAUT_SUBMIT_JOB_NAME: "App / Visual Submit"
     steps:
       - name: Checkout trusted toolchain
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
 
       - name: Set up environment
@@ -250,24 +327,16 @@ jobs:
 
       - name: Install Visonaut
         run: |
+          version="$(jq -er '.devDependencies.visonaut' package.json)"
           mkdir -p "$RUNNER_TEMP/visonaut-tools"
-          visonaut_version="$(node -p 'require("./package.json").devDependencies.visonaut')"
-          [[ "$visonaut_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          pnpm --dir "$RUNNER_TEMP/visonaut-tools" add --ignore-scripts --save-exact "visonaut@$visonaut_version"
+          pnpm --dir "$RUNNER_TEMP/visonaut-tools" add --ignore-scripts --save-exact "visonaut@$version"
           echo "$RUNNER_TEMP/visonaut-tools/node_modules/.bin" >> "$GITHUB_PATH"
-
-      - name: Download captures
-        uses: actions/download-artifact@v8
-        with:
-          pattern: visonaut-transfer-*
-          path: ${{ runner.temp }}/visonaut-transfer
-          merge-multiple: true
 
       - name: Submit captures
         id: submit
         env:
           GH_TOKEN: ${{ github.token }}
-        run: visonaut submit --bundle "linux=$RUNNER_TEMP/visonaut-transfer/visonaut-Linux.enc" --bundle "safari=$RUNNER_TEMP/visonaut-transfer/visonaut-macOS.enc"
+        run: visonaut submit --shard chrome --shard firefox --shard safari
 
       - name: Upload receipt
         uses: actions/upload-artifact@v7
@@ -275,13 +344,13 @@ jobs:
           name: ${{ steps.submit.outputs.name }}
           path: ${{ steps.submit.outputs.path }}
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
   deploy-preview:
     # Keep PR previews and the existing main deployment; merge-queue runs only test.
     name: Preview
     needs: [build, build-nextjs]
-    if: always() && github.event_name != 'merge_group'
+    if: ${{ always() && github.event_name != 'merge_group' }}
     permissions:
       actions: read
       contents: read

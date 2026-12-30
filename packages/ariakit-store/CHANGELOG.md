@@ -1,5 +1,25 @@
 # @ariakit/store
 
+## 0.1.14
+
+- Added a private function that Ariakit components use to share one store subscription between the items of a list, so each update only notifies the items that change.
+- Updated dependencies: `@ariakit/utils@0.2.5`
+
+## 0.1.13
+
+- Reduced the time to create and merge stores by about **20% to 30%** in our `@ariakit/store` benchmarks, and reduced their memory use. Removing a listener while the store calls its listeners is about **16 times faster** in a store with 200 listeners.
+- Updated dependencies: `@ariakit/utils@0.2.4`
+
+## 0.1.12
+
+- Fixed `setup`, `init`, `subscribe`, `sync`, and `batch` returning `undefined` instead of a cleanup function when the store is `null` or `undefined`. They now return a function that does nothing, so calling the result no longer throws `TypeError`.
+- Fixed the return types of `pick` and `omit` to include `undefined` when the store argument can be `null` or `undefined`.
+- Updated dependencies: `@ariakit/utils@0.2.3`
+
+## 0.1.11
+
+- Updated dependencies: `@ariakit/utils@0.2.2`
+
 ## 0.1.10
 
 - Updated dependencies: `@ariakit/utils@0.2.1`
@@ -64,9 +84,9 @@ stores during initialization, including composed stores used by
 The shared utility and store helpers are now available as pure ESM packages with a single public entrypoint:
 
 ```ts
-import { invariant } from "@ariakit/utils";
-import { createStore } from "@ariakit/store";
 import { useStoreState } from "@ariakit/react-store";
+import { createStore } from "@ariakit/store";
+import { invariant } from "@ariakit/utils";
 ```
 
 React consumers importing from `@ariakit/react` can continue to use `useStoreState` there. The standalone store packages are available for direct utility imports, and `@ariakit/react-components/store` exposes the React store helpers for component internals.

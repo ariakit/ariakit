@@ -1,5 +1,24 @@
 # @ariakit/utils
 
+## 0.2.5
+
+- Removed the jsdom workarounds from `fireClickEvent`, `focusIntoView`, and `scrollIntoViewIfNeeded`, which now expect the APIs of a real browser. To test code that calls them, we recommend [Vitest Browser Mode](https://vitest.dev/guide/browser/).
+- Fixed `removeUndefinedValues` to keep properties with symbol keys.
+
+## 0.2.4
+
+- Added `supportsInert` to `@ariakit/utils`, along with `orchestrate`, `setAttribute`, `setProperty`, `assignStyle`, and `setCSSProperty`, which change an element and return a function that undoes the change.
+- Fixed `createUndoManager` undoing unrelated edits together when an action made no changes or when ungrouped asynchronous actions overlapped.
+
+## 0.2.3
+
+- Fixed `restoreFocusIn` not restoring elements inside same-origin iframes that `disableFocusIn` made not tabbable.
+- Fixed `shallowEqual` returning `true` for objects with different keys when the values are `undefined`, such as `{ email: undefined }` and `{ phone: undefined }`.
+
+## 0.2.2
+
+- Fixed scroll-container detection skipping horizontal scrolling when the same element has hidden vertical overflow.
+
 ## 0.2.1
 
 - Fixed `fireClickEvent` to pass a valid event view in DOM environments where `document.defaultView` is not a genuine `Window`. Thanks to [@cloud-walker](https://github.com/cloud-walker).
@@ -85,9 +104,9 @@ Every pointer attribute other than `pointerId` and `pointerType`, such as `press
 The shared utility and store helpers are now available as pure ESM packages with a single public entrypoint:
 
 ```ts
-import { invariant } from "@ariakit/utils";
-import { createStore } from "@ariakit/store";
 import { useStoreState } from "@ariakit/react-store";
+import { createStore } from "@ariakit/store";
+import { invariant } from "@ariakit/utils";
 ```
 
 React consumers importing from `@ariakit/react` can continue to use `useStoreState` there. The standalone store packages are available for direct utility imports, and `@ariakit/react-components/store` exposes the React store helpers for component internals.

@@ -1,0 +1,31 @@
+import PreviewCard from "#app/components/preview-card.astro";
+import PreviewGrid from "#app/components/preview-grid.astro";
+import { source as s0 } from "./preview.astro";
+import { source as s10 } from "./aligned-header/preview.astro";
+import { source as s11 } from "./centered-page/preview.astro";
+import { source as s1 } from "./density-settings-panel/preview.astro";
+import { source as s2 } from "./dashboard/preview.astro";
+import { source as s3 } from "./dark-sidebar/preview.astro";
+import { source as s12 } from "./scrolling-header/preview.astro";
+import { source as s4 } from "./colors/preview.astro";
+import { source as s5 } from "./sticky-composer/preview.astro";
+import { source as s6 } from "./two-start-sidebars/preview.astro";
+import { source as s7 } from "./two-end-sidebars/preview.astro";
+import { source as s8 } from "./dashed-borders/preview.astro";
+import { source as s9 } from "./narrow-reading-column/preview.astro";
+
+<PreviewGrid>
+  <PreviewCard source={s0} />
+  <PreviewCard source={s10} />
+  <PreviewCard source={s11} />
+  <PreviewCard source={s1} />
+  <PreviewCard source={s2} />
+  <PreviewCard source={s3} />
+  <PreviewCard source={s12} />
+  <PreviewCard source={s4} />
+  <PreviewCard source={s5} />
+  <PreviewCard source={s6} />
+  <PreviewCard source={s7} />
+  <PreviewCard source={s8} />
+  <PreviewCard source={s9} />
+</PreviewGrid>

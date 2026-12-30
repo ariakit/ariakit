@@ -1,82 +1,121 @@
 import { cv } from "clava";
-import { edge } from "./edge.ts";
+import { hasLayerBackground } from "./layer.ts";
+import { textFrame } from "./text-frame.ts";
 
-// A key cap, drawn in em so it scales with the text it sits in.
+/**
+ * A keyboard key that scales with the surrounding text. `plain` draws only the
+ * key text, muted, as in shortcut slots. `keycap` draws a raised key for prose,
+ * and `flat` a filled chip with the optical padding of a text frame. A flat key
+ * or a keycap in a control slot fills the slot, so the slot `$size` sets its
+ * size, and its corners stay concentric with the control.
+ */
 export const kbd = cv({
-  extend: [edge],
+  extend: [textFrame],
   class: [
-    // A kbd element is monospace by default, but a key label is UI text.
-    // The adjust pins its x-height, so the label keeps one optical size
-    // whatever font the surrounding text uses.
-    "font-sans [font-size-adjust:0.49]",
-    // A smaller label leaves room for the lip and ring within body lines,
-    // including Firefox's taller font box. Keep the cap in the text flow so
-    // it cannot increase the paragraph's line spacing.
-    "[:where(&)]:text-[0.875em]",
-    // In a flex or grid row, the cap takes its height from the line box.
-    // Pin the leading so these caps stay compact too.
-    "leading-none whitespace-nowrap",
-    // Lift the cap to balance its bottom lip around the surrounding text.
-    // https://github.com/ariakit/ariakit/pull/7495#discussion_r3998720431
-    "align-[0.05em]",
-    "px-1 py-0",
-    // Light falls from above: a hairline across the top, a thick lip along
-    // the bottom, nothing on the sides. Each max() keeps its side from
-    // vanishing at small sizes. Browsers round border widths down to whole
-    // device pixels, so the lip floor is 2px: at 1px it would be no thicker
-    // than the hairline.
-    "border-t-0 border-x-0 border-b-[max(2px,0.15em)]",
-    // A pseudo-element queries its originating element's layer. The top
-    // hairline therefore follows the cap's own face, even when inverted,
-    // without adding height to the cap.
-    "relative before:absolute before:inset-0 before:rounded-[inherit]",
-    "before:pointer-events-none ak-light:before:border-t-[max(1px,0.067em)]",
-    "before:border-t-white",
-    // The colors below read whether the face is light from the cap's own
-    // layer, because an inverted or colored cap can have a face in the other
-    // scheme than the surface around it, and ak-dark: only sees that surface.
-    // The flag is 1 on a light face and 0 on a dark one. It holds channel
-    // math that resolves only inside the oklch(from ...) colors that read it.
-    "[--kbd-light-face:clamp(0,(l-0.65)*100,1)]",
-    // The lip is the face in shadow, so it follows the layer rather than the
-    // edge. That leaves the edge to the ring alone. A light face takes the
-    // deeper cut: the same drop that reads as a shadow on a dark face barely
-    // separates from a light one.
-    "border-b-[oklch(from_var(--ak-layer)_calc(l-0.08-0.09*var(--kbd-light-face))_c_h)]",
-    // The bottom corners round further than the top ones to stay concentric
-    // with that thicker lip.
-    "rounded-t-[0.27em] rounded-b-[0.34em]",
-    // The face lightens toward the bottom, which reads as the dish of a key,
-    // and a dark face lightens further to show it.
-    "bg-linear-to-b from-transparent",
-    "to-[oklch(from_var(--ak-layer)_calc(l+0.08-0.03*var(--kbd-light-face))_c_h)]",
-    // The sides carry no border, so a hairline ring closes the shape.
-    "shadow-[0_0_0_max(1px,0.034em)_var(--ak-edge)]",
-    // The ring strength follows the supporting surface. The 0-100 alpha feeds
-    // the default $edgeWeight, so a caller's weight replaces both scheme
-    // defaults without competing with a conditional utility.
-    "[--kbd-edge-alpha:100] ak-dark:[--kbd-edge-alpha:16]",
-    // A dark supporting surface needs a deeper lip and a lifted ring.
-    "ak-dark:border-b-[max(1px,0.2em)]",
-    "ak-dark:rounded-b-[0.4em]",
-    "ak-dark:shadow-[0_min(-1px,-0.06em)_var(--ak-edge),0_0_0_max(1px,0.06em)_var(--ak-edge)]",
+    "ui-kbd",
+    // Monospace fonts draw ⌘ much smaller than letters.
+    "font-sans",
   ],
+  variants: {
+    /**
+     * Sets how the key is drawn. Only `flat` uses the `$p`, `$px`, and
+     * `$rounded` frame variants.
+     * @default "plain"
+     */
+    $kind: {
+      keycap: [
+        "ui-kbd--kind-keycap",
+        // These classes override the padding from `textFrame`.
+        "px-1 py-0",
+        // Borders round down to device pixels. A 2px minimum keeps the lip
+        // thicker than the hairline. Keep the classes so `frameBase` can
+        // override the border style.
+        "border-t-0 border-x-0 border-b-[max(2px,0.15em)]",
+        // Dark surfaces need a deeper lip and lifted ring. This class sorts
+        // after the `frameBase` border style.
+        "ak-dark:border-b-[max(1px,0.2em)]",
+      ],
+      flat: [
+        "ui-kbd--kind-flat",
+        // Override `textFrame` padding with a later class only where text
+        // trimming works.
+        "supports-[text-box:cap_alphabetic]:py-[calc(var(--py)+(1lh-1cap)/2)]",
+      ],
+      plain: "ui-kbd--kind-plain",
+    },
+  },
   defaultVariants: {
+    $kind: "plain",
+    // The keycap draws its own padding, corners, and border with the lip.
+    $frame(defaultValue, variants) {
+      if (variants.$kind === "keycap") return false;
+      return defaultValue;
+    },
+    $p(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // Scale the chip padding with the key text, like the keycap geometry. The
+      // flat text size depends on this value.
+      if (variants.$kind === "flat") return "0.15em";
+      // Plain text lines up with the text around it.
+      return "none";
+    },
+    $px(defaultValue, variants) {
+      if (variants.$kind !== "flat") return defaultValue;
+      // Replace only the text frame default; explicit padding still wins.
+      if (defaultValue !== "md") return defaultValue;
+      // Match the space above capitals, subtracting 0.06em for glyph side
+      // bearings. Slot height sets the space in a slot.
+      return "var(--kbd-slot-px, calc(var(--ak-frame-padding) + (1lh - 1cap) / 2 - 0.06em))";
+    },
+    $rounded(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$kind !== "flat") return defaultValue;
+      return "0.3em";
+    },
+    $layer(defaultValue, variants) {
+      // Replace only frame's transparent default; preserve explicit colors.
+      if (defaultValue !== "transparent") return defaultValue;
+      if (variants.$kind === "plain") return defaultValue;
+      return true;
+    },
     $lightnessOffset(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // A transparent cap keeps its outline and paints no face. An offset would
-      // mark the layer as modified and paint the face again.
+      if (variants.$kind === "plain") return defaultValue;
+      // An offset would repaint a transparent key face.
       if (variants.$layer === "transparent") return false;
+      if (variants.$kind === "flat") return true;
       return 2;
     },
-    // The lip and the ring are opaque and lightened so the cap reads as a
-    // raised object rather than an outlined box.
-    $edgeWeight: "var(--kbd-edge-alpha)",
-    $edgeLighten: 60,
-    // The lightening above starts from the fully pushed edge. A named edge
-    // color would otherwise drop the push and keep its own lightness, and the
-    // lightening would then turn its ring white. With the push, the ring lands
-    // where the neutral ring does and only the hue changes.
-    $edgePush: 100,
+    $ink(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // Without a surface, muted text tells the keys apart from the label.
+      if (variants.$kind === "plain") return 60;
+      return defaultValue;
+    },
+    // Raw edges keep the edge style recipe's cleared defaults.
+    $edgeWeight(defaultValue, variants) {
+      if (variants.$kind !== "keycap") return defaultValue;
+      if (variants.$edgeRaw) return defaultValue;
+      return defaultValue ?? "var(--kbd-edge-alpha)";
+    },
+    $edgeLighten(defaultValue, variants) {
+      if (variants.$kind !== "keycap") return defaultValue;
+      if (variants.$edgeRaw) return defaultValue;
+      return defaultValue ?? 60;
+    },
+    $edgePush(defaultValue, variants) {
+      if (variants.$kind !== "keycap") return defaultValue;
+      if (variants.$edgeRaw) return defaultValue;
+      // Push named edge colors before lightening so their rings retain the
+      // neutral ring's lightness. This replaces the edge's zero push for them.
+      return 100;
+    },
+  },
+  refine({ variants, addClass }) {
+    // Forced colors remove the fill, which is a flat key's only boundary.
+    if (variants.$kind !== "flat") return;
+    if (variants.$border != null) return;
+    if (!hasLayerBackground(variants)) return;
+    addClass("forced-colors:ak-frame-border");
   },
 });

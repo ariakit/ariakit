@@ -14,6 +14,7 @@ import { getFirstTabbableIn } from "@ariakit/utils";
 import type { ElementType, MouseEvent } from "react";
 import type { CollectionItemOptions } from "../collection/collection-item.tsx";
 import { useCollectionItem } from "../collection/collection-item.tsx";
+import { getFieldItems } from "./__field-items.ts";
 import { useFormItem } from "./form-context.tsx";
 import type { FormStore } from "./form-store.ts";
 
@@ -70,8 +71,10 @@ export const useFormLabel = createHook<TagName, FormLabelOptions>(
       component: "FormLabel",
     });
 
-    const field = useStoreState(form, ["items"], (state) =>
-      state.items.find((item) => item.type === "field" && item.name === name),
+    const field = useStoreState(
+      form,
+      ["items"],
+      (state) => getFieldItems(state.items, name)?.field,
     );
     const fieldTagName = useTagName(field?.element, "input");
     const isNativeLabel = supportsNativeLabel(fieldTagName);

@@ -7,11 +7,10 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroConfig, AstroIntegration } from "astro";
 import type { Plugin } from "vite";
-import { isInDirectory, toPosixPath } from "./path.ts";
 import {
   getPreviewFile,
   setPreviewCodegenDir,
@@ -19,6 +18,8 @@ import {
 } from "./preview-codegen.ts";
 import {
   discoverPreviews,
+  getPreviewIdFromDir,
+  resolvePreviewModuleFile,
   resolvePreviewRoots,
   shouldRegeneratePreview,
 } from "./preview-discovery.ts";
@@ -58,13 +59,7 @@ function getPreviewImportId(file: string, params: PreviewIntegrationParams) {
     srcDir: params.config.srcDir,
     ...params.options,
   });
-  for (const root of roots) {
-    if (!isInDirectory(file, root.dir)) continue;
-    const id = toPosixPath(relative(root.dir, dirname(file)));
-    if (!id) return;
-    return id;
-  }
-  return;
+  return getPreviewIdFromDir(roots, dirname(file));
 }
 
 export function resolvePreviewImport(
@@ -75,16 +70,8 @@ export function resolvePreviewImport(
   const specifier = id.split("?")[0] ?? id;
   const filename = specifier.split(/[/\\]/).pop();
   if (filename !== "preview.astro") return;
-  const file = isAbsolute(specifier)
-    ? specifier
-    : specifier.startsWith("#app/")
-      ? join(
-          fileURLToPath(params.config.srcDir),
-          specifier.slice("#app/".length),
-        )
-      : importer
-        ? resolve(dirname(importer), specifier)
-        : undefined;
+  const srcDir = fileURLToPath(params.config.srcDir);
+  const file = resolvePreviewModuleFile(specifier, importer, srcDir);
   if (!file) return;
   const previewId = getPreviewImportId(file, params);
   if (!previewId) return;

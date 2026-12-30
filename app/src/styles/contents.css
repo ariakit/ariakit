@@ -1,0 +1,73 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The table of contents of a page. Its column starts right below the header of
+   the page shell, but its list starts with the content after the hero, so
+   stripes fill the space beside the hero. */
+
+[data-app-rulers] {
+  /* The body of main starts three bar steps after the intro. See
+     ui-shell-main-body in shell.css. */
+  --app-body-space: round(calc(var(--shell-header-step) * 3), 1px);
+}
+
+/* The column takes the rows of the shell, so the panel starts and sticks in the
+   row of the body. */
+[data-app-rulers] > .ui-shell-sidebar--side-end {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: 100%;
+}
+
+/* The panel reaches over the end ruler, so the active part of the ruler scrolls
+   with the rows. Its start line is after the ruler. See rulers.css. */
+#app-toc {
+  grid-row: 3;
+  width: calc(var(--shell-slot-width) + var(--app-ruler));
+  height: calc(100svh - var(--shell-top, 0px) - var(--shell-head));
+  max-height: none;
+  margin-block-start: var(--app-body-space);
+  margin-inline-start: calc(-1 * var(--app-ruler));
+  background: linear-gradient(var(--ak-edge), var(--ak-edge)) var(--app-ruler)
+    0 / 1px 100% no-repeat;
+
+  & > .ui-shell-sidebar-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-inline-start: calc(
+      var(--ak-frame-padding) + var(--app-ruler) + 1px
+    );
+  }
+}
+
+/* The bottom line of the stripes continues the line under the hero, which is the
+   top line of a gallery. Their start line continues the line of the panel. The
+   lines aren't borders, which would keep their width in the column where the
+   shell has no room for the contents. */
+[data-app-toc-stripes] {
+  grid-column: end-1;
+  grid-row: main-start / intro-end;
+  min-width: 0;
+  margin-block-end: calc(-1 * var(--app-body-space));
+  overflow: clip;
+  background:
+    linear-gradient(var(--ak-edge), var(--ak-edge)) 0 0 / 1px 100% no-repeat,
+    linear-gradient(var(--ak-edge), var(--ak-edge)) 0 100% / 100% 1px no-repeat;
+}
+
+/* A page without a gallery has a line under its hero, where a gallery has its
+   top line. */
+[data-app-hero-line]::before {
+  content: "";
+  grid-column: full;
+  height: 1px;
+  margin-block-start: -1px;
+  background-color: var(--ak-edge);
+}

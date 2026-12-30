@@ -2,127 +2,104 @@ import { cv } from "clava";
 import { active } from "./active.ts";
 import {
   control,
+  controlBar,
   controlContent,
   controlDescription,
+  controlDisabledClass,
+  controlGroup,
   controlLabel,
+  controlSeparator,
   controlSlot,
+  fadesDisabledSurface,
 } from "./control.ts";
 import { focusHighlight } from "./focus.ts";
-import {
-  glider,
-  gliderAnchor,
-  gliderGroup,
-  gliderSeparator,
-} from "./glider.ts";
 import { hover } from "./hover.ts";
-import { hasLayerBackground, isLayerColor } from "./layer.ts";
+import { segment } from "./segment.ts";
+import { selected } from "./selected.ts";
 
-interface BevelLightenVariants {
-  $kind?: string;
-  $layer?: Parameters<typeof isLayerColor>[0];
-  $disabled?: boolean;
+interface LightnessShiftVariants {
+  $lighten?: string | number | boolean;
+  $darken?: string | number | boolean;
+  $lightnessPush?: string | number | boolean;
 }
 
 /**
- * Whether a bevel lifts its base layer through the explicit lighten instead of
- * the flat lift. Only a bevel in the surface's own color does.
+ * Whether `$lighten`, `$darken`, or `$lightnessPush` moves the layer. `0` and
+ * `false` add no class.
  */
-function hasBevelLighten(variants: BevelLightenVariants) {
-  if (variants.$kind !== "bevel") return false;
-  // A color of its own already separates the bevel from the surface. A fixed
-  // lighten on a mid-lightness color can land in the contrast pipeline's
-  // ambiguous midrange, which moves it far past the step and flips the ink.
-  if (isLayerColor(variants.$layer)) return false;
-  // The disabled look wipes the gradient, and on a light surface the lighten
-  // alone lands on white, where the box disappears.
-  if (variants.$disabled) return false;
-  return true;
+function hasLightnessShift(variants: LightnessShiftVariants) {
+  if (variants.$lighten) return true;
+  if (variants.$darken) return true;
+  return !!variants.$lightnessPush;
 }
 
+/**
+ * An interactive control with hover, focus, press, selected, and disabled
+ * styles. A flat button is transparent at rest, so only its icon and text show,
+ * inset by its padding. Set `$lightnessPush` on a button that stands alone at a
+ * content edge, such as an action at the end of a card, so its box shows at
+ * rest and lines up with the content around it.
+ */
 export const button = cv({
-  extend: [control, gliderAnchor, hover, focusHighlight, active],
-  class: [
-    "not-[a]:cursor-default not-[button]:select-none",
-    // A pointer cursor promises navigation or submission, so only a submit
-    // button, a form's lone button, and a button inside a link opt in.
-    // Everything else is a command and keeps the arrow.
-    "[&:where([type='submit'],form_button:only-of-type,a_&)]:not-ui-disabled:cursor-pointer",
-    // --contrast runs 0-100, so the weight runs 500 to 600 with it.
-    "font-[calc(500+var(--contrast))]",
-    // A script can flip :disabled after render, so the disabled look also has
-    // to exist as a CSS rule. These mirror control's $disabled classes and
-    // have to stay in step with them. The prop remains the render-time source
-    // of truth: it additionally drops the hover and active variants, which
-    // CSS cannot do.
-    "ui-disabled:cursor-not-allowed!",
-    "ui-disabled:border-(--disabled-border,transparent)!",
-    "ui-disabled:ring-(--disabled-border,transparent)!",
-    "ui-disabled:inset-shadow-none! ui-disabled:shadow-none!",
-    "ui-disabled:bg-none! ui-disabled:ak-ink-0! ui-disabled:*:ak-ink-0!",
-  ],
+  extend: [control, hover, focusHighlight, active, selected, segment],
+  class: "ui-button",
   variants: {
     /**
-     * Sets the button's surface. `bevel` raises it with the gradient and inner
-     * shadow of a classic push button, while `flat` paints the layer on its
-     * own.
+     * Sets the button surface. `flat` paints the layer. `segmented` goes inside
+     * a group with `$kind="segmented"`, where only the selected button paints.
      */
-    $kind: {
-      flat: "",
-      bevel: "ui-bevel-button",
-    },
+    $kind: { flat: "" },
   },
   defaultVariants: {
     $kind: "flat",
-    // A button opens a layer for its content and its states rather than to
-    // paint a surface of its own, so it shows the surface behind it until
-    // hovered, and a glider can travel behind it. A layer of its own, or a
-    // lift, paints it at rest.
+    // Keep the resting surface transparent for the parent; color modifiers can
+    // still paint it.
     $layer: "transparent",
-    $gapY: "none",
+    $gapY: "unset",
     $hoverOffset: true,
-    // A dimmed button, and the slots that follow its ink, read at full strength
-    // under the pointer.
     $hoverInk: 100,
     $focus: true,
+    $focusOffset(defaultValue, variants) {
+      // Segments keep the ring in the padding of their group, which clips it.
+      if (variants.$kind === "segmented") return "unset";
+      return defaultValue;
+    },
     $active: true,
+    $weight(defaultValue, variants) {
+      // Text defaults to auto, so another value is the default of an extender.
+      if (defaultValue !== "auto") return defaultValue;
+      // Only data-text labels reserve the heavier width. Changing a segment's
+      // weight would shift its neighbors.
+      if (variants.$kind === "segmented") return "normal";
+      return "adaptive";
+    },
     $lightnessOffset(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // A bevel paints a surface even on the see-through layer. In the
-      // surface's own color, it lifts through its gradient plus the explicit
-      // lighten below. With a color of its own, it takes the flat lift, so both
-      // kinds paint the same color. Disabled, it loses the gradient and takes
-      // the flat lift too, which stays visible in both color schemes. A lighten
-      // passed along with either replaces the flat lift.
-      if (variants.$kind === "bevel") {
-        if (hasBevelLighten(variants)) return false;
-        return variants.$lighten == null;
-      }
-      // A see-through button has nothing to lift off. A button with a layer of
-      // its own lifts off the surface around it.
+      // Offsets add to explicit shifts and could darken a lightened button on a
+      // light surface.
+      if (hasLightnessShift(variants)) return false;
       if (variants.$layer === "transparent") return false;
       return true;
     },
-    $lighten(defaultValue, variants) {
-      if (!hasBevelLighten(variants)) return defaultValue;
-      // The gradient alone is subtle on dark surfaces, so the base layer lifts
-      // to keep the button distinct from the surface behind it.
+    $balanceRoundEnds(defaultValue, variants) {
+      if (variants.$kind !== "segmented") return defaultValue;
+      // A segment takes its radius from its group, so it can be a pill without
+      // its own $rounded="full".
       return defaultValue ?? true;
     },
   },
   refine({ variants, setVariants, addClass }) {
-    // A bevel paints even without a layer background, so it still needs an edge
-    // when the control's shared fill fallback does not apply.
-    if (
-      variants.$kind === "bevel" &&
-      variants.$border == null &&
-      !hasLayerBackground(variants)
-    ) {
-      addClass("forced-colors:ak-frame-border");
+    // Mirror the $disabled surface fade when DOM state changes after render.
+    if (fadesDisabledSurface(variants)) {
+      addClass("ui-disabled:ak-layer-fade-80");
     }
-    if (!variants.$disabled) return;
-    // Native buttons suppress these through the :disabled-aware ui-hover and
-    // ui-active variants, but label-based controls such as the choice card are
-    // never :disabled themselves, so drop the state variants here.
+    if (!variants.$disabled) {
+      // control.$disabled already supplies these classes when set.
+      addClass(controlDisabledClass);
+      return;
+    }
+    // Clearing hover and press also removes inline values and keeps separators
+    // visible beside a disabled breadcrumb step.
     setVariants({
       $hoverOffset: false,
       $hoverPush: false,
@@ -136,13 +113,38 @@ export const button = cv({
   },
 });
 
+/**
+ * A button label that truncates to one line by default.
+ *
+ * Set `data-text` to the label text to show the label of a selected, checked,
+ * or current control in the `adaptive` weight while the control uses a lighter
+ * weight, as tabs and segments do. The label keeps the width of that heavier
+ * text in advance, so the control keeps its size. Directly in a control, the
+ * label centers its text in that width unless `$grow` is set. `$weight`, weight
+ * classes, and alignment classes on the label apply in every state. A selected
+ * label with `data-text` keeps the `adaptive` weight over `$weight` or a weight
+ * class on the control, so a heavier weight goes on the label.
+ */
 export const buttonLabel = cv({
   extend: [controlLabel],
+  class: "ui-button-label",
+  variants: {
+    /**
+     * Fills the free space in its row, so the slots after it sit together at
+     * the row end.
+     */
+    $grow: {
+      // Start-align growing labels. Center other row labels in the width
+      // reserved for both weights.
+      false: "ui-button-label--grow-false",
+    },
+  },
   defaultVariants: {
     $truncate: true,
   },
 });
 
+/** A button description that truncates to one line by default. */
 export const buttonDescription = cv({
   extend: [controlDescription],
   defaultVariants: {
@@ -150,12 +152,17 @@ export const buttonDescription = cv({
   },
 });
 
-export const buttonGlider = glider;
+/** A thin bar inside a button that marks it while checked or current. */
+export const buttonBar = controlBar;
 
-export const buttonGroup = gliderGroup;
+/** A button group with shared spacing and optional joined edges. */
+export const buttonGroup = controlGroup;
 
-export const buttonSeparator = gliderSeparator;
+/** A line, slash, or chevron between buttons. */
+export const buttonSeparator = controlSeparator;
 
+/** A text-aligned slot for a button icon, avatar, badge, or shortcut. */
 export const buttonSlot = controlSlot;
 
+/** A flexible wrapper for a button's label and description. */
 export const buttonContent = controlContent;

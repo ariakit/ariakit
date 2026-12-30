@@ -1,0 +1,48 @@
+name: plus-merge
+
+# The private part of a pull request has no pull request of its own. After the
+# merge of the public part, this moves the main branch of the private repository
+# to the commit that the public one records, and deletes the merged branch.
+on:
+  push:
+    branches: [main]
+    paths: [app/src/plus]
+  # To try again after a failure.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One after the other. A run that waits can go away when a newer one comes,
+# because the newer commit has the older one in it.
+concurrency:
+  group: plus-merge
+
+jobs:
+  merge:
+    name: Merge the private part
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      # GitHub gives the key of this environment only to runs of main. It can
+      # write to the private repository.
+      name: Plus merge
+      deployment: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # The newest commit, also when somebody starts an old run again.
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+
+      - name: Move the private main
+        env:
+          PLUS_KEY: ${{ secrets.PLUS_WRITE_KEY }}
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-merge

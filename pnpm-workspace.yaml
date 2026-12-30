@@ -6,6 +6,7 @@ packages:
   - guide
   - website
   - app
+  - admin
 
 allowBuilds:
   "@clerk/shared": false
@@ -18,6 +19,7 @@ allowBuilds:
   workerd: true
 
 minimumReleaseAgeExclude:
+  - clava@0.7.2
   - rolldown-plugin-react-forward-ref@0.2.0
   - "@visonaut/playwright"
   - visonaut
@@ -34,16 +36,42 @@ overrides:
   "@ariakit/solid-utils": "workspace:*"
   "@ariakit/store": "workspace:*"
   "@ariakit/tailwind": "workspace:*"
-  "@ariakit/test": "workspace:*"
   "@ariakit/utils": "workspace:*"
 
 patchedDependencies:
-  "@changesets/apply-release-plan@8.1.1": patches/@changesets__apply-release-plan@8.1.1.patch
-
-peerDependencyRules:
-  allowedVersions:
-    "@clerk/astro>astro": "7"
-    react: "19"
-    react-dom: "19"
+  # Delegates getChangelogEntry to .changeset/changelog.ts so Ariakit can render
+  # its custom changelog layout. Keep the key versionless so compatible updates
+  # reuse the patch and pnpm install fails loudly if upstream dist drifts.
+  "@changesets/apply-release-plan": patches/@changesets__apply-release-plan.patch
+  # Changesets has betas only for the whole repository. With this patch, a patch
+  # or minor changeset for a package with a version such as 3.0.0-beta.1 makes
+  # the next beta, and a major one ends the beta. .changeset/beta-version.test.ts
+  # tests it. Keep the key versionless here too.
+  "@changesets/assemble-release-plan": patches/@changesets__assemble-release-plan.patch
+  # Cache Components renders hang or lose content on workerd without
+  # https://github.com/opennextjs/opennextjs-cloudflare/pull/1318. The patch
+  # applies that PR's compiled output to the published dist. Remove it once a
+  # released @opennextjs/cloudflare version includes the PR. Keep the key
+  # versionless so compatible adapter updates reuse the patch and pnpm install
+  # fails loudly if a new version drifts or ships the PR.
+  "@opennextjs/cloudflare": patches/@opennextjs__cloudflare.patch
+  # Vitest's bundled role selector counts the hidden ::before copy of button
+  # labels twice. Omit pseudo-elements with visibility:hidden or display:none,
+  # as Playwright does. Remove once Vitest includes this fix in its locator.
+  # https://github.com/microsoft/playwright/pull/32251
+  "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
 
 saveExact: true
+
+tasks:
+  check:
+    dependsOn:
+      - worker-types
+  clean:
+    dependsOn: []
+  dev:
+    dependsOn: []
+  docs:
+    dependsOn: []
+  preview:
+    dependsOn: []

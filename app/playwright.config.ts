@@ -1,6 +1,8 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { measureEnvironment } from "@visonaut/playwright/ci";
+import type { ComparisonOptions } from "@visonaut/playwright";
+import { measureEnvironment } from "@visonaut/playwright/environment";
+import { getPlaywrightTestMatch } from "./src/test-utils/test-files.ts";
 
 if (process.argv.includes("--headed")) {
   process.env.PWHEADED = "true";
@@ -24,12 +26,6 @@ const nextjsPort = Number(process.env.NEXTJS_PORT) || 3000;
 const inspectorPort = Number(process.env.APP_INSPECTOR_PORT) || (CI ? 9339 : 0);
 const nextjsInspectorPort =
   Number(process.env.NEXTJS_INSPECTOR_PORT) || (CI ? 9340 : 0);
-const visualShard =
-  CI && process.env.VISUAL_TEST === "true"
-    ? process.platform === "darwin"
-      ? "safari"
-      : "linux"
-    : undefined;
 
 function requiredEnv(name: string) {
   const value = process.env[name];
@@ -37,22 +33,27 @@ function requiredEnv(name: string) {
   return value;
 }
 
-const visualProjects =
-  visualShard === "linux" ? ["chrome", "firefox"] : ["safari"];
-const captureDirectory = visualShard
+// Each Visual Capture job in app.yml submits one project as a Visonaut shard.
+const visualProject =
+  CI && process.env.VISUAL_TEST === "true"
+    ? requiredEnv("VISUAL_PROJECT")
+    : undefined;
+const captureDirectory = visualProject
   ? path.join(requiredEnv("RUNNER_TEMP"), "visonaut")
   : undefined;
 const captureEnvironment = captureDirectory
   ? await measureEnvironment({
       appPackageFile: path.join(process.cwd(), "package.json"),
       applicationFontPackage: "@fontsource-variable/inter",
-      comparisonPolicyDigest: requiredEnv("VISONAUT_COMPARISON_POLICY_DIGEST"),
-      comparisonEngineVersion: "rgba-visible-1",
       outputDirectory: captureDirectory,
     })
   : undefined;
+const comparisonDefaults = {
+  threshold: 0.2,
+  maxDiffPixels: 0,
+} satisfies ComparisonOptions;
 const visualMetadata = captureEnvironment
-  ? { visonaut: { profile: captureEnvironment.profile } }
+  ? { visonaut: { profile: captureEnvironment.profile, comparisonDefaults } }
   : undefined;
 
 function inspectorPortArg(port: number) {
@@ -60,23 +61,16 @@ function inspectorPortArg(port: number) {
   return ` --inspector-port ${port}`;
 }
 
-function testMatchersFor(...kinds: string[]): RegExp[] {
-  return kinds.flatMap((kind) => [
-    new RegExp(`\\/test[^/]*-${kind}`),
-    new RegExp(`\\/tests\\/[^/]*-${kind}`),
-  ]);
-}
-
 export default defineConfig({
   fullyParallel: !HEADED && !PERF,
   workers: HEADED || PERF ? 1 : CI ? "100%" : "80%",
   forbidOnly: CI,
   reportSlowTests: null,
-  reporter: visualShard
+  reporter: visualProject
     ? [
         ["github"],
-        ["dot"],
-        ["./src/test-utils/visual-duration-reporter.ts"],
+        // Without a TTY, list prints one line with the duration per test result.
+        ["list"],
         [
           "@visonaut/playwright/reporter",
           {
@@ -87,20 +81,18 @@ export default defineConfig({
               workflowRunId: requiredEnv("GITHUB_RUN_ID"),
               workflowAttempt: Number(requiredEnv("GITHUB_RUN_ATTEMPT")),
               testedSha: requiredEnv("GITHUB_SHA"),
-              planDigest: requiredEnv("VISONAUT_PACKAGE_SHA256"),
             },
             shard: {
-              key: visualShard,
+              key: visualProject,
               jobId: "1",
               sourceAttempt: Number(requiredEnv("GITHUB_RUN_ATTEMPT")),
             },
             discovery: {
-              executorDigest: requiredEnv("VISONAUT_PACKAGE_SHA256"),
               repositoryRoot: path.resolve(process.cwd(), ".."),
-              expectedProjects: visualProjects,
+              expectedProjects: [visualProject],
               expectedInvocation: [
                 "--project",
-                ...visualProjects,
+                visualProject,
                 "--grep",
                 "@visual",
                 "--output",
@@ -111,7 +103,7 @@ export default defineConfig({
         ],
       ]
     : CI
-      ? [["github"], ["dot"]]
+      ? [["github"], ["list"]]
       : [["list"]],
   retries: 1,
   testDir: "src",
@@ -121,7 +113,6 @@ export default defineConfig({
       command: `pnpm run preview --port ${port}`,
       env: {
         APP_INSPECTOR_PORT: String(inspectorPort),
-        CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
         NEXTJS_PORT: String(nextjsPort),
       },
       reuseExistingServer: !CI,
@@ -149,7 +140,7 @@ export default defineConfig({
     ? [
         {
           name: "perf",
-          testMatch: [/\/perf[^/]*-chrome/, /\/perfs\/[^/]*-chrome/],
+          testMatch: getPlaywrightTestMatch("chrome", "perf"),
           use: {
             ...devices["Desktop Chrome"],
             launchOptions: {
@@ -178,8 +169,9 @@ export default defineConfig({
     : [
         {
           name: "chrome",
+          expect: { toHaveScreenshot: comparisonDefaults },
           metadata: visualMetadata,
-          testMatch: testMatchersFor("chrome", "browser"),
+          testMatch: getPlaywrightTestMatch("chrome", "e2e"),
           use: {
             ...devices["Desktop Chrome"],
             // Headless Shell can complete a browser-created new-tab navigation
@@ -189,15 +181,17 @@ export default defineConfig({
         },
         {
           name: "firefox",
+          expect: { toHaveScreenshot: comparisonDefaults },
           metadata: visualMetadata,
-          testMatch: testMatchersFor("firefox", "browser"),
+          testMatch: getPlaywrightTestMatch("firefox", "e2e"),
           retries: CI ? 2 : 1,
           use: devices["Desktop Firefox"],
         },
         {
           name: "safari",
+          expect: { toHaveScreenshot: comparisonDefaults },
           metadata: visualMetadata,
-          testMatch: testMatchersFor("safari", "browser"),
+          testMatch: getPlaywrightTestMatch("safari", "e2e"),
           use: {
             ...devices["Desktop Safari"],
             launchOptions: {
@@ -212,15 +206,13 @@ export default defineConfig({
         },
         {
           name: "ios",
-          testMatch: testMatchersFor("ios", "mobile"),
+          testMatch: getPlaywrightTestMatch("ios", "e2e"),
           use: devices["iPhone 13 Pro Max"],
         },
         {
           name: "android",
-          testMatch: testMatchersFor("android", "mobile"),
+          testMatch: getPlaywrightTestMatch("android", "e2e"),
           use: devices["Pixel 5"],
         },
-      ].filter(
-        (project) => !visualShard || visualProjects.includes(project.name),
-      ),
+      ].filter((project) => !visualProject || project.name === visualProject),
 });

@@ -1,8 +1,22 @@
 import { cv } from "clava";
 import { button, buttonSlot } from "./button.ts";
-import { control, controlLabel } from "./control.ts";
+import {
+  control,
+  controlField,
+  controlFieldContent,
+  controlFieldDescription,
+  controlFieldError,
+  controlFieldErrorIcon,
+  controlFieldErrorText,
+  controlFieldLabel,
+} from "./control.ts";
 import { frameBase } from "./frame.ts";
-import { input, inputPlaceholder } from "./input.ts";
+import {
+  getInputEdgeRaw,
+  input,
+  inputInvalidEdge,
+  inputPlaceholder,
+} from "./input.ts";
 import {
   option,
   optionContent,
@@ -11,46 +25,71 @@ import {
   optionSlot,
 } from "./option.ts";
 import { popover } from "./popover.ts";
+import { scroller } from "./scroller.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
+/** A combobox input that does not shrink in a flex layout. */
 export const comboboxInput = cv({
   extend: [input],
-  class: "combobox-input shrink-0",
+  class: "ui-combobox-input shrink-0",
 });
 
-export const comboboxLabel = controlLabel;
+/**
+ * A field that lays out a combobox label, its control, and the control's texts.
+ */
+export const comboboxField = controlField;
 
+/**
+ * Holds a combobox and its texts in the second column of a horizontal field.
+ */
+export const comboboxFieldContent = controlFieldContent;
+
+/** Combobox label text with optional truncation. */
+export const comboboxLabel = controlFieldLabel;
+
+/** Hint text for a combobox or select. */
+export const comboboxDescription = controlFieldDescription;
+
+/**
+ * Error text for a combobox or select. Put the text in a `comboboxErrorText`
+ * part, and put a `comboboxErrorIcon` part before it to mark the error with an
+ * icon. Frame variants show the error on a panel.
+ */
+export const comboboxError = controlFieldError;
+
+/**
+ * An icon before the text of a combobox or select error, centered on its first
+ * line. Put it first in the error, and hide it from assistive technology.
+ */
+export const comboboxErrorIcon = controlFieldErrorIcon;
+
+/**
+ * The text of a combobox or select error. It takes the danger color, also on a
+ * colored panel.
+ */
+export const comboboxErrorText = controlFieldErrorText;
+
+/** A scrollable combobox popup constrained to its available space. */
 export const comboboxPopover = cv({
-  extend: [popover],
-  class: [
-    // Focus can land here for a tick before Ariakit hands it back to the
-    // combobox control, so the browser's ring stays off. The active item
-    // carries the highlight.
-    "outline-none overflow-auto overscroll-contain",
-    "has-[>.combobox-list]:flex has-[>.combobox-list]:flex-col",
-    "max-h-[min(var(--popover-available-height),20rem)]",
-    "max-w-(--popover-available-width)",
-    "min-w-[min(var(--popover-anchor-width),var(--popover-available-width))]",
-    // Native popovers use their invoker as an anchor. Ariakit's positioning
-    // uses the style attribute, which takes precedence over these classes.
-    "top-[calc(anchor(bottom)+--spacing(1))]",
-    "inset-s-[calc(anchor(start)---spacing(1))]",
-    "[position-try-fallbacks:flip-block,flip-inline]",
-  ],
+  extend: [popover, scroller],
+  class: "ui-combobox-popover",
   defaultVariants: {
-    $rounded: "xl",
+    // The options keep their lg radius: the popup adds its padding and border
+    // to it.
+    $rounded: "lg",
+    $innerRounded: true,
     $p: 1,
   },
 });
 
+/** A scrollable list of combobox options. */
 export const comboboxList = cv({
-  class: [
-    "combobox-list min-h-0 overflow-auto overscroll-contain outline-none",
-    "[.combobox-input+&]:mt-1",
-  ],
+  extend: [scroller],
+  class: "ui-combobox-list",
 });
 
+/** A group of combobox options that covers the parent frame. */
 export const comboboxGroup = cv({
   extend: [frameBase],
   defaultVariants: {
@@ -58,68 +97,116 @@ export const comboboxGroup = cv({
   },
 });
 
+/** A compact, muted label for a group of combobox options. */
 export const comboboxGroupLabel = cv({
   extend: [textFrame, text],
-  class: "cursor-default text-sm font-medium ak-ink-50",
+  class: "cursor-default font-medium",
   defaultVariants: {
     $p: 2,
+    $size: "sm",
+    $ink: 50,
   },
 });
 
+/** A combobox option with focus and forced-colors highlights. */
 export const comboboxItem = cv({
   extend: [option],
-  class: "data-active-item:ak-state-5",
+  class: [
+    "ui-combobox-item",
+    // Keep these as classes so forced colors override caller styles. Disabling
+    // backplates requires HighlightText on all descendants. The pointer also
+    // focuses hovered options, so !important must beat hover ink.
+    "ui-focus:forced-colors:forced-color-adjust-none",
+    "ui-focus:forced-colors:bg-[Highlight]",
+    "ui-focus:forced-colors:text-[HighlightText]!",
+    "ui-focus:forced-colors:**:text-[HighlightText]",
+    // Disabled options can still receive focus. The extra selector beats the
+    // disabled color and separate classes preserve priority over caller styles.
+    "ui-focus:ui-disabled:forced-colors:text-[HighlightText]!",
+    "ui-focus:ui-disabled:forced-colors:**:text-[HighlightText]!",
+  ],
   variants: {
-    /** Paints the highlighted appearance for static content. */
-    $highlighted: "ak-state-5",
+    /**
+     * Paints the highlighted appearance for static content, as when the item
+     * has focus. It doesn't move focus to the item.
+     */
+    $highlighted: "ui-focused",
   },
   defaultVariants: {
     $hoverOffset: false,
   },
 });
 
+/** An empty-state message on the combobox popup's surface. */
 export const comboboxEmpty = cv({
   extend: [control],
   class: "justify-start",
   defaultVariants: {
-    // The message is part of the popup's surface, not a separate control.
     $layer: "transparent",
   },
 });
 
+/** A flexible wrapper for a combobox item's label and description. */
 export const comboboxItemContent = optionContent;
+/** Secondary combobox item text that truncates by default. */
 export const comboboxItemDescription = optionDescription;
+/** Combobox item label text that truncates by default. */
 export const comboboxItemLabel = optionLabel;
+/** A text-aligned slot for combobox item icons and other content. */
 export const comboboxItemSlot = optionSlot;
 
-// A flat select with a layer of its own is a form field, so it takes the finish
-// of the input beside it: a writing surface with a real border.
-// `$layer="transparent"` keeps the see-through button for a toolbar that owns
-// the surface, and the bevel and a colored layer keep their button look.
+/**
+ * Checks whether a select uses input styling. Neutral selects with
+ * `$kind="field"` do. Transparent and colored ones keep button styling.
+ */
 function isSelectField(variants: { $kind?: unknown; $layer?: unknown }) {
-  if (variants.$kind === "bevel") return false;
+  if (variants.$kind !== "field") return false;
   return variants.$layer === true;
 }
 
+/**
+ * A select trigger that looks like a button by default. Set `$kind="field"` on
+ * a select in a form, such as one in a `comboboxField`, so it looks like an
+ * input, with its edge and its invalid and disabled styles. A select with a
+ * color or `"transparent"` in `$layer` keeps the button look.
+ */
 export const comboboxSelect = cv({
   extend: [button],
-  // The primitives resolve their computed defaults first, so the field values
-  // below replace only the specific defaults they would otherwise produce.
+  variants: {
+    /**
+     * Sets the select surface. `flat`, the default, looks like a button.
+     * `field` looks like an input, for a select in a form. With a color or
+     * `"transparent"` in `$layer`, a `field` select keeps the look of a button.
+     */
+    $kind: {
+      field: "",
+    },
+  },
+  // Replace only the primitives' computed defaults.
   defaultVariants: {
     $layer(defaultValue, variants) {
-      // The bevel paints its own gradient over the see-through button layer.
-      if (variants.$kind === "bevel") return defaultValue;
+      if (variants.$kind !== "field") return defaultValue;
       if (defaultValue !== "transparent") return defaultValue;
       return true;
     },
     $lightnessOffset(defaultValue, variants) {
       if (!isSelectField(variants)) return defaultValue;
       if (defaultValue !== true) return defaultValue;
-      // Like the input, a field keeps a light writing surface on light layers
-      // and a dark one on dark layers. A disabled field uses the surrounding
+      // Input surfaces use $lighten; disabled fields return to the surrounding
       // surface.
       if (variants.$disabled) return 0;
-      return -1;
+      return false;
+    },
+    $lighten(defaultValue, variants) {
+      if (!isSelectField(variants)) return defaultValue;
+      if (variants.$disabled) return defaultValue;
+      return defaultValue ?? true;
+    },
+    $chromaMax(defaultValue, variants) {
+      if (!isSelectField(variants)) return defaultValue;
+      if (!variants.$disabled) return defaultValue;
+      // Like a disabled input, match the surrounding surface without a cap.
+      return defaultValue ?? null;
     },
     $border(defaultValue, variants) {
       if (!isSelectField(variants)) return defaultValue;
@@ -128,8 +215,7 @@ export const comboboxSelect = cv({
     $borderType(defaultValue, variants) {
       if (!isSelectField(variants)) return defaultValue;
       if (!variants.$border) return defaultValue;
-      // A real border keeps the field geometry the same on light and dark
-      // layers, like the input.
+      // Keep field geometry consistent across light and dark surfaces.
       if (defaultValue != null && defaultValue !== "auto") return defaultValue;
       return "border";
     },
@@ -137,9 +223,19 @@ export const comboboxSelect = cv({
       if (!isSelectField(variants)) return defaultValue;
       if (!variants.$border) return defaultValue;
       if (defaultValue != null) return defaultValue;
-      // The input's weight, which keeps the field boundary at 3:1 against the
-      // surface. A disabled field keeps only a faint edge.
-      return variants.$disabled ? 10 : 45;
+      // Disabled fields keep a faint edge.
+      if (variants.$disabled) return 10;
+      return defaultValue;
+    },
+    $edgeContrast(defaultValue, variants) {
+      if (!isSelectField(variants)) return defaultValue;
+      if (!variants.$border) return defaultValue;
+      // Match the input's 3:1 boundary contrast.
+      return defaultValue ?? true;
+    },
+    $edgeRaw(defaultValue, variants) {
+      if (!isSelectField(variants)) return defaultValue;
+      return getInputEdgeRaw(defaultValue, variants);
     },
     $rounded(defaultValue, variants) {
       if (!isSelectField(variants)) return defaultValue;
@@ -150,27 +246,27 @@ export const comboboxSelect = cv({
   refine({ variants, addClass }) {
     if (!isSelectField(variants)) return;
     if (!variants.$border) return;
+    addClass(inputInvalidEdge);
     if (variants.$borderType !== "border") return;
-    // The disabled rules wipe a button's border, and a bordered field with no
-    // border at all reads as a rendering glitch on light layers. This channel
-    // keeps its edge color instead.
+    // Preserve the field boundary when button disabled styles clear its border.
     addClass("[--disabled-border:var(--ak-edge)]");
   },
 });
 
-// A slot, so the chevron takes the size and the row alignment every other
-// control icon gets. It ends the row even when nothing before it grows.
+/** A select arrow aligned at the end of the control. */
 export const comboboxSelectArrow = cv({
   extend: [buttonSlot],
-  class: "ms-auto",
+  class: "ui-combobox-select-arrow",
 });
 
-export const comboboxSelectLabel = controlLabel;
+/** Select label text with optional truncation. */
+export const comboboxSelectLabel = controlFieldLabel;
 
+/** Placeholder-colored text for an empty select trigger. */
 export const comboboxSelectPlaceholder = inputPlaceholder;
 
-// The mark keeps its space when unselected so item labels stay aligned.
+/** A selection mark that keeps its space when empty. */
 export const comboboxItemCheck = cv({
   extend: [optionSlot],
-  class: "pointer-events-none [&:empty]:invisible",
+  class: "ui-combobox-item-check",
 });

@@ -8,54 +8,26 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+
+// The recipe, component page, and Styles page previews. Sandbox previews
+// render in [...sandbox].astro, which loads sandbox.css.
+
 import "#app/styles/global.css";
-import "@fontsource-variable/inter";
-import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import type { GetStaticPaths } from "astro";
-import { getCollection, render } from "astro:content";
+import { getCollection } from "astro:content";
+import PreviewPage from "#app/components/preview-page.astro";
+import { SANDBOX_PREVIEW_KIND } from "#app/lib/preview-config.ts";
+import { getPreviewPagePaths } from "#app/lib/preview-page.ts";
 
 export const getStaticPaths = (async () => {
-  const entries = await getCollection("previews");
-  return entries.flatMap((entry) => {
-    // Next.js previews are redirected by the Worker wrapper.
-    if (isNextjsPreviewId(entry.id)) return [];
-    return entry.data.frameworks.map((framework) => ({
-      params: { preview: `${framework}/previews/${entry.id}` },
-      props: { framework, entry },
-    }));
-  });
+  const entries = await getCollection(
+    "previews",
+    (entry) => entry.data.source !== SANDBOX_PREVIEW_KIND,
+  );
+  return getPreviewPagePaths("preview", entries);
 }) satisfies GetStaticPaths;
 
-const { framework, entry } = Astro.props;
-const { Content } = await render(entry);
-
-Astro.locals.framework = framework;
-
-const title = entry.data.title;
-const fullscreen = entry.data.fullscreen;
+const { framework, entry, isolated } = Astro.props;
 ---
 
-<!doctype html>
-<html lang="en" class:list={[!fullscreen && "min-h-[200vh]!"]}>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <title>Preview {title} - Ariakit</title>
-  </head>
-  <body
-    class:list={[
-      "flex",
-      !fullscreen && "items-center-safe justify-center-safe",
-    ]}
-  >
-    <div
-      class:list={[
-        "@container size-full",
-        !fullscreen && "p-3 flex items-center-safe justify-center-safe",
-      ]}
-    >
-      <Content {framework} />
-    </div>
-  </body>
-</html>
+<PreviewPage {framework} {entry} {isolated} />

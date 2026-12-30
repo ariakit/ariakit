@@ -4,7 +4,12 @@ import {
   useSafeLayoutEffect,
 } from "@ariakit/react-utils";
 import { batch, init, subscribe } from "@ariakit/store";
-import type { Store as CoreStore, State, StoreState } from "@ariakit/store";
+import type {
+  Store as CoreStore,
+  unstable_KeyedSubscription,
+  State,
+  StoreState,
+} from "@ariakit/store";
 import { hasOwnProperty, identity } from "@ariakit/utils";
 import type { AnyFunction, PickByValue, SetState } from "@ariakit/utils";
 import * as React from "react";
@@ -274,6 +279,16 @@ function getStoreStateObjectKeys(
   return keys;
 }
 
+function getStoreStateObjectValue(
+  state: State | undefined,
+  keyOrSelector: StoreKey | AnyFunction,
+) {
+  if (typeof keyOrSelector === "function") return keyOrSelector(state);
+  if (!state) return;
+  if (!hasOwnProperty(state, keyOrSelector)) return;
+  return state[keyOrSelector];
+}
+
 /**
  * Receives an Ariakit store object (which can be `null` or `undefined`) and
  * returns the current state. Unlike `useStoreState`, this hook receives an
@@ -334,9 +349,7 @@ export function useStoreStateObject(
     ? (object ?? {})
     : objectOrKeys;
   const selectorKeys = isStoreKeyArray(objectOrKeys) ? objectOrKeys : undefined;
-  const objRef = React.useRef(
-    {} as StoreStateObjectResult<StateStore, State, any>,
-  );
+  const objRef = React.useRef<Record<string, unknown>>({});
   const subscriptionKeys = useStableStoreKeys(
     getStoreStateObjectKeys(stateObject, selectorKeys),
   );
@@ -352,43 +365,126 @@ export function useStoreStateObject(
 
   const getSnapshot = () => {
     const state = store?.getState();
-    let updated = false;
-    const obj = objRef.current;
+    const previous = objRef.current;
+    let next = previous;
+    let selectedCount = 0;
+
+    // Copy before the first write so that results returned earlier stay
+    // unchanged, and consumers can diff them against the next result.
+    // https://github.com/ariakit/ariakit/issues/7956
+    const getWritableNext = () => {
+      if (next === previous) {
+        next = { ...previous };
+      }
+      return next;
+    };
 
     for (const prop in stateObject) {
       const keyOrSelector = stateObject[prop];
       if (keyOrSelector === undefined) continue;
+      selectedCount += 1;
+      const value = getStoreStateObjectValue(state, keyOrSelector);
+      // Match `useSyncExternalStore` with `Object.is`; otherwise `NaN` can
+      // invalidate every snapshot and trigger an infinite render loop.
+      // https://github.com/ariakit/ariakit/issues/6335
+      if (hasOwnProperty(next, prop) && Object.is(value, next[prop])) continue;
+      getWritableNext()[prop] = value;
+    }
 
-      if (typeof keyOrSelector === "function") {
-        const value = keyOrSelector(state);
-        // Match `useSyncExternalStore` with `Object.is`; otherwise `NaN` can
-        // invalidate every snapshot and trigger an infinite render loop.
-        // https://github.com/ariakit/ariakit/issues/6335
-        if (!Object.is(value, obj[prop])) {
-          obj[prop] = value;
-          updated = true;
-        }
+    // Every selected field is now an own property, so any extra key belongs to
+    // a field that the current object no longer selects.
+    // https://github.com/ariakit/ariakit/issues/7958
+    if (Object.keys(next).length > selectedCount) {
+      const selectedProps = new Set<string>();
+      for (const prop in stateObject) {
+        if (stateObject[prop] === undefined) continue;
+        selectedProps.add(prop);
       }
-
-      if (typeof keyOrSelector === "function") continue;
-      const value =
-        state && hasOwnProperty(state, keyOrSelector)
-          ? state[keyOrSelector]
-          : undefined;
-      if (!Object.is(value, obj[prop])) {
-        obj[prop] = value;
-        updated = true;
+      const writableNext = getWritableNext();
+      for (const prop of Object.keys(writableNext)) {
+        if (selectedProps.has(prop)) continue;
+        delete writableNext[prop];
       }
     }
 
-    if (updated) {
-      objRef.current = { ...obj };
-    }
-
-    return objRef.current;
+    objRef.current = next;
+    return next;
   };
 
   return useSyncExternalStore(storeSubscribe, getSnapshot, getSnapshot);
+}
+
+interface UseKeyedStoreStateParams<T extends CoreStore, K, V> {
+  /**
+   * The store object. The component doesn't subscribe if it's `null` or
+   * `undefined`.
+   */
+  store: StateStore<T>;
+  /**
+   * The key that the component depends on, such as the id of an item.
+   */
+  key: K;
+  /**
+   * The subscription that calls `getSnapshot` when the key changes. It must be
+   * constant, because the component subscribes again to a new one.
+   */
+  subscription: unstable_KeyedSubscription<T, K>;
+  /**
+   * Returns the current state of the component. It must return a stable value.
+   */
+  getSnapshot: () => V;
+  /**
+   * Returns the state of the component on the server and during hydration,
+   * which must match the HTML from the server.
+   * @default getSnapshot
+   */
+  getServerSnapshot?: () => V;
+}
+
+// The React Compiler only treats names that start with `use` as hooks, so this
+// one can't have the `unstable_` prefix.
+/**
+ * Returns the result of `getSnapshot`, and re-renders the component when it
+ * changes. Unlike `useStoreState`, it only calls `getSnapshot` after a store
+ * update that changes the given key. This matters when many components read the
+ * same store keys, but each update only changes some of them.
+ * @example
+ * const selection = unstable_createKeyedSubscription({
+ *   storeKeys: ["selectedId"],
+ *   getState: (store: Store<{ selectedId: string }>) =>
+ *     store.getState().selectedId,
+ *   getSelector: (id: string) => (selectedId) => id === selectedId,
+ * });
+ * const selected = useKeyedStoreState({
+ *   store,
+ *   key: id,
+ *   subscription: selection,
+ *   getSnapshot: () => store.getState().selectedId === id,
+ * });
+ * @private
+ */
+export function useKeyedStoreState<T extends CoreStore, K, V>({
+  store,
+  key,
+  subscription,
+  getSnapshot,
+  getServerSnapshot = getSnapshot,
+}: UseKeyedStoreStateParams<T, K, V>) {
+  const keySubscribe = React.useCallback(
+    (callback: () => void) => {
+      if (!store) return noopSubscribe();
+      return subscription.subscribe(store, key, callback);
+    },
+    [store, key, subscription],
+  );
+
+  // The other calls to `getSnapshot` only decide if the component renders
+  // again, so tracking the renders covers every value that the component shows.
+  if (store) {
+    subscription.track(store, key);
+  }
+
+  return useSyncExternalStore(keySubscribe, getSnapshot, getServerSnapshot);
 }
 
 /**
@@ -448,12 +544,19 @@ export function useStore<T extends CoreStore, P>(
 
   useSafeLayoutEffect(() => init(store), [store]);
 
+  // Oxlint 1.99 flattens scopes for closures that call a hook, which also
+  // invalidates the downstream store useMemo. Remove if oxlint stops treating
+  // returned hook closures as render-time hook calls.
+  // https://github.com/oxc-project/oxc/pull/31372
+  // https://github.com/oxc-project/oxc/pull/31533
+  // oxlint-disable-next-line react/preserve-manual-memoization -- public hook method
   const useState: UseState<StoreState<T>> = React.useCallback<AnyFunction>(
     // oxlint-disable-next-line react/hooks -- public hook method
     (keyOrSelector) => useStoreState(store, keyOrSelector),
     [store],
   );
 
+  // oxlint-disable-next-line react/preserve-manual-memoization -- depends on useState above
   const memoizedStore = React.useMemo(
     () => ({ ...store, useState }),
     [store, useState],

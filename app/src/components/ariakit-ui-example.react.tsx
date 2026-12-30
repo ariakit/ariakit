@@ -18,7 +18,7 @@ import {
   PopoverHeading,
   PopoverProvider,
 } from "@ariakit/ui/components/popover.ariakit.react";
-import { clsx } from "clsx";
+import { cx } from "clava";
 import { Info } from "lucide-react";
 import { useId } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
@@ -37,7 +37,7 @@ export function ExampleGrid({
 }: ExampleGridProps) {
   return (
     <main
-      className={clsx(
+      className={cx(
         "grid w-full content-start items-start gap-4 p-4 sm:p-6",
         "grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]",
         className,
@@ -86,13 +86,23 @@ export function Example({
   children,
 }: ExampleProps) {
   const titleId = useId();
+  // Vitest can mount different examples in the same page. Read the selection
+  // when the box mounts, so the first test does not set it for the whole file.
+  const search = typeof location === "undefined" ? "" : location.search;
+  const isolatedExamples = search
+    ? new URLSearchParams(search).getAll("example")
+    : [];
+  // An empty grid item keeps the columns and widths of the other boxes.
+  if (isolatedExamples.length && !isolatedExamples.includes(title)) {
+    return <div className={cx(wide && "col-span-full")} />;
+  }
   return (
     <Frame
       render={<article aria-labelledby={titleId} />}
       $rounded="2xl"
       $p={4}
       $border
-      className={clsx(
+      className={cx(
         "grid min-w-0 content-start gap-4",
         wide && "col-span-full",
       )}
@@ -116,7 +126,7 @@ export function Example({
       {/* Examples that render their own Heading nest under the box title. */}
       <HeadingLevel>
         <div
-          className={clsx(
+          className={cx(
             "flex min-w-0 gap-3",
             stretch ? "flex-col items-stretch" : "flex-wrap items-start",
           )}
@@ -209,7 +219,7 @@ export function ExampleStage({
   } as CSSProperties;
   return (
     <div
-      className={clsx(
+      className={cx(
         "relative flex min-h-(--example-stage-height) w-full min-w-0 justify-center",
         anchor === "start" && "items-start",
         anchor === "center" && "items-center",

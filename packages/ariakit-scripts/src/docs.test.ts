@@ -228,6 +228,31 @@ test("disambiguates contents links for case-only slug collisions", () => {
   expect(markdown).toContain("- [`WrapValue`](#wrapvalue-1)");
 });
 
+test("keeps underscores in contents links", () => {
+  const root = createPackage();
+  const sourcePath = join(root, "src");
+  writeFileSync(join(sourcePath, "index.ts"), 'export * from "./foo.ts";\n');
+  writeFileSync(
+    join(sourcePath, "foo.ts"),
+    [
+      "/** Foo helper. */",
+      "export function unstable_createFoo() {",
+      "  return true;",
+      "}",
+      "",
+      "/** Bar helper. */",
+      "export function bar() {",
+      "  return false;",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  const markdown = generateDocsMarkdown({ rootPath: root });
+
+  expect(markdown).toContain("- [`unstable_createFoo`](#unstable_createfoo)");
+});
+
 test("probes past taken suffixes when building contents links", () => {
   const root = createPackage();
   const sourcePath = join(root, "src");
@@ -656,7 +681,78 @@ test("includes local private types referenced by public signatures", () => {
   expect(markdown).toContain("interface Options");
   expect(markdown).toContain("value?: $Value<string>;");
   expect(markdown).toContain(
-    "function createValue<T>({ value }: Options = {}): $Value<T>;",
+    "function createValue<T>({ value }?: Options): $Value<T>;",
+  );
+});
+
+test("omits parameter initializers so generated function signatures are valid TypeScript", () => {
+  const root = createPackage();
+  const sourcePath = join(root, "src");
+  writeFileSync(join(sourcePath, "index.ts"), 'export * from "./fn.ts";\n');
+  writeFileSync(
+    join(sourcePath, "fn.ts"),
+    [
+      "interface Options {",
+      "  limit?: number;",
+      "}",
+      "",
+      "/** Creates a manager. */",
+      "export function createManager(",
+      "  { limit = 100 }: Options = {},",
+      "  enabled = false,",
+      "): {",
+      "  canUndo: () => boolean;",
+      "  canRedo: () => boolean;",
+      "  undo: () => Promise<void>;",
+      "  redo: () => Promise<void>;",
+      "} {",
+      "  void limit;",
+      "  void enabled;",
+      "  return {",
+      "    canUndo: () => false,",
+      "    canRedo: () => false,",
+      "    undo: async () => {},",
+      "    redo: async () => {},",
+      "  };",
+      "}",
+      "",
+      "/** Runs with a defaulted parameter before a required parameter. */",
+      "export function runWithFallback(",
+      "  fallback = () => {},",
+      "  [first = 1]: number[] = [],",
+      "  required: string,",
+      ") {",
+      "  void fallback;",
+      "  void first;",
+      "  return required;",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  const markdown = generateDocsMarkdown({ rootPath: root });
+
+  expect(markdown).toContain(
+    [
+      "function createManager(",
+      "  { limit }?: Options,",
+      "  enabled?: boolean,",
+      "): {",
+      "  canUndo: () => boolean;",
+      "  canRedo: () => boolean;",
+      "  undo: () => Promise<void>;",
+      "  redo: () => Promise<void>;",
+      "};",
+    ].join("\n"),
+  );
+  expect(markdown).toContain(
+    [
+      "function runWithFallback(",
+      "  fallback: (() => void) | undefined,",
+      "  [first]: number[] | undefined,",
+      "  required: string,",
+      "): string;",
+    ].join("\n"),
   );
 });
 
@@ -935,38 +1031,13 @@ test("injects into a named marker block and leaves others untouched", () => {
   );
 });
 
-interface DocsTarget {
-  entry?: string;
-  marker?: string;
-  heading?: string;
-  exclude?: string[];
-}
-
-const docsPackages: Array<{ dir: string; targets: DocsTarget[] }> = [
-  { dir: "ariakit-utils", targets: [{}] },
-  { dir: "ariakit-react-utils", targets: [{}] },
-  { dir: "ariakit-store", targets: [{}] },
-  { dir: "ariakit-react-store", targets: [{ entry: "src/index.tsx" }] },
-  { dir: "ariakit-solid-utils", targets: [{}] },
-  { dir: "ariakit-solid-store", targets: [{}] },
-  {
-    dir: "ariakit-test",
-    targets: [
-      {},
-      {
-        entry: "src/react.tsx",
-        marker: "react",
-        heading: "React API reference",
-        exclude: ["src/index.ts"],
-      },
-      {
-        entry: "src/playwright.ts",
-        marker: "playwright",
-        heading: "Playwright API reference",
-        exclude: ["@playwright/test"],
-      },
-    ],
-  },
+const docsPackages = [
+  { dir: "ariakit-utils" },
+  { dir: "ariakit-react-utils" },
+  { dir: "ariakit-store" },
+  { dir: "ariakit-react-store", entry: "src/index.tsx" },
+  { dir: "ariakit-solid-utils" },
+  { dir: "ariakit-solid-store" },
 ];
 
 // Generated React signatures depend on the installed React types (e.g.
@@ -980,26 +1051,24 @@ const reactMajor = Number.parseInt(
 
 test.skipIf(reactMajor < 19).each(docsPackages)(
   "$dir readme docs are up to date",
-  ({ dir, targets }) => {
+  ({ dir, entry }) => {
     const root = join(process.cwd(), "packages", dir);
     const readme = readFileSync(join(root, "readme.md"), "utf-8");
 
-    for (const target of targets) {
-      const { start, end } = getDocsMarkers(target.marker);
-      const startIndex = readme.indexOf(start);
-      const endIndex = readme.indexOf(end);
-      const markdown = generateDocsMarkdown({
-        rootPath: root,
-        ...target,
-        precedingHeadings: getPrecedingHeadings(readme, start),
-      }).trimEnd();
-      const readmeMarkdown = readme
-        .slice(startIndex + start.length, endIndex)
-        .trim();
+    const { start, end } = getDocsMarkers();
+    const startIndex = readme.indexOf(start);
+    const endIndex = readme.indexOf(end);
+    const markdown = generateDocsMarkdown({
+      rootPath: root,
+      entry,
+      precedingHeadings: getPrecedingHeadings(readme, start),
+    }).trimEnd();
+    const readmeMarkdown = readme
+      .slice(startIndex + start.length, endIndex)
+      .trim();
 
-      expect(startIndex).toBeGreaterThanOrEqual(0);
-      expect(endIndex).toBeGreaterThan(startIndex);
-      expect(readmeMarkdown).toBe(markdown);
-    }
+    expect(startIndex).toBeGreaterThanOrEqual(0);
+    expect(endIndex).toBeGreaterThan(startIndex);
+    expect(readmeMarkdown).toBe(markdown);
   },
 );

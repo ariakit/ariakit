@@ -1,0 +1,128 @@
+/* The CSS of the kbd style recipe in kbd.ts. Import this file after ui.css in
+   the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./kbd.css"; */
+
+@utility ui-kbd {
+  /* Keep keys compact when flex or grid placement uses their line box. */
+  @apply leading-none;
+  white-space: nowrap;
+  /* Keep key chords left-to-right in right-to-left text. */
+  direction: ltr;
+  unicode-bidi: isolate;
+
+  & > svg {
+    /* Size icon keys like the letters beside them. */
+    @apply size-[1em];
+    flex: none;
+  }
+
+  &:where(.ui-kbd--kind-keycap) {
+    /* Keep lower corners concentric with the thicker lip. */
+    @apply rounded-t-[0.27em] rounded-b-[0.34em];
+    /* Lighten the lower face more on dark keys to show the recessed shape. */
+    @apply bg-linear-to-b from-transparent;
+    @apply to-[oklch(from_var(--ak-layer)_calc(l+0.08-0.03*var(--kbd-light-face))_c_h)];
+    /* Close the borderless sides with a hairline shadow. */
+    @apply shadow-[0_0_0_max(1px,0.034em)_var(--ak-edge)];
+    /* Match the x-height across fonts to reduce jumps when the font loads.
+       Lengths in em still use the unadjusted font size. */
+    font-size-adjust: 0.49;
+    /* Center the face and label on surrounding capitals. Counting the lip would
+       make the key sit too low, especially in large text. */
+    vertical-align: 0.08em;
+    /* Query the key's own layer for its top edge, including inverted keys,
+       without adding height. */
+    position: relative;
+    /* Read the key face, which can differ from the parent scheme. This 0–1
+       flag contains channel math resolved inside relative colors. */
+    --kbd-light-face: clamp(0, (l - 0.65) * 100, 1);
+    /* Shade the lip from the face, independently of the ring. Light faces
+       need a larger lightness difference. */
+    border-bottom-color: oklch(from var(--ak-layer) calc(l - 0.08 - 0.09 * var(--kbd-light-face)) c h);
+    /* Pass scheme-specific opacity through the $edgeWeight default so
+       caller values replace it. */
+    --kbd-edge-alpha: 100;
+
+    @variant before {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      border-top-color: var(--color-white);
+    }
+
+    @variant ak-dark {
+      @apply rounded-b-[0.4em];
+      @apply shadow-[0_min(-1px,-0.06em)_var(--ak-edge),0_0_0_max(1px,0.06em)_var(--ak-edge)];
+      --kbd-edge-alpha: 16;
+    }
+
+    @variant ak-light {
+      @variant before {
+        @apply border-t-[max(1px,0.067em)];
+      }
+    }
+
+    @variant ui-base {
+      /* Leave room for the lip and ring, including Firefox's taller font
+         box, without increasing paragraph line spacing. */
+      font-size: 0.875em;
+    }
+
+    .ui-slot-frame-slot > & {
+      /* Fill the slot and match its corner radius. Cap text at the
+         surrounding size and match side padding to the space around capitals
+         above the lip. */
+      align-self: stretch;
+      align-content: center;
+      font-size: min(1em, max(0.875em, var(--slot-height) - max(2px, 0.15em)));
+      padding-inline: calc((var(--slot-height) - max(2px, 0.15em) - 1cap) / 2 - 0.06em);
+      border-radius: max(0.125em, var(--ak-frame-radius));
+    }
+  }
+
+  &:where(.ui-kbd--kind-flat) {
+    /* Rounding can lift capitals by a pixel. Trim to center them and restore
+       height with padding where trimming works. */
+    display: inline-block;
+    text-box: cap alphabetic;
+    /* Center the capitals on the surrounding ones, which are 1.3 times
+       taller: half the difference is 0.15 of the key's capital height. */
+    vertical-align: calc(1cap * 0.15);
+
+    @variant ui-base {
+      /* Padding of 0.15em on each side makes the chip 1.3 times its text size.
+         Scale it back to one surrounding em to avoid increasing line height. */
+      font-size: calc(1em / 1.3);
+    }
+
+    &:not(.ui-slot-frame-slot > *) {
+      /* Only keys in slots follow the control's corners. Inline keys sit away
+         from the frame edges. */
+      @apply ak-frame-force;
+    }
+
+    & > svg {
+      /* Size icon keys like the capitals and center them on the text. */
+      display: inline-block;
+      vertical-align: calc((1cap - 1em) / 2);
+    }
+
+    .ui-slot-frame-slot > & {
+      /* Fill the slot like an icon. Limit the text to keycap size and match
+         side padding to the space around capitals. */
+      align-self: stretch;
+      align-content: center;
+      font-size: min(0.875em, var(--slot-height) / 1.3);
+      /* The default $px reads this side padding, which fits the slot height. */
+      --kbd-slot-px: calc((var(--slot-height) - 1cap) / 2 - 0.06em);
+    }
+  }
+
+  &:where(.ui-kbd--kind-plain) {
+    display: inline-flex;
+    align-items: center;
+  }
+}

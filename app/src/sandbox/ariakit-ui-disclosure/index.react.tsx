@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import * as ak from "@ariakit/react";
+import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   Combobox,
@@ -93,7 +94,7 @@ function DisclosureOptionalContent() {
           </Combobox>
           <ComboboxProvider defaultSelectedValue="Active">
             {headings && <ComboboxSelectLabel>Status</ComboboxSelectLabel>}
-            <ComboboxSelect aria-label="Status" />
+            <ComboboxSelect $kind="field" aria-label="Status" />
             <ComboboxPopover>
               <ComboboxItem value="Active" checkmark="before" />
               <ComboboxItem value="Complete" checkmark="before" />
@@ -133,7 +134,7 @@ function ControlledDisclosure() {
   return (
     <div className="grid w-full gap-3">
       <Button
-        $kind="bevel"
+        $lightnessPush
         aria-expanded={open}
         aria-controls={contentId}
         className="w-max"
@@ -168,8 +169,10 @@ function DisclosureExplicitLabels() {
           ),
           description: "Manage your profile",
           children: (
-            <DisclosureButtonSlot $kind="badge" $p="md">
-              3
+            <DisclosureButtonSlot $kind="box">
+              <Badge $kind="solid" $round>
+                3
+              </Badge>
             </DisclosureButtonSlot>
           ),
         }}
@@ -184,8 +187,10 @@ function DisclosureExplicitLabels() {
           label: { id: "invitation-label", children: <>Invitation details</> },
           description: "Review workspace invitations",
           children: (
-            <DisclosureButtonSlot $kind="badge" $p="md">
-              2
+            <DisclosureButtonSlot $kind="box">
+              <Badge $kind="solid" $round>
+                2
+              </Badge>
             </DisclosureButtonSlot>
           ),
         }}
@@ -250,7 +255,9 @@ export default function DisclosureExamples() {
         code={`
           <Disclosure defaultOpen button={
             <DisclosureButton label="Notifications" indicator="chevron-down-end">
-              <DisclosureButtonSlot $kind="badge" $p="md">3</DisclosureButtonSlot>
+              <DisclosureButtonSlot $kind="box">
+                <Badge $kind="solid" $round>3</Badge>
+              </DisclosureButtonSlot>
             </DisclosureButton>
           }>
             Three messages need your attention.
@@ -264,8 +271,10 @@ export default function DisclosureExamples() {
               label="Notifications"
               indicator="chevron-down-end"
             >
-              <DisclosureButtonSlot $kind="badge" $p="md">
-                3
+              <DisclosureButtonSlot $kind="box">
+                <Badge $kind="solid" $round>
+                  3
+                </Badge>
               </DisclosureButtonSlot>
             </DisclosureButton>
           }
@@ -289,7 +298,9 @@ export default function DisclosureExamples() {
               label={<CustomLabel id="workspace-members-label">Workspace members</CustomLabel>}
               description="People with access to this workspace"
             >
-              <DisclosureButtonSlot $kind="badge" $p="md">4</DisclosureButtonSlot>
+              <DisclosureButtonSlot $kind="box">
+                <Badge $kind="solid" $round>4</Badge>
+              </DisclosureButtonSlot>
             </DisclosureButton>
           }>
             Invite a teammate or change a role.
@@ -308,8 +319,10 @@ export default function DisclosureExamples() {
               }
               description="People with access to this workspace"
             >
-              <DisclosureButtonSlot $kind="badge" $p="md">
-                4
+              <DisclosureButtonSlot $kind="box">
+                <Badge $kind="solid" $round>
+                  4
+                </Badge>
               </DisclosureButtonSlot>
             </DisclosureButton>
           }
@@ -343,38 +356,13 @@ export default function DisclosureExamples() {
         description="A lighter surface, not a border, separates the disclosure from the surface under it."
         stretch
         code={`
-          <Disclosure $lightnessOffset $rounded="lg" $p={2} button="Order summary" defaultOpen>
+          <Disclosure $lightnessOffset button="Order summary" defaultOpen>
             …
           </Disclosure>
         `}
       >
-        <Disclosure
-          $lightnessOffset
-          $rounded="lg"
-          $p={2}
-          button="Order summary"
-          defaultOpen
-        >
+        <Disclosure $lightnessOffset button="Order summary" defaultOpen>
           <p>Two items, shipped together in one package.</p>
-        </Disclosure>
-      </Example>
-
-      <Example
-        title="Bevel button"
-        description="The button has a raised bevel surface instead of the flat hover fill."
-        stretch
-        code={`
-          <Disclosure $rounded="2xl" $p={4} button={{ $kind: "bevel" }}>
-            …
-          </Disclosure>
-        `}
-      >
-        <Disclosure
-          $rounded="2xl"
-          $p={4}
-          button={{ children: "Advanced settings", $kind: "bevel" }}
-        >
-          <p>Change how the app stores and syncs your data.</p>
         </Disclosure>
       </Example>
 
@@ -417,6 +405,52 @@ export default function DisclosureExamples() {
         >
           <p>This release fixes focus handling in nested menus.</p>
         </Disclosure>
+      </Example>
+
+      <Example
+        title="Plain text buttons"
+        description="Without a label part or an indicator, the button text keeps the indentation of the disclosure, so it starts where the open content starts. A pill button has the same room at both round ends."
+        stretch
+        code={`
+          <Disclosure $indent={6} $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton label={false} indicator={false}>Invoices</DisclosureButton>}>
+            …
+          </Disclosure>
+          <Disclosure button={<DisclosureButton $rounded="full" $border label={false} indicator={false}>Filters</DisclosureButton>}>
+            …
+          </Disclosure>
+        `}
+      >
+        <div className="grid justify-items-start gap-3">
+          <Disclosure
+            $indent={6}
+            $border
+            $rounded="xl"
+            $p={3}
+            defaultOpen
+            className="justify-self-stretch"
+            button={
+              <DisclosureButton label={false} indicator={false}>
+                Invoices
+              </DisclosureButton>
+            }
+          >
+            <p>The last invoice was paid on the first of the month.</p>
+          </Disclosure>
+          <Disclosure
+            button={
+              <DisclosureButton
+                $rounded="full"
+                $border
+                label={false}
+                indicator={false}
+              >
+                Filters
+              </DisclosureButton>
+            }
+          >
+            <p>Show only open orders from this week.</p>
+          </Disclosure>
+        </div>
       </Example>
 
       <Example
@@ -496,6 +530,51 @@ export default function DisclosureExamples() {
         >
           <p>Four people have access to this workspace.</p>
         </Disclosure>
+      </Example>
+
+      <Example
+        title="Smaller button text"
+        description="The button text is smaller than the text of the disclosure, with the same line height. The button and the open content read the icon size and the indentation of the disclosure, so the content starts under the label after an icon, and where the button content starts with an indentation."
+        stretch
+        code={`
+          <Disclosure $iconSize={8} $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton icon={<Users />} className="text-xs/[1.5rem]">Members</DisclosureButton>}>
+            …
+          </Disclosure>
+          <Disclosure $indent={6} $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton className="text-xs/[1.5rem]">Invoices</DisclosureButton>}>
+            …
+          </Disclosure>
+        `}
+      >
+        <div className="grid gap-3">
+          <Disclosure
+            $iconSize={8}
+            $border
+            $rounded="xl"
+            $p={3}
+            defaultOpen
+            button={
+              <DisclosureButton icon={<Users />} className="text-xs/[1.5rem]">
+                Members
+              </DisclosureButton>
+            }
+          >
+            <p>Four people have access to this workspace.</p>
+          </Disclosure>
+          <Disclosure
+            $indent={6}
+            $border
+            $rounded="xl"
+            $p={3}
+            defaultOpen
+            button={
+              <DisclosureButton className="text-xs/[1.5rem]">
+                Invoices
+              </DisclosureButton>
+            }
+          >
+            <p>The last invoice was paid on the first of the month.</p>
+          </Disclosure>
+        </div>
       </Example>
 
       <Example
@@ -668,13 +747,38 @@ export default function DisclosureExamples() {
       </Example>
 
       <Example
+        title="Split group"
+        description="Split members of a group separate the button and the open content with a line as wide as the lines between the members."
+        stretch
+        code={`
+          <DisclosureGroup>
+            <Disclosure $split button="Shipping" defaultOpen>
+              …
+            </Disclosure>
+            <Disclosure $split button="Returns">
+              …
+            </Disclosure>
+          </DisclosureGroup>
+        `}
+      >
+        <DisclosureGroup>
+          <Disclosure $split button="Shipping" defaultOpen>
+            <p>Orders ship within two business days.</p>
+          </Disclosure>
+          <Disclosure $split button="Returns">
+            <p>Return any item within 30 days.</p>
+          </Disclosure>
+        </DisclosureGroup>
+      </Example>
+
+      <Example
         title="Nested"
         description="A disclosure inside the content of another starts again: it does not take the icon indent or the icon size of the outer one."
         stretch
         code={`
           <Disclosure $border $rounded="xl" $p={4} defaultOpen button={<DisclosureButton icon={<Folder />}>Workspace</DisclosureButton>}>
             …
-            <Disclosure $border $rounded="lg" $p={2} button="Archived files" defaultOpen>
+            <Disclosure $border button="Archived files" defaultOpen>
               …
             </Disclosure>
           </Disclosure>
@@ -691,13 +795,7 @@ export default function DisclosureExamples() {
           content={{ body: { className: "grid gap-3" } }}
         >
           <p>Files shared with everyone in the workspace.</p>
-          <Disclosure
-            $border
-            $rounded="lg"
-            $p={2}
-            button="Archived files"
-            defaultOpen
-          >
+          <Disclosure $border button="Archived files" defaultOpen>
             <p>Files nobody opened in the last year.</p>
           </Disclosure>
         </Disclosure>
@@ -712,7 +810,7 @@ export default function DisclosureExamples() {
             <DisclosureButton indicator="chevron-down-end">Notifications</DisclosureButton>
             <DisclosureContent>
               …
-              <Button $kind="bevel" $size="sm">Manage alerts</Button>
+              <Button $lightnessPush $size="sm">Manage alerts</Button>
             </DisclosureContent>
           </Disclosure>
         `}
@@ -723,7 +821,7 @@ export default function DisclosureExamples() {
           </DisclosureButton>
           <DisclosureContent body={{ className: "grid gap-2" }}>
             <p>Email me when someone mentions me.</p>
-            <Button $kind="bevel" $size="sm" className="w-max">
+            <Button $lightnessPush $size="sm" className="w-max">
               Manage alerts
             </Button>
           </DisclosureContent>
@@ -735,7 +833,7 @@ export default function DisclosureExamples() {
         description="The page keeps the open state, so a second button outside the disclosure can also open and close it."
         stretch
         code={`
-          <Button $kind="bevel">Toggle delivery details</Button>
+          <Button $lightnessPush>Toggle delivery details</Button>
           <Disclosure open={false} $border $rounded="xl" $p={3} button="Delivery details" />
         `}
       >
@@ -815,7 +913,9 @@ export default function DisclosureExamples() {
         code={`
           <DisclosureButton label={0} description="Pending invitations" />
           <DisclosureButton label={{ children: <>Invitation details</> }}>
-            <DisclosureButtonSlot $kind="badge" $p="md">2</DisclosureButtonSlot>
+            <DisclosureButtonSlot $kind="box">
+              <Badge $kind="solid" $round>2</Badge>
+            </DisclosureButtonSlot>
           </DisclosureButton>
         `}
       >
@@ -835,7 +935,7 @@ export default function DisclosureExamples() {
               </ComboboxGroup>
             </Combobox>
             <ComboboxProvider defaultSelectedValue="Active">
-              <ComboboxSelect aria-label="Status" />
+              <ComboboxSelect $kind="field" aria-label="Status" />
               <ComboboxPopover>
                 <ComboboxItem value="Active" checkmark="before" />
                 <ComboboxItem value="Complete" checkmark="before" />
@@ -868,6 +968,58 @@ export default function DisclosureExamples() {
         >
           Filter controls
         </Disclosure>
+      </Example>
+
+      <Example
+        title="Tint and solid badges in box slots"
+        description="A badge fills a box slot beside the button label."
+        code={`
+          <Disclosure button={
+            <DisclosureButton label="Messages" indicator="chevron-down-end">
+              <DisclosureButtonSlot $kind="box">
+                <Badge $kind="solid" $round>3</Badge>
+              </DisclosureButtonSlot>
+            </DisclosureButton>
+          }>
+            Three messages are waiting.
+          </Disclosure>
+          <Disclosure button={
+            <DisclosureButton label="Billing" indicator="chevron-down-end">
+              <DisclosureButtonSlot $kind="box">
+                <Badge $layer="success">Save 20%</Badge>
+              </DisclosureButtonSlot>
+            </DisclosureButton>
+          }>
+            A yearly plan costs less.
+          </Disclosure>
+        `}
+      >
+        <div className="flex w-full flex-col gap-2">
+          <Disclosure
+            button={
+              <DisclosureButton label="Messages" indicator="chevron-down-end">
+                <DisclosureButtonSlot $kind="box">
+                  <Badge $kind="solid" $round>
+                    3
+                  </Badge>
+                </DisclosureButtonSlot>
+              </DisclosureButton>
+            }
+          >
+            Three messages are waiting.
+          </Disclosure>
+          <Disclosure
+            button={
+              <DisclosureButton label="Billing" indicator="chevron-down-end">
+                <DisclosureButtonSlot $kind="box">
+                  <Badge $layer="success">Save 20%</Badge>
+                </DisclosureButtonSlot>
+              </DisclosureButton>
+            }
+          >
+            A yearly plan costs less.
+          </Disclosure>
+        </div>
       </Example>
     </ExampleGrid>
   );

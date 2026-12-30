@@ -17,6 +17,7 @@ import {
   UndoManager,
 } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
+import { useRef } from "react";
 import type {
   ChangeEvent,
   ClipboardEvent,
@@ -37,6 +38,9 @@ type HTMLType = HTMLElementTagNameMap[TagName];
 type EventWithValues<T extends SyntheticEvent> = T & {
   values: string[];
 };
+
+// Tag inputs share UndoManager, and separate stores can have the same ID.
+let nextUndoGroup = 0;
 
 /**
  * Returns props to create a `TagInput` component.
@@ -94,12 +98,27 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
     const onChangeProp = props.onChange;
     const setValueOnChangeProp = useBooleanEvent(setValueOnChange);
     const addValueOnChangeProp = useBooleanEvent(addValueOnChange);
+    const undoGroup = useRef<{ store: TagStore; id: number } | null>(null);
 
     const onChange = useEvent((event: ChangeEvent<HTMLType>) => {
       onChangeProp?.(event);
       if (event.defaultPrevented) return;
       const { value: prevValue } = store.getState();
       const inputType = getInputType(event);
+      const getUndoGroup = () => {
+        if (inputType === undefined) {
+          // A plain event can insert a whole tag into an empty input. Keep the
+          // insertion separate from committing the tag.
+          if (!prevValue) {
+            return `tag:${nextUndoGroup++}`;
+          }
+          return;
+        }
+        if (undoGroup.current?.store.getState !== store.getState) {
+          undoGroup.current = { store, id: nextUndoGroup++ };
+        }
+        return `tag:${undoGroup.current.id}:${inputType}`;
+      };
       const currentTarget = event.currentTarget;
       const { start, end } = getTextboxSelection(currentTarget);
       const { value } = currentTarget;
@@ -113,7 +132,7 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
           });
           if (value === prevValue) return;
           return () => store.setValue(prevValue);
-        }, inputType);
+        }, getUndoGroup());
       }
       const nativeEvent = event.nativeEvent;
       if (isInputEvent(nativeEvent) && nativeEvent.isComposing) return;
@@ -135,14 +154,28 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
           // this case, the tag input logic should take precedence even if this
           // event handler is called first.
           event.preventDefault();
+          // A setValues callback can clear the input while adding a tag.
+          const inputValue = store.getState().value;
           for (const tagValue of values) {
             store.addValue(tagValue);
           }
+          if (
+            trailingValue === inputValue &&
+            trailingValue === store.getState().value
+          ) {
+            return;
+          }
+          // Restore the draft from before the delimiter. If there was no draft
+          // or it's still in the input, restore the full insertion.
+          const undoValue =
+            !prevValue || trailingValue === prevValue ? inputValue : prevValue;
+          // Group the reset with typing the next tag. A duplicate doesn't add
+          // an undo entry that would otherwise separate the two tags.
+          undoGroup.current = null;
           void UndoManager.execute(() => {
             store.setValue(trailingValue);
-            if (trailingValue === prevValue) return;
-            return () => store.setValue(prevValue);
-          }, inputType);
+            return () => store.setValue(undoValue);
+          }, getUndoGroup());
         }
       }
     });

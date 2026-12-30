@@ -1,0 +1,135 @@
+/* The CSS of the blockquote style recipe in blockquote.ts. Import this file
+   after ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./blockquote.css"; */
+
+/* Resolve the space after the bar where it is set, so a caption with smaller
+   text lines up with the text of the quote. When the em of a registered length
+   comes only from another property, Firefox can use the font size of the parent
+   instead, so the declarations below also add 0em. */
+@property --blockquote-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@utility ui-blockquote {
+  /* The space after the bar and between paragraphs follows the text size of
+     the quote. */
+  @apply ui-spacing-em;
+  position: relative;
+  /* Preserve shared line boxes for inline content. Flex or grid would separate
+     the children. */
+  display: flow-root;
+  --blockquote-bar: 3px;
+  --blockquote-gap: calc(--spacing(4) + 0em);
+
+  @variant ui-base {
+    /* Zero specificity lets padding classes replace it. */
+    padding-inline-start: calc(var(--ak-frame-padding, 0px) + var(--blockquote-bar) + var(--blockquote-gap));
+  }
+
+  /* Margins on inline badges would stretch their line. For blocks,
+     :not(:first-child) avoids the broad restyles Chrome triggers on insertion
+     with a universal sibling selector. */
+  @variant ui-base {
+    & > :where(:is(address, article, aside, blockquote, details, div, dl, fieldset, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hgroup, hr, menu, nav, ol, p, pre, section, table, ul):not(:first-child)) {
+      /* Restore paragraph spacing after Tailwind Preflight, including lists and
+         nested quotes. Keep specificity low so child margins win. */
+      margin-block-start: var(--prose-gap, --spacing(5));
+    }
+  }
+
+  @variant before {
+    /* A border keeps the bar in forced colors, where backgrounds go away. The
+       start side moves it to the right in right-to-left text. */
+    position: absolute;
+    inset-inline-start: 0;
+    /* Trim the outer leading to match the text height. Trimming to capitals
+       alone makes a single-line bar look like a tick. */
+    inset-block: calc(var(--ak-frame-padding, 0px) + (1lh - 1em) / 2);
+    border-inline-start: var(--blockquote-bar) solid var(--ak-edge);
+    pointer-events: none;
+  }
+
+  :where(.ui-blockquote-figure) > & {
+    /* In a figure, take the space after the bar from the figure, so the
+       caption lines up with the text of the quote. */
+    --blockquote-gap: inherit;
+  }
+
+  &:where(.ui-blockquote--clear) {
+    @variant ui-base {
+      /* Without a surface, inherit the parent's ink over the base layer color.
+         Zero specificity leaves room for color classes and $ink. */
+      color: inherit;
+    }
+  }
+
+  &:where(.ui-blockquote--bar-false) {
+    --blockquote-bar: 0px;
+    --blockquote-gap: 0px;
+
+    @variant before {
+      @apply content-none;
+    }
+  }
+
+  &:where(.ui-blockquote--marks) {
+    /* Pick the marks for the language of the quote. */
+    quotes: auto;
+
+    /* A nested quote uses its pseudo-elements for its own bar. */
+    & > :first-child:not(.ui-blockquote) {
+      position: relative;
+
+      @variant before {
+        /* Alternative text keeps the marks out of the accessibility tree. */
+        @apply content-[open-quote/''];
+        /* Hang the mark before the start edge, so the lines of text keep one
+           straight edge. */
+        position: absolute;
+        inset-inline-end: 100%;
+      }
+    }
+
+    & > :last-child:not(.ui-blockquote) {
+      @variant after {
+        @apply content-[close-quote/''];
+      }
+    }
+  }
+}
+
+@utility ui-blockquote-figure {
+  /* The space after the bar and the gap follow the text size of the figure. */
+  @apply ui-spacing-em;
+  display: flex;
+  flex-direction: column;
+  --blockquote-bar: 3px;
+  --blockquote-gap: calc(--spacing(4) + 0em);
+
+  &:where(.ui-blockquote-figure--clear) {
+    @variant ui-base {
+      /* Without a surface, keep the text color of the parent. Zero specificity
+         lets color classes and $ink replace it. */
+      color: inherit;
+    }
+  }
+}
+
+@utility ui-blockquote-caption {
+  :where(.ui-blockquote) + & {
+    @variant ui-base {
+      /* Line up with the text of the quote before it. */
+      padding-inline-start: calc(var(--blockquote-bar) + var(--blockquote-gap));
+    }
+  }
+
+  :where(.ui-blockquote--bar-false) + & {
+    @variant ui-base {
+      padding-inline-start: 0;
+    }
+  }
+}

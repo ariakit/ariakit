@@ -1,6 +1,6 @@
 {
   "name": "@ariakit/store",
-  "version": "0.1.10",
+  "version": "0.1.14",
   "description": "Ariakit store utilities",
   "keywords": [
     "ariakit",
@@ -21,16 +21,16 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "ariakit build --index-only",
-    "clean": "ariakit clean",
-    "docs": "ariakit docs --write"
+    "build": "ariakit-scripts build --index-only",
+    "clean": "ariakit-scripts clean",
+    "docs": "ariakit-scripts docs --write"
   },
   "dependencies": {
     "@ariakit/utils": "workspace:*"
   },
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
-    "vitest": "5.0.2"
+    "vitest": "5.1.2"
   },
   "exports": {
     ".": "./src/index.ts",

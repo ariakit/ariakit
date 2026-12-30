@@ -1,0 +1,13 @@
+import PreviewCard from "#app/components/preview-card.astro";
+import PreviewGrid from "#app/components/preview-grid.astro";
+import P0, { source as s0 } from "./preview.astro";
+import P1, { source as s1 } from "./colored-pressed-state/preview.astro";
+
+<PreviewGrid>
+  <PreviewCard source={s0}>
+    <P0 />
+  </PreviewCard>
+  <PreviewCard source={s1}>
+    <P1 />
+  </PreviewCard>
+</PreviewGrid>

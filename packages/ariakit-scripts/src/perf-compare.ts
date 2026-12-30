@@ -390,7 +390,7 @@ function loadRounds(
 }
 
 function normalizeGeneratedPerfLabel(label: string): string {
-  if (!label.includes("perf-chrome.ts")) return label;
+  if (!label.includes("chrome.perf.ts")) return label;
   return formatPerfTitlePath(label.split(" > "));
 }
 

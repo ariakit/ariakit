@@ -1,30 +1,49 @@
-import { cv, cx } from "clava";
+import { cv } from "clava";
 import type { VariantProps } from "clava";
 import { keys } from "../utils/keys.ts";
-import { getScaledStyleValue, getSpacingValue } from "../utils/styles.ts";
+import {
+  getPaddingValue,
+  getScaledStyleValue,
+  getSpacingValue,
+} from "../utils/styles.ts";
 import { button, buttonSlot } from "./button.ts";
-import { edge, getEdgeColorValue, getEdgeWeightValue } from "./edge.ts";
+import { edge, getEdgeWeightValue, isEdgeColor } from "./edge.ts";
+import type { EdgeColorValues } from "./edge.ts";
 import { frame } from "./frame.ts";
 import { hover } from "./hover.ts";
-import { layer } from "./layer.ts";
+import { getStructuralLayer, hasLayerBackground, layer } from "./layer.ts";
+import { scroller } from "./scroller.ts";
+import {
+  slotFrame,
+  slotFrameContent,
+  slotFrameSlot,
+  slotFrameText,
+} from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
-const tableEdgeInputs = cx(
-  // Inherited inputs are defaults; explicit edge utilities on a part win.
-  "[:where(&)]:ak-edge-color-(--table-edge-color)",
-  "[:where(&)]:ak-edge-alpha-(--table-edge-alpha,0.1)",
-  "[:where(&)]:ak-edge-push-(--table-edge-push,1)",
-);
+// Classes and not styles, because Tailwind CSS writes no variable for a color
+// of an inline theme or of a JavaScript config.
+const tableEdgeColorClasses = {
+  canvas: "[--table-edge-color:--theme(--color-canvas)]",
+  brand: "[--table-edge-color:--theme(--color-brand)]",
+  secondary: "[--table-edge-color:--theme(--color-secondary)]",
+  success: "[--table-edge-color:--theme(--color-success)]",
+  warning: "[--table-edge-color:--theme(--color-warning)]",
+  danger: "[--table-edge-color:--theme(--color-danger)]",
+} satisfies Record<EdgeColorValues, string>;
 
-// Cells resolve these inputs against their own layer, so a row's hover and
-// selection tint still determine the surface behind each translucent line.
-function getTableEdgeStyle(variants: VariantProps<typeof edge>) {
-  const color = getEdgeColorValue(variants.$edge);
+/**
+ * Returns the edge settings as custom properties. Each table part resolves them
+ * on its own surface so grid lines keep matching hovered and selected rows.
+ */
+function getTableEdge(variants: VariantProps<typeof edge>) {
+  const color = variants.$edge;
   const weight = getEdgeWeightValue(variants.$edgeWeight);
   const push = variants.$edgePush;
   const style: Record<string, string> = {};
-  if (color != null) {
+  const isNamed = isEdgeColor(color);
+  if (color != null && color !== "unset" && !isNamed) {
     style["--table-edge-color"] = color;
   }
   if (weight != null) {
@@ -37,7 +56,7 @@ function getTableEdgeStyle(variants: VariantProps<typeof edge>) {
   } else if (variants.$edgeRaw) {
     style["--table-edge-push"] = "0";
   }
-  return style;
+  return { class: isNamed ? tableEdgeColorClasses[color] : undefined, style };
 }
 
 function hasEdgeModifier(variants: VariantProps<typeof edge>) {
@@ -52,16 +71,33 @@ function hasEdgeModifier(variants: VariantProps<typeof edge>) {
   });
 }
 
-// Widths the cells and the container spend, as plain numbers of pixels: the
-// cells cut their lines out of one image (see tableCell), and an image slice
-// takes a number. The custom properties inherit, so setting them on either
-// element reaches the cells. The channel suffixes match the Tailwind border
-// utilities that spend them, so --table-border-bs pairs with border-bs-*.
+/**
+ * Checks whether a table part resolves an edge of its own, for its border or,
+ * without one, for the grid lines that edge variants color.
+ */
+function hasOwnEdge(
+  variants: VariantProps<typeof edge> & { $border?: TableBorderValue },
+) {
+  if (variants.$border) return true;
+  if (hasEdgeModifier(variants)) return true;
+  // Unlike the other edge variants, it doesn't turn on the border.
+  if (variants.$darkEdgeWeight == null) return false;
+  return variants.$darkEdgeWeight !== "unset";
+}
+
+// Border widths are unitless pixel counts because border-image slices require
+// numbers. Inherited channels supply both cells and the outer border.
 type TableBorderValue = boolean | number;
+
+function getBorderWidth(value: TableBorderValue) {
+  if (value === false) return 0;
+  if (value === true) return 1;
+  return value;
+}
 
 function getBorderStyle(channels: readonly string[], value?: TableBorderValue) {
   if (value == null) return;
-  const width = value === false ? 0 : value === true ? 1 : value;
+  const width = getBorderWidth(value);
   const style: Record<string, string> = {};
   for (const channel of channels) {
     style[`--table-border-${channel}`] = `${width}`;
@@ -69,19 +105,13 @@ function getBorderStyle(channels: readonly string[], value?: TableBorderValue) {
   return { style };
 }
 
-// Border variants shared by the table (cell borders) and the container (outer
-// borders). Spread into each cv rather than extended: an extended $border does
-// not replace frame's own, so both would run and the two meanings would fight.
-//
-// The side variants are declared after $border, so a narrower one always wins
-// over a broader one whatever order the caller passes them in.
+// Declare these variants locally to replace frame's border resolver. Put
+// narrower sides last so they override broader widths regardless of caller prop
+// order.
 const tableBorderVariants = {
   /**
-   * Draws borders between cells, and around the container when set on it. The
-   * cells draw the grid lines themselves, so this sets inherited channels
-   * rather than a border on the element it is passed to.
-   *
-   * Use `true` for 1px or a number for a width in pixels.
+   * Sets cell grid borders, or outer borders on the container. `true` means
+   * 1px; numbers are pixel widths. Values inherit into cells.
    */
   $border(value?: TableBorderValue) {
     return getBorderStyle(["s", "e", "bs", "be"], value);
@@ -93,9 +123,7 @@ const tableBorderVariants = {
   $borderInline(value?: TableBorderValue) {
     return getBorderStyle(["s", "e"], value);
   },
-  /**
-   * Overrides `$border` on the block axis, the borders between rows.
-   */
+  /** Overrides `$border` on the block axis, the borders between rows. */
   $borderBlock(value?: TableBorderValue) {
     return getBorderStyle(["bs", "be"], value);
   },
@@ -128,11 +156,8 @@ const tableBorderVariants = {
     return getBorderStyle(["be"], value);
   },
   /**
-   * Pulls the column dividers back from the top and bottom of each row by this
-   * much, so they read as separate strokes instead of one unbroken line. The
-   * rows above and below a line each pull back, so the break where a row border
-   * crosses is twice this value, while the gap at the table's own top and
-   * bottom edge is one. Numbers scale the spacing token.
+   * Insets column dividers from row edges. Numbers scale the spacing token.
+   * Adjacent rows each add the inset, so internal gaps are twice the value.
    */
   $borderInset(value?: string | number) {
     if (value == null) return;
@@ -142,54 +167,92 @@ const tableBorderVariants = {
   },
 };
 
+// Match border precedence in the generated styles. Each side overrides its
+// axis, which overrides $border.
+const outerBorderSides = [
+  ["$borderInlineStart", "$borderInline"],
+  ["$borderInlineEnd", "$borderInline"],
+  ["$borderBlockStart", "$borderBlock"],
+  ["$borderBlockEnd", "$borderBlock"],
+] as const;
+
+type OuterBorderKey = "$border" | (typeof outerBorderSides)[number][number];
+
+/**
+ * Checks whether a table container draws an outer border on a side or paints a
+ * surface, so its edges are visible.
+ */
+function hasVisibleEdges(
+  variants: VariantProps<typeof layer> &
+    Partial<Record<OuterBorderKey, TableBorderValue>>,
+) {
+  for (const [sideKey, axisKey] of outerBorderSides) {
+    const value = variants[sideKey] ?? variants[axisKey] ?? variants.$border;
+    if (value == null) continue;
+    if (getBorderWidth(value) > 0) return true;
+  }
+  return hasLayerBackground(variants);
+}
+
+/**
+ * A table with shared cell spacing, border widths, and adaptive edge colors. It
+ * takes the text variants of `text`, which the cells inherit.
+ */
 export const table = cv({
-  extend: [textFrame],
-  class: [
-    tableEdgeInputs,
-    "relative w-full border-separate border-spacing-0",
-    // The width of a line between rows and of a divider between columns: the
-    // wider of the two sides asked for. The sides only differ for the
-    // container's own border.
-    "[--table-row-line:max(var(--table-border-bs,0),var(--table-border-be,0))]",
-    "[--table-cell-line:max(var(--table-border-s,0),var(--table-border-e,0))]",
-    // The cells pad like a control, with the frame padding above and below
-    // and the optical side padding on top (see --py and --px in text-frame.ts).
-    // Both are measured in the table's own line box and font and registered
-    // as lengths (see ui.css), so a head row in smaller text pads like a
-    // body row and its text stays on the column below. The table element
-    // itself stays unpadded; only the ! beats the padding declared on it.
-    "[--table-py:var(--py)] [--table-px:var(--px)]",
-    "[--table-size:1em]",
-    "p-0!",
-  ],
+  extend: [textFrame, text],
+  class: "ui-table-edge-inputs ui-table",
   variants: {
     ...tableBorderVariants,
+    /**
+     * Sets the side padding at the start of the first column and at the end of
+     * the last column, so the text at the edges of the table lines up with the
+     * content around it. `"none"` puts the text on the edges, such as in prose,
+     * and a length, such as `var(--shell-gutter)`, lines it up with the page.
+     * Numbers scale the spacing token and round to a whole pixel. The caption
+     * and the slots, frames, and sort buttons in the edge cells follow it.
+     * Defaults to the side padding of the other cells. In a container with
+     * `$cover`, it defaults to the padding of the frame that the container
+     * covers, less the margin of the container and the outer border that it
+     * draws at each edge, so the text lines up with the other content of the
+     * frame. When nothing is left, such as in a frame without padding, it stays
+     * the side padding of the cells. The table container, the scroller, and a
+     * cell with `$truncate` clip what reaches past their edges. A slot in an
+     * edge cell also moves into the gutter. So with `"none"` or a small gutter,
+     * the table cuts off the outer focus ring of an edge control, such as a
+     * checkbox in the first column. For a table with controls in its edge
+     * columns, keep the default gutter, or use a gutter with room for the ring.
+     */
+    $gutter(value?: "none" | (string & {}) | number) {
+      if (value == null) return;
+      return {
+        style: {
+          "--table-gutter": getPaddingValue(value === "none" ? 0 : value),
+        },
+      };
+    },
   },
   defaultVariants: {
-    // The cells draw the grid lines from the $border channels, so frame's
-    // computed border type must not react to the truthy $border.
+    // Disable frame borders; cells draw grid lines from the border channels.
     $borderType: "unset",
     $p: 3,
   },
   refine({ variants }) {
-    return { style: getTableEdgeStyle(variants) };
+    return getTableEdge(variants);
   },
 });
 
+/**
+ * A table container that clips the corners of the table and draws its outer
+ * border. It's rounded when it has a border or a surface, or when it covers a
+ * frame, and square otherwise, so a table without visible edges is as square as
+ * the space around it.
+ */
 export const tableContainer = cv({
   extend: [frame],
   class: [
-    // What rounds the table: overflow does not apply to a table box, so a
-    // radius on the table itself is painted over by the corner cells.
-    "overflow-clip",
-    // The container yields to the width its parent gives it, a grid track or
-    // a flex line included, and the scroller takes the overflow. Without this
-    // a parent that sizes to content grows to the table's widest row instead.
-    "min-w-0",
-    // A nested table starts its own edge context. Its table element can still
-    // replace individual inputs that this container supplies.
-    "[--table-edge-color:initial] [--table-edge-alpha:initial] [--table-edge-push:initial]",
-    // The outer borders follow the same channels as the cell borders.
+    "ui-table-container",
+    // Use separate width classes so the border style from `frameBase` sorts
+    // after them.
     "border-s-[calc(var(--table-border-s,0)*1px)]",
     "border-e-[calc(var(--table-border-e,0)*1px)]",
     "border-bs-[calc(var(--table-border-bs,0)*1px)]",
@@ -199,79 +262,82 @@ export const tableContainer = cv({
     ...tableBorderVariants,
   },
   defaultVariants: {
-    // The channel borders replace the frame border machinery, whose computed
-    // default would otherwise react to the truthy $border.
+    // Disable frame borders because the width channels draw the outer borders.
     $borderType: "unset",
-    $rounded: "xl",
+    $rounded(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // A covering container takes its corners from the frame that it covers.
+      if (variants.$cover) return "xl";
+      if (hasVisibleEdges(variants)) return "xl";
+      // With no visible edges, keep the table, rows and focus rings square.
+      return "none";
+    },
+    $forceRounded(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$cover) return false;
+      // A nested frame keeps a concentric radius from the frame around it, so
+      // only a forced radius keeps the container square.
+      return variants.$rounded === "none";
+    },
     $p: "none",
   },
-  refine({ variants }) {
-    return { style: getTableEdgeStyle(variants) };
+  refine({ variants, addClass }) {
+    // The head takes a tint only inside visible edges.
+    if (hasVisibleEdges(variants)) {
+      addClass("ui-table-container--edges");
+    }
+    return getTableEdge(variants);
   },
 });
 
+/** A table caption aligned with the cell content. */
 export const tableCaption = cv({
   extend: [text],
-  class: "px-(--table-px) py-(--table-py) text-start",
+  class: "ui-table-caption",
 });
 
+/** A scrollable table viewport with scrollbars that follow its color scheme. */
 export const tableScroller = cv({
-  class: [
-    "max-h-[inherit] overflow-auto",
-    // Scrollbars follow the surface even when the theme differs from the system
-    // scheme.
-    "ak-dark:scheme-dark ak-light:scheme-light",
-  ],
+  extend: [scroller],
+  class: "ui-table-scroller",
 });
 
+/** A row group with optional sticky positioning and table edge flags. */
 export const tableRowGroup = cv({
   extend: [layer],
-  class: [
-    tableEdgeInputs,
-    "[--table-grid-edge:var(--ak-edge)]",
-    "relative",
-    // Edge flags read by the rows, for the line the table's last row leaves
-    // out and the corners its first and last rows take. Reset them here so a
-    // nested group cannot inherit its outer group's position.
-    "[--table-rowgroup-first:0] [--table-rowgroup-last:0]",
-    "[&:is(thead):first-of-type]:[--table-rowgroup-first:1]",
-    "[:not(:has(>thead))>&:nth-child(1_of_tbody,tfoot)]:[--table-rowgroup-first:1]",
-    "[&:is(tfoot):last-of-type]:[--table-rowgroup-last:1]",
-    "[:not(:has(>tfoot))>&:last-child]:[--table-rowgroup-last:1]",
-  ],
+  class: "ui-table-edge-inputs ui-table-row-group",
   variants: {
     /**
-     * Keeps the row group on screen while the scroller scrolls. It sits above a
-     * pinned cell (see $sticky in tableCell) and above a focused row's ring.
+     * Pins the group above pinned cells and row focus rings while scrolling.
      */
     $sticky: {
-      top: "z-3 sticky top-0",
-      // The line above a group is drawn by the row before it, which scrolls
-      // away from a group pinned at the bottom: the group's first row draws it
-      // in its own box instead, unless it is the table's first row, and the row
-      // before it gives it up.
-      bottom: [
-        "z-3 sticky bottom-0",
-        "[&>tr:first-child]:[--table-row-line-bs:calc(var(--table-row-line)*(1-var(--table-row-first,0)))]",
-        "[:has(+&)>tr:last-child]:[--table-row-line-be:0]",
-      ],
+      top: "ui-table-row-group--sticky-top",
+      bottom: "ui-table-row-group--sticky-bottom",
     },
   },
 });
 
+/**
+ * A table header group with smaller text. In a container with a border or a
+ * surface, the head has a distinct surface too.
+ */
 export const tableHead = cv({
   extend: [tableRowGroup],
   class: "whitespace-nowrap text-sm",
   defaultVariants: {
-    // The header reads as its own band above the rows.
-    $lightnessOffset: 0.5,
+    // Tint only inside visible edges to avoid a floating band. Sticky heads
+    // still paint the surrounding surface to cover rows. Default to no tint
+    // without a container.
+    $lightnessOffset: "calc(var(--table-edges, 0) * 0.5)",
   },
 });
 
+/** A table footer group with optional sticky positioning. */
 export const tableFoot = cv({
   extend: [tableRowGroup],
 });
 
+/** Shared inset borders for table rows and cells. */
 const tableItem = cv({
   extend: [edge],
   variants: {
@@ -297,42 +363,19 @@ const tableItem = cv({
   },
 });
 
+/** A table row with hover, selection, and keyboard focus styles. */
 export const tableRow = cv({
   extend: [tableItem, hover],
-  class: [
-    tableEdgeInputs,
-    // Rows at the group edges forward the flags to their cells. Other rows
-    // must not inherit the position of a row that contains a nested table.
-    "[--table-row-first:0] [--table-row-last:0]",
-    "first-of-type:[--table-row-first:var(--table-rowgroup-first,0)]",
-    "last-of-type:[--table-row-last:var(--table-rowgroup-last,0)]",
-    // The line below the row, which its cells draw in their last row of
-    // pixels; the table's last row has none. The line above it belongs to the
-    // row before, except under a group pinned at the bottom (see
-    // tableRowGroup), which sets --table-row-line-bs on its first row.
-    "[--table-row-line-be:calc(var(--table-row-line)*(1-var(--table-row-last,0)))]",
-    // A row in a state, hovered or selected, takes the line above it as
-    // well: its cells paint it over the row before (see tableCell). The
-    // table's first row has no line above it, and a row that draws its own
-    // needs none.
-    "[--table-row-shadow:calc(var(--table-row-state,0)*(var(--table-row-line)*(1-var(--table-row-first,0))-var(--table-row-line-bs,0)))]",
-    // The container's corners, for the rows at the very top and bottom of the
-    // table, inside the container's own border so the curves stay concentric.
-    // A ring at a corner follows the clip instead of being sliced by it. The
-    // cells read these for their own corners.
-    "[--table-row-radius-bs:calc((var(--ak-frame-radius,0px)-var(--table-border-bs,0)*1px)*var(--table-row-first,0))]",
-    "[--table-row-radius-be:calc((var(--ak-frame-radius,0px)-var(--table-border-be,0)*1px)*var(--table-row-last,0))]",
-  ],
+  class: "ui-table-edge-inputs ui-table-row",
   variants: {
     /**
-     * Tints the row on hover, through `$hoverOffset`, and gives it the lines
-     * around it while it lasts.
+     * Uses `$hoverOffset` to tint the row and its surrounding grid lines on
+     * hover.
      */
-    $hover: "ui-hover:[--table-row-state:1]",
+    $hover: "ui-table-row--hover",
     /**
-     * Draws a ring around the row while it has keyboard focus, and how thick. A
-     * ring set on the row itself paints under a pinned cell, so the ring is a
-     * pseudo-element laid over the cells (see refine).
+     * Sets keyboard focus ring thickness. The ring is a pseudo-element above
+     * the cells so pinned cells cannot cover it.
      */
     $focus: {
       1: "ui-focus-visible:after:border",
@@ -341,15 +384,10 @@ export const tableRow = cv({
       3: "ui-focus-visible:after:border-3",
     },
     /**
-     * Tints the row while it is selected, which `aria-selected="true"` on the
-     * row says: the brand colour mixed into the surface. It goes on the layer
-     * channel, so a hover still steps on top of it. The row takes the lines
-     * around it with the tint.
+     * Tints the row and surrounding grid lines when `aria-selected="true"`.
+     * Hover can still adjust the selected surface.
      */
-    $selected: [
-      "ui-selected:ak-layer-brand ui-selected:ak-layer-mix-15",
-      "ui-selected:[--table-row-state:1]",
-    ],
+    $selected: "ui-table-row--selected",
   },
   defaultVariants: {
     $focus: true,
@@ -359,21 +397,18 @@ export const tableRow = cv({
     },
   },
   refine({ variants, addClass }) {
-    const style = variants.$border ? undefined : getTableEdgeStyle(variants);
-    // A static border has its own color. Keep that color out of the grid and
-    // the hover shadow, which otherwise adds another colored line above it.
+    const tableEdge = variants.$border ? undefined : getTableEdge(variants);
+    // Keep a custom item border color out of the grid lines and hover shadow.
     if (!variants.$border) {
       addClass("[--table-grid-edge:var(--ak-edge)]");
     }
     if (!variants.$focus && !variants.$border) {
-      return { style };
+      return tableEdge;
     }
     addClass([
-      // The row still takes real DOM focus, so the browser's own ring goes.
       "ui-focus-visible:outline-none",
-      // The box sits inside the lines the row's cells hold, the line below
-      // the row and, under a group pinned at the bottom, the one above it.
-      // The z puts it over a pinned cell and under a sticky row group.
+      // Place the ring inside grid lines, above pinned cells and below sticky
+      // groups.
       "after:absolute after:inset-x-0",
       "after:inset-bs-[calc(var(--table-row-line-bs,0)*1px)]",
       "after:inset-be-[calc(var(--table-row-line-be,0)*1px)]",
@@ -386,7 +421,6 @@ export const tableRow = cv({
         "relative after:border-(length:--table-item-border) after:border-(--ak-edge)",
       );
     } else {
-      // A focus-only row creates its border box only while focused.
       addClass(
         "ui-focus-visible:relative after:content-none ui-focus-visible:after:content-['']",
       );
@@ -396,101 +430,38 @@ export const tableRow = cv({
         "ak-outline ak-outline-brand ui-focus-visible:after:border-(--ak-outline)",
       );
     }
-    return { style };
+    return tableEdge;
   },
 });
 
+/**
+ * A table cell with grid borders, keyboard focus, optional column pinning, and
+ * the text variants of `Text`.
+ */
 export const tableCell = cv({
-  extend: [tableItem],
-  class: [
-    tableEdgeInputs,
-    // The header of a sorted column takes the full ink; the sort button in it
-    // says which way (see tableSortIndicator).
-    "aria-[sort=ascending]:ak-ink-100 aria-[sort=descending]:ak-ink-100",
-    // The padding the table computed for its cells (see table).
-    "px-(--table-px) py-(--table-py)",
-    // A cell draws the lines after it: the line below its row (see tableRow)
-    // and the divider after its column, which the last column has none of,
-    // and neither has the column before a cell pinned at the end, which holds
-    // that divider itself (see $sticky). They are borders, so the padding box
-    // is the box inside the lines, which the ring fills (see $focus). The
-    // cell paints no surface of its own by default: the row's shows through.
-    // The lines, the row's edge, lie over it, so a hovered or selected row keeps
-    // its lines in contrast with its tint. A pinned cell is the exception
-    // (see $sticky).
-    "[--table-cell-line-e:var(--table-cell-line)] last:[--table-cell-line-e:0]",
-    "[&:has(+.table-pinned)]:[--table-cell-line-e:0]",
-    "border-bs-[calc(var(--table-row-line-bs,0)*1px)]",
-    "border-be-[calc(var(--table-row-line-be,0)*1px)]",
-    "border-s-[calc(var(--table-cell-line-s,0)*1px)]",
-    "border-e-[calc(var(--table-cell-line-e,0)*1px)]",
-    // One image paints every line: a vertical gradient cut by the same widths
-    // into the four border areas. Its bands, top to bottom, are the line
-    // above the row, a break, the dividers, a break and the line below, so
-    // the dividers stop short of the row lines by $borderInset. The slice
-    // takes plain numbers, which is why the channels are numbers, and it is
-    // physical, so it is restated for right-to-left.
-    "[border-image-source:linear-gradient(var(--table-cell-edge)_calc(var(--table-row-line-bs,0)*1px),transparent_0_calc(var(--table-row-line-bs,0)*1px+var(--table-border-inset,0px)),var(--table-cell-edge)_0_calc(100%-var(--table-row-line-be,0)*1px-var(--table-border-inset,0px)),transparent_0_calc(100%-var(--table-row-line-be,0)*1px),var(--table-cell-edge)_0)]",
-    "[border-image-slice:var(--table-row-line-bs,0)_var(--table-cell-line-e,0)_var(--table-row-line-be,0)_var(--table-cell-line-s,0)]",
-    "rtl:[border-image-slice:var(--table-row-line-bs,0)_var(--table-cell-line-s,0)_var(--table-row-line-be,0)_var(--table-cell-line-e,0)]",
-    // The line above a row in a state, painted over the row before it, whose
-    // border it is: a later cell paints over an earlier one. The first shadow
-    // lies on top, so it is the row's edge over a stripe of the row's own
-    // surface, the same paint as the lines below. For a row in no state the
-    // offset is zero and the shadow stays under the cell.
-    "shadow-[0_calc(var(--table-row-shadow,0)*-1px)_0_var(--table-cell-edge),0_calc(var(--table-row-shadow,0)*-1px)_0_var(--ak-layer)]",
-    // At the container's corners the ring follows the rounding (see
-    // tableRow).
-    "first:rounded-ss-(--table-row-radius-bs) first:rounded-es-(--table-row-radius-be)",
-    "last:rounded-se-(--table-row-radius-bs) last:rounded-ee-(--table-row-radius-be)",
-  ],
+  extend: [tableItem, text],
+  class: "ui-table-edge-inputs ui-table-cell",
   variants: {
     /**
-     * Whether the cell is a header, and which kind.
+     * Whether the cell is a header, and which kind. A header sets `$weight` to
+     * `semibold` by default, and a column header also sets `$ink` to `70`.
      */
     $header: {
       false: "",
-      column: [
-        "ak-ink-70 font-semibold",
-        // A bare choice or icon keeps the body size beside the smaller label.
-        // Slots inside a control keep that control's own explicit size.
-        "[&>.control-slot]:text-(length:--table-size)",
-      ],
-      row: "font-semibold",
+      column: "ui-table-cell--header-column",
+      row: "",
     },
+    /** Aligns and formats the cell for numbers. */
+    $numeric: "ui-table-cell--numeric",
     /**
-     * Aligns and formats the cell for numbers.
-     */
-    $numeric: "text-end tabular-nums",
-    /**
-     * Pins the cell to the start or the end edge of the scroller while the
-     * table scrolls sideways, for the column that names the rows. Set it on
-     * every cell of the column, the head's included. The cell holds the divider
-     * on its scrolling side in its own box, where a neighbour's would slide
-     * under it: after it for a start pin, which every cell draws already, and
-     * before it for an end pin, which the cell before it then leaves out. The
-     * cell paints its row's surface as a layer of its own, so the columns
-     * sliding under it stay hidden, and the z puts it above the other cells and
-     * below a sticky row group. Chromium paints a cell only up to the whole
-     * device pixel its box ends on, so a column that ends on a fraction would
-     * let the content sliding under the cell show through the remainder: the
-     * pseudo-element paints the row's surface over that hair, one pixel past
-     * the scrolling edge, where the neighbour's surface is the same colour.
+     * Pins a column to the scrolling edge. Set on every cell, including its
+     * header. The cell paints its row surface and owns the divider facing
+     * scrolling content. A one-pixel extension covers Chromium gaps at
+     * fractional device-pixel edges.
      */
     $sticky: {
-      start: [
-        "z-1 sticky inset-s-0",
-        "after:absolute after:inset-y-0 after:w-px",
-        "after:inset-e-[calc(-1px-var(--table-cell-line-e,0)*1px)]",
-        "after:bg-(--ak-layer) after:pointer-events-none",
-      ],
-      end: [
-        "table-pinned z-1 sticky inset-e-0",
-        "[--table-cell-line-s:var(--table-cell-line)]",
-        "after:absolute after:inset-y-0 after:w-px",
-        "after:inset-s-[calc(-1px-var(--table-cell-line-s,0)*1px)]",
-        "after:bg-(--ak-layer) after:pointer-events-none",
-      ],
+      start: "ui-table-cell--sticky-start",
+      end: "ui-table-cell--sticky-end",
     },
     /**
      * Draws a ring inside the cell while it has keyboard focus, and how thick.
@@ -503,17 +474,23 @@ export const tableCell = cv({
       3: "ui-focus-visible:inset-ring-3",
     },
     /**
-     * Sizes the column to its content, for a checkbox or an icon column. The
-     * table is laid out automatically, so the surplus width still spreads over
-     * every column; give one other column `$grow` to take all of it. In
-     * declarative rows both come from the head cell and reach the column.
+     * Sizes the column to its content. Give another column `$grow` to absorb
+     * extra width. Declarative rows inherit this from the header cell.
      */
-    $fit: "w-0 whitespace-nowrap",
+    $fit: "ui-table-cell--fit",
     /**
      * Takes the surplus width of the table, so a `$fit` column stays at its
      * content width.
      */
     $grow: "w-full",
+    /**
+     * Truncates the text of the cell to one line with an ellipsis. The text
+     * doesn't widen the column, so the column takes its width from `$grow` on
+     * its header, or from a width class. In a `TableCellContent` or a
+     * `TableCellFrame`, also set `$truncate` on each `TableCellText` that can
+     * be long.
+     */
+    $truncate: "ui-table-cell--truncate",
   },
   defaultVariants: {
     $header: false,
@@ -522,10 +499,23 @@ export const tableCell = cv({
       if (variants.$sticky) {
         return defaultValue ?? true;
       }
-      // A transparent layer lets the row show through until a cell modifier
-      // asks it to paint, while retaining the modifier's color context.
-      if (defaultValue === true) return "transparent";
-      return defaultValue;
+      if (defaultValue !== true) return defaultValue;
+      // Cells with their own edge colors need a local layer to resolve borders
+      // and grid lines.
+      if (hasOwnEdge(variants)) return "transparent";
+      // Keep the row surface visible until a cell modifier paints its own
+      // layer. Until then, the cell takes the grid edge of its row.
+      return getStructuralLayer(variants);
+    },
+    $ink(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$header !== "column") return;
+      return 70;
+    },
+    $weight(defaultValue, variants) {
+      if (defaultValue != null && defaultValue !== "auto") return defaultValue;
+      if (!variants.$header) return defaultValue;
+      return "semibold";
     },
   },
   refine({ variants, addClass }) {
@@ -552,43 +542,62 @@ export const tableCell = cv({
 });
 
 /**
- * The control of a sortable column header: a button that runs edge to edge over
- * the header cell, with the label where the plain header put it and a
- * `tableSortIndicator` after it. The header cell's `aria-sort` says how the
- * column is sorted; the button paints its hover against the head band.
+ * A slot frame that covers its table cell, for slots beside the text of the
+ * cell, such as an icon or an avatar. Its text starts where the text of the
+ * column starts, and its slots sit as far from the side line as from the top
+ * line.
+ */
+export const tableCellFrame = cv({
+  extend: [slotFrame],
+  defaultVariants: {
+    $cover: true,
+  },
+});
+
+/**
+ * A slot in a table cell or in a `TableCellFrame`, such as an icon, a badge, or
+ * a button. It moves into the side padding of the cell, so it sits as far from
+ * the side line as from the top line. A `box` slot is one line tall by default,
+ * so it fits a badge or an icon button but shrinks a button with text.
+ */
+export const tableCellSlot = cv({
+  extend: [slotFrameSlot],
+});
+
+/**
+ * Stacks lines of text in a table cell or in a `TableCellFrame`, such as a name
+ * and an email. In a frame, it fills the free space in the row, so the slots
+ * after it sit at the end.
+ */
+export const tableCellContent = cv({
+  extend: [slotFrameContent],
+});
+
+/**
+ * Text in a table cell, in a `TableCellFrame`, or in a `TableCellContent`, with
+ * the text variants of `Text`.
+ */
+export const tableCellText = cv({
+  extend: [slotFrameText],
+  class: "ui-table-cell-text",
+});
+
+/**
+ * A sorting button that fills its header cell and aligns with the column text.
+ * The header cell supplies `aria-sort`.
  */
 export const tableSortButton = cv({
   extend: [button],
   class: [
-    // The cover reads the table's padding channels, registered lengths the
-    // button's own frame leaves alone, where a frame cover would read the
-    // frame padding the button has moved on. The negative margins take the
-    // cell padding back, and the width is written out because a block-level
-    // button still shrink-wraps.
-    "-my-(--table-py) -mx-(--table-px)",
-    "w-[calc(100%+var(--table-px)*2)]",
-    "justify-start text-start",
-    // The header's own weight and ink, which the button would otherwise set:
-    // a sorted column's header is darker than the others.
-    "[font-weight:inherit] text-inherit",
-    // The label comes up to the full ink with the pointer or the keyboard on
-    // it, and the indicator reads the same channel, a share of the ink from
-    // 0 to 1 (see tableSortIndicator).
-    "[--table-sort-ink:0.4]",
-    "ui-hover:ak-ink-100 ui-hover:[--table-sort-ink:1]",
-    "ui-focus-visible:ak-ink-100 ui-focus-visible:[--table-sort-ink:1]",
-    // A header cell at a corner of the table takes the container's rounding
-    // (see tableCell). The button covers the cell to its edges, so its ring
-    // takes the same corners instead of being cut by the container's clip.
-    // The frame's radius is one value for all four corners, so the corners
-    // are inherited instead, by a utility that sorts after the frame's own.
-    "rounded-[inherit]",
+    "ui-table-sort-button",
+    // These classes override text color from `ink` and alpha from `hover`.
+    "text-inherit",
+    "ui-hover:ak-ink-100",
   ],
   variants: {
     /**
-     * Extends the ring offsets with `inset`, which draws the ring inside the
-     * button: it covers the cell to its edges, where a ring outside it would
-     * run under the neighbouring cells.
+     * Sets focus ring spacing. `inset` keeps the ring within the cell;
+     * inherited offsets remain available.
      */
     $focusOffset: {
       inset: "-outline-offset-2",
@@ -600,8 +609,8 @@ export const tableSortButton = cv({
     $numeric: "flex-row-reverse",
   },
   defaultVariants: {
-    // The plain cell padding on both axes: the control's optical side padding
-    // would move the label off the column under it.
+    // Use cell padding without another optical inset, keeping the label aligned
+    // with its column.
     $p: "var(--table-py)",
     $px: "var(--table-px)",
     $rounded: "none",
@@ -610,19 +619,17 @@ export const tableSortButton = cv({
 });
 
 /**
- * The sort indicator in a `tableSortButton`: a pair of chevrons while the
- * column is not sorted, kept faint so the column still reads as sortable, and
- * one arrow once it is, which the header cell's `aria-sort` turns around for a
- * descending sort.
+ * A sort indicator with faint chevrons when unsorted and a direction arrow set
+ * by the header cell's `aria-sort`.
  */
 export const tableSortIndicator = cv({
   extend: [buttonSlot],
   class: [
-    // The glyph runs a little past the text size; the slot box stays a named
-    // step, which only decides where the glyph centres.
-    "[--slot-icon-size:1.1em]",
-    "transition-[rotate] duration-150 motion-reduce:transition-none",
-    "in-aria-[sort=descending]:rotate-180",
+    "ui-table-sort-indicator",
+    // Use a class so reduced motion overrides caller transitions on the
+    // indicator.
+    "motion-reduce:transition-none",
+    // This class overrides the alpha from `ink` for unsorted columns.
     "in-aria-[sort=none]:ak-ink-(--table-sort-ink)",
   ],
   defaultVariants: {

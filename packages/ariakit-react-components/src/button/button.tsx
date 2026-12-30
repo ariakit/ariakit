@@ -37,7 +37,11 @@ export const useButton = createHook<TagName, ButtonOptions>(
 
     useEffect(() => {
       if (!ref.current) return;
-      setIsNativeButton(isButton(ref.current));
+      const nextIsNativeButton = isButton(ref.current);
+      // A redundant update would make the next click or key press render twice.
+      if (nextIsNativeButton === isNativeButton) return;
+      setIsNativeButton(nextIsNativeButton);
+      // oxlint-disable-next-line exhaustive-deps -- detect only on mount
     }, []);
 
     props = {

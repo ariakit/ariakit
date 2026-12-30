@@ -1,0 +1,5 @@
+{
+  "title": "Badge",
+  "description": "A list of trail guides with a Badge beside each title. The draft uses the neutral tint, and $layer colors the other publication states. Use it for short status labels that people can scan down a column.",
+  "componentDescription": "Use it for a short label beside other content, such as a status, a count, or a category."
+}

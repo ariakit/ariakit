@@ -1,5 +1,28 @@
 # @ariakit/react-store
 
+## 0.1.16
+
+- Added a private hook that Ariakit components use to read the state of one item of a list, and to only check it again when that item changes.
+- Updated dependencies: `@ariakit/react-utils@0.2.11`, `@ariakit/store@0.1.14`, `@ariakit/utils@0.2.5`
+
+## 0.1.15
+
+- Updated dependencies: `@ariakit/react-utils@0.2.10`, `@ariakit/store@0.1.13`, `@ariakit/utils@0.2.4`
+
+## 0.1.14
+
+- Fixed `useStoreStateObject` keeping fields that the current selection object no longer includes and omitting newly selected fields whose value is `undefined`.
+- Fixed `useStoreStateObject` changing results that it had already returned, so consumers can compare a previous result with the current one to detect changed fields.
+- Updated dependencies: `@ariakit/utils@0.2.3`, `@ariakit/store@0.1.12`, `@ariakit/react-utils@0.2.9`
+
+## 0.1.13
+
+- Updated dependencies: `@ariakit/utils@0.2.2`, `@ariakit/react-utils@0.2.8`, `@ariakit/store@0.1.11`
+
+## 0.1.12
+
+- Updated dependencies: `@ariakit/react-utils@0.2.7`
+
 ## 0.1.11
 
 - Updated dependencies: `@ariakit/utils@0.2.1`, `@ariakit/react-utils@0.2.6`, `@ariakit/store@0.1.10`
@@ -83,9 +106,9 @@ React components now use keyed selector subscriptions internally.
 The shared utility and store helpers are now available as pure ESM packages with a single public entrypoint:
 
 ```ts
-import { invariant } from "@ariakit/utils";
-import { createStore } from "@ariakit/store";
 import { useStoreState } from "@ariakit/react-store";
+import { createStore } from "@ariakit/store";
+import { invariant } from "@ariakit/utils";
 ```
 
 React consumers importing from `@ariakit/react` can continue to use `useStoreState` there. The standalone store packages are available for direct utility imports, and `@ariakit/react-components/store` exposes the React store helpers for component internals.

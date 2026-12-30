@@ -1,0 +1,113 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { getEntry, render } from "astro:content";
+import type { AppExample } from "./app.ts";
+import type { ComponentRecipeEntry, PreviewOwnerEntry } from "./content.ts";
+import type { Framework } from "./schemas.ts";
+
+/**
+ * Returns the examples of a gallery that the framework of the page renders, in
+ * page order, from the fields that `remarkGalleryExamples` adds to its remark
+ * plugin frontmatter.
+ */
+export async function getGalleryExamples(
+  frontmatter: Record<string, unknown> | undefined,
+  framework: Framework,
+) {
+  const examples = frontmatter?.examples;
+  if (!Array.isArray(examples)) return [];
+  const getSet = (value: unknown) => new Set(Array.isArray(value) ? value : []);
+  const tile = getSet(frontmatter?.tileExamples);
+  const wide = getSet(frontmatter?.wideExamples);
+  const previews = await Promise.all(
+    examples.map(async (previewId: unknown) => {
+      if (typeof previewId !== "string") return;
+      return getEntry("previews", previewId);
+    }),
+  );
+  // A card renders nothing for a framework that its preview doesn't support.
+  return previews.flatMap((preview): AppExample[] => {
+    if (!preview) return [];
+    if (!preview.data.frameworks.includes(framework)) return [];
+    return [
+      {
+        previewId: preview.id,
+        title: preview.data.title,
+        plus: preview.data.plus,
+        fullscreen: preview.data.fullscreen,
+        tile: tile.has(preview.id),
+        wide: wide.has(preview.id),
+      },
+    ];
+  });
+}
+
+// The site navigation counts the examples of every entry on each page, so
+// production builds read each gallery once. Development reads stay uncached, so
+// gallery edits show up.
+const entryGalleryCache = new Map<string, Promise<AppExample[]>>();
+
+/** Returns the examples of the page gallery of an entry, in page order. */
+function getEntryGalleryExamples(
+  entry: PreviewOwnerEntry,
+  framework: Framework,
+) {
+  const root = entry.collection === "recipes" ? "recipes" : "docs/components";
+  const galleryId = `${root}/${entry.id}`;
+  const cacheKey = `${framework}:${galleryId}`;
+  const cached = import.meta.env.PROD && entryGalleryCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  const read = async (): Promise<AppExample[]> => {
+    const gallery = await getEntry("galleries", galleryId);
+    if (!gallery) return [];
+    const { remarkPluginFrontmatter } = await render(gallery);
+    return getGalleryExamples(remarkPluginFrontmatter, framework);
+  };
+  const examples = read();
+  if (import.meta.env.PROD) {
+    entryGalleryCache.set(cacheKey, examples);
+  }
+  return examples;
+}
+
+export interface GetEntryExamplesParams {
+  entry: PreviewOwnerEntry;
+  framework: Framework;
+  recipes: ComponentRecipeEntry[];
+}
+
+/**
+ * Returns the examples that demonstrate an entry, in page order, which the
+ * sidebar counts. A component also lists the examples of the recipes that list
+ * it in their `components` frontmatter, after its own.
+ */
+export async function getEntryExamples({
+  entry,
+  framework,
+  recipes,
+}: GetEntryExamplesParams) {
+  const entries =
+    entry.collection === "recipes"
+      ? [entry]
+      : [
+          entry,
+          ...recipes.filter((recipe) =>
+            recipe.data.components.some(
+              (component) => component.id === entry.id,
+            ),
+          ),
+        ];
+  const galleries = await Promise.all(
+    entries.map((entry) => getEntryGalleryExamples(entry, framework)),
+  );
+  return galleries.flat();
+}

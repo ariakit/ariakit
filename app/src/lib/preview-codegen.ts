@@ -28,7 +28,7 @@ interface PreviewCodegenResult {
 
 interface PreviewHydrationAdapter {
   fileExtension: string;
-  generate(importPath: string): string;
+  generate(importPath: string, id: string): string;
 }
 
 const previewCodegenDirs = new Map<string, string>();
@@ -54,8 +54,8 @@ export function getRelativeImportPath(fromFile: string, toFile: string) {
 }
 
 function createWrappedPreviewClientGenerator(hydrationModule: string) {
-  return (importPath: string) =>
-    `import { withPreviewHydration } from ${JSON.stringify(hydrationModule)};\nimport Preview from ${JSON.stringify(importPath)};\n\nexport default withPreviewHydration(Preview);\n`;
+  return (importPath: string, id: string) =>
+    `import { withPreviewHydration } from ${JSON.stringify(hydrationModule)};\nimport Preview from ${JSON.stringify(importPath)};\n\nexport default withPreviewHydration(Preview, ${JSON.stringify(id)});\n`;
 }
 
 const previewHydrationAdapters: Partial<
@@ -111,7 +111,11 @@ export function getPreviewContentFile(previewsDir: string, id: string) {
   return join(dirname(getPreviewFile(previewsDir, id)), "preview.mdx");
 }
 
-async function writeFileIfChanged(file: string, content: string) {
+/**
+ * Writes a generated file and returns whether its content changed. An unchanged
+ * file keeps its modification time, so its watchers stay quiet.
+ */
+export async function writeFileIfChanged(file: string, content: string) {
   try {
     const current = await fs.readFile(file, "utf8");
     if (current === content) return false;
@@ -140,6 +144,19 @@ function generatePreviewWrapper(preview: DiscoveredPreview, file: string) {
   const sourceImports: string[] = [];
   const sourceEntries: string[] = [];
   const componentEntries: string[] = [];
+  // The server file runs only here, while Astro renders the page. Its result
+  // becomes props of each example, so the browser never loads its imports.
+  let loadProps = "";
+  let propsSpread = "";
+  if (preview.serverFile) {
+    const serverImportPath = getRelativeImportPath(file, preview.serverFile);
+    componentImports.push(
+      `import { getPreviewLoadContext } from "#app/lib/code-files.ts";`,
+      `import { load } from ${JSON.stringify(serverImportPath)};`,
+    );
+    loadProps = `\nconst props = await load(getPreviewLoadContext(${JSON.stringify(preview.id)}));\n`;
+    propsSpread = " {...props}";
+  }
   for (const framework of frameworks) {
     const entryFile = preview.entryFiles[framework];
     invariant(entryFile, `Missing ${framework} entry file for ${preview.id}`);
@@ -164,11 +181,14 @@ function generatePreviewWrapper(preview: DiscoveredPreview, file: string) {
       sourceEntries.push(`  ${JSON.stringify(framework)}: source${variable},`);
     }
     const directive = adapter ? " client:load" : "";
+    // Only React sandboxes have an isolated page.
+    const isolated =
+      framework === "react" ? " isolated={Astro.locals.previewIsolated}" : "";
     componentEntries.push(
-      `  <${variable}Example${directive} slot=${JSON.stringify(framework)} />`,
+      `  <${variable}Example${directive}${isolated}${propsSpread} slot=${JSON.stringify(framework)} />`,
     );
   }
-  return `---\nimport PreviewFramework from "#app/components/preview-framework.astro";\n${componentImports.join("\n")}\n\n${sourceImports.join("\n")}\n\nexport const source = {\n${sourceEntries.join("\n")}\n};\n---\n\n<PreviewFramework>\n${componentEntries.join("\n")}\n</PreviewFramework>\n`;
+  return `---\nimport PreviewFramework from "#app/components/preview-framework.astro";\n${componentImports.join("\n")}\n\n${sourceImports.join("\n")}\n\nexport const source = {\n${sourceEntries.join("\n")}\n};\n${loadProps}---\n\n<PreviewFramework>\n${componentEntries.join("\n")}\n</PreviewFramework>\n`;
 }
 
 function generatePreviewContent() {
@@ -238,8 +258,10 @@ export async function writePreviewCodegen({
       const importPath = getRelativeImportPath(clientFile, entryFile);
       generatedFiles.add(clientFile);
       changed =
-        (await writeFileIfChanged(clientFile, adapter.generate(importPath))) ||
-        changed;
+        (await writeFileIfChanged(
+          clientFile,
+          adapter.generate(importPath, preview.id),
+        )) || changed;
     }
     changed =
       (await writeFileIfChanged(file, generatePreviewWrapper(preview, file))) ||

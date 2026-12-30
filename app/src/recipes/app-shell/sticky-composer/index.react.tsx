@@ -1,0 +1,404 @@
+import * as ak from "@ariakit/react";
+import type { AvatarProps } from "@ariakit/ui/components/avatar.ariakit.react";
+import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
+import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
+import {
+  Button,
+  ButtonLabel,
+  ButtonSlot,
+} from "@ariakit/ui/components/button.ariakit.react";
+import { Input } from "@ariakit/ui/components/input.ariakit.react";
+import {
+  Nav,
+  NavGroup,
+  NavGroupLabel,
+  NavLink,
+  NavLinkLabel,
+  NavList,
+  NavSlot,
+} from "@ariakit/ui/components/nav.ariakit.react";
+import {
+  Shell,
+  ShellFooter,
+  ShellCenter,
+  ShellHeader,
+  ShellStart,
+  ShellEnd,
+  ShellMain,
+  ShellMainBody,
+  ShellSidebar,
+  ShellSidebarBody,
+  ShellSidebarFooter,
+  ShellSidebarHeader,
+} from "@ariakit/ui/components/shell.ariakit.react";
+import {
+  ChevronDown,
+  Hash,
+  Hexagon,
+  PanelLeft,
+  SendHorizontal,
+  Users,
+} from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+
+interface Person {
+  id: string;
+  name: string;
+  hue: "green" | "red" | "blue" | "orange" | "magenta";
+  online: boolean;
+}
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("");
+}
+
+interface PersonAvatarProps extends AvatarProps {
+  person: Person;
+}
+
+// The name follows each avatar, so the avatars stay decorative.
+function PersonAvatar({ person, ...props }: PersonAvatarProps) {
+  return (
+    <Avatar $layer="brand" $hue={person.hue} {...props}>
+      {getInitials(person.name)}
+    </Avatar>
+  );
+}
+
+export default function Example() {
+  const [channelsOpen, setChannelsOpen] = useState(true);
+  const channelsId = useId();
+  const [membersOpen, setMembersOpen] = useState(true);
+  const membersId = useId();
+  const [messages, setMessages] = useState(initialMessages);
+  const [draft, setDraft] = useState("");
+  const messagesRef = useRef<HTMLOListElement>(null);
+  const onlineCount = members.filter((person) => person.online).length;
+  return (
+    <Shell>
+      <ShellSidebar
+        id={channelsId}
+        open={channelsOpen}
+        $width="sm"
+        aria-label="Workspace"
+        landmark="nav"
+      >
+        <ShellSidebarHeader>
+          <Button className="w-full justify-start">
+            <ButtonSlot>
+              <Hexagon strokeWidth={1.5} />
+            </ButtonSlot>
+            <ButtonLabel $grow>Acme Inc</ButtonLabel>
+            <ButtonSlot>
+              <ChevronDown />
+            </ButtonSlot>
+          </Button>
+        </ShellSidebarHeader>
+        <ShellSidebarBody>
+          <Nav $cover list={false} bar={{ $offset: "halfway" }}>
+            <NavGroup>
+              <NavGroupLabel>Channels</NavGroupLabel>
+              <NavList>
+                {channels.map((channel) => (
+                  <NavLink
+                    key={channel.name}
+                    href={`#${channel.name}`}
+                    aria-current={channel.current ? "page" : undefined}
+                  >
+                    <NavSlot>
+                      <Hash strokeWidth={1.5} />
+                    </NavSlot>
+                    <NavLinkLabel>{channel.name}</NavLinkLabel>
+                    {channel.unread > 0 && (
+                      <NavSlot $kind="box">
+                        <Badge $kind="solid" $round>
+                          {channel.unread}
+                        </Badge>
+                      </NavSlot>
+                    )}
+                  </NavLink>
+                ))}
+              </NavList>
+            </NavGroup>
+            <NavGroup>
+              <NavGroupLabel>Direct messages</NavGroupLabel>
+              <NavList>
+                {directMessages.map(({ person, unread }) => (
+                  <NavLink key={person.id} href={`#${person.id}`}>
+                    <NavSlot $kind="box" $size={6}>
+                      <PersonAvatar person={person} />
+                    </NavSlot>
+                    <NavLinkLabel className="truncate">
+                      {person.name}
+                    </NavLinkLabel>
+                    {unread > 0 && (
+                      <NavSlot $kind="box">
+                        <Badge $kind="solid" $round>
+                          {unread}
+                        </Badge>
+                      </NavSlot>
+                    )}
+                  </NavLink>
+                ))}
+              </NavList>
+            </NavGroup>
+          </Nav>
+        </ShellSidebarBody>
+        <ShellSidebarFooter className="flex items-center gap-2">
+          <PersonAvatar person={lucia} $size={8} />
+          <div className="min-w-0 text-sm">
+            <p className="truncate font-semibold">{lucia.name}</p>
+            <p className="ak-ink-70 truncate text-xs">In a meeting</p>
+          </div>
+        </ShellSidebarFooter>
+      </ShellSidebar>
+      {/* The nested shell takes the outer shell's main cell. */}
+      <Shell>
+        <ShellHeader>
+          <ShellStart $shrink className="flex min-w-0 items-center gap-2">
+            <Button
+              className="@max-3xl/shell:hidden"
+              aria-label="Toggle channels"
+              aria-expanded={channelsOpen}
+              aria-controls={channelsId}
+              onClick={() => setChannelsOpen((open) => !open)}
+            >
+              <ButtonSlot>
+                <PanelLeft />
+              </ButtonSlot>
+            </Button>
+            <Hash className="size-4 shrink-0" />
+            <ak.Heading className="text-base font-medium">design</ak.Heading>
+            <span className="ak-ink-70 truncate text-sm">
+              Design reviews and component feedback
+            </span>
+          </ShellStart>
+          <ShellEnd>
+            <Button
+              className="ui-shell-max-3xl:hidden"
+              aria-label="Toggle members"
+              aria-expanded={membersOpen}
+              aria-controls={membersId}
+              onClick={() => setMembersOpen((open) => !open)}
+            >
+              <ButtonSlot>
+                <Users />
+              </ButtonSlot>
+            </Button>
+          </ShellEnd>
+        </ShellHeader>
+        <ShellSidebar
+          id={membersId}
+          open={membersOpen}
+          $side="end"
+          $width="sm"
+          aria-label="Members"
+          landmark="aside"
+        >
+          <ShellSidebarBody>
+            <p className="font-semibold">Members</p>
+            <p className="ak-ink-70 mt-1 text-xs">{onlineCount} online</p>
+            <ul className="mt-3 grid gap-3">
+              {members.map((person) => (
+                <li key={person.id} className="flex items-center gap-2 text-sm">
+                  <PersonAvatar person={person} />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{person.name}</p>
+                    <p className="ak-ink-70 truncate text-xs">
+                      {person.online ? "Online" : "Away"}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </ShellSidebarBody>
+        </ShellSidebar>
+        <ShellMain>
+          <ShellMainBody>
+            <p className="ak-ink-70 py-4 text-center text-xs">Today</p>
+            <ol
+              ref={messagesRef}
+              aria-label="Messages"
+              className="grid gap-5 pb-6"
+            >
+              {messages.map((message) => (
+                <li key={message.id} className="flex gap-3">
+                  <PersonAvatar person={message.author} $size={8} />
+                  <div className="min-w-0">
+                    <p className="flex items-baseline gap-2">
+                      <span className="font-semibold">
+                        {message.author.name}
+                      </span>
+                      <time className="ak-ink-70 text-xs">{message.time}</time>
+                    </p>
+                    <p className="ak-ink-80 text-sm/6">{message.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </ShellMainBody>
+        </ShellMain>
+        <ShellFooter $sticky $blur>
+          <ShellCenter $grow>
+            <form
+              className="flex w-full gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const text = draft.trim();
+                if (!text) {
+                  return;
+                }
+                flushSync(() => {
+                  setMessages((previous) => [
+                    ...previous,
+                    {
+                      id: previous.length + 1,
+                      author: lucia,
+                      time: "Now",
+                      text,
+                    },
+                  ]);
+                });
+                setDraft("");
+                // The sent message can start below the sticky composer.
+                messagesRef.current?.lastElementChild?.scrollIntoView({
+                  block: "nearest",
+                });
+              }}
+            >
+              <Input
+                aria-label="Message"
+                placeholder="Message #design"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                className="w-full min-w-0"
+              />
+              <Button type="submit" aria-label="Send message" $layer="brand">
+                <ButtonSlot>
+                  <SendHorizontal />
+                </ButtonSlot>
+              </Button>
+            </form>
+          </ShellCenter>
+        </ShellFooter>
+      </Shell>
+    </Shell>
+  );
+}
+
+const lucia: Person = {
+  id: "lucia",
+  name: "Lucia Romero",
+  hue: "green",
+  online: true,
+};
+
+const dan: Person = {
+  id: "dan",
+  name: "Dan Kowalski",
+  hue: "red",
+  online: true,
+};
+
+const helen: Person = {
+  id: "helen",
+  name: "Helen Ito",
+  hue: "blue",
+  online: true,
+};
+
+const victor: Person = {
+  id: "victor",
+  name: "Victor Lund",
+  hue: "orange",
+  online: false,
+};
+
+const ruth: Person = {
+  id: "ruth",
+  name: "Ruth Adeyemi",
+  hue: "magenta",
+  online: true,
+};
+
+const members = [dan, helen, victor, ruth];
+
+const channels = [
+  { name: "general", unread: 0, current: false },
+  { name: "design", unread: 4, current: true },
+  { name: "launch", unread: 2, current: false },
+  { name: "random", unread: 0, current: false },
+];
+
+const directMessages = [
+  { person: dan, unread: 1 },
+  { person: helen, unread: 0 },
+  { person: victor, unread: 0 },
+];
+
+const initialMessages = [
+  { id: 1, author: dan, time: "9:02", text: "Morning! Avatars are in Figma." },
+  { id: 2, author: helen, time: "9:04", text: "Do small sizes read at 24px?" },
+  { id: 3, author: dan, time: "9:05", text: "Yes, I checked the badge too." },
+  {
+    id: 4,
+    author: lucia,
+    time: "9:11",
+    text: "Composer now sits under thread.",
+  },
+  {
+    id: 5,
+    author: victor,
+    time: "9:15",
+    text: "Can the composer stay visible?",
+  },
+  { id: 6, author: lucia, time: "9:17", text: "Yes, it sticks to the bottom." },
+  {
+    id: 7,
+    author: ruth,
+    time: "9:22",
+    text: "Keyboard order follows reading.",
+  },
+  {
+    id: 8,
+    author: helen,
+    time: "9:26",
+    text: "Members panel collapses on mobile.",
+  },
+  { id: 9, author: dan, time: "9:31", text: "Shared the new empty state." },
+  {
+    id: 10,
+    author: lucia,
+    time: "9:34",
+    text: "Love it. Same copy for #launch?",
+  },
+  { id: 11, author: victor, time: "9:40", text: "Release build is green." },
+  {
+    id: 12,
+    author: ruth,
+    time: "9:43",
+    text: "Two flaky tests pass on rerun.",
+  },
+  {
+    id: 13,
+    author: helen,
+    time: "9:50",
+    text: "Opened a ticket for Safari tooltips.",
+  },
+  {
+    id: 14,
+    author: dan,
+    time: "9:58",
+    text: "I will pair with Helen after lunch.",
+  },
+  {
+    id: 15,
+    author: lucia,
+    time: "10:05",
+    text: "Great. Final specs before review.",
+  },
+];

@@ -1,0 +1,505 @@
+import axe from "axe-core";
+import { expect, test, beforeEach, describe } from "vitest";
+import { commands } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
+
+interface ContrastData {
+  bgColor?: string;
+  contrastRatio?: number;
+  fgColor?: string;
+}
+
+function getSectionTextNodeLabel(section: Element) {
+  // React renders `0 && <div />` as a text node, so fall back to the section's
+  // own direct text content when no labelled element has visible text.
+  for (const node of Array.from(section.childNodes)) {
+    if (node.nodeType !== Node.TEXT_NODE) {
+      continue;
+    }
+    const textContent = node.textContent?.trim();
+    if (textContent) {
+      return textContent;
+    }
+  }
+  return "";
+}
+
+function getSectionLabel(section: Element) {
+  const labelledBy = section.getAttribute("aria-labelledby");
+  if (!labelledBy) {
+    return null;
+  }
+  const labelElement = document.getElementById(labelledBy);
+  const label = labelElement?.textContent?.trim();
+  if (label) {
+    return label;
+  }
+  return getSectionTextNodeLabel(section) || null;
+}
+
+function extractComputedCSS() {
+  interface CSSBranch {
+    class: string;
+    children: Record<string, CSSNode>;
+  }
+
+  type CSSNode = string | CSSBranch;
+
+  const COLOR_NUMBER_PRECISION = 4;
+  const LCH_CHROMA_PRECISION = 2;
+  const LCH_HUE_PRECISION = 3;
+  const LCH_HUELESS_CHROMA = 1;
+  const colorNumberRegex = /-?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?/gi;
+
+  const roundColorNumber = (
+    value: string,
+    precision = COLOR_NUMBER_PRECISION,
+  ) => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+      return value;
+    }
+    const factor = 10 ** precision;
+    const rounded = Math.round(number * factor) / factor;
+    return Object.is(rounded, -0) ? "0" : String(rounded);
+  };
+
+  const getColorChannelNumber = (value: string) => {
+    if (value === "none") {
+      return 0;
+    }
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  };
+
+  const formatPolarColor = (str: string) => {
+    const match = /^lch\((.*)\)$/.exec(str.trim());
+    if (!match) {
+      return null;
+    }
+    const [, content] = match;
+    if (!content) {
+      return null;
+    }
+    const [colorContent, alphaContent] = content.split(/\s*\/\s*/);
+    const colorChannels = colorContent?.trim().split(/\s+/) ?? [];
+    const [lightness, chroma, hue] = colorChannels;
+    if (!lightness || !chroma || !hue) {
+      return null;
+    }
+    const chromaNumber = getColorChannelNumber(chroma);
+    const normalizedHue =
+      chromaNumber != null && Math.abs(chromaNumber) < LCH_HUELESS_CHROMA
+        ? "0"
+        : hue;
+    const result = [
+      roundColorNumber(lightness),
+      roundColorNumber(chroma, LCH_CHROMA_PRECISION),
+      roundColorNumber(normalizedHue, LCH_HUE_PRECISION),
+    ];
+    if (alphaContent) {
+      result.push("/", roundColorNumber(alphaContent));
+    }
+    return `lch(${result.join("_")})`;
+  };
+
+  const formatCssValue = (value: string) => {
+    return value
+      .trim()
+      .replace(colorNumberRegex, (value) => roundColorNumber(value))
+      .replace(/\s+/g, "_");
+  };
+
+  const formatColor = (str: string): string | null => {
+    if (!str || str === "transparent" || str === "rgba(0, 0, 0, 0)") {
+      return null;
+    }
+    const polarColor = formatPolarColor(str);
+    if (polarColor) {
+      return polarColor;
+    }
+    return formatCssValue(str);
+  };
+
+  const formatShadow = (str: string): string | null => {
+    if (!str || str === "none") {
+      return null;
+    }
+    // Split into individual shadow layers (split at top-level commas)
+    const layers: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < str.length; i++) {
+      const character = str[i];
+      if (character === "(") {
+        depth += 1;
+        continue;
+      }
+      if (character === ")") {
+        depth -= 1;
+        continue;
+      }
+      if (character === "," && depth === 0) {
+        layers.push(str.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    layers.push(str.slice(start).trim());
+    // Filter out transparent shadow layers
+    const visible = layers.filter(
+      (layer) => !layer.startsWith("rgba(0, 0, 0, 0)"),
+    );
+    if (visible.length === 0) {
+      return null;
+    }
+    const formatted = visible
+      .join(", ")
+      .replace(
+        /oklch\([^)]+\)|lch\([^)]+\)|rgba?\([^)]+\)|color\(srgb[^)]+\)/g,
+        (m) => formatColor(m) ?? m,
+      );
+    return formatted.replaceAll(" ", "_");
+  };
+
+  const isZero = (v: string) => {
+    return v === "0px" || v === "0";
+  };
+
+  const compact = (
+    values: readonly string[],
+    prefix: string,
+    parts: readonly string[],
+  ) => {
+    if (values.every(isZero)) {
+      return [];
+    }
+    if (new Set(values).size === 1) {
+      const value = values[0];
+      if (value == null) {
+        return [];
+      }
+      return [`${prefix}-[${value}]`];
+    }
+    const result: string[] = [];
+    for (const [index, value] of values.entries()) {
+      const part = parts[index];
+      if (!part || isZero(value)) {
+        continue;
+      }
+      result.push(`${part}-[${value}]`);
+    }
+    return result;
+  };
+
+  const compactCorners = (tl: string, tr: string, br: string, bl: string) => {
+    if (isZero(tl) && isZero(tr) && isZero(br) && isZero(bl)) {
+      return [];
+    }
+    if (tl === tr && tr === br && br === bl) {
+      return [`rounded-[${tl}]`];
+    }
+    if (tl === tr && bl === br) {
+      const result: string[] = [];
+      if (!isZero(tl)) {
+        result.push(`rounded-t-[${tl}]`);
+      }
+      if (!isZero(bl)) {
+        result.push(`rounded-b-[${bl}]`);
+      }
+      return result;
+    }
+    return compact([tl, tr, br, bl], "rounded", [
+      "rounded-tl",
+      "rounded-tr",
+      "rounded-br",
+      "rounded-bl",
+    ]);
+  };
+
+  const compactColors = (
+    colors: readonly string[],
+    widths: readonly string[],
+    prefix: string,
+    parts: readonly string[],
+  ) => {
+    const filtered = colors.map((value, index) => {
+      const width = widths[index];
+      if (width == null || isZero(width)) {
+        return null;
+      }
+      return formatColor(value);
+    });
+    if (filtered.every((value) => value == null)) {
+      return [];
+    }
+    const nonNull = filtered.filter((value): value is string => value != null);
+    if (new Set(nonNull).size === 1 && nonNull.length === filtered.length) {
+      return [`${prefix}-[${nonNull[0]}]`];
+    }
+    const result: string[] = [];
+    for (const [index, value] of filtered.entries()) {
+      const part = parts[index];
+      if (!part || value == null) {
+        continue;
+      }
+      result.push(`${part}-[${value}]`);
+    }
+    return result;
+  };
+
+  const extractClass = (el: Element) => {
+    const style = window.getComputedStyle(el);
+    const classes: string[] = [];
+
+    const bg = formatColor(style.backgroundColor);
+    if (bg) {
+      classes.push(`bg-[${bg}]`);
+    }
+
+    const text = formatColor(style.color);
+    if (text) {
+      classes.push(`text-[${text}]`);
+    }
+
+    const childTextColors = new Set<string>();
+    for (const child of Array.from(el.children)) {
+      if (child.tagName === "SECTION") {
+        continue;
+      }
+      if (!child.textContent?.trim()) {
+        continue;
+      }
+      const childText = formatColor(window.getComputedStyle(child).color);
+      if (!childText || childText === text) {
+        continue;
+      }
+      childTextColors.add(childText);
+    }
+    if (childTextColors.size === 1) {
+      const [childText] = childTextColors;
+      if (childText) {
+        classes.push(`*:text-[${childText}]`);
+      }
+    }
+
+    classes.push(
+      ...compactCorners(
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomRightRadius,
+        style.borderBottomLeftRadius,
+      ),
+    );
+
+    const bw = [
+      style.borderTopWidth,
+      style.borderRightWidth,
+      style.borderBottomWidth,
+      style.borderLeftWidth,
+    ];
+    classes.push(
+      ...compact(bw, "border", [
+        "border-t",
+        "border-r",
+        "border-b",
+        "border-l",
+      ]),
+    );
+    classes.push(
+      ...compactColors(
+        [
+          style.borderTopColor,
+          style.borderRightColor,
+          style.borderBottomColor,
+          style.borderLeftColor,
+        ],
+        bw,
+        "border",
+        ["border-t", "border-r", "border-b", "border-l"],
+      ),
+    );
+
+    classes.push(
+      ...compact(
+        [
+          style.paddingTop,
+          style.paddingRight,
+          style.paddingBottom,
+          style.paddingLeft,
+        ],
+        "p",
+        ["pt", "pr", "pb", "pl"],
+      ),
+    );
+
+    classes.push(
+      ...compact(
+        [
+          style.marginTop,
+          style.marginRight,
+          style.marginBottom,
+          style.marginLeft,
+        ],
+        "m",
+        ["mt", "mr", "mb", "ml"],
+      ),
+    );
+
+    const shadow = formatShadow(style.boxShadow);
+    if (shadow) {
+      classes.push(`shadow-[${shadow}]`);
+    }
+
+    if (style.outlineStyle !== "none" && !isZero(style.outlineWidth)) {
+      classes.push(`ring-[${style.outlineWidth}]`);
+      const ringColor = formatColor(style.outlineColor);
+      if (ringColor) {
+        classes.push(`ring-[${ringColor}]`);
+      }
+    }
+
+    return classes.join(" ");
+  };
+
+  const walk = (el: Element): Record<string, CSSNode> => {
+    const result: Record<string, CSSNode> = {};
+    const labelCounts = new Map<string, number>();
+    for (const child of Array.from(el.children)) {
+      const labelledBy =
+        child.tagName === "SECTION"
+          ? child.getAttribute("aria-labelledby")
+          : null;
+      if (labelledBy) {
+        const label = getSectionLabel(child) ?? "";
+        const className = extractClass(child);
+        const children = walk(child);
+        const count = labelCounts.get(label) ?? 0;
+        labelCounts.set(label, count + 1);
+        const key = count === 0 ? label : `${label} (${count + 1})`;
+        result[key] =
+          Object.keys(children).length > 0
+            ? { class: className, children }
+            : className;
+      } else {
+        Object.assign(result, walk(child));
+      }
+    }
+    return result;
+  };
+
+  return walk(document.body);
+}
+
+function formatColorContrastViolations(violations: axe.Result[]) {
+  const getSectionPath = (element: Element) => {
+    const labels: string[] = [];
+    let currentSection = element.closest("section[aria-labelledby]");
+    while (currentSection) {
+      const label = getSectionLabel(currentSection);
+      if (label) {
+        labels.unshift(label);
+      }
+      currentSection =
+        currentSection.parentElement?.closest("section[aria-labelledby]") ??
+        null;
+    }
+    return labels.join(" > ");
+  };
+
+  const getContrastRatio = (node: axe.NodeResult) => {
+    for (const check of [...node.any, ...node.all, ...node.none]) {
+      const data = check.data as ContrastData | undefined;
+      const contrastRatio = data?.contrastRatio;
+      if (typeof contrastRatio === "number") {
+        return {
+          bgColor: data?.bgColor,
+          contrastRatio,
+          fgColor: data?.fgColor,
+        };
+      }
+    }
+    return null;
+  };
+
+  const entries = new Map<
+    string,
+    { bgColor?: string; contrastRatio: number; fgColor?: string }
+  >();
+  for (const violation of violations) {
+    for (const node of violation.nodes) {
+      const contrastData = getContrastRatio(node);
+      if (contrastData == null) {
+        continue;
+      }
+      const key =
+        (node.element && getSectionPath(node.element)) ||
+        node.target.flat().join(" > ") ||
+        node.html;
+      const previousContrastData = entries.get(key);
+      if (
+        previousContrastData == null ||
+        contrastData.contrastRatio < previousContrastData.contrastRatio
+      ) {
+        entries.set(key, contrastData);
+      }
+    }
+  }
+  return Object.fromEntries(
+    Array.from(entries)
+      .sort(([pathA], [pathB]) => pathA.localeCompare(pathB))
+      .map(([path, { bgColor, contrastRatio, fgColor }]) => {
+        const colors = fgColor && bgColor ? ` (${bgColor} > ${fgColor})` : "";
+        return [path, `${contrastRatio}${colors}`];
+      }),
+  );
+}
+
+async function waitForPreviewReady() {
+  const getSectionLabels = () =>
+    Array.from(
+      document.querySelectorAll("section[aria-labelledby]"),
+      getSectionLabel,
+    );
+
+  // The preview mounts synchronously. Check that the labels stay unchanged
+  // across a paint after the color scheme or contrast changes.
+  const labels = getSectionLabels();
+  expect(labels.length).toBeGreaterThan(0);
+  expect(labels).not.toContain(null);
+  await flushFrames();
+  expect(getSectionLabels()).toEqual(labels);
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  describe(`${scheme} scheme`, () => {
+    beforeEach(() => commands.emulateMedia({ colorScheme: scheme }));
+
+    test(
+      "no color contrast violations (WCAG AA)",
+      { timeout: 60_000 },
+      async () => {
+        await waitForPreviewReady();
+        const results = await axe.run(document, {
+          runOnly: ["color-contrast"],
+          elementRef: true,
+        });
+        const violations = formatColorContrastViolations(results.violations);
+        expect(violations).toEqual({});
+      },
+    );
+
+    for (const contrast of [false, true]) {
+      const label = contrast ? " (high contrast)" : "";
+      test(`computed styles${label}`, async () => {
+        if (contrast) {
+          await commands.emulateMedia({ contrast: "more" });
+        }
+        await waitForPreviewReady();
+        const tree = extractComputedCSS();
+        await expect(JSON.stringify(tree, null, 2)).toMatchFileSnapshot(
+          "./__snapshots__/" + scheme + (contrast ? "-high-contrast" : ""),
+        );
+      });
+    }
+  });
+}

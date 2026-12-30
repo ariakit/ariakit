@@ -47,7 +47,7 @@ interface ListProps {
 function List({ label, items }: ListProps) {
   const store = useCompositeStore();
   return (
-    <CompositeRenderer
+    <CompositeRenderer<CompositeRendererItem>
       store={store}
       items={items}
       initialItems={items.length}

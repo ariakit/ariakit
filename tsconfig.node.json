@@ -3,8 +3,10 @@
   "include": ["**/*", ".changeset/*.ts"],
   "exclude": [
     "website",
+    "admin",
     "app",
     "examples",
+    "explorations",
     "guide",
     "packages",
     "nextjs",

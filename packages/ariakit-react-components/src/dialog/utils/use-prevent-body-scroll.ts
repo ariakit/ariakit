@@ -1,9 +1,15 @@
 // Based on
 // https://github.com/floating-ui/floating-ui/blob/1201e72e67a80e479122293d46d96c9bbc8f156d/packages/react-dom-interactions/src/FloatingOverlay.tsx
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
-import { getDocument, getWindow, chain, isApple, isMac } from "@ariakit/utils";
+import {
+  getDocument,
+  getWindow,
+  chain,
+  isApple,
+  isMac,
+  setCSSProperty,
+} from "@ariakit/utils";
 import { useEffect } from "react";
-import { assignStyle, setCSSProperty } from "./orchestrate.ts";
 import { useRootDialog } from "./use-root-dialog.ts";
 
 // Only iOS doesn't respect `overflow: hidden` on document.body.
@@ -15,22 +21,26 @@ const isIOS = isApple() && !isMac();
 // https://github.com/ariakit/ariakit/pull/6288
 const useLockEffect = isIOS ? useEffect : useSafeLayoutEffect;
 
-// The CSS global isn't part of the Window type, even though browsers expose it
-// on every window object.
-interface WindowWithCSS extends Window {
-  CSS?: Pick<typeof CSS, "supports">;
-}
-
-function supportsScrollbarGutter(win: Window) {
-  const { CSS } = win as WindowWithCSS;
-  return !!CSS?.supports("scrollbar-gutter", "stable");
+function supportsScrollbarGutter(win: Window & typeof globalThis) {
+  return win.CSS.supports("scrollbar-gutter", "stable");
 }
 
 function getPaddingProperty(documentElement: HTMLElement) {
   // RTL <body> scrollbar
   const documentLeft = documentElement.getBoundingClientRect().left;
   const scrollbarX = Math.round(documentLeft) + documentElement.scrollLeft;
-  return scrollbarX ? "paddingLeft" : "paddingRight";
+  return scrollbarX ? "padding-left" : "padding-right";
+}
+
+// Set and restore each property separately, so inline styles that change while
+// a dialog is open survive the unlock. The longhands keep those the page set
+// itself, such as overflow-y: scroll, which the shorthand would drop.
+// https://github.com/ariakit/ariakit/issues/8659
+function hideOverflow(element: HTMLElement) {
+  return chain(
+    setCSSProperty(element, "overflow-x", "hidden"),
+    setCSSProperty(element, "overflow-y", "hidden"),
+  );
 }
 
 export function usePreventBodyScroll(
@@ -75,31 +85,21 @@ export function usePreventBodyScroll(
       // so hiding the body overflow alone wouldn't lock the page scroll. See
       // https://github.com/ariakit/ariakit/issues/4345
       const isOverflowVisible = (value: string) =>
-        // happy-dom and jsdom return an empty string for unset computed
-        // values, whereas browsers return the visible keyword.
+        // Firefox returns an empty string in a frame with `display: none`.
+        // https://bugzilla.mozilla.org/show_bug.cgi?id=1471231
         !value || value === "visible";
       const htmlScrolls =
         !isOverflowVisible(computedStyle.getPropertyValue("overflow-x")) ||
         !isOverflowVisible(computedStyle.getPropertyValue("overflow-y"));
-      // Hide the html overflow through the longhands so the restore keeps
-      // inline longhands the page set itself, such as overflow-y: scroll.
-      // Setting the overflow shorthand would overwrite and then drop them.
-      const hideHtmlOverflow = () =>
-        chain(
-          setCSSProperty(documentElement, "overflow-x", "hidden"),
-          setCSSProperty(documentElement, "overflow-y", "hidden"),
-        );
       const withHiddenHtmlOverflow = (restoreStyle: () => void) => {
         if (!htmlScrolls) return restoreStyle;
-        return chain(restoreStyle, hideHtmlOverflow());
+        return chain(restoreStyle, hideOverflow(documentElement));
       };
       // Without a space-consuming scrollbar (overlay scrollbars, page that
       // doesn't overflow), hiding the overflow can't shift the layout, so no
       // compensation is needed.
       if (!hasGutter && !scrollbarWidth) {
-        return withHiddenHtmlOverflow(
-          assignStyle(body, { overflow: "hidden" }),
-        );
+        return withHiddenHtmlOverflow(hideOverflow(body));
       }
       // Reserve viewport scrollbar space on `html` so in-flow and fixed content
       // do not shift. Mutate only owned properties so unrelated styles survive.
@@ -110,13 +110,15 @@ export function usePreventBodyScroll(
             "scrollbar-gutter",
             hasGutter ? scrollbarGutter : "stable",
           ),
-          hideHtmlOverflow(),
+          hideOverflow(documentElement),
         );
       }
       // Fallback for browsers without scrollbar-gutter support (Safari < 18.2):
       // compensate the removed scrollbar with body padding and expose
       // --scrollbar-width so userland position: fixed elements can compensate
-      // too.
+      // too. Read the scrollbar side before hiding the body overflow, which can
+      // remove a left scrollbar and shift the html element.
+      const paddingProperty = getPaddingProperty(documentElement);
       return withHiddenHtmlOverflow(
         chain(
           setCSSProperty(
@@ -124,10 +126,8 @@ export function usePreventBodyScroll(
             "--scrollbar-width",
             `${scrollbarWidth}px`,
           ),
-          assignStyle(body, {
-            overflow: "hidden",
-            [getPaddingProperty(documentElement)]: `${scrollbarWidth}px`,
-          }),
+          hideOverflow(body),
+          setCSSProperty(body, paddingProperty, `${scrollbarWidth}px`),
         ),
       );
     };
@@ -139,22 +139,25 @@ export function usePreventBodyScroll(
       // iOS 12 does not support `visuaViewport`.
       const offsetLeft = visualViewport?.offsetLeft ?? 0;
       const offsetTop = visualViewport?.offsetTop ?? 0;
+      // Read the scrollbar side before the lock changes the body layout.
+      const paddingProperty = getPaddingProperty(documentElement);
 
-      const restoreStyle = assignStyle(body, {
-        position: "fixed",
-        overflow: "hidden",
-        top: `${-(scrollY - Math.floor(offsetTop))}px`,
-        left: `${-(scrollX - Math.floor(offsetLeft))}px`,
-        right: "0",
-        [getPaddingProperty(documentElement)]: `${scrollbarWidth}px`,
-      });
+      const restoreStyle = chain(
+        setCSSProperty(body, "position", "fixed"),
+        hideOverflow(body),
+        setCSSProperty(body, "top", `${-(scrollY - Math.floor(offsetTop))}px`),
+        setCSSProperty(
+          body,
+          "left",
+          `${-(scrollX - Math.floor(offsetLeft))}px`,
+        ),
+        setCSSProperty(body, "right", "0"),
+        setCSSProperty(body, paddingProperty, `${scrollbarWidth}px`),
+      );
 
       return () => {
         restoreStyle();
-        // istanbul ignore next: JSDOM doesn't implement window.scrollTo
-        if (process.env.NODE_ENV !== "test") {
-          win.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
-        }
+        win.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
       };
     };
 

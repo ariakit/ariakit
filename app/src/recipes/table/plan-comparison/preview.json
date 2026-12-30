@@ -1,0 +1,5 @@
+{
+  "title": "Comparison Table with a Highlighted Column",
+  "description": "A pricing page with a plan comparison table, where plans are columns and features are in row groups that start with a group header row. The plan row sticks below the page header, the cells of the recommended plan tint its column with $layer and $mix, and below a 48rem width a radio group shows one plan column at a time. Use it to compare a few options across many features, such as plans, products, or tiers.",
+  "fullscreen": true
+}

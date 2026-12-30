@@ -179,16 +179,8 @@ const resetAttributes: Record<ResetAttribute, true> = {
 // pass a live event. Copying it would flatten it to its own properties, which a
 // live event mostly doesn't have, and inheriting from it would break the native
 // getters' brand checks, so the members are layered on with a proxy instead.
-function getClickEventInit(
-  view: Window & typeof globalThis,
-  eventInit?: PointerEventInit | null,
-) {
+function getClickEventInit(view: Window, eventInit?: PointerEventInit | null) {
   const init = eventInit ?? {};
-  const WindowConstructor = view.Window;
-  const eventView =
-    typeof WindowConstructor === "function" && view instanceof WindowConstructor
-      ? view
-      : null;
   // Proxying a fresh object rather than the caller's, because a trap may not
   // report a value different from a frozen own property of its target, and
   // every member below is layered over whatever the caller froze. Only the
@@ -197,7 +189,7 @@ function getClickEventInit(
   const target: PointerEventInit = {};
   return new Proxy(target, {
     get(_target, key) {
-      if (key === "view") return eventView;
+      if (key === "view") return view;
       if (key === "composed") return true;
       if (key === "pointerId") return init.pointerId ?? -1;
       if (key === "pointerType") return init.pointerType ?? "";
@@ -215,11 +207,10 @@ function getClickEventInit(
  * Creates and dispatches a click event.
  *
  * The event is a `PointerEvent` built by the window that owns the element, the
- * way browsers dispatch it, falling back to a `MouseEvent` where that window
- * has no `PointerEvent`. Its `view` is that window when it is a genuine
- * `Window`, or `null` otherwise, and it is composed. It reports no pointer
- * behind the click unless the caller passes one, and reports every other
- * pointer attribute at its default value, the way a click always does.
+ * way browsers dispatch it. Its `view` is that window and it is composed. It
+ * reports no pointer behind the click unless the caller passes one, and reports
+ * every other pointer attribute at its default value, the way a click always
+ * does.
  * @example
  * fireClickEvent(document.getElementById("id"));
  */
@@ -228,10 +219,7 @@ export function fireClickEvent(
   eventInit?: PointerEventInit | null,
 ) {
   const view = getWindow(element);
-  // Falls back to `MouseEvent` where `PointerEvent` is missing, so activation
-  // keeps working there and only the pointer members are dropped.
-  const EventConstructor = view.PointerEvent ?? view.MouseEvent;
-  const event = new EventConstructor(
+  const event = new view.PointerEvent(
     "click",
     getClickEventInit(view, eventInit),
   );

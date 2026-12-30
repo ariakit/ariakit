@@ -9,6 +9,10 @@ export interface LinkProps
 /**
  * Renders an inline text link as an anchor element. Use the `render` prop to
  * swap in a framework router link.
+ * @example
+ * <p>
+ *   Read the <Link href="/docs">documentation</Link> first.
+ * </p>
  */
 export function Link(props: LinkProps) {
   const [variantProps, rest] = splitProps(props, link);

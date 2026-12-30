@@ -26,10 +26,10 @@ function checkIsBrowser() {
 // reserved for the reads where that is impossible.
 // https://github.com/ariakit/ariakit/issues/7201
 
-// The two accessors below sit at different prototype depths, and the depths
-// differ per DOM implementation, so walk the chain rather than read one
-// prototype. Resolved from the live document because `canUseDOM` does not prove
-// the `Node` and `Document` globals exist.
+// The two accessors below sit at different prototype depths, so walk the chain
+// rather than read one prototype. Resolved from the live document because
+// `canUseDOM` does not prove the `Node` and `Document` globals exist. A server
+// can define a partial `document` for another library, without these globals.
 function lookupGetter(prototype: object, name: string) {
   let target: object | null = prototype;
   while (target) {
@@ -284,6 +284,18 @@ export function isVisible(element: Element) {
 }
 
 /**
+ * Checks if the browser supports the `inert` attribute. It's `false` when it's
+ * not running in a browser environment (SSR).
+ * @example
+ * if (supportsInert()) {
+ *   element.inert = true;
+ * }
+ */
+export function supportsInert() {
+  return canUseDOM && "inert" in HTMLElement.prototype;
+}
+
+/**
  * Check whether the given element is a text field, where text field is defined
  * by the ability to select within the input.
  * @example
@@ -412,9 +424,21 @@ export function scrollIntoViewIfNeeded(
   element: Element,
   arg?: boolean | ScrollIntoViewOptions,
 ) {
-  if (isPartiallyHidden(element) && "scrollIntoView" in element) {
+  if (isPartiallyHidden(element)) {
     element.scrollIntoView(arg);
   }
+}
+
+export interface GetScrollingElementOptions {
+  /**
+   * The axis to check. By default, either axis can establish a scroll
+   * container.
+   */
+  axis?: "x" | "y";
+  /**
+   * Returns this ancestor without testing its overflow or walking beyond it.
+   */
+  stopAt?: Element;
 }
 
 /**
@@ -422,25 +446,44 @@ export function scrollIntoViewIfNeeded(
  */
 export function getScrollingElement(
   element?: Element | null,
+  options: GetScrollingElementOptions = {},
 ): HTMLElement | Element | null {
   if (!element) return null;
+  const { axis, stopAt } = options;
+  if (element === stopAt) {
+    return element;
+  }
   const isScrollableOverflow = (overflow: string) => {
     if (overflow === "auto") return true;
     if (overflow === "scroll") return true;
     return false;
   };
-  if (element.clientHeight && element.scrollHeight > element.clientHeight) {
+  if (
+    axis !== "x" &&
+    element.clientHeight &&
+    element.scrollHeight > element.clientHeight
+  ) {
     const { overflowY } = getComputedStyle(element);
-    if (isScrollableOverflow(overflowY)) return element;
-  } else if (element.clientWidth && element.scrollWidth > element.clientWidth) {
+    if (isScrollableOverflow(overflowY)) {
+      return element;
+    }
+  }
+  // Hidden overflow on one axis does not prevent scrolling on the other.
+  if (
+    axis !== "y" &&
+    element.clientWidth &&
+    element.scrollWidth > element.clientWidth
+  ) {
     const { overflowX } = getComputedStyle(element);
-    if (isScrollableOverflow(overflowX)) return element;
+    if (isScrollableOverflow(overflowX)) {
+      return element;
+    }
   }
   // If no ancestor scrolls, use the element's own document scroller; iframe
   // traversal would otherwise fall back to the top-level document.
   const doc = getDocument(element);
   return (
-    getScrollingElement(element.parentElement) ||
+    getScrollingElement(element.parentElement, options) ||
     doc.scrollingElement ||
     doc.body
   );

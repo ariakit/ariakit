@@ -1,3 +1,4 @@
+import { useStoreState } from "@ariakit/react-store";
 import {
   createElement,
   createHook,
@@ -6,16 +7,20 @@ import {
 } from "@ariakit/react-utils";
 import type { Props } from "@ariakit/react-utils";
 import type { ElementType } from "react";
+import { useMemo } from "react";
+import { getPrimitiveValue } from "../checkbox/__utils.ts";
+import type { CheckboxStoreValue } from "../checkbox/checkbox-store.ts";
 import { useCheckboxStore } from "../checkbox/checkbox-store.ts";
 import type { CheckboxOptions } from "../checkbox/checkbox.tsx";
 import { useCheckbox } from "../checkbox/checkbox.tsx";
 import { useFormItemContext } from "./form-context.tsx";
 import type { FormControlOptions } from "./form-control.tsx";
 import { useFormControl } from "./form-control.tsx";
-import { useFormValue } from "./form-store.ts";
 
 const TagName = "input" satisfies ElementType;
 type TagName = typeof TagName;
+
+const uncheckedValue: CheckboxStoreValue = [];
 
 /**
  * Returns props to create a `FormCheckbox` component.
@@ -47,9 +52,36 @@ export const useFormCheckbox = createHook<TagName, FormCheckboxOptions>(
       component: "FormCheckbox",
     });
 
+    const item = value == null ? null : getPrimitiveValue(value);
+    const checkedValue = useMemo(() => (item == null ? [] : [item]), [item]);
+
+    // Checkboxes with the same name share an array value. Each one only follows
+    // its own item, so it doesn't render when the others change.
+    const checkboxValue = useStoreState(form, ["values"], () => {
+      const formValue = form.getValue<CheckboxStoreValue>(name);
+      if (item == null) return formValue;
+      if (!Array.isArray(formValue)) return formValue;
+      return formValue.includes(item) ? checkedValue : uncheckedValue;
+    });
+
     const checkboxStore = useCheckboxStore({
-      value: useFormValue(form, name),
-      setValue: (value) => form.setValue(name, value),
+      value: checkboxValue,
+      setValue: (nextValue) => {
+        const formValue = form.getValue<CheckboxStoreValue>(name);
+        const isGroup = Array.isArray(nextValue) && Array.isArray(formValue);
+        if (item == null || !isGroup) {
+          form.setValue(name, nextValue);
+          return;
+        }
+        const checked = nextValue.includes(item);
+        if (checked === formValue.includes(item)) return;
+        form.setValue(
+          name,
+          checked
+            ? [...formValue, item]
+            : formValue.filter((value) => value !== item),
+        );
+      },
     });
 
     props = useCheckbox({ store: checkboxStore, value, checked, ...props });

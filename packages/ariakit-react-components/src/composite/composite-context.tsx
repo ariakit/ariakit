@@ -34,16 +34,11 @@ export const CompositeContextProvider = ctx.ContextProvider;
 
 export const CompositeScopedContextProvider = ctx.ScopedContextProvider;
 
-interface ItemContext {
-  compositeElement?: HTMLElement;
+interface RowContext {
+  store: CompositeStore;
+  /** Whether the store has a composite element, or is about to have one. */
+  hasCompositeElement: boolean;
   id?: string;
-}
-
-export const CompositeItemContext = createContext<ItemContext | undefined>(
-  undefined,
-);
-
-interface RowContext extends ItemContext {
   ariaSetSize?: number;
   ariaPosInSet?: number;
 }

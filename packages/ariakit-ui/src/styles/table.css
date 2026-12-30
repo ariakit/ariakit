@@ -1,0 +1,430 @@
+/* For the style recipe in table.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./active.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./button.css";
+   @import "./scroller.css";
+   @import "./table.css"; */
+
+/* Resolve cell padding in the table's font to align header and body text. */
+@property --table-py {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --table-px {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Resolve outer gutters in the same font as cell padding. */
+@property --table-gutter-s {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --table-gutter-e {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* A header slot uses the table's font size even when its label is smaller. */
+@property --table-size {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+
+/* The table's line height also determines header slot size and margins. */
+@property --table-lh {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@utility ui-table {
+  @apply border-spacing-0;
+  position: relative;
+  width: 100%;
+  border-collapse: separate;
+  --table-row-line: max(var(--table-border-bs,0), var(--table-border-be,0));
+  --table-cell-line: max(var(--table-border-s,0), var(--table-border-e,0));
+  /* Clear frame padding with `!` so only cells receive padding. */
+  --table-py: var(--py);
+  --table-px: var(--px);
+  /* Reset inherited gutters for nested tables. An inline $gutter overrides both
+     edges. Otherwise each edge uses its cover gutter, with sign() falling back
+     to cell padding when that gutter is zero or absent. */
+  --table-gutter: initial;
+  --table-gutter-s: var(--table-gutter, calc(var(--table-cover-gutter-s, 0px) + var(--table-px) * (1 - sign(var(--table-cover-gutter-s, 0px)))));
+  --table-gutter-e: var(--table-gutter, calc(var(--table-cover-gutter-e, 0px) + var(--table-px) * (1 - sign(var(--table-cover-gutter-e, 0px)))));
+  --table-size: 1em;
+  --table-lh: 1lh;
+  padding: 0 !important;
+}
+
+@utility ui-table-edge-inputs {
+  @variant ui-base {
+    /* Inherited inputs are defaults; explicit edge utilities on a part win. */
+    @apply ak-edge-color-(--table-edge-color);
+    @apply ak-edge-alpha-(--table-edge-alpha,0.1);
+    @apply ak-edge-push-(--table-edge-push,1);
+  }
+}
+
+@utility ui-table-container {
+  /* Overflow does not clip table boxes; the wrapper clips corner cells. */
+  overflow: clip;
+  /* Allow shrinking in flex and grid layouts so the scroller takes overflow. */
+  min-width: 0;
+  /* Reset edge colors, tint and cover gutters for nested tables. */
+  --table-edge-color: initial;
+  --table-edge-alpha: initial;
+  --table-edge-push: initial;
+  /* A border or painted surface makes the edges visible and tints the head. */
+  --table-edges: 0;
+  --table-cover-gutter-s: 0px;
+  --table-cover-gutter-e: 0px;
+
+  &:where(.ui-table-container--edges) {
+    --table-edges: 1;
+  }
+
+  &:where(.ak-frame-cover) {
+    /* Read the non-inherited cover margin here. Negate it to recover the frame
+       padding adjusted by $m, then subtract each outer border to align text
+       with the frame. Retain the gutter even between horizontal frames where
+       cover doesn't extend. Clamp at zero for large margins or borders. */
+    --table-cover-gutter-s: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-s, 0) * 1px));
+    /* The scrollbar of an area around the table is in this gutter. */
+    --table-cover-gutter-e: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-e, 0) * 1px - var(--scrollbar-room)));
+  }
+}
+
+@utility ui-table-caption {
+  padding-inline: var(--table-gutter-s) var(--table-gutter-e);
+  padding-block: var(--table-py);
+  text-align: start;
+  /* The caption owns the line after it, like a row, so the line matches the
+     lines between rows. A hovered or selected first row repaints it. */
+  border-block-end: calc(var(--table-row-line,0) * 1px) solid var(--ak-edge);
+}
+
+@utility ui-table-scroller {
+  max-height: inherit;
+  overflow: auto;
+  /* Sticky groups stick to the edges of the scroller, not below the sticky
+     headers of the page. */
+  --scrollport-start: 0px;
+  --scrollport-end: 0px;
+
+  @variant ak-dark {
+    /* Scrollbars follow the surface even when the theme differs from the system
+       scheme. */
+    color-scheme: dark;
+  }
+
+  @variant ak-light {
+    color-scheme: light;
+  }
+}
+
+@utility ui-table-row-group {
+  --table-grid-edge: var(--ak-edge);
+  position: relative;
+  /* Reset group position flags so nested tables do not inherit outer
+     corners. */
+  --table-rowgroup-first: 0;
+  --table-rowgroup-last: 0;
+
+  &:is(thead) {
+    /* Replace missing header tint with a line unless the caller sets a
+       block-end border width, including 0 via `$border={false}`. */
+    --table-row-line: max(var(--table-border-bs,0), var(--table-border-be, 1 - var(--table-edges,0)));
+  }
+
+  &:is(tfoot):last-of-type {
+    --table-rowgroup-last: 1;
+  }
+
+  /* Only a visible caption takes the top corners. An sr-only caption leaves
+     them to the first group. */
+  :not(:has(> caption:not(.sr-only))) > &:is(thead):first-of-type {
+    --table-rowgroup-first: 1;
+  }
+
+  :not(:has(> tfoot)) > &:last-child {
+    --table-rowgroup-last: 1;
+  }
+
+  :not(:has(> thead, > caption:not(.sr-only))) > &:nth-child(1 of tbody, tfoot) {
+    --table-rowgroup-first: 1;
+  }
+
+  &:where(.ui-table-row-group--sticky-top) {
+    z-index: 3;
+    position: sticky;
+    /* Clear sticky page headers when the page scrolls the table. A table
+       scroller resets the inset. */
+    top: var(--scrollport-start, 0px);
+  }
+
+  &:where(.ui-table-row-group--sticky-bottom) {
+    z-index: 3;
+    position: sticky;
+    bottom: var(--scrollport-end, 0px);
+
+    /* A bottom-pinned group draws its own leading line because the previous
+       row scrolls away. */
+    & > tr:first-child {
+      --table-row-line-bs: calc(var(--table-row-line) * (1 - var(--table-row-first,0)));
+    }
+
+    :has(+ &) > tr:last-child {
+      --table-row-line-be: 0;
+    }
+  }
+}
+
+@utility ui-table-row {
+  /* Reset row position flags before forwarding group edges to cells. */
+  --table-row-first: 0;
+  --table-row-last: 0;
+  /* Omit the last row line. A bottom-pinned group supplies its own leading
+     line. */
+  --table-row-line-be: calc(var(--table-row-line) * (1 - var(--table-row-last,0)));
+  /* Hover and selection repaint the previous row's line, except at the table
+     start or when the row already owns that line. */
+  --table-row-shadow: calc(var(--table-row-state,0) * (var(--table-row-line) * (1 - var(--table-row-first,0)) - var(--table-row-line-bs,0)));
+  /* Match the container's inner corners so row and cell rings follow its
+     clipping. */
+  --table-row-radius-bs: calc((var(--ak-frame-radius,0px) - var(--table-border-bs,0) * 1px) * var(--table-row-first,0));
+  --table-row-radius-be: calc((var(--ak-frame-radius,0px) - var(--table-border-be,0) * 1px) * var(--table-row-last,0));
+
+  /* Ignore hidden rows when assigning corners and edge lines. */
+  &:nth-child(1 of :not([hidden])) {
+    --table-row-first: var(--table-rowgroup-first,0);
+  }
+
+  &:nth-last-child(1 of :not([hidden])) {
+    --table-row-last: var(--table-rowgroup-last,0);
+  }
+
+  &:where(.ui-table-row--hover) {
+    @variant ui-hover {
+      --table-row-state: 1;
+    }
+  }
+
+  &:where(.ui-table-row--selected) {
+    @variant ui-selected {
+      @apply ak-layer-brand ak-layer-mix-15;
+      --table-row-state: 1;
+    }
+  }
+}
+
+@utility ui-table-cell {
+  @apply border-s-[calc(var(--table-cell-line-s,0)*1px)];
+  @apply border-e-[calc(var(--table-cell-line-e,0)*1px)];
+  @apply border-bs-[calc(var(--table-row-line-bs,0)*1px)];
+  @apply border-be-[calc(var(--table-row-line-be,0)*1px)];
+  /* Later cells repaint the previous row's line with their own surface and
+     edge. The first shadow paints on top; zero offset keeps idle shadows
+     under cells. */
+  @apply shadow-[0_calc(var(--table-row-shadow,0)*-1px)_0_var(--table-cell-edge),0_calc(var(--table-row-shadow,0)*-1px)_0_var(--ak-layer)];
+  /* Expose each side's padding to frames, sort buttons and slots. Outer cells
+     use the table gutter at the edge. Keep one shorthand so caller padding
+     utilities still win. */
+  --table-ps: var(--table-px);
+  --table-pe: var(--table-px);
+  padding-inline: var(--table-ps) var(--table-pe);
+  padding-block: var(--table-py);
+  /* Cells own their trailing row and column lines. End-pinned cells own
+     their leading divider instead. Borders keep focus rings inside the grid;
+     row surfaces show through unpainted cells. */
+  --table-cell-line-e: var(--table-cell-line);
+  /* Slice one gradient into row lines and inset column dividers.
+     Border-image slices use unitless widths and physical sides, so RTL needs
+     reversed slices. */
+  border-image-source: linear-gradient(var(--table-cell-edge) calc(var(--table-row-line-bs, 0) * 1px), transparent 0 calc(var(--table-row-line-bs, 0) * 1px + var(--table-border-inset, 0px)), var(--table-cell-edge) 0 calc(100% - var(--table-row-line-be, 0) * 1px - var(--table-border-inset, 0px)), transparent 0 calc(100% - var(--table-row-line-be, 0) * 1px), var(--table-cell-edge) 0);
+  border-image-slice: var(--table-row-line-bs, 0) var(--table-cell-line-e, 0) var(--table-row-line-be, 0) var(--table-cell-line-s, 0);
+
+  @variant first {
+    --table-ps: var(--table-gutter-s);
+    border-start-start-radius: var(--table-row-radius-bs);
+    border-end-start-radius: var(--table-row-radius-be);
+  }
+
+  @variant last {
+    --table-pe: var(--table-gutter-e);
+    --table-cell-line-e: 0;
+    border-start-end-radius: var(--table-row-radius-bs);
+    border-end-end-radius: var(--table-row-radius-be);
+  }
+
+  &[aria-sort="ascending"] {
+    @apply ak-ink-100;
+  }
+
+  &[aria-sort="descending"] {
+    @apply ak-ink-100;
+  }
+
+  @variant rtl {
+    border-image-slice: var(--table-row-line-bs, 0) var(--table-cell-line-s, 0) var(--table-row-line-be, 0) var(--table-cell-line-e, 0);
+  }
+
+  &:has(+ .ui-table-cell--sticky-end) {
+    --table-cell-line-e: 0;
+  }
+
+  & > .ui-slot-frame-slot {
+    /* Override the slot display to fit its contents and follow cell alignment,
+       including end alignment for numbers. Top alignment and block margins keep
+       it within one line so the row doesn't grow. */
+    display: inline-flex;
+    vertical-align: top;
+  }
+
+  &:first-child > .ui-slot-frame-slot:first-child,
+  &:first-child > .ak-frame-cover > .ui-slot-frame-slot:first-child {
+    /* Limit the negative slot margin to the gutter so slots stop at the table
+       edge. Use --mx because --mx-inline includes text adjustments and holds
+       two values that max() can't take. */
+    margin-inline-start: max(var(--mx, 0px), var(--table-ps) * -1);
+  }
+
+  &:last-child > .ui-slot-frame-slot:last-child,
+  &:last-child > .ak-frame-cover > .ui-slot-frame-slot:last-child {
+    margin-inline-end: max(var(--mx, 0px), var(--table-pe) * -1);
+  }
+
+  & > .ui-table-cell-text {
+    /* Make $truncate stop at cell padding. Text inside a frame or content is
+       already a block through flex layout. */
+    display: block;
+  }
+
+  & > .ak-frame-cover {
+    /* Cover already offsets the cell's block padding. Match the column's side
+       padding with equal negative margins and padding, including edge gutters,
+       so text stays aligned even with custom cell padding. The compound
+       selector beats text frame padding even in smaller headers. */
+    margin-inline: calc(var(--table-ps) * -1) calc(var(--table-pe) * -1);
+    padding-inline: var(--table-ps) var(--table-pe);
+    --px: var(--table-px);
+    /* Use cell corners so cover rounds only the outer table corners. */
+    border-radius: inherit;
+  }
+
+  &:where(.ui-table-cell--header-column) {
+    & > .ui-slot-frame-slot,
+    & > .ak-frame-cover > .ui-slot-frame-slot {
+      /* Use body metrics beside smaller header labels to match slot sizes,
+         margins and row height below. Slots inside controls keep their explicit
+         sizes. */
+      font-size: var(--table-size);
+      line-height: var(--table-lh);
+    }
+  }
+
+  &:where(.ui-table-cell--numeric) {
+    @apply tabular-nums;
+    text-align: end;
+  }
+
+  &:where(.ui-table-cell--sticky-start) {
+    z-index: 1;
+    position: sticky;
+    inset-inline-start: 0;
+
+    @variant after {
+      width: var(--spacing-px);
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: calc(-1px - var(--table-cell-line-e, 0) * 1px);
+      background-color: var(--ak-layer);
+      pointer-events: none;
+    }
+  }
+
+  &:where(.ui-table-cell--sticky-end) {
+    z-index: 1;
+    position: sticky;
+    inset-inline-end: 0;
+    --table-cell-line-s: var(--table-cell-line);
+
+    @variant after {
+      width: var(--spacing-px);
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(-1px - var(--table-cell-line-s, 0) * 1px);
+      background-color: var(--ak-layer);
+      pointer-events: none;
+    }
+  }
+
+  & > .ui-table-sort-button {
+    /* Match cell padding including outer gutters. The compound selector beats
+       button frame padding. */
+    padding-inline: var(--table-ps) var(--table-pe);
+  }
+
+  &:where(.ui-table-cell--fit) {
+    width: 0;
+    white-space: nowrap;
+  }
+
+  &:where(.ui-table-cell--truncate) {
+    /* Tables normally size columns to fit unwrapped text. A zero maximum
+       excludes that text from sizing so it truncates at the cell padding. */
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@utility ui-table-sort-button {
+  /* Use registered table padding, which the button frame does not replace.
+     Negative margins cover the cell; an explicit width prevents button
+     shrink-wrapping. */
+  margin-inline: calc(var(--table-ps, var(--table-px)) * -1) calc(var(--table-pe, var(--table-px)) * -1);
+  margin-block: calc(var(--table-py) * -1);
+  width: calc(100% + var(--table-ps, var(--table-px)) + var(--table-pe, var(--table-px)));
+  justify-content: flex-start;
+  text-align: start;
+  /* Preserve the header weight and ink, including the stronger sorted state. */
+  font-weight: inherit;
+  --table-sort-ink: 0.4;
+  /* Inherit individual cell corners so the focus ring follows container
+     clipping. */
+  border-radius: inherit;
+
+  @variant ui-hover {
+    --table-sort-ink: 1;
+  }
+
+  @variant ui-focus-visible {
+    @apply ak-ink-100;
+    --table-sort-ink: 1;
+  }
+}
+
+@utility ui-table-sort-indicator {
+  @apply transition-[rotate] duration-150;
+  --slot-icon-size: 1.1em;
+
+  :where([aria-sort="descending"]) & {
+    rotate: 180deg;
+  }
+}

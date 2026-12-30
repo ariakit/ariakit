@@ -7,9 +7,13 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import * as ak from "@ariakit/react";
 import {
   Shell,
+  ShellFooter,
   ShellHeader,
+  ShellStart,
+  ShellEnd,
   ShellMain,
   ShellMainBody,
   ShellMainHeader,
@@ -74,44 +78,79 @@ function VisibilitySelect({
 }
 
 export function PartsScenario({ controls }: { controls: ReactNode }) {
+  const [sizePane, setSizePane] = useState(false);
+  return (
+    // A scrolling pane with size containment holds the shell instead of the
+    // page, like an app embedded in a fixed-height panel.
+    <div
+      className={
+        sizePane ? "@container-size h-[40rem] overflow-auto" : "contents"
+      }
+    >
+      <PartsShell
+        controls={controls}
+        sizePane={sizePane}
+        setSizePane={setSizePane}
+      />
+    </div>
+  );
+}
+
+interface PartsShellProps {
+  controls: ReactNode;
+  sizePane: boolean;
+  setSizePane: (sizePane: boolean) => void;
+}
+
+function PartsShell({ controls, sizePane, setSizePane }: PartsShellProps) {
   const [textSize, setTextSize] = useState("");
   const [spacingGutter, setSpacingGutter] = useState(false);
+  const [blockPadding, setBlockPadding] = useState("gutter");
+  const [introBlockPadding, setIntroBlockPadding] = useState("auto");
+  const [introTargets, setIntroTargets] = useState(false);
+  const [introOnly, setIntroOnly] = useState(false);
   const [from, setFrom] = useState<Start>("intro");
   const [endOpen, setEndOpen] = useState(true);
   const [startVisibility, setStartVisibility] = useState<Visibility>("always");
   const [endVisibility, setEndVisibility] = useState<Visibility>("default");
   const [secondStart, setSecondStart] = useState(false);
   const [secondEnd, setSecondEnd] = useState(false);
+  const [secondEndFrom, setSecondEndFrom] = useState<Start>("body");
+  const [secondEndOpen, setSecondEndOpen] = useState(true);
+  const [endSticky, setEndSticky] = useState(true);
+  const [stickyFooter, setStickyFooter] = useState(false);
+  const [longFooterNote, setLongFooterNote] = useState(false);
+  const [footerActions, setFooterActions] = useState(false);
+  const footerMenu = ak.usePopoverStore();
   const [showHeader, setShowHeader] = useState(true);
   const [visibility, setVisibility] = useState<Visibility>("default");
   const [showIntro, setShowIntro] = useState(true);
   const [showGlobalHeader, setShowGlobalHeader] = useState(true);
   const [sticky, setSticky] = useState(true);
   const [compact, setCompact] = useState(false);
-  const [wideBorder, setWideBorder] = useState(false);
+  const [noGlobalBorder, setNoGlobalBorder] = useState(false);
   const [unbounded, setUnbounded] = useState(false);
   const [localPadding, setLocalPadding] = useState(false);
   const [introMaxWidth, setIntroMaxWidth] = useState("");
   const [narrowShell, setNarrowShell] = useState(false);
   const [nestedHeaders, setNestedHeaders] = useState(false);
   const [tallerNestedHeader, setTallerNestedHeader] = useState(false);
-  const height = compact ? "sm" : undefined;
+  const space = compact ? 2 : undefined;
   return (
-    <Shell className={narrowShell ? "max-w-[60rem]" : undefined}>
+    <Shell $size="md" className={narrowShell ? "max-w-[60rem]" : undefined}>
       {showGlobalHeader && (
-        <ShellHeader
-          $border={wideBorder ? 3 : 1}
-          start="Shell parts"
-          end={controls}
-        />
+        <ShellHeader $border={!noGlobalBorder}>
+          <ShellStart>Shell parts</ShellStart>
+          <ShellEnd>{controls}</ShellEnd>
+        </ShellHeader>
       )}
       <ShellSidebar
         $width="xs"
         $show={visibilityValues[startVisibility]}
         aria-label="Part navigation"
-        render={<nav />}
+        landmark="nav"
       >
-        <ShellSidebarHeader $height={height} $border={5} className={textSize}>
+        <ShellSidebarHeader $p={space} $border={5} className={textSize}>
           Navigation
         </ShellSidebarHeader>
         <ShellSidebarBody>
@@ -130,13 +169,14 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
           $width="xs"
           $show={visibilityValues[startVisibility]}
           aria-label="More navigation"
-          render={<nav />}
+          landmark="nav"
         >
           <ShellSidebarBody>More navigation</ShellSidebarBody>
         </ShellSidebar>
       )}
       <ShellMain
         $p={spacingGutter ? 3 : "var(--page-gutter)"}
+        $py={blockPadding === "10" ? 10 : blockPadding}
         $maxWidth={unbounded ? "100%" : 120}
         className="[--page-gutter:1rem] @5xl/shell:[--page-gutter:2rem]"
       >
@@ -144,9 +184,9 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
           <ShellMainHeader
             className={textSize}
             $show={visibilityValues[visibility]}
-            $height={height}
+            $p={space}
             $sticky={sticky}
-            $border={5}
+            $border
           >
             <div aria-label="Main actions">Page actions</div>
           </ShellMainHeader>
@@ -156,8 +196,25 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
             className={textSize}
             $maxWidth={introMaxWidth || undefined}
             $p={localPadding ? 2 : undefined}
+            $py={introBlockPadding === "10" ? 10 : introBlockPadding}
           >
-            <h1>Explicit shell parts</h1>
+            <h1 id="part-title">Explicit shell parts</h1>
+            {introTargets && (
+              <>
+                <div className="@container">
+                  <p id="intro-query-target" className="text-2xl">
+                    Query container target
+                  </p>
+                </div>
+                <Shell $size="md">
+                  <ShellMain>
+                    <ShellMainBody>
+                      <p id="intro-shell-target">Nested shell target</p>
+                    </ShellMainBody>
+                  </ShellMain>
+                </Shell>
+              </>
+            )}
           </ShellMainIntro>
         )}
         <ShellMainBody>
@@ -206,6 +263,32 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
               Use spacing gutter
             </label>
             <label>
+              Main block padding{" "}
+              <select
+                value={blockPadding}
+                onChange={(event) => setBlockPadding(event.currentTarget.value)}
+              >
+                <option value="gutter">Gutter</option>
+                <option value="none">None</option>
+                <option value="10">10 steps</option>
+                <option value="2em">2em</option>
+              </select>
+            </label>
+            <label>
+              Intro block padding{" "}
+              <select
+                value={introBlockPadding}
+                onChange={(event) =>
+                  setIntroBlockPadding(event.currentTarget.value)
+                }
+              >
+                <option value="auto">Auto</option>
+                <option value="gutter">Gutter</option>
+                <option value="none">None</option>
+                <option value="10">10 steps</option>
+              </select>
+            </label>
+            <label>
               End sidebar starts at{" "}
               <select
                 value={from}
@@ -235,6 +318,69 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
                 onChange={(event) => setSecondEnd(event.currentTarget.checked)}
               />{" "}
               Second end sidebar
+            </label>
+            <label>
+              Second end sidebar starts at{" "}
+              <select
+                value={secondEndFrom}
+                onChange={(event) => {
+                  if (isStart(event.currentTarget.value)) {
+                    setSecondEndFrom(event.currentTarget.value);
+                  }
+                }}
+              >
+                {starts.map((start) => (
+                  <option key={start}>{start}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={secondEndOpen}
+                onChange={(event) =>
+                  setSecondEndOpen(event.currentTarget.checked)
+                }
+              />{" "}
+              Open second end sidebar
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={endSticky}
+                onChange={(event) => setEndSticky(event.currentTarget.checked)}
+              />{" "}
+              Sticky end sidebar
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={stickyFooter}
+                onChange={(event) =>
+                  setStickyFooter(event.currentTarget.checked)
+                }
+              />{" "}
+              Sticky footer
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={longFooterNote}
+                onChange={(event) =>
+                  setLongFooterNote(event.currentTarget.checked)
+                }
+              />{" "}
+              Long footer note
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={footerActions}
+                onChange={(event) =>
+                  setFooterActions(event.currentTarget.checked)
+                }
+              />{" "}
+              Footer actions
             </label>
             <label>
               <input
@@ -284,10 +430,12 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
             <label>
               <input
                 type="checkbox"
-                checked={wideBorder}
-                onChange={(event) => setWideBorder(event.currentTarget.checked)}
+                checked={noGlobalBorder}
+                onChange={(event) =>
+                  setNoGlobalBorder(event.currentTarget.checked)
+                }
               />{" "}
-              Wide global border
+              No global border
             </label>
             <label>
               <input
@@ -316,6 +464,14 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
                 }
               />{" "}
               Narrow shell
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={sizePane}
+                onChange={(event) => setSizePane(event.currentTarget.checked)}
+              />{" "}
+              Size container pane
             </label>
             <label>
               <input
@@ -358,26 +514,48 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
               />{" "}
               Second start sidebar
             </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={introTargets}
+                onChange={(event) =>
+                  setIntroTargets(event.currentTarget.checked)
+                }
+              />{" "}
+              More targets in the intro
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={introOnly}
+                onChange={(event) => setIntroOnly(event.currentTarget.checked)}
+              />{" "}
+              Intro without a body
+            </label>
           </section>
-          <Shell aria-label="Nested parts shell" className="mt-4 max-w-3xl">
-            <ShellHeader start="Nested header" />
+          <Shell id="nested-parts-shell" $size="md" className="mt-4 max-w-3xl">
+            <ShellHeader>
+              <ShellStart>Nested header</ShellStart>
+            </ShellHeader>
             <ShellMain
-              render={<div />}
               $p="var(--nested-gutter)"
+              $maxWidth="48rem"
               className="[--nested-gutter:1rem] @5xl/shell:[--nested-gutter:2rem]"
             >
               {nestedHeaders && (
-                <ShellMainHeader $height={tallerNestedHeader ? "lg" : "sm"}>
+                <ShellMainHeader $p={tallerNestedHeader ? 4 : 2}>
                   <div>Nested actions</div>
                 </ShellMainHeader>
               )}
               <ShellMainBody>
                 <p>Nested body</p>
                 {nestedHeaders && (
-                  <Shell aria-label="Inner parts shell">
-                    <ShellHeader start="Inner header" />
-                    <ShellMain render={<div />}>
-                      <ShellMainHeader $height="lg">
+                  <Shell id="inner-parts-shell" $size="md">
+                    <ShellHeader>
+                      <ShellStart>Inner header</ShellStart>
+                    </ShellHeader>
+                    <ShellMain>
+                      <ShellMainHeader $p={4}>
                         <div>Inner actions</div>
                       </ShellMainHeader>
                       <ShellMainBody>
@@ -391,6 +569,15 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
               </ShellMainBody>
             </ShellMain>
           </Shell>
+          {introOnly && (
+            <Shell id="intro-only-shell" $size="md" className="mt-4 max-w-3xl">
+              <ShellMain>
+                <ShellMainIntro>
+                  <p>Only an intro</p>
+                </ShellMainIntro>
+              </ShellMain>
+            </Shell>
+          )}
           <div className="h-[1200px]">After the nested shell</div>
         </ShellMainBody>
       </ShellMain>
@@ -399,9 +586,10 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
         $show={visibilityValues[endVisibility]}
         $from={from === "default" ? undefined : from}
         $width="xs"
+        $sticky={endSticky}
         open={endOpen}
         aria-label="Part details"
-        render={<aside />}
+        landmark="aside"
       >
         <ShellSidebarBody>Details start at {from}.</ShellSidebarBody>
       </ShellSidebar>
@@ -409,13 +597,41 @@ export function PartsScenario({ controls }: { controls: ReactNode }) {
         <ShellSidebar
           $side="end"
           $show={visibilityValues[endVisibility]}
-          $from="body"
+          $from={secondEndFrom === "default" ? undefined : secondEndFrom}
           $width="xs"
+          open={secondEndOpen}
           aria-label="More details"
-          render={<aside />}
+          landmark="aside"
         >
-          <ShellSidebarBody>More details start at the body.</ShellSidebarBody>
+          <ShellSidebarBody>
+            More details start at {secondEndFrom}.
+          </ShellSidebarBody>
         </ShellSidebar>
+      )}
+      {stickyFooter && (
+        <ShellFooter $sticky aria-label="Part footer">
+          <ShellStart>
+            {longFooterNote
+              ? "Part footer with a note that is wider than half of the bar"
+              : "Part footer"}
+          </ShellStart>
+          {footerActions && (
+            // A popover in a portal adds an anchor after its disclosure while
+            // it is open.
+            <ShellEnd
+              render={
+                <ak.PopoverDisclosure store={footerMenu} render={<div />} />
+              }
+            >
+              Discard or save all of the changes to this part
+            </ShellEnd>
+          )}
+          {footerActions && (
+            <ak.Popover store={footerMenu} portal aria-label="Footer actions">
+              Choose an action.
+            </ak.Popover>
+          )}
+        </ShellFooter>
       )}
     </Shell>
   );

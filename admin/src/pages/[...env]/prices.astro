@@ -1,0 +1,37 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { env } from "cloudflare:workers";
+import { getDatabase } from "#admin/database.ts";
+import Layout from "#admin/layouts/layout.astro";
+import { listPrices } from "#admin/prices.ts";
+import { getStripe } from "#admin/stripe.ts";
+import { getResultTitle } from "#admin/views/messages.react.tsx";
+import { PricesPage } from "#admin/views/prices.react.tsx";
+import { getPageLocals } from "#admin/views/shell.react.tsx";
+
+const { environment } = Astro.locals;
+const prices = await listPrices(getDatabase(environment.id, env));
+const done = Astro.url.searchParams.get("done");
+const error = Astro.url.searchParams.get("error");
+const result = getResultTitle(done, error);
+---
+
+<Layout title={result ? `${result} · Prices` : "Prices"}>
+  <PricesPage
+    client:load
+    locals={getPageLocals(Astro.locals)}
+    prices={prices}
+    changeId={crypto.randomUUID()}
+    canChange={!!getStripe(environment.id, env)}
+    done={done}
+    error={error}
+  />
+</Layout>

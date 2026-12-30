@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import * as ak from "@ariakit/react";
 import {
   Button,
   ButtonSlot,
@@ -26,20 +27,19 @@ import {
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import {
   Shell,
-  ShellMainContent,
-  ShellMainFull,
+  ShellContent,
+  ShellFull,
   ShellFooter,
+  ShellStart,
+  ShellCenter,
+  ShellEnd,
   ShellHeader,
-  ShellHeaderCenter,
-  ShellHeaderEnd,
-  ShellHeaderStart,
   ShellMainIntro,
   ShellMain,
   ShellMainBody,
   ShellSidebar,
   ShellSidebarBody,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import type { ShellHeaderProps } from "@ariakit/ui/components/shell.ariakit.react";
 import {
   Bell,
   ChartBar,
@@ -56,8 +56,17 @@ import {
 } from "lucide-react";
 import { createContext, useContext, useId, useState } from "react";
 import type { ReactNode } from "react";
+import { AreasScenario } from "./areas.react.tsx";
+import { CenterScenario } from "./center.react.tsx";
+import { PageScenario } from "./page.react.tsx";
 import { PartsScenario } from "./parts.react.tsx";
-import { GeometryScenario, NestedScenario } from "./scenarios.react.tsx";
+import { RevealScenario } from "./reveal.react.tsx";
+import {
+  GeometryScenario,
+  NestedScenario,
+  ReadingScenario,
+  TransparentScenario,
+} from "./scenarios.react.tsx";
 
 /**
  * The sandbox is one page with one shell at a time, because a shell is the
@@ -77,6 +86,12 @@ const scenarios = {
   geometry: "Layout details",
   nested: "Nested shells",
   parts: "Main and sidebar parts",
+  reading: "Reading size",
+  areas: "Content areas",
+  page: "Page box",
+  transparent: "Transparent sidebar",
+  center: "Outer center",
+  reveal: "Revealed sidebars",
 } as const;
 
 type ScenarioId = keyof typeof scenarios;
@@ -154,23 +169,22 @@ function Brand({ children = "Ariakit UI" }: { children?: ReactNode }) {
 }
 
 interface SectionLinksProps {
-  label: string;
   sections: readonly { id: string; title: string }[];
   current?: string;
   onSelect?: (id: string) => void;
+  /** Marks the current link with a bar on this side. */
+  barSide?: "start" | "end";
 }
 
 /** The rows of a sidebar: links to the page's sections, in a Nav list. */
 function SectionLinks({
-  label,
   sections,
   current,
   onSelect,
+  barSide,
 }: SectionLinksProps) {
   return (
-    // The sidebar already renders the landmark around the content, so the nav
-    // recipe goes on a plain element.
-    <Nav render={<div aria-label={label} />}>
+    <Nav $cover bar={barSide && { $side: barSide }}>
       {sections.map((section) => (
         <NavLink
           key={section.id}
@@ -184,6 +198,13 @@ function SectionLinks({
       ))}
     </Nav>
   );
+}
+
+const sidebarInsets = ["none", "body margin", "panel padding"] as const;
+type SidebarInset = (typeof sidebarInsets)[number];
+
+function isSidebarInset(value: string): value is SidebarInset {
+  return sidebarInsets.some((inset) => inset === value);
 }
 
 const docsSections = [
@@ -229,7 +250,9 @@ function DocsArticle() {
       <HeadingLevel level={2}>
         {docsSections.map((section) => (
           <section key={section.id}>
-            <Heading id={section.id}>{section.title}</Heading>
+            <Heading id={section.id} className="mb-2">
+              {section.title}
+            </Heading>
             {paragraphs.map((text, index) => (
               <p key={index}>{text}</p>
             ))}
@@ -257,69 +280,65 @@ function DocsScenario() {
   const navigationId = useId();
   const contentsId = useId();
   const [current, setCurrent] = useState<string>(docsSections[0].id);
+  const [sidebarInset, setSidebarInset] = useState<SidebarInset>("none");
+  // Either keeps the sidebar body off the seam.
+  const bodyMargin = sidebarInset === "body margin" ? 2 : undefined;
+  const panelPadding = sidebarInset === "panel padding" ? 3 : undefined;
   return (
-    <Shell style={{ color: "inherit" }}>
-      <ShellHeader
-        $blur
-        start={
-          <>
-            <Button
-              className="@max-3xl/shell:hidden"
-              aria-label="Toggle sidebar"
-              aria-expanded={navigationOpen}
-              aria-controls={navigationId}
-              onClick={() => setNavigationOpen((open) => !open)}
-            >
-              <ButtonSlot>
-                <PanelLeft />
-              </ButtonSlot>
-            </Button>
-            <Brand />
-          </>
-        }
-        // A consumer container rule on the bar hides the search below 40rem of
-        // bar content, so the bar never stacks.
-        center={
-          <ShellHeaderCenter
-            $grow
-            className="hidden @[40rem]/shell-header:flex"
+    <Shell $size="md" style={{ color: "inherit" }}>
+      <ShellHeader $blur>
+        <ShellStart>
+          <Button
+            className="@max-3xl/shell:hidden"
+            aria-label="Toggle sidebar"
+            aria-expanded={navigationOpen}
+            aria-controls={navigationId}
+            onClick={() => setNavigationOpen((open) => !open)}
           >
-            <Input
-              aria-label="Search the docs"
-              placeholder="Search"
-              className="w-full min-w-0"
-            />
-          </ShellHeaderCenter>
-        }
-        end={
-          <ShellHeaderEnd>
-            <Button
-              className="@max-3xl/shell:hidden"
-              aria-label="Toggle table of contents"
-              aria-expanded={contentsOpen}
-              aria-controls={contentsId}
-              onClick={() => setContentsOpen((open) => !open)}
-            >
-              <ButtonSlot>
-                <PanelRight />
-              </ButtonSlot>
-            </Button>
-            <ScenarioControls />
-          </ShellHeaderEnd>
-        }
-      />
+            <ButtonSlot>
+              <PanelLeft />
+            </ButtonSlot>
+          </Button>
+          <Brand />
+        </ShellStart>
+        {/* A consumer container rule on the bar hides the search below 40rem of
+            bar content, so the bar never stacks. */}
+        <ShellCenter $grow className="hidden @[40rem]/shell-header:flex">
+          <Input
+            aria-label="Search the docs"
+            placeholder="Search"
+            className="w-full min-w-0"
+          />
+        </ShellCenter>
+        <ShellEnd>
+          <Button
+            className="@max-3xl/shell:hidden"
+            aria-label="Toggle table of contents"
+            aria-expanded={contentsOpen}
+            aria-controls={contentsId}
+            onClick={() => setContentsOpen((open) => !open)}
+          >
+            <ButtonSlot>
+              <PanelRight />
+            </ButtonSlot>
+          </Button>
+          <ScenarioControls />
+        </ShellEnd>
+      </ShellHeader>
       <ShellSidebar
         id={navigationId}
         open={navigationOpen}
         aria-label="Documentation"
-        render={<nav />}
+        landmark="nav"
+        $p={panelPadding}
       >
-        <ShellSidebarBody>
+        <ShellSidebarBody $m={bodyMargin}>
+          {/* The end bar of the current section faces the seam. */}
           <SectionLinks
-            label="Documentation sections"
             sections={docsSections}
             current={current}
             onSelect={setCurrent}
+            barSide="end"
           />
         </ShellSidebarBody>
       </ShellSidebar>
@@ -337,15 +356,11 @@ function DocsScenario() {
             {"html { scroll-padding-block-start: calc(4rem + 1px); }"}
           </style>
           <DocsArticle />
-          <ShellMainFull
-            $layer="brand"
-            $p={6}
-            className="text-center font-medium"
-          >
-            <ShellMainContent>
+          <ShellFull $layer="brand" $py={6} className="text-center font-medium">
+            <ShellContent>
               <p>A full-width band inside the centered main</p>
-            </ShellMainContent>
-          </ShellMainFull>
+            </ShellContent>
+          </ShellFull>
           <Prose>
             <p>
               The band above spans the gutters of main while the text stays in
@@ -361,27 +376,54 @@ function DocsScenario() {
         $width="sm"
         $from="body"
         aria-label="On this page"
-        render={<nav />}
+        landmark="nav"
+        $p={panelPadding}
       >
-        <ShellSidebarBody>
-          <SectionLinks label="Page sections" sections={docsSections} />
+        <ShellSidebarBody $m={bodyMargin}>
+          {/* The start bar of the current section faces the seam. */}
+          <SectionLinks
+            sections={docsSections}
+            current={current}
+            onSelect={setCurrent}
+            barSide="start"
+          />
         </ShellSidebarBody>
       </ShellSidebar>
-      <ShellFooter
-        start={
+      <ShellFooter>
+        <ShellStart>
           <div className="ak-ink-70 py-4 text-sm">
             <p>Ariakit UI</p>
             <p>Copyright 2026 Ariakit FZ-LLC</p>
             <p>All rights reserved</p>
             <p>Made with the Shell component</p>
+            {/* Last in the page, so a tab through the sections skips it. */}
+            <label className="flex items-center gap-2">
+              Sidebar inset
+              <select
+                tabIndex={0}
+                value={sidebarInset}
+                onChange={(event) => {
+                  const { value } = event.currentTarget;
+                  if (isSidebarInset(value)) {
+                    setSidebarInset(value);
+                  }
+                }}
+              >
+                {sidebarInsets.map((inset) => (
+                  <option key={inset} value={inset}>
+                    {inset}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-        }
-        end={
+        </ShellStart>
+        <ShellEnd>
           <Link href="#introduction" tabIndex={0}>
             Back to top
           </Link>
-        }
-      />
+        </ShellEnd>
+      </ShellFooter>
     </Shell>
   );
 }
@@ -415,18 +457,18 @@ function DashboardScenario() {
   const workspaceId = useId();
   const detailsId = useId();
   return (
-    <Shell>
+    <Shell $size="md">
       <ShellSidebar
         id={workspaceId}
         open={workspaceOpen}
         $width="sm"
         $show
         aria-label="Workspace"
-        render={<nav />}
+        landmark="nav"
       >
         <ShellSidebarBody>
           <Brand>Acme</Brand>
-          <Nav render={<div aria-label="Workspace pages" />} className="mt-4">
+          <Nav $cover>
             {workspaceLinks.map((link, index) => (
               <NavLink
                 key={link.title}
@@ -443,9 +485,9 @@ function DashboardScenario() {
           </Nav>
         </ShellSidebarBody>
       </ShellSidebar>
-      <Shell>
-        <ShellHeader
-          start={
+      <Shell $size="md">
+        <ShellHeader>
+          <ShellStart>
             <Button
               aria-label="Toggle sidebar"
               aria-expanded={workspaceOpen}
@@ -456,31 +498,34 @@ function DashboardScenario() {
                 <PanelLeft />
               </ButtonSlot>
             </Button>
-          }
-          center={<Heading className="text-base">Overview</Heading>}
-          end={
-            <ShellHeaderEnd>
-              <Button
-                className="@max-3xl/shell:hidden"
-                aria-label="Toggle details"
-                aria-expanded={detailsOpen}
-                aria-controls={detailsId}
-                onClick={() => setDetailsOpen((open) => !open)}
-              >
-                <ButtonSlot>
-                  <PanelRight />
-                </ButtonSlot>
-              </Button>
-              <ScenarioControls />
-            </ShellHeaderEnd>
-          }
-        />
-        <ShellMain>
+          </ShellStart>
+          <ShellCenter>
+            <ak.Heading className="font-medium">Overview</ak.Heading>
+          </ShellCenter>
+          <ShellEnd>
+            <Button
+              className="ui-shell-max-3xl:hidden"
+              aria-label="Toggle details"
+              aria-expanded={detailsOpen}
+              aria-controls={detailsId}
+              onClick={() => setDetailsOpen((open) => !open)}
+            >
+              <ButtonSlot>
+                <PanelRight />
+              </ButtonSlot>
+            </Button>
+            <ScenarioControls />
+          </ShellEnd>
+        </ShellHeader>
+        <ShellMain $maxWidth="48rem">
           <ShellMainBody>
+            {/*
+             * Up to three metrics fit in a row of this 48rem column.
+             */}
             <div
               aria-label="Metrics"
               role="group"
-              className="grid grid-cols-1 gap-4 @xl/shell-main-body:grid-cols-2 @4xl/shell-main-body:grid-cols-3"
+              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4"
             >
               {metrics.map((metric) => (
                 <Frame
@@ -503,11 +548,11 @@ function DashboardScenario() {
           $side="end"
           $width="lg"
           aria-label="Details"
-          render={<aside />}
+          landmark="aside"
         >
           <ShellSidebarBody>
             <HeadingLevel level={2}>
-              <Heading className="text-base">Details</Heading>
+              <ak.Heading className="font-medium">Details</ak.Heading>
             </HeadingLevel>
             <p className="ak-ink-70 mt-2 text-sm">
               Select a metric to see its history here. The panel takes its space
@@ -524,7 +569,7 @@ const channels = ["general", "design", "engineering", "random", "support"];
 
 const messages = Array.from({ length: 24 }, (_, index) => ({
   id: index + 1,
-  author: index % 3 === 0 ? "Ada" : index % 3 === 1 ? "Grace" : "Linus",
+  author: index % 3 === 0 ? "Bruno" : index % 3 === 1 ? "Claire" : "Victor",
   text: `Message ${index + 1}: ${paragraphs[index % paragraphs.length]}`,
 }));
 
@@ -540,42 +585,38 @@ function ChatScenario() {
   const [membersOpen, setMembersOpen] = useState(false);
   const membersId = useId();
   return (
-    <Shell>
-      <ShellHeader
-        start={
-          <>
-            <Button
-              className="@max-3xl/shell:hidden"
-              aria-label="Toggle channels"
-              aria-expanded={channelsOpen}
-              aria-controls={channelsId}
-              onClick={() => setChannelsOpen((open) => !open)}
-            >
-              <ButtonSlot>
-                <Hash />
-              </ButtonSlot>
-            </Button>
-            <Heading className="text-base">general</Heading>
-          </>
-        }
-        end={
-          <ShellHeaderEnd $shrink>
-            <Button
-              className="@max-3xl/shell:hidden"
-              aria-label="Toggle members"
-              aria-expanded={membersOpen}
-              aria-controls={membersId}
-              onClick={() => setMembersOpen((open) => !open)}
-            >
-              <ButtonSlot>
-                <Users />
-              </ButtonSlot>
-            </Button>
-            <ScenarioControls />
-          </ShellHeaderEnd>
-        }
-      />
-      <ShellSidebar $width="xs" $show aria-label="Workspaces" render={<nav />}>
+    <Shell $size="md">
+      <ShellHeader>
+        <ShellStart>
+          <Button
+            className="@max-3xl/shell:hidden"
+            aria-label="Toggle channels"
+            aria-expanded={channelsOpen}
+            aria-controls={channelsId}
+            onClick={() => setChannelsOpen((open) => !open)}
+          >
+            <ButtonSlot>
+              <Hash />
+            </ButtonSlot>
+          </Button>
+          <ak.Heading className="font-medium">general</ak.Heading>
+        </ShellStart>
+        <ShellEnd $shrink>
+          <Button
+            className="@max-3xl/shell:hidden"
+            aria-label="Toggle members"
+            aria-expanded={membersOpen}
+            aria-controls={membersId}
+            onClick={() => setMembersOpen((open) => !open)}
+          >
+            <ButtonSlot>
+              <Users />
+            </ButtonSlot>
+          </Button>
+          <ScenarioControls />
+        </ShellEnd>
+      </ShellHeader>
+      <ShellSidebar $width="xs" $show aria-label="Workspaces" landmark="nav">
         <ShellSidebarBody $p={2}>
           <ul className="grid gap-2">
             {["Acme", "Ariakit", "Bakery"].map((workspace) => (
@@ -597,10 +638,10 @@ function ChatScenario() {
         open={channelsOpen}
         $width="md"
         aria-label="Channels"
-        render={<nav />}
+        landmark="nav"
       >
         <ShellSidebarBody>
-          <Nav render={<div aria-label="Channel list" />}>
+          <Nav $cover>
             {channels.map((channel, index) => (
               <NavLink
                 key={channel}
@@ -636,7 +677,7 @@ function ChatScenario() {
               placeholder="Message #general"
               className="w-full min-w-0"
             />
-            <Button type="submit" $layer="brand" $kind="bevel">
+            <Button type="submit" $layer="brand">
               <ButtonSlot>
                 <SendHorizontal />
               </ButtonSlot>
@@ -651,14 +692,14 @@ function ChatScenario() {
         $side="end"
         $width="sm"
         aria-label="Members"
-        render={<aside />}
+        landmark="aside"
       >
         <ShellSidebarBody>
           <HeadingLevel level={2}>
-            <Heading className="text-base">Members</Heading>
+            <ak.Heading className="font-medium">Members</ak.Heading>
           </HeadingLevel>
           <ul className="mt-2 grid gap-2 text-sm">
-            {["Ada", "Grace", "Linus", "Margaret", "Tim"].map((member) => (
+            {["Bruno", "Claire", "Victor", "Ruth", "Tim"].map((member) => (
               <li key={member} className="flex items-center gap-2">
                 <MessageSquare className="size-4" strokeWidth={1.5} />
                 {member}
@@ -667,16 +708,16 @@ function ChatScenario() {
           </ul>
         </ShellSidebarBody>
       </ShellSidebar>
-      <ShellFooter
-        start={
+      <ShellFooter>
+        <ShellStart>
           <div className="ak-ink-70 py-2 text-xs">
             <p>Connected to Acme</p>
             <p>3 members online</p>
             <p>Last sync a minute ago</p>
             <p>Version 4.2.0</p>
           </div>
-        }
-      />
+        </ShellStart>
+      </ShellFooter>
     </Shell>
   );
 }
@@ -698,49 +739,44 @@ function SettingsScenario() {
   const [open, setOpen] = useState(true);
   const sectionsId = useId();
   return (
-    <Shell $duration={600}>
-      <ShellHeader
-        start={
-          <>
-            <Button
-              className="@max-3xl/shell:hidden"
-              aria-label={open ? "Toggle sidebar" : undefined}
-              aria-expanded={open}
-              aria-controls={sectionsId}
-              onClick={() => setOpen((open) => !open)}
-            >
-              {open ? (
-                <ButtonSlot>
-                  <PanelLeft />
-                </ButtonSlot>
-              ) : (
-                "Sections"
-              )}
-            </Button>
-            <Brand>Settings</Brand>
-          </>
-        }
-        end={
-          <ShellHeaderEnd $shrink>
-            <Button aria-label="Notifications">
+    <Shell $size="md" $duration={600}>
+      <ShellHeader>
+        <ShellStart>
+          <Button
+            className="@max-3xl/shell:hidden"
+            aria-label={open ? "Toggle sidebar" : undefined}
+            aria-expanded={open}
+            aria-controls={sectionsId}
+            onClick={() => setOpen((open) => !open)}
+          >
+            {open ? (
               <ButtonSlot>
-                <Bell />
+                <PanelLeft />
               </ButtonSlot>
-            </Button>
-            <ScenarioControls />
-          </ShellHeaderEnd>
-        }
-      />
+            ) : (
+              "Sections"
+            )}
+          </Button>
+          <Brand>Settings</Brand>
+        </ShellStart>
+        <ShellEnd $shrink>
+          <Button aria-label="Notifications">
+            <ButtonSlot>
+              <Bell />
+            </ButtonSlot>
+          </Button>
+          <ScenarioControls />
+        </ShellEnd>
+      </ShellHeader>
       <ShellSidebar
         id={sectionsId}
         open={open}
         $width="sm"
         aria-label="Settings sections"
-        render={<nav />}
+        landmark="nav"
       >
         <ShellSidebarBody>
           <SectionLinks
-            label="Sections"
             sections={settingsSections}
             current={current}
             onSelect={setCurrent}
@@ -755,7 +791,9 @@ function SettingsScenario() {
               <HeadingLevel>
                 {settingsSections.map((section) => (
                   <section key={section.id}>
-                    <Heading id={section.id}>{section.title}</Heading>
+                    <Heading id={section.id} className="mb-2">
+                      {section.title}
+                    </Heading>
                     <p>{paragraphs[0]}</p>
                     <Input
                       aria-label={`${section.title} name`}
@@ -779,36 +817,30 @@ function SettingsScenario() {
  */
 function MarketingScenario() {
   return (
-    <Shell>
-      <ShellHeader
-        $sticky={false}
-        $stackCenter
-        start={<Brand />}
-        center={
-          <ShellHeaderCenter
-            render={<nav aria-label="Site" />}
-            className="gap-4 text-sm"
-          >
-            <Link href="#features" tabIndex={0}>
-              Features
-            </Link>
-            <Link href="#pricing" tabIndex={0}>
-              Pricing
-            </Link>
-            <Link href="#docs" tabIndex={0}>
-              Docs
-            </Link>
-          </ShellHeaderCenter>
-        }
-        end={
-          <ShellHeaderEnd $shrink>
-            <Button $layer="brand" $kind="bevel">
-              Get started
-            </Button>
-            <ScenarioControls />
-          </ShellHeaderEnd>
-        }
-      />
+    <Shell $size="md">
+      <ShellHeader $sticky={false} $stackCenter>
+        <ShellStart>
+          <Brand />
+        </ShellStart>
+        <ShellCenter
+          render={<nav aria-label="Site" />}
+          className="gap-4 text-sm"
+        >
+          <Link href="#features" tabIndex={0}>
+            Features
+          </Link>
+          <Link href="#pricing" tabIndex={0}>
+            Pricing
+          </Link>
+          <Link href="#docs" tabIndex={0}>
+            Docs
+          </Link>
+        </ShellCenter>
+        <ShellEnd $shrink>
+          <Button $layer="brand">Get started</Button>
+          <ScenarioControls />
+        </ShellEnd>
+      </ShellHeader>
       <ShellMain>
         <ShellMainBody $maxWidth={256}>
           <HeadingLevel>
@@ -818,11 +850,13 @@ function MarketingScenario() {
               </Heading>
               <p>{paragraphs[0]}</p>
             </Prose>
-            <ShellMainFull $layer="brand" $p={12} className="text-center">
-              <HeadingLevel>
-                <Heading id="features">Features</Heading>
-              </HeadingLevel>
-            </ShellMainFull>
+            <ShellFull $layer="brand" $py={12} className="text-center">
+              <Prose>
+                <HeadingLevel>
+                  <Heading id="features">Features</Heading>
+                </HeadingLevel>
+              </Prose>
+            </ShellFull>
             <Prose className="py-16">
               <HeadingLevel>
                 <Heading id="pricing">Pricing</Heading>
@@ -834,14 +868,16 @@ function MarketingScenario() {
           </HeadingLevel>
         </ShellMainBody>
       </ShellMain>
-      <ShellFooter
-        start={<p className="ak-ink-70 py-4 text-sm">Copyright 2026 Ariakit</p>}
-        end={
+      <ShellFooter>
+        <ShellStart>
+          <p className="ak-ink-70 py-4 text-sm">Copyright 2026 Ariakit</p>
+        </ShellStart>
+        <ShellEnd>
           <Link href="#" tabIndex={0}>
             Privacy
           </Link>
-        }
-      />
+        </ShellEnd>
+      </ShellFooter>
     </Shell>
   );
 }
@@ -862,32 +898,26 @@ type BarPolicy = keyof typeof barPolicies;
  */
 function BarScenario() {
   const [policy, setPolicy] = useState<BarPolicy>("default");
+  const [footerNavBorder, setFooterNavBorder] = useState(false);
   const shrinkSides = policy === "shrink";
-  const partsProps: Partial<ShellHeaderProps> = {
-    start: (
-      <ShellHeaderStart $shrink={shrinkSides}>
-        <span className="w-64 truncate">
-          A start part that keeps sixteen rem of text on one line
-        </span>
-      </ShellHeaderStart>
-    ),
-    center: (
-      <ShellHeaderCenter
-        $grow={policy === "grow"}
-        $shrink={policy === "shrink-center"}
-      >
-        <span className="truncate">Bar parts</span>
-      </ShellHeaderCenter>
-    ),
-    end: (
-      <ShellHeaderEnd $shrink={shrinkSides}>
-        <span className="w-40 truncate">An end part of ten rem</span>
-      </ShellHeaderEnd>
-    ),
-  };
   return (
-    <Shell>
-      <ShellHeader {...partsProps} />
+    <Shell $size="md">
+      <ShellHeader>
+        <ShellStart $shrink={shrinkSides}>
+          <span className="w-64 truncate">
+            A start part that keeps sixteen rem of text on one line
+          </span>
+        </ShellStart>
+        <ShellCenter
+          $grow={policy === "grow"}
+          $shrink={policy === "shrink-center"}
+        >
+          <span className="truncate">Bar parts</span>
+        </ShellCenter>
+        <ShellEnd $shrink={shrinkSides}>
+          <span className="w-40 truncate">An end part of ten rem</span>
+        </ShellEnd>
+      </ShellHeader>
       <ShellMain>
         <ShellMainBody>
           <fieldset className="grid gap-2">
@@ -905,11 +935,37 @@ function BarScenario() {
               </label>
             ))}
           </fieldset>
+          <label className="mt-6 flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={footerNavBorder}
+              onChange={(event) => setFooterNavBorder(event.target.checked)}
+            />
+            Border on the footer navigation
+          </label>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <ScenarioControls />
           </div>
         </ShellMainBody>
       </ShellMain>
+      {/* A bottom navigation, as on a phone, which can add a bottom safe area
+          to the footer. */}
+      <ShellFooter>
+        <ShellCenter>
+          <Nav
+            $layout="horizontal"
+            aria-label="Footer pages"
+            $p="none"
+            $border={footerNavBorder || undefined}
+            $borderType={footerNavBorder ? "border" : undefined}
+            bar
+          >
+            <NavLink href="#home" aria-current="page" text="Home" />
+            <NavLink href="#search" text="Search" />
+            <NavLink href="#profile" text="Profile" />
+          </Nav>
+        </ShellCenter>
+      </ShellFooter>
     </Shell>
   );
 }
@@ -920,11 +976,18 @@ function BarScenario() {
  */
 function StaticScenario() {
   return (
-    <Shell>
-      <ShellHeader start={<Brand />} end={<ScenarioControls />} />
-      <ShellSidebar $show aria-label="Sections" render={<aside />}>
+    <Shell $size="md">
+      <ShellHeader>
+        <ShellStart>
+          <Brand />
+        </ShellStart>
+        <ShellEnd>
+          <ScenarioControls />
+        </ShellEnd>
+      </ShellHeader>
+      <ShellSidebar $show aria-label="Sections" landmark="aside">
         <ShellSidebarBody>
-          <SectionLinks label="Section list" sections={settingsSections} />
+          <SectionLinks sections={settingsSections} />
         </ShellSidebarBody>
       </ShellSidebar>
       <ShellMain>
@@ -950,6 +1013,12 @@ const scenarioComponents = {
   geometry: () => <GeometryScenario controls={<ScenarioControls />} />,
   nested: () => <NestedScenario controls={<ScenarioControls />} />,
   parts: () => <PartsScenario controls={<ScenarioControls />} />,
+  reading: () => <ReadingScenario controls={<ScenarioControls />} />,
+  areas: () => <AreasScenario controls={<ScenarioControls />} />,
+  page: () => <PageScenario controls={<ScenarioControls />} />,
+  transparent: () => <TransparentScenario controls={<ScenarioControls />} />,
+  center: () => <CenterScenario controls={<ScenarioControls />} />,
+  reveal: () => <RevealScenario controls={<ScenarioControls />} />,
 } satisfies Record<ScenarioId, () => ReactNode>;
 
 export default function ShellExamples() {

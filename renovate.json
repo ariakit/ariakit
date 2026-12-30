@@ -1,6 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "prConcurrentLimit": 3,
+  "commitHourlyLimit": 1,
   "minimumReleaseAge": "3 days",
   "semanticCommits": "disabled",
   "postUpdateOptions": ["pnpmDedupe"],
@@ -11,12 +13,19 @@
     "**/__tests__/**",
     "**/test/**",
     "**/tests/**",
-    "**/__fixtures__/**"
+    "**/__fixtures__/**",
+    "packages/ariakit/fixtures/**"
   ],
   "packageRules": [
     {
       "matchFileNames": ["website/package.json"],
       "enabled": false
+    },
+    {
+      "description": "TODO: Raise allowedVersions when @webassembly/typescript publishes a later stable version. StackBlitz installs it in place of typescript, so the template can only use a TypeScript version that this package also has.",
+      "matchFileNames": ["templates/react/package.json"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<=7.0.2"
     },
     {
       "matchFileNames": ["app/package.json"],
@@ -26,6 +35,19 @@
     {
       "matchPackageNames": ["tailwindcss"],
       "matchCurrentVersion": "/^3\\./",
+      "enabled": false
+    },
+    {
+      "description": "The CLI has these only for their license texts, because @modelcontextprotocol/server has their code built into its own files. An update of that package changes them, and the build says to which version.",
+      "matchFileNames": ["packages/ariakit/package.json"],
+      "matchPackageNames": [
+        "ajv",
+        "ajv-formats",
+        "content-type",
+        "fast-deep-equal",
+        "fast-uri",
+        "json-schema-traverse"
+      ],
       "enabled": false
     },
     {
@@ -46,9 +68,22 @@
       "groupName": "solid",
       "matchPackageNames": [
         "solid-js",
+        "vite-plugin-solid",
         "/^@solidjs\\//",
         "/^@solid-primitives\\//"
       ]
+    },
+    {
+      "description": "TODO: Remove this rule when the Solid 2 migration (https://github.com/ariakit/ariakit/issues/7687) lands on main through https://github.com/ariakit/ariakit/pull/7688. Solid 2, and the @solid-primitives, vite-plugin-solid, and @astrojs/solid-js majors that require it, break the current Solid packages and their tooling.",
+      "matchPackageNames": [
+        "solid-js",
+        "vite-plugin-solid",
+        "@astrojs/solid-js",
+        "/^@solidjs\\//",
+        "/^@solid-primitives\\//"
+      ],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     },
     {
       "groupName": "changesets",
@@ -61,10 +96,6 @@
     {
       "groupName": "stripe",
       "matchPackageNames": ["stripe", "/^@stripe/"]
-    },
-    {
-      "groupName": "testing-library",
-      "matchPackageNames": ["/^@testing-library/"]
     },
     {
       "groupName": "radix",
@@ -92,7 +123,12 @@
       "allowedVersions": "/^24\\./"
     },
     {
-      "matchPackageNames": ["lefthook", "vite", "/^@vitejs/"],
+      "matchPackageNames": [
+        "@fontsource-variable/inter",
+        "lefthook",
+        "vite",
+        "/^@vitejs/"
+      ],
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,
       "automergeType": "pr",
@@ -100,16 +136,14 @@
     },
     {
       "matchPackageNames": [
-        "@astrojs/check",
-        "@axe-core/playwright",
+        "@astrojs/ts-content-mapper",
         "@wordpress/components",
+        "axe-core",
         "cross-env",
         "cross-spawn",
         "motion",
         "fs-extra",
         "glob",
-        "happy-dom",
-        "jsdom",
         "lodash-es",
         "match-sorter",
         "react",
@@ -122,16 +156,14 @@
         "pnpm",
         "textarea-caret",
         "tsup",
-        "@typescript/typescript6",
         "typescript",
-        "typescript-7",
         "playwright",
         "zod",
         "/^@playwright//",
         "/^@radix-ui//",
-        "/^@testing-library//",
         "/^@types//",
         "/^@vitest//",
+        "/^lucide/",
         "/^oxlint/",
         "/^oxfmt/",
         "/^prettier/",

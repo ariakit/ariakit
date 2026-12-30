@@ -47,6 +47,7 @@ This package is ESM-only and exposes a single public entrypoint.
   - [`isFrame`](#isframe)
   - [`isButton`](#isbutton)
   - [`isVisible`](#isvisible)
+  - [`supportsInert`](#supportsinert)
   - [`isTextField`](#istextfield)
   - [`isTextbox`](#istextbox)
   - [`getTextboxValue`](#gettextboxvalue)
@@ -55,6 +56,7 @@ This package is ESM-only and exposes a single public entrypoint.
   - [`getItemRoleByPopupRole`](#getitemrolebypopuprole)
   - [`getPopupItemRole`](#getpopupitemrole)
   - [`scrollIntoViewIfNeeded`](#scrollintoviewifneeded)
+  - [`GetScrollingElementOptions`](#getscrollingelementoptions)
   - [`getScrollingElement`](#getscrollingelement)
   - [`isPartiallyHidden`](#ispartiallyhidden)
   - [`setSelectionRange`](#setselectionrange)
@@ -123,6 +125,12 @@ This package is ESM-only and exposes a single public entrypoint.
   - [`disabledFromElement`](#disabledfromelement)
   - [`removeUndefinedValues`](#removeundefinedvalues)
   - [`defaultValue`](#defaultvalue)
+- [Orchestration utilities](#orchestration-utilities)
+  - [`orchestrate`](#orchestrate)
+  - [`setAttribute`](#setattribute)
+  - [`setProperty`](#setproperty)
+  - [`assignStyle`](#assignstyle)
+  - [`setCSSProperty`](#setcssproperty)
 - [Platform utilities](#platform-utilities)
   - [`isTouchDevice`](#istouchdevice)
   - [`isApple`](#isapple)
@@ -176,7 +184,7 @@ toArray(["a"]); // ["a"]
 function addItemToArray<T extends any[]>(
   array: T,
   item: T[number],
-  index = -1,
+  index?: number,
 ): T;
 ```
 
@@ -311,7 +319,7 @@ interface GetActiveElementOptions {
 ```ts
 function getActiveElement(
   node?: Node | null,
-  { frame = true, activeDescendant = false }: GetActiveElementOptions = {},
+  { frame, activeDescendant }?: GetActiveElementOptions,
 ): HTMLElement | null;
 ```
 
@@ -438,6 +446,26 @@ Checks if the element is visible or not.
   <a href="#api-reference">&uarr; back to top</a>
 </div>
 
+#### `supportsInert`
+
+```ts
+function supportsInert(): boolean;
+```
+
+Checks if the browser supports the `inert` attribute. It's `false` when it's not running in a browser environment (SSR).
+
+Example:
+
+```ts
+if (supportsInert()) {
+  element.inert = true;
+}
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
 #### `isTextField`
 
 ```ts
@@ -557,11 +585,32 @@ Calls `element.scrollIntoView()` if the element is hidden or partly hidden in th
   <a href="#api-reference">&uarr; back to top</a>
 </div>
 
+#### `GetScrollingElementOptions`
+
+```ts
+interface GetScrollingElementOptions {
+  /**
+   * The axis to check. By default, either axis can establish a scroll
+   * container.
+   */
+  axis?: "x" | "y";
+  /**
+   * Returns this ancestor without testing its overflow or walking beyond it.
+   */
+  stopAt?: Element;
+}
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
 #### `getScrollingElement`
 
 ```ts
 function getScrollingElement(
   element?: Element | null,
+  options?: GetScrollingElementOptions,
 ): HTMLElement | Element | null;
 ```
 
@@ -768,7 +817,7 @@ function fireClickEvent(
 
 Creates and dispatches a click event.
 
-The event is a `PointerEvent` built by the window that owns the element, the way browsers dispatch it, falling back to a `MouseEvent` where that window has no `PointerEvent`. Its `view` is that window when it is a genuine `Window`, or `null` otherwise, and it is composed. It reports no pointer behind the click unless the caller passes one, and reports every other pointer attribute at its default value, the way a click always does.
+The event is a `PointerEvent` built by the window that owns the element, the way browsers dispatch it. Its `view` is that window and it is composed. It reports no pointer behind the click unless the caller passes one, and reports every other pointer attribute at its default value, the way a click always does.
 
 Example:
 
@@ -1265,6 +1314,7 @@ Example:
 ```ts
 shallowEqual({ a: "a" }, {}); // false
 shallowEqual({ a: "a" }, { b: "b" }); // false
+shallowEqual({ a: undefined }, { b: undefined }); // false
 shallowEqual({ a: "a" }, { a: "a" }); // true
 shallowEqual({ a: "a" }, { a: "a", b: "b" }); // false
 ```
@@ -1465,7 +1515,7 @@ Returns the same argument.
 #### `beforePaint`
 
 ```ts
-function beforePaint(cb: () => void = noop): () => void;
+function beforePaint(cb?: () => void): () => void;
 ```
 
 Runs right before the next paint.
@@ -1477,7 +1527,7 @@ Runs right before the next paint.
 #### `afterPaint`
 
 ```ts
-function afterPaint(cb: () => void = noop): () => void;
+function afterPaint(cb?: () => void): () => void;
 ```
 
 Runs after the next paint.
@@ -1590,7 +1640,7 @@ Checks whether something is disabled or not based on its DOM attributes.
 function removeUndefinedValues<T extends AnyObject>(obj: T): T;
 ```
 
-Removes undefined values from an object. Only own properties are copied, so an inherited enumerable property never becomes an own property of the result. A `__proto__` key is dropped because assigning it would replace the prototype of the result instead of adding a property to it.
+Removes undefined values from an object. Only own properties are copied, so an inherited enumerable property never becomes an own property of the result. This includes the properties with symbol keys. A `__proto__` key is dropped because assigning it would replace the prototype of the result instead of adding a property to it.
 
 <div align="right">
   <a href="#api-reference">&uarr; back to top</a>
@@ -1614,6 +1664,130 @@ function defaultValue<T extends readonly any[]>(...values: T): DefaultValue<T>;
 ```
 
 Returns the first value that is not `undefined`.
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+### Orchestration utilities
+
+Helpers that change an element and return a function that undoes the change. Changes to the same element and key stack, so several callers can change the same value, and the element gets its first value back when all of them undo.
+
+#### `orchestrate`
+
+```ts
+function orchestrate(
+  element: Element,
+  key: string,
+  setup: () => () => void,
+): () => void;
+```
+
+Runs `setup` to change `element` and returns a function that undoes the change. The changes to the same element and `key` stack: the cleanup that `setup` returns runs only after the changes made later are undone too, so the cleanups run in reverse order.
+
+Example:
+
+```ts
+const restore = orchestrate(element, "title", () => {
+  const previousTitle = element.title;
+  element.title = "Loading";
+  return () => {
+    element.title = previousTitle;
+  };
+});
+restore();
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `setAttribute`
+
+```ts
+function setAttribute(
+  element: Element,
+  attr: string,
+  value: string,
+): () => void;
+```
+
+Sets the `attr` attribute of `element` to `value` and returns a function that restores the previous value, or removes the attribute if there was none. The changes stack with `orchestrate`, keyed by the attribute.
+
+Example:
+
+```ts
+const restore = setAttribute(element, "aria-hidden", "true");
+restore();
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `setProperty`
+
+```ts
+function setProperty<T extends Element, K extends keyof T & string>(
+  element: T,
+  property: K,
+  value: T[K],
+): () => void;
+```
+
+Sets the `property` of `element` to `value` and returns a function that restores the previous value, or deletes the property if the element didn't have it. The changes stack with `orchestrate`, keyed by the property.
+
+Example:
+
+```ts
+const restore = setProperty(element, "inert", true);
+restore();
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `assignStyle`
+
+```ts
+function assignStyle(
+  element: HTMLElement | null | undefined,
+  style: Partial<CSSStyleDeclaration>,
+): () => void;
+```
+
+Assigns `style` to the inline style of `element` and returns a function that restores the previous inline style. It does nothing without an element. The changes stack with `orchestrate`, keyed by `"style"`.
+
+Example:
+
+```ts
+const restore = assignStyle(element, { pointerEvents: "none" });
+restore();
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `setCSSProperty`
+
+```ts
+function setCSSProperty(
+  element: HTMLElement | null | undefined,
+  property: string,
+  value: string,
+): () => void;
+```
+
+Sets the `property` CSS property, such as a custom property, in the inline style of `element` and returns a function that restores the previous value and priority. It does nothing without an element. The changes stack with `orchestrate`, keyed by the property.
+
+Example:
+
+```ts
+const restore = setCSSProperty(element, "--offset", "8px");
+restore();
+```
 
 <div align="right">
   <a href="#api-reference">&uarr; back to top</a>
@@ -1907,13 +2081,7 @@ Undo and redo manager utilities.
 ```ts
 type Callback = void | (() => Callback | Promise<Callback>);
 
-const UndoManager: {
-  canUndo: () => boolean;
-  canRedo: () => boolean;
-  undo: () => Promise<void>;
-  redo: () => Promise<void>;
-  execute: (callback: Callback, group?: string) => Promise<void>;
-};
+const UndoManager: { canUndo: () => boolean; canRedo: () => boolean; undo: () => Promise<void>; redo: () => Promise<void>; execute: (callback: Callback, group?: string) => Promise<void>; };
 ```
 
 Shared undo manager instance.
@@ -1931,7 +2099,7 @@ interface CreateUndoManagerOptions {
   limit?: number;
 }
 
-function createUndoManager({ limit = 100 }: CreateUndoManagerOptions = {}): {
+function createUndoManager({ limit }?: CreateUndoManagerOptions): {
   canUndo: () => boolean;
   canRedo: () => boolean;
   undo: () => Promise<void>;

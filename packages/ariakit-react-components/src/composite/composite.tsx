@@ -3,6 +3,7 @@ import {
   useBooleanEvent,
   useEvent,
   useMergeRefs,
+  useInitialValue,
   useSafeLayoutEffect,
   useTransactionState,
   useWrapElement,
@@ -12,6 +13,7 @@ import {
   memo,
 } from "@ariakit/react-utils";
 import type { Props } from "@ariakit/react-utils";
+import { subscribe } from "@ariakit/store";
 import {
   flatten2DArray,
   reverseArray,
@@ -25,6 +27,7 @@ import {
 } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
 import type {
+  CompositionEvent,
   ElementType,
   FocusEvent,
   KeyboardEventHandler,
@@ -32,8 +35,10 @@ import type {
   RefObject,
 } from "react";
 import { useEffect, useMemo, useRef } from "react";
+import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { FocusableOptions } from "../focusable/focusable.tsx";
 import { useFocusable } from "../focusable/focusable.tsx";
+import { PendingCompositeElementContext } from "./__item-state.ts";
 import { fireProxiedKeyboardEvent } from "./__keyboard-event-proxy.ts";
 import { getMoveRequest } from "./__move-request.ts";
 import {
@@ -46,6 +51,7 @@ import {
   getEnabledItem,
   groupItemsByRows,
   isItem,
+  markImeComposition,
   ownsFocus,
   silentlyFocused,
   usePresentItem,
@@ -83,6 +89,15 @@ function useKeyboardEventProxy(
     onKeyboardEvent?.(event);
     if (event.defaultPrevented) return;
     if (event.isPropagationStopped()) return;
+    // Focusing the active item during an IME composition commits the composing
+    // text.
+    // https://github.com/ariakit/ariakit/issues/8741
+    if (event.nativeEvent.isComposing) return;
+    // An IME may not mark its keystrokes as composing, such as the one that
+    // starts a composition or those from Android virtual keyboards. They report
+    // these placeholder keys, which mean nothing to items.
+    if (event.key === "Process") return;
+    if (event.key === "Unidentified") return;
     if (!isSelfTarget(event)) return;
     if (isModifierKey(event)) return;
     if (isPrintableKey(event)) return;
@@ -289,9 +304,78 @@ export const useComposite = createHook<TagName, CompositeOptions>(
     const previousElementRef = useRef<HTMLElement | null>(null);
     const present = usePresentItem(store);
 
-    const [, setCompositeElement] = useTransactionState(
+    const scheduleFocusUpdateRef = useRef<(() => void) | undefined>(undefined);
+
+    useSafeLayoutEffect(() => {
+      if (!composite) return;
+      let focusElement: HTMLElement | null = null;
+      let pending = false;
+      let disposed = false;
+
+      const update = () => {
+        pending = false;
+        if (disposed) return;
+        const { activeId, compositeElement } = store.getState();
+        const ownerHasFocus =
+          !!compositeElement &&
+          compositeElement === ref.current &&
+          getTreeActiveElement(compositeElement) === compositeElement;
+        const itemElement = store.item(activeId)?.element;
+        const nextElement =
+          ownerHasFocus &&
+          itemElement?.isConnected &&
+          itemElement !== compositeElement
+            ? itemElement
+            : null;
+        if (focusElement === nextElement) return;
+        focusElement?.removeAttribute("data-focus");
+        nextElement?.setAttribute("data-focus", "true");
+        focusElement = nextElement;
+      };
+
+      const schedule = () => {
+        if (pending) return;
+        pending = true;
+        // Read focus after the temporary item-to-container handoff settles.
+        queueMicrotask(update);
+      };
+
+      scheduleFocusUpdateRef.current = schedule;
+      const unsubscribe = subscribe(
+        store,
+        ["activeId", "items", "compositeElement"],
+        schedule,
+      );
+      schedule();
+      return () => {
+        disposed = true;
+        scheduleFocusUpdateRef.current = undefined;
+        unsubscribe();
+        focusElement?.removeAttribute("data-focus");
+      };
+    }, [store, composite]);
+
+    const [compositeElement, setCompositeElement] = useTransactionState(
       composite ? store.setCompositeElement : null,
     );
+
+    // Keep the same value when `composite` changes, such as in a popover that
+    // stops being the composite element because it has a list inside. React 19
+    // would render the items again, even though the list has its own value.
+    const initialComposite = useInitialValue(composite);
+    const pendingElement = useMemo(
+      () => (initialComposite ? { store, pending: true } : null),
+      [initialComposite, store],
+    );
+
+    // This effect must be after the one that publishes the element. From then
+    // on, rows follow the element in the store.
+    useSafeLayoutEffect(() => {
+      if (!compositeElement) return;
+      if (!pendingElement) return;
+      // Rows read it while they render, before the store has the element.
+      pendingElement.pending = false;
+    }, [compositeElement, pendingElement]);
 
     const virtualFocus = useStoreState(store, "virtualFocus");
     // Only track the activeId state when composite and virtual focus are
@@ -314,9 +398,13 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       if (!composite) return;
       if (!virtualFocus) return;
       const previousElement = previousElementRef.current;
-      previousElementRef.current = null;
       if (!previousElement) return;
       const activeElement = getEnabledItem(store, activeId)?.element;
+      // The same element is still active, such as after a click or when its ID
+      // changes, so it still has to blur later.
+      // https://github.com/ariakit/ariakit/issues/9056
+      if (activeElement === previousElement) return;
+      previousElementRef.current = null;
       const relatedTarget = activeElement || getActiveElement(previousElement);
       if (relatedTarget === previousElement) return;
       fireBlurEvent(previousElement, { relatedTarget });
@@ -334,9 +422,29 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       previousElementRef,
     );
 
+    const onCompositionStartProp = props.onCompositionStart;
+
+    const onCompositionStart = useEvent((event: CompositionEvent<HTMLType>) => {
+      // Recorded before the handler runs, so a store update it makes can't move
+      // DOM focus away from the composition that is starting.
+      markImeComposition(event.currentTarget, true);
+      onCompositionStartProp?.(event);
+    });
+
+    const onCompositionEndProp = props.onCompositionEnd;
+
+    // Cleared after the handler runs, so a store update it makes can't move DOM
+    // focus right before a Korean IME starts the next composition in the same
+    // keystroke.
+    const onCompositionEnd = useEvent((event: CompositionEvent<HTMLType>) => {
+      onCompositionEndProp?.(event);
+      markImeComposition(event.currentTarget, false);
+    });
+
     const onFocusCaptureProp = props.onFocusCapture;
 
     const onFocusCapture = useEvent((event: FocusEvent<HTMLType>) => {
+      scheduleFocusUpdateRef.current?.();
       onFocusCaptureProp?.(event);
       if (event.defaultPrevented) return;
       if (!store) return;
@@ -416,6 +524,7 @@ export const useComposite = createHook<TagName, CompositeOptions>(
     const onBlurCaptureProp = props.onBlurCapture;
 
     const onBlurCapture = useEvent((event: FocusEvent<HTMLType>) => {
+      scheduleFocusUpdateRef.current?.();
       onBlurCaptureProp?.(event);
       if (event.defaultPrevented) return;
       if (!store) return;
@@ -571,7 +680,9 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       props,
       (element) => (
         <CompositeScopedContextProvider value={store}>
-          {element}
+          <PendingCompositeElementContext.Provider value={pendingElement}>
+            {element}
+          </PendingCompositeElementContext.Provider>
           {composite && (
             <CompositeFocusOnMove
               store={store}
@@ -583,7 +694,7 @@ export const useComposite = createHook<TagName, CompositeOptions>(
           )}
         </CompositeScopedContextProvider>
       ),
-      [store, composite, focusOnMove, present],
+      [store, composite, focusOnMove, present, pendingElement],
     );
 
     const activeDescendant = useStoreState(
@@ -603,6 +714,8 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       ref: useMergeRefs(ref, setCompositeElement, props.ref),
       onKeyDownCapture,
       onKeyUpCapture,
+      onCompositionStart,
+      onCompositionEnd,
       onFocusCapture,
       onFocus,
       onBlurCapture,

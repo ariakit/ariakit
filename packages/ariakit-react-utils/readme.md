@@ -35,10 +35,14 @@ This package is ESM-only and exposes a single public entrypoint.
   - [`useInitialValue`](#useinitialvalue)
   - [`useLiveRef`](#useliveref)
   - [`useEvent`](#useevent)
+  - [`useEvents`](#useevents)
   - [`useTransactionState`](#usetransactionstate)
   - [`useMergeRefs`](#usemergerefs)
   - [`useId`](#useid)
   - [`useDeferredValue`](#usedeferredvalue)
+  - [`useClientRender`](#useclientrender)
+  - [`useServerRender`](#useserverrender)
+  - [`useHydrationEffect`](#usehydrationeffect)
   - [`useTagName`](#usetagname)
   - [`useAttribute`](#useattribute)
   - [`useUpdateEffect`](#useupdateeffect)
@@ -57,6 +61,8 @@ This package is ESM-only and exposes a single public entrypoint.
 - [System utilities](#system-utilities)
   - [`forwardRef`](#forwardref)
   - [`memo`](#memo)
+  - [`tagNamePropsSymbol`](#tagnamepropssymbol)
+  - [`TagNameProps`](#tagnameprops)
   - [`createElement`](#createelement)
   - [`createHook`](#createhook)
   - [`createStoreContext`](#createstorecontext)
@@ -145,6 +151,30 @@ function Component(props) {
   <a href="#api-reference">&uarr; back to top</a>
 </div>
 
+#### `useEvents`
+
+```ts
+function useEvents<T extends Record<keyof T, AnyFunction>>(callbacks: T): T;
+```
+
+Calls `useEvent` once for all the callbacks of a component, and returns an object with a stable function for each callback. Every React hook and effect adds to the cost of each render, which is noticeable when a page renders many instances of a component. The object must always have the same keys.
+
+Example:
+
+```ts
+function Component(props) {
+  const events = useEvents({
+    onFocus: (event) => props.onFocus?.(event),
+    onBlur: (event) => props.onBlur?.(event),
+  });
+  return <button {...props} {...events} />;
+}
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
 #### `useTransactionState`
 
 ```ts
@@ -201,6 +231,75 @@ function useDeferredValue<T>(value: T): T;
 ```
 
 Uses React's useDeferredValue if available.
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `useClientRender`
+
+```ts
+function useClientRender(): boolean;
+```
+
+Returns `false` on the server and while React hydrates, and `true` in the other renders. The component renders again after it hydrates. In React 17, which can't tell that it hydrates, this is always `false`.
+
+Example:
+
+```ts
+function Component() {
+  const clientRender = useClientRender();
+  return clientRender ? <Chart /> : <ChartSkeleton />;
+}
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `useServerRender`
+
+```ts
+function useServerRender(onServerRender: () => void): void;
+```
+
+Calls a function while the component renders on the server or hydrates. This doesn't add a render after hydration. React can call the function more than once in the same render, and the function must not return a value. In React 17, which can't tell that it hydrates, this calls the function in every render.
+
+Example:
+
+```ts
+function Component() {
+  const isServerRenderRef = React.useRef(false);
+  isServerRenderRef.current = false;
+  useServerRender(() => {
+    isServerRenderRef.current = true;
+  });
+}
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `useHydrationEffect`
+
+```ts
+function useHydrationEffect(effect: EffectCallback): void;
+```
+
+Runs a layout effect once after the component hydrates HTML from the server, without an added render. It doesn't run when the component mounts on the client. The effect must not return a cleanup function, because React can run the cleanup, such as in Strict Mode, and the effect doesn't run again. In React 17, which can't tell that it hydrates, the effect never runs.
+
+Example:
+
+```ts
+function Component() {
+  const ref = React.useRef(null);
+  useHydrationEffect(() => {
+    console.log("Hydrated", ref.current);
+  });
+  return <div ref={ref} />;
+}
+```
 
 <div align="right">
   <a href="#api-reference">&uarr; back to top</a>
@@ -316,7 +415,7 @@ Returns an event callback similar to `useEvent`, but this also accepts a boolean
 function useWrapElement<P>(
   props: P & { wrapElement?: WrapElement },
   callback: WrapElement,
-  deps: DependencyList = [],
+  deps?: DependencyList,
 ): P & { wrapElement: WrapElement };
 ```
 
@@ -330,9 +429,10 @@ Returns props with an additional `wrapElement` prop.
 
 ```ts
 function usePortalRef(
-  portalProp = false,
+  portalProp?: boolean,
   portalRefProp?:
-    RefCallback<HTMLElement> | MutableRefObject<HTMLElement | null>,
+    | RefCallback<HTMLElement>
+    | MutableRefObject<HTMLElement | null>,
 ): {
   portalRef: ((value: unknown) => (() => void) | undefined) | undefined;
   portalNode: HTMLElement | null;
@@ -472,6 +572,35 @@ The same as `React.memo` but returns a component with the same generic type.
   <a href="#api-reference">&uarr; back to top</a>
 </div>
 
+#### `tagNamePropsSymbol`
+
+```ts
+const tagNamePropsSymbol: typeof tagNamePropsSymbol;
+```
+
+Key for a function that a component hook can add to its props. When `createElement` knows the tag that it renders, it calls the function with the tag and the current props, and adds the props that the function returns. A hook can only see the tag after the element mounts, so this saves a render for the props that depend on it.
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `TagNameProps`
+
+```ts
+interface TagNameProps {
+  [tagNamePropsSymbol]?: (
+    tagName: string,
+    props: AnyObject,
+  ) => AnyObject | undefined;
+}
+```
+
+Props of a component hook that uses `tagNamePropsSymbol`.
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
 #### `createElement`
 
 ```ts
@@ -511,8 +640,8 @@ type StoreProvider<T extends Store> = React.ComponentType<{
 }>;
 
 function createStoreContext<T extends Store>(
-  providers: StoreProvider<T>[] = [],
-  scopedProviders: StoreProvider<T>[] = [],
+  providers?: StoreProvider<T>[],
+  scopedProviders?: StoreProvider<T>[],
 ): {
   context: React.Context<T | undefined>;
   scopedContext: React.Context<T | undefined>;
@@ -520,10 +649,10 @@ function createStoreContext<T extends Store>(
   useScopedContext: (onlyScoped?: boolean) => T | undefined;
   useProviderContext: () => T | undefined;
   ContextProvider: (
-    props: React.ComponentPropsWithoutRef<React.Provider<T | undefined>>,
+    props: React.ProviderProps<T | undefined>,
   ) => React.JSX.Element;
   ScopedContextProvider: (
-    props: React.ComponentPropsWithoutRef<React.Provider<T | undefined>>,
+    props: React.ProviderProps<T | undefined>,
   ) => React.JSX.Element;
 };
 ```

@@ -21,11 +21,14 @@ import {
   ComboboxProvider,
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Input } from "@ariakit/ui/components/input.ariakit.react";
-import { comboboxItem, comboboxSelect } from "@ariakit/ui/styles/combobox";
+import {
+  comboboxInput,
+  comboboxItem,
+  comboboxSelect,
+} from "@ariakit/ui/styles/combobox";
 import { layer } from "@ariakit/ui/styles/layer";
 import { ChevronsUpDownIcon, CircleCheckIcon } from "lucide-react";
 import * as React from "react";
-import Thumbnail from "#app/examples/combobox-group/thumbnail.react.tsx";
 
 // These scenarios keep the state and content cases from the former standalone
 // fixtures while using the shared combobox parts.
@@ -35,7 +38,7 @@ export function CustomSelectionIcons() {
     <ComboboxProvider defaultSelectedValue={["Email"]}>
       <div className="flex flex-col items-start gap-2">
         <ComboboxSelectLabel>Notifications</ComboboxSelectLabel>
-        <Ariakit.ComboboxSelect {...comboboxSelect.jsx()}>
+        <Ariakit.ComboboxSelect {...comboboxSelect.jsx({ $kind: "field" })}>
           <ComboboxSelectedValue />
           <ComboboxSelectArrow $size="xl" style={{ width: 32, height: 24 }}>
             <ChevronsUpDownIcon />
@@ -92,7 +95,7 @@ export function SelectContent() {
       <div>
         <ComboboxProvider store={store}>
           <ComboboxSelectLabel>Fruit</ComboboxSelectLabel>
-          <ComboboxSelect />
+          <ComboboxSelect $kind="field" />
           <ComboboxPopover>
             <ComboboxItem value="Apple" checkmark="before" />
             <ComboboxItem value="Orange" checkmark="before" />
@@ -229,7 +232,7 @@ export function OptionalProps() {
       </Combobox>
       <ComboboxProvider defaultSelectedValue="Active">
         <ComboboxSelectLabel>Status</ComboboxSelectLabel>
-        <ComboboxSelect />
+        <ComboboxSelect $kind="field" />
         <ComboboxPopover gutter={undefined} shift={undefined}>
           <ComboboxItem value="Active" checkmark="before" />
           <ComboboxItem value="Complete" checkmark="before" />
@@ -243,26 +246,52 @@ export function OptionalProps() {
 export function ItemHighlight() {
   return (
     <div className="grid gap-6">
-      <section aria-label="Static thumbnail">
-        <Thumbnail />
+      {/*
+        A static row has no focus, so the $highlighted variant paints its
+        focused appearance. It must match the hovered option of the real list.
+      */}
+      <section
+        aria-label="Static highlight"
+        // The lifted canvas of a combobox popover.
+        {...layer.jsx({
+          $layer: "canvas",
+          $lighten: true,
+          className: "w-66",
+        })}
+      >
+        <div {...comboboxItem.jsx({ $highlighted: true })}>
+          Static highlight
+        </div>
       </section>
       <Ariakit.ComboboxProvider
         defaultOpen
         defaultActiveId="highlighted-member"
       >
+        {/*
+          The highlight follows current focus, so the list needs an input that
+          can hold focus while an option is active.
+        */}
+        <Ariakit.Combobox
+          aria-label="Reference search"
+          {...comboboxInput.jsx({ className: "w-64" })}
+        />
         <Ariakit.ComboboxList
           aria-label="Reference members"
-          // Match the lifted canvas used by the thumbnail's popover.
+          // The lifted canvas of a combobox popover.
           {...layer.jsx({
             $layer: "canvas",
             $lighten: true,
             className: "w-66",
           })}
         >
-          <Ariakit.ComboboxItem id="highlighted-member" {...comboboxItem.jsx()}>
+          <Ariakit.ComboboxItem
+            id="highlighted-member"
+            focusOnHover
+            {...comboboxItem.jsx()}
+          >
             Reference highlight
           </Ariakit.ComboboxItem>
-          <Ariakit.ComboboxItem {...comboboxItem.jsx()}>
+          <Ariakit.ComboboxItem focusOnHover {...comboboxItem.jsx()}>
             Reference rest
           </Ariakit.ComboboxItem>
         </Ariakit.ComboboxList>

@@ -1,0 +1,4 @@
+{
+  "title": "Expandable Rows",
+  "description": "A deployments table where a Disclosure button in the first cell opens a details row under its row, which DisclosureContent renders as a TableRow with a cell that spans the other columns. The details grow from a max-height of 0 to max-content with interpolate-size, and a click on the passive content of a row toggles it without moving focus, while the commit link in the row keeps its own click. The commit cell has $truncate, so a long message and branch name end with an ellipsis instead of widening the table. Use it when each row has more information than its columns can show, such as steps, logs, or a description."
+}

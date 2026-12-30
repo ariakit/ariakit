@@ -10,6 +10,7 @@ export const ciWorkflowNames = [
   "release_preview",
   "docs",
   "og_images",
+  "cli",
 ] as const;
 
 export type CIWorkflowName = (typeof ciWorkflowNames)[number];
@@ -45,9 +46,15 @@ export interface CIGateResult {
   result?: string;
 }
 
-export interface RunCIGateOptions {
-  plan: string;
+export interface GitHubOptions {
+  repository: string;
+  token: string;
+}
+
+export interface RunCIGateOptions extends GitHubOptions {
+  plan?: string;
   results: string;
+  runId: string;
 }
 
 type CIResults = Record<string, CIGateResult | undefined>;
@@ -92,19 +99,17 @@ const publicPackageWorkflows = [
   "release_preview",
   "docs",
   "og_images",
+  "cli",
 ] as const satisfies readonly CIWorkflowName[];
 
 // Root tools outside this reviewed set can affect any workspace, so they
 // continue to fail closed to full CI.
 const rootMainDependencies = new Set([
-  "@testing-library/jest-dom",
-  "@types/cross-spawn",
   "@types/fs-extra",
   "@types/node",
   "@types/react",
   "@types/react-dom",
   "@vitest/coverage-v8",
-  "happy-dom",
   "lefthook",
   "oxfmt",
   "oxlint",
@@ -115,7 +120,8 @@ const rootMainDependencies = new Set([
 
 const workspaceDependencyWorkflows = new Map<string, readonly CIWorkflowName[]>(
   [
-    ["app/package.json", ["app", "perf", "og_images"]],
+    ["admin/package.json", []],
+    ["app/package.json", ["app", "perf", "og_images", "cli"]],
     ["examples/package.json", []],
     ["guide/package.json", ["plus"]],
     ["nextjs/package.json", ["app", "perf"]],
@@ -138,6 +144,63 @@ function isTestFile(file: string) {
     /(?:^|\/)__screenshots__\//.test(file) ||
     /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)
   );
+}
+
+function isCLIPackagePath(file: string) {
+  return file.startsWith("packages/ariakit/");
+}
+
+// The app and its tests import only these files of the CLI.
+function isCLIFileInApp(file: string) {
+  return (
+    file === "packages/ariakit/src/api-examples.ts" ||
+    file === "packages/ariakit/src/place-files.ts" ||
+    file === "packages/ariakit/src/protocol.ts" ||
+    file.startsWith("packages/ariakit/fixtures/versions/")
+  );
+}
+
+// The CLI gets its sign-in, its answers, and the files of the examples and
+// components from these files. Its jobs also test the pages of the account, and
+// the examples and components in new projects, with the packages that they
+// install.
+function isCLIServerPath(file: string) {
+  if (isMarkdown(file)) return false;
+  if (isTestFile(file)) return false;
+  return (
+    // The order of the styles.
+    file === "app/src/styles/base.css" ||
+    file === "app/src/pages/api/plus/logins.ts" ||
+    // Each request goes through this file.
+    file === "app/src/worker.ts" ||
+    file.startsWith("app/migrations/") ||
+    file.startsWith("app/src/docs/components/") ||
+    file.startsWith("app/src/pages/api/auth/") ||
+    file.startsWith("app/src/pages/api/cli/") ||
+    file.startsWith("app/src/recipes/") ||
+    /^app\/src\/(?:components|pages)\/(?:_account-layout|account|action-button|auth-|bot-check|device|logins|plus|provider-sign-in|sign-in|sign-up)[^/]*$/.test(
+      file,
+    ) ||
+    /^app\/src\/lib\/(?:auth|bot-check|cli|db-schema|email|framework|license|log-error|logins|nextjs|offer|path|plus|preview-config|preview-discovery|private-route|source|versions)[^/]*$/.test(
+      file,
+    ) ||
+    // The examples that are pages of a Next.js app.
+    /^nextjs\/app\/[^/]+\/nextjs\//.test(file) ||
+    /^packages\/ariakit-(?:components|react|react-components|react-store|react-utils|store|tailwind|ui|utils)\/src\//.test(
+      file,
+    )
+  );
+}
+
+// The folder of the Plus examples is a submodule, which is one path without its
+// files.
+function isPlusPath(file: string) {
+  return file === "app/src/plus" || file.startsWith("app/src/plus/");
+}
+
+// Only the CLI uses these commands, so a change to them needs no full CI.
+function isCLIScriptPath(file: string) {
+  return file.startsWith("packages/ariakit-scripts/src/cli-");
 }
 
 function isFullCIPath(file: string) {
@@ -244,6 +307,14 @@ function addPackageJSONReasons(plan: CIPlan, change: PackageJSONChange) {
       return false;
     }
     addDependencyReason(plan, "main", file);
+    // Main skips browser previews when App is off. Both tools run in the
+    // preview setup.
+    if (
+      dependencyNames.includes("vitest") ||
+      dependencyNames.includes("vitest-fail-on-console")
+    ) {
+      addDependencyReason(plan, "app", file);
+    }
     if (dependencyNames.includes("vitest")) {
       addDependencyReason(plan, "perf", file);
     }
@@ -300,37 +371,69 @@ function addFullCIReason(plan: CIPlan, file: string) {
   }
 }
 
+function addCLIPackageReasons(plan: CIPlan, file: string) {
+  addReason(plan, "cli", `CLI input: ${file}`);
+  if (isCLIFileInApp(file)) {
+    addReason(plan, "app", `App input: ${file}`);
+  }
+}
+
+function addCLIScriptReasons(plan: CIPlan, file: string) {
+  addReason(plan, "app", `App input: ${file}`);
+  if (isTestFile(file)) return;
+  addReason(plan, "perf", `Performance-sensitive runtime: ${file}`);
+  addReason(plan, "cli", `CLI input: ${file}`);
+}
+
+// The speed tests run without the Plus examples, and they are in no OG image.
+function addPlusReasons(plan: CIPlan, file: string) {
+  addReason(plan, "app", `App input: ${file}`);
+  addReason(plan, "cli", `CLI input: ${file}`);
+}
+
 function addFileReasons(plan: CIPlan, file: string) {
+  if (isPlusPath(file)) {
+    addPlusReasons(plan, file);
+    return;
+  }
+
+  if (isCLIScriptPath(file)) {
+    addCLIScriptReasons(plan, file);
+    return;
+  }
+
   if (isFullCIPath(file)) {
     addFullCIReason(plan, file);
     return;
   }
 
+  const packageRuntime = isPackageRuntimePath(file);
+  // The app and dashboard use the private UI package. Main checks the
+  // dashboard.
+  const publicPackageRuntime =
+    packageRuntime && !file.startsWith("packages/ariakit-ui/src/");
   let matched = false;
-  if (/^(?:app|nextjs)\//.test(file) || isPackageRuntimePath(file)) {
+  if (/^(?:app|nextjs)\//.test(file) || packageRuntime) {
     addReason(plan, "app", `App input: ${file}`);
     matched = true;
   }
 
-  if (isAppRuntimePath(file) || isPackageRuntimePath(file)) {
+  if (isAppRuntimePath(file) || packageRuntime) {
     addReason(plan, "perf", `Performance-sensitive runtime: ${file}`);
     matched = true;
   }
 
-  if (isPackageRuntimePath(file)) {
+  if (publicPackageRuntime) {
     addReason(plan, "release_preview", `Publishable package input: ${file}`);
     matched = true;
   }
 
-  if (
-    isPackageRuntimePath(file) ||
-    /^packages\/[^/]+\/readme\.md$/i.test(file)
-  ) {
+  if (publicPackageRuntime || /^packages\/[^/]+\/readme\.md$/i.test(file)) {
     addReason(plan, "docs", `API documentation input: ${file}`);
     matched = true;
   }
 
-  if (/^(?:website|guide)\//.test(file) || isPackageRuntimePath(file)) {
+  if (/^(?:website|guide)\//.test(file) || publicPackageRuntime) {
     addReason(plan, "plus", `Plus website input: ${file}`);
     matched = true;
   }
@@ -338,9 +441,14 @@ function addFileReasons(plan: CIPlan, file: string) {
   if (
     file.startsWith("app/public/og-image/") ||
     (file.startsWith("app/src/") && !isTestFile(file)) ||
-    isPackageRuntimePath(file)
+    packageRuntime
   ) {
     addReason(plan, "og_images", `OG image input: ${file}`);
+    matched = true;
+  }
+
+  if (isCLIServerPath(file)) {
+    addReason(plan, "cli", `CLI input: ${file}`);
     matched = true;
   }
 
@@ -349,13 +457,35 @@ function addFileReasons(plan: CIPlan, file: string) {
     matched = true;
   }
 
+  // Main runs the tests and the build of the dashboard, and nothing else
+  // imports it.
   const safelyCoveredByMain =
     isMarkdown(file) ||
+    file.startsWith("admin/") ||
     file.startsWith("examples/") ||
     (file.startsWith("packages/") && isTestFile(file));
   if (!matched && !safelyCoveredByMain) {
     addFullCIReason(plan, file);
   }
+}
+
+/**
+ * The program runs on macOS and Windows only before a release, because we have
+ * few machines with macOS, and when the test for these systems changes.
+ */
+export function needsAllSystems(
+  changedFiles: string[],
+  packageJSONChanges: PackageJSONChange[],
+) {
+  const files = changedFiles.map(normalizeCIPath);
+  if (files.includes("packages/ariakit/src/test-package.ts")) return true;
+  const change = packageJSONChanges.find(({ file }) => {
+    return normalizeCIPath(file) === "packages/ariakit/package.json";
+  });
+  if (!change) return false;
+  const { base, head } = change;
+  // The first release can keep the version, and only remove `private`.
+  return base.version !== head.version || base.private !== head.private;
 }
 
 export function createCIPlan(
@@ -396,6 +526,7 @@ export function createCIPlan(
     release_preview: false,
     docs: false,
     og_images: false,
+    cli: false,
   };
   const reasons: Record<CIWorkflowName, string[]> = {
     main: [],
@@ -405,6 +536,7 @@ export function createCIPlan(
     release_preview: [],
     docs: [],
     og_images: [],
+    cli: [],
   };
   const plan: CIPlan = {
     version: 1,
@@ -423,6 +555,12 @@ export function createCIPlan(
       hasScopedPackageJSONChanges &&
       hasScopedLockfileChanges
     ) {
+      continue;
+    }
+    // The package and its test projects have their own manifests and config
+    // files, which must not start the checks of the published components.
+    if (isCLIPackagePath(file)) {
+      addCLIPackageReasons(plan, file);
       continue;
     }
     const packageJSONChange = packageJSONChanges.get(file);
@@ -481,9 +619,28 @@ function readRevisionFile(revision: string, file: string) {
 }
 
 function parseLockfileImporters(value: string) {
-  const lines = value.replaceAll("\r\n", "\n").split("\n");
+  // pnpm can write a separate document for the package manager. Both documents
+  // have a root importer, but only the workspace lists our packages.
+  const documents = value.replaceAll("\r\n", "\n").split(/^---$/m);
+  if (documents[0] === "") {
+    documents.shift();
+  }
+  const workspace = documents.pop();
+  if (!workspace) return;
+  if (documents.length > 1) return;
+  const [manager] = documents;
+  if (
+    manager != null &&
+    !manager.includes("\n    packageManagerDependencies:")
+  ) {
+    return;
+  }
+  const lines = workspace.split("\n");
   const importersIndex = lines.indexOf("importers:");
   if (importersIndex < 0) return;
+  if (importersIndex !== lines.lastIndexOf("importers:")) return;
+  if (lines.includes("    packageManagerDependencies:")) return;
+  const settings = lines.slice(0, importersIndex).join("\n");
 
   const importers = new Map<string, string>();
   let currentImporter: string | undefined;
@@ -519,13 +676,18 @@ function parseLockfileImporters(value: string) {
   }
   if (!saveCurrentImporter()) return;
   if (importers.size === 0) return;
-  return importers;
+  return { manager, settings, importers };
 }
 
 export function parseLockfileImporterChanges(base: string, head: string) {
-  const baseImporters = parseLockfileImporters(base);
-  const headImporters = parseLockfileImporters(head);
-  if (!baseImporters || !headImporters) return;
+  const before = parseLockfileImporters(base);
+  const after = parseLockfileImporters(head);
+  if (!before) return;
+  if (!after) return;
+  if (before.manager !== after.manager) return;
+  if (before.settings !== after.settings) return;
+  const baseImporters = before.importers;
+  const headImporters = after.importers;
   if (baseImporters.size !== headImporters.size) return;
   for (const importer of baseImporters.keys()) {
     if (!headImporters.has(importer)) return;
@@ -608,7 +770,7 @@ function parseJSON(value: string, label: string) {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -624,6 +786,9 @@ function parseCIPlan(value: string) {
     throw new Error("CI plan is missing workflows");
   }
   for (const workflow of ciWorkflowNames) {
+    // The planner comes from the base branch, and the gate comes from the pull
+    // request. A base without the CLI workflow plans nothing for it.
+    if (workflow === "cli" && plan.workflows.cli === undefined) continue;
     if (typeof plan.workflows[workflow] !== "boolean") {
       throw new Error(`CI plan is missing workflow: ${workflow}`);
     }
@@ -638,6 +803,7 @@ function parseCIPlan(value: string) {
       release_preview: plan.workflows.release_preview === true,
       docs: plan.workflows.docs === true,
       og_images: plan.workflows.og_images === true,
+      cli: plan.workflows.cli === true,
     },
   } satisfies CIGatePlan;
 }
@@ -657,10 +823,28 @@ function parseCIResults(value: string) {
   return parsedResults;
 }
 
+function getCIPlanFailure(results: CIResults) {
+  const result = results.plan?.result;
+  if (result === "success") return;
+  return `plan: expected success, received ${result}`;
+}
+
+function throwCIGateFailures(failures: string[]) {
+  if (failures.length === 0) return;
+  throw new Error(`CI gate failed:\n- ${failures.join("\n- ")}`);
+}
+
 export function assertCIGate(plan: CIGatePlan, results: CIResults) {
   const failures: string[] = [];
-  if (results.plan?.result !== "success") {
-    failures.push(`plan: expected success, received ${results.plan?.result}`);
+  const planFailure = getCIPlanFailure(results);
+  if (planFailure) {
+    failures.push(planFailure);
+  }
+
+  // The check of the Plus examples needs no plan, because it always runs.
+  const plusResult = results.plus_examples?.result;
+  if (plusResult !== "success") {
+    failures.push(`plus_examples: expected success, received ${plusResult}`);
   }
 
   for (const workflow of ciWorkflowNames) {
@@ -671,9 +855,99 @@ export function assertCIGate(plan: CIGatePlan, results: CIResults) {
     }
   }
 
-  if (failures.length > 0) {
-    throw new Error(`CI gate failed:\n- ${failures.join("\n- ")}`);
+  throwCIGateFailures(failures);
+}
+
+function hasCIResult(results: CIResults, value: string) {
+  return Object.values(results).some((result) => result?.result === value);
+}
+
+async function requestGitHub(
+  options: GitHubOptions,
+  path: string,
+  init: RequestInit = {},
+) {
+  const url = `https://api.github.com/repos/${options.repository}/${path}`;
+  return fetch(url, {
+    ...init,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${options.token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+  });
+}
+
+export async function fetchGitHubJSON(options: GitHubOptions, path: string) {
+  const response = await requestGitHub(options, path);
+  if (!response.ok) {
+    throw new Error(`GitHub API request failed (${response.status}): ${path}`);
   }
+  const json: unknown = await response.json();
+  return json;
+}
+
+function getHeadRepository(run: Record<string, unknown>) {
+  if (!isRecord(run.head_repository)) return;
+  const name = run.head_repository.full_name;
+  if (typeof name !== "string") return;
+  return name;
+}
+
+// Finds a newer run of this workflow for the same pull request head, which is
+// what cancels this run through the concurrency group. A wrong match only turns
+// a failed gate into a cancelled one, which still blocks merging.
+async function fetchNewerCIRunURL(options: RunCIGateOptions) {
+  const currentRun = await fetchGitHubJSON(
+    options,
+    `actions/runs/${options.runId}`,
+  );
+  if (!isRecord(currentRun)) return;
+  const { id, workflow_id, head_branch, event } = currentRun;
+  if (typeof id !== "number") return;
+  if (typeof workflow_id !== "number") return;
+  if (typeof head_branch !== "string") return;
+  if (typeof event !== "string") return;
+  const headRepository = getHeadRepository(currentRun);
+  const query = new URLSearchParams({ branch: head_branch, event });
+  const response = await fetchGitHubJSON(
+    options,
+    `actions/workflows/${workflow_id}/runs?${query}`,
+  );
+  if (!isRecord(response)) return;
+  if (!Array.isArray(response.workflow_runs)) return;
+  for (const run of response.workflow_runs) {
+    if (!isRecord(run)) continue;
+    if (typeof run.id !== "number") continue;
+    if (run.id <= id) continue;
+    if (getHeadRepository(run) !== headRepository) continue;
+    if (typeof run.html_url !== "string") continue;
+    return run.html_url;
+  }
+  return;
+}
+
+// The runner stops this job shortly after the force-cancel request. This
+// timeout only bounds the wait if that never happens.
+const ciCancelTimeout = 120_000;
+
+async function cancelCIGate(options: RunCIGateOptions, newerRunURL: string) {
+  const response = await requestGitHub(
+    options,
+    `actions/runs/${options.runId}/force-cancel`,
+    { method: "POST" },
+  );
+  if (!response.ok) {
+    // Fork pull requests get a read-only token, so their gate still fails.
+    throw new Error(
+      `This CI run was replaced by ${newerRunURL}, but the gate could not cancel itself (${response.status})`,
+    );
+  }
+  console.log(
+    `This CI run was replaced by ${newerRunURL}. Cancelling the gate.`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, ciCancelTimeout));
+  throw new Error("This CI run was replaced, but the gate is still running");
 }
 
 export function serializeCIGatePlan(plan: CIPlan) {
@@ -685,6 +959,11 @@ export function serializeCIGatePlan(plan: CIPlan) {
 
 export function runCIPlan(options: RunCIPlanOptions) {
   const files = getChangedFiles(options.base, options.head);
+  const packageJSONChanges = getPackageJSONChanges(
+    options.base,
+    options.head,
+    files,
+  );
   const plan = createCIPlan(files, {
     baseRef: options.baseRef,
     changedLockfileImporters: getLockfileImporterChanges(
@@ -692,18 +971,16 @@ export function runCIPlan(options: RunCIPlanOptions) {
       options.head,
       files,
     ),
-    packageJSONChanges: getPackageJSONChanges(
-      options.base,
-      options.head,
-      files,
-    ),
+    packageJSONChanges,
   });
+  const allSystems = needsAllSystems(files, packageJSONChanges);
   for (const workflow of ciWorkflowNames) {
     appendFileSync(
       options.output,
       `${workflow}=${String(plan.workflows[workflow])}\n`,
     );
   }
+  appendFileSync(options.output, `cli_all_systems=${allSystems}\n`);
   appendFileSync(options.output, `plan=${serializeCIGatePlan(plan)}\n`);
 
   console.log(`Changed files (${files.length}):`);
@@ -718,9 +995,29 @@ export function runCIPlan(options: RunCIPlanOptions) {
   }
 }
 
-export function runCIGate(options: RunCIGateOptions) {
-  const plan = parseCIPlan(options.plan);
+export async function runCIGate(options: RunCIGateOptions) {
   const results = parseCIResults(options.results);
+  // This job runs with always() even after a newer push cancels the run. A
+  // cancelled gate still blocks merging, unlike a skipped one, without
+  // reporting a failure.
+  // https://github.com/ariakit/ariakit/issues/8196
+  if (hasCIResult(results, "cancelled") && !hasCIResult(results, "failure")) {
+    const newerRunURL = await fetchNewerCIRunURL(options);
+    if (newerRunURL) {
+      await cancelCIGate(options, newerRunURL);
+    }
+    // A job that reaches its timeout is also cancelled, without a newer run.
+    console.error("This CI run was cancelled, and no newer run replaced it.");
+  }
+  // A cancelled or failed plan job produces no plan output.
+  const planFailure = getCIPlanFailure(results);
+  if (planFailure) {
+    throwCIGateFailures([planFailure]);
+  }
+  if (!options.plan) {
+    throw new Error("Missing CI plan");
+  }
+  const plan = parseCIPlan(options.plan);
   assertCIGate(plan, results);
   console.log("All planned CI workflows completed with the expected result.");
 }

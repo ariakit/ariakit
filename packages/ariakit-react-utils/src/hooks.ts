@@ -3,7 +3,12 @@
  * @module Hooks
  */
 
-import { canUseDOM, addGlobalEventListener } from "@ariakit/utils";
+import {
+  canUseDOM,
+  addGlobalEventListener,
+  getKeys,
+  noop,
+} from "@ariakit/utils";
 import type { AnyFunction } from "@ariakit/utils";
 import type {
   ComponentType,
@@ -36,6 +41,11 @@ interface ReactWithOptionalHooks {
     effect: EffectCallback,
     dependencies?: DependencyList,
   ) => void;
+  useSyncExternalStore?: <T>(
+    subscribe: (onStoreChange: () => void) => () => void,
+    getSnapshot: () => T,
+    getServerSnapshot: () => T,
+  ) => T;
 }
 
 // See https://github.com/webpack/webpack/issues/14814
@@ -43,6 +53,7 @@ const _React: ReactWithOptionalHooks = { ...React };
 const useReactId = _React.useId;
 const useReactDeferredValue = _React.useDeferredValue;
 const useReactInsertionEffect = _React.useInsertionEffect;
+const useReactSyncExternalStore = _React.useSyncExternalStore;
 
 // Select once per loaded React version so every render uses the same hook.
 const useEventUpdate =
@@ -86,6 +97,18 @@ export function useLiveRef<T>(value: T) {
   return ref;
 }
 
+function createEventHandler() {
+  let current: AnyFunction | undefined = () => {
+    throw new Error("Cannot call an event handler while rendering.");
+  };
+  return {
+    handler: (...args: any[]) => current?.(...args),
+    update: (callback?: AnyFunction) => {
+      current = callback;
+    },
+  };
+}
+
 /**
  * Creates a stable callback function that has access to the latest state and
  * can be used within event handlers and effect callbacks. Throws when used in
@@ -97,13 +120,44 @@ export function useLiveRef<T>(value: T) {
  * }
  */
 export function useEvent<T extends AnyFunction>(callback?: T) {
-  const ref = useRef<AnyFunction | undefined>(() => {
-    throw new Error("Cannot call an event handler while rendering.");
+  // Keep the latest callback and the handler in one hook. Components call
+  // useEvent many times, and each React hook adds to the cost of a render. It
+  // must be state because React can discard a memo, and code that keeps the old
+  // handler would then call an old callback.
+  const [event] = useState(createEventHandler);
+  useEventUpdate(() => event.update(callback));
+  return event.handler as T;
+}
+
+/**
+ * Calls `useEvent` once for all the callbacks of a component, and returns an
+ * object with a stable function for each callback. Every React hook and effect
+ * adds to the cost of each render, which is noticeable when a page renders many
+ * instances of a component. The object must always have the same keys.
+ * @example
+ * function Component(props) {
+ *   const events = useEvents({
+ *     onFocus: (event) => props.onFocus?.(event),
+ *     onBlur: (event) => props.onBlur?.(event),
+ *   });
+ *   return <button {...props} {...events} />;
+ * }
+ */
+export function useEvents<T extends Record<keyof T, AnyFunction>>(
+  callbacks: T,
+): T {
+  const call = useEvent((name: keyof T, args: unknown[]) =>
+    callbacks[name](...args),
+  );
+  const [events] = useState(() => {
+    const events = { ...callbacks };
+    for (const name of getKeys(callbacks)) {
+      const event: AnyFunction = (...args) => call(name, args);
+      events[name] = event as T[keyof T];
+    }
+    return events;
   });
-  useEventUpdate(() => {
-    ref.current = callback;
-  });
-  return useCallback<AnyFunction>((...args) => ref.current?.(...args), []) as T;
+  return events;
 }
 
 /**
@@ -221,6 +275,105 @@ export function useDeferredValue<T>(value: T): T {
   return useCompatibleDeferredValue(value);
 }
 
+// The three hooks below only need to know which snapshot React reads. It reads
+// the server snapshot on the server and while it hydrates, and the client
+// snapshot in the other renders.
+function subscribeToNothing() {
+  return noop;
+}
+
+function getClientSnapshot() {
+  return true;
+}
+
+function getServerSnapshot() {
+  return false;
+}
+
+// React 17 doesn't have useSyncExternalStore and can't tell that it hydrates,
+// so every render counts as a server render.
+function useServerSnapshot<T>(
+  _subscribe: (onStoreChange: () => void) => () => void,
+  _getSnapshot: () => T,
+  getServerSnapshot: () => T,
+) {
+  return getServerSnapshot();
+}
+
+// Select once per loaded React version so every render uses the same hook.
+const useCompatibleSyncExternalStore =
+  useReactSyncExternalStore ?? useServerSnapshot;
+
+/**
+ * Returns `false` on the server and while React hydrates, and `true` in the
+ * other renders. The component renders again after it hydrates. In React 17,
+ * which can't tell that it hydrates, this is always `false`.
+ * @example
+ * function Component() {
+ *   const clientRender = useClientRender();
+ *   return clientRender ? <Chart /> : <ChartSkeleton />;
+ * }
+ */
+export function useClientRender() {
+  return useCompatibleSyncExternalStore(
+    subscribeToNothing,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+}
+
+/**
+ * Calls a function while the component renders on the server or hydrates. This
+ * doesn't add a render after hydration. React can call the function more than
+ * once in the same render, and the function must not return a value. In React
+ * 17, which can't tell that it hydrates, this calls the function in every
+ * render.
+ * @example
+ * function Component() {
+ *   const isServerRenderRef = React.useRef(false);
+ *   isServerRenderRef.current = false;
+ *   useServerRender(() => {
+ *     isServerRenderRef.current = true;
+ *   });
+ * }
+ */
+export function useServerRender(onServerRender: () => void) {
+  // Both snapshots are undefined, so React doesn't render again after
+  // hydration.
+  useCompatibleSyncExternalStore(subscribeToNothing, noop, onServerRender);
+}
+
+/**
+ * Runs a layout effect once after the component hydrates HTML from the server,
+ * without an added render. It doesn't run when the component mounts on the
+ * client. The effect must not return a cleanup function, because React can run
+ * the cleanup, such as in Strict Mode, and the effect doesn't run again. In
+ * React 17, which can't tell that it hydrates, the effect never runs.
+ * @example
+ * function Component() {
+ *   const ref = React.useRef(null);
+ *   useHydrationEffect(() => {
+ *     console.log("Hydrated", ref.current);
+ *   });
+ *   return <div ref={ref} />;
+ * }
+ */
+export function useHydrationEffect(effect: EffectCallback) {
+  const isHydratingRef = useRef(false);
+  useServerRender(() => {
+    isHydratingRef.current = true;
+  });
+  useSafeLayoutEffect(() => {
+    // In React 17, useServerRender calls its function in every render, so the
+    // ref is also true when the component mounts on the client.
+    if (!useReactSyncExternalStore) return;
+    if (!isHydratingRef.current) return;
+    isHydratingRef.current = false;
+    return effect();
+    // oxlint-disable-next-line exhaustive-deps -- run once after hydration
+  }, []);
+}
+
 /**
  * Returns the tag name by parsing an element ref.
  * @example
@@ -246,7 +399,15 @@ export function useTagName(
       refOrElement && "current" in refOrElement
         ? refOrElement.current
         : refOrElement;
-    setTagName(element?.tagName.toLowerCase() || stringOrUndefined(type));
+    const nextTagName =
+      element?.tagName.toLowerCase() || stringOrUndefined(type);
+    // Setting the same value doesn't render now, but React keeps the update in
+    // the queue. The next update that has a lower priority than a click, such
+    // as one from a timer, would then render twice.
+    if (nextTagName === tagName) return;
+    setTagName(nextTagName);
+    // The state is only compared, so its changes must not run this again.
+    // oxlint-disable-next-line exhaustive-deps -- see above
   }, [refOrElement, type]);
 
   return tagName;
@@ -413,7 +574,11 @@ export function useMetadataProps<T, K extends keyof any>(
   const parent = props.onLoadedMetadataCapture;
   const onLoadedMetadataCapture = useMemo(() => {
     return Object.assign(
-      () => {},
+      // The React Compiler hoists a function expression that captures nothing
+      // to module scope, so every call would add metadata to the same
+      // function. Binding creates a new function for each result.
+      // https://github.com/ariakit/ariakit/issues/7633
+      noop.bind(null),
       parent,
       ...(value !== undefined ? [{ [key]: value }] : []),
     );
@@ -456,7 +621,7 @@ function hasMouseMovement(event: ReactMouseEvent | MouseEvent) {
   const movementY = event.movementY || event.screenY - previousScreenY;
   previousScreenX = event.screenX;
   previousScreenY = event.screenY;
-  return movementX || movementY || process.env.NODE_ENV === "test";
+  return movementX || movementY;
 }
 
 function setMouseMoving(event: MouseEvent) {

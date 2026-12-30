@@ -10,6 +10,8 @@
 import {
   Combobox,
   ComboboxEmpty,
+  ComboboxError,
+  ComboboxField,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
@@ -20,6 +22,7 @@ import {
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Layer } from "@ariakit/ui/components/layer.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { FlagIcon } from "lucide-react";
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import {
@@ -126,6 +129,39 @@ export function CountryComboboxExample() {
   );
 }
 
+/** A select whose error holds an empty string once a country is chosen. */
+export function SelectErrorThatClearsExample() {
+  const [value, setValue] = useState("");
+  const invalid = !value;
+  return (
+    <ComboboxProvider
+      selectedValue={value}
+      setSelectedValue={(next) => {
+        // A single select only ever reports one string.
+        if (typeof next !== "string") return;
+        setValue(next);
+      }}
+    >
+      <ComboboxField className="w-full">
+        <ComboboxSelectLabel>Billing country</ComboboxSelectLabel>
+        <ComboboxSelect
+          placeholder="Choose a country"
+          aria-invalid={invalid || undefined}
+          aria-describedby="select-error-clears-error"
+          className="w-full"
+        />
+        <ComboboxError id="select-error-clears-error">
+          {invalid ? "Choose the country on your bill." : ""}
+        </ComboboxError>
+      </ComboboxField>
+      <ComboboxPopover unmountOnHide>
+        <ComboboxItem value="Spain" checkmark="before" />
+        <ComboboxItem value="Kenya" checkmark="before" />
+      </ComboboxPopover>
+    </ComboboxProvider>
+  );
+}
+
 /** A select that takes the color of the selected status. */
 export function StatusSelectExample() {
   const [value, setValue] = useState("In review");
@@ -177,10 +213,10 @@ export function SearchableSelectExample() {
         setInputValue={setSearch}
         resetValueOnHide
       >
-        <div className="flex w-full flex-col items-start gap-2">
+        <ComboboxField className="w-full items-start">
           <ComboboxSelectLabel>Timezone</ComboboxSelectLabel>
           <ComboboxSelect />
-        </div>
+        </ComboboxField>
         <ComboboxPopover {...openListProps}>
           <ComboboxInput
             autoSelect
@@ -210,10 +246,10 @@ export function ScrollableSearchExample() {
         inputValue={search}
         setInputValue={setSearch}
       >
-        <div className="flex w-full flex-col items-start gap-2">
+        <ComboboxField className="w-full items-start">
           <ComboboxSelectLabel>Shipping country</ComboboxSelectLabel>
           <ComboboxSelect />
-        </div>
+        </ComboboxField>
         <ComboboxPopover {...openListProps}>
           <ComboboxInput
             autoSelect
@@ -251,7 +287,7 @@ export function FieldBoundariesExample() {
       </Combobox>
       <ComboboxProvider defaultSelectedValue="Europe">
         <ComboboxSelectLabel>Long selection</ComboboxSelectLabel>
-        <ComboboxSelect className="w-48" />
+        <ComboboxSelect $kind="field" className="w-48" />
         <ComboboxPopover unmountOnHide>
           <ComboboxItem value="Europe" checkmark="before" />
           <ComboboxItem value={longValue} checkmark="before" />
@@ -267,7 +303,10 @@ export function SelectPlaceholdersExample() {
     <div className="grid gap-4">
       <ComboboxProvider defaultSelectedValue={[]}>
         <ComboboxSelectLabel>Extra regions</ComboboxSelectLabel>
-        <ComboboxSelect placeholder={<em>No regions selected</em>} />
+        <ComboboxSelect
+          $kind="field"
+          placeholder={<em>No regions selected</em>}
+        />
         <ComboboxPopover unmountOnHide>
           {items.map((item) => (
             <ComboboxItem key={item.value} {...item} checkmark="before" />
@@ -276,7 +315,7 @@ export function SelectPlaceholdersExample() {
       </ComboboxProvider>
       <ComboboxProvider>
         <ComboboxSelectLabel>Automatic region</ComboboxSelectLabel>
-        <ComboboxSelect placeholder="Choose automatically" />
+        <ComboboxSelect $kind="field" placeholder="Choose automatically" />
         <ComboboxPopover>
           {items.map((item) => (
             <ComboboxItem key={item.value} {...item} checkmark="before" />
@@ -290,6 +329,14 @@ export function SelectPlaceholdersExample() {
           {""}
         </ComboboxSelect>
         <ComboboxSelect aria-label="Zero prompt" placeholder={0} />
+        <ComboboxSelect
+          aria-label="Blank arrow first"
+          displayValue=""
+          chevron="before"
+          icon={<FlagIcon />}
+          $p={1}
+          className="w-fit"
+        />
       </ComboboxProvider>
     </div>
   );

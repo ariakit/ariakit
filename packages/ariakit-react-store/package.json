@@ -1,6 +1,6 @@
 {
   "name": "@ariakit/react-store",
-  "version": "0.1.11",
+  "version": "0.1.16",
   "description": "Ariakit React store utilities",
   "keywords": [
     "ariakit",
@@ -22,9 +22,9 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "ariakit build --index-only",
-    "clean": "ariakit clean",
-    "docs": "ariakit docs --write --entry src/index.tsx"
+    "build": "ariakit-scripts build --index-only",
+    "clean": "ariakit-scripts clean",
+    "docs": "ariakit-scripts docs --write --entry src/index.tsx"
   },
   "dependencies": {
     "@ariakit/react-utils": "workspace:*",
@@ -35,7 +35,7 @@
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
     "@types/use-sync-external-store": "1.7.0",
-    "react": "19.3.0"
+    "react": "19.3.1"
   },
   "peerDependencies": {
     "react": "^17.0.0 || ^18.0.0 || ^19.0.0"

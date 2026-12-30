@@ -1,0 +1,20 @@
+@reference "../../styles/ariakit-tailwind-sandbox.css";
+
+/* Outside a cascade layer, @apply puts the base styles in a top-level ak layer,
+   which comes after the utilities layer. */
+.edge-cascade-unlayered {
+  @apply ak-layer;
+}
+
+@layer components {
+  .edge-cascade-components {
+    @apply ak-layer;
+  }
+}
+
+/* A layer before the one that applies the base styles. */
+@layer base {
+  .edge-cascade-red {
+    @apply ak-edge-color-red-500;
+  }
+}

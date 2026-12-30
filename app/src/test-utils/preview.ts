@@ -1,16 +1,18 @@
-import { relative, resolve } from "node:path";
-import { query } from "@ariakit/test/playwright";
-import { errors } from "@playwright/test";
-import type { Page } from "@playwright/test";
-import { isInDirectory, toPosixPath } from "#app/lib/path.ts";
+import { resolve } from "node:path";
+import { invariant } from "@ariakit/utils";
+import type { Locator, Page } from "@playwright/test";
+import { errors, expect } from "@playwright/test";
+import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import { previewConfig } from "#app/lib/preview-config.ts";
 import {
   getPreviewFrameworksSync,
+  getPreviewIdFromDir,
   resolvePreviewRoots,
 } from "#app/lib/preview-discovery.ts";
 import { isPreviewHydrated } from "#app/lib/preview-hydration.ts";
 import type { Framework } from "#app/lib/schemas.ts";
 import { test } from "./fixtures.ts";
+import { waitForFonts } from "./visual.ts";
 
 /**
  * Navigates to `url` and waits for it to be ready for a browser test. Waits for
@@ -31,6 +33,37 @@ export async function gotoAndSettle(page: Page, url: string) {
     .catch((error) => {
       if (!(error instanceof errors.TimeoutError)) throw error;
     });
+}
+
+/**
+ * Navigates to a generated Astro preview at `url` and waits until its example
+ * hydrates and its fonts load. Use `gotoAndSettle` for Next.js previews and
+ * JavaScript-disabled pages, which never mark hydration.
+ */
+export async function gotoAndHydrate(page: Page, url: string) {
+  // Generated Astro previews contain one eager client:load island. Its wrapper
+  // marks the document from a mount effect after the example commits. That mark
+  // replaces the network-idle wait, which costs a fixed 500ms quiet window in
+  // each test.
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForFunction(isPreviewHydrated);
+  // Some previews, such as those that render into a shadow root, start loading
+  // the font only when they render text after hydration.
+  await waitForFonts(page);
+}
+
+/**
+ * Waits until the container shows and its Astro islands work. Astro removes the
+ * ssr attribute once an island hydrates, and its controls ignore clicks before
+ * that.
+ */
+export async function waitForIslands(container: Locator) {
+  // A hidden container can match nothing, so the second wait alone would pass.
+  await expect(container).toBeVisible();
+  // Scripts can take long on a busy server, so this has no time limit of its
+  // own, unlike an assertion.
+  const pending = container.locator("astro-island[ssr]").first();
+  await pending.waitFor({ state: "detached" });
 }
 
 /**
@@ -60,48 +93,122 @@ export function flushFrames(page: Page, frames = 2) {
 const SRC_DIR = resolve(import.meta.dirname, "..");
 const previewRoots = resolvePreviewRoots({ ...previewConfig, srcDir: SRC_DIR });
 
-function getPreviewId(dirname: string) {
-  const dir = resolve(dirname);
-  for (const root of previewRoots) {
-    if (!isInDirectory(dir, root.dir)) continue;
-    const id = toPosixPath(relative(root.dir, dir));
-    if (!id) return null;
-    return id;
-  }
-  return null;
-}
-
 interface WithFrameworkCallbackParams {
   id: string;
   test: typeof test;
   framework: Framework;
-  query: typeof query;
+}
+
+interface WithFrameworkOptions {
+  deferVisualLoad?: boolean;
+}
+
+const previewUrls = new WeakMap<Page, string>();
+
+// The annotation type of the example boxes that a test loads alone.
+const EXAMPLE_ANNOTATION = "example";
+
+/**
+ * Test details that make `withFramework` load the isolated page of an Ariakit
+ * UI sandbox, which renders only the example boxes with the given titles. The
+ * other boxes hold their grid cells empty, so the page loads much faster. Pass
+ * every box that the test reads, because a missing box is not on the page.
+ *
+ * Only the React previews of `ariakit-ui-*` sandboxes have an isolated page.
+ * Its boxes mount after hydration, with no server markup, so a test of server
+ * rendering or of a page without JavaScript must load the full page. Tests
+ * tagged `@visual` in `withDeferredVisualLoad` ignore these details and pass
+ * their titles to `forEachColorSchemeOf` instead.
+ * @example
+ * test("selects a tab", examples("Folder tabs"), async ({ page }) => {
+ *   await page.getByRole("tab", { name: "Inbox" }).click();
+ * });
+ */
+export function examples(...titles: string[]) {
+  return {
+    annotation: titles.map((description) => ({
+      type: EXAMPLE_ANNOTATION,
+      description,
+    })),
+  };
+}
+
+/**
+ * The URL of the isolated page of a preview, which renders only the example
+ * boxes with the given titles.
+ */
+export function getIsolatedPreviewUrl(url: string, titles: string[]) {
+  const params = new URLSearchParams(titles.map((title) => ["example", title]));
+  return `${url}isolated/?${params}`;
+}
+
+/** The preview URL of a test that deferred its first load. */
+export function getPreviewUrl(page: Page) {
+  const url = previewUrls.get(page);
+  invariant(url, "The test must run in withDeferredVisualLoad");
+  return url;
+}
+
+/**
+ * Runs `withFramework`, but leaves the page blank before the tests tagged
+ * `@visual`, which load the preview themselves through `getPreviewUrl`. A page
+ * load is the largest cost of a capture test, so a load before theirs would be
+ * wasted.
+ */
+export function withDeferredVisualLoad(
+  dirname: string,
+  callback: (params: WithFrameworkCallbackParams) => Promise<void>,
+) {
+  withFramework(dirname, callback, { deferVisualLoad: true });
 }
 
 export function withFramework(
   dirname: string,
   callback: (params: WithFrameworkCallbackParams) => Promise<void>,
+  { deferVisualLoad = false }: WithFrameworkOptions = {},
 ) {
-  const id = getPreviewId(dirname);
+  const id = getPreviewIdFromDir(previewRoots, resolve(dirname));
   if (!id) {
     throw new Error(`Cannot parse preview id from ${dirname}`);
   }
-  const frameworkNames: readonly Framework[] = id.includes("nextjs")
+  const isNextjs = isNextjsPreviewId(id);
+  const frameworkNames: readonly Framework[] = isNextjs
     ? ["react"]
     : getPreviewFrameworksSync(dirname);
   for (const framework of frameworkNames) {
     test.describe(framework, { tag: `@${framework}` }, () => {
-      test.beforeEach(async ({ page, javaScriptEnabled }) => {
-        await gotoAndSettle(page, `/${framework}/previews/${id}/`);
-        // Generated Astro previews contain one eager client:load island. Its
-        // wrapper marks the document from a mount effect after the example
-        // commits. JavaScript-disabled previews skip the check, while Next.js
-        // previews contain no Astro island and pass through it immediately.
-        if (javaScriptEnabled) {
-          await page.waitForFunction(isPreviewHydrated);
+      test.beforeEach(async ({ page, javaScriptEnabled }, testInfo) => {
+        const previewUrl = `/${framework}/previews/${id}/`;
+        if (deferVisualLoad && testInfo.tags.includes("@visual")) {
+          previewUrls.set(page, previewUrl);
+          return;
+        }
+        const titles = testInfo.annotations.flatMap((annotation) =>
+          annotation.type === EXAMPLE_ANNOTATION && annotation.description
+            ? [annotation.description]
+            : [],
+        );
+        const url = titles.length
+          ? getIsolatedPreviewUrl(previewUrl, titles)
+          : previewUrl;
+        // Next.js previews contain no Astro island that marks hydration and
+        // prefetch routes after load, and JavaScript-disabled previews never
+        // hydrate, so network idle remains their settle signal.
+        if (isNextjs || !javaScriptEnabled) {
+          await gotoAndSettle(page, url);
+        } else {
+          await gotoAndHydrate(page, url);
+        }
+        // A title that matches no box leaves its grid cell empty, and a test
+        // that finds nothing in that box, such as a loop over its tabs, could
+        // pass with no checks.
+        for (const title of titles) {
+          await test
+            .expect(page.getByRole("article", { name: title, exact: true }))
+            .toHaveCount(1);
         }
       });
-      return callback({ id, framework, query, test });
+      return callback({ id, framework, test });
     });
   }
 }

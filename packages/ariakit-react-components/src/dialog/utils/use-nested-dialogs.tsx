@@ -9,6 +9,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { isPortalPlaceholder } from "../../portal/__is-portal-placeholder.ts";
 import type { DialogStore } from "../dialog-store.ts";
 
 const NestedDialogsContext = createContext<{
@@ -35,6 +36,9 @@ export function useNestedDialogs(store: DialogStore) {
     return sync(store, ["open", "contentElement"], (state) => {
       if (!state.open) return;
       if (!state.contentElement) return;
+      // The dialog element replaces the placeholder of the portal right away.
+      // Adding both would render the parent dialogs again for each of them.
+      if (isPortalPlaceholder(state.contentElement)) return;
       return context.add?.(store);
     });
   }, [store, context]);

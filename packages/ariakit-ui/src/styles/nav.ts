@@ -1,5 +1,12 @@
 import { cv, cx } from "clava";
-import { getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import {
+  getEmPaddingValue,
+  getContextSpacingValue,
+  getEmSpacingValue,
+  getGapLength,
+  isAutoGap,
+} from "../utils/styles.ts";
 import {
   button,
   buttonContent,
@@ -7,159 +14,474 @@ import {
   buttonLabel,
   buttonSlot,
 } from "./button.ts";
-import type { SlotSize } from "./control.ts";
-import { getSlotSizeClass, isSlotSize } from "./control.ts";
+import type { BarOffset } from "./control.ts";
+import {
+  controlBarBase,
+  getBarOffset,
+  getNamedBarOffsetClass,
+  isNamedBarOffset,
+} from "./control.ts";
 import {
   disclosure,
   disclosureButton,
   disclosureContentBody,
+  disclosureGroup,
 } from "./disclosure.ts";
-import { frame, frameBase } from "./frame.ts";
-import { glider } from "./glider.ts";
-import { selected } from "./selected.ts";
+import { hasEdgeColor } from "./edge.ts";
+import type { FrameRoundedValue } from "./frame.ts";
+import { frame, frameBase, getFrameRoundedClass } from "./frame.ts";
+import {
+  getListGapStyle,
+  list,
+  listGuide,
+  listItemMarker,
+  listMarkerClasses,
+} from "./list.ts";
+import { carouselFrameClass, segmentGroup } from "./segment.ts";
+import type { SlotSize } from "./slot-frame.ts";
+import { getSlotSizeClass, isSlotSize } from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
+function getNavBarWidthStyle(value?: number | (string & {})) {
+  if (value == null) return;
+  const width = typeof value === "number" ? `${value}px` : value;
+  return { style: { "--bar-width": width } };
+}
+
+/**
+ * The space between the rows of a navigation. A navigation always sets it,
+ * because its rows have their own surfaces, so it derives none from a base gap.
+ * Segments keep the same space between them as around them, as in a control
+ * group.
+ */
+function getNavGap(variants: { $kind?: unknown; $p?: unknown }) {
+  if (variants.$kind !== "segmented") return 1;
+  // A navigation has no joined corners, so its cells can't touch.
+  if (variants.$p === "none") return 1;
+  return "var(--ak-frame-padding)";
+}
+
+/**
+ * A navigation region: a list whose rows are links, with groups and current-row
+ * bars. Like a list, `$itemPadding` sets the padding of its rows, `$gap` sets
+ * the space between them, and `$layout` sets their direction. The pointer in
+ * the space between two rows is on the row after it, and the pointer outside
+ * the round corners of a row is on that row, so the hover state stays on from
+ * one row to the next, and a click there reaches that row. A small default
+ * padding keeps `edge` and `halfway` bars outside their rows. With `$cover`, it
+ * takes the parent's padding instead, such as in a shell sidebar.
+ *
+ * The links can have the markers and the guide of a list. `$marker` sets the
+ * marker of the top-level links: `counter` for numbers, which `$ordered` also
+ * sets, `bullet` for dots, or `circle` for dots without fill, which the guide
+ * reaches with no gap. It defaults to `none`. `$markerSize` sets the size of
+ * the numbers, and `$bulletSize` the size of the dots. `$guide` joins the links
+ * with a guide that bends into nested lists, and `$indent` sets how far the
+ * links of a nested list move in, which is also the width of a bend. The indent
+ * and the bends stop at the third level. The markers and the guide sit in a
+ * gutter before the links, so the surface of a link doesn't cover them. They
+ * need a vertical navigation, and they don't join the rows of a disclosure.
+ *
+ * With `$guide="tree"`, there is no gutter and there are no markers. The
+ * surface of each link has the full width, and only its content moves in, after
+ * one line for each level above it.
+ *
+ * With another guide, the default bar draws over the guide, and CSS shows it
+ * along each current link. A style component can also measure the links and set
+ * one range on all of them: `--nav-bar-start` and `--nav-bar-end` on each bar
+ * and marker, in pixels from the top of this element. `Nav` covers the current
+ * link in this way, so the bar glides along the guide to the next current link.
+ * The table of contents covers the links of the sections on screen.
+ */
 export const nav = cv({
-  extend: [frame],
+  extend: [list, frame, segmentGroup],
   class: [
-    // Rows use the root gap; adjacent groups add their own spacing. Pack them
-    // at the start so a stretched nav does not spread its rows.
-    "nav content-start gap-(--nav-gap) min-w-0",
-    // Gap defaults the variants override through the style attribute.
-    "[--nav-gap:--spacing(1)]",
-    "[--nav-group-gap:--spacing(4)]",
-    // The gap between a row's icon slot and its label, on a disclosure row
-    // and on a plain row alike.
-    "[--nav-row-gap:--spacing(3)]",
-    // A row's padding, and where its content starts past its edge: the
-    // control's default padding and its optical side padding on top (see
-    // --py and --px in text-frame.ts). Both are measured in the nav's own line
-    // box and font and registered as lengths (see ui.css), so a group
-    // label in smaller text pads like a row and insets its text to the same
-    // pixel.
-    "[--nav-py:--spacing(2)]",
-    "[--nav-px:calc(var(--nav-py)+(1lh-1cap)*0.5)]",
-    // The box a glider positions against, and a stacking context that keeps
-    // the glider's place in the paint order inside the nav.
-    "relative isolate [--glider-padding:var(--ak-frame-padding)]",
+    "ui-nav ui-nav-bar-size",
+    // Keep system colors as classes so forced colors override caller styles for
+    // the guide, surface and bar.
+    "forced-colors:[--nav-guide-color:GrayText]",
+    "forced-colors:[--nav-surface-color:Canvas]",
+    "forced-colors:[--nav-bar-color:CanvasText]",
   ],
-  style: {
-    anchorName: "--glider-frame",
-    // A glider follows the rows through the first three names and finds the
-    // guide line beside the row through the others (see navGlider). The scope
-    // keeps them to this nav, so a glider never lands in another one.
-    anchorScope:
-      "--glider-frame, --glider-hover, --glider-focus, --glider-selected, --disclosure-guide-hover, --disclosure-guide-focus, --disclosure-guide-selected",
-  },
   variants: {
     /**
-     * Arranges top-level links in a column or one scrolling row. Groups and
-     * disclosures keep their own vertical layout. Defaults to `vertical`.
+     * Sets the space between two rows, like the list `$gap`. Nested lists
+     * inherit it. Numbers scale the spacing token.
+     */
+    // The frame `$gap` sets the gap of this element only. The rows of nested
+    // lists and the hit areas read the list gap, so it stays the input.
+    $gap(value?: GapValue) {
+      return getListGapStyle(value);
+    },
+    /**
+     * Sets the look of the guide along the links: `smooth` bends into nested
+     * lists with curves, `diagonal` with slanted lines, `rail` keeps one
+     * straight line for all levels, and `false` shows no guide. Defaults to
+     * `false`.
+     *
+     * `tree` shows the links like the rows of a file tree. The surface of a
+     * nested link has the full width, only its content moves in, and it has one
+     * line for each level above it. Each line starts under the icon of the row
+     * that holds the list, and takes the edge color of the navigation. There is
+     * no room for markers, so `$marker` and `$ordered` draw none. Put an icon
+     * or a number in a slot of the link instead. A bar stays straight, before
+     * the links. With `tree`, set `$indent` to a number or a length. Lists and
+     * links measure a percentage against different widths, so their edges don't
+     * line up. Inside an inline-size container, a container unit, such as
+     * `10cqi`, follows its width.
+     */
+    $guide(value?: "smooth" | "diagonal" | "rail" | "tree" | false) {
+      // Navigation guides always have a shape. Pieces inherit flags for bending
+      // between levels and for straight or curved bends. The list flag centers
+      // dots.
+      if (value === "smooth") {
+        return "[--list-guide:1] [--nav-guide-bends:1] [--guide-curve:1]";
+      }
+      if (value === "diagonal") {
+        return "[--list-guide:1] [--nav-guide-bends:1] [--guide-curve:0]";
+      }
+      if (value === "tree") {
+        return "ui-nav--guide-tree [--list-guide:1] [--nav-guide-bends:0] [--guide-curve:1]";
+      }
+      if (value !== "rail") return "[--list-guide:0]";
+      return cx(
+        "[--list-guide:1] [--nav-guide-bends:0] [--guide-curve:1]",
+        // Numbers of a nested list stay on the guide of the outermost list, so
+        // that list needs the gutter of an ordered navigation.
+        "[&:has(.ui-nav-list--marker-counter)]:[--nav-gutter:calc(var(--nav-guide-offset)+var(--nav-number-reach))]",
+      );
+    },
+    /**
+     * Arranges top-level links in a column (`vertical`) or one scrolling row
+     * (`horizontal`). Groups and disclosures keep their own vertical layout. A
+     * row hides its scrollbar, and as the viewport of a `carousel`, it fades
+     * the links at each end while more links lie that way. Defaults to
+     * `vertical`.
      */
     $layout: {
-      vertical: "vertical grid",
-      horizontal:
-        "horizontal flex items-start overflow-x-auto overscroll-x-contain [clip-path:inset(-100vmax_0)] [&>.control,&>.nav-list>li>.control]:shrink-0 [&>.control,&>.nav-list>li>.control]:whitespace-nowrap",
+      vertical: "ui-vertical ui-nav--layout-vertical",
+      horizontal: [
+        "ui-nav--layout-horizontal",
+        // This class overrides the `ui-segment-group` overflow so bars
+        // outside the padding can't cause vertical scrolling.
+        "overflow-y-hidden",
+        carouselFrameClass,
+      ],
     },
     /**
-     * Sets the space between rows. Numbers scale the spacing token.
+     * Fits a vertical navigation to the height of a flex column parent, such as
+     * a `ShellSidebarBody`, and lets a child with its own `$fill`, such as a
+     * `NavDisclosureGroup`, take the height left by the other rows.
      */
-    $gap(value?: string | number) {
-      if (value == null) return;
-      return {
-        style: { "--nav-gap": getSpacingValue(value) },
-      };
+    $fill: "ui-nav--fill",
+    /**
+     * Draws a line in the edge color on the side that the same `$side` of a bar
+     * names. `end`, which `true` also sets, draws it below a horizontal
+     * navigation and after a vertical one, and `start` draws it above or before
+     * it. `edge` bars on that side cover the line. The corners on that side
+     * turn square, so the line stays straight to its ends, and the other
+     * corners keep the radius that the links stay concentric with. A horizontal
+     * navigation draws the line on the root of its carousel, so the line runs
+     * under the scroll buttons and doesn't fade with the links. A shell header,
+     * and a shell sidebar body that the navigation covers, already draw an edge
+     * that `edge` bars cover, so leave the line off there. The line would lie
+     * just inside that edge, so both would show, and the bars would cover the
+     * line and not the edge. Use it instead of a border class, such as
+     * `border-b`, which keeps the rounded corners and stops the bars above the
+     * line.
+     */
+    $divider: {
+      true: "ui-nav--divider-end",
+      start: "ui-nav--divider-start",
+      end: "ui-nav--divider-end",
     },
     /**
-     * Sets the space between groups. Numbers scale the spacing token.
+     * Sets the radius of the links directly in the navigation, from a named
+     * step, CSS length, or expression. With `$innerRounded`, which is on by
+     * default, the navigation adds its padding and border to it, so the links
+     * keep it at any padding. With `$innerRounded={false}`, it is the radius of
+     * the navigation itself. Defaults to `lg`, the radius of an option.
      */
+    $rounded(value?: FrameRoundedValue | (string & {})) {
+      return getFrameRoundedClass(value);
+    },
+    /** Sets the space between groups. Numbers scale the spacing token. */
     $groupGap(value?: string | number) {
       if (value == null) return;
       return {
-        style: { "--nav-group-gap": getSpacingValue(value) },
+        style: { "--nav-group-gap": getEmSpacingValue(value) },
       };
     },
     /**
-     * Sets the size of every nav slot but a shortcut, and of nav disclosure
-     * icons. It must live on the root or an ancestor: the consumers read it as
-     * an inherited property or through container style queries, which read the
-     * nearest ancestor container. Numbers scale the spacing token.
+     * Sets navigation slot and disclosure icon sizes, except thumbnails and
+     * text. Set this on the root or an ancestor: consumers read inherited
+     * values and ancestor style queries. Numbers scale the spacing token.
      */
     $slotSize(value?: string | number) {
       if (value == null) return;
       return {
-        style: { "--nav-slot-size": getSpacingValue(value) },
+        style: { "--nav-slot-size": getEmSpacingValue(value) },
       };
+    },
+    // Links show only numbers or dots. Keep auto to resolve the list default.
+    $marker: {
+      icon: null,
+      box: null,
+      dash: null,
+    },
+    /**
+     * Sets the thickness of the bars of the links, and of the rings that
+     * `$markerHighlight` draws. Numbers are pixels; other values are CSS
+     * lengths. High contrast adds 20%, and a bar on the guide rounds to whole
+     * pixels. The `$width` of a bar replaces it for that bar. Defaults to 2px,
+     * or 3px on a light layer.
+     */
+    $barWidth: getNavBarWidthStyle,
+    /**
+     * Sets how a marker shows that the bar on the guide covers it. `fill` fills
+     * the marker with the bar color. `ring` draws a ring in the bar color
+     * outside the marker, so the bar runs through it. A circle has no gap
+     * around it, so its ring covers its edge and grows out of it. `false`
+     * leaves it as it is. Needs markers, a guide, and a bar. Defaults to
+     * `fill`.
+     */
+    $markerHighlight: {
+      fill: "ui-nav--marker-highlight-fill",
+      ring: "ui-nav--marker-highlight-ring",
+      false: "",
     },
   },
   defaultVariants: {
-    $layout: "vertical",
     $layer: "transparent",
-    $rounded: "md",
-    $p: "none",
+    // The links directly in the navigation keep the lg radius of an option: the
+    // navigation adds its padding and border to it.
+    $rounded: "lg",
+    $innerRounded: true,
+    $markerHighlight: "fill",
+    $marker(defaultValue) {
+      // Links draw no marker. Replace only the automatic marker of a list, and
+      // keep the numbers that `$ordered` picks.
+      if (defaultValue !== "auto") return defaultValue;
+      return "none";
+    },
+    $itemPadding: 2,
+    // Use a function to override the list's computed guide default.
+    $guide: () => false as const,
+    $p(defaultValue, variants) {
+      // A covering frame takes its padding from the parent.
+      if (variants.$cover) return defaultValue;
+      // Wider than the default bar, so edge and halfway bars stay outside their
+      // rows.
+      return defaultValue ?? 1;
+    },
+    $gap(defaultValue, variants) {
+      return defaultValue ?? getNavGap(variants);
+    },
+  },
+  refine({ variants, addClass, setVariants }) {
+    // The rows and lines of a tree need a vertical navigation.
+    if (variants.$guide === "tree" && variants.$layout === "horizontal") {
+      setVariants({ $guide: false });
+    }
+    // A caller's auto gap is the gap that the navigation sets by default.
+    if (isAutoGap(variants.$gap)) {
+      setVariants({ $gap: getNavGap(variants) });
+    }
+    // Keep segmented rows inside the edge so the selected shadow doesn't cover
+    // it.
+    if (variants.$kind === "segmented") {
+      addClass("[--nav-edge-start:0px]! [--nav-edge-end:0px]!");
+    }
+    const numbered = variants.$marker === "counter";
+    const plain = variants.$guide === false && !numbered;
+    if (plain || variants.$guide === "tree") {
+      // Always set both, so a navigation in another one starts without a
+      // gutter.
+      addClass("[--nav-guide-offset:0px] [--nav-gutter:0px]");
+      return;
+    }
+    // Widen the top-level gutter to fit numbers. They overlap the row start to
+    // keep marker spacing constant with or without a guide.
+    if (numbered) {
+      addClass("ui-nav--numbers ui-nav-numbers-gutter");
+      return;
+    }
+    addClass([
+      "[--nav-guide-offset:calc(var(--spacing-em)*2)] [--nav-gutter:calc(var(--nav-guide-offset)+var(--spacing-em))]",
+      // One guide runs along all groups, so an outermost list with numbers
+      // widens the gutter of every list.
+      "[&:has(>.ui-nav-list--marker-counter,>.ui-nav-group>.ui-nav-list--marker-counter)]:[--nav-gutter:calc(var(--nav-guide-offset)+var(--nav-number-reach))]",
+    ]);
   },
 });
 
+/**
+ * The grid that holds the rows of a part of a navigation, such as a group or a
+ * nested list, with the gap of the navigation between them. A shrinkable track
+ * lets long rows truncate or wrap instead of widening the grid.
+ */
+export const navRowsClass = cx(
+  "ui-nav-rows",
+  // As a class, grid overrides the display from `proseColumn`.
+  "grid",
+);
+
+/**
+ * A list whose rows participate directly in the navigation layout. In a
+ * `navItem`, it is a nested list, which indents its rows. The indent and the
+ * bends of the guide stop at the third level, so deeper rows line up with it.
+ */
 export const navList = cv({
-  // Disclosures keep a layout box for their indentation and vertical flow.
-  class: "nav-list contents [&>li:not(.nav-disclosure)]:contents",
+  class: "ui-nav-list",
+  variants: {
+    /**
+     * Gives the outermost list its own box with room for the guide and the
+     * markers before its rows. The style component sets it in a navigation with
+     * a guide or markers, and on an outermost list with numbers. A nested list
+     * keeps its indent.
+     */
+    $gutter: {
+      true: [navRowsClass, "ps-(--nav-gutter,0px)"],
+      false: "contents",
+    },
+    /**
+     * Sets the marker on the guide at the rows of a nested list, with the names
+     * of the list markers. The list flags inherit to the marker of each link,
+     * so only the rows of this list show one, and a list inside it sets its
+     * own. `counter` numbers the rows, and the `ordered` prop of the style
+     * component also sets it and renders an ordered list. The rows stay in
+     * place, so a number overlaps the start of the surface of a current row.
+     * Without a guide, a nested list also makes room for its numbers. `bullet`
+     * draws a dot, which needs a guide. `circle` draws a dot without fill,
+     * which the guide and the bar reach with no gap. Defaults to `none`, which
+     * shows no marker in a nested list and keeps the marker of the navigation
+     * in the outermost list.
+     */
+    $marker: {
+      counter: ["ui-nav-list--marker-counter", listMarkerClasses.counter],
+      bullet: listMarkerClasses.bullet,
+      circle: listMarkerClasses.circle,
+      // A navigation with a marker shows it only at the rows of its outermost
+      // list.
+      none: "ui-nav-list--marker-none",
+    },
+  },
+  defaultVariants: {
+    $marker: "none",
+  },
+  refine({ variants, addClass }) {
+    // Reserve the number gutter even when only a group's outer list is
+    // numbered.
+    if (!variants.$gutter) return;
+    if (variants.$marker !== "counter") return;
+    addClass("ui-nav-numbers-gutter");
+  },
 });
 
+/** A list item that holds a link and the nested list of its rows. */
+export const navItem = cv({
+  class: ["ui-nav-item", navRowsClass],
+  variants: {
+    /**
+     * Marks an item whose nested list ends with another item that holds a
+     * nested list. The guide of the row after this item then bends out from two
+     * levels instead of one.
+     */
+    $deepEnd: "ui-nav-item--deep-end",
+  },
+});
+
+/**
+ * A navigation group with extra space before it, after other groups or rows, at
+ * the top level of the navigation or in the body of a disclosure.
+ */
 export const navGroup = cv({
-  // The label sits one row gap over its list, on the rhythm of the rows.
-  class:
-    "nav-group grid content-start gap-(--nav-gap) shrink-0 [.nav.vertical>&+&]:mt-[calc(var(--nav-group-gap)-var(--nav-gap))] [.nav.horizontal>&+&]:ms-[calc(var(--nav-group-gap)-var(--nav-gap))]",
+  class: ["ui-nav-group", navRowsClass],
+  variants: {
+    /**
+     * Draws a line in the middle of the space before the group. A group that
+     * starts the navigation has no line. The line spans the navigation's
+     * padding, so a `Nav` with `$cover` draws it to its container's edges. In
+     * the body of a disclosure, the line spans the body padding and reaches the
+     * body edges.
+     */
+    $divider: "ui-nav-group--divider",
+    /** Sets the line style of the `$divider` line. */
+    $dividerLine: {
+      solid: "border-solid",
+      dashed: "border-dashed",
+      dotted: "border-dotted",
+    },
+    /**
+     * Keeps the `$divider` line within the rows, so it starts and ends with the
+     * row backgrounds instead of reaching the container edges.
+     */
+    $dividerInset: "ui-nav-group--divider-inset",
+  },
 });
 
-// The label of a group of rows. It takes the row padding above and below and
-// starts its text where a row's content starts. Both lengths come from the nav
-// (see --nav-py and --nav-px there): the label's own text is smaller, and the
-// em-based spacing step would come out smaller in it.
+/**
+ * A group label aligned with navigation row content despite its smaller text.
+ */
 export const navGroupLabel = cv({
   extend: [textFrame, text],
-  class: ["ak-ink-60 font-medium text-[0.875em] text-start"],
+  class: [
+    // Match row padding to keep spacing below the label consistent. Smaller
+    // text and the group gap above distinguish the heading.
+    "ui-nav-group-label",
+    "font-medium",
+  ],
+  variants: {
+    /**
+     * Shows the label in small uppercase letters with wider spacing, which sets
+     * it apart from the rows more than its size and color alone.
+     */
+    $uppercase: {
+      true: "uppercase tracking-wider text-[0.75em]",
+      false: "text-[0.8125em]",
+    },
+    /** Disables the inherited variant; `$uppercase` sets the label size. */
+    $size: null,
+  },
   defaultVariants: {
-    // The label pads like a row, with the lengths the nav measured in its own
-    // font rather than the label's smaller one.
+    // Use lengths resolved by the navigation root, not the smaller label font.
     $p: "var(--nav-py)",
     $px: "var(--nav-px)",
     $rounded: "md",
+    $ink: 60,
   },
 });
 
-// The nav's slot size for every slot kind. It is a static default because the
-// control slot's refine runs first and turns a badge or an avatar at a named
-// size into the line box; a computed default would come too late.
+/** Shared slot sizing and margins for navigation icons and boxes. */
 const navSlotBase = cv({
   extend: [buttonSlot],
   variants: {
     /**
-     * Sets the slot size. `auto`, the default for every kind but a shortcut,
-     * follows the nav's `$slotSize` and otherwise the text size, so a badge or
-     * an avatar lines up with the icons around it. For one slot that differs
-     * from the nav, a number scales the spacing token like `$slotSize`, and a
-     * length is used as is; the label after it stays on the label column. The
-     * named sizes are those of every control slot: `xs` to `lg` turn a badge or
-     * an avatar into the one-line `xl`, and `xl` and larger space the label by
-     * a margin of their own.
+     * Sets the slot size. `auto` follows the navigation `$slotSize`, or the
+     * text size; without `$slotSize`, a box after the label takes the line
+     * height instead. Numbers scale the spacing token; other lengths apply
+     * directly. `xl` and larger add label spacing, except for thumbnails and
+     * text.
      */
     $size(value?: SlotSize | "auto" | number | (string & {})) {
       if (value == null) return;
       if (value === "auto") return "[--size:var(--nav-slot-size,1em)]";
       const named = getSlotSizeClass(value);
       if (named != null) return named;
-      return { style: { "--size": getSpacingValue(value) } };
+      return { style: { "--size": getEmSpacingValue(value) } };
     },
-    // The control slot's auto margin gives the overflow of a slot wider than
-    // the line to its start side, which only suits a slot that leads the label.
-    // A slot after another element, such as a count after the label, keeps the
-    // row's gap before it and the row's padding after it instead. A slot no
-    // wider than the line keeps its margins.
+    /**
+     * Sets horizontal slot margins. `auto` keeps the row gap before trailing
+     * slots and the row padding after them; leading slots use the control
+     * margin.
+     */
     $mx: {
       auto: [
-        "[*+&]:[--mx:calc((var(--py)-var(--px)+max(0px,var(--my)))*var(--control-inline,1))]",
-        "[*+&]:me-(--mx)",
+        "ui-nav-slot-base--mx-auto",
+        // This class extends the `slotFrameSlot` margin to make room at round
+        // ends.
+        "[*+&]:me-[calc(var(--mx)+var(--round-end-room-end))]",
       ],
     },
   },
@@ -168,32 +490,23 @@ const navSlotBase = cv({
   },
 });
 
-// A slot in a nav row: the icon that leads the label, or a badge, an avatar or
-// a shortcut anywhere in the row. It is a control slot, so its outer box is one
-// line square whatever its size, and the label after it starts where the label
-// of a disclosure row starts. A standalone nav row, such as a brand link, can
-// use it on its own.
+/**
+ * An icon, box, or text slot aligned with navigation labels. A box can hold a
+ * badge, an avatar, or a keyboard key.
+ */
 export const navSlot = cv({
   extend: [navSlotBase],
   defaultVariants: {
     $size(defaultValue, variants) {
-      // A shortcut is text, so it keeps the text size.
-      if (variants.$kind !== "shortcut") return defaultValue;
       if (defaultValue !== "auto") return defaultValue;
-      return "md";
-    },
-    $p(defaultValue, variants) {
-      // A badge in a nav row holds a short count. The round padding keeps one
-      // digit inside the slot size, so the badge is a circle on the icon
-      // column; the control slot's auto padding would widen it past the icons.
-      if (variants.$kind !== "badge") return defaultValue;
-      if (defaultValue !== "auto") return defaultValue;
-      return "md";
+      // A picture keeps a line of height instead of the icon size.
+      if (variants.$kind === "thumbnail") return "xl";
+      if (variants.$kind === "text") return "xl";
+      return defaultValue;
     },
     $mx(defaultValue, variants) {
-      // A number or a length sizes the slot like auto, so it takes the auto
-      // margin too. The control slot's own default copies the size, which is
-      // not a margin value then.
+      // Custom sizes need the auto margin; the inherited default would copy the
+      // size into the margin.
       if (variants.$size == null) return defaultValue;
       if (variants.$size === "auto") return defaultValue;
       if (isSlotSize(variants.$size)) return defaultValue;
@@ -203,58 +516,103 @@ export const navSlot = cv({
       return "auto";
     },
   },
+  refine({ variants, addClass }) {
+    if (variants.$kind !== "box") return;
+    // A floating box sits on another slot, so it keeps the icon size.
+    if (variants.$floating) return;
+    // Before the label, boxes use the icon column size. After it, a later
+    // variant class overrides the base size with $slotSize or one line height.
+    if (variants.$size === "auto") {
+      addClass("[*+&]:[--size:var(--nav-slot-size,1lh)]");
+    }
+  },
 });
 
+/** A navigation link with wrapping text and a distinct current-page state. */
 export const navLink = cv({
-  extend: [button, selected],
+  extend: [button],
   class: [
-    "justify-start text-wrap",
-    // Idle links on a dark layer read softer than their surface, and the
-    // icon slot follows, because the ink inherits. The button's hover ink and
-    // the selected ink below bring a row back to full strength.
-    "ak-dark:ak-ink-70",
-    // Links read as plain rows until they're current.
-    "not-ui-selected:font-normal",
-    // The row gap plus the control's extra side padding, which an icon slot
-    // takes off, so a link with an icon lines up with the disclosure rows
-    // around it. $gap is off below, so this is the only gap utility here.
+    "ui-nav-link ui-nav-tree-row",
+    // Disable the inherited gap and use a class that sorts after `slotFrame`.
+    // Optical padding aligns icon rows with disclosures.
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
   ],
+  variants: {
+    /**
+     * Sets the width of the inset bar and reserves room for it. When using the
+     * style recipes directly, set the width here or on `nav` so both the link
+     * and `navLinkBar` can read it.
+     */
+    $barWidth: getNavBarWidthStyle,
+    /**
+     * Sets the radius from a named step, CSS length, or expression. The link
+     * stays concentric with its parent frame unless `$forceRounded` is set, and
+     * moves to this radius farther from the parent edge. `auto` is `lg`, like
+     * an option, except in the body of a navigation section, where the link
+     * takes the radius of the section rows at any body padding.
+     */
+    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+      if (value !== "auto") {
+        return getFrameRoundedClass(value);
+      }
+      return "ui-nav-link--rounded-auto ak-frame-lg";
+    },
+  },
   defaultVariants: {
-    // Idle links sit flush with the surface around them; hover and current
-    // still paint their own states.
+    $rounded: "auto",
     $lightnessOffset: false,
     $selectedPush: true,
-    // Current links keep full text contrast on their pushed surface.
+    // Idle links dim their text, which inherits into slots. Hover and the
+    // current link restore full ink. Segments set their own strength.
+    $ink(defaultValue) {
+      return defaultValue ?? 80;
+    },
     $selectedInk: 100,
-    $gap: "none",
+    $gap: "unset",
+    // The item padding of the navigation, like a list row, or the padding of a
+    // control outside a navigation.
+    $p: `var(--list-item-padding, ${getEmPaddingValue(2)})`,
+  },
+  refine({ variants, addClass }) {
+    // Segments take their weight from the segmented kind, like the segments of
+    // other components.
+    if (variants.$kind === "segmented") return;
+    addClass([
+      "not-ui-selected:font-normal",
+      // Heavier text shifts adjacent horizontal links. Mark the current link
+      // with its surface or bar unless navLinkLabel reserves the width with
+      // data-text.
+      "[.ui-nav.ui-nav--layout-horizontal>&,.ui-nav.ui-nav--layout-horizontal>.ui-nav-list>li>&]:font-normal",
+    ]);
   },
 });
 
-// The label and the description stacked under it. A link turns the control's
-// own gaps off to space its row by the nav's row gap (see navLink), so the
-// content brings the two it reads.
+/** A navigation link label and description with shared control spacing. */
 export const navLinkContent = cv({
   extend: [buttonContent],
-  class: [
-    // The control's default gap, between a label and a description that share
-    // one line.
-    "[--gap:calc(var(--px)-var(--sidebearing))]",
-    // The gap a disclosure row puts under its label (see $gapY in
-    // disclosure.ts), so a link and a disclosure button with a description
-    // stack alike.
-    "[--gap-y:min(var(--py)/2,--spacing(2))]",
-  ],
+  class: "ui-nav-link-content",
 });
 
+/**
+ * A navigation link label that wraps instead of truncating and fills the row,
+ * so trailing slots sit at its end. Beside a description, it keeps the ink and
+ * weight of a current link, so it stands out from the description.
+ *
+ * Set `data-text` to the label text to keep the heavier weight of a current
+ * link in a horizontal navigation, where rows otherwise use the normal weight.
+ * There, the label keeps the width of that heavier text and centers its text
+ * instead of filling the row.
+ */
 export const navLinkLabel = cv({
   extend: [buttonLabel],
+  class: "ui-nav-link-label",
   defaultVariants: {
-    // A link's text wraps; a button's own label truncates to hold one line.
     $truncate: false,
+    $grow: true,
   },
 });
 
+/** A navigation link description that wraps instead of truncating. */
 export const navLinkDescription = cv({
   extend: [buttonDescription],
   defaultVariants: {
@@ -262,321 +620,393 @@ export const navLinkDescription = cv({
   },
 });
 
-// A standalone nav row, such as a brand row, that is a button or, through
-// render, an anchor.
+/**
+ * A full-width navigation action that also works outside a navigation region.
+ */
 export const navButton = cv({
   extend: [button],
   class: [
-    // A row fills its list item. A button element would otherwise shrink to
-    // its content, and a trailing slot would stop short of the row's end.
-    "w-full justify-start overflow-clip whitespace-normal text-start",
-    // The row gap plus the control's extra side padding, which an icon slot
-    // takes off, with the nav's default for a row outside a nav. $gap is off
-    // below, so this is the only gap utility here.
+    "ui-nav-button ui-nav-tree-row",
+    // As on links, override `slotFrame` with a later gap class that includes
+    // optical padding and disable the inherited gap.
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
   ],
+  variants: {
+    /**
+     * Sets the radius from a named step, CSS length, or expression. The button
+     * stays concentric with its parent frame unless `$forceRounded` is set, and
+     * moves to this radius farther from the parent edge. `auto` is `lg`, except
+     * in the body of a navigation section, where the button takes the radius of
+     * the section rows at any body padding.
+     */
+    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+      if (value !== "auto") {
+        return getFrameRoundedClass(value);
+      }
+      return "ui-nav-button--rounded-auto ak-frame-lg";
+    },
+  },
   defaultVariants: {
-    $rounded: "lg",
-    // The row sits flush with the surface around it, like a nav link.
+    $rounded: "auto",
     $lightnessOffset: false,
-    $gap: "none",
+    $gap: "unset",
+    // Fall back to control padding outside navigation.
+    $p: `var(--list-item-padding, ${getEmPaddingValue(2)})`,
   },
 });
 
+/** A navigation button content box that clips overflowing content. */
 export const navButtonContent = cv({
-  class: "block overflow-hidden",
+  class: "ui-nav-button-content",
 });
 
-// A cover takes the box of the row it follows. It is placed from the top: a
-// disclosure opening above the row moves the row, and a bottom inset, measured
-// from the nav's moving end, would turn that into a travel of its own.
-const navGliderCover = cx(
-  "inset-s-[anchor(start)] top-[anchor(top)]",
-  "w-[anchor-size()] h-[anchor-size()]",
-);
+/**
+ * A thin bar inside a navigation link that marks it while current. Render it as
+ * the link's last child. Vertical navigations draw it at the row's inline start
+ * by default, and horizontal ones below the row. When the current link changes
+ * without a page load, the `Nav` style component moves a copy of the bar from
+ * the old link to the new one, which the navigation draws. In a navigation with
+ * a guide other than `tree`, `navLinkGuideBar` draws `edge` and `halfway` bars
+ * on the guide at the start of the row.
+ */
+export const navLinkBar = cv({
+  extend: [controlBarBase],
+  class: "ui-nav-link-bar",
+  variants: {
+    /**
+     * Places the bar at the row's start or end. In a horizontal navigation,
+     * `start` draws it above the row and `end` below it. Defaults to the start
+     * side in vertical navigations and the bottom in horizontal ones.
+     */
+    $side: {
+      start: "ui-nav-link-bar--side-start",
+      end: "ui-nav-link-bar--side-end",
+    },
+    /**
+     * Sets the gap from the row to the bar. `edge` puts the bar on the
+     * navigation padding edge, and `halfway` centers it between the row and
+     * that edge. `inset` puts the bar inside the row, off the guide. Numbers
+     * scale the spacing token, so `0` puts the bar against the row. Other
+     * strings are CSS lengths. Defaults to `edge`.
+     *
+     * With `inset` at the start of a vertical navigation link, the content
+     * slides toward the inline end to make room for the bar. With the default
+     * `$length="auto"`, the bar has the same inset on three sides.
+     *
+     * A bar outside the row contrasts with the surface around it. With `inset`,
+     * a negative number, or a length that starts with `-`, such as `-0.5` or
+     * `-3px`, the bar contrasts with the row itself. Other offsets keep the
+     * outside contrast even when they put the bar over the row, which can hide
+     * the bar in high contrast mode. This includes `edge` and `halfway` with
+     * navigation padding thinner than the bar, such as with `$p="none"`, and
+     * `calc()` or `var()` values that resolve to a negative length. Use a
+     * negative number or a length that starts with `-` there.
+     *
+     * The start bar of a nested row measures to the edge of its disclosure
+     * content, and the end bar measures from the navigation padding, so it
+     * follows a row that a padded body insets. In disclosure content with a
+     * guide line, `edge` and `halfway` at the start put the bar on the guide.
+     * This includes the guide of a list along its markers, in list disclosure
+     * content. In a vertical navigation, `edge` bars cover its border and its
+     * `$divider` line. A horizontal navigation scrolls, so it clips a bar
+     * outside its padding. It reaches over the border and the `$divider` line
+     * of its carousel root, so `edge` bars cover them. A vertical navigation
+     * that covers a shell sidebar body, and a horizontal one in a shell header,
+     * reach over their border and the facing edge of the shell, so `edge` bars
+     * cover that edge. A `$divider` line there lies just inside that edge, so
+     * both show, and the bars cover the line and not the edge. In both layouts,
+     * `halfway` bars stay centered inside these edges, and a ring lies outside
+     * the border, so `edge` bars stop inside it. The rows of a horizontal
+     * navigation measure from their own height, so an `edge` bar under a row
+     * shorter than the others stops short of the edge.
+     */
+    $offset(value?: BarOffset | "inset") {
+      if (value === "inset") {
+        return "ui-nav-link-bar--offset-inset ui-bar--over";
+      }
+      if (!isNamedBarOffset(value)) return getBarOffset(value);
+      return [getNamedBarOffsetClass(value), "ui-nav-link-bar--guide"];
+    },
+  },
+  defaultVariants: {
+    $offset: "edge",
+  },
+});
 
-// A glider that follows the rows of a nav, wherever they sit: in the nav's own
-// list, in a group or in a disclosure. It is the nav's first child, so it
-// paints under the rows, which are positioned and come after it, and it can
-// travel from one list to another. The rows sit in list items, so the glider's
-// own rules, which look for the control right beside it, are replaced by ones
-// that look through the nav.
-export const navGlider = cv({
-  extend: [glider],
+/**
+ * Navigation sections in a shared frame with dividers between them. The frame
+ * spans the navigation's padding, so the dividers reach its edges.
+ */
+export const navDisclosureGroup = cv({
+  extend: [disclosureGroup],
   class: [
-    // At zero the glider paints over the surface behind the nav and under the
-    // rows. A disclosure content paints no surface of its own in a nav (see
-    // NavDisclosureContentBody), so a cover shows through it. Two gliders
-    // paint in tree order: a later one over an earlier one.
-    "z-0",
-    // Firefox offsets an absolutely positioned anchor twice when its RTL
-    // container scrolls. Fixed positioning follows the anchor's visible box.
-    // The nav clips only its inline axis, so a bar can sit beyond its padding.
-    "[.horizontal>&]:fixed!",
-    // A row a disclosure is still revealing is clipped by the content around
-    // it. The glider goes with the row while
-    // none of it shows.
-    "[position-visibility:anchors-visible]",
-    // While a disclosure moves the rows, the nav says
-    // so (see Nav), and the glider follows its row at once rather than easing
-    // after it.
-    "[.nav[data-settling]>&]:transition-none",
+    "ui-nav-disclosure-group",
+    // A group that starts the navigation meets its edge, which needs no line.
+    "first:border-t-0",
   ],
   variants: {
     /**
-     * Sets how the glider is drawn. `flat` and `bevel` cover the row they
-     * follow, while `bar` is a thin rule beside it, on the side `$side` picks.
+     * Fills the parent frame's content box, collapses shared borders, and
+     * matches its corners. The parent's `$orientation` controls rounding. Use
+     * `$frameStart` and `$frameEnd` when DOM order does not identify the outer
+     * corners.
      */
-    $kind(value?: "flat" | "bevel" | "bar") {
-      if (value === "flat") return navGliderCover;
-      if (value === "bevel") return ["ui-bevel", navGliderCover];
-      if (value !== "bar") return;
-      return [
-        "glider-bar",
-        // The bar reads as an edge on top of the rows, not a surface behind
-        // them, so it reverses the stacking the base class sets.
-        "z-10",
-        // Raw --contrast spans 0-100, so it must be normalized before
-        // scaling the bar thickness, or high-contrast mode inflates the bar
-        // from 2px to 42px.
-        "[--glider-bar:calc(--spacing(0.5)+(--spacing(0.1))*var(--contrast)/100)]",
-        "[.vertical>&]:top-[anchor(top)] [.vertical>&]:h-[anchor-size()] [.vertical>&]:w-(--glider-bar)",
-        "[.vertical>&]:inset-e-[calc(anchor(start)+var(--glider-bar-offset))]",
-        "[.vertical>&]:[&.glider-bar-end]:inset-e-auto",
-        "[.vertical>&]:[&.glider-bar-end]:inset-s-[calc(anchor(end)+var(--glider-bar-offset))]",
-        // An automatic start bar keeps the nearest disclosure guide when one
-        // exists. Otherwise the gap comes from this nav's frame padding.
-        "[.vertical>&]:[&.glider-bar-auto:not(.glider-bar-end)]:inset-e-auto",
-        "[.vertical>&]:[&.glider-bar-auto:not(.glider-bar-end)]:inset-s-[calc(anchor(var(--glider-guide)_center,calc(anchor(start)-var(--glider-bar-offset)-var(--glider-bar)/2))-var(--glider-bar)/2)]",
-        "[.vertical>&]:[&.glider-bar-frame]:inset-e-auto",
-        "[.vertical>&]:[&.glider-bar-frame]:inset-s-0",
-        "[.vertical>&]:[&.glider-bar-frame.glider-bar-end]:inset-s-auto",
-        "[.vertical>&]:[&.glider-bar-frame.glider-bar-end]:inset-e-0",
-        "[.horizontal>&]:left-[anchor(left)] [.horizontal>&]:w-[anchor-size()] [.horizontal>&]:h-(--glider-bar)",
-        "[.horizontal>&]:top-[calc(anchor(bottom)+var(--glider-bar-offset))]",
-        "[.horizontal>&]:[&.glider-bar-start]:top-auto",
-        "[.horizontal>&]:[&.glider-bar-start]:bottom-[calc(anchor(top)+var(--glider-bar-offset))]",
-        "[.horizontal>&]:[&.glider-bar-frame]:top-auto",
-        "[.horizontal>&]:[&.glider-bar-frame]:bottom-[anchor(--glider-frame_bottom)]",
-        "[.horizontal>&]:[&.glider-bar-frame.glider-bar-start]:bottom-auto",
-        "[.horizontal>&]:[&.glider-bar-frame.glider-bar-start]:top-[anchor(--glider-frame_top)]",
-        // Other engines can use this positioned nav's own frame edges. This
-        // keeps document scrolling out of a second fixed-position anchor.
-        "[@supports_not_(-moz-appearance:none)]:[.horizontal>&]:[&.glider-bar-frame]:absolute!",
-        "[@supports_not_(-moz-appearance:none)]:[.horizontal>&]:[&.glider-bar-frame]:bottom-0",
-        "[@supports_not_(-moz-appearance:none)]:[.horizontal>&]:[&.glider-bar-frame.glider-bar-start]:bottom-auto",
-        "[@supports_not_(-moz-appearance:none)]:[.horizontal>&]:[&.glider-bar-frame.glider-bar-start]:top-0",
-      ];
-    },
-    /**
-     * Sets which row state the glider follows. A row publishes the matching
-     * anchor name only while it is in that state, so the glider lands on
-     * whichever row is hovered, focused, or current right now. A row is the
-     * control right inside a list item anywhere in the nav after the glider: a
-     * link, or a disclosure button, which a hover or focus glider follows too.
-     * Only a link is current.
-     */
-    $state(value?: "none" | "hover" | "focus" | "selected") {
-      // Each state names the guide used by automatic $barOffset (glider.ts). A
-      // state without one names a guide nothing publishes, which keeps the bar
-      // on the fallback: the dummy the rows carry is a real anchor.
-      if (value === "none") return "[--glider-guide:--glider-no-guide]";
-      if (value === "hover") {
-        return [
-          "[position-anchor:--glider-hover] ease-linear",
-          "[--glider-guide:--disclosure-guide-hover]",
-          "[&~.control,&~*_li>.control]:ui-hover:[--glider-hover:--glider-hover]",
-          // The pointer is crossing the gap between two rows, so the glider
-          // waits on the last one for the next instead of leaving at once.
-          "[.nav:hover:not(:has(:is(li>.control,.nav>.control):hover))>&]:delay-250",
-          // With no row under the pointer the anchor is gone, and a glider
-          // that stayed would fall to a point at the nav's start. It leaves
-          // instead, after the delay above.
-          "[.nav:not(:has(:is(li>.control,.nav>.control):hover))>&]:hidden",
-          // The glider sits behind the row it covers, so the row has to stop
-          // painting its own surface or it hides the glider. A disclosure
-          // button paints its hover as a gradient, which the second rule
-          // takes off.
-          "supports-anchor:[&~.control,&~*_li>.control]:ui-hover:bg-transparent!",
-          "supports-anchor:[&~.control,&~*_li>.control]:ui-hover:bg-none!",
-          "supports-anchor:[&~.control,&~*_li>.control]:ui-hover:border-transparent",
-          "supports-anchor:[&~.control,&~*_li>.control]:ui-hover:befter:hidden",
-        ];
-      }
-      if (value === "focus") {
-        return [
-          "[position-anchor:--glider-focus] focus",
-          "[--glider-guide:--disclosure-guide-focus]",
-          "[&~.control,&~*_li>.control]:ui-focus-visible:[--glider-focus:--glider-focus]",
-          // The ring is drawn only while one of the rows has keyboard focus;
-          // the row's own ring goes with it.
-          "[&:has(~.control:is(:focus-visible,[data-focus-visible]),~*_li>.control:is(:focus-visible,[data-focus-visible]))]:outline-2",
-          "supports-anchor:[&~.control,&~*_li>.control]:ui-focus-visible:outline-none",
-          "ak-outline ak-outline-brand outline-offset-1",
-        ];
-      }
-      if (value === "selected") {
-        return [
-          "[position-anchor:--glider-selected] selected",
-          "[--glider-guide:--disclosure-guide-selected]",
-          "[&~.control,&~*_li>.control]:ui-selected:[--glider-selected:--glider-selected]",
-          // With no current row there is no anchor to land on, and the glider
-          // would stay as a blank square at the nav's start. A current row in
-          // a closed disclosure counts as none, from the moment the content
-          // starts to close: the glider is outside the content, so it would
-          // stay in view while the content folds up.
-          "not-ui-nav-glider-selected:hidden",
-        ];
-      }
-      return;
-    },
-    /**
-     * Animates the glider as it travels between rows.
-     */
-    $animated(value?: boolean) {
-      if (!value) return;
-      return "duration-100 transition-discrete";
-    },
+    $cover: [
+      "ui-nav-disclosure-group--cover",
+      // Keep the radius reset as a class so it sorts with the children's own
+      // utilities.
+      "*:rounded-none!",
+    ],
   },
   defaultVariants: {
-    // A cover takes the row's own radius; a bar has none (see glider.ts), and
-    // keeps none inside a disclosure body, where a nested frame would round its
-    // ends to stay concentric.
-    $rounded(defaultValue, variants) {
-      if (variants.$kind === "bar") return defaultValue;
-      return "md";
-    },
-    $forceRounded(defaultValue, variants) {
-      if (variants.$kind !== "bar") return defaultValue;
-      return defaultValue ?? true;
-    },
-    // A selected cover takes the same pushed surface as the current row.
-    $lightnessOffset(defaultValue, variants) {
-      if (variants.$state !== "selected") return defaultValue;
-      if (variants.$kind === "bar") return defaultValue;
-      return false;
-    },
-    $lightnessPush(defaultValue, variants) {
-      if (variants.$state !== "selected") return defaultValue;
-      if (variants.$kind === "bar") return defaultValue;
-      return defaultValue ?? true;
-    },
-    $border(defaultValue, variants) {
-      if (variants.$state !== "selected") return defaultValue;
-      if (variants.$kind === "bar") return defaultValue;
-      return defaultValue ?? false;
-    },
-  },
-  refine({ variants, addClass }) {
-    if (variants.$animated) {
-      // The insets are the longhands: WebKit passes over the inset-block and
-      // inset-inline shorthands in a transition list. Only a hover glider keeps
-      // display on the list, so it can wait out its delay before it leaves; a
-      // current row's glider leaves at once with a closing disclosure.
-      addClass(
-        variants.$state === "hover"
-          ? "transition-[top,left,inset-inline-start,inset-inline-end,border-color,height,width,outline,display]"
-          : "transition-[top,left,inset-inline-start,inset-inline-end,border-color,height,width,outline]",
-      );
-    }
-    if (variants.$state !== "selected") return;
-    if (variants.$kind === "bar") return;
-    // A cover takes over the row's surface. Beside a bar the row keeps its
-    // surface, including any caller-provided edge.
-    addClass([
-      "supports-anchor:[&~.control,&~*_li>.control]:ui-selected:bg-transparent",
-      "supports-anchor:[&~.control,&~*_li>.control]:ui-selected:ring-0",
-      "supports-anchor:[&~.control,&~*_li>.control]:ui-selected:befter:hidden",
-    ]);
+    $cover: true,
   },
 });
 
+/**
+ * A collapsible navigation section with aligned icons, labels, and nested rows.
+ */
 export const navDisclosure = cv({
   extend: [disclosure],
-  class: [
-    "nav-disclosure",
-    // An ancestor's nav slot size sizes the disclosure icon slot.
-    "[@container_style(--nav-slot-size)]:[--disclosure-icon-size:var(--nav-slot-size)]",
-  ],
+  class: "ui-nav-disclosure",
   variants: {
     /**
-     * Sets the nav slot size for this section: its own icon, the indent of its
-     * content, and every nav slot inside it, as the nav's `$slotSize` does for
-     * the whole nav. It writes the disclosure's icon size as well, after the
-     * disclosure's own `$iconSize`, so it wins over that one. Numbers scale the
-     * spacing token.
+     * Separates the button and content with a border and content padding.
+     * `false` clears inherited split state.
+     */
+    $split: {
+      true: "ui-nav-disclosure--split-true",
+      // Reset the values for nested sections; a split one sets its own.
+      false: "ui-nav-disclosure--split-false",
+    },
+    /**
+     * Sets icon and nested slot sizes for this section, including its content
+     * indent. Overrides `$iconSize`. Numbers scale the spacing token.
      */
     $slotSize(value?: string | number) {
       if (value == null) return;
-      const size = getSpacingValue(value);
+      // Resolve icon size on the section so the button and body indent agree.
+      // Nested rows resolve slots against their own font.
       return {
-        style: { "--disclosure-icon-size": size, "--nav-slot-size": size },
+        style: {
+          "--disclosure-icon-size": getContextSpacingValue(value),
+          "--nav-slot-size": getEmSpacingValue(value),
+        },
       };
+    },
+    /**
+     * Sets the radius from a named step, CSS length, or expression. The section
+     * stays concentric with its parent frame unless `$forceRounded` is set, and
+     * moves to this radius farther from the parent edge. `auto` is `lg`, except
+     * in the body of another navigation section, where the section takes the
+     * radius of the rows around it at any body padding.
+     */
+    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+      if (value !== "auto") {
+        return getFrameRoundedClass(value);
+      }
+      return "ui-nav-disclosure--rounded-auto ak-frame-lg";
     },
   },
   defaultVariants: {
-    // The row and its content are already spaced apart, so the button needs no
-    // hover ramp between them.
+    // Separate row and content spacing removes the need for a hover ramp.
     $contentPadding: true,
-    // A nav row is a field-sized frame with control-sized padding.
-    $rounded: "lg",
-    $p: 2,
-    // The root paints no surface, so the gliders under a nested section's rows
-    // show through it (see NavDisclosure).
+    $rounded: "auto",
+    $p: "var(--list-item-padding)",
+    // Keep the navigation surface visible through the disclosure root.
     $layer: "transparent",
-    // The body indents by the row gap, the same one the button spends.
     $slotGap: "var(--nav-row-gap, calc(var(--spacing) * 3))",
-    // The body sits one nav gap under the button, the gap between rows, and the
-    // guide starts there with it.
-    $bodyOffset: "var(--nav-gap, calc(var(--spacing) * 1))",
+    $bodyOffset(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // The split body's own padding already separates its rows.
+      if (variants.$split) return 0;
+      return "var(--list-gap, calc(var(--spacing) * 1))";
+    },
   },
 });
 
-// The button of a nav disclosure. Its gap is the disclosure button's auto gap,
-// which spends the row gap navDisclosure sets through $slotGap, so its label
-// lines up with the rows around it. Its vertical gap stays the disclosure
-// button's own, tighter than that: the button is a flex row that does not wrap,
-// so nothing in it moves.
+/** A disclosure button whose label aligns with other navigation rows. */
 export const navDisclosureButton = cv({
   extend: [disclosureButton],
   class: "whitespace-normal",
 });
 
+/**
+ * A transparent disclosure body with aligned, evenly spaced navigation rows.
+ */
 export const navDisclosureContentBody = cv({
-  // frameBase for the radius, and any padding a caller gives it. The disclosure
-  // body already brings the edge and the layer.
+  // Add frame geometry; the disclosure body already supplies edge and layer
+  // colors.
   extend: [disclosureContentBody, frameBase],
   class: [
-    "grid content-start gap-(--nav-gap)",
-    // The rows are nested frames, so their radius is this one minus the body's
-    // padding, which puts them on the disclosure's radius, the one its button
-    // has, while a caller's padding stays under the frame system's 1rem cutoff
-    // (see $p in frame.ts).
-    "[--nav-body-radius:calc(var(--disclosure-radius)+var(--ak-frame-padding))]",
-    // Pull a row back by its control inset so its text starts on the body. A
-    // nested disclosure moves as a whole, so its guide stays under its leading
-    // icon or indicator.
-    "[&_li>.control:not(.disclosure-button)]:-ms-(--px)",
-    "[&_li:has(>.disclosure-button)]:-ms-(--disclosure-px)",
-    // A row can sit on an edge where the disclosure content clips: its end and
-    // the last row's bottom while the body has no padding, and its start where
-    // nothing indents the body (no guide, no leading icon), which a caller's
-    // padding never changes. So rows here draw their focus ring inside their
-    // box, like the disclosure button above them. This outranks a row's own
-    // $focusOffset on purpose: an outset ring would be cut.
-    "[&_li>.control]:-outline-offset-2",
+    "ui-nav-disclosure-content-body",
+    navRowsClass,
+    listMarkerClasses.none,
   ],
-  // No $p: the body pads nothing by itself, so its rows end where the button
-  // ends and a bar or a cover on a row lands where it does on a top-level row.
-  // The gap under the button comes from the disclosure (see navDisclosure), and
-  // a caller's $p pads the rows inside it on every side but the start, which
-  // keeps the label indent, with the content padding on, as a nav disclosure
-  // keeps it by default.
+  variants: {
+    /**
+     * Sets the space between the rows of the section, like the nav `$gap`.
+     * Nested lists inherit it. By default, and with `auto` or `true`, the rows
+     * keep the space of the nav.
+     */
+    // The rows read the list gap, so the frame `$gap` can't set it. Nested
+    // lists start from the root value.
+    $gap(value?: GapValue) {
+      const length = getGapLength(value, getEmSpacingValue);
+      if (length == null) return;
+      return { style: { "--list-gap-root": length, "--list-gap": length } };
+    },
+  },
+  // Without a split, leave the body unpadded so row ends and bars align with
+  // top-level rows. Caller padding preserves the start indent.
   defaultVariants: {
-    // The body paints no surface of its own: a nav glider that covers a row
-    // inside it paints under the content, and it has to show through.
     $layer: "transparent",
     $forceRounded: true,
     $rounded: "var(--nav-body-radius)",
+    $p: "var(--nav-body-inset, 0px)",
+  },
+});
+
+/**
+ * Shared geometry of the pieces that draw along the guide of a link, such as
+ * the guide itself. Each piece draws the bend from the previous row and the
+ * line along its own row, so the pieces of all rows join into one guide. List
+ * selectors decide the bends, so the guide renders before any script runs.
+ */
+export const navLinkPiece = cv({
+  extend: [listGuide],
+  class: "ui-nav-link-piece",
+  defaultVariants: {
+    // Inherit the navigation's guide color, including system colors, without an
+    // extra layer.
+    $layer: false,
+    // The navigation sets the shape of the bends for all pieces.
+    $bend: false,
+  },
+});
+
+/**
+ * A hidden piece of a link that draws its part of the guide. The edge variants
+ * give it a color of its own, `$line` sets the line style, and `$radius` sets
+ * the radius of the curves.
+ */
+export const navLinkGuide = cv({
+  extend: [navLinkPiece],
+  class: "ui-nav-link-guide",
+  defaultVariants: {
+    // An edge color resolves on the piece, against the surface around it.
+    $layer(defaultValue, variants) {
+      if (!hasEdgeColor(variants.$edge)) return defaultValue;
+      return "transparent";
+    },
+  },
+  refine({ variants, addClass }) {
+    // Skip the inherited navigation color when the piece supplies one. A class
+    // can't clear it.
+    if (hasEdgeColor(variants.$edge)) return;
+    addClass("[--guide-color:var(--nav-guide-color)]");
+  },
+});
+
+/**
+ * The bar of a link in a navigation with a guide: a hidden piece that draws its
+ * part of the bar over the guide, with the bends of the guide. Every piece
+ * shows only its part between `--nav-bar-start` and `--nav-bar-end`, measured
+ * from `--nav-bar-top`, its own top relative to the same origin, so the pieces
+ * of adjacent links join into one bar.
+ *
+ * By default, CSS sets these values in a current link, so the bar covers the
+ * line along that link, or stops at its marker. A style component can measure
+ * the pieces and set one range on every piece instead, as `Nav` and the table
+ * of contents do, and `$glide` animates that range. `$radius` sets the radius
+ * of the curves, which must match the guide piece of the link.
+ */
+export const navLinkGuideBar = cv({
+  extend: [navLinkPiece],
+  class: [
+    // A bar on the guide is a bar of its control too.
+    "ui-bar",
+    "ui-nav-link-guide-bar ui-nav-bar-size",
+  ],
+  variants: {
+    /**
+     * Sets the bar thickness. Numbers are pixels; other values are CSS lengths.
+     * High contrast adds 20%, and the result rounds to whole pixels. Defaults
+     * to the `$barWidth` of the navigation.
+     */
+    $width: getNavBarWidthStyle,
+    /**
+     * Animates the range when it changes, for a range that a style component
+     * measures and sets on every piece. Each piece animates the range itself,
+     * which restyles only that piece in each frame. The pieces get the same
+     * range at the same time, so they glide as one bar through the bends.
+     * Without it, the range comes from CSS and changes at once, because a glide
+     * from the empty range of another link would show the bend for a moment.
+     */
+    $glide: {
+      true: [
+        "ui-nav-glide-timing ui-nav-link-guide-bar--glide-true",
+        // Keep reduced motion as a class so caller transitions can't restore
+        // the glide.
+        "motion-reduce:transition-none",
+      ],
+      false: "",
+    },
+  },
+  defaultVariants: {
+    $glide: false,
+  },
+});
+
+/**
+ * A hidden marker on the guide at a link. It is the marker of a list, so the
+ * list flags of the navigation and of each `navList` pick a number, a dot, or a
+ * circle, `$markerSize` on the navigation sets the size of the numbers, and
+ * `$bulletSize` sets the size of the dots and the circles. Unlike in a list
+ * row, it sits on the guide before the link, and the guide and the bar stop one
+ * gap before it, or run into the edge of a circle. A dot or a circle needs a
+ * guide. With `$markerHighlight` on the navigation, the marker fills with the
+ * bar color where a bar on the guide passes, or a ring lights up in the gap, or
+ * over the edge of a circle.
+ */
+export const navLinkMarker = cv({
+  extend: [listItemMarker],
+  class: [
+    "ui-nav-link-marker ui-nav-glide-timing",
+    // The marker sits outside the link, on the surface around the rows.
+    "[.ak-layer>&]:ak-outset",
+    // First and last item selectors skip the floating marker.
+    "ui-slot-frame-floating",
+  ],
+  variants: {
+    /**
+     * Animates the highlight of `$markerHighlight` with the range, for a range
+     * that a style component measures and sets on every piece, like `$glide` on
+     * the bar of the link. The highlight animates the range with the timing of
+     * the bar, so a fill grows as the bar arrives and shrinks as the bar
+     * leaves, and a ring lights up while the bar passes. A marker without a
+     * highlight doesn't animate. Without it, the highlight changes at once.
+     */
+    $glide: {
+      true: [
+        // Keep ring and fill transitions as classes so Tailwind applies
+        // inherited timing and reduced motion after the transition defaults.
+        "[.ui-nav--marker-highlight-ring_&]:ui-list-guide:after:transition-[--nav-bar-start,--nav-bar-end]",
+        "[.ui-nav--marker-highlight-ring_&]:ui-list-guide:after:duration-[inherit]",
+        "[.ui-nav--marker-highlight-ring_&]:ui-list-guide:after:ease-[inherit]",
+        "motion-reduce:[.ui-nav--marker-highlight-ring_&]:ui-list-guide:after:transition-none",
+        "[.ui-nav--marker-highlight-fill_&]:ui-list-guide:after:transition-[--nav-bar-start,--nav-bar-end]",
+        "[.ui-nav--marker-highlight-fill_&]:ui-list-guide:after:duration-[inherit]",
+        "[.ui-nav--marker-highlight-fill_&]:ui-list-guide:after:ease-[inherit]",
+        "motion-reduce:[.ui-nav--marker-highlight-fill_&]:ui-list-guide:after:transition-none",
+      ],
+      false: "",
+    },
+  },
+  defaultVariants: {
+    // A number keeps full ink, like the counter of a list. A link dims its text
+    // while it is not current.
+    $ink: 100,
+    $glide: false,
   },
 });

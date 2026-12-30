@@ -1,0 +1,107 @@
+/* The CSS of the segment style recipe in segment.ts. Import this file after
+   ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./segment.css"; */
+
+/* ui-selected reads the state from the element or from a native input in a
+   label, so every host shares these rules. */
+@utility ui-segment-base {
+  @variant ui-base {
+    /* The ring is 2px wide. Where the padding of the group has no room for it,
+       it moves inside the segment, so a group that scrolls doesn't clip it. */
+    outline-offset: min(1px, var(--segment-inset, 3px) - 2px);
+
+    @variant forced-colors {
+      /* The wider ring of segmentClass covers the edge that marks the selected
+         segment. */
+      outline-offset: min(1px, var(--segment-inset, 3px) * 2 - 4px);
+    }
+  }
+
+  /* The color of the ring contrasts with the surface around the segment, not
+     with the selected surface. Where the padding of the group leaves no gap
+     between the two, draw one inside the segment, in the color of that
+     surface. */
+  @variant ui-focus-visible-within {
+    /* A glider group reads this too, because it clears the other shadows. */
+    --segment-focus-gap: 0 0 0 max(0px, 3px - var(--segment-inset, 3px)) var(--ak-layer-parent);
+    @apply inset-shadow-(--segment-focus-gap);
+  }
+
+  @variant not-ui-selected {
+    /* Only the selected segment paints at rest. Hover restores the layer. */
+    background-color: transparent;
+
+    @variant ui-hover {
+      background-color: var(--ak-layer);
+    }
+  }
+}
+
+@utility ui-segment--selected-shadow {
+  @variant ui-selected {
+    @apply shadow-[0_0_0_0.5px_oklch(0_0_0/calc(0.1*var(--segment-surface,1))),0_1px_3px_oklch(0_0_0/calc(0.12*var(--segment-surface,1)))];
+  }
+
+  @variant ak-dark {
+    @variant ui-selected {
+      @apply shadow-[0_0_0_0.5px_oklch(0_0_0/calc(0.3*var(--segment-surface,1))),0_1px_3px_oklch(0_0_0/calc(0.3*var(--segment-surface,1)))];
+    }
+  }
+}
+
+/* The segmented group kind. A style recipe that replaces $kind, such as the
+   tab list, adds this class. */
+@utility ui-segment-group {
+  /* The segments read these to pick their thumb, their padding and the place of
+     their focus ring. */
+  --segment-surface: 1;
+  --segment-inset: var(--ak-frame-padding);
+  /* A group with no overflow stays still under a sideways swipe. */
+  overflow-x: auto;
+  overflow-y: clip;
+  overscroll-behavior-x: none;
+
+  &:where(.ui-segment-group--plain) {
+    --segment-surface: 0;
+  }
+
+  @variant ui-base {
+    /* Zero specificity lets the stretch layout and caller widths win. */
+    width: fit-content;
+  }
+
+  & > .ui-control {
+    /* Segments keep their width, so the group scrolls instead of truncating
+       them. Stretched segments start at zero width, so this doesn't stop them
+       from sharing the row. */
+    flex-shrink: 0;
+  }
+}
+
+@utility ui-carousel-frame {
+  /* A frame that fits its content still fits its container. In a carousel,
+     it stretches over the padding of the root, which fits the content or
+     fills the row instead. */
+  max-width: 100%;
+  scrollbar-width: none;
+  scroll-timeline: --carousel inline;
+
+  .ui-carousel > & {
+    /* The carousel root takes the edge, margins and font size. Stretch the
+       frame over its padding box with matching corners. Inherit line height to
+       avoid applying numeric scaling twice. */
+    @apply ak-frame-cover ak-frame-start ak-frame-end text-[1em]/[inherit]!;
+    max-width: none;
+    width: auto;
+    /* The frame shares the first grid cell of the root with the buttons, which
+       follow its scroll timeline. */
+    grid-row-start: 1;
+    grid-column-start: 1;
+    --border-width: 0px !important;
+    --frame-margin: 0px !important;
+    /* Read the layer outside the root so the frame matches it. */
+    background-color: transparent !important;
+  }
+}

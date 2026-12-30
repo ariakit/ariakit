@@ -45,17 +45,13 @@ import type {
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CompositeOptions } from "../composite/composite.tsx";
 import { useComposite } from "../composite/composite.tsx";
-import { hasTreeFocus } from "../composite/utils.ts";
+import { hasTreeFocus } from "../focusable/__utils.ts";
 import { getScrollItemIntoView } from "./__utils.ts";
 import {
   useComboboxProviderContext,
   useComboboxScopedContext,
 } from "./combobox-context.tsx";
-import type {
-  ComboboxStore,
-  ComboboxStoreSelectedValue,
-  ComboboxStoreState,
-} from "./combobox-store.ts";
+import type { ComboboxStore, ComboboxStoreState } from "./combobox-store.ts";
 
 const TagName = "input" satisfies ElementType;
 type TagName = typeof TagName;
@@ -195,18 +191,34 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
     });
     const multiSelectable = Array.isArray(selectedValue);
 
-    // Track deselected values so inline completion does not immediately offer
-    // to add them again.
-    const prevSelectedValueRef = useRef<ComboboxStoreSelectedValue>(undefined);
+    // Track deselected values so inline completion does not offer to add them
+    // again until the next move. The activeId state is not a sign of a move,
+    // because it also changes when the active item gets a new ID.
+    // https://github.com/ariakit/ariakit/pull/9061#discussion_r5041521140
+    const deselectedValuesRef = useRef(new Set<string>());
     useEffect(() => {
-      return sync(store, ["selectedValue", "activeId"], (_, prev) => {
-        prevSelectedValueRef.current = prev.selectedValue;
+      const deselectedValues = deselectedValuesRef.current;
+      // The values of the previous store don't apply to a new one.
+      // https://github.com/ariakit/ariakit/pull/9061#discussion_r5044926959
+      deselectedValues.clear();
+      return sync(store, ["selectedValue", "moves"], (state, prev) => {
+        if (state.moves !== prev.moves) {
+          deselectedValues.clear();
+          return;
+        }
+        if (!Array.isArray(prev.selectedValue)) return;
+        // Values that are still selected don't matter here, because the check
+        // below skips them too.
+        for (const value of prev.selectedValue) {
+          deselectedValues.add(value);
+        }
       });
     }, [store]);
 
     const inlineActiveValue = useStoreState(
       store,
-      ["activeValue", "selectedValue", "activeId"],
+      // The moves state resets the deselected values above.
+      ["activeValue", "selectedValue", "moves"],
       (state) => {
         if (!inline) return;
         if (!canInline) return;
@@ -215,7 +227,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
         // action.
         if (state.activeValue && Array.isArray(state.selectedValue)) {
           if (state.selectedValue.includes(state.activeValue)) return;
-          if (prevSelectedValueRef.current?.includes(state.activeValue)) return;
+          if (deselectedValuesRef.current.has(state.activeValue)) return;
         }
         return state.activeValue;
       },
@@ -283,8 +295,8 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       let cleanup = noop;
       // For some reason, this setSelectionRange may run before the value is
       // updated in the DOM. We're using a microtask to make sure it runs after
-      // the value is updated so we don't lose the selection. See combobox-group
-      // test-browser file.
+      // the value is updated so we don't lose the selection. See
+      // app/src/recipes/combobox-group/chrome.test.ts.
       queueMicrotask(() => {
         const element = ref.current;
         if (!element) return;
@@ -327,7 +339,9 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       value?: string;
     }>(undefined);
     const userScrolledRef = useRef(false);
-    const isAutoScrollingRef = useRef(false);
+    // Set until the next frame after the combobox scrolls. Returns whether a
+    // scroll event in that time is programmatic.
+    const isAutoScrollingRef = useRef<(() => boolean) | null>(null);
 
     // Disable the autoSelect behavior when the user scrolls the combobox
     // content. This prevents the focus from moving to the first item on
@@ -348,7 +362,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
         // the scroll position when new items load (e.g., infinite scroll,
         // scrollbar drag). Programmatic scrolls from scrollIntoView set
         // isAutoScrollingRef to avoid false positives.
-        if (!isAutoScrollingRef.current) {
+        if (!isAutoScrollingRef.current?.()) {
           userScrolledRef.current = true;
         }
         if (!store) return;
@@ -416,7 +430,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       // so the move doesn't present an item inside a popup that is still at its
       // pre-placement origin. Read live, because the render snapshot in the
       // dependencies below still holds the previous commit's value on the
-      // commit that opens the popup. See combobox-group test-browser file.
+      // commit that opens the popup.
       if (state.unstable_placing) return;
       const activeValue = store.item(activeId)?.value;
       const activeValueSelected =
@@ -465,14 +479,25 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
         // offscreen. Otherwise, if no item is selected, reset to the first
         // item, such as when `autoSelect` is false.
         const element = store.item(activeId || store.first())?.element;
-        if (element && "scrollIntoView" in element) {
-          isAutoScrollingRef.current = true;
+        if (element) {
           element.scrollIntoView({ block: "nearest", inline: "nearest" });
+          // This call can scroll nothing, so the next scroll event can come
+          // from the user. It can also come from a move, before or after this
+          // call, that scrolls to the new active item.
+          const { moves } = state;
+          const scroller = getScrollingElement(element);
+          const scrollTop = scroller?.scrollTop;
+          const scrollLeft = scroller?.scrollLeft;
+          isAutoScrollingRef.current = () => {
+            if (store?.getState().moves !== moves) return true;
+            if (scroller?.scrollTop !== scrollTop) return false;
+            return scroller?.scrollLeft === scrollLeft;
+          };
           // Clear after the browser dispatches the scroll event. Scroll events
           // fire during the "scroll steps" of the rendering update, which run
           // before requestAnimationFrame callbacks.
           requestAnimationFrame(() => {
-            isAutoScrollingRef.current = false;
+            isAutoScrollingRef.current = null;
           });
         }
       }
@@ -628,6 +653,21 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       }
     });
 
+    const onKeyDownCaptureProp = props.onKeyDownCapture;
+
+    // Composite passes the key to the active item in the capture phase, and
+    // React can flush that move and new items before the bubble phase.
+    // Resetting the ref only there would be too late to keep autoSelect from
+    // undoing the move. Enter doesn't move, but it can replace the items, such
+    // as in nested menus, and autoSelect should still select the first new one.
+    // https://github.com/ariakit/ariakit/issues/8929
+    const onKeyDownCapture = useEvent((event: ReactKeyboardEvent<HTMLType>) => {
+      if (!event.repeat && event.key !== "Enter") {
+        canAutoSelectRef.current = false;
+      }
+      onKeyDownCaptureProp?.(event);
+    });
+
     const onKeyDownProp = props.onKeyDown;
     const showOnKeyPressProp = useBooleanEvent(showOnKeyPress ?? canShow);
 
@@ -752,6 +792,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       onCompositionStart,
       onCompositionEnd,
       onMouseDown,
+      onKeyDownCapture,
       onKeyDown,
       onBlur,
     };

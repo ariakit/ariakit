@@ -111,15 +111,22 @@ export const useMenuItem = createHook<TagName, MenuItemOptions>(
       hideMenu();
     });
 
-    const contentElement = useStoreState(store, ["contentElement"], (state) =>
-      "contentElement" in state ? state.contentElement : null,
-    );
-
     // Whether the enclosing menu list is currently hidden (provided by
     // `MenuList`; see `MenuListHiddenContext`).
-    const menuListHidden = useContext(MenuListHiddenContext);
+    const listHidden = useContext(MenuListHiddenContext);
+    const listStore = typeof listHidden === "boolean" ? null : listHidden;
+    const menuListHidden = useStoreState(listStore, ["mounted"], (state) =>
+      state ? !state.mounted : listHidden === true,
+    );
 
-    const role = getPopupItemRole(contentElement, "menuitem");
+    // Select the role instead of the element, so the item doesn't render again
+    // when the menu element mounts.
+    const role = useStoreState(store, ["contentElement"], (state) =>
+      getPopupItemRole(
+        "contentElement" in state ? state.contentElement : null,
+        "menuitem",
+      ),
+    );
 
     props = {
       role,
@@ -220,6 +227,13 @@ export interface MenuItemOptions<T extends ElementType = TagName>
    * components' context will be used.
    */
   store?: MenubarStore | MenuStore;
+  /**
+   * @deprecated Use CSS
+   *   [`scroll-margin`](https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-margin)
+   *   instead.
+   * @default true
+   */
+  preventScrollOnKeyDown?: CompositeItemOptions<T>["preventScrollOnKeyDown"];
   /**
    * Determines if the menu should hide when this item is clicked.
    *

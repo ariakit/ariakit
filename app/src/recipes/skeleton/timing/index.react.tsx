@@ -1,0 +1,160 @@
+import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import {
+  RadioDescription,
+  RadioField,
+  RadioGroup,
+  RadioLabel,
+  RadioList,
+} from "@ariakit/ui/components/radio.ariakit.react";
+import {
+  Skeleton,
+  SkeletonCircle,
+  SkeletonFill,
+  SkeletonLine,
+  useSkeletonState,
+} from "@ariakit/ui/components/skeleton.ariakit.react";
+import { useEffect, useRef, useState } from "react";
+import { useRequest } from "../use-request.ts";
+
+const speeds = [
+  { label: "Fast", latency: 50 },
+  { label: "Medium", latency: 250 },
+  { label: "Slow", latency: 1500 },
+];
+
+const contact = {
+  name: "Jonas Weber",
+  email: "jonas@example.com",
+  initials: "JW",
+};
+
+export default function Example() {
+  const [latency, setLatency] = useState(250);
+  const { data, loading, reload } = useRequest(contact, latency);
+  return (
+    <div className="grid w-[26rem] max-w-full gap-5">
+      <RadioGroup
+        aria-label="Network speed"
+        value={String(latency)}
+        setValue={(value) => {
+          setLatency(Number(value));
+          reload();
+        }}
+        className="pb-2"
+      >
+        <RadioList className="flex-row flex-wrap justify-center gap-x-8 gap-y-2">
+          {speeds.map((speed) => (
+            <RadioField key={speed.label} value={String(speed.latency)}>
+              <RadioLabel>{speed.label}</RadioLabel>
+              <RadioDescription>{speed.latency} ms</RadioDescription>
+            </RadioField>
+          ))}
+        </RadioList>
+      </RadioGroup>
+      <Frame
+        $lighten
+        $rounded="xl"
+        $border
+        $p={4}
+        render={<section aria-label="Contact" aria-busy={loading} />}
+        className="shadow-xs"
+      >
+        <p role="status" className="sr-only">
+          {loading ? "Loading contact" : "Contact loaded"}
+        </p>
+        <Skeleton loading={loading} delay={150} className="grid gap-4">
+          <div className="flex items-center gap-3">
+            <SkeletonCircle className="size-10 shrink-0">
+              <Avatar $layer="secondary" $size={10}>
+                {data?.initials}
+              </Avatar>
+            </SkeletonCircle>
+            <div className="grid min-w-0 flex-1">
+              <SkeletonLine className="w-28">
+                <span className="font-medium">{data?.name}</span>
+              </SkeletonLine>
+              <SkeletonLine className="w-36 text-sm">
+                <span className="block text-sm ak-ink-70">{data?.email}</span>
+              </SkeletonLine>
+            </div>
+            <SkeletonFill>
+              <Button $lightnessPush>Message</Button>
+            </SkeletonFill>
+          </div>
+          <Timeline />
+        </Skeleton>
+      </Frame>
+    </div>
+  );
+}
+
+interface Times {
+  skeleton?: number;
+  content?: number;
+}
+
+function Timeline() {
+  const state = useSkeletonState();
+  const startRef = useRef(0);
+  const [times, setTimes] = useState<Times>({});
+  const [previousState, setPreviousState] = useState(state);
+
+  // Reset during render. A fast response can cancel a next-frame reset and
+  // leave stale times.
+  if (state !== previousState) {
+    setPreviousState(state);
+    if (state === "pending") {
+      setTimes({});
+    }
+  }
+
+  useEffect(() => {
+    // Measure before the parent Skeleton starts its timer to avoid
+    // underestimating the delay.
+    if (state === "pending") {
+      startRef.current = performance.now();
+      return;
+    }
+    // The next frame is when the state appears on screen.
+    const frame = requestAnimationFrame(() => {
+      const elapsed = Math.round(performance.now() - startRef.current);
+      setTimes((times) => ({ ...times, [state]: elapsed }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [state]);
+
+  const rows = [
+    {
+      label: "Placeholders shown",
+      value: formatTime(times.skeleton, times.content != null),
+    },
+    { label: "Content shown", value: formatTime(times.content) },
+  ];
+
+  return (
+    <Frame
+      $darken={0.25}
+      $rounded="lg"
+      $p={3}
+      render={<dl />}
+      className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm"
+    >
+      {rows.map((row) => (
+        <div key={row.label} className="contents">
+          <dt className="ak-ink-70">{row.label}</dt>
+          <dd className="text-end font-medium tabular-nums">{row.value}</dd>
+        </div>
+      ))}
+    </Frame>
+  );
+}
+
+function formatTime(time?: number, skipped = false) {
+  if (time != null) {
+    return `${time} ms`;
+  }
+  if (skipped) return "Skipped";
+  return "…";
+}

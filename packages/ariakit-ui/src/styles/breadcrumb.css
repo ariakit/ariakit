@@ -1,0 +1,204 @@
+/* For the style recipe in breadcrumb.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./active.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./button.css";
+   @import "./breadcrumb.css"; */
+
+@utility ui-breadcrumb {
+  /* The gap between the steps follows the text size of the trail. */
+  @apply ui-spacing-em;
+  /* A row that can't shrink below its content never scrolls. */
+  min-width: 0;
+  --breadcrumb-gap: var(--spacing);
+
+  @variant ui-base {
+    /* Zero specificity lets caller text-* classes win. */
+    @apply text-sm;
+  }
+
+  &:where(.ui-breadcrumb--scroll) {
+    display: flex;
+    flex-direction: row-reverse;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: none;
+    /* The scroll container clips, so the padding keeps room for focus rings,
+       and the first step and the list stay inside it. */
+    --breadcrumb-pull: 0;
+
+    & > .ui-breadcrumb-list {
+      /* The list is the only flex child, so the steps keep their order, and a
+         short trail stays at the start through the auto margin. */
+      flex: none;
+      width: max-content;
+      flex-wrap: nowrap;
+      margin-inline-end: auto;
+      padding: var(--spacing);
+      margin-inline-start: 0;
+    }
+  }
+}
+
+@utility ui-breadcrumb-list {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  list-style-type: none;
+  column-gap: var(--breadcrumb-gap);
+  row-gap: 0;
+
+  &:has(:is(.ui-breadcrumb-label--truncate)) {
+    /* Share spare space equally from each step's minimum up to its full width.
+       Short labels fill first so longer labels truncate first, unlike
+       proportional flex shrinking. */
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+    justify-content: flex-start;
+    /* A row that no longer fits must not widen the page. The end padding keeps
+       room for a focus ring. */
+    overflow-x: clip;
+    padding-inline-end: var(--spacing);
+    /* Extend the clip for the hanging first step. Cancel the padding with a
+       negative margin and keep it from intercepting clicks on preceding
+       content. */
+    padding-inline-start: --spacing(4);
+    margin-inline-start: --spacing(-4);
+    /* Name native and custom list items to avoid Chrome restyling the entire
+       subtree when :has() changes before a universal selector. :where()
+       preserves zero specificity. */
+    pointer-events: none;
+
+    & > :where(li, [role=listitem]) {
+      pointer-events: auto;
+    }
+
+    & > li:not(:has(.ui-breadcrumb-label--truncate)) {
+      /* Steps that don't clip stay whole. */
+      min-width: max-content;
+    }
+  }
+}
+
+@utility ui-breadcrumb-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+
+  &:has(:is(.ui-breadcrumb-label--truncate)) {
+    min-width: auto;
+  }
+}
+
+@utility ui-breadcrumb-step {
+  /* The step is a flex item of its list item, and a clipped label needs it to
+     shrink. */
+  justify-content: flex-start;
+  text-wrap: wrap;
+  min-width: 0;
+
+  @variant not-ui-selected {
+    @apply font-normal;
+  }
+
+  .ui-breadcrumb-item:first-child > &:first-child {
+    /* Hang the first step by its own $px to align the text. Keep slots at the
+       padding edge regardless of size and center a lone slot. */
+    margin-inline-start: calc(var(--px) * var(--breadcrumb-pull, 1) * -1);
+  }
+
+  .ui-breadcrumb-item:first-child > &:first-child > .ui-slot-frame-slot:first-child {
+    margin-inline-start: 0;
+  }
+
+  .ui-breadcrumb-item:first-child > &:first-child > .ui-slot-frame-slot:only-child {
+    margin-inline-end: 0;
+  }
+}
+
+@utility ui-breadcrumb-link {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+
+  &.ui-breadcrumb-step--quiet {
+    @variant ui-hover {
+      text-decoration-line: underline;
+    }
+  }
+}
+
+@utility ui-breadcrumb-label--truncate {
+  /* Allow breaks but show one line. This preserves the full width while
+     lowering the label minimum to one letter and an ellipsis, plus the step's
+     padding and slots. */
+  @apply line-clamp-1;
+  min-width: 3ch;
+  white-space: normal !important;
+  word-break: break-all;
+
+  @supports (width: calc-size(auto,size)) {
+    @supports not (font: -apple-system-body) {
+      /* calc-size() avoids extra space for short labels. Keep the plain minimum
+         in WebKit, where the flex item would take its max-content width and
+         overlap adjacent labels. */
+      min-width: calc-size(max-content, min(size, 3ch));
+    }
+  }
+}
+
+@utility ui-breadcrumb-separator {
+  flex-shrink: 0;
+  /* The margin of a control separator closes the padding of a control group.
+     A padded parent must not pull the mark over the steps around it. */
+  --ak-frame-padding: 0px;
+  --group-gap: var(--breadcrumb-gap);
+
+  &:not(:is(.ui-control-separator--kind-chevron)) {
+    /* Stands in for the gap of a control group, so the mark needs more strength
+       beside muted text than it has beside a control surface. */
+    @apply ak-edge-alpha-[0.36];
+  }
+
+  /* Group sibling selectors can't see through list items. Check only the
+     nearest control on each side that faces the mark. Count $hovered, skip
+     quiet hover and require a selected surface for expanded controls. */
+  &:has(+ li > :nth-child(1 of .ui-control).ui-popover-disclosure--surface[aria-expanded='true']) {
+    opacity: var(--separator-shy-opacity);
+  }
+
+  &:has(+ li > :nth-child(1 of .ui-control):focus-visible) {
+    opacity: var(--separator-shy-opacity);
+  }
+
+  &:has(+ li > :nth-child(1 of .ui-control):is(:hover, .ui-hovered):not(.ui-breadcrumb-step--quiet, :disabled, [aria-disabled='true'])) {
+    opacity: var(--separator-shy-opacity);
+  }
+
+  li:has(> :nth-last-child(1 of .ui-control).ui-popover-disclosure--surface[aria-expanded='true']) + & {
+    opacity: var(--separator-shy-opacity);
+  }
+
+  li:has(> :nth-last-child(1 of .ui-control):focus-visible) + & {
+    opacity: var(--separator-shy-opacity);
+  }
+
+  li:has(> :nth-last-child(1 of .ui-control):is(:hover, .ui-hovered):not(.ui-breadcrumb-step--quiet, :disabled, [aria-disabled='true'])) + & {
+    opacity: var(--separator-shy-opacity);
+  }
+
+  &:where(.ui-breadcrumb-separator--kind-none) {
+    @apply border-e-0!;
+    height: auto !important;
+
+    & > svg {
+      @apply size-4;
+    }
+  }
+}

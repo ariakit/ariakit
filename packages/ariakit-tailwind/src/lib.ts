@@ -75,6 +75,11 @@ export interface Var extends TypeObject<Type["Var"]>, DashedIdentObject {
 interface CustomPropertyOptions {
   syntax: string;
   inherits: boolean;
+  /**
+   * The initial value of the property. Don't use an empty string. The CSS
+   * minifier of Next.js removes an empty `initial-value`, so the property has
+   * no initial value in production.
+   */
   initial?: PropertyValue;
   defaultValue?: VarDefaultValue;
 }
@@ -244,11 +249,21 @@ export interface WithContextParams {
   opposite: (property: VarProperty) => VarProperty;
   provide: (property: VarProperty) => VarProperty;
   inherit: typeof fn.var;
+  /**
+   * The parity var that `inherit` reads, for a style query.
+   */
+  parityVar: (property: VarProperty) => VarProperty;
 }
 
 interface WithContextReadParams {
   inherit: typeof fn.var;
   parityVar: (property: VarProperty | DashedIdent) => VarProperty;
+  /**
+   * The parity var on the parity that the parent does not provide. In a
+   * container query, it reads the value that the parent inherited from its own
+   * parent, which the parent keeps because it provides on the other one.
+   */
+  opposite: (property: VarProperty) => VarProperty;
 }
 
 type GetContextChildren = (
@@ -261,6 +276,25 @@ type GetContextReadChildren = (
 interface Context {
   (getContextChildren: GetContextChildren): AtRuleChild[];
   read: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
+  readNested: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
+  /**
+   * A style query for the value that the parent inherited from its own parent,
+   * on the parity that it does not provide. A context with `reset` has a single
+   * parity, so it never matches there.
+   */
+  styleOpposite: (property: VarProperty, value: Value) => string;
+  /**
+   * The parity var that the outermost providers don't provide. They have no
+   * provider to inherit it from. A context with `reset` has a single parity,
+   * which every provider provides, so it can't use this var.
+   */
+  outermost: (property: VarProperty) => VarProperty;
+  /**
+   * A style query that matches inside an element that provides the context. The
+   * context id is unregistered, so its presence reads the same in every
+   * browser, unlike `style()` without a value on a registered property.
+   */
+  provided: string;
 }
 
 let contextCounter = 0;
@@ -277,6 +311,10 @@ export function createContext(reset?: boolean): Context {
     return "even";
   };
 
+  const getOppositeParity = (parity: ContextParity): ContextParity => {
+    return parity === "even" ? "odd" : "even";
+  };
+
   const getParityVar = (
     property: VarProperty | DashedIdent,
     parity: ContextParity,
@@ -286,11 +324,14 @@ export function createContext(reset?: boolean): Context {
 
   const withParityContainers = (
     getChildren: (parity?: ContextParity) => AtRuleChild[],
+    nestedOnly = false,
   ) => {
     if (reset) {
       return getChildren();
     }
-    const initialParity = `(${fn.style(id, "even")}) or (not ${fn.style(id)})`;
+    const initialParity = nestedOnly
+      ? fn.style(id, "even")
+      : `(${fn.style(id, "even")}) or (not ${fn.style(id)})`;
     return [
       at.container(initialParity, ...getChildren("even")),
       at.container(fn.style(id, "odd"), ...getChildren("odd")),
@@ -303,13 +344,13 @@ export function createContext(reset?: boolean): Context {
   ) => {
     const nextParity = getNextParity(parity);
     const contextChildren = getContextChildren({
-      opposite: (property) =>
-        getParityVar(property, parity === "even" ? "odd" : "even"),
+      opposite: (property) => getParityVar(property, getOppositeParity(parity)),
       provide: (property) => getParityVar(property, nextParity),
       inherit: (property, ...fallbacks) => {
         const inheritedVar = getParityVar(property, parity);
         return fn.var(inheritedVar, ...fallbacks);
       },
+      parityVar: (property) => getParityVar(property, parity),
     }).filter((child) => child != null);
     return [set(id, nextParity), ...contextChildren];
   };
@@ -324,6 +365,7 @@ export function createContext(reset?: boolean): Context {
         return fn.var(inheritedVar, ...fallbacks);
       },
       parityVar: (property) => getParityVar(property, parity),
+      opposite: (property) => getParityVar(property, getOppositeParity(parity)),
     }).filter((child) => child != null);
   };
 
@@ -337,6 +379,24 @@ export function createContext(reset?: boolean): Context {
         withParityContainers((parity) =>
           getContextReadChildrenForParity(getContextChildren, parity),
         ),
+      readNested: (getContextChildren: GetContextReadChildren) =>
+        withParityContainers(
+          (parity) =>
+            getContextReadChildrenForParity(getContextChildren, parity),
+          true,
+        ),
+      styleOpposite: (property: VarProperty, value: Value) =>
+        (["even", "odd"] as const)
+          .map((parity) => {
+            const oppositeVar = getParityVar(
+              property,
+              getOppositeParity(parity),
+            );
+            return `(${fn.style(id, parity)} and ${fn.style(oppositeVar, value)})`;
+          })
+          .join(" or "),
+      outermost: (property: VarProperty) => getParityVar(property, "even"),
+      provided: fn.style(id),
     },
   );
 }
@@ -437,6 +497,33 @@ function atRule(
     return { type: Type.AtRule, name, params, children };
   }
   return { type: Type.AtRule, name, children: [params, ...children] };
+}
+
+// The nested cascade layer of the base utilities. Inside the utilities layer of
+// Tailwind, it becomes `utilities.ak`, which is below every rule that is
+// directly in that layer.
+const BASE_LAYER = "ak";
+
+/**
+ * Puts declarations and rules in the cascade layer of the base utilities, such
+ * as `ak-layer` and `ak-frame`. In the utilities layer, any other utility on
+ * the same element replaces them, whatever the order of the two rules. Tailwind
+ * writes each utility where a class uses it, so each use is its own `@layer ak`
+ * block, and the browser joins the blocks into one layer.
+ *
+ * In an unlayered rule, such as one that applies `ak-frame` with `@apply`, the
+ * block is a top-level `ak` layer, which loses to every unlayered declaration.
+ * In a rule inside another layer, such as `base`, it is nested in that layer
+ * and loses to every rule directly in it, Preflight included.
+ *
+ * Layers reverse the order of important declarations, so when both sides are
+ * important, this turns around: with Tailwind's `important` option or with `!`,
+ * the base declarations win against every other utility, unlayered rule, or
+ * rule directly in the same layer that sets the same property, the modifier
+ * utilities of this package included.
+ */
+export function base(...children: (AtRuleChild | AtRuleChild[])[]): AtRule {
+  return atRule(AtRuleName.Layer, BASE_LAYER, ...children.flat());
 }
 
 function variant(
@@ -644,9 +731,11 @@ export const fn = {
     }
     return fn.calc(join([firstValue, ...values], " / "));
   },
-  min: (a: Value, b: Value) => cleanCalc(fn.exp`min(${a}, ${b})`),
-  max: (a: Value, b: Value) => cleanCalc(fn.exp`max(${a}, ${b})`),
+  min: (...args: Value[]) => cleanCalc(`min(${join(args)})`),
+  max: (...args: Value[]) => cleanCalc(`max(${join(args)})`),
   mod: (a: Value, b: Value) => cleanCalc(fn.exp`mod(${a}, ${b})`),
+  // Native abs() needs Chrome 138, and the layer utilities that use this helper
+  // otherwise work in older versions.
   abs: (x: Value) => fn.max(x, fn.neg(x)),
   neg: (x: Value) => fn.mul(x, "-1"),
   sign: (x: Value) => fn.clamp(-1, fn.inflate(x), 1),

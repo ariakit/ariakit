@@ -7,26 +7,30 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import {
   Badge,
   BadgeLabel,
   BadgeSlot,
 } from "@ariakit/ui/components/badge.ariakit.react";
+import { Checkbox } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Calendar, Check, TriangleAlert } from "lucide-react";
 import {
   Example,
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
+
+const newItemCount = 3;
 
 export default function BadgeExamples() {
   return (
     <ExampleGrid>
       <Example
         title="Default"
-        description="A small pill that lifts off the surface under it. Its hairline shows only in high-contrast mode."
+        description="A small pill with a neutral fill. In forced colors, a border keeps the badge visible when the fill disappears."
         code={`
           <Badge>
             <BadgeLabel>Draft</BadgeLabel>
@@ -40,9 +44,12 @@ export default function BadgeExamples() {
 
       <Example
         title="Brand"
-        description="A colored badge tints toward its color, with a ring and text of the same hue."
+        description="The first badge uses the brand color for the tint and text. The second adds an inset ring in the same hue without changing its size."
         code={`
           <Badge $layer="brand">
+            <BadgeLabel>Beta</BadgeLabel>
+          </Badge>
+          <Badge $layer="brand" $border>
             <BadgeLabel>Beta</BadgeLabel>
           </Badge>
         `}
@@ -50,11 +57,14 @@ export default function BadgeExamples() {
         <Badge $layer="brand">
           <BadgeLabel>Beta</BadgeLabel>
         </Badge>
+        <Badge $layer="brand" $border>
+          <BadgeLabel>Beta</BadgeLabel>
+        </Badge>
       </Example>
 
       <Example
         title="Custom color"
-        description="Any CSS color sets the tint, the ring and the text through the same path as a named color."
+        description="Any CSS color can set the tint and text color."
         code={`
           <Badge $layer="#635bff">
             <BadgeLabel>Enterprise</BadgeLabel>
@@ -98,19 +108,19 @@ export default function BadgeExamples() {
         title="Outline"
         description="A see-through badge with a neutral ring that shows on every surface."
         code={`
-          <Badge $layer="transparent" $edgeWeight="normal">
+          <Badge $layer="transparent" $border $edgeWeight="normal">
             <BadgeLabel>Optional</BadgeLabel>
           </Badge>
         `}
       >
-        <Badge $layer="transparent" $edgeWeight="normal">
+        <Badge $layer="transparent" $border $edgeWeight="normal">
           <BadgeLabel>Optional</BadgeLabel>
         </Badge>
       </Example>
 
       <Example
         title="Flat tint"
-        description="The tint alone separates the badge. No ring shows, also inside a bordered frame such as this box."
+        description="Setting the border to false removes it even in forced colors."
         code={`
           <Badge $layer="warning" $border={false}>
             <BadgeLabel>Needs review</BadgeLabel>
@@ -140,12 +150,12 @@ export default function BadgeExamples() {
         title="Raw ring"
         description="The ring paints the exact color of the badge, at full strength."
         code={`
-          <Badge $layer="brand" $edgeRaw>
+          <Badge $layer="brand" $border $edgeRaw>
             <BadgeLabel>Verified</BadgeLabel>
           </Badge>
         `}
       >
-        <Badge $layer="brand" $edgeRaw>
+        <Badge $layer="brand" $border $edgeRaw>
           <BadgeLabel>Verified</BadgeLabel>
         </Badge>
       </Example>
@@ -168,12 +178,12 @@ export default function BadgeExamples() {
         title="Hue"
         description="A hue changes the tint, the ring and the text together."
         code={`
-          <Badge $layer="brand" $hue="green">
+          <Badge $layer="brand" $hue="green" $border>
             <BadgeLabel>Approved</BadgeLabel>
           </Badge>
         `}
       >
-        <Badge $layer="brand" $hue="green">
+        <Badge $layer="brand" $hue="green" $border>
           <BadgeLabel>Approved</BadgeLabel>
         </Badge>
       </Example>
@@ -208,21 +218,21 @@ export default function BadgeExamples() {
 
       <Example
         title="Counts"
-        description="Use compact side padding for numbers. A single digit keeps a round shape, and longer counts can grow."
+        description="Use $round for numbers. A single digit keeps a round shape, and longer counts can grow."
         code={`
-          <Badge $px="md"><BadgeLabel>1</BadgeLabel></Badge>
-          <Badge $px="md"><BadgeLabel>8</BadgeLabel></Badge>
-          <Badge $px="md"><BadgeLabel>128</BadgeLabel></Badge>
+          <Badge $round><BadgeLabel>1</BadgeLabel></Badge>
+          <Badge $round><BadgeLabel>8</BadgeLabel></Badge>
+          <Badge $round><BadgeLabel>128</BadgeLabel></Badge>
         `}
       >
         <div className="flex items-center gap-3">
-          <Badge $px="md">
+          <Badge $round>
             <BadgeLabel>1</BadgeLabel>
           </Badge>
-          <Badge $px="md">
+          <Badge $round>
             <BadgeLabel>8</BadgeLabel>
           </Badge>
-          <Badge $px="md">
+          <Badge $round>
             <BadgeLabel>128</BadgeLabel>
           </Badge>
         </div>
@@ -232,18 +242,18 @@ export default function BadgeExamples() {
         title="Count sizes"
         description="The minimum width follows the font, padding, and border."
         code={`
-          <Badge $px="md" $size="lg"><BadgeLabel>1</BadgeLabel></Badge>
-          <Badge $px="md" $p={2} $borderType="border" $border={2}>
+          <Badge $round $size="lg"><BadgeLabel>1</BadgeLabel></Badge>
+          <Badge $round $p={2} $borderType="border" $border={2}>
             <BadgeLabel>2</BadgeLabel>
           </Badge>
           <Badge $p="none"><BadgeLabel>3</BadgeLabel></Badge>
         `}
       >
         <div className="flex items-center gap-3">
-          <Badge $px="md" $size="lg">
+          <Badge $round $size="lg">
             <BadgeLabel>1</BadgeLabel>
           </Badge>
-          <Badge $px="md" $p={2} $borderType="border" $border={2}>
+          <Badge $round $p={2} $borderType="border" $border={2}>
             <BadgeLabel>2</BadgeLabel>
           </Badge>
           <Badge $p="none">
@@ -254,11 +264,11 @@ export default function BadgeExamples() {
 
       <Example
         title="Shape padding"
-        description="A pill has more side padding than a tag. An explicit padding value applies to either shape."
+        description="A pill and a tag have the same side padding, but text at the round ends of a pill moves in further than at the corners of a tag. An explicit padding value applies to either shape."
         code={`
           <Badge><BadgeLabel>New</BadgeLabel></Badge>
           <Badge $rounded="md"><BadgeLabel>New</BadgeLabel></Badge>
-          <Badge $px="md"><BadgeLabel>New</BadgeLabel></Badge>
+          <Badge $px="sm"><BadgeLabel>New</BadgeLabel></Badge>
         `}
       >
         <div className="flex items-center gap-3">
@@ -268,7 +278,7 @@ export default function BadgeExamples() {
           <Badge $rounded="md">
             <BadgeLabel>New</BadgeLabel>
           </Badge>
-          <Badge $px="md">
+          <Badge $px="sm">
             <BadgeLabel>New</BadgeLabel>
           </Badge>
         </div>
@@ -306,7 +316,7 @@ export default function BadgeExamples() {
           </Heading>
         `}
       >
-        <Heading $level={3} className="mt-0 mb-0">
+        <Heading $level={3}>
           Changelog{" "}
           <Badge $layer="brand" $size="auto">
             <BadgeLabel>Latest</BadgeLabel>
@@ -355,18 +365,102 @@ export default function BadgeExamples() {
       </Example>
 
       <Example
-        title="Avatar"
-        description="A round avatar slot that paints its own surface behind two initials."
+        title="Angular icons at round ends"
+        description="A triangle and a calendar reach further into the corners of their boxes than a circle, so they move away from the round end by 3/16 of their size. The badge grows by that room, and the gap to the label stays the same."
+        code={`
+          <Badge $layer="warning">
+            <BadgeSlot $roundEndInset="md">
+              <TriangleAlert />
+            </BadgeSlot>
+            <BadgeLabel>Warning</BadgeLabel>
+          </Badge>
+          <Badge>
+            <BadgeLabel>Due</BadgeLabel>
+            <BadgeSlot $roundEndInset="md">
+              <Calendar />
+            </BadgeSlot>
+          </Badge>
+        `}
+      >
+        <Badge $layer="warning">
+          <BadgeSlot $roundEndInset="md">
+            <TriangleAlert />
+          </BadgeSlot>
+          <BadgeLabel>Warning</BadgeLabel>
+        </Badge>
+        <Badge>
+          <BadgeLabel>Due</BadgeLabel>
+          <BadgeSlot $roundEndInset="md">
+            <Calendar />
+          </BadgeSlot>
+        </Badge>
+      </Example>
+
+      <Example
+        title="Trailing switch"
+        description="A switch after the label is as far from the label as an icon."
+        code={`
+          <Badge render={<label />}>
+            <BadgeLabel>Reduce motion</BadgeLabel>
+            <Checkbox $mark="switch" defaultChecked />
+          </Badge>
+        `}
+      >
+        <Badge render={<label />}>
+          <BadgeLabel>Reduce motion</BadgeLabel>
+          <Checkbox $mark="switch" defaultChecked />
+        </Badge>
+      </Example>
+
+      <Example
+        title="Decorative icon"
+        description="Hide a decorative symbol that repeats the badge label."
         code={`
           <Badge>
-            <BadgeSlot $kind="avatar" $layer="brand">WW</BadgeSlot>
+            <BadgeSlot aria-hidden>★</BadgeSlot>
+            <BadgeLabel>Featured</BadgeLabel>
+          </Badge>
+        `}
+      >
+        <Badge>
+          <BadgeSlot aria-hidden>★</BadgeSlot>
+          <BadgeLabel>Featured</BadgeLabel>
+        </Badge>
+      </Example>
+
+      <Example
+        title="Meaningful icon"
+        description="Label an icon when it adds information to the badge."
+        code={`
+          <Badge>
+            <BadgeSlot role="img" aria-label="Starred">
+              ★
+            </BadgeSlot>
+            <BadgeLabel>Project</BadgeLabel>
+          </Badge>
+        `}
+      >
+        <Badge>
+          <BadgeSlot role="img" aria-label="Starred">
+            ★
+          </BadgeSlot>
+          <BadgeLabel>Project</BadgeLabel>
+        </Badge>
+      </Example>
+
+      <Example
+        title="Avatar"
+        description="A round avatar in a box slot paints its own surface behind two initials."
+        code={`
+          <Badge>
+            <BadgeSlot $kind="box"><Avatar $layer="brand">WW</Avatar></BadgeSlot>
             <BadgeLabel>Will</BadgeLabel>
           </Badge>
         `}
       >
         <Badge>
-          <BadgeSlot $kind="avatar" $layer="brand">
-            WW
+          <BadgeSlot $kind="box">
+            <Avatar $layer="brand">WW</Avatar>
           </BadgeSlot>
           <BadgeLabel>Will</BadgeLabel>
         </Badge>
@@ -378,16 +472,138 @@ export default function BadgeExamples() {
         code={`
           <Badge $size="sm">
             <BadgeLabel>Issues</BadgeLabel>
-            <BadgeSlot $kind="badge" $p="md" $layer="danger">12</BadgeSlot>
+            <BadgeSlot $kind="box">
+              <Badge $kind="solid" $round $layer="danger">12</Badge>
+            </BadgeSlot>
           </Badge>
         `}
       >
         <Badge $size="sm">
           <BadgeLabel>Issues</BadgeLabel>
-          <BadgeSlot $kind="badge" $p="md" $layer="danger">
-            12
+          <BadgeSlot $kind="box">
+            <Badge $kind="solid" $round $layer="danger">
+              12
+            </Badge>
           </BadgeSlot>
         </Badge>
+      </Example>
+
+      <Example
+        title="Side padding in a slot"
+        description="A badge in a slot fills its height, and $px still sets its side padding."
+        code={`
+          <Badge $size="md">
+            <BadgeLabel>Default</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge>Fit</Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="md">
+            <BadgeLabel>Named</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $px="sm">Small</Badge>
+            </BadgeSlot>
+            <BadgeSlot $kind="box">
+              <Badge $px="xl">Large</Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="md">
+            <BadgeLabel>Raw</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $px="0.25em">Length</Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="md">
+            <BadgeLabel>Icon</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $px="xl">
+                <BadgeSlot aria-hidden>★</BadgeSlot>
+                <BadgeLabel>Fit</BadgeLabel>
+              </Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="md">
+            <BadgeLabel>Round</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $kind="solid" $round $px="0.5em">128</Badge>
+            </BadgeSlot>
+          </Badge>
+        `}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge $size="md">
+            <BadgeLabel>Default</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge>Fit</Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="md">
+            <BadgeLabel>Named</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $px="sm">Small</Badge>
+            </BadgeSlot>
+            <BadgeSlot $kind="box">
+              <Badge $px="xl">Large</Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="md">
+            <BadgeLabel>Raw</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $px="0.25em">Length</Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="md">
+            <BadgeLabel>Icon</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $px="xl">
+                <BadgeSlot aria-hidden>★</BadgeSlot>
+                <BadgeLabel>Fit</BadgeLabel>
+              </Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="md">
+            <BadgeLabel>Round</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $kind="solid" $round $px="0.5em">
+                128
+              </Badge>
+            </BadgeSlot>
+          </Badge>
+        </div>
+      </Example>
+
+      <Example
+        title="Nested in a round badge"
+        description="A round badge does not pass its side padding to a badge nested in it, so both nested badges have the same width."
+        code={`
+          <Badge $size="sm">
+            <BadgeLabel>Plain</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $kind="solid">New</Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="sm" $round>
+            <BadgeLabel>Round</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $kind="solid">New</Badge>
+            </BadgeSlot>
+          </Badge>
+        `}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge $size="sm">
+            <BadgeLabel>Plain</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $kind="solid">New</Badge>
+            </BadgeSlot>
+          </Badge>
+          <Badge $size="sm" $round>
+            <BadgeLabel>Round</BadgeLabel>
+            <BadgeSlot $kind="box">
+              <Badge $kind="solid">New</Badge>
+            </BadgeSlot>
+          </Badge>
+        </div>
       </Example>
 
       <Example
@@ -429,6 +645,75 @@ export default function BadgeExamples() {
             <BadgeLabel>Beta</BadgeLabel>
           </Badge>
         </Frame>
+      </Example>
+
+      <Example
+        title="Plain text children"
+        description="Text and numbers go in a label automatically, including a count of zero. A badge with an icon uses its own label."
+        code={`
+          <Badge>Text</Badge>
+          <Badge>{0}</Badge>
+          <Badge>{count} new</Badge>
+          <Badge>
+            <BadgeSlot aria-hidden>★</BadgeSlot>
+            <BadgeLabel>Icon</BadgeLabel>
+          </Badge>
+        `}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge>Text</Badge>
+          <Badge>{0}</Badge>
+          <Badge>{newItemCount} new</Badge>
+          <Badge>
+            <BadgeSlot aria-hidden>★</BadgeSlot>
+            <BadgeLabel>Icon</BadgeLabel>
+          </Badge>
+        </div>
+      </Example>
+
+      <Example
+        title="Solid kind"
+        description="A solid badge fills with its layer color, brand by default, and has no border. Other variants still override it."
+        code={`
+          <Badge $kind="solid">Brand</Badge>
+          <Badge $kind="solid" $layer="success">Success</Badge>
+          <Badge $kind="solid" $border>Border</Badge>
+        `}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge $kind="solid">Brand</Badge>
+          <Badge $kind="solid" $layer="success">
+            Success
+          </Badge>
+          <Badge $kind="solid" $border>
+            Border
+          </Badge>
+        </div>
+      </Example>
+
+      {/*
+        This box stays last. It's taller than the other boxes in its row and has
+        a fractional height, so earlier in the grid it would move the boxes in
+        later rows off whole pixels and change their page captures.
+       */}
+      <Example
+        title="Default size in a heading"
+        description="The badge text is a bit smaller than the heading, and its capitals line up with the heading capitals. It keeps normal letter spacing, so the tighter letters of the heading don't crowd it."
+        code={`
+          <Heading $level={1}>
+            Changelog
+            <Badge $layer="brand">
+              <BadgeLabel>Latest</BadgeLabel>
+            </Badge>
+          </Heading>
+        `}
+      >
+        <Heading $level={1}>
+          Changelog{" "}
+          <Badge $layer="brand">
+            <BadgeLabel>Latest</BadgeLabel>
+          </Badge>
+        </Heading>
       </Example>
     </ExampleGrid>
   );

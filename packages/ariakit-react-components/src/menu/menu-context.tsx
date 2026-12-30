@@ -80,5 +80,11 @@ export const MenuItemCheckedContext = createContext<boolean | undefined>(
  * rendered without `unmountOnHide`). `MenuItem` uses it to skip registering
  * items that aren't shown yet. Defaults to `false` so items without a menu list
  * ancestor (such as menubar items) keep registering.
+ *
+ * The value is the menu store when the list is hidden only while the menu isn't
+ * mounted, so it doesn't change when the menu opens. A context change above a
+ * Suspense boundary that hasn't hydrated makes React replace the content from
+ * the server with the fallback.
+ * https://github.com/ariakit/ariakit/issues/9028
  */
-export const MenuListHiddenContext = createContext(false);
+export const MenuListHiddenContext = createContext<boolean | MenuStore>(false);

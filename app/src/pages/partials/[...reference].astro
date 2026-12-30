@@ -1,0 +1,58 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { invariant } from "@ariakit/utils";
+import type { GetStaticPaths } from "astro";
+import { getCollection } from "astro:content";
+import ApiReference from "#app/components/api-reference.astro";
+import { getReferenceItems } from "#app/lib/reference.ts";
+import { getReferencePath, referenceURLToPartialPath } from "#app/lib/url.ts";
+
+export const partial = true;
+
+export const getStaticPaths = (async () => {
+  const references = await getCollection("references");
+  return references.flatMap((reference) => {
+    const framework = reference.data.framework;
+
+    const getPath = (item?: string) => {
+      const path = getReferencePath({ reference, item });
+      invariant(
+        path,
+        `Reference path not found for ${item} in ${reference.id}`,
+      );
+      // The folder of this route is the partials path.
+      return referenceURLToPartialPath(path).replace(/^\/partials\//, "");
+    };
+
+    const data = reference.data;
+    const items = getReferenceItems(data);
+
+    return [
+      {
+        params: { reference: getPath() },
+        props: { framework, reference },
+      },
+      ...items.map((item) => ({
+        params: { reference: getPath(item.id) },
+        props: { framework, reference, item },
+      })),
+    ];
+  });
+}) satisfies GetStaticPaths;
+
+const { reference, item } = Astro.props;
+
+Astro.locals.framework = reference.data.framework;
+Astro.locals.reference = reference.id;
+---
+
+<ApiReference {reference} {item} />

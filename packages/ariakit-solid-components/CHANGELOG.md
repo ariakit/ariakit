@@ -1,5 +1,25 @@
 # @ariakit/solid-components
 
+## 0.1.13
+
+- Updated dependencies: `@ariakit/utils@0.2.5`, `@ariakit/components@0.1.18`, `@ariakit/solid-utils@0.1.12`
+
+## 0.1.12
+
+- Updated dependencies: `@ariakit/components@0.1.17`, `@ariakit/utils@0.2.4`, `@ariakit/solid-utils@0.1.11`
+
+## 0.1.11
+
+- Updated dependencies: `@ariakit/components@0.1.16`, `@ariakit/utils@0.2.3`, `@ariakit/solid-utils@0.1.10`
+
+## 0.1.10
+
+- Updated dependencies: `@ariakit/utils@0.2.2`, `@ariakit/components@0.1.15`, `@ariakit/solid-utils@0.1.9`
+
+## 0.1.9
+
+- Updated dependencies: `@ariakit/components@0.1.14`
+
 ## 0.1.8
 
 ### More HTML helpers for `Role`

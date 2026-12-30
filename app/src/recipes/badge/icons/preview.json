@@ -1,0 +1,4 @@
+{
+  "title": "With Icons",
+  "description": "A row of activity tags with a decorative icon in BadgeSlot and the activity name in BadgeLabel. Each Badge has a smaller radius from $rounded and its own $hue on the brand layer. Use it to distinguish categories by icon, color, and text."
+}

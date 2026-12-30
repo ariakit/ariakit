@@ -1,149 +1,310 @@
-import { dirname, join } from "node:path";
+import { statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
+import { playwright } from "@vitest/browser-playwright";
 import { globSync } from "glob";
 import { version as reactVersion } from "react";
 import reactForwardRef from "rolldown-plugin-react-forward-ref";
 import solidPlugin from "vite-plugin-solid";
 import { configDefaults, defineConfig } from "vitest/config";
+import type { BrowserConfigOptions } from "vitest/node";
+import { getPreviewLoadContext } from "./app/src/lib/code-files.ts";
+import type { PreviewLoadContext } from "./app/src/lib/code-files.ts";
+import {
+  hasPlusExamples,
+  plusStylesPlugin,
+} from "./app/src/lib/plus-folder.ts";
+import { missingPlusPlugin } from "./app/src/lib/plus-missing.ts";
+import { previewConfig } from "./app/src/lib/preview-config.ts";
+import {
+  getPreviewIdFromDir,
+  resolvePreviewRoots,
+} from "./app/src/lib/preview-discovery.ts";
 import { sourcePlugin } from "./app/src/lib/source.ts";
+import { lowerCss } from "./app/src/test-utils/lower-css.ts";
+import { routePhotos } from "./app/src/test-utils/photos.ts";
+import {
+  frameworks,
+  getVitestFrameworkExclude,
+  getVitestInclude,
+} from "./app/src/test-utils/test-files.ts";
+import type { Framework } from "./app/src/test-utils/test-files.ts";
+import { browserStallReporter } from "./vitest.browser-stall.ts";
 
 const rootDir = process.cwd();
+const srcDir = join(rootDir, "app/src");
+const previewRoots = resolvePreviewRoots({ ...previewConfig, srcDir });
+// It throws in CI when the tests would run without the Plus examples.
+hasPlusExamples(srcDir);
+const previewDirs = previewConfig.roots.map(({ dir }) => dir);
+const previews = `app/src/{${previewDirs.join(",")}}/**`;
+const isReact18 = reactVersion.startsWith("18.");
 
-const testIncludes = ["**/*test.{ts,tsx}"];
-
-const frameworks = ["react", "solid"] as const;
-
-type Framework = (typeof frameworks)[number];
-
-const nonDomPackages = [
-  "scripts",
-  ...frameworks.map((framework) => `${framework}*`),
+const react19Tests = [
+  // These previews use React 19 APIs or depend on React Router 8.
+  "app/src/docs/styles/utilities/ak-frame/{concentric-radius,glider-radius}/**",
+  "app/src/plus/recipes/code-block/browser-highlighting/**",
+  "app/src/recipes/navigation/**",
+  "app/src/recipes/tabs/react-router/**",
+  "app/src/sandbox/button-form-status-4540/**",
+  "app/src/sandbox/button-ref-cleanup/**",
+  "app/src/sandbox/combobox-select-9024/action.browser.test.ts",
+  // React 18 paints the previous active item after filtering and stalls
+  // while rendering the virtualized version of this regression.
+  "app/src/sandbox/combobox-active-id-3914/chrome.test.ts",
 ];
 
-function getFrameworkTestIncludes(framework: Framework) {
-  const entryFiles = globSync(
-    `app/src/{examples,sandbox}/**/index.${framework}.tsx`,
-    { cwd: rootDir },
-  );
-  const exampleTests = entryFiles.flatMap((file) => {
-    const dir = dirname(file);
-    return [`${dir}/test.{ts,tsx}`, `${dir}/${framework}.test.{ts,tsx}`];
-  });
-  // The first glob covers framework packages except explicit DOM overrides. The
-  // second picks up framework-marked test files in any other package, like
-  // ariakit-test.
+function frameworkPlugins(framework: Framework) {
+  if (framework === "solid") return [solidPlugin()];
   return [
-    `packages/ariakit-${framework}*/src/**/{test,!(*.dom).test}.{ts,tsx}`,
-    `packages/*/src/**/*${framework}.test.{ts,tsx}`,
-    ...exampleTests,
+    isReact18 &&
+      reactForwardRef({
+        include: [
+          "packages/ariakit-ui/src/components/**/*.react.tsx",
+          "app/src/plus/ui/components/**/*.react.tsx",
+        ],
+        elementFactories: [
+          "../react-utils/create-render.react.ts",
+          "@ariakit/ui/react-utils/create-render.react",
+        ].flatMap((source) => [
+          { source, imported: "createRender" },
+          { source, imported: "createOptionalRender" },
+        ]),
+      }),
+    reactPlugin(),
   ];
 }
 
-const domTestOverrides = ["**/*.dom.test.{ts,tsx}"];
+const engines = [
+  { name: "chrome", browser: "chromium", retry: 1 },
+  { name: "firefox", browser: "firefox", retry: 2 },
+  { name: "safari", browser: "webkit", retry: 3 },
+] as const;
 
-const projectTestClaims = {
-  dom: [
-    ...domTestOverrides,
-    `packages/ariakit-!(${nonDomPackages.join("|")})/src/**/*test.{ts,tsx}`,
-  ],
-  react: getFrameworkTestIncludes("react"),
-  solid: getFrameworkTestIncludes("solid"),
-};
-
-type TestProject = "node" | keyof typeof projectTestClaims;
-
-function getProjectTestExcludes(project: TestProject) {
-  if (project === "node") {
-    return Object.values(projectTestClaims).flat();
-  }
-  if (project === "dom") {
-    return frameworks.flatMap((framework) => projectTestClaims[framework]);
-  }
-  return domTestOverrides;
+// Only collect a shared test for frameworks with an entry in the same folder.
+// The file name selects the engines, as in chrome.test.ts, browser.test.ts, or
+// layout.chrome-firefox.test.ts. See app/src/test-utils/test-files.ts.
+function browserInstances(framework: Framework) {
+  const dirs = globSync(`${previews}/index.${framework}.tsx`).map(dirname);
+  return engines.map(({ name, browser, retry }) => {
+    const pattern = getVitestInclude(name);
+    const include = dirs.map((dir) => `${dir}/${pattern}`);
+    return {
+      name: `${framework}-${name}`,
+      browser,
+      include,
+      retry: process.env.CI ? retry : 0,
+      provider:
+        browser === "chromium"
+          ? playwright({ launchOptions: { channel: "chromium" } })
+          : playwright(),
+    };
+  });
 }
 
-function getProjectTestPatterns(project: TestProject) {
-  const include =
-    project === "node" ? testIncludes : projectTestClaims[project];
-  const exclude = getProjectTestExcludes(project);
-  return { exclude, include };
+interface ServerModule {
+  load: (context: PreviewLoadContext) => object | Promise<object>;
 }
 
-const testExcludes = [...configDefaults.exclude, ".claude/**"];
+// Package tests run in Node, except the ones that need a DOM. Those name their
+// browser as preview tests do, such as events.chrome.test.ts.
+const domTests = "packages/*/src/**/{chrome,*.chrome}.test.{ts,tsx}";
+
+function packageTests(framework: Framework) {
+  return [
+    `packages/ariakit-${framework}*/src/**/*test.{ts,tsx}`,
+    `packages/*/src/**/*${framework}.test.{ts,tsx}`,
+  ];
+}
+
+const setupFiles = ["./vitest.setup.ts"];
+
+// Workers in one browser share its clipboard, even in separate contexts. Queue
+// only tests that copy or paste. A closed page must give up its turn.
+let clipboardReady = Promise.resolve();
+const clipboardOwners = new Map<string, () => void>();
 
 export default defineConfig({
   root: rootDir,
   test: {
     watch: false,
+    reporters:
+      process.env.GITHUB_ACTIONS === "true"
+        ? [...configDefaults.reporters, browserStallReporter()]
+        : configDefaults.reporters,
+    // The setup files import a glob of previews. Editing one entry would
+    // otherwise rerun every test that imports the same setup file.
+    watchTriggerPatterns: [
+      {
+        pattern:
+          /\/(index\.(react|solid)\.tsx|index\.server\.ts|preview\.json)$/,
+        testsToRun(file) {
+          const dir = dirname(file);
+          if (!getPreviewIdFromDir(previewRoots, dir)) return;
+          const tests = globSync("*.test.{ts,tsx}", {
+            cwd: dir,
+            absolute: true,
+          });
+          return tests.length ? tests : undefined;
+        },
+      },
+    ],
     testTimeout: 10_000,
-    setupFiles: [join(rootDir, "vitest.setup.ts")],
-    exclude: testExcludes,
-    sequence: {
-      hooks: "parallel",
-    },
-    coverage: {
-      include: ["packages"],
-    },
-    // The DOM projects run on happy-dom because it is ~2x faster than jsdom
-    // for the @ariakit/test simulation layer. The shims in @ariakit/test
-    // normalize its spec divergences, including React 18 event priority (see
-    // packages/ariakit-test/src/shims.ts and the window.event shim in
-    // dispatch.ts). Individual tests can still opt into another installed
-    // environment with a `// @vitest-environment <name>` file comment.
+    attachmentsDir: "test-results/vitest",
+    // The dashboard runs its tests in the Workers runtime, with its own config.
+    exclude: [...configDefaults.exclude, ".claude/**", "admin/**"],
+    coverage: { include: ["packages/*/src/**/*.{ts,tsx}"] },
     projects: [
       {
         extends: true,
-        plugins: [sourcePlugin(join(rootDir, "app/src/examples/"))],
+        plugins: [sourcePlugin(previewRoots)],
         test: {
           name: "node",
           environment: "node",
-          ...getProjectTestPatterns("node"),
+          setupFiles,
+          include: ["**/*test.{ts,tsx}"],
+          exclude: [
+            `${previews}/*test.{ts,tsx}`,
+            domTests,
+            ...frameworks.flatMap(packageTests),
+          ],
         },
       },
       {
         extends: true,
         test: {
           name: "dom",
-          environment: "happy-dom",
-          ...getProjectTestPatterns("dom"),
+          setupFiles,
+          include: [domTests],
+          browser: {
+            enabled: true,
+            headless: true,
+            // These tests render nothing to look at.
+            screenshotFailures: false,
+            provider: playwright({ launchOptions: { channel: "chromium" } }),
+            // The CI jobs of the preview projects select them by their engine
+            // suffix, so this name doesn't have one.
+            instances: [{ name: "dom", browser: "chromium" }],
+          },
         },
       },
-      {
-        extends: true,
+      ...frameworks.map((framework) => ({
+        extends: true as const,
+        plugins: frameworkPlugins(framework),
+        test: {
+          name: framework,
+          environment: "node",
+          // The Solid plugin inlines the packages that import Solid, but it
+          // finds only the ones that the root package.json leads to. For the
+          // others, Node would load a second copy of Solid.
+          server: { deps: { inline: [/@solid-primitives/] } },
+          setupFiles,
+          include: packageTests(framework),
+          exclude: [domTests],
+        },
+      })),
+      ...frameworks.map((framework) => ({
+        extends: true as const,
         plugins: [
-          reactVersion.startsWith("18.") &&
-            reactForwardRef({
-              include: "packages/ariakit-ui/src/components/**/*.react.tsx",
-              elementFactories: [
-                {
-                  source: "../react-utils/create-render.react.ts",
-                  imported: "createRender",
-                },
-                {
-                  source: "../react-utils/create-render.react.ts",
-                  imported: "createOptionalRender",
-                },
-              ],
-            }),
-          reactPlugin(),
+          ...frameworkPlugins(framework),
+          missingPlusPlugin(srcDir),
+          plusStylesPlugin(srcDir),
+          tailwindcss(),
         ],
-        test: {
-          name: "react",
-          environment: "happy-dom",
-          ...getProjectTestPatterns("react"),
-          setupFiles: [join(rootDir, "vitest.setup.react.ts")],
+        publicDir: "app/public",
+        resolve: {
+          alias: {
+            // The Tailwind plugin resolves packages in CSS from the root, which
+            // doesn't have this one. In a worktree inside the main checkout,
+            // the lookup would go on to the node_modules of that checkout.
+            "@ariakit/tailwind": join(
+              rootDir,
+              "packages/ariakit-tailwind/src/output.css",
+            ),
+          },
         },
-      },
-      {
-        extends: true,
-        plugins: [solidPlugin()],
-        test: {
-          name: "solid",
-          environment: "happy-dom",
-          ...getProjectTestPatterns("solid"),
-          setupFiles: [join(rootDir, "vitest.setup.solid.ts")],
+        optimizeDeps: {
+          // Scan the lazy previews up front. A late dependency discovery
+          // reloads the browser while its tests are running.
+          entries: [`${previews}/index.${framework}.tsx`],
+          // Match the WordPress dependency workaround in app/astro.config.ts.
+          exclude: ["@ariakit/react"],
         },
-      },
+        test: {
+          name: `previews-${framework}`,
+          testTimeout: 30_000,
+          expect: { poll: { timeout: 5_000 } },
+          include: [],
+          setupFiles: [`./vitest.setup.${framework}.tsx`],
+          exclude: [
+            `${previews}/${getVitestFrameworkExclude(framework)}`,
+            ...(isReact18 ? react19Tests : []),
+          ],
+          browser: {
+            enabled: true,
+            headless: true,
+            viewport: { width: 1280, height: 720 },
+            // Capturing the DOM after each action is costly on large previews.
+            // A focused run can opt in with --browser.traceView=on.
+            traceView: false,
+            dependencySourcemaps: false,
+            screenshotDirectory: "test-results/browser",
+            instances: browserInstances(framework),
+            commands: {
+              async loadProps({ testPath, project }) {
+                if (!testPath) throw new Error("Missing test path");
+                const dir = dirname(resolve(testPath));
+                const id = getPreviewIdFromDir(previewRoots, dir);
+                if (!id) throw new Error(`Invalid preview directory ${dir}`);
+                const serverFile = join(dir, "index.server.ts");
+                const file = statSync(serverFile, { throwIfNoEntry: false });
+                if (!file) return {};
+                // Vitest caches server imports across watch reruns.
+                const moduleId = project.globalConfig.watch
+                  ? `${serverFile}?mtime=${file.mtime.getTime()}`
+                  : serverFile;
+                const { load } = await project.import<ServerModule>(moduleId);
+                return load(getPreviewLoadContext(id));
+              },
+              emulateMedia: ({ page }, media) => page.emulateMedia(media),
+              lowerCss: (_, css: string) => lowerCss(css),
+              routePhotos: ({ context }) => routePhotos(context),
+              // Locator.wheel() would move the pointer before scrolling.
+              wheel: ({ page }, x, y) => page.mouse.wheel(x, y),
+              async lockClipboard({ page, context, sessionId }) {
+                if (context.browser()?.browserType().name() === "chromium") {
+                  await context.grantPermissions(
+                    ["clipboard-read", "clipboard-write"],
+                    { origin: new URL(page.url()).origin },
+                  );
+                }
+                const previous = clipboardReady;
+                const { promise, resolve } = Promise.withResolvers<void>();
+                clipboardReady = previous.then(() => promise);
+                const release = () => {
+                  page.off("close", release);
+                  clipboardOwners.delete(sessionId);
+                  resolve();
+                };
+                clipboardOwners.set(sessionId, release);
+                page.once("close", release);
+                await previous;
+              },
+              unlockClipboard({ sessionId }) {
+                clipboardOwners.get(sessionId)?.();
+              },
+              // The test iframe can lack focus or recent user input.
+              // https://github.com/ariakit/ariakit/pull/8923#discussion_r4990363022
+              writeClipboard: ({ page }, text: string) =>
+                page.evaluate(
+                  (value) => navigator.clipboard.writeText(value),
+                  text,
+                ),
+            },
+          } satisfies BrowserConfigOptions,
+        },
+      })),
     ],
   },
 });

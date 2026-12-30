@@ -39,6 +39,27 @@ function AlwaysVisibleMenu() {
   );
 }
 
+interface CountedMenuProps extends Ariakit.MenuProps {
+  label: string;
+}
+
+// Shows how many items the menu registered, because the items of a hidden menu
+// must not register.
+function CountedMenu({ label, ...props }: CountedMenuProps) {
+  const menu = Ariakit.useMenuStore();
+  const items = Ariakit.useStoreState(menu, "items");
+  return (
+    <Ariakit.MenuProvider store={menu}>
+      <Ariakit.MenuButton>{label}</Ariakit.MenuButton>
+      <Ariakit.Menu {...props}>
+        <Ariakit.MenuItem>Rename</Ariakit.MenuItem>
+        <Ariakit.MenuItem>Move</Ariakit.MenuItem>
+      </Ariakit.Menu>
+      <output aria-label={`${label} items`}>{items.length}</output>
+    </Ariakit.MenuProvider>
+  );
+}
+
 export default function Example() {
   return (
     <div>
@@ -46,6 +67,9 @@ export default function Example() {
         <RowMenu key={index} index={index} />
       ))}
       <AlwaysVisibleMenu />
+      <CountedMenu label="Closed menu" />
+      <CountedMenu label="Shown menu" hidden={false} />
+      <CountedMenu label="Hidden menu" hidden />
     </div>
   );
 }

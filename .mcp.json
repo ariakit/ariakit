@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ariakit-local": {
+      "type": "stdio",
+      "command": "pnpm",
+      "args": ["--workspace-root", "--silent", "ariakit", "mcp"]
+    }
+  }
+}

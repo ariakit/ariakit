@@ -3,9 +3,9 @@ import { init } from "@ariakit/store";
 import { afterAll, test, vi } from "vitest";
 
 // CI compares these benchmarks across paired baseline/current rounds with a
-// ±10% significance gate (see `ariakit perf-compare --node`). This 1500/400ms
-// budget was validated to stay well under that gate for unchanged code;
-// re-validate run-to-run noise before reducing it further.
+// ±10% significance gate (see `ariakit-scripts perf-compare --node`). This
+// 1500/400ms budget was validated to stay well under that gate for unchanged
+// code; re-validate run-to-run noise before reducing it further.
 const options = {
   time: 1500,
   warmupTime: 400,
@@ -34,7 +34,7 @@ const stops = Array.from({ length: 64 }, () => {
 let nextId = lastId;
 let sink: unknown;
 
-test("render 200 new tab items", async ({ bench, task }) => {
+test("render 200 new tab items", { tags: "@ci" }, async ({ bench, task }) => {
   await bench(task.name, () => {
     const store = createTabStore();
     for (const item of items) {
@@ -44,16 +44,20 @@ test("render 200 new tab items", async ({ bench, task }) => {
   }).run(options);
 });
 
-test("move when selected tab follows active tab", async ({ bench, task }) => {
-  await bench(task.name, async () => {
-    for (const { store } of stops) {
-      store.move(nextId);
-    }
-    await Promise.resolve();
-    nextId = nextId === lastId ? previousId : lastId;
-    sink = stops[0]?.store.getState().selectedId;
-  }).run(options);
-});
+test(
+  "move when selected tab follows active tab",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, async () => {
+      for (const { store } of stops) {
+        store.move(nextId);
+      }
+      await Promise.resolve();
+      nextId = nextId === lastId ? previousId : lastId;
+      sink = stops[0]?.store.getState().selectedId;
+    }).run(options);
+  },
+);
 
 afterAll(() => {
   for (const { stop } of stops) {

@@ -1,0 +1,640 @@
+/* For the style recipe in control.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css"; */
+
+/* A wrapper is disabled only when all its entry controls are disabled.
+   Buttons and choice controls do not count, but a select button with the
+   combobox role does. Keep both entry lists identical. */
+@custom-variant ui-field-disabled {
+  &:is(:disabled, [aria-disabled="true"]),
+  &:has(
+      :is(
+          input:not(
+              [type="hidden"],
+              [type="button"],
+              [type="submit"],
+              [type="reset"],
+              [type="image"],
+              [type="checkbox"],
+              [type="radio"]
+            ),
+          textarea,
+          select,
+          [role="combobox"]
+        )
+    ):not(
+      :has(
+        :is(
+            input:not(
+                [type="hidden"],
+                [type="button"],
+                [type="submit"],
+                [type="reset"],
+                [type="image"],
+                [type="checkbox"],
+                [type="radio"]
+              ),
+            textarea,
+            select,
+            [role="combobox"]
+          ):not(:disabled, [aria-disabled="true"])
+      )
+    ) {
+    @slot;
+  }
+}
+
+/* Count a select button with the combobox role, as ui-field-disabled does. */
+@custom-variant ui-field-invalid {
+  &[aria-invalid="true"],
+  &:has(:is(input, textarea, select, [role="combobox"])[aria-invalid="true"]) {
+    @slot;
+  }
+}
+
+/* Resolve --field-gap and --field-column-gap in each field's font so smaller
+   labels can cover the full gap, even when an ancestor sets it. */
+@property --_field-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --_field-column-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Resolve the group gap once so controls of any text size can cover it. */
+@property --control-hit-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Extend pointer hits with a ::before ring. Each --hit-* outset defaults to
+   0px. Cut out the center to keep content accessible. Positioned children such
+   as inputs also paint above the ring. Zero specificity lets callers reuse
+   ::before, but changing its insets requires clearing clip-path too.
+
+   Keep overflow visible on both axes. With a scale, Chrome can clip hits on
+   both axes even when only one clips. If the document listens for mouseleave,
+   Chrome can fire it when the pointer enters the box from the ring. Ignore it
+   when relatedTarget is still inside the control.
+
+   Each @apply copies the ring. Apply it once per selector group and set outsets
+   separately. Use a shared subject class, as in .ui-control:is(…). A bare
+   multi-class :is() or a selector list wrapped in :where() by ui-base hides
+   that class, so Chrome tests the rule on every restyled element. */
+@utility ui-hit-area {
+  @variant ui-base {
+    @variant before {
+      @apply content-[''];
+      position: absolute;
+      --_hit-border: var(--control-border, 0px);
+      --_hit-sx: var(--active-scale-x, 1);
+      --_hit-sy: var(--active-scale-y, 1);
+      --_hit-top: var(--hit-block-start, 0px);
+      --_hit-bottom: var(--hit-block-end, 0px);
+      --_hit-left: var(--hit-inline-start, 0px);
+      --_hit-right: var(--hit-inline-end, 0px);
+      /* Overlap by 0.5px to close a Firefox seam during presses. */
+      --_hit-seam: 0.5px;
+      /* Divide each edge's distance from the bottom center by the press
+         scale from active.css to preserve the resting target. The variables
+         update before the transition ends, so the ring can overshoot.
+         Rounding may still lose hits within half a pixel of a scaled edge. */
+      top: calc(100% + var(--_hit-border) - (100% + 2 * var(--_hit-border) + var(--_hit-top)) / var(--_hit-sy));
+      bottom: calc(-1 * var(--_hit-border) - var(--_hit-bottom) / var(--_hit-sy));
+      left: calc(50% - ((100% + 2 * var(--_hit-border)) / 2 + var(--_hit-left)) / var(--_hit-sx));
+      right: calc(50% - ((100% + 2 * var(--_hit-border)) / 2 + var(--_hit-right)) / var(--_hit-sx));
+      /* Recover the box edges from the outsets and scale because these
+         percentages use the ::before dimensions. Measure each cut inward from
+         the corresponding edge. */
+      --_hit-cut-top: calc(100% - 100% * var(--_hit-sy) - var(--_hit-bottom) / var(--_hit-sy) + var(--_hit-top) + var(--_hit-bottom) + var(--_hit-seam));
+      --_hit-cut-bottom: calc(var(--_hit-bottom) / var(--_hit-sy) + var(--_hit-seam));
+      --_hit-cut-left: calc(50% - 50% * var(--_hit-sx) + (var(--_hit-left) - var(--_hit-right)) / (2 * var(--_hit-sx)) + (var(--_hit-left) + var(--_hit-right)) / 2 + var(--_hit-seam));
+      --_hit-cut-right: calc(50% - 50% * var(--_hit-sx) - (var(--_hit-left) - var(--_hit-right)) / (2 * var(--_hit-sx)) + (var(--_hit-left) + var(--_hit-right)) / 2 + var(--_hit-seam));
+      /* Leave rounded corners to the ring up to half each side since the box
+         misses hits beyond the curve. Use the unscaled radius and subtract the
+         seam to avoid crossing on pills. The ring may cover label ends there,
+         but they target the same control. */
+      --_hit-corner-x: min(var(--ak-frame-radius, 0px), (100% * var(--_hit-sx) - var(--_hit-left) - var(--_hit-right)) / 2 - var(--_hit-seam));
+      --_hit-corner-y: min(var(--ak-frame-radius, 0px), (100% * var(--_hit-sy) - var(--_hit-top) - var(--_hit-bottom)) / 2 - var(--_hit-seam));
+      /* Extend the polygon 1px past ::before so the box bounds the target.
+         Clip edges can miss fractional hits at the ends of gaps. */
+      clip-path: polygon(
+        evenodd,
+        -1px -1px,
+        calc(100% + 1px) -1px,
+        calc(100% + 1px) calc(100% + 1px),
+        -1px calc(100% + 1px),
+        -1px -1px,
+        calc(var(--_hit-cut-left) + var(--_hit-corner-x)) var(--_hit-cut-top),
+        calc(100% - var(--_hit-cut-right) - var(--_hit-corner-x)) var(--_hit-cut-top),
+        calc(100% - var(--_hit-cut-right)) calc(var(--_hit-cut-top) + var(--_hit-corner-y)),
+        calc(100% - var(--_hit-cut-right)) calc(100% - var(--_hit-cut-bottom) - var(--_hit-corner-y)),
+        calc(100% - var(--_hit-cut-right) - var(--_hit-corner-x)) calc(100% - var(--_hit-cut-bottom)),
+        calc(var(--_hit-cut-left) + var(--_hit-corner-x)) calc(100% - var(--_hit-cut-bottom)),
+        var(--_hit-cut-left) calc(100% - var(--_hit-cut-bottom) - var(--_hit-corner-y)),
+        var(--_hit-cut-left) calc(var(--_hit-cut-top) + var(--_hit-corner-y)),
+        calc(var(--_hit-cut-left) + var(--_hit-corner-x)) var(--_hit-cut-top)
+      );
+    }
+
+    @variant rtl {
+      @variant before {
+        --_hit-left: var(--hit-inline-end, 0px);
+        --_hit-right: var(--hit-inline-start, 0px);
+      }
+    }
+
+    @variant ui-active {
+      &::before {
+        /* Grow the sides in step with the press, so the ring never sticks out
+           of the control and makes a scroll area scroll sideways. */
+        transition: var(--active-duration) var(--default-transition-timing-function);
+        transition-property: left, right;
+      }
+    }
+  }
+}
+
+/* Give each control the preceding gap so clicks land and hover stays
+   continuous. The group supplies --control-hit-gap. Apply ui-hit-area too,
+   using the block gap for columns and inline for rows. Use ::before directly
+   here because Tailwind's before variant would generate content in the flow
+   even without ui-hit-area. */
+@utility ui-control-hit-gap-block {
+  @variant ui-base {
+    &::before {
+      --hit-block-start: var(--control-hit-gap);
+    }
+  }
+}
+
+@utility ui-control-hit-gap-inline {
+  @variant ui-base {
+    &::before {
+      --hit-inline-start: var(--control-hit-gap);
+    }
+  }
+}
+
+@utility ui-control {
+  position: relative;
+  justify-content: center;
+  /* Bars measure from the border edge, but frame borders do not inherit. */
+  --control-border: var(--ak-frame-border);
+
+  /* Higher levels own shared edges. A selection beats hover but yields to a
+     keyboard focus ring. Keep levels in ascending order because ui-base gives
+     every state zero specificity. */
+  @variant ui-hover {
+    @variant ui-base {
+      @apply ak-frame-join-active;
+    }
+  }
+
+  @variant ui-selected {
+    @variant ui-base {
+      @apply ak-frame-join-active-2;
+    }
+  }
+
+  @variant ui-focus-visible {
+    @variant ui-base {
+      @apply ak-frame-join-active-3;
+    }
+  }
+}
+
+/* Follow both DOM state and the ui-disabled class from $disabled, which also
+   suppresses hover and press. */
+@utility ui-control-disabled {
+  @variant ui-disabled {
+    /* Cards can retain a faint disabled edge through --disabled-border. */
+    @apply ak-disabled ring-(--disabled-border,transparent)! inset-shadow-none!;
+    @apply shadow-none! ak-ink-0!;
+    cursor: not-allowed !important;
+    border-color: var(--disabled-border, transparent) !important;
+    background-image: none !important;
+
+    & > * {
+      @apply ak-ink-0!;
+    }
+
+    @variant not-forced-colors {
+      @variant ui-text {
+        /* Match the targets of adaptive text colors so nested text and icons
+           dim too. Preserve the system disabled color in forced colors. */
+        @apply ak-ink-0!;
+      }
+    }
+  }
+}
+
+@utility ui-control-slot {
+  @variant group-ui-disabled/control {
+    & kbd {
+      /* Fade flat keys and keycaps. Set the ink directly because plain keys
+         override inherited ink. */
+      @apply ak-layer-fade-80 ak-ink-0;
+    }
+  }
+
+  @variant group-ui-disabled-within/choice {
+    & kbd {
+      @apply ak-layer-fade-80 ak-ink-0;
+    }
+  }
+
+  @variant group-ui-field-disabled/control {
+    & kbd:not(:is(button, input, a):not(:disabled, [aria-disabled='true']) *) {
+      /* Input groups dim descendants based on entry controls. Leave key
+         surfaces intact on enabled action buttons inside them. */
+      @apply ak-layer-fade-80;
+    }
+  }
+}
+
+@utility ui-control-label-row {
+  display: flex;
+  align-items: flex-start;
+  /* A wrapped slot sits as far below the label as the description does. The
+     slots in the row don't pull toward the label, so it takes the text
+     gap. */
+  column-gap: var(--gap-text, var(--gap));
+  row-gap: var(--gap-y);
+
+  & > .ui-slot-frame-slot {
+    /* Slots pull into the control's side padding. In the row, only the end
+       margin can reach it, so a wrapped slot stays in line with the label. */
+    margin-inline-start: 0;
+  }
+}
+
+@utility ui-control-label {
+  .ui-control-content.flex-col > & {
+    /* Content already fills the row, so a description stays beside or below
+       the label text. Only direct children, so a label in a label row can
+       still grow. */
+    flex: none;
+  }
+
+  .ui-control-content.flex-wrap > & {
+    flex-grow: 0;
+  }
+}
+
+@utility ui-control-description {
+  /* Remove sibling slot margins that would indent a full-width description. */
+  margin-inline-start: 0 !important;
+  /* Use a full row unless horizontal content has room beside the label. */
+  flex-basis: 100%;
+
+  :is(:where(.group\/control-content):is(.flex-wrap) &) {
+    flex-basis: auto;
+  }
+}
+
+@utility ui-control-field {
+  @apply ui-spacing-em;
+  min-width: 0;
+  /* Set --field-gap on the field or an ancestor. Labels cover the gap. */
+  --_field-gap: var(--field-gap,--spacing(1.5));
+  gap: var(--_field-gap);
+
+  &:where(.ui-control-field--orientation-horizontal) {
+    display: grid;
+    align-items: baseline;
+    /* The label pads its end instead of a column gap, so a click there
+       also reaches the control. Set --field-column-gap to change it. */
+    column-gap: 0;
+    --_field-column-gap: var(--field-column-gap,--spacing(3));
+
+    @variant ui-base {
+      grid-template-columns: var(--field-columns, max-content minmax(0, 1fr));
+    }
+
+    & > .ui-control-field-label {
+      padding-inline-end: var(--_field-column-gap);
+    }
+  }
+
+  &:where(.ui-control-field--label-align-end) {
+    & > .ui-control-field-label {
+      text-align: end;
+    }
+
+    @container field-grid (width < 20rem) {
+      & > .ui-control-field-label {
+        text-align: start;
+      }
+    }
+  }
+}
+
+@utility ui-control-field-grid {
+  /* The container query reads the grid's own width, which contains its
+     inline size. */
+  @apply @container/field-grid;
+  display: grid;
+  min-width: 0;
+
+  @variant ui-base {
+    /* Zero specificity lets caller widths, gaps, and columns win. */
+    width: 100%;
+    row-gap: --spacing(7);
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  @variant ui-base {
+    & > * {
+      /* Only direct fields share the grid columns. A field inside a fieldset
+         keeps its own columns. */
+      grid-column: 1 / -1;
+    }
+  }
+
+  & > .ui-control-field {
+    --field-columns: subgrid;
+  }
+}
+
+@utility ui-control-field-content {
+  display: flex;
+  min-width: 0;
+  gap: var(--_field-gap);
+}
+
+@utility ui-control-field-label {
+  /* Cover the gap below the label, so a click there also reaches the
+     control. The negative margin keeps the layout. */
+  padding-bottom: var(--_field-gap);
+  margin-bottom: calc(var(--_field-gap) * -1);
+
+  @variant ui-base {
+    /* Zero specificity lets caller font classes win. */
+    @apply font-medium;
+    font-size: 0.875em;
+  }
+}
+
+@utility ui-control-field-error-text {
+  min-width: 0;
+  flex-grow: 1;
+}
+
+@utility ui-control-separator {
+  @apply transition-opacity duration-200 ease-out;
+  @apply border-e-(length:--border-width);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  --border-width: calc(var(--width) * 1px);
+  /* The space between the mark and each control beside it, in a row where the
+     separator closes the padding of the group. */
+  --separator-clearance: calc(var(--group-gap,0px) - (var(--ak-frame-padding,0px) + var(--border-width)) / 2 - var(--separator-lean,0px));
+  height: var(--size);
+  margin-inline: calc(calc((var(--ak-frame-padding, 0px) + var(--border-width)) / 2) * -1);
+
+  .ui-vertical > & {
+    display: none;
+  }
+
+  &:where(.ui-control-separator--kind-slash) {
+    /* The skew moves the ends of the slash toward the controls beside it. */
+    @apply -skew-15;
+    border-radius: calc(var(--radius) * infinity);
+    /* A stretched slash has no size, so this assumes a row of about two
+       lines. */
+    --separator-lean: calc(tan(15deg) * var(--size,2lh) / 2);
+  }
+
+  &:where(.ui-control-separator--kind-chevron) {
+    @apply border-t-(length:--border-width);
+    /* Reverse the chevron rotation and optical offset in RTL rows. */
+    @apply scale-50 -translate-x-1/10;
+    border-start-end-radius: calc(var(--radius) * 0.5);
+    --border-width: calc(var(--width) * 2px) !important;
+    aspect-ratio: 1 / 1;
+    rotate: 45deg;
+
+    @variant rtl {
+      @apply translate-x-1/10;
+      rotate: calc(45deg * -1);
+    }
+  }
+
+  &:where(.ui-control-separator--size-xs) {
+    --size: 1cap;
+    align-self: center;
+  }
+
+  /* Reduce opacity as stroke width grows. Chevrons need a stronger edge; both
+     formulas stay positive across the supported widths. */
+  &:where(.ui-control-separator--edge) {
+    &:is(.ui-control-separator--kind-chevron) {
+      @apply ak-edge-alpha-[calc((64-var(--width)*12)/100)];
+    }
+  }
+
+  &:where(.ui-control-separator--size-sm) {
+    --size: 1em;
+    align-self: center;
+  }
+
+  &:where(.ui-control-separator--size-md) {
+    --size: 1lh;
+    align-self: center;
+  }
+
+  &:where(.ui-control-separator--size-full) {
+    align-self: stretch;
+    margin-inline: 0;
+    margin-block: calc(var(--ak-frame-padding, 0px) * -1);
+  }
+
+  &:where(.ui-control-separator--shy-auto) {
+    /* The opacity is 0 with 2px of space or less, and 1 otherwise. Without a
+       value, the rules have no effect. tan(atan2(a,b)) divides lengths where
+       Firefox calc() cannot. */
+    --separator-shy-opacity: clamp(0, tan(atan2(calc(var(--separator-clearance) - 2px), 1px)) * 1000, 1);
+  }
+
+  /* Hide adjacent separators immediately but delay their return to avoid
+     flicker across gaps. Testing gaps with :has(:hover) makes Chrome restyle
+     the whole group and more on each hover. Lists handle this separately
+     because hovering any descendant hovers its list item. */
+  &:where(.ui-control-separator--shy) {
+    :where(:is(.ui-control-group:hover)) & {
+      transition-delay: 150ms;
+    }
+
+    &:not(:is(li)) {
+      @variant ui-adjacent-hover {
+        opacity: var(--separator-shy-opacity);
+        transition-delay: 0ms;
+      }
+
+      @variant ui-adjacent-selected {
+        opacity: var(--separator-shy-opacity);
+        transition-delay: 0ms;
+      }
+
+      @variant ui-adjacent-focus-visible {
+        opacity: var(--separator-shy-opacity);
+        transition-delay: 0ms;
+      }
+    }
+  }
+}
+
+@utility ui-control-bar-base {
+  position: absolute;
+  pointer-events: none;
+  border-radius: calc(var(--radius) * 0.5);
+  /* Slot margin rules reach the next sibling; keep the bar on its insets. */
+  margin: 0 !important;
+  /* Keep the checked, selected and current states in sync with the color
+     modifiers of `controlBarBase`. */
+  display: none;
+  /* A fixed width keeps the bar the same at every text size. Normalize the
+     0–100 contrast scale so high contrast adds only 20%. */
+  --bar: calc(var(--bar-width,var(--bar-width-auto,2px)) * (1 + 0.2 * var(--contrast,0) / 100));
+
+  @variant group-ui-selected/control {
+    display: block;
+  }
+
+  &.ui-bar--over {
+    @variant ak-dark {
+      --bar-width-auto: 2px;
+    }
+
+    @variant ak-light {
+      --bar-width-auto: 3px;
+    }
+  }
+
+  &:where(.ui-control-bar-base--length-auto) {
+    /* Browsers clamp a rendered corner to half the control's shorter side,
+       which is about one line plus its padding. */
+    --bar-inset: min(var(--ak-frame-radius) / 2, calc((1lh + var(--py,0px) * 2) / 4), 25%);
+  }
+}
+
+@utility ui-control-bar {
+  --bar-gap: var(--control-bar-gap,0px);
+  inset-inline-start: var(--bar-inset);
+  inset-inline-end: var(--bar-inset);
+  height: var(--bar);
+
+  .ui-vertical > .ui-control > & {
+    top: var(--bar-inset);
+    bottom: var(--bar-inset);
+    height: auto;
+    width: var(--bar);
+  }
+
+  &:where(.ui-control-bar--side-end) {
+    top: calc(100% + var(--control-border, 0px) + var(--bar-offset));
+
+    .ui-vertical > .ui-control > & {
+      inset-inline-end: auto;
+      inset-inline-start: calc(100% + var(--control-border, 0px) + var(--bar-offset));
+    }
+  }
+
+  &:where(.ui-control-bar--side-start) {
+    bottom: calc(100% + var(--control-border, 0px) + var(--bar-offset));
+
+    .ui-vertical > .ui-control > & {
+      inset-inline-start: auto;
+      inset-inline-end: calc(100% + var(--control-border, 0px) + var(--bar-offset));
+    }
+  }
+}
+
+@utility ui-control-group {
+  @apply ui-spacing-em;
+  /* Bars inside the controls reach the group's padding edge. */
+  --control-bar-gap: var(--ak-frame-padding);
+  /* Share the resolved gap with hit areas, separators and tabs. Joined controls
+     have no gap to cover. */
+  --group-gap: var(--ak-frame-gap);
+  --control-hit-gap: var(--group-gap, 0px);
+
+  & > .ui-control {
+    /* Restore the group gap inside navigation, which sets its own on every row
+       descendant. */
+    --control-hit-gap: inherit;
+  }
+
+  /* Cover rounded corners, space exposed by a press and the preceding gap.
+     Folder tabs need both pseudo-elements for their curves, so they leave
+     adjacent gaps empty. */
+  & > .ui-control:not(.ui-folder) {
+    @apply ui-hit-area;
+  }
+
+  &:not(.ui-control-group--layout-vertical) {
+    & > .ui-control ~ .ui-control:not(.ui-folder) {
+      @apply ui-control-hit-gap-inline;
+    }
+  }
+
+  &:where(.ui-control-group--layout-stretch) {
+    display: flex;
+    width: 100%;
+
+    & > .ui-control {
+      flex-basis: 0;
+      min-width: 0;
+      flex-grow: 1;
+      /* Centered items have free space, where a label outweighs its icon.
+         More side padding pulls the icon further, which moves the row toward
+         it. */
+      --stretch-px-scale: 0.75;
+    }
+  }
+
+  &:where(.ui-control-group--layout-vertical) {
+    display: flex;
+
+    & > .ui-control {
+      justify-content: flex-start;
+    }
+
+    & > .ui-control ~ .ui-control:not(.ui-folder) {
+      @apply ui-control-hit-gap-block;
+    }
+  }
+
+  &:where(.ui-control-group--gap-xs) {
+    --frame-gap: --spacing(0.5);
+  }
+
+  &:where(.ui-control-group--gap-sm) {
+    --frame-gap: var(--spacing);
+  }
+
+  &:where(.ui-control-group--gap-md) {
+    --frame-gap: --spacing(2);
+  }
+
+  &:where(.ui-control-group--gap-lg) {
+    --frame-gap: --spacing(3);
+  }
+
+  &:where(.ui-control-group--gap-xl) {
+    --frame-gap: --spacing(4);
+  }
+}

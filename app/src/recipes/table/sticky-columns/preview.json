@@ -1,0 +1,4 @@
+{
+  "title": "Sticky Columns, Head, and Totals",
+  "description": "A revenue table with twelve month columns in a container with a height cap, where $sticky on the cells pins the region names to the start edge and the totals to the end edge, and $sticky on the head and foot TableRowGroup pins the month row and the totals row. A heading outside the scroller names the table, so it doesn't scroll away. Use it for wide and long numeric data, such as reports, where the labels and the totals must stay in view while the values scroll."
+}

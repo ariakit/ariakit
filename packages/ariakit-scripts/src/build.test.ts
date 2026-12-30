@@ -39,11 +39,16 @@ async function writeTsConfig(rootPath: string) {
     join(rootPath, "tsconfig.json"),
     `${JSON.stringify(
       {
+        extends: join(
+          import.meta.dirname,
+          "../../../tsconfig.declarations.json",
+        ),
         compilerOptions: {
           target: "es2018",
           module: "nodenext",
           moduleResolution: "nodenext",
           allowImportingTsExtensions: true,
+          noEmit: true,
           strict: true,
           skipLibCheck: true,
         },
@@ -88,7 +93,7 @@ async function expectPathMissing(path: string) {
 }
 
 interface SourceMappingExpectation {
-  jsPath: string;
+  generatedPath: string;
   generatedText: string;
   sourceName: string;
   sourceLine: number;
@@ -96,14 +101,14 @@ interface SourceMappingExpectation {
 }
 
 async function expectGeneratedLineToMapToSource({
-  jsPath,
+  generatedPath,
   generatedText,
   sourceName,
   sourceLine,
   sourceColumn,
 }: SourceMappingExpectation) {
-  const code = await readFile(jsPath, "utf-8");
-  const sourceMap = JSON.parse(await readFile(`${jsPath}.map`, "utf-8"));
+  const code = await readFile(generatedPath, "utf-8");
+  const sourceMap = JSON.parse(await readFile(`${generatedPath}.map`, "utf-8"));
   const traceMap = new TraceMap(sourceMap);
   const generatedLines = code.split("\n");
   let generatedLineIndex = -1;
@@ -353,21 +358,21 @@ test("uses a sourcemap-aware banner for React packages", async () => {
     expect(chunkCode.startsWith('"use client";\n')).toBe(true);
 
     await expectGeneratedLineToMapToSource({
-      jsPath: indexPath,
+      generatedPath: indexPath,
       generatedText: "return sharedValue()",
       sourceName: "index.ts",
       sourceLine: 4,
       sourceColumn: 2,
     });
     await expectGeneratedLineToMapToSource({
-      jsPath: buttonPath,
+      generatedPath: buttonPath,
       generatedText: "return sharedValue()",
       sourceName: "button.ts",
       sourceLine: 4,
       sourceColumn: 2,
     });
     await expectGeneratedLineToMapToSource({
-      jsPath: chunkPath,
+      generatedPath: chunkPath,
       generatedText: "return 1",
       sourceName: "__shared.ts",
       sourceLine: 2,
@@ -378,7 +383,7 @@ test("uses a sourcemap-aware banner for React packages", async () => {
   }
 });
 
-test("uses a sourcemap-aware banner for index-only React packages", async () => {
+test("maps JavaScript and declarations to source for index-only React packages", async () => {
   const rootPath = await createBuildFixture({
     name: "@ariakit/react-test",
     sources: {
@@ -396,7 +401,14 @@ test("uses a sourcemap-aware banner for index-only React packages", async () => 
 
     expect(indexCode.startsWith('"use client";\n')).toBe(true);
     await expectGeneratedLineToMapToSource({
-      jsPath: indexPath,
+      generatedPath: join(rootPath, "dist/index.d.ts"),
+      generatedText: "value()",
+      sourceName: "src/index.ts",
+      sourceLine: 1,
+      sourceColumn: 16,
+    });
+    await expectGeneratedLineToMapToSource({
+      generatedPath: indexPath,
       generatedText: "return 1",
       sourceName: "index.ts",
       sourceLine: 2,
@@ -465,7 +477,7 @@ test("marks only React entrypoints in mixed packages as client code", async () =
     }
 
     await expectGeneratedLineToMapToSource({
-      jsPath: join(rootPath, "dist/components/button.ariakit.react.js"),
+      generatedPath: join(rootPath, "dist/components/button.ariakit.react.js"),
       generatedText: "return sharedValue()",
       sourceName: "button.ariakit.react.tsx",
       sourceLine: 4,
@@ -493,7 +505,7 @@ test("omits the use client banner for non-React packages", async () => {
 
     expect(indexCode.startsWith('"use client";\n')).toBe(false);
     await expectGeneratedLineToMapToSource({
-      jsPath: indexPath,
+      generatedPath: indexPath,
       generatedText: "return 1",
       sourceName: "index.ts",
       sourceLine: 2,

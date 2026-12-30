@@ -1,0 +1,3631 @@
+/* For the style recipe in shell.ts, import these files in order after Tailwind
+   CSS.
+
+   @import "./ui.css";
+   @import "./scroller.css";
+   @import "./shell.css"; */
+
+/* Query the header's :has() result from children. Disabling inheritance limits
+   restyles to children that read it. */
+@property --shell-main-header-bars {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Prose children query this flag when bands use shell columns. */
+@property --shell-prose-bands {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* For $reveal="zoom", the column animates from 0 to 1 to drive panel opacity
+   and scale. */
+@property --shell-reveal {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+/* Sidebars set their slot width and publish it on the root. Registered lengths
+   resolve relative units once before the columns and their bodies inherit
+   them. */
+@property --shell-slot-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 256px;
+}
+
+@property --shell-start-1-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 256px;
+}
+
+@property --shell-start-2-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 256px;
+}
+
+@property --shell-end-1-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 256px;
+}
+
+@property --shell-end-2-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 256px;
+}
+
+/* Shared geometry resolves relative units at its owning shell or main, so
+   a part's text size does not change inherited heights, offsets, or gutters. */
+@property --shell-header-step {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 4px;
+}
+
+/* Register control height and bar spacing before adding them. Under zoom Chrome
+   can otherwise round half pixels differently and misalign bars with their
+   padding. Bar heights exclude the facing edge. */
+@property --shell-control-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 40px;
+}
+
+@property --shell-bar-space {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 12px;
+}
+
+@property --shell-header-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-footer-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-main-header-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 64px;
+}
+
+@property --shell-local-header-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 64px;
+}
+
+@property --shell-gutter {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 12px;
+}
+
+@property --shell-main-py-length {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Keep animated end padding local to the body so folds don't restyle its
+   contents. */
+@property --shell-main-pbe {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-main-max-width {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 672px;
+}
+
+/* Resolve $maxWidth once for main, bars and nested shells. Alternate properties
+   across levels to avoid a cycle on the same element. */
+@property --shell-max-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 672px;
+}
+
+@property --shell-max-width-a {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 672px;
+}
+
+@property --shell-max-width-b {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 672px;
+}
+
+/* The space on each side of the box of a shell inside a shell with
+   `$maxWidth`. Only that shell's columns read it. */
+@property --shell-page-track {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Animate occupied sidebar widths to keep main content centered during folding.
+   Disable inheritance so nested shells account only for their own sidebars. */
+@property --shell-start-1-space {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-start-2-space {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-end-1-space {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-end-2-space {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* For $center="outer", pass each sidebar's open width through main. Use $width
+   independently of visibility so toggles and $show crossings don't restyle
+   main. */
+@property --shell-outer-start-1-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-outer-start-2-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-outer-end-1-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-outer-end-2-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Use these flags only on a main containing a shell or body with
+   $center="outer". WebKit restyles all descendants when a queried property
+   changes. Querying the common open flags would restyle every toggled shell,
+   even without outer centering.
+   https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328 */
+@property --shell-main-start-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-start-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-end-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-end-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* For $center="outer", track which outer sidebars are open and visible. Keep
+   these flags local so toggles and breakpoint changes don't restyle
+   descendants. */
+@property --shell-outer-start-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-outer-start-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-outer-end-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-outer-end-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Pass outer sidebar space to parts as computed lengths so only a change in
+   occupied space propagates. */
+@property --shell-outer-start {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-outer-end {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* A direct child shell uses the outer breakpoint locally for sizing and
+   $center="outer". */
+@property --shell-parent-breakpoint {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* A direct child shell subtracts open, visible sidebars from the outer width
+   once per toggle. Making it a size container would cause WebKit to restyle
+   every descendant on each frame of the fold. */
+@property --shell-nest-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Directly nested shells share their breakpoint with parts and their width with
+   parts and content grids. Stop both below those consumers. */
+@property --shell-nest-breakpoint {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Keep separate ui-shell-* flags per bar and breakpoint. Changes to queried
+   properties restyle all descendants in WebKit and all style query users inside
+   the bar in Chrome. For the same reason a directly nested shell's main
+   publishes only breakpoints used by its headers' $show. */
+@property --shell-at-md {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-lg {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-2xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-3xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-4xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-5xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-6xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-7xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Panels in directly nested shells query whether their sidebar fits. */
+@property --shell-sidebar-fit {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* Header and footer variants query the nearest bar for the shell's size, even
+   in directly nested shells without a size container. For example,
+   `ui-shell-3xl:` applies from 3xl up and `ui-shell-max-3xl:` below it. Other
+   parts use --shell-breakpoint in calculations. */
+@custom-variant ui-shell-md {
+  @container shell-bar style(--shell-at-md: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-md {
+  @container shell-bar style(--shell-at-md: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-lg {
+  @container shell-bar style(--shell-at-lg: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-lg {
+  @container shell-bar style(--shell-at-lg: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-xl {
+  @container shell-bar style(--shell-at-xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-xl {
+  @container shell-bar style(--shell-at-xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-2xl {
+  @container shell-bar style(--shell-at-2xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-2xl {
+  @container shell-bar style(--shell-at-2xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-3xl {
+  @container shell-bar style(--shell-at-3xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-3xl {
+  @container shell-bar style(--shell-at-3xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-4xl {
+  @container shell-bar style(--shell-at-4xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-4xl {
+  @container shell-bar style(--shell-at-4xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-5xl {
+  @container shell-bar style(--shell-at-5xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-5xl {
+  @container shell-bar style(--shell-at-5xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-6xl {
+  @container shell-bar style(--shell-at-6xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-6xl {
+  @container shell-bar style(--shell-at-6xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-7xl {
+  @container shell-bar style(--shell-at-7xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-7xl {
+  @container shell-bar style(--shell-at-7xl: 0) {
+    @slot;
+  }
+}
+
+/* The same space in content grids and bars, which animate it like their own
+   sidebar lengths. */
+@property --shell-outer-start-space {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-outer-end-space {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Resolve lengths on each grid without inheritance to avoid restyling
+   descendants on every animation frame. */
+@property --shell-start-total {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-end-total {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-comp-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-comp-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-start-space {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-end-space {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-padding-start {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-padding-end {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-edge-start {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-edge-end {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-width {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-free {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-offset-start {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-offset-end {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-content {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-rest {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-popout {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-feature {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-area {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-track-start {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-bar-track-end {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-content-end-space {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-free {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-offset-start {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --shell-offset-end {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Alternating offset channels carry sticky header heights through three
+   nested shells without a same-element custom-property cycle. */
+@property --shell-top {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-head {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* A nested shell without its own sticky footer keeps the outer footer's
+   height, so its sticky sidebars also stop above that footer. */
+@property --shell-foot {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-below-a {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-below-b {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Typed values compute to numbers, so crossing a container size changes the
+   values that the shell content inherits only when a part's visibility does. */
+@property --shell-breakpoint {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-start-1-fit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --shell-start-2-fit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --shell-end-1-fit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --shell-end-2-fit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --shell-main-header-visible {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --shell-main-head {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/** Publishes the state of the direct parts of a shell on the shell. */
+@utility ui-shell-state {
+  /* Reset inherited state so nested shells only read their own parts. */
+  --shell-start-1-open: 0;
+  --shell-start-2-open: 0;
+  --shell-end-1-open: 0;
+  --shell-end-2-open: 0;
+  --shell-main-header-sticky: 0;
+  --shell-end-1-from-main: 0;
+  --shell-end-1-from-body: 0;
+  --shell-end-2-from-main: 0;
+  --shell-end-2-from-body: 0;
+  /* Show parts from show-from inclusive to show-below exclusive. Breakpoints
+     use default-theme rem widths as fixed identifiers even in custom themes,
+     e.g. 48 for 3xl. 1000 exceeds all sizes. Only sticky main headers publish a
+     range because the shell needs it for offsets. */
+  --shell-main-header-show-from: 0;
+  --shell-main-header-show-below: 1000;
+  --shell-start-1-show-from: 0;
+  --shell-start-1-show-below: 1000;
+  --shell-start-2-show-from: 0;
+  --shell-start-2-show-below: 1000;
+  --shell-end-1-show-from: 0;
+  --shell-end-1-show-below: 1000;
+  --shell-end-2-show-from: 0;
+  --shell-end-2-show-below: 1000;
+
+  /* Stop sidebar state below parts and content grids to avoid restyling
+     descendants on toggles or as streamed HTML adds sidebars. WebKit misses
+     updates to values derived from explicit inheritance. */
+  @variant ui-base {
+    & > :where(:not(.ui-shell-slot-state, .ui-shell-center-outer)),
+    & > :where(.ui-shell-slot-state) > :where(:not(.ui-shell-content-grid)),
+    & > :where(.ui-shell-slot-state) > :where(.ui-shell-content-grid) > * {
+      --shell-start-1-open: initial;
+      --shell-start-2-open: initial;
+      --shell-end-1-open: initial;
+      --shell-end-2-open: initial;
+      --shell-start-1-width: initial;
+      --shell-start-2-width: initial;
+      --shell-end-1-width: initial;
+      --shell-end-2-width: initial;
+      --shell-start-1-fit: initial;
+      --shell-start-2-fit: initial;
+      --shell-end-1-fit: initial;
+      --shell-end-2-fit: initial;
+      --shell-start-1-show-from: initial;
+      --shell-start-1-show-below: initial;
+      --shell-start-2-show-from: initial;
+      --shell-start-2-show-below: initial;
+      --shell-end-1-show-from: initial;
+      --shell-end-1-show-below: initial;
+      --shell-end-2-show-from: initial;
+      --shell-end-2-show-below: initial;
+      --shell-end-1-from-main: initial;
+      --shell-end-1-from-body: initial;
+      --shell-end-2-from-main: initial;
+      --shell-end-2-from-body: initial;
+      --shell-header-free-1: initial;
+      --shell-header-free-2: initial;
+      --shell-intro-free-1: initial;
+      --shell-intro-free-2: initial;
+      --shell-outer-start: initial;
+      --shell-outer-end: initial;
+      /* Only the bars read it, and it changes when an outer sidebar opens or
+         closes. */
+      --shell-page-space-length: initial;
+    }
+
+    /* A shell directly inside this one still gets the values that its
+       measure reads. */
+    & > :where(:not(.ui-shell-slot-state, .ui-shell-center-outer, .ui-shell)),
+    & > :where(.ui-shell-slot-state) > :where(:not(.ui-shell-content-grid)),
+    & > :where(.ui-shell-slot-state) > :where(.ui-shell-content-grid) > * {
+      --shell-parent-start-1-open: initial;
+      --shell-parent-start-2-open: initial;
+      --shell-parent-end-1-open: initial;
+      --shell-parent-end-2-open: initial;
+      --shell-parent-start-1-width: initial;
+      --shell-parent-start-2-width: initial;
+      --shell-parent-end-1-width: initial;
+      --shell-parent-end-2-width: initial;
+      --shell-parent-start-1-show-from: initial;
+      --shell-parent-start-1-show-below: initial;
+      --shell-parent-start-2-show-from: initial;
+      --shell-parent-start-2-show-below: initial;
+      --shell-parent-end-1-show-from: initial;
+      --shell-parent-end-1-show-below: initial;
+      --shell-parent-end-2-show-from: initial;
+      --shell-parent-end-2-show-below: initial;
+      --shell-host-start-1-open: initial;
+      --shell-host-start-2-open: initial;
+      --shell-host-end-1-open: initial;
+      --shell-host-end-2-open: initial;
+      --shell-host-start-1-width: initial;
+      --shell-host-start-2-width: initial;
+      --shell-host-end-1-width: initial;
+      --shell-host-end-2-width: initial;
+      --shell-host-start-1-show-from: initial;
+      --shell-host-start-1-show-below: initial;
+      --shell-host-start-2-show-from: initial;
+      --shell-host-start-2-show-below: initial;
+      --shell-host-end-1-show-from: initial;
+      --shell-host-end-1-show-below: initial;
+      --shell-host-end-2-show-from: initial;
+      --shell-host-end-2-show-below: initial;
+      --shell-nest-breakpoint: initial;
+      --shell-nest-width: initial;
+    }
+  }
+
+  /* Pass sidebar state to direct child shells with $center="outer" under
+     separate names so their own state can't replace it. The reset above skips
+     these shells. */
+  &:has(> .ui-shell-center-outer) {
+    --shell-parent-start-1-open: var(--shell-start-1-open);
+    --shell-parent-start-2-open: var(--shell-start-2-open);
+    --shell-parent-end-1-open: var(--shell-end-1-open);
+    --shell-parent-end-2-open: var(--shell-end-2-open);
+    --shell-parent-start-1-width: var(--shell-start-1-width);
+    --shell-parent-start-2-width: var(--shell-start-2-width);
+    --shell-parent-end-1-width: var(--shell-end-1-width);
+    --shell-parent-end-2-width: var(--shell-end-2-width);
+    --shell-parent-start-1-show-from: var(--shell-start-1-show-from);
+    --shell-parent-start-1-show-below: var(--shell-start-1-show-below);
+    --shell-parent-start-2-show-from: var(--shell-start-2-show-from);
+    --shell-parent-start-2-show-below: var(--shell-start-2-show-below);
+    --shell-parent-end-1-show-from: var(--shell-end-1-show-from);
+    --shell-parent-end-1-show-below: var(--shell-end-1-show-below);
+    --shell-parent-end-2-show-from: var(--shell-end-2-show-from);
+    --shell-parent-end-2-show-below: var(--shell-end-2-show-below);
+  }
+
+  /* Reserve separate sizing properties for directly nested shells. Reusing the
+     centering names would subtract the child's own sidebars. Only the outer
+     shell sets these, so a third level measures the second. */
+  &:not(.ui-shell > *):has(> .ui-shell) {
+    --shell-host-start-1-open: var(--shell-start-1-open);
+    --shell-host-start-2-open: var(--shell-start-2-open);
+    --shell-host-end-1-open: var(--shell-end-1-open);
+    --shell-host-end-2-open: var(--shell-end-2-open);
+    --shell-host-start-1-width: var(--shell-start-1-width);
+    --shell-host-start-2-width: var(--shell-start-2-width);
+    --shell-host-end-1-width: var(--shell-end-1-width);
+    --shell-host-end-2-width: var(--shell-end-2-width);
+    --shell-host-start-1-show-from: var(--shell-start-1-show-from);
+    --shell-host-start-1-show-below: var(--shell-start-1-show-below);
+    --shell-host-start-2-show-from: var(--shell-start-2-show-from);
+    --shell-host-start-2-show-below: var(--shell-start-2-show-below);
+    --shell-host-end-1-show-from: var(--shell-end-1-show-from);
+    --shell-host-end-1-show-below: var(--shell-end-1-show-below);
+    --shell-host-end-2-show-from: var(--shell-end-2-show-from);
+    --shell-host-end-2-show-below: var(--shell-end-2-show-below);
+  }
+
+  /* Keep :has() on the shell itself. Following it with a combinator makes
+     Chromium restyle the whole shell on any data-open change. Use the column's
+     data-open only until the panel arrives in streamed HTML, then follow the
+     panel. */
+  &:has(> .ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)[data-open]) {
+    --shell-start-1-open: 1;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)
+        > .ui-shell-sidebar-panel:not([data-open])
+    ) {
+    --shell-start-1-open: 0;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)
+        > .ui-shell-sidebar-panel[data-open]
+    ) {
+    --shell-start-1-open: 1;
+  }
+  &:has(> .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start[data-open]) {
+    --shell-start-2-open: 1;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start
+        ~ .ui-shell-sidebar--side-start
+        > .ui-shell-sidebar-panel:not([data-open])
+    ) {
+    --shell-start-2-open: 0;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start
+        ~ .ui-shell-sidebar--side-start
+        > .ui-shell-sidebar-panel[data-open]
+    ) {
+    --shell-start-2-open: 1;
+  }
+  &:has(> .ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)[data-open]) {
+    --shell-end-1-open: 1;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)
+        > .ui-shell-sidebar-panel:not([data-open])
+    ) {
+    --shell-end-1-open: 0;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)
+        > .ui-shell-sidebar-panel[data-open]
+    ) {
+    --shell-end-1-open: 1;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end[data-open]) {
+    --shell-end-2-open: 1;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end
+        ~ .ui-shell-sidebar--side-end
+        > .ui-shell-sidebar-panel:not([data-open])
+    ) {
+    --shell-end-2-open: 0;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end
+        ~ .ui-shell-sidebar--side-end
+        > .ui-shell-sidebar-panel[data-open]
+    ) {
+    --shell-end-2-open: 1;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky) {
+    --shell-main-header-sticky: 1;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--from-main:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-from-main: 1;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--from-body:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-from-body: 1;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--from-main) {
+    --shell-end-2-from-main: 1;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--from-body) {
+    --shell-end-2-from-body: 1;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-false) {
+    --shell-main-header-show-from: 1000;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-false:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-from: 1000;
+  }
+  &:has(> .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-false) {
+    --shell-start-2-show-from: 1000;
+  }
+  &:has(> .ui-shell-sidebar--side-end.ui-shell-sidebar--show-false:not(.ui-shell-sidebar--side-end ~ *)) {
+    --shell-end-1-show-from: 1000;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-false) {
+    --shell-end-2-show-from: 1000;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-md) {
+    --shell-main-header-show-from: 28;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-md:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-from: 28;
+  }
+  &:has(> .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-md) {
+    --shell-start-2-show-from: 28;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-md:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-from: 28;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-md) {
+    --shell-end-2-show-from: 28;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-max-md) {
+    --shell-main-header-show-below: 28;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-md:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-below: 28;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-md
+    ) {
+    --shell-start-2-show-below: 28;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-md:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-below: 28;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-md) {
+    --shell-end-2-show-below: 28;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-3xl) {
+    --shell-main-header-show-from: 48;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-3xl:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-from: 48;
+  }
+  &:has(> .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-3xl) {
+    --shell-start-2-show-from: 48;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-3xl:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-from: 48;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-3xl) {
+    --shell-end-2-show-from: 48;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-max-3xl) {
+    --shell-main-header-show-below: 48;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-3xl:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-below: 48;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-3xl
+    ) {
+    --shell-start-2-show-below: 48;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-3xl:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-below: 48;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-3xl) {
+    --shell-end-2-show-below: 48;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-4xl) {
+    --shell-main-header-show-from: 56;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-4xl:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-from: 56;
+  }
+  &:has(> .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-4xl) {
+    --shell-start-2-show-from: 56;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-4xl:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-from: 56;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-4xl) {
+    --shell-end-2-show-from: 56;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-max-4xl) {
+    --shell-main-header-show-below: 56;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-4xl:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-below: 56;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-4xl
+    ) {
+    --shell-start-2-show-below: 56;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-4xl:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-below: 56;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-4xl) {
+    --shell-end-2-show-below: 56;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-5xl) {
+    --shell-main-header-show-from: 64;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-5xl:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-from: 64;
+  }
+  &:has(> .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-5xl) {
+    --shell-start-2-show-from: 64;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-5xl:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-from: 64;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-5xl) {
+    --shell-end-2-show-from: 64;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-max-5xl) {
+    --shell-main-header-show-below: 64;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-5xl:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-below: 64;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-5xl
+    ) {
+    --shell-start-2-show-below: 64;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-5xl:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-below: 64;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-5xl) {
+    --shell-end-2-show-below: 64;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-6xl) {
+    --shell-main-header-show-from: 72;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-6xl:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-from: 72;
+  }
+  &:has(> .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-6xl) {
+    --shell-start-2-show-from: 72;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-6xl:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-from: 72;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-6xl) {
+    --shell-end-2-show-from: 72;
+  }
+  &:has(> .ui-shell-main > .ui-shell-main-header--sticky.ui-shell-main-header--show-max-6xl) {
+    --shell-main-header-show-below: 72;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-6xl:not(.ui-shell-sidebar--side-start ~ *)
+    ) {
+    --shell-start-1-show-below: 72;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start.ui-shell-sidebar--show-max-6xl
+    ) {
+    --shell-start-2-show-below: 72;
+  }
+  &:has(
+      > .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-6xl:not(.ui-shell-sidebar--side-end ~ *)
+    ) {
+    --shell-end-1-show-below: 72;
+  }
+  &:has(> .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end.ui-shell-sidebar--show-max-6xl) {
+    --shell-end-2-show-below: 72;
+  }
+}
+
+/* Center bars and grids by including open, visible outer sidebars. Through
+   wrappers, query the nearest named main. Inheritance would restyle all of main
+   on toggles and $show crossings. Queries limit Chrome restyles to style query
+   users there, though WebKit still restyles all of main. */
+@utility ui-shell-center-outer {
+  &:not(.ui-shell > *) {
+    @container shell-main style(--shell-main-start-1-open: 1) {
+      --shell-outer-start-1-open: 1;
+    }
+    @container shell-main style(--shell-main-start-2-open: 1) {
+      --shell-outer-start-2-open: 1;
+    }
+    @container shell-main style(--shell-main-end-1-open: 1) {
+      --shell-outer-end-1-open: 1;
+    }
+    @container shell-main style(--shell-main-end-2-open: 1) {
+      --shell-outer-end-2-open: 1;
+    }
+  }
+  --shell-outer-start: calc(
+    var(--shell-outer-start-1-width) * var(--shell-outer-start-1-open) +
+      var(--shell-outer-start-2-width) * var(--shell-outer-start-2-open)
+  );
+  --shell-outer-end: calc(
+    var(--shell-outer-end-1-width) * var(--shell-outer-end-1-open) +
+      var(--shell-outer-end-2-width) * var(--shell-outer-end-2-open)
+  );
+
+  /* Match outer fold timing so content moves with the sidebars unless this
+     shell overrides $duration. */
+  .ui-shell &:not(.ui-shell > *) {
+    --shell-duration: inherit;
+    --shell-motion: inherit;
+    --shell-ease: inherit;
+  }
+
+  /* Direct child shells evaluate the outer sidebar $show ranges at the outer
+     shell's breakpoint. Sum each side here because individual sidebar values
+     would propagate past the parts. */
+  .ui-shell > & {
+    --shell-outer-start: calc(
+      var(--shell-parent-start-1-width, 0px) * var(--shell-parent-start-1-open, 0) *
+        clamp(
+          0,
+          var(--shell-parent-breakpoint) -
+            var(--shell-parent-start-1-show-from, 0) + 1,
+          1
+        ) *
+        clamp(
+          0,
+          var(--shell-parent-start-1-show-below, 1000) -
+            var(--shell-parent-breakpoint),
+          1
+        ) +
+        var(--shell-parent-start-2-width, 0px) * var(--shell-parent-start-2-open, 0) *
+        clamp(
+          0,
+          var(--shell-parent-breakpoint) -
+            var(--shell-parent-start-2-show-from, 0) + 1,
+          1
+        ) *
+        clamp(
+          0,
+          var(--shell-parent-start-2-show-below, 1000) -
+            var(--shell-parent-breakpoint),
+          1
+        )
+    );
+    --shell-outer-end: calc(
+      var(--shell-parent-end-1-width, 0px) * var(--shell-parent-end-1-open, 0) *
+        clamp(
+          0,
+          var(--shell-parent-breakpoint) -
+            var(--shell-parent-end-1-show-from, 0) + 1,
+          1
+        ) *
+        clamp(
+          0,
+          var(--shell-parent-end-1-show-below, 1000) -
+            var(--shell-parent-breakpoint),
+          1
+        ) +
+        var(--shell-parent-end-2-width, 0px) * var(--shell-parent-end-2-open, 0) *
+        clamp(
+          0,
+          var(--shell-parent-breakpoint) -
+            var(--shell-parent-end-2-show-from, 0) + 1,
+          1
+        ) *
+        clamp(
+          0,
+          var(--shell-parent-end-2-show-below, 1000) -
+            var(--shell-parent-breakpoint),
+          1
+        )
+    );
+  }
+}
+
+/* Resolve sidebar space on every bar so late-rendered areas don't animate from
+   zero. Keep it local so toggles don't restyle descendants. */
+@utility ui-shell-bar-spaces {
+  --shell-start-1-space: calc(
+    var(--shell-start-1-width) * var(--shell-start-1-open) *
+      var(--shell-start-1-fit)
+  );
+  --shell-start-2-space: calc(
+    var(--shell-start-2-width) * var(--shell-start-2-open) *
+      var(--shell-start-2-fit)
+  );
+  --shell-end-1-space: calc(
+    var(--shell-end-1-width) * var(--shell-end-1-open) * var(--shell-end-1-fit)
+  );
+  --shell-end-2-space: calc(
+    var(--shell-end-2-width) * var(--shell-end-2-open) * var(--shell-end-2-fit)
+  );
+  --shell-outer-start-space: var(--shell-outer-start, 0px);
+  --shell-outer-end-space: var(--shell-outer-end, 0px);
+}
+
+/* Match content grid animations and supply a local gutter beyond main's
+   reach. */
+@utility ui-shell-bar-fold {
+  transition-property:
+    --shell-start-1-space, --shell-start-2-space, --shell-end-1-space,
+    --shell-end-2-space, --shell-outer-start-space, --shell-outer-end-space;
+  transition-duration: var(--shell-time);
+  transition-timing-function: var(--shell-ease);
+  --shell-start-total: calc(
+    max(0px, var(--shell-start-1-space)) + max(0px, var(--shell-start-2-space))
+  );
+  --shell-end-total: calc(
+    max(0px, var(--shell-end-1-space)) + max(0px, var(--shell-end-2-space))
+  );
+  --shell-comp-end: max(
+    0px,
+    calc(
+      var(--shell-start-total) + max(0px, var(--shell-outer-start-space)) -
+        var(--shell-end-total) - max(0px, var(--shell-outer-end-space))
+    )
+  );
+  --shell-comp-start: max(
+    0px,
+    calc(
+      var(--shell-end-total) + max(0px, var(--shell-outer-end-space)) -
+        var(--shell-start-total) - max(0px, var(--shell-outer-start-space))
+    )
+  );
+  --shell-popout: 1rem;
+  --shell-feature: 3.5rem;
+  --shell-gutter: round(calc(var(--shell-header-step) * 3), 1px);
+  /* Align bar content with the nested $maxWidth box while measuring safe area
+     from the screen edge. Percentages use the shell for padding but the content
+     box for tracks. They cancel except at the edge, so use a resolved length
+     there. */
+  --shell-bar-start-space: calc(
+    var(--shell-start-total) + var(--shell-page-space)
+  );
+  --shell-bar-end-space: calc(var(--shell-end-total) + var(--shell-page-space));
+  --shell-bar-edge-start: max(
+    var(--ak-frame-padding),
+    calc(env(safe-area-inset-left) - var(--shell-page-space-length))
+  );
+  --shell-bar-edge-end: max(
+    var(--ak-frame-padding),
+    calc(env(safe-area-inset-right) - var(--shell-page-space-length))
+  );
+  @variant rtl {
+    --shell-bar-edge-start: max(
+      var(--ak-frame-padding),
+      calc(env(safe-area-inset-right) - var(--shell-page-space-length))
+    );
+    --shell-bar-edge-end: max(
+      var(--ak-frame-padding),
+      calc(env(safe-area-inset-left) - var(--shell-page-space-length))
+    );
+  }
+  --shell-bar-padding-start: calc(
+    var(--shell-bar-edge-start) + var(--shell-page-space)
+  );
+  --shell-bar-padding-end: calc(
+    var(--shell-bar-edge-end) + var(--shell-page-space)
+  );
+}
+
+/* Bars can't read main's named lines. Keep free-space calculations in sync with
+   ui-shell-content-grid so the middle track aligns with main. Only an oversized
+   side part pushes its adjacent edge inward. Use registered, non-inheriting
+   lengths to avoid restyling descendants on every fold frame. */
+@utility ui-shell-bar-tracks {
+  --shell-bar-width: calc(
+    100% + var(--shell-bar-padding-start) + var(--shell-bar-padding-end) -
+      var(--shell-bar-start-space) - var(--shell-bar-end-space)
+  );
+  --shell-bar-free: calc(
+    var(--shell-bar-width) - var(--shell-main-max-width) - var(--shell-gutter) -
+      2 * var(--shell-popout) - 2 * var(--shell-feature)
+  );
+  --shell-bar-offset-start: clamp(
+    0px,
+    calc(var(--shell-bar-free) - var(--shell-gutter)),
+    var(--shell-comp-start)
+  );
+  --shell-bar-offset-end: clamp(
+    0px,
+    calc(var(--shell-bar-free) - var(--shell-gutter)),
+    var(--shell-comp-end)
+  );
+  --shell-bar-content: min(
+    var(--shell-main-max-width),
+    max(
+      0px,
+      calc(
+        var(--shell-bar-width) - var(--shell-bar-edge-start) -
+          var(--shell-bar-edge-end)
+      )
+    )
+  );
+  --shell-bar-rest: calc(
+    var(--shell-bar-width) - var(--shell-bar-offset-start) -
+      var(--shell-bar-offset-end) - var(--shell-bar-edge-start) -
+      var(--shell-bar-edge-end) - var(--shell-bar-content)
+  );
+  --shell-bar-popout: clamp(
+    0px,
+    calc(var(--shell-bar-rest) / 4),
+    var(--shell-popout)
+  );
+  --shell-bar-feature: clamp(
+    0px,
+    calc(var(--shell-bar-rest) / 2 - var(--shell-bar-popout)),
+    var(--shell-feature)
+  );
+  --shell-bar-area: var(--shell-bar-content);
+  &:has(> .ui-shell-popout) {
+    --shell-bar-area: calc(
+      var(--shell-bar-content) + 2 * var(--shell-bar-popout)
+    );
+  }
+  &:has(> .ui-shell-feature) {
+    --shell-bar-area: calc(
+      var(--shell-bar-content) + 2 * var(--shell-bar-popout) + 2 *
+        var(--shell-bar-feature)
+    );
+  }
+  &:has(> .ui-shell-wide) {
+    --shell-bar-area: calc(
+      var(--shell-bar-width) - var(--shell-bar-offset-start) -
+        var(--shell-bar-offset-end)
+    );
+  }
+  --shell-bar-track-start: max(
+    0px,
+    calc(
+      var(--shell-bar-start-space) +
+        (
+          var(--shell-bar-width) + var(--shell-bar-offset-start) -
+            var(--shell-bar-offset-end) - var(--shell-bar-area)
+        ) /
+        2 - var(--shell-bar-padding-start)
+    )
+  );
+  --shell-bar-track-end: max(
+    0px,
+    calc(
+      var(--shell-bar-end-space) +
+        (
+          var(--shell-bar-width) - var(--shell-bar-offset-start) +
+            var(--shell-bar-offset-end) - var(--shell-bar-area)
+        ) /
+        2 - var(--shell-bar-padding-end)
+    )
+  );
+  &:has(> .ui-shell-full) {
+    --shell-bar-track-start: 0px;
+    --shell-bar-track-end: 0px;
+  }
+  grid-template-columns:
+    minmax(auto, var(--shell-bar-track-start)) minmax(auto, 1fr)
+    minmax(auto, var(--shell-bar-track-end));
+  column-gap: 0;
+}
+
+/** Resolves the published shell state on each direct part of a shell. */
+@utility ui-shell-slot-state {
+  --shell-main-header-visible: calc(
+    clamp(0, var(--shell-breakpoint) - var(--shell-main-header-show-from) + 1, 1) *
+      clamp(0, var(--shell-main-header-show-below) - var(--shell-breakpoint), 1)
+  );
+  --shell-main-head: calc(
+    (var(--shell-main-header-height) + var(--shell-main-header-border)) *
+      var(--shell-main-header-sticky) * var(--shell-main-header-visible)
+  );
+  --shell-start-1-fit: calc(
+    clamp(0, var(--shell-breakpoint) - var(--shell-start-1-show-from) + 1, 1) *
+      clamp(0, var(--shell-start-1-show-below) - var(--shell-breakpoint), 1)
+  );
+  --shell-start-2-fit: calc(
+    clamp(0, var(--shell-breakpoint) - var(--shell-start-2-show-from) + 1, 1) *
+      clamp(0, var(--shell-start-2-show-below) - var(--shell-breakpoint), 1)
+  );
+  --shell-end-1-fit: calc(
+    clamp(0, var(--shell-breakpoint) - var(--shell-end-1-show-from) + 1, 1) *
+      clamp(0, var(--shell-end-1-show-below) - var(--shell-breakpoint), 1)
+  );
+  --shell-end-2-fit: calc(
+    clamp(0, var(--shell-breakpoint) - var(--shell-end-2-show-from) + 1, 1) *
+      clamp(0, var(--shell-end-2-show-below) - var(--shell-breakpoint), 1)
+  );
+  --shell-header-free-1: calc(
+    1 - var(--shell-end-1-open) * var(--shell-end-1-fit) *
+      var(--shell-end-1-from-main)
+  );
+  --shell-intro-free-1: calc(
+    1 - var(--shell-end-1-open) * var(--shell-end-1-fit) *
+      (1 - var(--shell-end-1-from-body))
+  );
+  --shell-header-free-2: calc(
+    1 - var(--shell-end-2-open) * var(--shell-end-2-fit) *
+      var(--shell-end-2-from-main)
+  );
+  --shell-intro-free-2: calc(
+    1 - var(--shell-end-2-open) * var(--shell-end-2-fit) *
+      (1 - var(--shell-end-2-from-body))
+  );
+
+  /* Container queries can't style the shell itself. Each part reads the largest
+     matching breakpoint by its default-theme rem identifier, even in custom
+     themes. Add new sizes in order here and in nested shell sizing,
+     --shell-at-* flags and $show rules. */
+  --shell-breakpoint: 0;
+  @variant @md/shell {
+    --shell-breakpoint: 28;
+  }
+  @variant @lg/shell {
+    --shell-breakpoint: 32;
+  }
+  @variant @xl/shell {
+    --shell-breakpoint: 36;
+  }
+  @variant @2xl/shell {
+    --shell-breakpoint: 42;
+  }
+  @variant @3xl/shell {
+    --shell-breakpoint: 48;
+  }
+  @variant @4xl/shell {
+    --shell-breakpoint: 56;
+  }
+  @variant @5xl/shell {
+    --shell-breakpoint: 64;
+  }
+  @variant @6xl/shell {
+    --shell-breakpoint: 72;
+  }
+  @variant @7xl/shell {
+    --shell-breakpoint: 80;
+  }
+
+  /* Direct child shells aren't size containers. Override the outer breakpoint
+     with one that excludes the outer sidebars. */
+  .ui-shell > .ui-shell > & {
+    --shell-breakpoint: var(--shell-nest-breakpoint);
+  }
+
+  /* Publish variant sizes only on bars. A change on main would make WebKit
+     restyle most of the page. */
+  &:where(.ui-shell-bar) {
+    --shell-at-md: clamp(0, var(--shell-breakpoint) - 27, 1);
+    --shell-at-lg: clamp(0, var(--shell-breakpoint) - 31, 1);
+    --shell-at-xl: clamp(0, var(--shell-breakpoint) - 35, 1);
+    --shell-at-2xl: clamp(0, var(--shell-breakpoint) - 41, 1);
+    --shell-at-3xl: clamp(0, var(--shell-breakpoint) - 47, 1);
+    --shell-at-4xl: clamp(0, var(--shell-breakpoint) - 55, 1);
+    --shell-at-5xl: clamp(0, var(--shell-breakpoint) - 63, 1);
+    --shell-at-6xl: clamp(0, var(--shell-breakpoint) - 71, 1);
+    --shell-at-7xl: clamp(0, var(--shell-breakpoint) - 79, 1);
+  }
+}
+
+@utility ui-shell {
+  /* A single-axis clip around sticky chrome causes compositor jitter in
+     WebKit. The main intro and body own the horizontal clip instead.
+     https://bugs.webkit.org/show_bug.cgi?id=320439 */
+  @apply ui-shell-state @container/shell;
+  /* Resolve spacing in the shell's font to keep gutters aligned. */
+  @apply ui-spacing-em;
+  isolation: isolate;
+  display: grid;
+  border-radius: 0 !important;
+  min-height: 100cqb;
+  /* The page tracks hold the box of a shell directly inside a shell with
+     `$maxWidth`. They are zero otherwise. */
+  grid-template-columns: [page-start] var(--shell-page-track) [shell-start start-1-start] auto [start-1-end start-2-start] auto [start-2-end main-start] minmax(0, 1fr) [main-end end-1-start] auto [end-1-end end-2-start] auto [end-2-end shell-end] var(--shell-page-track) [page-end];
+  /* Resolve page tracks here but defer page spacing percentages until each
+     full-width bar reads them. */
+  --shell-page-space: 0px;
+  --shell-page-space-length: 0px;
+  grid-template-rows: [shell-start header-start] auto [header-end main-start main-header-start] auto [main-header-end intro-start] auto [intro-end body-start] minmax(0, 1fr) [body-end footer-start] auto [footer-end shell-end];
+  --shell-start-1-width: 0px;
+  --shell-start-2-width: 0px;
+  --shell-end-1-width: 0px;
+  --shell-end-2-width: 0px;
+  /* Without a main size, Prose is 1rem, so this is 42em of its text. */
+  --shell-header-height: 0px;
+  --shell-main-max-width: 42rem;
+  /* Sticky offsets add the facing edge separately to each bar height. */
+  --shell-header-border: 0px;
+  --shell-footer-border: 0px;
+  --shell-main-header-border: 0px;
+  --shell-duration: 300ms;
+  --shell-motion: 1;
+  --shell-time: calc(var(--shell-duration) * var(--shell-motion));
+  --shell-ease: cubic-bezier(0.2,0,0,1);
+  /* Count one line plus two rounded padding steps per side for a control. Bars
+     add three steps per side by default, plus the facing edge. */
+  --shell-control-height: calc(var(--shell-header-step) * 4 * var(--shell-leading) + 2 * round(var(--shell-header-step) * 2, 1px));
+  --shell-bar-space: round(calc(var(--shell-header-step) * 3), 1px);
+  /* Convert bar spacing steps to heights here. Main and sidebar headers default
+     to the shell header's spacing. */
+  --shell-header-space: 3;
+  --shell-main-header-space: var(--shell-header-space);
+  --shell-main-header-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-main-header-space), 1px));
+  --shell-main-head: 0px;
+  --shell-head: 0px;
+  /* Keep content such as code blocks between sticky bars. Main also accounts
+     for its sticky header. */
+  --scrollport-start: calc(var(--shell-top) + var(--shell-head));
+  --scrollport-end: var(--shell-foot);
+
+  &:has(> .ui-shell-footer--sticky) {
+    /* Publish only sticky footer dimensions. The footer arrives last, so new
+       inherited values would restyle everything already parsed. */
+    --shell-footer-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-footer-space), 1px));
+    --shell-foot: calc(var(--shell-footer-height) + var(--shell-footer-border));
+  }
+
+  &:has(> .ui-shell-header) {
+    --shell-header-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-header-space), 1px));
+  }
+
+  &:has(> .ui-shell-header--sticky) {
+    --shell-head: calc(var(--shell-header-height) + var(--shell-header-border));
+  }
+
+  &:not(.ui-shell *) {
+    /* Alternate width and sticky offset properties so each shell can read its
+       parent's values without cycles. These mutually exclusive rules cover
+       three levels. Add a rule with the opposite properties for each extra
+       level. */
+    --shell-max-width-a: var(--shell-max-width);
+    --shell-top: 0px;
+    --shell-below-a: calc(var(--shell-top) + var(--shell-head));
+  }
+
+  .ak-frame &:not(.ui-shell *) {
+    /* A page shell fills its viewport or size container and passes $rounded to
+       nested frames while staying square itself. Inside a frame, use concentric
+       corners and fill only a definite height. */
+    border-radius: var(--ak-frame-radius) !important;
+    min-height: min(100cqb, 100%);
+  }
+
+  .ui-shell &:not(.ui-shell .ui-shell *) {
+    --shell-max-width-b: var(--shell-max-width);
+    --shell-top: var(--shell-below-a);
+    --shell-below-b: calc(var(--shell-top) + var(--shell-head));
+  }
+
+  .ui-shell .ui-shell & {
+    --shell-max-width-a: var(--shell-max-width);
+    --shell-top: var(--shell-below-b);
+    --shell-below-a: calc(var(--shell-top) + var(--shell-head));
+  }
+
+  .ui-shell .ui-shell--paged > & {
+    --shell-page-track: max(0px, calc((100% - var(--shell-max-width-b)) / 2));
+    --shell-page-space: max(0px, calc((100% - var(--shell-max-width-b)) / 2));
+    --shell-page-space-length: max(0px, calc((var(--shell-nest-width) - var(--shell-max-width-b)) / 2));
+  }
+
+  .ui-shell-main--sized-main & {
+    /* A shell inside a sized main doesn't pass that size on to its Prose. */
+    --prose-size: initial;
+  }
+
+  .ui-shell--paged > &:not(.ui-shell .ui-shell *) {
+    --shell-page-track: max(0px, calc((100% - var(--shell-max-width-a)) / 2));
+    --shell-page-space: max(0px, calc((100% - var(--shell-max-width-a)) / 2));
+    --shell-page-space-length: max(0px, calc((var(--shell-nest-width) - var(--shell-max-width-a)) / 2));
+  }
+
+  .ui-shell > & {
+    grid-column: main;
+    grid-row: body;
+    min-height: 0;
+    --shell-duration: inherit;
+    --shell-motion: inherit;
+    --shell-ease: inherit;
+    --shell-main-max-width: inherit;
+
+    /* Keep the name for style queries. Measure the stable outer container minus
+       open, visible sidebars to get the final width without triggering WebKit
+       restyles on every fold frame. */
+    container-type: normal;
+    --shell-parent-breakpoint: 0;
+    @variant @md/shell {
+      --shell-parent-breakpoint: 28;
+    }
+    @variant @lg/shell {
+      --shell-parent-breakpoint: 32;
+    }
+    @variant @xl/shell {
+      --shell-parent-breakpoint: 36;
+    }
+    @variant @2xl/shell {
+      --shell-parent-breakpoint: 42;
+    }
+    @variant @3xl/shell {
+      --shell-parent-breakpoint: 48;
+    }
+    @variant @4xl/shell {
+      --shell-parent-breakpoint: 56;
+    }
+    @variant @5xl/shell {
+      --shell-parent-breakpoint: 64;
+    }
+    @variant @6xl/shell {
+      --shell-parent-breakpoint: 72;
+    }
+    @variant @7xl/shell {
+      --shell-parent-breakpoint: 80;
+    }
+    --shell-nest-width: calc(
+      100cqi -
+        (
+          var(--shell-host-start-1-width, 0px) * var(--shell-host-start-1-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-start-1-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-start-1-show-below, 1000) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-start-2-width, 0px) * var(--shell-host-start-2-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-start-2-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-start-2-show-below, 1000) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-end-1-width, 0px) * var(--shell-host-end-1-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-end-1-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-end-1-show-below, 1000) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-end-2-width, 0px) * var(--shell-host-end-2-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-end-2-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-end-2-show-below, 1000) - var(--shell-parent-breakpoint), 1)
+        )
+    );
+    /* Match container query identifiers. Each test produces the default rem
+       width at or above its threshold and zero below. */
+    --shell-nest-breakpoint: max(
+      0,
+      28 * clamp(0, sign(var(--shell-nest-width) - var(--container-md)) + 1, 1),
+      32 * clamp(0, sign(var(--shell-nest-width) - var(--container-lg)) + 1, 1),
+      36 * clamp(0, sign(var(--shell-nest-width) - var(--container-xl)) + 1, 1),
+      42 * clamp(0, sign(var(--shell-nest-width) - var(--container-2xl)) + 1, 1),
+      48 * clamp(0, sign(var(--shell-nest-width) - var(--container-3xl)) + 1, 1),
+      56 * clamp(0, sign(var(--shell-nest-width) - var(--container-4xl)) + 1, 1),
+      64 * clamp(0, sign(var(--shell-nest-width) - var(--container-5xl)) + 1, 1),
+      72 * clamp(0, sign(var(--shell-nest-width) - var(--container-6xl)) + 1, 1),
+      80 * clamp(0, sign(var(--shell-nest-width) - var(--container-7xl)) + 1, 1)
+    );
+  }
+
+  &:where(.ui-shell--size-auto) {
+    @apply text-sm;
+    --shell-header-step: calc(0.875rem / 4);
+    --shell-leading: var(--text-sm--line-height);
+
+    .ui-shell & {
+      /* A leading utility would set --tw-leading and replace
+         text-* fallbacks. */
+      font-size: inherit;
+      line-height: inherit;
+      --shell-header-step: inherit;
+      --shell-leading: inherit;
+    }
+
+    .ui-shell .ui-shell-main--sized-main & {
+      /* The outer shell's size, not the size of a main around this shell. The
+         extra class outranks the inherited size above. */
+      font-size: calc(var(--shell-header-step) * 4);
+      line-height: var(--shell-leading);
+    }
+  }
+
+  &:where(.ui-shell--size-sm) {
+    --shell-header-step: calc(0.875rem / 4);
+    --shell-leading: var(--text-sm--line-height);
+  }
+
+  &:where(.ui-shell--size-md) {
+    --shell-header-step: calc(1rem / 4);
+    --shell-leading: var(--text-base--line-height);
+  }
+
+  &:where(.ui-shell--size-lg) {
+    --shell-header-step: calc(1.125rem / 4);
+    --shell-leading: var(--text-lg--line-height);
+  }
+}
+
+@utility ui-shell-facing-border {
+  &:is(.ui-shell-footer, .ui-shell-sidebar-footer) {
+    @apply border-bs-(length:--border-width);
+  }
+
+  &:is(.ui-shell-header, .ui-shell-main-header, .ui-shell-sidebar-header) {
+    @apply border-be-(length:--border-width);
+  }
+
+  .ui-shell-sidebar--side-end:dir(ltr) > & {
+    @apply border-l-(length:--border-width);
+  }
+
+  .ui-shell-sidebar--side-end:dir(rtl) > & {
+    @apply border-r-(length:--border-width);
+  }
+
+  .ui-shell-sidebar--side-start:dir(ltr) > & {
+    /* The column follows the shell direction; the body can have its own dir. */
+    @apply border-r-(length:--border-width);
+  }
+
+  .ui-shell-sidebar--side-start:dir(rtl) > & {
+    @apply border-l-(length:--border-width);
+  }
+}
+
+@utility ui-shell-header {
+  @apply @container/shell-header;
+  /* Each bar is a style container for the ui-shell-* variants. */
+  container-name: shell-header shell-bar;
+  grid-row: header;
+  box-sizing: border-box;
+  min-height: calc(var(--shell-header-height) + var(--shell-facing-border, 0px));
+  z-index: 6;
+  --shell-header-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-header-space), 1px));
+  --shell-bar-inset: round(var(--shell-header-step) * var(--shell-header-space), 1px);
+
+  & > * > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
+    /* Exclude carousel borders from the header height, then extend navigation
+       bars over the carousel and header edges. */
+    --nav-block-size: calc(var(--shell-header-height) - 2 * var(--carousel-border,0px));
+    --nav-edge-end: calc(var(--carousel-border,0px) + var(--shell-facing-border,0px));
+  }
+
+  & > .ui-shell-main-band > .ui-shell-bar-part > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
+    --nav-block-size: calc(var(--shell-header-height) - 2 * var(--carousel-border,0px));
+    --nav-edge-end: calc(var(--carousel-border,0px) + var(--shell-facing-border,0px));
+  }
+
+  &:where(.ui-shell-header--p-0) {
+    --shell-header-space: 0;
+
+    .ui-shell:has(> &) {
+      --shell-header-space: 0;
+    }
+  }
+
+  &:where(.ui-shell-header--p-1) {
+    --shell-header-space: 1;
+
+    .ui-shell:has(> &) {
+      --shell-header-space: 1;
+    }
+  }
+
+  &:where(.ui-shell-header--p-2) {
+    --shell-header-space: 2;
+
+    .ui-shell:has(> &) {
+      --shell-header-space: 2;
+    }
+  }
+
+  &:where(.ui-shell-header--p-3) {
+    --shell-header-space: 3;
+
+    .ui-shell:has(> &) {
+      --shell-header-space: 3;
+    }
+  }
+
+  &:where(.ui-shell-header--p-4) {
+    --shell-header-space: 4;
+
+    .ui-shell:has(> &) {
+      --shell-header-space: 4;
+    }
+  }
+
+  &:where(.ui-shell-header--p-5) {
+    --shell-header-space: 5;
+
+    .ui-shell:has(> &) {
+      --shell-header-space: 5;
+    }
+  }
+
+  &:where(.ui-shell-header--p-6) {
+    --shell-header-space: 6;
+
+    .ui-shell:has(> &) {
+      --shell-header-space: 6;
+    }
+  }
+
+  &:where(.ui-shell-header--border-true) {
+    --border-width: 1px;
+
+    .ui-shell:has(> &) {
+      --shell-header-border: 1px;
+    }
+  }
+
+  &:where(.ui-shell-header--border-false) {
+    --border-width: 0px;
+
+    .ui-shell:has(> &) {
+      --shell-header-border: 0px;
+    }
+  }
+
+  &:where(.ui-shell-header--border-inherit) {
+    .ui-shell:has(> &) {
+      --shell-header-border: var(--border-width,0px);
+    }
+  }
+
+  &:where(.ui-shell-header--sticky) {
+    position: sticky;
+    inset-block-start: var(--shell-top);
+  }
+
+  &:where(.ui-shell-header--stack-center) {
+    @container shell-header (width < 40rem) {
+      & > .ui-shell-main-band:has(> .ui-shell-center) {
+        grid-row-end: span 2;
+        grid-template-rows: subgrid;
+      }
+
+      & > .ui-shell-main-band > .ui-shell-center.ui-shell-bar-part {
+        /* Override the parts' row with the extra class. Only the center moves
+           to row two so outside parts stay aligned with start and end. */
+        grid-column: 1 / -1;
+        grid-row-start: 2;
+      }
+
+      & > .ui-shell-center {
+        grid-column: 1 / -1;
+        grid-row-start: 2;
+      }
+    }
+  }
+}
+
+@utility ui-shell-bar {
+  @apply ui-shell-bar-spaces;
+  grid-column: page;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  /* Span the inner shell but inset parts to its $maxWidth box, respecting the
+     safe area at the screen edge. */
+  padding-right: max(calc(var(--ak-frame-padding) + var(--shell-page-space)), env(safe-area-inset-right));
+  padding-left: max(calc(var(--ak-frame-padding) + var(--shell-page-space)), env(safe-area-inset-left));
+
+  &:has(> .ui-shell-main-band) {
+    @apply ui-shell-bar-fold ui-shell-bar-tracks;
+  }
+
+  &:has(> .ui-shell-center.ui-shell-bar-part--grow-true) {
+    /* A growing center receives twice the free space and stays centered while
+       each side fits within one quarter. */
+    grid-template-columns: 1fr minmax(auto, 2fr) 1fr;
+  }
+
+  &:not(:has(> .ui-shell-center, > .ui-shell-main-band, > .ui-shell-bar-part--grow-true)) {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  & > * > .ui-carousel:has(> .ui-nav.ui-nav--layout-horizontal) {
+    align-self: stretch;
+    margin-block: 0;
+    padding-block: 0;
+    /* The region scrolls, so rounded corners would clip a bar at its edge. */
+    border-radius: 0 !important;
+  }
+
+  & > * > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
+    /* Clear block margins to keep the covering navigation inside its root.
+       Extend over both --nav-edge-* widths with matching padding so the
+       scroller doesn't clip edge bars. */
+    align-items: center;
+    margin-top: calc(-1 * var(--nav-edge-start, 0px)) !important;
+    margin-bottom: calc(-1 * var(--nav-edge-end, 0px)) !important;
+    padding-top: var(--nav-edge-start, 0px);
+    padding-bottom: var(--nav-edge-end, 0px);
+    /* Without block padding, edge bars measure from the region's height
+       alone. */
+    --nav-bar-gap: 0px;
+    border-radius: 0 !important;
+  }
+
+  & > .ui-shell-main-band:has(> .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
+    align-self: stretch;
+  }
+
+  & > .ui-shell-main-band:has(> .ui-shell-bar-part > .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
+    /* The same goes for a part in a content area, which stretches with its
+       area. */
+    align-self: stretch;
+  }
+
+  & > .ui-shell-main-band > .ui-shell-bar-part:has(> .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
+    align-self: stretch;
+  }
+
+  & > .ui-shell-main-band > .ui-shell-bar-part > .ui-carousel:has(> .ui-nav.ui-nav--layout-horizontal) {
+    align-self: stretch;
+    margin-block: 0;
+    padding-block: 0;
+    border-radius: 0 !important;
+  }
+
+  & > .ui-shell-main-band > .ui-shell-bar-part > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
+    align-items: center;
+    margin-top: calc(-1 * var(--nav-edge-start, 0px)) !important;
+    margin-bottom: calc(-1 * var(--nav-edge-end, 0px)) !important;
+    padding-top: var(--nav-edge-start, 0px);
+    padding-bottom: var(--nav-edge-end, 0px);
+    --nav-bar-gap: 0px;
+    border-radius: 0 !important;
+  }
+
+  & > .ui-shell-center:has(> .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
+    align-self: stretch;
+  }
+
+  & > .ui-shell-end:has(> .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
+    align-self: stretch;
+  }
+
+  & > .ui-shell-start:has(> .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
+    /* Stretch the carousel hosting horizontal navigation so centered rows can
+       extend their bars to the edges. */
+    align-self: stretch;
+  }
+
+  .ui-shell--paged > &:has(~ .ui-shell) {
+    /* Pad from the adjacent shell's $maxWidth box to align with its sidebar
+       rows at default spacing. Skip outer sidebar compensation to maintain
+       alignment. Look for siblings here because :has() on the outer shell makes
+       Chrome restyle the page on each toggle. */
+    --shell-main-max-width: calc(var(--shell-max-width) - 2 * var(--ak-frame-padding));
+    --shell-comp-start: 0px;
+    --shell-comp-end: 0px;
+  }
+
+  .ui-shell--paged > .ui-shell ~ & {
+    --shell-main-max-width: calc(var(--shell-max-width) - 2 * var(--ak-frame-padding));
+    --shell-comp-start: 0px;
+    --shell-comp-end: 0px;
+  }
+}
+
+@utility ui-shell-bar-part {
+  display: flex;
+  align-items: center;
+  gap: --spacing(2);
+
+  .ui-shell-bar > .ui-shell-main-band > & {
+    grid-row-start: 1;
+  }
+
+  .ui-shell-main-header > & {
+    grid-row-start: 1;
+  }
+
+  &:where(.ui-shell-bar-part--shrink-true) {
+    max-width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    overflow: clip;
+    overflow-clip-margin: 0.25rem;
+  }
+
+  &:where(.ui-shell-bar-part--shrink-false) {
+    min-width: auto;
+
+    /* A side track can be narrower than its part, and the part must not wrap
+       to fit. It takes room from the area instead. */
+    &:has(~ .ui-shell-main-band) {
+      min-width: max-content;
+    }
+
+    .ui-shell-main-band ~ & {
+      min-width: max-content;
+    }
+
+    /* With a center part, a main header has the tracks of a plain bar, so
+       text can wrap like in a bar. */
+    .ui-shell-main-header:not(:has(> .ui-shell-center)) > & {
+      min-width: max-content;
+    }
+  }
+}
+
+@utility ui-shell-start {
+  grid-column: 1;
+
+  &:has(~ .ui-shell-main-band) {
+    margin-inline-end: --spacing(2);
+  }
+
+  .ui-shell-main-header > & {
+    margin-inline-end: --spacing(2);
+  }
+
+  &:where(.ui-shell-start--shrink-true) {
+    &:has(~ .ui-shell-main-band) {
+      max-width: calc(100% - (--spacing(2)));
+    }
+
+    .ui-shell-main-header > & {
+      max-width: calc(100% - (--spacing(2)));
+    }
+  }
+}
+
+@utility ui-shell-center {
+  grid-column: 2;
+
+  .ui-shell-bar > .ui-shell-main-band > & {
+    grid-column: 2;
+  }
+}
+
+@utility ui-shell-end {
+  grid-column: 3;
+
+  .ui-shell-main-band ~ & {
+    margin-inline-start: --spacing(2);
+  }
+
+  .ui-shell-main-header > & {
+    margin-inline-start: --spacing(2);
+  }
+
+  &:where(.ui-shell-end--shrink-true) {
+    .ui-shell-main-band ~ & {
+      max-width: calc(100% - (--spacing(2)));
+    }
+
+    .ui-shell-main-header > & {
+      max-width: calc(100% - (--spacing(2)));
+    }
+  }
+}
+
+@utility ui-shell-footer {
+  /* The footer ends the sidebar columns, pushing sticky sidebar bodies up
+     without a fixed footer height. */
+  @apply @container/shell-footer;
+  container-name: shell-footer shell-bar;
+  grid-row: footer;
+  box-sizing: border-box;
+  min-height: calc(var(--shell-footer-height) + var(--shell-facing-border, 0px));
+  z-index: 5;
+  --shell-footer-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-footer-space), 1px));
+  --shell-bar-inset: round(var(--shell-header-step) * var(--shell-footer-space), 1px);
+
+  & > * > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
+    /* Exclude the bottom safe area and carousel borders from available footer
+       height so navigation bars reach the inner edge. */
+    --nav-block-size: calc(var(--shell-footer-height) - env(safe-area-inset-bottom) - 2 * var(--carousel-border,0px));
+  }
+
+  & > .ui-shell-main-band > .ui-shell-bar-part > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
+    --nav-block-size: calc(var(--shell-footer-height) - env(safe-area-inset-bottom) - 2 * var(--carousel-border,0px));
+  }
+
+  &:where(.ui-shell-footer--p-0) {
+    --shell-footer-space: 0;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-space: 0;
+    }
+  }
+
+  &:where(.ui-shell-footer--p-1) {
+    --shell-footer-space: 1;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-space: 1;
+    }
+  }
+
+  &:where(.ui-shell-footer--p-2) {
+    --shell-footer-space: 2;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-space: 2;
+    }
+  }
+
+  &:where(.ui-shell-footer--p-3) {
+    --shell-footer-space: 3;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-space: 3;
+    }
+  }
+
+  &:where(.ui-shell-footer--p-4) {
+    --shell-footer-space: 4;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-space: 4;
+    }
+  }
+
+  &:where(.ui-shell-footer--p-5) {
+    --shell-footer-space: 5;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-space: 5;
+    }
+  }
+
+  &:where(.ui-shell-footer--p-6) {
+    --shell-footer-space: 6;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-space: 6;
+    }
+  }
+
+  &:where(.ui-shell-footer--border-true) {
+    --border-width: 1px;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-border: 1px;
+    }
+  }
+
+  &:where(.ui-shell-footer--border-false) {
+    --border-width: 0px;
+
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-border: 0px;
+    }
+  }
+
+  &:where(.ui-shell-footer--border-inherit) {
+    .ui-shell:has(> &.ui-shell-footer--sticky) {
+      --shell-footer-border: var(--border-width,0px);
+    }
+  }
+
+  &:where(.ui-shell-footer--sticky) {
+    position: sticky;
+    inset-block-end: 0;
+  }
+}
+
+@utility ui-shell-sidebar {
+  --shell-sidebar-head: 0px;
+  /* Let the column delay display removal until the fold ends. Show the panel
+     immediately on opening. Transitioning display on the panel itself would
+     make Chrome mark it inert during closing and restyle every descendant
+     through inherited inertness.
+     https://github.com/w3c/csswg-drafts/issues/8389 */
+  /* Reversing an opening shortens the fold. Transition visibility with width so
+     the panel leaves the tab order as the fold ends, even before the display
+     delay expires. A -0.01ms delay makes the opening panel immediately
+     focusable and avoids another Chrome restyle next frame. min() restores zero
+     visibility delay on close. */
+  --shell-panel-display: flex;
+  transition-property: width, visibility, --shell-panel-display;
+  transition-duration: var(--shell-time), var(--shell-time), 0s;
+  transition-delay:
+    0s, min(0s, var(--shell-panel-delay, -0.01ms)),
+    var(--shell-panel-delay, 0s);
+  transition-timing-function: var(--shell-ease);
+  /* Only the panel display needs a discrete transition. Chrome can style the
+     column before its style sheet loads, such as when the page gets focus. A
+     discrete width transition would then start from auto and show a closed
+     column as open for the first part of the fold. */
+  transition-behavior: normal, normal, allow-discrete;
+  display: flex;
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  z-index: 2;
+  width: var(--shell-slot-width);
+  overflow: clip;
+
+  &.ui-shell-sidebar--side-end {
+    /* Keep the panel's offset while its own column closes or collapses. */
+    --shell-sidebar-head: calc(var(--shell-main-head) * (1 - var(--shell-end-1-from-main)));
+    /* A main-aligned column folds above the header because the header expands
+       immediately. Keep open columns below header popovers. */
+    z-index: calc(2 + 2 * var(--shell-end-1-from-main) * var(--shell-header-free-1));
+  }
+
+  &:has(> .ui-shell-sidebar-panel:not([data-open])) {
+    /* Follow the panel's state once streamed HTML includes it. Until then use
+       the column's data-open below. */
+    width: 0;
+    visibility: hidden;
+    --shell-panel-display: none;
+    --shell-panel-delay: var(--shell-time);
+  }
+
+  &:not([data-open]):not(:has(> .ui-shell-sidebar-panel)) {
+    width: 0;
+    visibility: hidden;
+    /* Set display before the closed panel arrives so it can't flash during the
+       delay. */
+    --shell-panel-display: none;
+  }
+
+  /* Override caller display classes so closed panels leave both the tab order
+     and accessibility tree. */
+  & > .ui-shell-sidebar-panel:not([data-open]) {
+    display: var(--shell-panel-display);
+  }
+
+  .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end {
+    --shell-sidebar-head: calc(var(--shell-main-head) * var(--shell-header-free-1) * (1 - var(--shell-end-2-from-main)));
+    z-index: calc(2 + 2 * var(--shell-end-2-from-main) * var(--shell-header-free-2));
+  }
+
+  &:where(.ui-shell-sidebar--side-start) {
+    grid-column: start-1;
+
+    .ui-shell-sidebar--side-start ~ & {
+      grid-column: start-2;
+    }
+  }
+
+  &:where(.ui-shell-sidebar--side-end) {
+    grid-column: end-1;
+
+    .ui-shell-sidebar--side-end ~ & {
+      grid-column: end-2;
+    }
+  }
+
+  &:where(.ui-shell-sidebar--width-3xs) {
+    /* A default button is one line tall. The body, group, and button padding
+       each round to a whole pixel per side, and the facing edge adds 1px. */
+    --shell-slot-width: calc(1lh + 2 * (round(--spacing(3), 1px) + round(var(--spacing), 1px) + round(--spacing(2), 1px)) + 1px);
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)) {
+      --shell-end-1-width: calc(1lh + 2 * (round(--spacing(3), 1px) + round(var(--spacing), 1px) + round(--spacing(2), 1px)) + 1px);
+    }
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
+      --shell-start-1-width: calc(1lh + 2 * (round(--spacing(3), 1px) + round(var(--spacing), 1px) + round(--spacing(2), 1px)) + 1px);
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end) {
+      --shell-end-2-width: calc(1lh + 2 * (round(--spacing(3), 1px) + round(var(--spacing), 1px) + round(--spacing(2), 1px)) + 1px);
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-start ~ &.ui-shell-sidebar--side-start) {
+      --shell-start-2-width: calc(1lh + 2 * (round(--spacing(3), 1px) + round(var(--spacing), 1px) + round(--spacing(2), 1px)) + 1px);
+    }
+  }
+
+  &:where(.ui-shell-sidebar--width-xs) {
+    --shell-slot-width: 10rem;
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)) {
+      --shell-end-1-width: 10rem;
+    }
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
+      --shell-start-1-width: 10rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end) {
+      --shell-end-2-width: 10rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-start ~ &.ui-shell-sidebar--side-start) {
+      --shell-start-2-width: 10rem;
+    }
+  }
+
+  &:where(.ui-shell-sidebar--width-sm) {
+    --shell-slot-width: 12rem;
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)) {
+      --shell-end-1-width: 12rem;
+    }
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
+      --shell-start-1-width: 12rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end) {
+      --shell-end-2-width: 12rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-start ~ &.ui-shell-sidebar--side-start) {
+      --shell-start-2-width: 12rem;
+    }
+  }
+
+  &:where(.ui-shell-sidebar--width-md) {
+    --shell-slot-width: 16rem;
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)) {
+      --shell-end-1-width: 16rem;
+    }
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
+      --shell-start-1-width: 16rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end) {
+      --shell-end-2-width: 16rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-start ~ &.ui-shell-sidebar--side-start) {
+      --shell-start-2-width: 16rem;
+    }
+  }
+
+  &:where(.ui-shell-sidebar--width-lg) {
+    --shell-slot-width: 20rem;
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)) {
+      --shell-end-1-width: 20rem;
+    }
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
+      --shell-start-1-width: 20rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end) {
+      --shell-end-2-width: 20rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-start ~ &.ui-shell-sidebar--side-start) {
+      --shell-start-2-width: 20rem;
+    }
+  }
+
+  &:where(.ui-shell-sidebar--width-xl) {
+    --shell-slot-width: 24rem;
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)) {
+      --shell-end-1-width: 24rem;
+    }
+
+    .ui-shell:has(> &.ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
+      --shell-start-1-width: 24rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end) {
+      --shell-end-2-width: 24rem;
+    }
+
+    .ui-shell:has(> .ui-shell-sidebar--side-start ~ &.ui-shell-sidebar--side-start) {
+      --shell-start-2-width: 24rem;
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-false) {
+    &.ui-shell-sidebar {
+      width: 0;
+      visibility: hidden;
+      --shell-panel-display: none;
+      --shell-panel-delay: var(--shell-time);
+    }
+
+    & > .ui-shell-sidebar-panel {
+      display: var(--shell-panel-display);
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-md):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @max-md/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-3xl):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @max-3xl/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-4xl):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @max-4xl/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-5xl):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @max-5xl/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-6xl):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @max-6xl/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-max-md):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @md/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-max-3xl):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @3xl/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-max-4xl):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @4xl/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-max-5xl):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @5xl/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  &:where(.ui-shell-sidebar--show-max-6xl):where(:not(.ui-shell > .ui-shell > *)) {
+    @variant @6xl/shell {
+      &.ui-shell-sidebar {
+        width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
+      }
+
+      & > .ui-shell-sidebar-panel {
+        display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  /* Direct child shells use $show and shell size to determine slot fit. The
+     panel queries that flag and hides immediately on loss of fit. Only this
+     sidebar needs restyling. Match width specificity so closing can still
+     collapse the column. Firefox styles before the outer shell has a size. Show
+     the column until measurement to avoid an opening animation on load. */
+  @container shell (width >= 0px) {
+    &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
+      --shell-sidebar-fit: var(--shell-start-1-fit);
+    }
+
+    &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start) {
+      --shell-sidebar-fit: var(--shell-start-2-fit);
+    }
+
+    &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)) {
+      --shell-sidebar-fit: var(--shell-end-1-fit);
+    }
+
+    &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end) {
+      --shell-sidebar-fit: var(--shell-end-2-fit);
+    }
+  }
+
+  &:where(.ui-shell > .ui-shell > *) {
+    width: calc(var(--shell-slot-width) * var(--shell-sidebar-fit));
+
+    & > .ui-shell-sidebar-panel {
+      @container style(--shell-sidebar-fit: 0) {
+        display: none;
+      }
+    }
+  }
+
+  /* Keep the revealed panel stationary during folding. The side class overrides
+     panel alignment. */
+  &:where(.ui-shell-sidebar--reveal-place) {
+    &.ui-shell-sidebar--side-end > .ui-shell-sidebar-panel {
+      align-self: flex-end;
+    }
+
+    &.ui-shell-sidebar--side-start > .ui-shell-sidebar-panel {
+      align-self: flex-start;
+    }
+  }
+
+  &:where(.ui-shell-sidebar--reveal-zoom) {
+    &.ui-shell-sidebar {
+      transition-property: width, visibility, --shell-reveal,
+        --shell-panel-display;
+      transition-duration:
+        var(--shell-time), var(--shell-time), var(--shell-time), 0s;
+      transition-delay:
+        0s, min(0s, var(--shell-panel-delay, -0.01ms)), 0s,
+        var(--shell-panel-delay, 0s);
+      transition-behavior: normal, normal, normal, allow-discrete;
+    }
+
+    &.ui-shell-sidebar--side-end {
+      --shell-reveal: calc(var(--shell-end-1-open) * var(--shell-end-1-fit));
+    }
+
+    &.ui-shell-sidebar--side-end:dir(ltr) > .ui-shell-sidebar-panel {
+      transform-origin: 100% 0;
+    }
+
+    &.ui-shell-sidebar--side-end:dir(rtl) > .ui-shell-sidebar-panel {
+      transform-origin: 0 0;
+    }
+
+    &.ui-shell-sidebar--side-start {
+      /* Animate on the persistent column because a closed panel has no box.
+         This allows entry animation without animating a sidebar already open at
+         first render. */
+      --shell-reveal: calc(var(--shell-start-1-open) * var(--shell-start-1-fit));
+    }
+
+    &.ui-shell-sidebar--side-start:dir(ltr) > .ui-shell-sidebar-panel {
+      /* Anchor zoom to the top outer corner using the shell's direction. */
+      transform-origin: 0 0;
+    }
+
+    &.ui-shell-sidebar--side-start:dir(rtl) > .ui-shell-sidebar-panel {
+      transform-origin: 100% 0;
+    }
+
+    & > .ui-shell-sidebar-panel {
+      opacity: var(--shell-reveal);
+      scale: calc(0.95 + 0.05 * var(--shell-reveal));
+    }
+
+    & > .ui-shell-sidebar-panel > * {
+      /* Stop the animated value here to spare descendants from per-frame
+         restyles. */
+      --shell-reveal: initial;
+    }
+
+    .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end {
+      --shell-reveal: calc(var(--shell-end-2-open) * var(--shell-end-2-fit));
+    }
+
+    .ui-shell-sidebar--side-start ~ &.ui-shell-sidebar--side-start {
+      --shell-reveal: calc(var(--shell-start-2-open) * var(--shell-start-2-fit));
+    }
+  }
+
+  &:where(.ui-shell-sidebar--sticky) {
+    & > .ui-shell-sidebar-panel {
+      position: sticky;
+      inset-block-start: calc(var(--shell-top) + var(--shell-head) + var(--shell-sidebar-head));
+      /* Use cqb only in a size container. Its small viewport fallback falls
+         short when mobile browser bars collapse, so follow the dynamic viewport
+         elsewhere. */
+      max-height: calc(100dvh - var(--shell-top) - var(--shell-head) - var(--shell-sidebar-head) - var(--shell-foot));
+    }
+
+    @container (min-height: 0px) {
+      & > .ui-shell-sidebar-panel {
+        max-height: calc(100cqb - var(--shell-top) - var(--shell-head) - var(--shell-sidebar-head) - var(--shell-foot));
+      }
+    }
+  }
+}
+
+@utility ui-shell-sidebar-panel {
+  /* Keep panel width fixed during folding. A resizing query container makes
+     WebKit restyle all descendants and redo layout every frame. */
+  @apply @container/shell-sidebar;
+  box-sizing: border-box;
+  width: var(--shell-slot-width);
+  min-height: 0;
+  flex: auto;
+  display: flex;
+  /* A body reaches over the facing edge only while this padding plus the
+     body's margin is zero. */
+  --shell-panel-padding: var(--ak-frame-padding);
+  /* Stop the inherited closing delay here to avoid restyling panel content. */
+  --shell-panel-delay: initial;
+
+  .ui-shell-sidebar--side-end > & {
+    align-self: flex-start;
+  }
+
+  .ui-shell-sidebar--side-start > & {
+    /* End alignment keeps an overflowing panel against its facing edge while
+       the column folds. */
+    align-self: flex-end;
+  }
+}
+
+@utility ui-shell-sidebar-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: calc(var(--shell-local-header-height) + var(--shell-facing-border, 0px));
+  padding-block: 0 !important;
+  --shell-local-header-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-sidebar-header-space,var(--shell-header-space)), 1px));
+  --shell-bar-inset: round(var(--shell-header-step) * var(--shell-sidebar-header-space,var(--shell-header-space)), 1px);
+
+  &:where(.ui-shell-sidebar-header--p-0) {
+    --shell-sidebar-header-space: 0;
+  }
+
+  &:where(.ui-shell-sidebar-header--p-1) {
+    --shell-sidebar-header-space: 1;
+  }
+
+  &:where(.ui-shell-sidebar-header--p-2) {
+    --shell-sidebar-header-space: 2;
+  }
+
+  &:where(.ui-shell-sidebar-header--p-3) {
+    --shell-sidebar-header-space: 3;
+  }
+
+  &:where(.ui-shell-sidebar-header--p-4) {
+    --shell-sidebar-header-space: 4;
+  }
+
+  &:where(.ui-shell-sidebar-header--p-5) {
+    --shell-sidebar-header-space: 5;
+  }
+
+  &:where(.ui-shell-sidebar-header--p-6) {
+    --shell-sidebar-header-space: 6;
+  }
+}
+
+@utility ui-shell-sidebar-body {
+  min-height: 0;
+  flex: auto;
+  overflow-y: auto;
+  border-radius: 0 !important;
+  /* Scrollers clip at the padding box. Extend flush bodies over the facing edge
+     with matching padding so covering navigation bars can reach it. Persistent
+     scrollbars also cover it. Use physical edges because body direction can
+     differ. Skip either positive or negative offsets from panel padding and
+     body margin. Reset both sides for nested shells. */
+  --shell-seam-left: 0px;
+  --shell-seam-right: 0px;
+
+  &:has(> .ui-nav--fill) {
+    /* A flex column fits a filling navigation to the body's height. */
+    display: flex;
+    flex-direction: column;
+  }
+
+  & > .ui-nav.ui-vertical.ak-frame-cover:dir(ltr) {
+    /* A covering column meets the inner side of the edge, so its edge bars add
+       the reach to its own border. */
+    --nav-edge-start: calc(var(--ak-frame-border) + var(--shell-seam-left));
+    --nav-edge-end: calc(var(--ak-frame-border) + var(--shell-seam-right));
+  }
+
+  & > .ui-nav.ui-vertical.ak-frame-cover:dir(rtl) {
+    --nav-edge-start: calc(var(--ak-frame-border) + var(--shell-seam-right));
+    --nav-edge-end: calc(var(--ak-frame-border) + var(--shell-seam-left));
+  }
+
+  .ui-shell-sidebar--side-end:dir(ltr) > .ui-shell-sidebar-panel > & {
+    --shell-seam-left: calc(var(--shell-facing-border,0px) * (1 - abs(sign(var(--shell-panel-padding,0px) + var(--ak-frame-margin)))));
+  }
+
+  .ui-shell-sidebar--side-end:dir(rtl) > .ui-shell-sidebar-panel > & {
+    --shell-seam-right: calc(var(--shell-facing-border,0px) * (1 - abs(sign(var(--shell-panel-padding,0px) + var(--ak-frame-margin)))));
+  }
+
+  .ui-shell-sidebar-panel > &:has(> .ui-nav.ui-vertical.ak-frame-cover) {
+    /* The panel selector outranks the margin and padding of the frame. */
+    margin-right: calc(var(--ak-frame-margin) - var(--shell-seam-right));
+    margin-left: calc(var(--ak-frame-margin) - var(--shell-seam-left));
+    padding-right: calc(var(--ak-frame-padding) + var(--shell-seam-right));
+    padding-left: calc(var(--ak-frame-padding) + var(--shell-seam-left));
+  }
+
+  .ui-shell-sidebar-panel > &:has(> .ui-nav.ui-vertical.ak-frame-cover):dir(ltr) {
+    /* The scrollbar takes its room from the end padding. */
+    padding-right: max(0px, var(--ak-frame-padding) + var(--shell-seam-right) - var(--scrollbar-room));
+  }
+
+  .ui-shell-sidebar-panel > &:has(> .ui-nav.ui-vertical.ak-frame-cover):dir(rtl) {
+    padding-left: max(0px, var(--ak-frame-padding) + var(--shell-seam-left) - var(--scrollbar-room));
+  }
+
+  .ui-shell-sidebar--side-start:dir(ltr) > .ui-shell-sidebar-panel > & {
+    --shell-seam-right: calc(var(--shell-facing-border,0px) * (1 - abs(sign(var(--shell-panel-padding,0px) + var(--ak-frame-margin)))));
+  }
+
+  .ui-shell-sidebar--side-start:dir(rtl) > .ui-shell-sidebar-panel > & {
+    --shell-seam-left: calc(var(--shell-facing-border,0px) * (1 - abs(sign(var(--shell-panel-padding,0px) + var(--ak-frame-margin)))));
+  }
+}
+
+@utility ui-shell-main {
+  grid-column: main-start/shell-end;
+  grid-row: main-start/body-end;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  /* Without $py, the body uses its gutter and the intro its own spacing. Match
+     the body end to the default intro start. Reset both so nested mains use
+     their own values. */
+  --shell-main-py: initial;
+  --shell-main-intro-pbs: initial;
+  --scrollport-start: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head));
+  --shell-outer-start-1-width: var(--shell-start-1-width);
+  --shell-outer-start-2-width: var(--shell-start-2-width);
+  --shell-outer-end-1-width: var(--shell-end-1-width);
+  --shell-outer-end-2-width: var(--shell-end-2-width);
+
+  @variant ui-base {
+    /* Let $center="outer" query the nearest main for visible, open sidebars.
+       Their widths stay constant on toggles. Zero specificity allows caller
+       container names. */
+    container-name: shell-main;
+  }
+
+  /* Publish flags only where needed to avoid WebKit restyling all of main on
+     unrelated toggles. A shell directly inside another shell and a body
+     directly inside main skip these queries. The outermost main can exclude
+     nested mains. Deeper levels must include queries further inside because
+     selectors can't find the nearest main at arbitrary depth. */
+  &:not(.ui-shell-main *):has(
+      :is(
+          .ui-shell-center-outer:not(.ui-shell > *),
+          .ui-shell-main-body--center-outer:not(.ui-shell-main > *)
+        ):not(.ui-shell-main .ui-shell-main *)
+    ),
+  &:is(.ui-shell-main *):has(
+      .ui-shell-center-outer:not(.ui-shell > *),
+      .ui-shell-main-body--center-outer:not(.ui-shell-main > *)
+    ) {
+    --shell-main-start-1-open: calc(var(--shell-start-1-open) * var(--shell-start-1-fit));
+    --shell-main-start-2-open: calc(var(--shell-start-2-open) * var(--shell-start-2-fit));
+    --shell-main-end-1-open: calc(var(--shell-end-1-open) * var(--shell-end-1-fit));
+    --shell-main-end-2-open: calc(var(--shell-end-2-open) * var(--shell-end-2-fit));
+  }
+
+  /* A directly nested shell lacks a size container. Publish only the
+     breakpoints its headers use for $show so they can change independently and
+     WebKit won't restyle main throughout a fold. Static headers publish nothing
+     on the shell. */
+  .ui-shell > .ui-shell > & {
+
+    &:has(
+        > :is(.ui-shell-main-header--show-md, .ui-shell-main-header--show-max-md)
+      ) {
+      --shell-at-md: clamp(0, var(--shell-breakpoint) - 27, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-3xl, .ui-shell-main-header--show-max-3xl)
+      ) {
+      --shell-at-3xl: clamp(0, var(--shell-breakpoint) - 47, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-4xl, .ui-shell-main-header--show-max-4xl)
+      ) {
+      --shell-at-4xl: clamp(0, var(--shell-breakpoint) - 55, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-5xl, .ui-shell-main-header--show-max-5xl)
+      ) {
+      --shell-at-5xl: clamp(0, var(--shell-breakpoint) - 63, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-6xl, .ui-shell-main-header--show-max-6xl)
+      ) {
+      --shell-at-6xl: clamp(0, var(--shell-breakpoint) - 71, 1);
+    }
+  }
+
+  .ui-shell .ui-shell:not(.ui-shell .ui-shell .ui-shell) > & {
+    --shell-below-b: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head));
+  }
+
+  .ui-shell--paged > & {
+    /* The shell's `$maxWidth` sets the column unless main sets its own. */
+    --shell-main-max-width: var(--shell-max-width);
+  }
+
+  .ui-shell:not(.ui-shell *) > & {
+    /* Nested shells inside main also clear its sticky local header. Only the
+       first two levels publish offsets: the supported third level consumes
+       them. */
+    --shell-below-a: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head));
+  }
+
+  /* Each size targets 42em of main text. Use rem because bars keep the shell's
+     font. Doubling the class beats the nested shell reset. */
+  &:where(.ui-shell-main--size-sm) {
+    .ui-shell.ui-shell:has(> &) {
+      --shell-main-max-width: 36.75rem;
+    }
+  }
+
+  /* The registered width resolves against main's own text, so every part keeps
+     the same column. An unregistered 1em follows the parent where Prose reads
+     it. */
+  &:where(.ui-shell-main--sized-main) {
+    /* The spacing inside a sized main follows its text size, not the
+       shell's. */
+    @apply ui-spacing-em;
+    --prose-size: 1em;
+    --shell-main-max-width: 42em;
+  }
+
+  &:where(.ui-shell-main--size-md) {
+    .ui-shell.ui-shell:has(> &) {
+      --shell-main-max-width: 42rem;
+    }
+  }
+
+  &:where(.ui-shell-main--size-lg) {
+    .ui-shell.ui-shell:has(> &) {
+      --shell-main-max-width: 47.25rem;
+    }
+  }
+}
+
+@utility ui-shell-main-header {
+  /* Restore the bar's spacing step inside a main with larger text. */
+  @apply ui-spacing-em;
+  grid-column-start: 1;
+  grid-column-end: calc(2 + var(--shell-header-free-1) + var(--shell-header-free-1) * var(--shell-header-free-2));
+  grid-row: main-header;
+  box-sizing: border-box;
+  min-height: calc(var(--shell-main-header-height) + var(--shell-facing-border, 0px));
+  align-content: center;
+  padding-block: 0 !important;
+  z-index: 3;
+  --shell-main-header-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-main-header-space), 1px));
+  --shell-content-end-space: calc(max(0px, var(--shell-end-1-space)) * var(--shell-header-free-1) + max(0px, var(--shell-end-2-space)) * var(--shell-header-free-1) * var(--shell-header-free-2));
+  /* Adjust the minimum side inset by the difference from the default three
+     steps, rounding both like bar heights. Keep the column on the body gutter
+     until that inset reaches it. The default adds zero so custom gutter lengths
+     still align. */
+  --shell-track-gutter: max(0px, calc(var(--shell-gutter) + round(var(--shell-header-step) * var(--shell-main-header-space), 1px) - var(--shell-bar-space)));
+
+  &:has(> .ui-shell-bar-part) {
+    /* With a Start, Center, or End part, the header uses the tracks of a bar.
+       Other children share the middle track, and aim for the same column. */
+    @apply ui-shell-bar-tracks;
+    --shell-bar-end-space: var(--shell-content-end-space);
+    --shell-bar-padding-start: var(--shell-track-gutter);
+    --shell-bar-padding-end: var(--shell-track-gutter);
+    --shell-bar-edge-start: var(--shell-track-gutter);
+    --shell-bar-edge-end: var(--shell-track-gutter);
+    padding-inline: var(--shell-track-gutter);
+    align-items: center;
+    align-content: stretch;
+    /* Query this flag from children. Following :has() with a selector lacking a
+       class, attribute or tag makes Chrome restyle whole subtrees for unrelated
+       :has() changes. Doubling the class preserves specificity. */
+    --shell-main-header-bars: 1;
+  }
+
+  &:has(> .ui-shell-bar-part):has(> .ui-shell-center) {
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  &:has(> .ui-shell-bar-part):has(> .ui-shell-center.ui-shell-bar-part--grow-true) {
+    grid-template-columns: 1fr minmax(auto, 2fr) 1fr;
+  }
+
+  &:has(> .ui-shell-bar-part) > * > .ui-carousel:has(> .ui-nav.ui-nav--layout-horizontal) {
+    align-self: stretch;
+    margin-block: 0;
+    padding-block: 0;
+    border-radius: 0 !important;
+  }
+
+  &:has(> .ui-shell-bar-part) > * > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
+    /* Extend navigation bars over the facing edge using both --nav-edge-*
+       widths. */
+    align-items: center;
+    margin-top: calc(-1 * var(--nav-edge-start, 0px)) !important;
+    margin-bottom: calc(-1 * var(--nav-edge-end, 0px)) !important;
+    padding-top: var(--nav-edge-start, 0px);
+    padding-bottom: var(--nav-edge-end, 0px);
+    --nav-bar-gap: 0px;
+    border-radius: 0 !important;
+    --nav-block-size: calc(var(--shell-main-header-height) - 2 * var(--carousel-border,0px));
+    --nav-edge-end: calc(var(--carousel-border,0px) + var(--shell-facing-border,0px));
+  }
+
+  .ui-shell-main--sized-main > & {
+    @variant ui-base {
+      /* A bar keeps the shell's text inside a sized main. Zero specificity lets
+         caller text-* classes win. */
+      font-size: calc(var(--shell-header-step) * 4);
+      line-height: var(--shell-leading);
+    }
+  }
+
+  @container style(--shell-main-header-bars: 1) {
+    && > * {
+      grid-column: 2;
+    }
+
+    && > :has(> .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
+      align-self: stretch;
+    }
+  }
+
+  &:where(.ui-shell-main-header--p-0) {
+    --shell-main-header-space: 0;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-space: 0;
+    }
+  }
+
+  &:where(.ui-shell-main-header--p-1) {
+    --shell-main-header-space: 1;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-space: 1;
+    }
+  }
+
+  &:where(.ui-shell-main-header--p-2) {
+    --shell-main-header-space: 2;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-space: 2;
+    }
+  }
+
+  &:where(.ui-shell-main-header--p-3) {
+    --shell-main-header-space: 3;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-space: 3;
+    }
+  }
+
+  &:where(.ui-shell-main-header--p-4) {
+    --shell-main-header-space: 4;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-space: 4;
+    }
+  }
+
+  &:where(.ui-shell-main-header--p-5) {
+    --shell-main-header-space: 5;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-space: 5;
+    }
+  }
+
+  &:where(.ui-shell-main-header--p-6) {
+    --shell-main-header-space: 6;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-space: 6;
+    }
+  }
+
+  &:where(.ui-shell-main-header--border-true) {
+    --border-width: 1px;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-border: 1px;
+    }
+  }
+
+  &:where(.ui-shell-main-header--border-false) {
+    --border-width: 0px;
+
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-border: 0px;
+    }
+  }
+
+  &:where(.ui-shell-main-header--border-inherit) {
+    .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
+      --shell-main-header-border: var(--border-width,0px);
+    }
+  }
+
+  /* `$show` hides the header by the size of its shell. The doubled class
+     outranks the display of the content grid. */
+  &:where(.ui-shell-main-header--show-md):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-md/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-3xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-3xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-4xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-4xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-5xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-5xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-6xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-6xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-md):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @md/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-3xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @3xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-4xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @4xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-5xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @5xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-6xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @6xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  /* In direct child shells each header queries main for its $show breakpoint.
+     As in top-level shells, keep headers visible until the outer shell has a
+     size. */
+  &:where(.ui-shell > .ui-shell > .ui-shell-main > *) {
+    @container shell (width >= 0px) {
+
+      &:where(.ui-shell-main-header--show-md) {
+        @container style(--shell-at-md: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-3xl) {
+        @container style(--shell-at-3xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-4xl) {
+        @container style(--shell-at-4xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-5xl) {
+        @container style(--shell-at-5xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-6xl) {
+        @container style(--shell-at-6xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-md) {
+        @container style(--shell-at-md: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-3xl) {
+        @container style(--shell-at-3xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-4xl) {
+        @container style(--shell-at-4xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-5xl) {
+        @container style(--shell-at-5xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-6xl) {
+        @container style(--shell-at-6xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--sticky) {
+    position: sticky;
+    inset-block-start: calc(var(--shell-top) + var(--shell-head));
+  }
+}
+
+@utility ui-shell-content-grid {
+  @apply transition-[--shell-start-1-space,--shell-start-2-space,--shell-end-1-space,--shell-end-2-space,--shell-outer-start-space,--shell-outer-end-space];
+  @apply duration-(--shell-time) ease-(--shell-ease);
+  /* Animate registered sidebar lengths on each grid to keep content centered
+     without restyling descendants. Clamp each before summing because easing can
+     overshoot zero. A `transition` utility on a main header, intro or body
+     replaces this list, so include both slot and outer spaces. */
+  --shell-start-1-space: calc(var(--shell-start-1-width) * var(--shell-start-1-open) * var(--shell-start-1-fit));
+  --shell-start-2-space: calc(var(--shell-start-2-width) * var(--shell-start-2-open) * var(--shell-start-2-fit));
+  --shell-end-1-space: calc(var(--shell-end-1-width) * var(--shell-end-1-open) * var(--shell-end-1-fit));
+  --shell-end-2-space: calc(var(--shell-end-2-width) * var(--shell-end-2-open) * var(--shell-end-2-fit));
+  /* The open sidebars of the outer shell in a shell with `$center="outer"`.
+     Other shells have none. */
+  --shell-outer-start-space: var(--shell-outer-start,0px);
+  --shell-outer-end-space: var(--shell-outer-end,0px);
+  --shell-start-total: calc(max(0px, var(--shell-start-1-space)) + max(0px, var(--shell-start-2-space)));
+  --shell-end-total: calc(max(0px, var(--shell-end-1-space)) + max(0px, var(--shell-end-2-space)));
+  /* Compensate only within free space beyond the gutter. Keep offsets outside
+     the wide span and use auto tracks for equal growth. With 1fr the center
+     would shift. Header tracks keep the bar inset as a minimum while offsets
+     match the body gutter. */
+  --shell-free: calc(100% - var(--shell-content-end-space) - var(--shell-main-max-width) - var(--shell-gutter) - 2 * var(--shell-popout) - 2 * var(--shell-feature));
+  --shell-offset-start: clamp(0px, calc(var(--shell-free) - var(--shell-gutter)), var(--shell-comp-start));
+  --shell-offset-end: calc(var(--shell-content-end-space) + clamp(0px, calc(var(--shell-free) - var(--shell-gutter)), var(--shell-comp-end)));
+  grid-template-columns: [full-start] var(--shell-offset-start) [wide-start] minmax(var(--shell-track-gutter, var(--shell-gutter)), auto) [feature-start] minmax(0, var(--shell-feature)) [popout-start] minmax(0, var(--shell-popout)) [content-start] minmax(min(var(--shell-main-max-width), max(0px, calc(100% - var(--shell-content-end-space) - 2 * var(--shell-track-gutter, var(--shell-gutter))))), var(--shell-main-max-width)) [content-end] minmax(0, var(--shell-popout)) [popout-end] minmax(0, var(--shell-feature)) [feature-end] minmax(var(--shell-track-gutter, var(--shell-gutter)), auto) [wide-end] var(--shell-offset-end) [full-end];
+  --shell-comp-end: max(0px, calc(var(--shell-start-total) + max(0px, var(--shell-outer-start-space)) - var(--shell-end-total) - max(0px, var(--shell-outer-end-space))));
+  --shell-comp-start: max(0px, calc(var(--shell-end-total) + max(0px, var(--shell-outer-end-space)) - var(--shell-start-total) - max(0px, var(--shell-outer-start-space))));
+  display: grid;
+  justify-content: stretch;
+  min-width: 0;
+  border-radius: 0 !important;
+  /* Grid items do not collapse margins, so the grid spaces its children. */
+  row-gap: var(--shell-content-gap);
+  --shell-content-gap: --spacing(6);
+  /* Publish gutter spacing as frame padding so nested frame corners remain
+     concentric. */
+  --shell-popout: 1rem;
+  --shell-feature: 3.5rem;
+  padding-inline: 0;
+
+  @variant ui-base {
+    & * {
+      /* Keep focused content above a sticky footer when it scrolls into
+         view. */
+      scroll-margin-block-end: var(--shell-foot);
+    }
+  }
+
+  & [id] {
+    /* Fragment targets clear the space above the parts, and at least 1rem, so a
+       table of contents marks the first heading current at the top of the
+       page. */
+    scroll-margin-block-start: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head) + max(1rem, var(--shell-main-intro-pbs, var(--shell-main-py, var(--shell-gutter)))));
+  }
+
+  /* A leading or trailing wide or full band touches the bars around the
+     section. The space between the intro and the body stays. */
+  &:not(.ui-shell-main-intro):has(> :is(.ui-shell-wide, .ui-shell-full):last-child) {
+    padding-block-end: 0;
+  }
+
+  &:not(.ui-shell-main-intro ~ *):has(> :is(.ui-shell-wide, .ui-shell-full):first-child) {
+    padding-block-start: 0;
+  }
+
+  & > .ui-control, & > .ui-badge {
+    /* Keep controls and badges at their content width instead of stretching to
+       the column. */
+    justify-self: flex-start;
+  }
+
+  &:not(:has(> .ui-shell-bar-part)) > .ui-prose:has(> .ui-shell-main-band) {
+    /* Let bands share shell columns while keeping Prose block spacing and
+       unstretched rows. Headers with side parts lack named columns, so Prose
+       there keeps its column layout. */
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: full;
+    align-content: flex-start;
+    /* A column gap on a subgrid would inset its children from the lines. */
+    column-gap: 0;
+    /* Query the Prose flag from children to avoid Chrome restyling whole
+       subtrees for :has() followed by a universal selector. */
+    --shell-prose-bands: 1;
+  }
+
+  @container style(--shell-prose-bands: 1) {
+    @variant ui-base {
+      & > :where(.ui-prose) > * {
+        /* The text of the Prose stays in the content column, and a long line
+           can't widen it. Zero specificity lets a column class place a
+           child. */
+        grid-column: content;
+        min-width: 0;
+      }
+    }
+  }
+}
+
+@utility ui-shell-main-intro {
+  align-content: flex-start;
+  grid-column-start: 1;
+  grid-column-end: calc(2 + var(--shell-intro-free-1) + var(--shell-intro-free-1) * var(--shell-intro-free-2));
+  grid-row: intro;
+  overflow-x: clip;
+  --shell-content-end-space: calc(max(0px, var(--shell-end-1-space)) * var(--shell-intro-free-1) + max(0px, var(--shell-end-2-space)) * var(--shell-intro-free-1) * var(--shell-intro-free-2));
+  /* Use main's $py or fluid spacing above the intro and fluid spacing below. A
+     percentage follows the grid area, excluding sidebars beside the intro but
+     including adjacent end sidebars that start at the body. Round to avoid
+     fractional page heights. Container units here make Chrome restyle query
+     users on each stretched grid layout, including every fold frame. */
+  --shell-main-intro-space: round(clamp(calc(var(--shell-header-step) * 5), 5%, calc(var(--shell-header-step) * 14)), 1px);
+  /* Reserve three steps for the body's start so it aligns with its sidebars.
+     Subtract them from the intro's end to preserve the gap, with three steps as
+     the minimum. */
+  --shell-main-intro-end: var(--shell-main-intro-space);
+  padding-block: var(--shell-main-py, var(--shell-main-intro-space)) var(--shell-main-intro-end);
+  /* Fragment targets can't read a percentage, so they clear the largest space.
+     A table of contents still marks a target current at the top of the page. */
+  --shell-main-intro-pbs: var(--shell-main-py,round(calc(var(--shell-header-step) * 14), 1px));
+
+  &:has(~ .ui-shell-main-body) {
+    --shell-main-intro-end: max(0px, calc(var(--shell-main-intro-space) - round(calc(var(--shell-header-step) * 3), 1px)));
+  }
+}
+
+@utility ui-shell-main-body {
+  align-content: flex-start;
+  grid-column: main;
+  grid-row: body;
+  overflow-x: clip;
+  --shell-content-end-space: 0px;
+  /* The body keeps `$py` from main, or its own gutter, above and below it.
+     After an intro, it starts three bar steps below the intro. */
+  --shell-main-pbs: var(--shell-main-py,var(--shell-gutter));
+  --shell-main-pbe: var(--shell-main-py,var(--shell-gutter));
+  padding-block: var(--shell-main-pbs) var(--shell-main-pbe);
+
+  .ui-shell-main-intro:not(.ui-shell-main-intro--py) ~ & {
+    /* Mirror the default intro start at the body's end. Include adjacent end
+       sidebars that start at the body in the intro's 5% width calculation. */
+    --shell-main-pbe: var(--shell-main-py,round(clamp(calc(var(--shell-header-step) * 5), calc(5% + 0.05 * (max(0px, var(--shell-end-1-space)) * var(--shell-intro-free-1) + max(0px, var(--shell-end-2-space)) * var(--shell-intro-free-1) * var(--shell-intro-free-2))), calc(var(--shell-header-step) * 14)), 1px));
+  }
+
+  .ui-shell-main-intro ~ & {
+    --shell-main-pbs: round(calc(var(--shell-header-step) * 3), 1px);
+  }
+
+  &:where(.ui-shell-main-body--center-outer) {
+    &:not(.ui-shell-main > *) {
+      /* A body directly inside main already reads the sidebars of its shell,
+         so the query would count them twice there. */
+      @apply ui-shell-center-outer;
+    }
+
+    &:not(.ui-shell-main > *) > :not(.ui-shell-center-outer) {
+      /* Stop outer spacing here to avoid restyling content or shifting nested
+         shells on each toggle. Centered shells query main directly. */
+      --shell-outer-start: initial;
+      --shell-outer-end: initial;
+    }
+  }
+}
+
+@utility ui-shell-main-band {
+  display: grid;
+  grid-template-columns: subgrid;
+  min-width: 0;
+
+  .ui-shell-main-band > & {
+    @apply contain-inline-size;
+  }
+
+  .ui-shell-bar > &.ui-shell-main-band:has(> .ui-shell-center.ui-shell-bar-part--grow-true) {
+    grid-template-columns: 1fr minmax(auto, 2fr) 1fr;
+  }
+
+  .ui-shell-bar > &.ui-shell-main-band:has(> .ui-shell-bar-part) {
+    /* The extra class gives these start, center and end tracks enough
+       specificity to override the single track below. */
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: --spacing(2);
+  }
+
+  .ui-shell-bar > &.ui-shell-main-band:has(> .ui-shell-bar-part):not(:has(> .ui-shell-center, > .ui-shell-bar-part--grow-true)) {
+    /* Without a center part, each side part fits its own track, like in a
+       bar. */
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .ui-shell-content-grid > & {
+    @apply contain-inline-size;
+  }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    /* Contain Prose bands so wide content can't widen shell columns. */
+    @apply contain-inline-size;
+  }
+
+  :is(.ui-shell-bar, .ui-shell-main-header:has(> .ui-shell-bar-part)) > & {
+    @apply contain-inline-size;
+    grid-column: 2;
+    grid-row-start: 1;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+}
+
+@utility ui-shell-content {
+  .ui-shell-main-band > & {
+    grid-column: content;
+  }
+
+  .ui-shell-content-grid > & {
+    grid-column: content;
+  }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    grid-column: content;
+  }
+}
+
+@utility ui-shell-popout {
+  .ui-shell-main-band > & {
+    grid-column: popout;
+  }
+
+  .ui-shell-content-grid > & {
+    grid-column: popout;
+  }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    grid-column: popout;
+  }
+}
+
+@utility ui-shell-feature {
+  .ui-shell-main-band > & {
+    grid-column: feature;
+  }
+
+  .ui-shell-content-grid > & {
+    grid-column: feature;
+  }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    grid-column: feature;
+  }
+}
+
+@utility ui-shell-wide {
+  .ui-shell-main-band > & {
+    grid-column: wide;
+  }
+
+  .ui-shell-content-grid > & {
+    grid-column: wide;
+  }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    grid-column: wide;
+  }
+}
+
+@utility ui-shell-full {
+  .ui-shell-main-band > & {
+    grid-column: full;
+  }
+
+  .ui-shell-content-grid > & {
+    grid-column: full;
+  }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    grid-column: full;
+  }
+}

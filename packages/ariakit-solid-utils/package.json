@@ -1,6 +1,6 @@
 {
   "name": "@ariakit/solid-utils",
-  "version": "0.1.8",
+  "version": "0.1.12",
   "description": "Ariakit Solid utilities",
   "keywords": [
     "ariakit",
@@ -29,17 +29,17 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "ariakit build --index-only",
-    "clean": "ariakit clean",
-    "docs": "ariakit docs --write"
+    "build": "ariakit-scripts build --index-only",
+    "clean": "ariakit-scripts clean",
+    "docs": "ariakit-scripts docs --write"
   },
   "dependencies": {
     "@ariakit/utils": "workspace:*"
   },
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
-    "solid-js": "1.9.15",
-    "vitest": "5.0.2"
+    "solid-js": "1.9.21",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "solid-js": "^1.8"

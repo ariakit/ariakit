@@ -1,0 +1,4 @@
+{
+  "title": "Section Epigraph",
+  "description": "A short italic quote under a section heading, in a BlockquoteFigure aligned to the end side of the column with a Blockquote that has $bar={false}, and a BlockquoteCaption with the author and the work in quieter text. The end alignment flips in right-to-left text. Use it to open a docs section, a chapter, or a report with a quote that sets its theme."
+}

@@ -92,7 +92,7 @@ function SpreadDisclosure(props: { recipe: typeof navDisclosureContentBody }) {
 
 // https://github.com/ariakit/ariakit/pull/7587#discussion_r4075703035
 const kindOnlyButton = cv({
-  variants: { $kind: { flat: "kind-flat", bevel: "kind-bevel" } },
+  variants: { $kind: { flat: "kind-flat", segmented: "kind-segmented" } },
 });
 <Button
   // @ts-expect-error An independent recipe that shares $kind with a compatible

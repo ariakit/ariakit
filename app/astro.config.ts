@@ -7,23 +7,80 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { join } from "node:path";
+import { join, posix, relative, sep } from "node:path";
 import cloudflare from "@astrojs/cloudflare";
 import { rehypeHeadingIds, unified } from "@astrojs/markdown-remark";
 import mdx from "@astrojs/mdx";
 import react from "@astrojs/react";
 import solid from "@astrojs/solid-js";
 import tailwindcss from "@tailwindcss/vite";
+import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
 import { Features } from "lightningcss";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
+import { hasPlusExamples, plusStylesPlugin } from "./src/lib/plus-folder.ts";
+import { missingPlusPlugin } from "./src/lib/plus-missing.ts";
 import { previewConfig } from "./src/lib/preview-config.ts";
+import { resolvePreviewRoots } from "./src/lib/preview-discovery.ts";
+import { previewFenceSourceIntegration } from "./src/lib/preview-fence-source.ts";
 import { previewIntegration } from "./src/lib/preview-integration.ts";
+import { rehypeHtmlComponents } from "./src/lib/rehype.ts";
+import { remarkCallouts } from "./src/lib/remark-callout.ts";
+import { remarkCodeFences } from "./src/lib/remark-code-fence.server.ts";
+import { remarkGalleryExamples } from "./src/lib/remark-gallery.ts";
+import { remarkPreviewFences } from "./src/lib/remark-preview-fence.ts";
 import { sourcePlugin } from "./src/lib/source.ts";
 
 const port = Number(process.env.APP_PORT) || 4321;
 const inspectorPort = Number(process.env.APP_INSPECTOR_PORT) || 0;
-const viteCacheDir = process.env.APP_VITE_CACHE_DIR;
+const srcDir = join(import.meta.dirname, "src");
+const previewRoots = resolvePreviewRoots({ ...previewConfig, srcDir });
+const hasPlus = hasPlusExamples(srcDir);
+
+// The MDX of guides, recipes, component pages, and Styles pages renders in the
+// main body. Descriptions, galleries, and previews render elsewhere. These
+// patterns follow the loaders in content.config.ts.
+const bodyContentPatterns = [
+  "guides/*/*.mdx",
+  "recipes/*/index.mdx",
+  "docs/components/*/index.mdx",
+  "docs/styles/{guides,utilities}/*/index.mdx",
+];
+
+function isBodyContent(filePath: string) {
+  const path = relative(srcDir, filePath).split(sep).join("/");
+  return bodyContentPatterns.some((pattern) =>
+    posix.matchesGlob(path, pattern),
+  );
+}
+
+// Wrap the Cloudflare preview entrypoint so local preview servers honor runtime
+// NEXTJS_PORT overrides without declaring a required Cloudflare secret.
+function withPreviewNextjsRedirect(
+  adapter: AstroIntegration,
+): AstroIntegration {
+  const onConfigDone = adapter.hooks["astro:config:done"];
+  return {
+    ...adapter,
+    hooks: {
+      ...adapter.hooks,
+      "astro:config:done": (options) => {
+        return onConfigDone?.({
+          ...options,
+          setAdapter: (adapterConfig) => {
+            options.setAdapter({
+              ...adapterConfig,
+              previewEntrypoint: join(
+                import.meta.dirname,
+                "src/lib/cloudflare-preview.ts",
+              ),
+            });
+          },
+        });
+      },
+    },
+  };
+}
 
 // https://astro.build/config
 export default defineConfig({
@@ -44,10 +101,12 @@ export default defineConfig({
     enabled: false,
   },
 
-  adapter: cloudflare({
-    imageService: "compile",
-    inspectorPort,
-  }),
+  adapter: withPreviewNextjsRedirect(
+    cloudflare({
+      imageService: "compile",
+      inspectorPort,
+    }),
+  ),
 
   build: {
     // Prerendering thousands of reference partial pages is the bulk of the
@@ -65,36 +124,49 @@ export default defineConfig({
         exclude: Features.DirSelector,
       },
     },
-    // TODO: Remove this workaround once Astro isolates optimizer cache writes.
-    // Isolate check/sync/dev optimizer writes so a concurrent check or lint
-    // cannot invalidate the dev server's SSR modules.
-    // https://github.com/ariakit/ariakit/pull/6418
-    cacheDir: viteCacheDir,
     build: {
-      // Perf CI enables this so CDP script profiles can resolve source maps.
+      // Perf CI enables this so CDP script profiles can resolve source maps. It
+      // uploads the build, so the maps have only positions, and not the code.
       sourcemap: process.env.PERF_SOURCE_MAP === "true",
+      rolldownOptions: { output: { sourcemapExcludeSources: true } },
     },
     plugins: [
+      missingPlusPlugin(srcDir),
+      plusStylesPlugin(srcDir),
       tailwindcss(),
-      sourcePlugin(join(import.meta.dirname, "src/examples/")),
+      sourcePlugin(previewRoots),
     ],
-    // TODO: Remove this workaround once withastro/astro#17166 is fixed.
-    // Pre-optimize bare SSR imports so the Cloudflare adapter cannot reload
-    // React mid-request.
-    // https://github.com/withastro/astro/issues/17166
     optimizeDeps: {
-      include: [
-        "astro/virtual-modules/transitions.js",
-        "astro/app/manifest",
-        "astro/zod",
-      ],
+      // Keep the linked workspace @ariakit/react package out of Vite's
+      // optimizer when bundling @wordpress/components. Otherwise Vite's
+      // rolldownDepPlugin resolves .tsx modules as both external and bundled.
+      // https://github.com/vitejs/vite/blob/v8.4.0/packages/vite/src/node/optimizer/rolldownDepPlugin.ts#L138-L198
+      // https://github.com/rolldown/rolldown/pull/11421
+      exclude: ["@ariakit/react"],
     },
   },
 
   markdown: {
     syntaxHighlight: false,
     processor: unified({
+      remarkPlugins: [
+        // GitHub alerts must be at the top level of the page, which the code
+        // fence plugin wraps in JSX elements, so this plugin runs first.
+        remarkCallouts,
+        [remarkGalleryExamples, { roots: previewRoots, srcDir, hasPlus }],
+        // The preview plugin removes its word from the info string, which the
+        // code fence plugin would report as an unknown option.
+        remarkPreviewFences,
+        // An example card goes in a popout, like the code fences. A page names
+        // each figure that it imports with a Figure suffix, such as
+        // ConcentricRadiusFigure, so the figure gets a wider feature band.
+        [
+          remarkCodeFences,
+          { isBodyContent, popouts: ["ExampleCard"], features: [/Figure$/] },
+        ],
+      ],
       rehypePlugins: [
+        rehypeHtmlComponents,
         rehypeHeadingIds,
         [rehypeAutolinkHeadings, { behavior: "wrap" }],
       ],
@@ -103,6 +175,7 @@ export default defineConfig({
 
   integrations: [
     previewIntegration(previewConfig),
+    previewFenceSourceIntegration({ dir: "docs/styles" }),
     react({ include: ["**/*.react.*", "../packages/*react*/**"] }),
     solid({ include: ["**/*.solid.*", "../packages/*solid*/**"] }),
     mdx({ extendMarkdownConfig: true }),

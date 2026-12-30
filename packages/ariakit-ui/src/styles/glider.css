@@ -1,0 +1,268 @@
+/* The CSS of the glider style recipe in glider.ts. Import this file after
+   ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./glider.css"; */
+
+/* Glider supplies two offsets for each inline edge. Add them to position the
+   selected box within its group or row and shape the tab curves and panel
+   corners that follow it. */
+@property --glider-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --glider-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The distances of the box from the ends of its group. Registration lets the
+   browser animate them with the box. */
+@property --glider-travel-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --glider-travel-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The distances of the group from the ends of a row with the ui-glider-row
+   class. They change at once, apart from the travel of the box. */
+@property --glider-row-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --glider-row-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@utility ui-glider {
+  @apply size-0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+@utility ui-glider-scale {
+  @apply size-0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: clip;
+}
+
+@utility ui-glider-scale-probe {
+  @apply size-[100px];
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+@utility ui-glider-track {
+  @apply size-0;
+  /* A track fades when it shows or hides. */
+  @apply transition-opacity duration-150;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: calc(1 * -1);
+
+  &[data-hidden] {
+    opacity: 0;
+  }
+
+  &[data-instant] {
+    transition-property: none;
+  }
+
+  &[data-traveling] {
+    /* Raise the track above items with their own stacking order. The moving box
+       masks them while its window shows copies in the box's state. */
+    z-index: 10;
+  }
+}
+
+@utility ui-glider-mover {
+  @apply translate-x-(--glider-shift-x,0px);
+  @apply translate-y-(--glider-shift-y,0px);
+  @apply duration-(--glider-duration,200ms) ease-[cubic-bezier(0.3,0,0,1)];
+  /* Position the mover on whole pixels for sharp edges at rest. Use the shift
+     only during travel. */
+  position: absolute;
+  top: var(--glider-y);
+  left: var(--glider-x);
+  width: var(--glider-width);
+  height: var(--glider-height);
+  transition-property: translate, --glider-width, --glider-height;
+
+  [data-instant] & {
+    /* A track with no place to travel from goes to its item at once. */
+    transition-property: none;
+  }
+
+  [data-shifting] & {
+    /* The shift from the last place applies at once, and then travels. The size
+       keeps its travel. */
+    transition-property: --glider-width, --glider-height;
+  }
+}
+
+@utility ui-glider-box {
+  /* The item keeps its own focus ring. The box shows only a focus state that
+     the item draws on its surface, such as the edge of a folder tab. */
+  @apply outline-none! duration-(--glider-duration,200ms)!;
+  @apply ease-[cubic-bezier(0.3,0,0,1)]!;
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  translate: none !important;
+  scale: none !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+  transition-property: --glider-travel-start, --glider-travel-end !important;
+
+  [data-instant] & {
+    transition-property: none !important;
+  }
+}
+
+/* Animate the box offsets within the group but apply row offsets immediately,
+   even while a neighboring control folds away. */
+@utility ui-glider-place {
+  --glider-start: calc(var(--glider-travel-start) + var(--glider-row-start));
+  --glider-end: calc(var(--glider-travel-end) + var(--glider-row-end));
+}
+
+@utility ui-glider-layer {
+  @apply size-0;
+  position: absolute;
+  top: 0;
+  left: 0;
+
+  .ui-glider-window > & {
+    @apply -translate-x-(--glider-shift-x,0px);
+    @apply -translate-y-(--glider-shift-y,0px);
+    @apply duration-(--glider-duration,200ms) ease-[cubic-bezier(0.3,0,0,1)];
+    top: calc(var(--glider-y) * -1);
+    left: calc(var(--glider-x) * -1);
+    transition-property: translate;
+  }
+
+  [data-instant] & {
+    transition-property: none;
+  }
+
+  [data-shifting] .ui-glider-window > & {
+    /* The selector also names the window, so this rule wins over the rule
+       above that names it. */
+    transition-property: none;
+  }
+}
+
+@utility ui-glider-follower {
+  @apply duration-(--glider-duration,200ms) ease-[cubic-bezier(0.3,0,0,1)];
+  transition-property: --glider-travel-start, --glider-travel-end;
+
+  &[data-glider-instant] {
+    transition-property: none;
+  }
+}
+
+@utility ui-glider-copy {
+  position: absolute !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+}
+
+@utility ui-glider-group {
+  /* Keeps the boxes, which sit behind the items, above the group surface. */
+  isolation: isolate;
+
+  & .ui-control-separator {
+    @variant ui-adjacent-selected {
+      /* Fade the separator by the time the box arrives. Transitions use the
+         destination timing so hover and focus keep their own durations. */
+      @apply duration-(--glider-duration,200ms) ease-[cubic-bezier(0.3,0,0,1)];
+    }
+  }
+
+  & .ui-control:not(.ui-glider-box, [data-tab-moving]) {
+    @variant ui-selected {
+      /* The selected box paints behind the items. A dragged tab must keep its
+         own surface to cover the tabs it crosses. */
+      background-color: transparent !important;
+      background-image: none !important;
+      /* Keep the gap that a focused segment draws inside its ring. The box
+         can't see the focus of an input in a label. */
+      box-shadow: inset var(--segment-focus-gap, 0 0 transparent) !important;
+      border-color: transparent !important;
+    }
+  }
+
+  & .ui-control[data-glider-masked] {
+    /* Keep the target in place and clickable while its idle copy shows until
+       the box arrives. */
+    color: transparent !important;
+  }
+
+  & .ui-control[data-glider-masked] > :not(input) {
+    opacity: 0 !important;
+  }
+
+  & .ui-folder:not(.ui-glider-box, [data-tab-moving]) {
+    @variant ui-selected {
+      @variant before {
+        /* A folder tab draws its curves on pseudo-elements, and the box draws
+           them too. */
+        display: none !important;
+      }
+
+      @variant after {
+        display: none !important;
+      }
+    }
+  }
+
+  &:where(.ui-glider-group--hover) {
+    & .ui-control:not(.ui-glider-box) {
+      @variant ui-hover {
+        background-color: transparent !important;
+        background-image: none !important;
+        box-shadow: inset var(--segment-focus-gap, 0 0 transparent) !important;
+        border-color: transparent !important;
+      }
+    }
+
+    & .ui-folder:not(.ui-glider-box) {
+      @variant ui-hover {
+        @variant after {
+          /* An unselected folder tab paints its hover surface on a
+             pseudo-element. */
+          background-color: transparent !important;
+        }
+      }
+    }
+  }
+}

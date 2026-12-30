@@ -1,5 +1,318 @@
 # @ariakit/tailwind
 
+## 0.3.1
+
+- Fixed `ak-text` having the wrong color, often white on a white layer, when the build rewrites `lch()` and `oklch()` colors for older browsers, as a new Next.js project does by default.
+
+## 0.3.0
+
+### Base styles of `ak-layer` and `ak-frame` in a nested layer
+
+**BREAKING** if you apply `ak-layer`, `ak-frame`, `ak-frame-cover`, or `ak-frame-backdrop` with `@apply`, with `!`, or with a variant such as `sm:`, or if you use the `important` option of Tailwind.
+
+These utilities are now in an `ak` layer inside the `utilities` layer, so another utility on the same element, such as `sr-only`, overrides them. They no longer override it with a variant either, so limit the other utility to the opposite condition:
+
+Before:
+
+```tsx
+<div className="p-2 sm:ak-frame sm:ak-frame-p-6" />
+```
+
+After:
+
+```tsx
+<div className="max-sm:p-2 sm:ak-frame sm:ak-frame-p-6" />
+```
+
+With `@apply`, rules outside a layer and rules directly in the same layer now override them. Move element rules that are outside a layer to the `base` layer:
+
+Before:
+
+```css
+button {
+  padding: 0;
+}
+
+.segment {
+  @apply ak-layer ak-frame;
+}
+```
+
+After:
+
+```css
+@layer base {
+  button {
+    padding: 0;
+  }
+}
+
+.segment {
+  @apply ak-layer ak-frame;
+}
+```
+
+In the `base` layer, the resets of Tailwind now override them too, such as the `padding` of every element. Apply the utilities in the `components` layer instead.
+
+In a stylesheet with `@reference`, such as a CSS module, also add `@layer theme, base, components, utilities;` before these rules.
+
+Important declarations work the other way around. `ak-frame!` now overrides `p-4!`, and with the `important` option, `ak-layer` and `ak-frame` override the other utilities on the element, such as `ak-layer-transparent`.
+
+### Opaque layer colors
+
+**BREAKING** if you pass a layer color with an alpha below 1, such as `ak-layer-[#0005]`.
+
+The `ak-layer` utility now paints every layer color opaque. To paint a translucent surface, mix the layer color with `transparent` in a background utility on the same element.
+
+Before:
+
+```html
+<header class="ak-layer ak-layer-[#fffc] backdrop-blur-md"></header>
+```
+
+After:
+
+```html
+<header
+  class="ak-layer ak-layer-white bg-[color-mix(in_oklab,var(--ak-layer)_80%,transparent)] backdrop-blur-md"
+></header>
+```
+
+### Frame gap with `ak-frame-gap-*`
+
+`ak-frame-gap-*` sets the gap between the children of a flex or grid frame. It takes the same values as `ak-frame-p-*`, and other elements inside the frame can read it from `--ak-frame-gap`:
+
+```html
+<div class="ak-frame ak-frame-xl/2 ak-frame-gap-2 flex">
+  <div class="flex gap-(--ak-frame-gap)"></div>
+</div>
+```
+
+`ak-frame-join-auto` joins the items of a group with `ak-frame-gap-*` when that gap is zero, whatever the padding.
+
+### Inner frame radius with `ak-frame-inner`
+
+`ak-frame-inner` makes the declared radius of a frame the radius of the frames inside it, such as the links of a navigation. The frame adds its padding and border to its own radius, so the frames at its padding edge get exactly the declared radius:
+
+```html
+<!-- lg + padding 1 + border, so the links keep lg -->
+<nav class="ak-frame ak-frame-lg/1 ak-frame-inner ak-frame-border">
+  <a class="ak-frame ak-frame-lg/1.5">Home</a>
+</nav>
+```
+
+Inside another frame, its radius can follow the parent frame instead, unless you add `ak-frame-force`.
+
+### Levels for `ak-frame-join-active`
+
+`ak-frame-join-active-*` sets an integer level on an item of a joined group, and `ak-frame-join-active` is level 1. An item owns the edges that it shares with a neighbor of a lower level. So a selected item can keep its edges while a neighbor is hovered, and keyboard focus can take a higher level so that a neighbor doesn't cover its outline. Between two neighbors of the same level, the later item still owns the edge.
+
+```tsx
+<button className="ak-layer ak-frame ak-frame-border-2 ak-frame-join-item hover:ak-frame-join-active aria-pressed:ak-frame-join-active-2">
+  Week
+</button>
+```
+
+### Faster `ak-layer`, `ak-text`, and `ak-frame` styles
+
+In our benchmarks, compared with 0.2.11:
+
+- Loading a page that uses many utilities, or changing its layer and text classes, takes **55% less time** to compute styles and layout.
+- Loading a page of the Ariakit site with over 300 layers takes **40% less time** to compute styles and layout.
+- With Tailwind 4.2 or later, each variant of `ak-text` compiles to at least **40% less CSS**, and of `ak-edge-contrast` to **65% less**.
+
+The compressed CSS of a site can still be about 2% larger, because most layer, state, edge, and ink modifiers compile to more CSS.
+
+### Frame lengths from math and font-relative values
+
+`ak-frame-m-*`, `-ak-frame-m-*`, `ak-frame-border-*`, `ak-frame-ring-*`, `ak-frame-bordering-*`, and `ak-frame-divide-*` now accept math values with a length, such as `ak-frame-m-[calc(1em+2px)]`. Before, these values resolved to `0px`.
+
+A math value that returns a number, such as `calc(var(--level)*2)`, is no longer scaled, and now resolves to `0px`. To scale it, add the `number:` hint:
+
+```html
+<div class="ak-frame ak-frame-m-[number:calc(var(--level)*2)]"></div>
+```
+
+In Firefox, `ak-frame` lengths in `em` or `lh` that come through several custom properties now use the text size of the frame instead of its parent.
+
+### `ak-frame` radius at each distance from the parent edge
+
+The distances where a nested `ak-frame` changes from the concentric radius to its declared radius now scale with the parent radius. Before, they were always `0.5rem` and `1rem` from the parent edge, so some frames were too round:
+
+```html
+<div class="ak-frame ak-frame-xl/4">
+  <!-- Before: 0.75rem. After: 0.4167rem -->
+  <div class="ak-frame ak-frame-xl/2"></div>
+</div>
+```
+
+Add `ak-frame-force` to use the declared radius at each distance.
+
+A wrapper without a declared radius or an `ak-frame` edge, such as `ak-frame-border`, no longer gives the frames inside it its own radius. If its corners show, such as with a background or a Tailwind `border`, add `ak-frame-rounded-none` so the frames inside it still follow them.
+
+On a frame without a parent frame, `ak-frame-m-*` and `-ak-frame-m-*` no longer change the radius.
+
+### Default values for unset custom properties in color utilities
+
+A utility that adjusts a color with an unset custom property, such as `ak-layer-lighten-(--amount)`, now uses its default value. Before, the unset property made the whole color invalid. For example, this layer was white, and it is now blue:
+
+```html
+<div class="ak-layer ak-layer-blue-600 ak-layer-lighten-(--amount)"></div>
+```
+
+This applies to the utilities of `ak-layer`, `ak-state`, `ak-text`, `ak-edge`, and `ak-outline` that adjust a color, such as `lighten`, `saturate`, and `min`. To use another value when the property is unset, write a fallback, such as `ak-layer-lighten-(--amount,0.1)`.
+
+### Other updates
+
+- Fixed `ak-layer-max-c-auto` letting layers near mid lightness, such as `ak-layer-[oklch(0.5_0.39_30)]`, keep a chroma above `--chroma-p3-max`, the cap of layers without chroma bounds.
+- Fixed nested `ak-layer-<number>` and `ak-state-<number>` offsets that cancel each other out to restore the color of the outer layer, such as two nested `ak-layer-30` layers inside an `ak-layer-blue-600` layer. In Chromium, offsets and pushes that end exactly at the contrast limit now stop there, as in Firefox. For example, `ak-layer-45` on a white layer is now a dark layer with white text.
+- Fixed `ak-outset` measuring from the wrong color when no layer surrounds the parent layer, when the parent layer also has `ak-outset`, when the parent is not a layer, when a pseudo-element of a layer has both `ak-layer` and `ak-outset`, and when `ak-outset` comes only from `@apply` in a class with another name.
+- Fixed `ak-layer` elements with a hue of exactly 150 and a chroma above 0.29, such as with `ak-layer-h-150` and `ak-layer-c-30`, counting as light layers in Safari, with black text and the `ak-light` variants, where other browsers counted them as dark.
+
+## 0.2.11
+
+### New `ak-frame-divide` utility
+
+The new `ak-frame-divide` utility draws a border only on the sides of a frame that face a sibling in the parent flow. The first frame omits its start side, and the last frame omits its end side. Use it on a cover frame, such as a dialog footer or a header band, to draw one line between it and the content while the parent edge stays as it is on the other sides.
+
+```html
+<div class="ak-layer ak-frame ak-frame-2xl/4 ak-frame-border flex flex-col">
+  <p>Body</p>
+  <div
+    class="ak-layer ak-layer-darken-3 ak-frame ak-frame-cover ak-frame-divide"
+  >
+    Footer
+  </div>
+</div>
+```
+
+In a parent with `ak-frame-row`, the lines follow the text direction. `ak-frame-divide-*` sets the width, and `ak-frame-divide-inherit` takes the width of the parent frame edge. The cover stretch and the radius of nested frames stay the same, so the corners stay concentric.
+
+### Layer appearance variants for `ak-outset` elements
+
+The new `ak-outset-*` variants, such as `ak-outset-dark` and `ak-outset-light-high`, match the layer around the parent layer on an element with `ak-outset`. This is the surface behind the element, such as the page under a bar below a selected tab. The regular variants, such as `ak-dark`, keep matching the parent layer, which can have the opposite appearance. An example is a tab that high contrast mode fills with a dark color on a light page.
+
+```html
+<div class="ak-layer ak-layer-white">
+  <button class="ak-layer ak-layer-black relative">
+    Selected tab
+    <span
+      class="ak-layer ak-layer-contrast ak-outset ak-outset-light:h-[3px] ak-outset-dark:h-[2px] absolute inset-x-0 top-full"
+    ></span>
+  </button>
+</div>
+```
+
+Each layer appearance variant has an `ak-outset-*` counterpart, and `not-*` works with them, such as `not-ak-outset-dark`.
+
+### Smoother nested `ak-frame` radius between `0.5rem` and `1rem`
+
+A nested `ak-frame` took the concentric radius until it was `1rem` from the parent edge, and its declared radius from there. When the distance was larger than the parent radius, the concentric radius was the `0.125em` minimum. Thus, a frame was almost square just before it became fully round.
+
+Between `0.5rem` and `1rem` from the parent edge, the radius now goes in a straight line from the concentric radius at `0.5rem` to the declared radius at `1rem`. If the declared radius is the smaller of the two, the frame keeps the concentric radius until that radius is equal to the declared radius. Frames in this range can become rounder, and a frame with a full declared radius, such as `ak-frame-rounded-full`, is a pill in this range. Frames up to `0.5rem` from the parent edge do not change, and neither do frames whose concentric radius is larger than their declared radius.
+
+```html
+<div class="ak-frame ak-frame-xl/3.5">
+  <!-- Before: 0.125em. After: 0.625rem. At ak-frame-xl/4: 0.75rem -->
+  <div class="ak-frame ak-frame-xl"></div>
+</div>
+```
+
+Add `ak-frame-force` to a nested frame to use its declared radius at each distance.
+
+This update also fixes a frame in a parent with a full radius, such as `ak-frame-rounded-full`. In Firefox and Safari, that frame stayed a pill at `1rem` or more from the parent edge. It now takes its declared radius there, as in Chrome.
+
+## 0.2.10
+
+### Contrast floors for edges and layers
+
+Two utilities now keep a color at 3:1 or more against the parent layer, which is the contrast that WCAG asks for the boundary of a control and its state. A floor aims 2.5% over its ratio, and a color that already reaches that keeps its color. The `contrast-more` variant raises 3:1 to 4.5:1, and `ak-disabled` lowers it to 1.5:1 by default.
+
+- **New `ak-edge-contrast` utility.** It keeps an edge at 3:1, such as the border of a text field. With the default push, a neutral edge becomes plain black or white and raises its alpha. An edge with a color becomes solid and moves its lightness toward the floor.
+
+- **`ak-layer-contrast` keeps its resting color at 3:1.** It still moves the lightness away from the parent layer, now by `30` instead of `25` by default, and then moves a color that is still short of 3:1, such as the fill of a checked checkbox on a brand surface. State utilities, such as `hover:ak-state-6`, apply on top of the resting color and can move it under the ratio. A color that has to move can land well over the ratio, because a layer skips the mid-lightness range. The amount now sets the ratio, and each further `30` multiplies it by 3, so `ak-layer-contrast-41` keeps about 4.5:1. Lower amounts, such as `ak-layer-contrast-10`, separate a surface without the 3:1 guarantee. A translucent layer with `ak-layer-contrast` becomes opaque.
+
+```html
+<input
+  class="ak-layer ak-layer-lighten-6 ak-frame ak-frame-field/field ak-frame-border ak-edge-contrast"
+/>
+<input
+  class="ak-layer ak-layer-lighten-6 ak-frame ak-frame-field/field ak-frame-border ak-edge-warning ak-edge-raw ak-edge-contrast"
+/>
+<div class="ak-layer ak-layer-primary">
+  <input type="checkbox" class="ak-layer ak-layer-primary ak-layer-contrast" />
+</div>
+```
+
+The README describes the cases that the [edge floor](https://github.com/ariakit/ariakit/blob/main/packages/ariakit-tailwind/readme.md#contrast-floor) and the [layer floor](https://github.com/ariakit/ariakit/blob/main/packages/ariakit-tailwind/readme.md#layer-contrast-floor) don't cover.
+
+### New `ak-frame-backdrop` utility
+
+The new `ak-frame-backdrop` utility makes `ak-frame-bordering-inherit` draw a border. A cover frame stretches by its own border width, so its edge lies on the parent edge, and an inherited ring there would double the translucent parent ring. When the parent edge is a ring, `ak-frame-backdrop` also paints the parent layer beneath the border. When the parent layer matches the surface around the parent, the border then looks like the ring and covers it, even when the cover is lighter or darker than its parent. On a parent border, such as on dark surfaces, it draws a plain border.
+
+```html
+<div class="ak-layer ak-frame ak-frame-xl/2 ak-frame-bordering">
+  <p>Ring on light surfaces, border on dark ones</p>
+  <div
+    class="ak-layer ak-layer-lighten-2 ak-frame ak-frame-cover ak-frame-bordering-inherit ak-frame-backdrop ak-edge-inherit"
+  ></div>
+</div>
+```
+
+Use `ak-frame-backdrop-*` to paint another surface beneath the border. On a parent whose layer differs from the surface around it, such as a lightened, darkened, numeric, or color layer, pass that surface, such as `ak-frame-backdrop-(--card-surface)` with `[--card-surface:var(--ak-layer-parent)]` on the parent. Frames that form one shape can share a backdrop the same way. The new `--ak-frame-backdrop` variable holds the surface under each frame edge, so custom edge drawings can paint it under their strokes.
+
+### New `ak-layer-fade-*` utility
+
+The new `ak-layer-fade-*` utilities fade a layer toward the parent layer after the lightness offset, push, and bounds. Use them for a surface whose lightness comes from a push, such as an inverted surface. `ak-layer-mix-*` applies before the push, so it can't fade a push that always reaches its bound.
+
+```html
+<button
+  class="ak-layer ak-layer-push-100 ak-layer-min-l-23 ak-layer-max-l-96 ak-layer-fade-80"
+>
+  Vote
+</button>
+```
+
+When a layer with a lightness offset or push fades into the forbidden mid-lightness range, it stays on the far side of the range from the parent layer, so it remains distinct from a mid-tone parent layer.
+
+### New `ak-outset` utility
+
+The new `ak-outset` utility makes an element take its color context from the layer around its parent layer. Use it on an element that paints outside its parent's box, such as a bar below a selected tab, so it adapts to the surface behind it instead of its parent. It applies to `ak-layer` and its modifiers, including `ak-layer-mix` and `ak-layer-contrast`, and to `ak-text` and `ak-outline` on the same element.
+
+```html
+<div class="ak-layer ak-layer-canvas">
+  <button
+    class="ak-layer ak-layer-primary relative ak-frame ak-frame-field/field"
+  >
+    Selected tab
+    <span
+      class="ak-layer ak-layer-contrast ak-outset absolute inset-x-0 -bottom-2 h-0.5"
+    ></span>
+  </button>
+</div>
+```
+
+Put `ak-outset` on a direct child of an `ak-layer` element. Its descendants keep measuring from their own parent layer.
+
+### Other updates
+
+- Fixed nested `ak-frame` elements keeping a minimum radius of `0.125rem` when their parent's padding covers the parent's radius. The minimum is now `0.125em`, so frames scaled down through their font size stay concentric with their parents.
+
+## 0.2.9
+
+### Ink inherits through nested layers
+
+The opacity that `ak-ink-*` requests now inherits. An `ak-layer` inside dimmed text keeps that ink and recomputes the readable floor against its own background, instead of resetting its text to full strength. An icon or a badge inside a dimmed button now dims with the button.
+
+This changes how existing markup renders when an `ak-layer` sits inside an element with `ak-ink-*`. Add `ak-ink-100` to a nested layer that must keep full-strength text.
+
+```html
+<div class="ak-layer ak-ink-70">
+  <span class="ak-layer ak-layer-primary">Still 70% ink</span>
+  <span class="ak-layer ak-layer-primary ak-ink-100">Full ink</span>
+</div>
+```
+
 ## 0.2.8
 
 ### Added `ak-layer-transparent`

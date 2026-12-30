@@ -9,6 +9,7 @@
   "js/ts.preferences.preferTypeOnlyAutoImports": true,
   "typescript.preferences.preferTypeOnlyAutoImports": true,
   "tailwindCSS.classFunctions": ["cv", "clsx", "cx", "twMerge", "twJoin"],
+  "tailwindCSS.lint.suggestCanonicalClasses": "ignore",
   "tailwindCSS.experimental.configFile": {
     "app/src/styles/global.css": [
       "app/**",
@@ -26,9 +27,8 @@
     "source.fixAll.oxc": "explicit"
   },
   "[astro]": {
-    "editor.defaultFormatter": "astro-build.astro-vscode",
+    "editor.defaultFormatter": "oxc.oxc-vscode",
     "editor.codeActionsOnSave": {
-      "source.organizeImports": "explicit",
       "source.removeUnusedImports": "explicit"
     }
   },

@@ -7,9 +7,9 @@
     "./*": "./*"
   },
   "dependencies": {
-    "react": "19.3.0"
+    "react": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.0"
+    "@types/react": "19.3.4"
   }
 }

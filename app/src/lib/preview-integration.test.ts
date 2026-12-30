@@ -152,16 +152,53 @@ test("wraps preview entries with framework hydration markers", async () => {
     "import { withPreviewHydration } from "#app/components/preview-hydration.react.tsx";
     import Preview from "../../../sandbox/menu/index.react.tsx";
 
-    export default withPreviewHydration(Preview);
+    export default withPreviewHydration(Preview, "menu");
     "
   `);
   expect(solid).toMatchInlineSnapshot(`
     "import { withPreviewHydration } from "#app/components/preview-hydration.solid.tsx";
     import Preview from "../../../sandbox/menu/index.solid.tsx";
 
-    export default withPreviewHydration(Preview);
+    export default withPreviewHydration(Preview, "menu");
     "
   `);
+});
+
+test("passes the result of the server file to each example", async () => {
+  const dir = await createDir();
+  const codegenDir = join(dir, "codegen");
+  const preview = getPreview(dir);
+  preview.serverFile = join(dir, "sandbox/menu/index.server.ts");
+
+  await writePreviewCodegen({ codegenDir, previews: [preview] });
+
+  const astro = await fs.readFile(
+    join(codegenDir, "previews/menu/preview.astro"),
+    "utf8",
+  );
+  expect(astro).toContain(
+    'import { load } from "../../../sandbox/menu/index.server.ts";',
+  );
+  expect(astro).toContain(
+    'const props = await load(getPreviewLoadContext("menu"));',
+  );
+  expect(astro).toContain(
+    '<ReactExample client:load isolated={Astro.locals.previewIsolated} {...props} slot="react" />',
+  );
+});
+
+test("renders examples without a server file with no props", async () => {
+  const dir = await createDir();
+  const codegenDir = join(dir, "codegen");
+
+  await writePreviewCodegen({ codegenDir, previews: [getPreview(dir)] });
+
+  const astro = await fs.readFile(
+    join(codegenDir, "previews/menu/preview.astro"),
+    "utf8",
+  );
+  expect(astro).not.toContain("await load(");
+  expect(astro).not.toContain("{...props}");
 });
 
 test("generates deferred preview content modules", async () => {
@@ -192,18 +229,24 @@ test("regenerates previews only for structural files", async () => {
 
   expect(
     shouldRegeneratePreview(
-      join(srcDir, "examples/menu/index.react.tsx"),
+      join(srcDir, "recipes/menu/index.react.tsx"),
       roots,
     ),
   ).toBe(true);
   expect(
-    shouldRegeneratePreview(join(srcDir, "examples/menu/preview.json"), roots),
+    shouldRegeneratePreview(join(srcDir, "recipes/menu/preview.json"), roots),
   ).toBe(true);
   expect(
-    shouldRegeneratePreview(join(srcDir, "examples/menu/style.css"), roots),
+    shouldRegeneratePreview(
+      join(srcDir, "recipes/menu/index.server.ts"),
+      roots,
+    ),
+  ).toBe(true);
+  expect(
+    shouldRegeneratePreview(join(srcDir, "recipes/menu/style.css"), roots),
   ).toBe(false);
   expect(
-    shouldRegeneratePreview(join(srcDir, "examples/menu/index.ts"), roots),
+    shouldRegeneratePreview(join(srcDir, "recipes/menu/index.ts"), roots),
   ).toBe(false);
   expect(
     shouldRegeneratePreview(
@@ -217,7 +260,7 @@ test("resolves preview imports with windows separators", async () => {
   const dir = await createDir();
   const srcDir = join(dir, "src");
   const codegenDir = join(dir, "codegen");
-  const importer = join(srcDir, "examples/menu/index.mdx");
+  const importer = join(srcDir, "recipes/menu/index.mdx");
 
   const file = resolvePreviewImport(".\\preview.astro?source", importer, {
     codegenDir,

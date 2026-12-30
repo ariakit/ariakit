@@ -28,8 +28,8 @@ import {
   Tabs,
 } from "@ariakit/ui/components/tabs.ariakit.react";
 import {
-  Tooltip,
   TooltipAnchor,
+  TooltipPopover,
   TooltipProvider,
 } from "@ariakit/ui/components/tooltip.ariakit.react";
 
@@ -60,7 +60,7 @@ export default function Example() {
 
       <ComboboxProvider defaultSelectedValue="Apple">
         <ComboboxSelectLabel>Fruit</ComboboxSelectLabel>
-        <ComboboxSelect aria-label="Custom select label" />
+        <ComboboxSelect $kind="field" aria-label="Custom select label" />
         <ComboboxPopover>
           <ComboboxList aria-label="Custom list label">
             <ComboboxItem value="Apple" checkmark="before" />
@@ -89,7 +89,9 @@ export default function Example() {
         <TooltipAnchor aria-label="Custom anchor label" render={<Button />}>
           Tooltip anchor
         </TooltipAnchor>
-        <Tooltip>Tooltip label</Tooltip>
+        {/* The label stays mounted while hidden, so the anchor could take its
+            id as aria-labelledby at rest. */}
+        <TooltipPopover unmountOnHide={false}>Tooltip label</TooltipPopover>
       </TooltipProvider>
 
       <TagProvider>

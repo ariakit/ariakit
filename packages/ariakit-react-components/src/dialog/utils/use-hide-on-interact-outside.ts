@@ -9,6 +9,7 @@ import {
 } from "@ariakit/utils";
 import type { MutableRefObject } from "react";
 import { useEffect, useRef } from "react";
+import { isPortalPlaceholder } from "../../portal/__is-portal-placeholder.ts";
 import type { DialogStore } from "../dialog-store.ts";
 import type { DialogOptions } from "../dialog.tsx";
 import { isHiddenDismiss } from "./__is-hidden-dismiss.ts";
@@ -180,7 +181,17 @@ export function useHideOnInteractOutside({
   focusedStoreRef,
 }: UseHideOnInteractOutsideOptions) {
   const open = useStoreState(store, "open");
-  const contentElement = useStoreState(store, "contentElement");
+  // The element only matters while the dialog is open. The placeholder of the
+  // portal isn't the dialog element, and it's replaced right after it's set.
+  const contentElement = useStoreState(
+    store,
+    ["open", "contentElement"],
+    (state) => {
+      if (!state.open) return null;
+      if (isPortalPlaceholder(state.contentElement)) return null;
+      return state.contentElement;
+    },
+  );
   const eventWindow = contentElement
     ? getHighestReadableWindow(contentElement)
     : undefined;
@@ -193,11 +204,18 @@ export function useHideOnInteractOutside({
   // Tracks whether the content element has been focused at least once since the
   // dialog opened. The event listeners below use this to decide whether the
   // marked-tree check applies. Shared by all event types.
+  //
+  // The flag belongs to an open cycle of this store, so the reset must not
+  // depend on the content element, which React can replace while the dialog is
+  // open. https://github.com/ariakit/ariakit/issues/7778
+  useSafeLayoutEffect(() => {
+    if (!open) return;
+    focusedRef.current = false;
+  }, [open, store]);
   useSafeLayoutEffect(() => {
     if (!open) return;
     if (!domReady) return;
     if (!contentElement) return;
-    focusedRef.current = false;
     const onFocus = () => {
       focusedRef.current = true;
       focusedStoreRef.current = store;

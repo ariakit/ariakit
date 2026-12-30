@@ -31,19 +31,28 @@ yarn-error.log*
 # local env files
 .env
 .env.*
+# We use .env files, not these. Ignored only as a precaution, because
+# Cloudflare's tools also suggest them for local secrets.
+.dev.vars
+.dev.vars.*
 
 # vercel
 .vercel
 
 # cloudflare
+.cloudflare
 .wrangler
 
 # typescript
 *.tsbuildinfo
 .typescript
 
+# files for the CLI
+.cli-version
+
 # generated types
 .astro/
+# Wrangler types that older checkouts generated before cf
 worker-configuration.d.ts
 
 # claude code

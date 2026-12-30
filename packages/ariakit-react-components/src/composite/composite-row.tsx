@@ -9,7 +9,8 @@ import {
 import type { Options, Props } from "@ariakit/react-utils";
 import { invariant } from "@ariakit/utils";
 import type { ElementType } from "react";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
+import { PendingCompositeElementContext, isSameStore } from "./__item-state.ts";
 import {
   CompositeRowContext,
   useCompositeScopedContext,
@@ -55,12 +56,22 @@ export const useCompositeRow = createHook<TagName, CompositeRowOptions>(
 
     const id = useId(props.id);
 
-    const compositeElement =
-      useStoreState(store, "compositeElement") || undefined;
+    const pendingElement = useContext(PendingCompositeElementContext);
+    const hasCompositeElement = useStoreState(
+      store,
+      // The store never gets the element if the composite turns off while it
+      // mounts, so read the pending element again when the items are ready.
+      ["compositeElement", "renderedItems"],
+      (state) => {
+        if (state.compositeElement) return true;
+        if (!pendingElement?.pending) return false;
+        return isSameStore(store, pendingElement.store);
+      },
+    );
 
     const providerValue = useMemo(
-      () => ({ id, compositeElement, ariaSetSize, ariaPosInSet }),
-      [id, compositeElement, ariaSetSize, ariaPosInSet],
+      () => ({ id, store, hasCompositeElement, ariaSetSize, ariaPosInSet }),
+      [id, store, hasCompositeElement, ariaSetSize, ariaPosInSet],
     );
 
     props = useWrapElement(

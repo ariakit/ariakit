@@ -1,0 +1,4 @@
+{
+  "title": "Callout with Actions",
+  "description": "An important Callout in an app screen with a custom CalloutTitle, a paragraph, and a row of Button actions in its body. The second button updates a status message under the callout. Use it for a notice that the person can act on, such as a trial that ends soon; the callout stays static, so don't use it for messages that appear after an action."
+}

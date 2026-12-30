@@ -1,86 +1,117 @@
-import { beforeEach } from "vitest";
+import { beforeEach, expect } from "vitest";
+import failOnConsole from "vitest-fail-on-console";
+import { commands, page, userEvent } from "vitest/browser";
+import { createPreviewContainer } from "./app/src/test-utils/browser/setup.ts";
 
-type Framework = "react" | "solid";
-
-// Keep the path opaque so Vite's dynamic import vars transform does not rewrite
-// nested example paths into an unsupported one-level glob.
-async function importDefault(path: string) {
-  const { default: component } = await import(path);
-  return component;
-}
-
-async function loadReact(dir: string) {
-  const { render } = await import("@ariakit/test/react");
-  const { createElement, Suspense } = await import("react");
-  const component = await importDefault(`./${dir}/index.react.tsx`);
-  const element = createElement(
-    Suspense,
-    { fallback: null },
-    createElement(component),
-  );
-  const { unmount } = await render(element, { strictMode: true });
-  return unmount;
-}
-
-async function loadSolid(dir: string) {
-  const { createComponent, render, Suspense } = await import("solid-js/web");
-  const component = await importDefault(`./${dir}/index.solid.tsx`);
-  const div = document.createElement("div");
-  document.body.appendChild(div);
-  const dispose = render(
-    () =>
-      createComponent(Suspense, {
-        fallback: null,
-        get children() {
-          return createComponent(component, {});
-        },
-      }),
-    div,
-  );
-  return () => {
-    dispose();
-    document.body.removeChild(div);
-  };
-}
-
-const LOADERS = {
-  react: loadReact,
-  solid: loadSolid,
-} satisfies Record<Framework, (dir: string) => Promise<() => void>>;
-
-/*
- * Fixture grammar:
- * - `test.ts` runs for every matching `index.<framework>.tsx`.
- * - `<framework>.test.ts` runs only for that framework.
- * - `<name>.<framework>.test.ts` next to `index.astro` is not auto-mounted; it
- *   mounts its own component.
- * Playwright uses `test-<target>.ts`; targets are defined in
- * `app/playwright.config.ts`.
- */
-
-function parseTest(filename?: string) {
-  if (!filename) return false;
-  const match = filename.match(
-    /^(?<dir>(?:.*\/)?(?:examples|sandbox)\/.+?)\/((?<framework>react|solid)\.)?test\.ts$/,
-  );
-  if (!match?.groups) return false;
-  const { dir, framework } = match.groups;
-  if (!dir) return false;
-  if (framework !== "react" && framework !== "solid") {
-    return { dir, framework: "all" as const };
-  }
-  return { dir, framework };
-}
-
-export function setupFrameworkTests(framework: Framework) {
-  beforeEach(async ({ task, skip }) => {
-    const parseResult = parseTest(task.file?.name);
-    if (!parseResult) return;
-    const { dir, framework: testFramework } = parseResult;
-    if (testFramework !== "all" && testFramework !== framework) {
-      skip();
-      return;
+failOnConsole({
+  silenceMessage(message: string, method: string) {
+    const { testPath: file, currentTestName } = expect.getState();
+    // The virtual list measures rows and resizes its scrollport in a resize
+    // callback. Vitest forwards the browser's deferred delivery notification
+    // as a console error.
+    const resizesScrollport = file?.includes("/combobox-select-renderer/");
+    // In React 18, a resize callback can flush the effects of a new nested
+    // renderer. That renderer then observes the scrollport too late for the
+    // current delivery, but it ignores its first notification anyway.
+    const observesScrollport =
+      file?.includes("/combobox-renderer-perf/") &&
+      currentTestName?.includes("grouped");
+    if (method === "error" && (resizesScrollport || observesScrollport)) {
+      return message.startsWith(
+        "Error: ResizeObserver loop completed with undelivered notifications.",
+      );
     }
-    return LOADERS[framework](dir);
+    // This sandbox covers the deprecated tooltip label mode.
+    return (
+      method === "warn" &&
+      !!file?.includes("/aria-labelledby-aria-label/") &&
+      message.startsWith(
+        "The `type` option on the tooltip store is deprecated.",
+      )
+    );
+  },
+});
+
+interface MountOptions<T> {
+  Preview: T;
+  root: HTMLElement;
+  props: object;
+  strictMode: boolean;
+}
+
+const viewport = { width: innerWidth, height: innerHeight };
+const url = location.href;
+
+// A test file gets its own document, but its tests share the same page.
+async function resetPage() {
+  document.documentElement.removeAttribute("dir");
+  document.documentElement.removeAttribute("style");
+  document.body.removeAttribute("style");
+  window.scrollTo(0, 0);
+  if (innerWidth !== viewport.width || innerHeight !== viewport.height) {
+    await page.viewport(viewport.width, viewport.height);
+  }
+  await commands.emulateMedia({
+    colorScheme: "light",
+    reducedMotion: "no-preference",
+    forcedColors: "none",
+    contrast: "no-preference",
+  });
+  await userEvent.pointer({ coords: { x: 0, y: 0 } });
+}
+
+export function setupFrameworkTests<T>(
+  framework: "react" | "solid",
+  entries: Record<string, () => Promise<T>>,
+  mount: (options: MountOptions<T>) => () => void,
+) {
+  beforeEach(async ({ task, onTestFailed, onTestFinished }) => {
+    const file = task.file?.name;
+    // Framework-specific .tsx tests check the module exports directly.
+    if (!file?.endsWith(".ts")) return;
+    const dir = `/${file.slice(0, file.lastIndexOf("/"))}`;
+    const load = entries[`${dir}/index.${framework}.tsx`];
+    if (!load) throw new Error(`Missing ${framework} preview in ${dir}`);
+
+    const titles = task.meta.examples ?? [];
+    const current = new URL(url);
+    for (const title of titles) {
+      current.searchParams.append("example", title);
+    }
+    // WebKit limits history writes. Set the next selection once and keep the
+    // URL when consecutive tests use the same examples.
+    if (location.href !== current.href) {
+      history.replaceState(null, "", current);
+    }
+    onTestFinished(resetPage);
+    // A failed assertion in a drag may leave the mouse button down.
+    onTestFailed(() => userEvent.pointer("[/MouseLeft]"));
+
+    // Only the examples of this recipe have photos from another server.
+    if (dir.startsWith("/app/src/recipes/avatar")) {
+      await commands.routePhotos();
+    }
+
+    // A server module can use Node APIs, so only its result crosses into the
+    // browser.
+    const [props, { root, container }] = await Promise.all([
+      commands.loadProps(),
+      createPreviewContainer(dir),
+    ]);
+    const Preview = await load();
+    document.body.append(container);
+    onTestFinished(() => container.remove());
+    const unmount = mount({
+      Preview,
+      root,
+      props,
+      strictMode: task.meta.strictMode ?? true,
+    });
+    onTestFinished(unmount);
+
+    await document.fonts.ready;
+    for (const name of titles) {
+      await expect.element(page.getByRole("article", { name })).toHaveLength(1);
+    }
   });
 }

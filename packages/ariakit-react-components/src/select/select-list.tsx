@@ -15,13 +15,21 @@ import type { Props } from "@ariakit/react-utils";
 import { isSelfTarget, invariant } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
 import type { ElementType, KeyboardEvent } from "react";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import type { CompositeTypeaheadOptions } from "../composite/composite-typeahead.tsx";
 import { useCompositeTypeahead } from "../composite/composite-typeahead.tsx";
 import type { CompositeOptions } from "../composite/composite.tsx";
 import { useComposite } from "../composite/composite.tsx";
 import type { DisclosureContentOptions } from "../disclosure/disclosure-content.tsx";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
+import { SelectListRoleContext } from "./__list-role.ts";
 import {
   SelectHeadingContext,
   SelectScopedContextProvider,
@@ -120,25 +128,41 @@ export const useSelectList = createHook<TagName, SelectListOptions>(
       return () => setStore(null);
     }, [setStore, store]);
 
+    const hasCombobox = !!store.combobox;
+    // With a search field, the combobox items set the role.
+    const setsItemRole = composite ?? !hasCombobox;
+    composite = composite ?? (!hasCombobox && childStore !== store);
+
+    const [, setElement] = useTransactionState(
+      composite ? store.setListElement : null,
+    );
+
+    // The role in the `render` element replaces the one from the `role` prop.
+    const renderRole = isValidElement<{ role?: string }>(props.render)
+      ? props.render.props.role
+      : undefined;
+    const listRole = setsItemRole
+      ? (renderRole ?? props.role ?? "listbox")
+      : undefined;
+    const listRoleContextValue = useMemo(
+      () => ({ store, role: listRole }),
+      [store, listRole],
+    );
+
     props = useWrapElement(
       props,
       (element) => (
         <SelectScopedContextProvider value={store}>
           <SelectListContext.Provider value={setChildStore}>
-            <SelectHeadingContext.Provider value={headingContextValue}>
-              {element}
-            </SelectHeadingContext.Provider>
+            <SelectListRoleContext.Provider value={listRoleContextValue}>
+              <SelectHeadingContext.Provider value={headingContextValue}>
+                {element}
+              </SelectHeadingContext.Provider>
+            </SelectListRoleContext.Provider>
           </SelectListContext.Provider>
         </SelectScopedContextProvider>
       ),
-      [store, headingContextValue],
-    );
-
-    const hasCombobox = !!store.combobox;
-    composite = composite ?? (!hasCombobox && childStore !== store);
-
-    const [, setElement] = useTransactionState(
-      composite ? store.setListElement : null,
+      [store, listRoleContextValue, headingContextValue],
     );
 
     const hidden = isHidden(mounted, props.hidden, alwaysVisible);

@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
 import {
   Button,
   ButtonSlot,
@@ -16,9 +17,12 @@ import {
   Tooltip,
   TooltipAnchor,
   TooltipArrow,
+  TooltipPopover,
   TooltipProvider,
+  TooltipSlot,
+  TooltipText,
 } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { Bold } from "lucide-react";
+import { Bold, Check } from "lucide-react";
 import {
   Example,
   ExampleGrid,
@@ -35,46 +39,46 @@ export default function TooltipExamples() {
     <ExampleGrid>
       <Example
         title="Default"
-        description="Small text on a raised surface with an adaptive edge and a medium shadow."
+        description="Small text on an inverted surface with a medium shadow. The inverted surface stands out from the page, so it has no edge."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Save</TooltipAnchor>
-            <Tooltip>Save changes</Tooltip>
+            <TooltipAnchor render={<Button $lightnessPush />}>Save</TooltipAnchor>
+            <TooltipPopover>Save changes</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={22}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Save
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps}>Save changes</Tooltip>
+            <TooltipPopover {...openTooltipProps}>Save changes</TooltipPopover>
           </TooltipProvider>
         </ExampleStage>
       </Example>
 
       <Example
         title="With an arrow"
-        description="The arrow takes the fill and the edge of the tooltip, so it reads as part of the same surface."
+        description="The arrow takes the fill of the tooltip, so it reads as part of the same surface."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Share</TooltipAnchor>
-            <Tooltip>
+            <TooltipAnchor render={<Button $lightnessPush />}>Share</TooltipAnchor>
+            <TooltipPopover>
               <TooltipArrow />
               Copy a link to this page
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Share
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps}>
+            <TooltipPopover {...openTooltipProps}>
               <TooltipArrow />
               Copy a link to this page
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
         </ExampleStage>
       </Example>
@@ -84,24 +88,85 @@ export default function TooltipExamples() {
         description="The tooltip shows under its anchor, and the arrow points up. This suits a control in a top bar."
         code={`
           <TooltipProvider open placement="bottom">
-            <TooltipAnchor render={<Button $kind="bevel" />}>Filters</TooltipAnchor>
-            <Tooltip>
+            <TooltipAnchor render={<Button $lightnessPush />}>Filters</TooltipAnchor>
+            <TooltipPopover>
               <TooltipArrow />
               Show filter options
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="start" height={24}>
           <TooltipProvider open placement="bottom">
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Filters
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps}>
+            <TooltipPopover {...openTooltipProps}>
               <TooltipArrow />
               Show filter options
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
+        </ExampleStage>
+      </Example>
+
+      <Example
+        title="Leading badge with an arrow"
+        description="A line-tall slot after the arrow doesn't move it. The arrow stays on the edge of a tooltip placed to the right."
+        code={`
+          <Tooltip
+            arrow
+            placement="right"
+            text="Unread"
+            startSlot={{ $kind: "box", children: <Badge $kind="solid">3</Badge> }}
+          >
+            <Button $lightnessPush>Inbox</Button>
+          </Tooltip>
+        `}
+      >
+        <ExampleStage anchor="start" height={14}>
+          <Tooltip
+            {...openTooltipProps}
+            open
+            arrow
+            placement="right"
+            text="Unread"
+            startSlot={{
+              $kind: "box",
+              children: <Badge $kind="solid">3</Badge>,
+            }}
+          >
+            <Button $lightnessPush>Inbox</Button>
+          </Tooltip>
+        </ExampleStage>
+      </Example>
+
+      <Example
+        title="Leading tint badge"
+        description="A tint badge fills a box slot before the tooltip text."
+        code={`
+          <Tooltip
+            open
+            placement="right"
+            text="Discount"
+            startSlot={{ $kind: "box", children: <Badge $layer="success">20%</Badge> }}
+          >
+            <Button $lightnessPush>Billing</Button>
+          </Tooltip>
+        `}
+      >
+        <ExampleStage anchor="start" height={14}>
+          <Tooltip
+            {...openTooltipProps}
+            open
+            placement="right"
+            text="Discount"
+            startSlot={{
+              $kind: "box",
+              children: <Badge $layer="success">20%</Badge>,
+            }}
+          >
+            <Button $lightnessPush>Billing</Button>
+          </Tooltip>
         </ExampleStage>
       </Example>
 
@@ -110,48 +175,63 @@ export default function TooltipExamples() {
         description="A long label wraps at the maximum width of the tooltip and keeps its padding on every line."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Sync</TooltipAnchor>
-            <Tooltip>…</Tooltip>
+            <TooltipAnchor render={<Button $lightnessPush />}>Sync</TooltipAnchor>
+            <TooltipPopover>…</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={32}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Sync
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps}>
+            <TooltipPopover {...openTooltipProps}>
               Sync pulls the latest changes from the remote branch and then
               pushes your local commits to it
-            </Tooltip>
+            </TooltipPopover>
+          </TooltipProvider>
+        </ExampleStage>
+      </Example>
+
+      <Example
+        title="Rich text"
+        description="Text with inline elements in a TooltipText flows as a paragraph, so the emphasis stays on its line."
+        code={`
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>Close</TooltipAnchor>
+            <TooltipPopover>
+              <TooltipText>
+                Press <strong>Esc</strong> to close the dialog and go back
+                to the <em>page</em> you were reading
+              </TooltipText>
+            </TooltipPopover>
+          </TooltipProvider>
+        `}
+      >
+        <ExampleStage anchor="end" height={32}>
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>
+              Close
+            </TooltipAnchor>
+            <TooltipPopover {...openTooltipProps}>
+              <TooltipText>
+                Press <strong>Esc</strong> to close the dialog and go back to
+                the <em>page</em> you were reading
+              </TooltipText>
+            </TooltipPopover>
           </TooltipProvider>
         </ExampleStage>
       </Example>
 
       <Example
         title="Icon button with a shortcut"
-        description="An icon button named by its label, with key caps in the tooltip. The caps take their color from the tooltip surface."
+        description="An icon button named by its label, with its shortcut in a text slot after the tooltip text. The keys are muted and use the UI font, like a plain shortcut in a button."
         code={`
-          <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
-              <ButtonSlot>
-                <Bold />
-              </ButtonSlot>
-            </TooltipAnchor>
-            <Tooltip>
-              Bold
-              <Kbd>⌘</Kbd>
-              <Kbd>B</Kbd>
-            </Tooltip>
-          </TooltipProvider>
-        `}
-      >
-        <ExampleStage anchor="end" height={22}>
           <TooltipProvider open>
             <TooltipAnchor
               render={
                 <Button
-                  $kind="bevel"
+                  $lightnessPush
                   aria-label="Bold"
                   aria-keyshortcuts="Meta+B"
                 />
@@ -161,10 +241,171 @@ export default function TooltipExamples() {
                 <Bold />
               </ButtonSlot>
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps}>
-              Bold <Kbd>⌘</Kbd> <Kbd>B</Kbd>
-            </Tooltip>
+            <TooltipPopover>
+              <TooltipText>Bold</TooltipText>
+              <TooltipSlot $kind="text">
+                <Kbd>⌘B</Kbd>
+              </TooltipSlot>
+            </TooltipPopover>
           </TooltipProvider>
+        `}
+      >
+        <ExampleStage anchor="end" height={22}>
+          <TooltipProvider open>
+            <TooltipAnchor
+              render={
+                <Button
+                  $lightnessPush
+                  aria-label="Bold"
+                  aria-keyshortcuts="Meta+B"
+                />
+              }
+            >
+              <ButtonSlot>
+                <Bold />
+              </ButtonSlot>
+            </TooltipAnchor>
+            <TooltipPopover {...openTooltipProps}>
+              <TooltipText>Bold</TooltipText>
+              <TooltipSlot $kind="text">
+                <Kbd>⌘B</Kbd>
+              </TooltipSlot>
+            </TooltipPopover>
+          </TooltipProvider>
+        </ExampleStage>
+      </Example>
+
+      <Example
+        title="Boxed shortcut"
+        description="A bordered flat key fills a line-tall slot that is not square, so the chip is as tall as a line of the tooltip text and sits as far from the text as from the side."
+        code={`
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>Search</TooltipAnchor>
+            <TooltipPopover>
+              <TooltipText>Search</TooltipText>
+              <TooltipSlot $kind="box">
+                <Kbd $kind="flat" $layer="transparent" $border>
+                  ⌘K
+                </Kbd>
+              </TooltipSlot>
+            </TooltipPopover>
+          </TooltipProvider>
+        `}
+      >
+        <ExampleStage anchor="end" height={22}>
+          <TooltipProvider open>
+            <TooltipAnchor
+              render={<Button $lightnessPush aria-keyshortcuts="Meta+K" />}
+            >
+              Search
+            </TooltipAnchor>
+            <TooltipPopover {...openTooltipProps}>
+              <TooltipText>Search</TooltipText>
+              <TooltipSlot $kind="box">
+                <Kbd $kind="flat" $layer="transparent" $border>
+                  ⌘K
+                </Kbd>
+              </TooltipSlot>
+            </TooltipPopover>
+          </TooltipProvider>
+        </ExampleStage>
+      </Example>
+
+      <Example
+        title="Leading icon"
+        description="An icon slot before the tooltip text moves into the side padding, like the icon of a button."
+        code={`
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>Copy</TooltipAnchor>
+            <TooltipPopover>
+              <TooltipSlot>
+                <Check />
+              </TooltipSlot>
+              <TooltipText>Copied</TooltipText>
+            </TooltipPopover>
+          </TooltipProvider>
+        `}
+      >
+        <ExampleStage anchor="end" height={22}>
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>
+              Copy
+            </TooltipAnchor>
+            <TooltipPopover {...openTooltipProps}>
+              <TooltipSlot>
+                <Check />
+              </TooltipSlot>
+              <TooltipText>Copied</TooltipText>
+            </TooltipPopover>
+          </TooltipProvider>
+        </ExampleStage>
+      </Example>
+
+      <Example
+        title="Badge slot"
+        description="A badge slot after the tooltip text, sized and spaced like a badge in a button."
+        code={`
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>Inbox</TooltipAnchor>
+            <TooltipPopover>
+              <TooltipText>Unread messages</TooltipText>
+              <TooltipSlot $kind="box">
+                <Badge $kind="solid">3</Badge>
+              </TooltipSlot>
+            </TooltipPopover>
+          </TooltipProvider>
+        `}
+      >
+        <ExampleStage anchor="end" height={22}>
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>
+              Inbox
+            </TooltipAnchor>
+            <TooltipPopover {...openTooltipProps}>
+              <TooltipText>Unread messages</TooltipText>
+              <TooltipSlot $kind="box">
+                <Badge $kind="solid">3</Badge>
+              </TooltipSlot>
+            </TooltipPopover>
+          </TooltipProvider>
+        </ExampleStage>
+      </Example>
+
+      <Example
+        title="Text and slot props"
+        description="The Tooltip shorthand renders its text in a TooltipText, and its startSlot and endSlot in TooltipSlot parts, from props or an element."
+        code={`
+          <Tooltip
+            text="Copied"
+            startSlot={{ children: <Check /> }}
+            endSlot={
+              <TooltipSlot $kind="text">
+                <Kbd>⌘C</Kbd>
+              </TooltipSlot>
+            }
+          >
+            <Button $lightnessPush aria-keyshortcuts="Meta+C">
+              Copy
+            </Button>
+          </Tooltip>
+        `}
+      >
+        <ExampleStage anchor="end" height={22}>
+          <Tooltip
+            {...openTooltipProps}
+            open
+            text="Copied"
+            startSlot={{ children: <Check /> }}
+            endSlot={
+              <TooltipSlot $kind="text">
+                <Kbd>⌘C</Kbd>
+              </TooltipSlot>
+            }
+          >
+            <Button $lightnessPush aria-keyshortcuts="Meta+C">
+              Copy
+            </Button>
+          </Tooltip>
         </ExampleStage>
       </Example>
 
@@ -173,93 +414,119 @@ export default function TooltipExamples() {
         description="A fully rounded tooltip. Popover surfaces force their radius, so it does not adapt to the box around it."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Like</TooltipAnchor>
-            <Tooltip $rounded="full">Like this post</Tooltip>
+            <TooltipAnchor render={<Button $lightnessPush />}>Like</TooltipAnchor>
+            <TooltipPopover $rounded="full">Like this post</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={22}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Like
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps} $rounded="full">
+            <TooltipPopover {...openTooltipProps} $rounded="full">
               Like this post
-            </Tooltip>
+            </TooltipPopover>
+          </TooltipProvider>
+        </ExampleStage>
+      </Example>
+
+      <Example
+        title="Pill with an arrow"
+        description="The arrow floats over the edge, so the text has the same room at both round ends."
+        code={`
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>Like</TooltipAnchor>
+            <TooltipPopover $rounded="full">
+              <TooltipArrow />
+              <TooltipText>Like this post</TooltipText>
+            </TooltipPopover>
+          </TooltipProvider>
+        `}
+      >
+        <ExampleStage anchor="end" height={24}>
+          <TooltipProvider open>
+            <TooltipAnchor render={<Button $lightnessPush />}>
+              Like
+            </TooltipAnchor>
+            <TooltipPopover {...openTooltipProps} $rounded="full">
+              <TooltipArrow />
+              <TooltipText>Like this post</TooltipText>
+            </TooltipPopover>
           </TooltipProvider>
         </ExampleStage>
       </Example>
 
       <Example
         title="Roomy padding"
-        description="More padding. The sides stay at twice the frame padding, so both axes grow together."
+        description="More padding. The sides add the optical inset of the text to the frame padding, so both axes grow together."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Export</TooltipAnchor>
-            <Tooltip $p={2}>Download as CSV</Tooltip>
+            <TooltipAnchor render={<Button $lightnessPush />}>Export</TooltipAnchor>
+            <TooltipPopover $p={2}>Download as CSV</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Export
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps} $p={2}>
+            <TooltipPopover {...openTooltipProps} $p={2}>
               Download as CSV
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
         </ExampleStage>
       </Example>
 
       <Example
         title="Brand"
-        description="A brand-colored tooltip. The ink turns light, and the arrow takes the brand fill."
+        description="A brand-colored tooltip keeps its hue instead of inverting. The ink turns light, and the arrow takes the brand fill and the edge."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Upgrade</TooltipAnchor>
-            <Tooltip $layer="brand">
+            <TooltipAnchor render={<Button $lightnessPush />}>Upgrade</TooltipAnchor>
+            <TooltipPopover $layer="brand">
               <TooltipArrow />
               New in Pro
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Upgrade
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps} $layer="brand">
+            <TooltipPopover {...openTooltipProps} $layer="brand">
               <TooltipArrow />
               New in Pro
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
         </ExampleStage>
       </Example>
 
       <Example
-        title="Inverted"
-        description="The classic contrasting tooltip: dark on a light page and light on a dark page. The arrow follows the fill."
+        title="Surface"
+        description="A tooltip on the popover surface instead of the inverted one, with an adaptive edge. The arrow follows the fill and the edge."
         code={`
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Delete</TooltipAnchor>
-            <Tooltip $invert>
+            <TooltipAnchor render={<Button $lightnessPush />}>Delete</TooltipAnchor>
+            <TooltipPopover $invert={false}>
               <TooltipArrow />
               Delete permanently
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
         `}
       >
         <ExampleStage anchor="end" height={24}>
           <TooltipProvider open>
-            <TooltipAnchor render={<Button $kind="bevel" />}>
+            <TooltipAnchor render={<Button $lightnessPush />}>
               Delete
             </TooltipAnchor>
-            <Tooltip {...openTooltipProps} $invert>
+            <TooltipPopover {...openTooltipProps} $invert={false}>
               <TooltipArrow />
               Delete permanently
-            </Tooltip>
+            </TooltipPopover>
           </TooltipProvider>
         </ExampleStage>
       </Example>
@@ -269,22 +536,22 @@ export default function TooltipExamples() {
         description="The live tooltip, closed at rest. It opens in a portal on hover or keyboard focus, and closes on Escape or when the anchor loses focus."
         code={`
           <TooltipProvider>
-            <TooltipAnchor render={<Button $kind="bevel" />}>Publish</TooltipAnchor>
-            <Tooltip>…</Tooltip>
+            <TooltipAnchor render={<Button $lightnessPush />}>Publish</TooltipAnchor>
+            <TooltipPopover>…</TooltipPopover>
           </TooltipProvider>
         `}
       >
         <TooltipProvider>
-          <TooltipAnchor render={<Button $kind="bevel" />}>
+          <TooltipAnchor render={<Button $lightnessPush />}>
             Publish
           </TooltipAnchor>
           {/*
-            Unmounted on hide: this sandbox holds other tooltips open, and a
-            live tooltip that already exists when they open is marked as outside
-            them and ignores Escape.
+            TooltipPopover unmounts while hidden: this sandbox holds other
+            tooltips open, and a live tooltip that already exists when they open
+            is marked as outside them and ignores Escape.
             https://github.com/ariakit/ariakit/issues/7463
           */}
-          <Tooltip unmountOnHide>Publish to the public site</Tooltip>
+          <TooltipPopover>Publish to the public site</TooltipPopover>
         </TooltipProvider>
       </Example>
     </ExampleGrid>

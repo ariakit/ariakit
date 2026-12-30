@@ -120,7 +120,12 @@ export const useMenuButton = createHook<TagName, MenuButtonOptions>(
       if (event.defaultPrevented) return;
       // Reset the autoFocusOnShow state so we can focus the menu button while
       // the menu is open and press arrow keys to move focus to the menu items.
-      store?.setAutoFocusOnShow(false);
+      // React can repeat an earlier focus event after a key press hydrates the
+      // menu button and opens the menu. That copy isn't trusted.
+      // https://github.com/ariakit/ariakit/issues/9053
+      if (event.isTrusted) {
+        store?.setAutoFocusOnShow(false);
+      }
       // We need to unset the active menu item so no menu item appears active
       // while the menu button is focused.
       store?.setActiveId(null);
@@ -248,6 +253,11 @@ export const useMenuButton = createHook<TagName, MenuButtonOptions>(
       focusable,
       accessibleWhenDisabled,
       ...props,
+      // A click on the menu button toggles the menu itself.
+      hideOnClick: false,
+      // A submenu item that the mouse rests on opens its submenu again on a
+      // mouse move, even after keyboard focus left it.
+      blockHoverAfterHide: false,
       unstable_showOnHoverWhenDisabled: showOnHoverWhenDisabled,
       showOnHover: (event) => {
         const getShowOnHover = () => {
@@ -317,7 +327,7 @@ export const MenuButton = forwardRef(function MenuButton(
 
 export interface MenuButtonOptions<T extends ElementType = TagName>
   extends
-    HovercardAnchorOptions<T>,
+    Omit<HovercardAnchorOptions<T>, "hoverOnScroll" | "hideOnClick">,
     PopoverDisclosureOptions<T>,
     CompositeTypeaheadOptions<T> {
   /**
@@ -352,6 +362,7 @@ export interface MenuButtonOptions<T extends ElementType = TagName>
    * By default, it's `true` for menu buttons in a
    * [`Menubar`](https://ariakit.com/reference/menubar), but `false` for other
    * menu buttons.
+   * @default false
    */
   typeahead?: boolean;
 }

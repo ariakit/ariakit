@@ -3,6 +3,7 @@ import {
   useBooleanEvent,
   useEvent,
   useId,
+  useLiveRef,
   useMergeRefs,
   usePortalRef,
   useSafeLayoutEffect,
@@ -14,6 +15,7 @@ import {
 import type { Props } from "@ariakit/react-utils";
 import { sync } from "@ariakit/store";
 import {
+  canUseDOM,
   chain,
   contains,
   getActiveElement,
@@ -37,7 +39,7 @@ import type {
   RefObject,
   SyntheticEvent,
 } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getKeyboardEventSource } from "../composite/__keyboard-event-proxy.ts";
 import type { DisclosureContentOptions } from "../disclosure/disclosure-content.tsx";
 import {
@@ -48,6 +50,7 @@ import { useFocusableContainer } from "../focusable/focusable-container.tsx";
 import type { FocusableOptions } from "../focusable/focusable.tsx";
 import { useFocusable } from "../focusable/focusable.tsx";
 import { HeadingLevel } from "../heading/heading-level.tsx";
+import { isPortalPlaceholder } from "../portal/__is-portal-placeholder.ts";
 import type { PortalOptions } from "../portal/portal.tsx";
 import { usePortal } from "../portal/portal.tsx";
 import { getVisuallyHiddenStyle } from "../visually-hidden/visually-hidden.tsx";
@@ -60,22 +63,29 @@ import {
 } from "./dialog-context.tsx";
 import type { DialogStore } from "./dialog-store.ts";
 import { useDialogStore } from "./dialog-store.ts";
+import { autoFocusSelector } from "./utils/__auto-focus-selector.ts";
 import {
   captureDisclosure,
   isCapturedDisclosure,
 } from "./utils/__captured-disclosures.ts";
 import { isHiddenDismiss } from "./utils/__is-hidden-dismiss.ts";
 import {
-  disableTree,
-  markAndDisableTreeOutside,
-} from "./utils/disable-tree.ts";
+  addOpenDialog,
+  getEarlierOpenDialogElements,
+  hasDialogAbove,
+  notifyOpenDialogElementChange,
+  removeOpenDialog,
+} from "./utils/__open-dialogs.ts";
+import { addToWalkTreeSnapshot } from "./utils/__walk-tree-snapshot.ts";
+import { markAndDisableTreeOutside } from "./utils/disable-tree.ts";
 import {
   isElementInside,
   isElementMarked,
   markTreeInside,
   markTreeOutside,
 } from "./utils/mark-tree-outside.ts";
-import { supportsInert } from "./utils/supports-inert.ts";
+import { restoreCleanups } from "./utils/tree-cleanup.ts";
+import type { Cleanups } from "./utils/tree-cleanup.ts";
 import { useHideOnInteractOutside } from "./utils/use-hide-on-interact-outside.ts";
 import { useNestedDialogs } from "./utils/use-nested-dialogs.tsx";
 import { usePreventBodyScroll } from "./utils/use-prevent-body-scroll.ts";
@@ -135,6 +145,14 @@ function hasOwnDismiss(dialog: Element) {
     if (dismiss.closest("[data-dialog]") === dialog) return true;
   }
   return false;
+}
+
+function getViewportHeight(win: Window) {
+  return win.visualViewport?.height ?? win.innerHeight;
+}
+
+function setViewportHeight(dialog: HTMLElement, height: number) {
+  dialog.style.setProperty("--dialog-viewport-height", `${height}px`);
 }
 
 function getElementFromProp(
@@ -207,11 +225,14 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
   finalFocus,
   unmountOnHide,
   unstable_treeSnapshotKey,
+  unstable_wrapperElement,
+  unstable_getContextElement: getContextElementProp,
   ...props
 }) {
   const context = useDialogProviderContext();
   const ref = useRef<HTMLType>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
+  const hiddenDismissRef = useRef<HTMLButtonElement>(null);
   const hasDefaultModalPortal = modal && portal && !props.portalElement;
   // Stays true while this dialog handles a hide request, from the close event
   // through the commit of the open state.
@@ -270,6 +291,21 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     portal,
     props.portalRef,
   );
+  const portalNodeRef = useLiveRef(portalNode);
+  const wrapperElementRef = useLiveRef(unstable_wrapperElement);
+
+  // Returns an element next to the dialog in the document, so that the portal
+  // can find the document without a placeholder element in place. The portal
+  // calls it while rendering, and only reads the element's document. A
+  // disclosure that a dialog captured from focus counts too, as the portal
+  // ignores an element in another document, where focus can be.
+  const getContextElement = useCallback(() => {
+    const element = getContextElementProp?.();
+    if (element?.isConnected) return element;
+    const { disclosureElement } = store.getState();
+    if (!disclosureElement?.isConnected) return null;
+    return disclosureElement;
+  }, [getContextElementProp, store]);
   // Modal dialogs don't use tab-order sentinels to match native <dialog>. Tab
   // may reach browser UI instead of cycling inside, which is intentional.
   // https://github.com/ariakit/ariakit/issues/7092#issuecomment-5227754640
@@ -282,8 +318,48 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
   const id = useId(props.id);
   const open = useStoreState(store, "open");
   const mounted = useStoreState(store, "mounted");
-  const contentElement = useStoreState(store, "contentElement");
   const hidden = isHidden(mounted, props.hidden, props.alwaysVisible);
+  const visibleWhenUnmounted = !isHidden(
+    false,
+    props.hidden,
+    props.alwaysVisible,
+  );
+  // Nothing below needs the element while the dialog is unmounted and hidden,
+  // so a closed dialog doesn't render again when the element is set. The
+  // placeholder of the portal isn't the dialog element, so the effects below
+  // wait for the element that replaces it.
+  const contentElement = useStoreState(
+    store,
+    ["mounted", "contentElement"],
+    (state) => {
+      if (!state.mounted && !visibleWhenUnmounted) return null;
+      if (isPortalPlaceholder(state.contentElement)) return null;
+      return state.contentElement;
+    },
+  );
+
+  // The browser updates the layout to read the height of the viewport. Setting
+  // --dialog-viewport-height after that restyles the whole content, as custom
+  // properties are inherited. So the height is first read while rendering,
+  // before the dialog changes the page, and set before the effects below read
+  // the layout, such as the one that locks the page scroll. The effect that
+  // follows the size of the viewport reads it again.
+  const initialViewportHeight = useMemo(() => {
+    if (!mounted) return;
+    if (!canUseDOM) return;
+    return getViewportHeight(window);
+  }, [mounted]);
+
+  useSafeLayoutEffect(() => {
+    if (initialViewportHeight == null) return;
+    if (!domReady) return;
+    const dialog = ref.current;
+    if (!dialog) return;
+    // The height is the one of this window, and the dialog can be in another
+    // one, such as an iframe.
+    if (getWindow(dialog) !== window) return;
+    setViewportHeight(dialog, initialViewportHeight);
+  }, [initialViewportHeight, domReady]);
 
   usePreventBodyScroll(contentElement, id, preventBodyScroll && !hidden);
 
@@ -397,14 +473,13 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     if (!dialog) return;
     const win = getWindow(dialog);
     const viewport = win.visualViewport || win;
-    const setViewportHeight = () => {
-      const height = win.visualViewport?.height ?? win.innerHeight;
-      dialog.style.setProperty("--dialog-viewport-height", `${height}px`);
+    const updateViewportHeight = () => {
+      setViewportHeight(dialog, getViewportHeight(win));
     };
-    setViewportHeight();
-    viewport.addEventListener("resize", setViewportHeight);
+    updateViewportHeight();
+    viewport.addEventListener("resize", updateViewportHeight);
     return () => {
-      viewport.removeEventListener("resize", setViewportHeight);
+      viewport.removeEventListener("resize", updateViewportHeight);
     };
   }, [mounted, domReady]);
 
@@ -420,33 +495,28 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     // to stop being exposed on its own. This covers the mounted state too,
     // which stays true through the exit animation.
     const exposed = modal && open && domReady;
-    if (!exposed || !contentElement) {
-      setNeedsHiddenDismiss(false);
-      return;
-    }
-    const update = () => {
-      setNeedsHiddenDismiss(!hasOwnDismiss(contentElement));
+    if (!exposed) return;
+    if (!contentElement) return;
+    // Only set the state when it changes. React can render the dialog again
+    // even when the state is set to the same value.
+    let needsDismiss = false;
+    const setNeedsDismiss = (value: boolean) => {
+      if (value === needsDismiss) return;
+      needsDismiss = value;
+      setNeedsHiddenDismiss(value);
     };
+    const update = () => setNeedsDismiss(!hasOwnDismiss(contentElement));
     update();
     // A dismiss button can mount or unmount while the dialog stays open. The
     // fallback renders next to the dialog, so adding it can't retrigger this.
     const { MutationObserver } = getWindow(contentElement);
     const observer = new MutationObserver(update);
     observer.observe(contentElement, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      setNeedsDismiss(false);
+    };
   }, [modal, open, domReady, contentElement]);
-
-  // TODO: Move this behavior into DisclosureContent. Keep closing animated
-  // content inert until its mounted state ends.
-  useSafeLayoutEffect(() => {
-    if (!supportsInert()) return;
-    if (open) return;
-    if (!mounted) return;
-    if (!domReady) return;
-    const dialog = ref.current;
-    if (!dialog) return;
-    return disableTree(dialog);
-  }, [open, mounted, domReady]);
 
   const canTakeTreeSnapshot = open && domReady;
   const openingCohortRef = useRef<{
@@ -479,10 +549,116 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     };
   }, [id, canTakeTreeSnapshot, hasDefaultModalPortal, portalNode]);
 
+  // The effects below depend on this boolean and not on the portal node, so
+  // they don't run again when only the portal node changes.
+  const isOpenAndReady = !!canTakeTreeSnapshot;
+
+  // Counts the changes of the elements of the dialogs that opened before this
+  // one, so the effect that marks the tree runs again.
+  const [earlierDialogElementChanges, setEarlierDialogElementChanges] =
+    useState(0);
+
+  // Records the order in which the dialogs open. When two dialogs mark each
+  // other, Escape closes the one that opened last. A dialog takes its place
+  // when it starts to mark the tree.
+  // https://github.com/ariakit/ariakit/issues/7647
+  useSafeLayoutEffect(() => {
+    if (!isOpenAndReady) return;
+    addOpenDialog(ref, {
+      getOutsideCleanups: () => treeRef.current?.outsideCleanups,
+      getPortalNode: () => portalNodeRef.current,
+      getWrapperElement: () => wrapperElementRef.current,
+      getBackdropElement: () => backdropRef.current,
+      getHiddenDismissElement: () => hiddenDismissRef.current,
+      onEarlierDialogElementChange: () => {
+        setEarlierDialogElementChanges((count) => count + 1);
+      },
+    });
+  }, [isOpenAndReady, portalNodeRef, wrapperElementRef]);
+
+  // The dialog keeps its place while it stays open. It isn't ready while its
+  // new portal node doesn't exist yet, such as when the portal prop changes,
+  // and it must not go after the dialogs that opened later when it's ready
+  // again.
+  // https://github.com/ariakit/ariakit/issues/7733
+  useSafeLayoutEffect(() => {
+    if (!open) return;
+    return () => removeOpenDialog(ref);
+  }, [open]);
+
+  // Tells the dialogs that opened after this one when React replaces the
+  // element of this dialog while it's open. React also replaces it when the
+  // dialog moves to another portal node.
+  // https://github.com/ariakit/ariakit/issues/7728
+  const previousContentElementRef = useRef<HTMLElement | null>(null);
+
+  useSafeLayoutEffect(() => {
+    if (!open) {
+      previousContentElementRef.current = null;
+      return;
+    }
+    // While the dialog moves to another portal node, it isn't ready and has no
+    // element for a moment. It keeps the previous element, so it can tell the
+    // other dialogs when the new one renders.
+    if (!isOpenAndReady) return;
+    if (!contentElement) return;
+    const previousContentElement = previousContentElementRef.current;
+    previousContentElementRef.current = contentElement;
+    if (!previousContentElement) return;
+    if (previousContentElement === contentElement) return;
+    notifyOpenDialogElementChange(ref);
+  }, [open, isOpenAndReady, contentElement]);
+
+  // Tells them too when this dialog gets a backdrop element, such as when the
+  // backdrop prop changes while the dialog is open. The element of this dialog
+  // stays the same then, so the effect above doesn't run. A dialog that isn't
+  // open has no dialogs after it, so the call does nothing.
+  // https://github.com/ariakit/ariakit/issues/7772
+  const onBackdropElementChange = useCallback(() => {
+    notifyOpenDialogElementChange(ref);
+  }, []);
+
+  // Tells them too when this dialog gets its hidden dismiss button after its
+  // element, such as when the dialog loses its own dismiss button while it's
+  // open. They read the button when this dialog tells them, so this runs when
+  // the button is in the page.
+  // https://github.com/ariakit/ariakit/issues/7775
+  // https://github.com/ariakit/ariakit/issues/7782
+  useSafeLayoutEffect(() => {
+    if (!needsHiddenDismiss) return;
+    notifyOpenDialogElementChange(ref);
+  }, [needsHiddenDismiss]);
+
+  const treeSnapshotRef = useRef<{
+    rootNode: Node;
+    restore: () => void;
+  } | null>(null);
+
   useSafeLayoutEffect(() => {
     if (!id) return;
     if (!canTakeTreeSnapshot) return;
     const dialog = ref.current;
+    if (!dialog) return;
+    const rootNode = dialog.getRootNode();
+    const treeSnapshot = treeSnapshotRef.current;
+    // The dialog keeps its snapshot while it stays open in the same root. A new
+    // snapshot would have the elements that the page added after the dialog
+    // opened, such as the dialogs that opened after it, and a modal dialog
+    // would disable them. The dialog isn't ready while its new portal node
+    // doesn't exist yet, such as when the portal prop changes, so the next
+    // effect restores the snapshot, and not the cleanup of this one.
+    // https://github.com/ariakit/ariakit/issues/7774
+    if (treeSnapshot?.rootNode === rootNode) return;
+    // The snapshot has only elements of the root that the dialog was in, so the
+    // dialog takes a new one in another root, such as after it moves from a
+    // shadow root to a portal in the document. A portal node that isn't in the
+    // document anymore is a root too, and the snapshot from there is empty. The
+    // dialog element can still be in one when StrictMode runs the effects
+    // again, or when the portal node of the dialog around it goes away. The new
+    // snapshot has the popups that opened after the dialog in the new root, so
+    // a modal dialog that leaves a shadow root still disables them.
+    // https://github.com/ariakit/ariakit/issues/7793
+    treeSnapshot?.restore();
     // When the dialog opens, we capture a snapshot of the document. This
     // snapshot is then used to disable elements outside the dialog in the
     // subsequent effect. However, the issue arises as this next effect also
@@ -490,17 +666,77 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     // we capture a new document snapshot, which might disable third-party
     // dialogs. Hence, we take the snapshot here, independent of any nested
     // dialogs.
-    return createWalkTreeSnapshot(id, [dialog]);
+    const restore = createWalkTreeSnapshot(id, [dialog]);
+    treeSnapshotRef.current = { rootNode, restore };
   }, [id, canTakeTreeSnapshot, unstable_treeSnapshotKey]);
 
+  // Restores the snapshot when the dialog closes, and before the effect above
+  // takes a new one for another id or snapshot key.
+  useSafeLayoutEffect(() => {
+    if (!open) return;
+    return () => {
+      treeSnapshotRef.current?.restore();
+      treeSnapshotRef.current = null;
+    };
+  }, [id, open, unstable_treeSnapshotKey]);
+
+  // The snapshot has the dialogs that were already open, but React can replace
+  // their elements, move them to new portal nodes, or render them in new
+  // wrapper elements, and the new elements aren't in the snapshot. The same
+  // applies to their backdrops and their hidden dismiss buttons. This adds the
+  // current ones, so this dialog marks them too. The elements that other parts
+  // of the page add later stay out of the snapshot.
+  // https://github.com/ariakit/ariakit/issues/7728
+  // https://github.com/ariakit/ariakit/issues/7733
+  // https://github.com/ariakit/ariakit/issues/7751
+  // https://github.com/ariakit/ariakit/issues/7764
+  // https://github.com/ariakit/ariakit/issues/7775
+  useSafeLayoutEffect(() => {
+    if (!id) return;
+    if (!canTakeTreeSnapshot) return;
+    const earlierDialogs = getEarlierOpenDialogElements(ref);
+    return addToWalkTreeSnapshot(id, earlierDialogs);
+  }, [id, canTakeTreeSnapshot, earlierDialogElementChanges]);
+
   const getPersistentElementsProp = useEvent(getPersistentElements);
+
+  const treeRef = useRef<{
+    restoreInsideMarks: () => void;
+    outsideCleanups: Cleanups;
+  }>(null);
+
+  // Restores the element tree around the dialog element. The next effect
+  // updates the tree and has no cleanup. Thus, a change in the nested dialogs
+  // does not restore and disable again the elements that stay outside.
+  // https://github.com/ariakit/ariakit/issues/7697
+  useSafeLayoutEffect(() => {
+    return () => {
+      const tree = treeRef.current;
+      if (!tree) return;
+      treeRef.current = null;
+      tree.restoreInsideMarks();
+      restoreCleanups(tree.outsideCleanups);
+    };
+  }, [
+    id,
+    store,
+    canTakeTreeSnapshot,
+    contentElement,
+    modal,
+    hasDefaultModalPortal,
+    getPersistentElementsProp,
+    unstable_treeSnapshotKey,
+  ]);
 
   // Disables/enables the element tree around the modal dialog element.
   useSafeLayoutEffect(() => {
     if (!id) return;
     if (!canTakeTreeSnapshot) return;
     const { disclosureElement } = store.getState();
-    const dialog = contentElement ?? ref.current;
+    // The state gets the element one commit after the element is rendered. The
+    // tree is marked only then, as a change of the state restores the tree and
+    // marks it again, and each time restyles the page.
+    const dialog = contentElement;
     if (!dialog) return;
     const persistentElements = getPersistentElementsProp() || [];
     const allElements = [
@@ -509,20 +745,24 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
       ...(openingCohortRef.current?.peers || []),
       ...nestedDialogs.map((dialog) => dialog.getState().contentElement),
     ];
+    const previousTree = treeRef.current;
+    previousTree?.restoreInsideMarks();
     // Mark known dialog elements before first focus. Re-check disclosure live
     // because hovercards and tooltips may replace it while open.
     // https://github.com/ariakit/ariakit/issues/6344
     const restoreInsideMarks = markTreeInside(dialog, allElements);
-    if (modal) {
-      return chain(
-        restoreInsideMarks,
-        markAndDisableTreeOutside(id, allElements),
-      );
-    }
-    return chain(
-      restoreInsideMarks,
-      markTreeOutside(id, [disclosureElement, ...allElements]),
-    );
+    const outsideCleanups = modal
+      ? markAndDisableTreeOutside(
+          id,
+          allElements,
+          previousTree?.outsideCleanups,
+        )
+      : markTreeOutside(
+          id,
+          [disclosureElement, ...allElements],
+          previousTree?.outsideCleanups,
+        );
+    treeRef.current = { restoreInsideMarks, outsideCleanups };
   }, [
     id,
     store,
@@ -533,6 +773,7 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     getPersistentElementsProp,
     nestedDialogs,
     unstable_treeSnapshotKey,
+    earlierDialogElementChanges,
   ]);
 
   const mayAutoFocusOnShow = !!autoFocusOnShow;
@@ -562,9 +803,7 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
       // with the autofocus attribute. If it's an Ariakit component, the
       // Focusable component will consume the autoFocus prop and add the
       // data-autofocus attribute to the element instead.
-      contentElement.querySelector<HTMLElement>(
-        "[data-autofocus=true],[autofocus]",
-      ) ||
+      contentElement.querySelector<HTMLElement>(autoFocusSelector) ||
       // We have to fallback to the first focusable element otherwise portaled
       // dialogs with preserveTabOrder set to true will not receive focus
       // properly because the elements aren't tabbable until the dialog receives
@@ -764,14 +1003,15 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     const source = getKeyboardEventSource(event);
     let keyPress = escapeKeyPresses.get(source);
     if (!keyPress) {
-      // Ignore the key press if the current dialog is marked by another dialog.
-      // This guarantees that only the topmost dialog will close on Escape. The
-      // decision covers the whole key press, because a nested popup can close
-      // on the copy that Composite dispatches and remove the marks before the
-      // original event reaches this dialog.
+      // Ignore the key press if another dialog is above the current dialog,
+      // which is the case when that dialog marks it. This guarantees that only
+      // the topmost dialog will close on Escape. The decision covers the whole
+      // key press, because a nested popup can close on the copy that Composite
+      // dispatches and remove the marks before the original event reaches this
+      // dialog.
       // https://github.com/ariakit/ariakit/issues/7632
       const isTopmost =
-        !isElementMarked(dialog) && !escapeKeyPressesThatHid.has(source);
+        !hasDialogAbove(ref) && !escapeKeyPressesThatHid.has(source);
       const accepted = isTopmost && hideOnEscapeProp(event);
       keyPress = { accepted, hidden: false };
       escapeKeyPresses.set(source, keyPress);
@@ -931,6 +1171,7 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
       <>
         {needsHiddenDismiss && (
           <button
+            ref={hiddenDismissRef}
             type="button"
             tabIndex={-1}
             data-dialog-hidden-dismiss={id || ""}
@@ -960,6 +1201,7 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
             store={store}
             backdrop={backdrop}
             backdropRef={backdropRef}
+            onElementChange={onBackdropElementChange}
             hidden={hiddenProp}
             alwaysVisible={alwaysVisible}
           />
@@ -967,7 +1209,7 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
         {element}
       </>
     ),
-    [store, backdrop, hiddenProp, alwaysVisible],
+    [store, backdrop, onBackdropElementChange, hiddenProp, alwaysVisible],
   );
 
   const [headingId, setHeadingId] = useState<string>();
@@ -1012,7 +1254,13 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     unstable_otherElementRef: backdropRef,
   });
   props = useFocusable({ ...props, focusable });
-  props = usePortal({ portal, ...props, portalRef, preserveTabOrder });
+  props = usePortal({
+    portal,
+    ...props,
+    portalRef,
+    preserveTabOrder,
+    unstable_getContextElement: getContextElement,
+  });
 
   return props;
 });
@@ -1322,6 +1570,14 @@ export interface DialogOptions<T extends ElementType = TagName>
    * @private
    */
   unstable_treeSnapshotKey?: unknown;
+  /**
+   * The element that a composed component renders around the dialog element,
+   * such as the element that positions a popover. The dialogs that open after
+   * this one handle it as a part of this dialog.
+   * @deprecated
+   * @private
+   */
+  unstable_wrapperElement?: Element | null;
 }
 
 export type DialogProps<T extends ElementType = TagName> = Props<

@@ -1,63 +1,85 @@
 import { cv } from "clava";
-import { control, controlSlot } from "./control.ts";
+import {
+  control,
+  controlField,
+  controlFieldContent,
+  controlFieldGrid,
+  controlFieldDescription,
+  controlFieldError,
+  controlFieldErrorIcon,
+  controlFieldErrorText,
+  controlFieldLabel,
+  controlSlot,
+  fadesDisabledSurface,
+} from "./control.ts";
 import { focusHighlight } from "./focus.ts";
 
+/**
+ * Shows the danger color at full strength instead of the field's alpha while
+ * the field or an entry control in it has `aria-invalid`.
+ */
+export const inputInvalidEdge =
+  "not-ui-field-disabled:ui-field-invalid:ak-edge-danger not-ui-field-disabled:ui-field-invalid:ak-edge-raw";
+
+/**
+ * Resolves the `$edgeRaw` default of a field, so a chosen `$edge` color shows
+ * at full strength, like the invalid edge, instead of at the neutral edge
+ * alpha. The contrast floor still moves its lightness when it is under 3:1.
+ */
+export function getInputEdgeRaw(
+  defaultValue: boolean | undefined,
+  variants: { $edge?: unknown },
+) {
+  if (defaultValue != null) return defaultValue;
+  if (variants.$edge == null) return defaultValue;
+  if (variants.$edge === "unset") return defaultValue;
+  return true;
+}
+
+/** A text field or field wrapper with focus, invalid, and disabled styles. */
 export const input = cv({
   extend: [control, focusHighlight],
   class: [
-    "max-w-full cursor-text items-center justify-start",
-    // Keep the danger color's lightness and set its weight after the ordinary
-    // edge utilities, which otherwise push it to black or white.
-    "not-ui-field-disabled:ui-field-invalid:ak-edge-danger not-ui-field-disabled:ui-field-invalid:ak-edge-45",
-    "not-ui-field-disabled:ui-field-invalid:ak-edge-push-0",
-    // Only animate into the hover state; snapping back on hover-out keeps
-    // the field from feeling laggy.
-    "hover:transition-[background-color]",
-    // Plain hover, not ui-hover: fields are not command-like, and ui-hover's
-    // nested-interactive exclusion would suppress feedback on a wrapper
-    // whose form holds the input next to a submit button. The disabled
-    // exclusion it builds in has to be spelled out in exchange, with the
-    // same condition as the disabled look below.
-    "not-ui-field-disabled:hover:ak-state-2.5",
-    // A script can flip the disabled state after render, and a wrapper takes
-    // the state from the entry controls inside it, so the disabled look is a
-    // CSS rule rather than a variant. ui-field-disabled leaves a wrapper enabled
-    // while any control in it still takes entry, and when only a button in it
-    // is disabled, such as a send button that waits for text. The field lies
-    // flat on the surface with a faint edge and the dimmed ink of every other
-    // disabled control. $lightnessOffset lands in the style attribute, which
-    // no class can gate, so the plugin's own zero offset cancels the sink.
-    "ui-field-disabled:ak-disabled",
-    "ui-field-disabled:cursor-not-allowed **:ui-disabled:cursor-not-allowed",
-    "ui-field-disabled:ak-ink-0 ui-field-disabled:**:ak-ink-0",
-    "ui-field-disabled:ak-edge-10",
-    "ui-field-disabled:ak-layer-offset-0",
-    // A native input uses the control line box; a textarea keeps its rows.
-    "[input]:box-content [input]:h-lh",
-    "[&_input]:box-content [&_input]:h-lh",
-    // Entry fields share the group outline; actions keep their own focus cue.
-    // :where keeps the type exclusions from raising specificity.
-    "[&_:is(input:not(:where([type=hidden],[type=button],[type=submit],[type=reset],[type=image],[type=checkbox],[type=radio])),textarea,select)]:outline-none",
-    "placeholder:ak-ink-0 [&_:is(input,textarea)]:placeholder:ak-ink-0",
-    // A field inside another input surface uses the outer padding and edge.
-    // The focus override also wins against its own focus-state variant.
-    "[:is(&_&)]:p-0 [:is(&_&)]:border-0 [:is(&_&)]:ring-0",
-    "[:is(&_&)]:shadow-none [:is(&_&)]:outline-none!",
-    "[:is(&_&)]:bg-transparent [:is(&_&)]:ak-layer-offset-0 [:is(&_&)]:ak-state-0",
+    "ui-input",
+    inputInvalidEdge,
+    // Use classes to override caller styles with GrayText in forced colors.
+    // Exclude enabled actions and reset their inherited color so their contents
+    // still look enabled.
+    "ui-field-disabled:forced-colors:text-[GrayText]",
+    "forced-colors:[@container_style(--field-disabled:1)]:[&&&&&_*:not(:is(button,input,a):not(:disabled,[aria-disabled='true']),:is(button,input,a):not(:disabled,[aria-disabled='true'])_*)]:text-[GrayText]",
+    "ui-field-disabled:forced-colors:border-[GrayText]",
+    "ui-field-disabled:forced-colors:[&_:is(button,input,a):not(:disabled,[aria-disabled='true'])]:text-[revert]",
   ],
   variants: {
-    // Disabled appearance follows the field's DOM state.
+    /**
+     * Disables the inherited variant; the field's DOM state controls its
+     * disabled appearance.
+     */
     $disabled: null,
+    /**
+     * Keeps the field edge at 3:1 or more against the surface around it, as
+     * WCAG asks for the boundary of a control. With the default push, a neutral
+     * edge raises its opacity. A neutral edge with `$edgeRaw` or a smaller
+     * `$edgePush` keeps its color and can stay under the floor. An edge with a
+     * color becomes solid and moves its lightness toward the floor. High
+     * contrast mode raises the floor to 4.5:1, and disabled fields lower it. A
+     * lighter `$edgeWeight` doesn't go under the floor, so turn the floor off
+     * for a lighter edge. A field nested in another field with the floor draws
+     * no edge, so it skips the floor and its style cost.
+     */
+    $edgeContrast(value?: boolean) {
+      if (!value) return;
+      // A function replaces the inherited class instead of adding to it.
+      return "[&:not(:is(&_&))]:ak-edge-contrast";
+    },
     /**
      * Whether to show a focus ring when the field, or the input inside it,
      * takes focus, and how thick the ring should be.
      */
     $focus(value?: 1 | 2 | 3 | boolean) {
       if (!value) return;
-      // A function replaces the inherited scale instead of emitting beside it.
-      // focus-within, because the class often sits on a wrapper around the real
-      // input, and plain focus rather than focus-visible, so a field built from
-      // a button or a wrapper rings on a pointer too.
+      // Replace inherited focus classes. focus-within covers wrappers and
+      // pointer focus on button-based fields.
       if (value === 1) return "focus-within:outline";
       if (value === 3) return "focus-within:outline-3";
       return "focus-within:outline-2";
@@ -69,31 +91,77 @@ export const input = cv({
     $focusOffset: {
       inset: "-outline-offset-1",
     },
+    /**
+     * Sizes the field to its value with `field-sizing: content`, so it grows
+     * and shrinks as people type. An empty field fits its placeholder. In a
+     * field, a group, or a grid, a textarea keeps the width of its column and
+     * grows in height. Elsewhere, give the textarea a width. On a group, the
+     * group fits its slots and the entry controls in it.
+     */
+    $fitContent: {
+      true: "ui-input--fit-content-true",
+      false: "",
+    },
   },
   defaultVariants: {
     $rounded: "lg",
     $border: true,
     $borderType: "border",
-    // A field's edge is its only boundary on the surface around it, so it is
-    // stronger than the named border weights provide: the lightest that keeps
-    // it at 3:1 against a light or a dark canvas. choice.ts draws its box at
-    // the same weight. A variant default, not a base class, so instance weights
-    // replace it instead of losing by stylesheet order.
-    $edgeWeight: 45,
-    // Fields keep a light writing surface on light layers and a dark one on
-    // dark layers. Hover pulls the field toward the surrounding surface.
-    $lightnessOffset: -1,
+    // Keep the field boundary at 3:1 against the surface around it, like choice
+    // boxes. A variant default lets callers turn it off.
+    $edgeContrast: true,
+    // Raise the writing surface toward white on both light and dark layers.
+    $lighten: true,
+    $edgeRaw: getInputEdgeRaw,
     $focus: true,
     $focusOffset: "inset",
   },
+  refine({ variants, addClass }) {
+    // Fade the field while its entry controls are disabled, as control does for
+    // $disabled.
+    if (!fadesDisabledSurface(variants)) return;
+    addClass("ui-field-disabled:ak-layer-fade-80");
+  },
 });
 
+/** A text-aligned slot for field icons and other content. */
 export const inputSlot = controlSlot;
 
+/** A field that lays out an input label, the input, and the input's texts. */
+export const inputField = controlField;
+
+/** Holds an input and its texts in the second column of a horizontal field. */
+export const inputFieldContent = controlFieldContent;
+
+/** Lines up horizontal input fields in shared label and content columns. */
+export const inputFieldGrid = controlFieldGrid;
+
+/** Label text above or beside an input. */
+export const inputLabel = controlFieldLabel;
+
+/** Hint text for an input. */
+export const inputDescription = controlFieldDescription;
+
 /**
- * Placeholder-colored text for fake input fields, like a button styled as an
- * input showing its empty-state label.
+ * Error text for an input. Put the text in an `inputErrorText` part, and put an
+ * `inputErrorIcon` part before it to mark the error with an icon. Frame
+ * variants show the error on a panel.
  */
+export const inputError = controlFieldError;
+
+/**
+ * An icon before the text of an input error, centered on its first line. Put it
+ * first in the error, and hide it from assistive technology.
+ */
+export const inputErrorIcon = controlFieldErrorIcon;
+
+/**
+ * The text of an input error. It takes the danger color, also on a colored
+ * panel.
+ */
+export const inputErrorText = controlFieldErrorText;
+
+/** Placeholder-colored text for an empty control styled as an input. */
 export const inputPlaceholder = cv({
   class: "ak-ink-0",
 });

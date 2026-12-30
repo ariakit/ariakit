@@ -7,7 +7,8 @@ import type {
   Rule,
   Var,
 } from "./lib.ts";
-import { Type } from "./lib.ts";
+import { AtRuleName, Type } from "./lib.ts";
+import { minifyValue } from "./minify.ts";
 
 type BlockChild = AtRule["children"][number];
 type DeclarationNode = Extract<BlockChild, { type: Type["Declaration"] }>;
@@ -60,7 +61,10 @@ function renderDeclaration(declaration: DeclarationNode, depth: number) {
     );
   }
   const property = toCssProperty(declaration.property);
-  return `${indentation}${property}: ${declaration.value};`;
+  const value = property.startsWith("--")
+    ? minifyValue(`${declaration.value}`)
+    : declaration.value;
+  return `${indentation}${property}: ${value};`;
 }
 
 function renderBlock(
@@ -79,6 +83,9 @@ function renderBlock(
 }
 
 function renderCustomProperty(property: CustomProperty, depth: number) {
+  if (property.initial === "") {
+    throw new Error(`Empty initial value for ${property.ident}`);
+  }
   const indentation = getIndent(depth);
   const nextIndentation = getIndent(depth + 1);
   const lines = [
@@ -87,7 +94,8 @@ function renderCustomProperty(property: CustomProperty, depth: number) {
     `${nextIndentation}inherits: ${property.inherits};`,
   ];
   if (property.initial != null) {
-    lines.push(`${nextIndentation}initial-value: ${property.initial};`);
+    const initial = minifyValue(`${property.initial}`);
+    lines.push(`${nextIndentation}initial-value: ${initial};`);
   }
   lines.push(`${indentation}}`);
   return lines.join("\n");
@@ -246,8 +254,54 @@ function assertUniqueIdentifiers(nodes: OutputNode[]) {
   );
 }
 
+function isColorMixSupportsRule(node: BlockChild) {
+  if (node.type !== Type.AtRule) return false;
+  if (node.name !== AtRuleName.Supports) return false;
+  return node.params?.includes("color-mix(") ?? false;
+}
+
+/**
+ * Fails when a utility has a declaration that uses color-mix() outside an
+ * @supports rule for it. Tailwind can add a fallback copy of that declaration
+ * to each compiled variant, and no browser test detects the larger output.
+ */
+function assertColorMixSupport(nodes: OutputNode[]) {
+  const unsupported: string[] = [];
+
+  const visit = (children: BlockChild[], owner: string) => {
+    for (const child of children) {
+      if (child.type === Type.Declaration) {
+        if (typeof child.value !== "string") continue;
+        if (!child.value.includes("color-mix(")) continue;
+        unsupported.push(`- ${child.property} in ${owner}`);
+        continue;
+      }
+      if (child.type === Type.CustomProperty) continue;
+      if (isColorMixSupportsRule(child)) continue;
+      visit(child.children, owner);
+    }
+  };
+
+  for (const node of nodes) {
+    if (node.type !== Type.AtRule) continue;
+    if (node.name !== AtRuleName.Utility) continue;
+    visit(node.children, `@utility ${node.params}`);
+  }
+
+  if (!unsupported.length) {
+    return;
+  }
+  throw new Error(
+    [
+      "Declarations with color-mix() must be inside withColorMixSupport():",
+      ...unsupported,
+    ].join("\n"),
+  );
+}
+
 export function output(nodes: OutputNode[] = input) {
   assertUniqueIdentifiers(nodes);
+  assertColorMixSupport(nodes);
   const css = nodes
     .filter(isRenderableOutputNode)
     .map((node) => renderNode(node, 0))

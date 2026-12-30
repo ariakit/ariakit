@@ -1,0 +1,62 @@
+/* For the style recipe in badge.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./badge.css"; */
+
+@utility ui-badge {
+  /* Anchor floating slots to the badge. */
+  position: relative;
+  justify-content: center;
+  /* Keep one-line counts at least square, including padding and borders. */
+  min-width: calc(1lh + (var(--ak-frame-padding, 0px) + var(--ak-frame-border, 0px)) * 2);
+
+  @variant ui-base {
+    /* Reset the fixed spacing inherited from larger headings. A direct
+       declaration preserves the letter-spacing fallback of text-* utilities. */
+    letter-spacing: normal;
+  }
+
+  .ui-slot-frame-slot > & {
+    /* In a slot, the slot height sets the size of the badge, and short counts
+       stay at least square. */
+    align-self: stretch;
+    align-items: center;
+    min-width: var(--slot-height);
+  }
+
+  &:where(.ui-badge--round) {
+    &.ui-badge {
+      /* Override the slot frame's end padding so a single digit stays
+         circular. */
+      --px-round: 0px;
+    }
+
+    .ui-slot-frame-slot > &.ui-badge {
+      /* The extra selector wins over the side padding that fits the slot. */
+      --px: calc(var(--slot-height) * 0.15);
+    }
+  }
+}
+
+@utility ui-badge-label {
+  /* Trim to center capitals across fonts. Restore line height with padding
+     only where text-box is supported. Untrimmable elements still gain that
+     padding. */
+  text-box: cap alphabetic;
+  /* Compensate for padding rounded down to the browser layout unit. */
+  min-height: 1lh;
+
+  @supports (text-box: cap alphabetic) {
+    padding-block: calc((1lh - 1cap) / 2);
+  }
+
+  &:where(.ui-slot-frame-text--stack) {
+    /* The grid of a stack can't be trimmed, so it needs no padding back. Its
+       texts lose the capital-height alignment. */
+    padding-block: 0;
+  }
+}

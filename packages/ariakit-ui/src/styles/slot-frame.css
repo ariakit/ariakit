@@ -1,0 +1,976 @@
+/* The CSS of the slot-frame style recipe in slot-frame.ts. Import this file
+   after ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./slot-frame.css"; */
+
+/* Skip [hidden], permanently hidden labels, floating parts and non-slot choice,
+   file or hidden inputs that cover the frame or hide. Responsive labels still
+   count. Mark any other out-of-flow child, such as a tooltip arrow or list
+   guide, with ui-slot-frame-floating. Keep the variants below and
+   ui-choice-card in choice.css in sync. */
+@custom-variant ui-slot-frame-first-item {
+  &:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-last-item {
+  &:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
+    @slot;
+  }
+}
+
+/* Find neighbors that remain visible below each $show breakpoint. Zero
+   specificity leaves precedence to source order. */
+@custom-variant ui-slot-frame-after-item-below-xs {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-xs {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-sm {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-sm {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-md {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-md {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-lg {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-lg {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+/* A frame without items has only plain text. */
+@custom-variant ui-slot-frame-plain {
+  &:not(:has(> :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating))) {
+    @slot;
+  }
+}
+
+/* Resolve the side padding beyond md in the font of the frame, so a part with
+   other text metrics reads the same length. */
+@property --px-extra {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Trim the gap on each side facing text. Neighbors and nested slots must start
+   at zero. */
+@property --text-cut-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --text-cut-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Reserve room at a round end for text or $roundEndInset. Nested slots start at
+   zero. */
+@property --round-end-room-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --round-end-room-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Slots use the frame's roundness for $roundEndInset, from 0 for square corners
+   to 1 for a pill. */
+@property --round-ratio {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Extra space for minimum text clearance and the slot's $mx adjustment. Nested
+   slots start at zero. */
+@property --text-room-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --text-room-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --mx-room {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Subtract the gap from the minimum text clearance so the slot margin supplies
+   only the remainder. Padded frames with a gap step or length resolve both
+   lengths in their own font for slots to inherit. */
+@property --slot-mx-min {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The padding that the gaps leave out. Many values read it, and Chrome needs more
+   time for a longer value. As lengths, these two are short there. */
+@property --gap-excess {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --slot-excess {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The least extra space of a slot beside text. It's negative in a frame with side
+   padding beyond md, and resolves in the frame's font for slots to inherit. */
+@property --text-room-min {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Resolve the round-end text inset in the frame's font. Each frame with
+   $balanceRoundEnds provides its own value to its items. */
+@property --px-round {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The corner radius inside the frame's border. It resolves in the frame's font,
+   and floating slots inherit it. */
+@property --corner-radius {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The parts of the spaces around a stacked text. They read each other, so as
+   lengths they are short too. */
+@property --stack-edge {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-room {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-shift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-growth {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --stack-near {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-far {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-rest {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Plain text uses this frame's side padding. Omit an initial value so the text
+   frame can fall back to --px. */
+@property --px-plain {
+  syntax: "*";
+  inherits: false;
+}
+
+@utility ui-slot-frame {
+  display: flex;
+  /* The gap steps are this far apart. The md gap is one step less than the
+     side padding, which makes up for the space at the sides of the glyphs. */
+  --gap-step: 0.15em;
+  /* The side padding beyond md. A stretch group widens md only to center its
+     items, so that md adds nothing. */
+  --px-extra: max(0px, var(--text-frame-inset) - (1lh - 1cap) * var(--stretch-px-scale, 0.5));
+
+  /* In a large frame, an icon as far from its label as from the side would look
+     loose. So beyond the default padding of controls, the gaps grow by half as
+     much as the padding. This is the half that they leave out. The default
+     rounds like the padding steps of a frame. With narrow sides, the gaps leave
+     out only what the md gap has over its minimum. */
+  --gap-excess: min(max(0px, var(--py, 0px) - round(var(--spacing) * 2, 1px)) / 2, max(0px, var(--px, 0px) - var(--px-extra) - var(--gap-step) - var(--spacing)));
+  /* Beside a slot, the side padding beyond md counts too. In a compact frame,
+     only what takes the padding over the default counts. */
+  --text-room-min: calc(min(0px, max(0px, round(var(--spacing) * 2, 1px) - var(--py, 0px)) - var(--px-extra)) / 2);
+  --slot-excess: calc(var(--gap-excess) - var(--text-room-min));
+
+  /* Keep text gaps at their md padding values as side padding grows. Reset
+     nested frames without a step to their own gap. */
+  --gap-text: initial;
+  /* Cancel the extra row gap beside text. */
+  --gap-cut: calc(var(--gap-text, var(--gap, 0px)) - var(--gap, 0px));
+  --side-room: var(--px);
+  /* Compact frames can crowd icons against text. At md, aim for the default
+     button's optical gap of 80% of the text-to-edge distance. Subtract 0.15em
+     for the fixed whitespace beside icons and glyphs. Other minimum gaps differ
+     by one step. */
+  --slot-room: calc(var(--side-room) * 0.8 - 0.15em - var(--slot-excess));
+
+  /* Use the radius r after concentric adjustment, capped at the pill's half
+     height R. Assuming one line overestimates roundness for taller rows. */
+  --round-half-height: calc(0.5lh + var(--py, 0px) + var(--ak-frame-border, 0px));
+  --round-radius: min(var(--ak-frame-radius, 0px), var(--round-half-height));
+  /* Floating slots start inside the border, so give them the radius there. In a
+     taller row, the cap can make it smaller than the real radius. */
+  --corner-radius: max(0px, var(--round-radius) - var(--ak-frame-border, 0px));
+
+  &:where(.ui-slot-frame--balance-round-ends) {
+    /* tan(atan2(a,b)) gives r / R where calc() can't divide lengths. */
+    --round-ratio: tan(atan2(var(--round-radius), var(--round-half-height)));
+    /* Rounded corners make text look too close to the edge. Spread the missing
+       area of two corners over the height 2R to get the extra inset (1 - π/4) ·
+       r² / R. Leave slots and gaps alone so rows of slots keep their shape. */
+    --px-round: calc(var(--round-radius) * (1 - pi / 4) * var(--round-ratio));
+    --side-room: calc(var(--px) + var(--px-round));
+  }
+
+  &:where(.ui-slot-frame--flush) {
+    --px-round: 0px;
+  }
+
+  /* Plain text faces both ends. A replacement padding class must read
+     --px-plain to keep the extra inset. */
+  &:where(.ui-slot-frame--balance-round-ends) {
+    @variant ui-slot-frame-plain {
+      --px-plain: calc(var(--px) + var(--px-round));
+    }
+  }
+
+  /* Adjust only leading or trailing text. Preserve nested frame margins and let
+     caller margins win. Text slots handle this in their margin class. */
+  &:where(.ui-slot-frame--balance-round-ends) > :is(.ui-text, .ui-slot-frame-content):not(.ak-frame) {
+    @variant ui-slot-frame-first-item {
+      @variant ui-base {
+        margin-inline-start: calc(var(--px-round) * var(--control-inline, 1));
+      }
+    }
+
+    @variant ui-slot-frame-last-item {
+      @variant ui-base {
+        margin-inline-end: calc(var(--px-round) * var(--control-inline, 1));
+      }
+    }
+  }
+
+  &:where(.ui-slot-frame--gap-sm) {
+    --gap-text: calc(var(--py) - var(--gap-excess));
+    --slot-mx-min: calc(var(--slot-room) - var(--gap-step) - var(--gap));
+
+    &.ui-slot-frame--flush {
+      --gap-text: calc(var(--flush-gap) - var(--gap-step));
+    }
+  }
+
+  &:where(.ui-slot-frame--gap-md) {
+    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) - var(--gap-step) - var(--gap-excess)));
+    --slot-mx-min: calc(var(--slot-room) - var(--gap));
+
+    &.ui-slot-frame--flush {
+      --gap-text: var(--flush-gap);
+    }
+  }
+
+  &:where(.ui-slot-frame--gap-lg) {
+    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) - var(--gap-excess)));
+    --slot-mx-min: calc(var(--slot-room) + var(--gap-step) - var(--gap));
+
+    &.ui-slot-frame--flush {
+      --gap-text: calc(var(--flush-gap) + var(--gap-step));
+    }
+  }
+
+  &:where(.ui-slot-frame--gap-xl) {
+    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) + var(--gap-step) - var(--gap-excess)));
+    --slot-mx-min: calc(var(--slot-room) + var(--gap-step) * 2 - var(--gap));
+
+    &.ui-slot-frame--flush {
+      --gap-text: calc(var(--flush-gap) + var(--gap-step) * 2);
+    }
+  }
+
+  &:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl) {
+    /* Add the extra padding twice. A slot's margin cancels the first share and
+       the second widens the gap beside it. Adjacent text keeps --gap-text. */
+    --gap: calc(var(--gap-text) + var(--px-extra) * 2);
+  }
+
+  /* Explicit lengths also set the minimum slot clearance, overriding any
+     inherited minimum. */
+  &:where(.ui-slot-frame--gap-length) {
+    --slot-mx-min: 0px;
+    --text-room-min: 0px;
+  }
+
+  &:where(.ui-slot-frame--gap-y-auto) {
+    /* Only the gaps in a row leave out padding. */
+    --gap-y: calc((var(--gap-text, calc(var(--gap) - var(--gap-excess))) + var(--gap-excess)) / 4);
+  }
+}
+
+@utility ui-slot-frame-slot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* Align slots to the first line and pull icons into side padding to match the
+     top inset. Stacked cards disable these margins with --control-inline. Text
+     slots set --slot-pull to zero to keep the text inset. */
+  --my: calc((1lh - var(--size,1lh)) / 2 * var(--row-span) * var(--control-inline,1));
+  --mx: calc((var(--py) - var(--px) + var(--my)) * var(--slot-pull,1) * var(--control-inline,1));
+  /* Combine text clearance, text gap corrections and round-end insets per side.
+     Unused terms are zero. */
+  --mx-inline: calc(var(--mx) + var(--text-room-start) + var(--text-cut-start) + var(--round-end-room-start)) calc(var(--mx) + var(--text-room-end) + var(--text-cut-end) + var(--round-end-room-end));
+  /* The size that the slot box takes. */
+  --slot-box: var(--size);
+  min-width: var(--slot-box);
+  height: calc(var(--slot-box) * var(--row-span));
+  /* Publish the resolved height for flat keys and keycaps that fill the
+     slot. */
+  --slot-height: calc(var(--slot-box) * var(--row-span));
+  margin-block: var(--my);
+
+  &:has(> kbd + kbd) {
+    @variant ui-base {
+      /* Keep separate keys of a chord left to right, with a gap between them
+         that a caller gap class can replace. */
+      gap: 0.25em;
+    }
+  }
+
+  &:has(> kbd + kbd):dir(rtl) {
+    flex-direction: row-reverse;
+  }
+
+  & > :is(button, a).ui-control {
+    /* Size nested buttons and selects to the slot for even gaps. Keep their
+       content centered even when their padding is taller. */
+    @apply size-full;
+    align-items: center;
+  }
+
+  & > svg {
+    /* Custom marks set --slot-icon-size; painted icon slots use
+       --slot-icon-scale. Round the space on each side to a whole pixel, so the
+       icon stays in the middle. */
+    @apply size-(--slot-icon-size,calc(var(--slot-box)-round(var(--slot-box)*(1-var(--slot-icon-scale,1))/2,1px)*2));
+    display: block;
+  }
+
+  .ui-slot-frame--flush > & {
+    /* Without padding, start slots at the edge like list bullets. Nested
+       controls still pull their own slots. */
+    --slot-pull: 0;
+  }
+
+  .ui-slot-frame--flush > & > * {
+    --slot-pull: initial;
+  }
+
+  &:where(.ui-slot-frame-slot--kind-thumbnail) {
+    overflow: clip;
+  }
+
+  &:where(.ui-slot-frame-floating) {
+    /* The slot hangs over by half its size, so an even size keeps its edges on
+       whole pixels and its content in the middle. */
+    --slot-box: round(var(--size), 2px);
+    /* What fills the slot sits inside its border, so a round count stays
+       round. */
+    --slot-height: calc(var(--slot-box) * var(--row-span) - 2px);
+    /* Reset the value of an outer floating slot. */
+    --float-inset: 0px;
+    /* A place in the middle leaves the slot half the width of its parent, where
+       a longer text would wrap out of the slot. */
+    white-space: nowrap;
+
+    /* Default to one line, or to the size of a parent slot below. Zero
+       specificity lets size classes win. */
+    @variant ui-base {
+      --size: 1lh;
+    }
+  }
+
+  /* A slot centered on the corner of the box looks aligned with both edges
+     while it hides the round corner. When the curve would show, move the slot
+     in, but not past the middle of the curve. The 0.75 leaves out the end of
+     the curve, which looks straight. Do this only in a direct row. A row around
+     an icon slot passes its --corner-radius on, but a count on the icon belongs
+     to the icon's own box. An avatar sets the radius for its slots too. */
+  :is(.ui-slot-frame, .ui-avatar) > &:where(.ui-slot-frame-floating) {
+    --float-inset: round(clamp(0px, var(--corner-radius) * 0.75 - var(--slot-box) / 2, var(--corner-radius) * (1 - cos(45deg))), 1px);
+  }
+
+  :where(.ui-slot-frame-slot) > &:where(.ui-slot-frame-floating) {
+    @variant ui-base {
+      --size: inherit;
+    }
+  }
+
+  &:where(.ui-slot-frame-slot--aspect) {
+    aspect-ratio: var(--slot-aspect);
+    /* Override the base minimum width so portrait slots can be narrower than
+       their size. */
+    min-width: 0;
+  }
+
+  &:where(.ui-slot-frame-slot--stack) {
+    display: grid;
+    justify-items: center;
+  }
+
+  &:where(.ui-slot-frame-slot--round-end-inset) {
+    /* Scale the inset with the corner radius and full slot size. On a painted
+       slot the surface meets the curve, even if the mark is smaller. */
+    --round-end-room: calc(var(--size) * var(--round-end-inset) * var(--round-ratio) * var(--control-inline, 1));
+  }
+
+  &:where(.ui-slot-frame-slot--kind-text) {
+    --slot-pull: 0;
+    /* Override the base minimum here. Caller min-w-* utilities sort later and
+       can still replace it. */
+    min-width: 0;
+  }
+
+  /* Include $mx steps in the minimum clearance calculation so only space above
+     the minimum changes. Exclude closeGap so it can shrink the minimum too. */
+  &:where(.ui-slot-frame-slot--mx-xs, .ui-slot-frame-slot--mx-sm) {
+    --mx-room: calc(var(--gap-step) * -1);
+  }
+
+  &:where(.ui-slot-frame-slot--mx-xl) {
+    --mx-room: var(--gap-step);
+  }
+
+  &:where(.ui-slot-frame-slot--mx-2xl) {
+    --mx-room: var(--py);
+  }
+
+  &:where(.ui-slot-frame-slot--mx-full) {
+    --mx-room: 1cap;
+  }
+
+  /* Preserve minimum clearance beside visible, nonempty text. Flush frames,
+     text slots and floating slots don't pull into the padding. */
+  .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl):where(:not(.ui-slot-frame--flush)) > :where(:is(.ui-text, .ui-slot-frame-content):not([hidden], .ui-slot-frame-text--show-false, :empty)) + &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
+    --text-room-start: max(calc(var(--text-room-min) * var(--control-inline, 1)), calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+  }
+
+  .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl):where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)):where(:has(+ :is(.ui-text, .ui-slot-frame-content):not([hidden], .ui-slot-frame-text--show-false, :empty))) {
+    --text-room-end: max(calc(var(--text-room-min) * var(--control-inline, 1)), calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+  }
+
+  /* Beside a text slot there's no minimum clearance. */
+  .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl) > :where(.ui-slot-frame-slot--kind-text:not([hidden], .ui-slot-frame-floating)) + &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
+    --text-room-start: calc(var(--text-room-min) * var(--control-inline, 1));
+  }
+
+  .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)):where(:has(+ .ui-slot-frame-slot--kind-text:not([hidden], .ui-slot-frame-floating))) {
+    --text-room-end: calc(var(--text-room-min) * var(--control-inline, 1));
+  }
+
+  /* Remove extra slot spacing next to text. For adjacent text slots only the
+     second adjusts its start. Ignore [hidden] and labels hidden by $show.
+     Neighbors hidden by other classes still count. Zero neighbor specificity
+     lets later $show rules win. */
+  .ui-slot-frame > :where(:is(.ui-text, .ui-slot-frame-content, .ui-slot-frame-slot--kind-text):not([hidden], .ui-slot-frame-text--show-false)) + &:where(.ui-slot-frame-slot--kind-text) {
+    --text-cut-start: calc(var(--gap-cut) * var(--control-inline, 1));
+  }
+
+  .ui-slot-frame > &:where(.ui-slot-frame-slot--kind-text):where(:has(+ :is(.ui-text, .ui-slot-frame-content):not([hidden], .ui-slot-frame-text--show-false))) {
+    --text-cut-end: calc(var(--gap-cut) * var(--control-inline, 1));
+  }
+
+  /* A text slot at a round end takes the room of text there, like a label. */
+  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--kind-text) {
+    @variant ui-slot-frame-first-item {
+      --round-end-room-start: calc(var(--px-round) * var(--control-inline, 1));
+    }
+
+    @variant ui-slot-frame-last-item {
+      --round-end-room-end: calc(var(--px-round) * var(--control-inline, 1));
+    }
+  }
+
+  /* Add $roundEndInset only to non-text slots with another item in the row. A
+     lone slot stays centered. */
+  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--round-end-inset):not(.ui-slot-frame-slot--kind-text) {
+    @variant ui-slot-frame-first-item {
+      @variant not-ui-slot-frame-last-item {
+        --round-end-room-start: var(--round-end-room);
+      }
+    }
+
+    @variant ui-slot-frame-last-item {
+      @variant not-ui-slot-frame-first-item {
+        --round-end-room-end: var(--round-end-room);
+      }
+    }
+
+    /* Override the round-end inset with higher specificity to center a lone
+       visible slot. Match the queries that hide labels so they don't count. */
+    @variant @max-lg {
+      @variant not-ui-slot-frame-after-item-below-lg {
+        @variant not-ui-slot-frame-before-item-below-lg {
+          --round-end-room: 0px;
+        }
+      }
+    }
+
+    @variant @max-md {
+      @variant not-ui-slot-frame-after-item-below-md {
+        @variant not-ui-slot-frame-before-item-below-md {
+          --round-end-room: 0px;
+        }
+      }
+    }
+
+    @variant @max-sm {
+      @variant not-ui-slot-frame-after-item-below-sm {
+        @variant not-ui-slot-frame-before-item-below-sm {
+          --round-end-room: 0px;
+        }
+      }
+    }
+
+    @variant @max-xs {
+      @variant not-ui-slot-frame-after-item-below-xs {
+        @variant not-ui-slot-frame-before-item-below-xs {
+          --round-end-room: 0px;
+        }
+      }
+    }
+  }
+
+  /* Match the queries that hide labels. Outside a size container neither rule
+     applies, so a slot beside a visible label keeps its margin. */
+  @variant @max-xs {
+    .ui-slot-frame > :where(.ui-slot-frame-text--show-xs) + & {
+      --text-cut-start: 0px;
+      --text-room-start: 0px;
+    }
+
+    .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-xs)) {
+      --text-cut-end: 0px;
+      --text-room-end: 0px;
+    }
+  }
+
+  @variant @max-sm {
+    .ui-slot-frame > :where(.ui-slot-frame-text--show-sm) + & {
+      --text-cut-start: 0px;
+      --text-room-start: 0px;
+    }
+
+    .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-sm)) {
+      --text-cut-end: 0px;
+      --text-room-end: 0px;
+    }
+  }
+
+  @variant @max-md {
+    .ui-slot-frame > :where(.ui-slot-frame-text--show-md) + & {
+      --text-cut-start: 0px;
+      --text-room-start: 0px;
+    }
+
+    .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-md)) {
+      --text-cut-end: 0px;
+      --text-room-end: 0px;
+    }
+  }
+
+  @variant @max-lg {
+    .ui-slot-frame > :where(.ui-slot-frame-text--show-lg) + & {
+      --text-cut-start: 0px;
+      --text-room-start: 0px;
+    }
+
+    .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-lg)) {
+      --text-cut-end: 0px;
+      --text-room-end: 0px;
+    }
+  }
+
+  /* With a length gap, pull slots only at row ends. Keep the full gap beside
+     every visible item, even another slot. These queries override the rules
+     above and have equal specificity, so put larger sizes first to let the
+     smallest matching size win. */
+  .ui-slot-frame:where(.ui-slot-frame--gap-length):where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
+    --length-gap-room: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+
+    @variant not-ui-slot-frame-first-item {
+      @variant ui-base {
+        --text-room-start: var(--length-gap-room);
+      }
+    }
+
+    @variant not-ui-slot-frame-last-item {
+      @variant ui-base {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant @max-lg {
+      --text-room-start: 0px;
+      --text-room-end: 0px;
+
+      @variant ui-slot-frame-after-item-below-lg {
+        --text-room-start: var(--length-gap-room);
+      }
+
+      @variant ui-slot-frame-before-item-below-lg {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant @max-md {
+      --text-room-start: 0px;
+      --text-room-end: 0px;
+
+      @variant ui-slot-frame-after-item-below-md {
+        --text-room-start: var(--length-gap-room);
+      }
+
+      @variant ui-slot-frame-before-item-below-md {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant @max-sm {
+      --text-room-start: 0px;
+      --text-room-end: 0px;
+
+      @variant ui-slot-frame-after-item-below-sm {
+        --text-room-start: var(--length-gap-room);
+      }
+
+      @variant ui-slot-frame-before-item-below-sm {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant @max-xs {
+      --text-room-start: 0px;
+      --text-room-end: 0px;
+
+      @variant ui-slot-frame-after-item-below-xs {
+        --text-room-start: var(--length-gap-room);
+      }
+
+      @variant ui-slot-frame-before-item-below-xs {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+  }
+}
+
+/* These rules aren't in ui-slot-frame-slot. Tailwind sorts a utility by the
+   properties inside it, so visibility would move that class before the margin
+   utilities. */
+@utility ui-slot-frame-slot--stack {
+  & > * {
+    grid-area: 1 / 1;
+  }
+
+  /* The icon that leaves shrinks into the one that comes, and the blur hides that
+     they are two drawings. React writes a false data attribute as text. */
+  & > :not([data-show]),
+  & > [data-show="false"] {
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.25;
+    filter: blur(2px);
+  }
+
+  /* Only the icon that leaves needs to stay visible for a moment. On the one
+     that shows, this transition would also run when an ancestor hides. */
+  @variant motion-safe {
+    & > * {
+      @apply transition-[opacity,scale,filter] duration-150 ease-in-out;
+    }
+
+    /* Zero specificity for the state lets a caller class replace the transition
+       of both icons. */
+    & > :where(:not([data-show]), [data-show="false"]) {
+      transition-property: opacity, scale, filter, visibility;
+    }
+  }
+}
+
+/* These rules aren't in ui-slot-frame-slot either, because the inset would move
+   that class before the margin utilities too. */
+@utility ui-slot-frame-slot--floating {
+  position: absolute;
+  margin: 0 !important;
+
+  /* The slot hangs over the edge by half its size. On a very round corner,
+     --float-inset moves it in from the corner of the box. A long badge keeps its
+     round end there and grows inward. */
+  &:where(.ui-slot-frame-slot--floating-top-start, .ui-slot-frame-slot--floating-top-end) {
+    top: calc(var(--float-inset) - var(--slot-box) * var(--row-span) / 2);
+  }
+
+  &:where(.ui-slot-frame-slot--floating-bottom-start, .ui-slot-frame-slot--floating-bottom-end) {
+    bottom: calc(var(--float-inset) - var(--slot-box) * var(--row-span) / 2);
+  }
+
+  &:where(.ui-slot-frame-slot--floating-top-start, .ui-slot-frame-slot--floating-bottom-start) {
+    inset-inline-start: calc(var(--float-inset) - var(--slot-box) / 2);
+  }
+
+  &:where(.ui-slot-frame-slot--floating-top-end, .ui-slot-frame-slot--floating-bottom-end) {
+    inset-inline-end: calc(var(--float-inset) - var(--slot-box) / 2);
+  }
+
+  /* The slot can be wider than its size, so only a translation centers it. */
+  &:where(.ui-slot-frame-slot--floating-top, .ui-slot-frame-slot--floating-bottom) {
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  &:where(.ui-slot-frame-slot--floating-top) {
+    top: calc(var(--slot-box) * var(--row-span) / -2);
+  }
+
+  &:where(.ui-slot-frame-slot--floating-bottom) {
+    bottom: calc(var(--slot-box) * var(--row-span) / -2);
+  }
+}
+
+@utility ui-slot-frame-content {
+  flex: 1;
+  min-width: 0;
+  align-content: flex-start;
+
+  &:where(.ui-slot-frame-content--orientation-horizontal) {
+    display: flex;
+    align-items: baseline;
+  }
+}
+
+@utility ui-slot-frame-text--grow {
+  flex-grow: 1;
+
+  @variant ui-base {
+    /* Zero specificity lets a caller class center the text again. */
+    text-align: start;
+  }
+}
+
+/* The texts share one grid cell, so the longest text sets the width of the label
+   and the shorter ones have free space around them. */
+@utility ui-slot-frame-text--stack {
+  display: grid;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+
+  /* This also takes the text out of the accessible name. React writes a false
+     data attribute as text. */
+  & > :not([data-show]),
+  & > [data-show="false"] {
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 var(--spacing);
+  }
+
+  /* One text leaves in the first half of the time that a stacked slot takes, and
+     the next one comes in the second half, so the texts never overlap. The next
+     one waits to become visible too, because both would name the button until
+     then. It does so at once after the delay, so it also hides sooner with an
+     ancestor. */
+  @variant motion-safe {
+    & > * {
+      @apply transition-[opacity,translate,visibility] delay-75 ease-out;
+      transition-duration: 75ms, 75ms, 0s;
+    }
+
+    & > :not([data-show]),
+    & > [data-show="false"] {
+      transition-duration: 75ms;
+      transition-delay: 0s;
+    }
+  }
+
+  /* A flush frame has no side padding to balance, so its texts line up with the
+     text around the frame. */
+  .ui-slot-frame--flush > & {
+    @variant ui-base {
+      text-align: start;
+    }
+  }
+
+  /* Around the longest text, the row has a gap to the icon and room at the other
+     side. Around a shorter text, both grow by the same factor, so the button
+     keeps its proportions. When the gap is as wide as the icon, the text reads
+     as a part of its own, so it moves toward the middle of the frame: the other
+     side then takes two of each three pixels. In the middle, it stays there.
+     Flex spacers do this, because only the browser knows the length of the
+     texts. */
+  .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) {
+    /* The space from the side of the frame to an icon of the default size. */
+    --stack-edge: calc(var(--py, 0px) + (1lh - 1em) / 2);
+    --stack-gap: calc(var(--gap, 0px) + max(var(--stack-edge) - var(--px, 0px) + var(--text-room-min), var(--slot-mx-min)));
+    --stack-room: var(--side-room, 0px);
+    /* The other side needs this much more growth than the gap to put the text in
+       the middle. */
+    --stack-shift: calc(var(--stack-edge) + 1em + var(--stack-gap) - var(--stack-room));
+    /* The growth that makes the gap as wide as the icon, or the one that puts
+       the text in the middle if that comes first. A room that isn't larger than
+       the gap never gets there. tan(atan2(a,b)) gives a / b where calc() can't
+       divide lengths. */
+    --stack-growth: max(0, min(tan(atan2(1em - var(--stack-gap), var(--stack-gap))), tan(atan2(var(--stack-shift), max(var(--stack-room) - var(--stack-gap), 1px)))));
+    --stack-near: calc(var(--stack-gap) * var(--stack-growth));
+    --stack-far: calc(var(--stack-room) * var(--stack-growth));
+    /* From there to the middle, the gap grows by this much and the other side by
+       twice as much. */
+    --stack-rest: max(0px, var(--stack-shift) + var(--stack-near) - var(--stack-far));
+    /* With a slot on both sides or on none, both sides are equal. */
+    --stack-before: none;
+    --stack-before-max: 0px;
+    --stack-after: none;
+    --stack-after-max: 0px;
+  }
+
+  /* The label holds the result of each :has() for its texts. A :has() or a
+     [hidden] check before a universal selector makes Chrome restyle whole
+     subtrees elsewhere on the page. */
+  .ui-slot-frame > .ui-slot-frame-slot:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating, [hidden])) + &:where(:not(:has(+ .ui-slot-frame-slot:not(.ui-slot-frame-floating, [hidden])))) {
+    --stack-before: 1 99999 var(--stack-near);
+    --stack-before-max: calc(var(--stack-near) + var(--stack-rest));
+    --stack-after: 2 99999 var(--stack-far);
+    --stack-after-max: calc(var(--stack-far) + var(--stack-rest) * 2);
+  }
+
+  .ui-slot-frame > &:where(:not(.ui-slot-frame-slot:not(.ui-slot-frame-floating, [hidden]) + &)):where(:has(+ .ui-slot-frame-slot:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating, [hidden]))) {
+    --stack-before: 2 99999 var(--stack-far);
+    --stack-before-max: calc(var(--stack-far) + var(--stack-rest) * 2);
+    --stack-after: 1 99999 var(--stack-near);
+    --stack-after-max: calc(var(--stack-near) + var(--stack-rest));
+  }
+
+  .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > * {
+    display: flex;
+    justify-content: center;
+  }
+
+  /* With less space than their basis, the spacers shrink in proportion to it, so
+     they keep the proportion of the row. They shrink before the text, which
+     would wrap. With more space, they grow, and centering divides what is left
+     after their maximum. */
+  .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > *::before {
+    content: "";
+    flex: var(--stack-before);
+    max-width: var(--stack-before-max);
+  }
+
+  .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > *::after {
+    content: "";
+    flex: var(--stack-after);
+    max-width: var(--stack-after-max);
+  }
+}
+
+/* Keep the label accessible as the control's name. Positioned controls, badges
+   and tooltips contain the absolute box. Without a size container these queries
+   leave the label visible. */
+@utility ui-slot-frame-text--show-false {
+  @apply sr-only;
+}
+
+@utility ui-slot-frame-text--show-xs {
+  @variant @max-xs {
+    @apply sr-only;
+  }
+}
+
+@utility ui-slot-frame-text--show-sm {
+  @variant @max-sm {
+    @apply sr-only;
+  }
+}
+
+@utility ui-slot-frame-text--show-md {
+  @variant @max-md {
+    @apply sr-only;
+  }
+}
+
+@utility ui-slot-frame-text--show-lg {
+  @variant @max-lg {
+    @apply sr-only;
+  }
+}

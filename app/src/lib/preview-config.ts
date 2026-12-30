@@ -8,17 +8,22 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { z } from "astro/zod";
+import { PLUS_DIR } from "./plus-folder.ts";
 import type {
   PreviewDiscoveryOptions,
   PreviewRootOptions,
 } from "./preview-discovery.ts";
 
-export const EXAMPLES_PREVIEW_KIND = "examples";
+export const RECIPES_PREVIEW_KIND = "recipes";
+export const COMPONENTS_PREVIEW_KIND = "components";
 export const SANDBOX_PREVIEW_KIND = "sandbox";
+export const STYLES_PREVIEW_KIND = "styles";
 
 export const PREVIEW_KINDS = [
-  EXAMPLES_PREVIEW_KIND,
+  RECIPES_PREVIEW_KIND,
+  COMPONENTS_PREVIEW_KIND,
   SANDBOX_PREVIEW_KIND,
+  STYLES_PREVIEW_KIND,
 ] as const;
 
 export const PreviewKindSchema = z.enum(PREVIEW_KINDS);
@@ -36,14 +41,43 @@ interface PreviewConfig extends PreviewDiscoveryOptions {
 export const previewConfig = {
   roots: [
     {
-      kind: EXAMPLES_PREVIEW_KIND,
-      dir: "examples",
+      kind: RECIPES_PREVIEW_KIND,
+      dir: "recipes",
       metadataRequired: true,
+      // Descriptions are meant for AI agents that choose between examples.
+      descriptionRequired: true,
+    },
+    {
+      kind: RECIPES_PREVIEW_KIND,
+      dir: `${PLUS_DIR}/recipes`,
+      metadataRequired: true,
+      descriptionRequired: true,
+      plus: true,
+    },
+    {
+      kind: COMPONENTS_PREVIEW_KIND,
+      dir: "docs/components",
+      metadataRequired: true,
+      // Component pages and recipes can share a slug, such as skeleton.
+      idPrefix: "components",
     },
     {
       kind: SANDBOX_PREVIEW_KIND,
       dir: "sandbox",
       metadataRequired: false,
+    },
+    {
+      kind: SANDBOX_PREVIEW_KIND,
+      dir: `${PLUS_DIR}/sandbox`,
+      metadataRequired: false,
+      plus: true,
+    },
+    {
+      // The figures of the Styles pages, in the folders of their pages.
+      kind: STYLES_PREVIEW_KIND,
+      dir: "docs/styles",
+      metadataRequired: false,
+      idPrefix: "styles",
     },
   ],
 } satisfies PreviewConfig;

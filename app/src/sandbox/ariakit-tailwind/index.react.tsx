@@ -1,5 +1,5 @@
 import "./style.css";
-import { clsx } from "clsx";
+import { cx } from "clava";
 import type { ComponentProps, ReactNode } from "react";
 import { useId } from "react";
 
@@ -20,10 +20,7 @@ function Layer({ label, children, ...props }: LayerProps) {
     <section
       aria-labelledby={label ? id : undefined}
       {...props}
-      className={clsx(
-        "flex font-mono gap-(--ak-frame-padding)",
-        props.className,
-      )}
+      className={cx("flex font-mono gap-(--ak-frame-padding)", props.className)}
     >
       {label != null && <div id={id}>{label}</div>}
       {children}
@@ -37,11 +34,52 @@ function Cell(props: CellProps) {
   return (
     <Layer
       {...props}
-      className={clsx(
+      className={cx(
         "ak-layer ak-frame ak-frame-p-1 ak-frame-border",
         props.className,
       )}
     />
+  );
+}
+
+// Full class names, so Tailwind finds them in the source. Each button is a line
+// and an 8px padding, so the frame estimates its half height exactly.
+// https://github.com/ariakit/ariakit/issues/8629
+const NESTED_RADII = [
+  { parent: "ak-frame-xl/2", button: "ak-frame-xl/2" },
+  { parent: "ak-frame-xl/4", button: "ak-frame-xl/2" },
+  { parent: "ak-frame-xl/6", button: "ak-frame-xl/2" },
+  {
+    parent: "ak-frame-xl ak-frame-p-[15px] ak-frame-border",
+    button: "ak-frame-xl/2",
+  },
+  { parent: "ak-frame-3xl/2", button: "ak-frame-xl/2" },
+  { parent: "ak-frame-3xl/4", button: "ak-frame-xl/2" },
+  { parent: "ak-frame-xl/2", button: "ak-frame-full/2" },
+  { parent: "ak-frame-xl/4", button: "ak-frame-full/2" },
+  { parent: "ak-frame-[28px]/2", button: "ak-frame-full/2" },
+  { parent: "ak-frame-[28px]/4", button: "ak-frame-full/2" },
+  { parent: "ak-frame-[28px]/6", button: "ak-frame-full/2" },
+  { parent: "ak-frame-full/2", button: "ak-frame-lg/2" },
+  { parent: "ak-frame-full/6", button: "ak-frame-lg/2" },
+];
+
+function NestedRadii() {
+  return (
+    <div className="flex flex-wrap items-start gap-4">
+      {NESTED_RADII.map(({ parent, button }) => (
+        <Layer
+          key={`${parent} ${button}`}
+          label={`${parent} > ${button}`}
+          className={cx("ak-layer ak-frame flex-col", parent)}
+        >
+          <Layer
+            label="button"
+            className={cx("ak-layer ak-layer-darken-10 ak-frame", button)}
+          />
+        </Layer>
+      ))}
+    </div>
   );
 }
 
@@ -232,6 +270,36 @@ function Layers() {
           <Cell className="ak-layer-mix-80 ak-layer-orange-600" />
           <Cell className="ak-layer-mix-90 ak-layer-orange-600" />
           <Cell className="ak-layer-mix-100 ak-layer-orange-600" />
+        </Layer>
+      </Layer>
+      {/* The fade applies after the lightness push and bounds. The push cells
+       * mirror an inverted surface, whose push always reaches its bound. With
+       * an offset or push, a fade that lands in the forbidden range stays on
+       * the far side from the parent; a plain colored fade keeps the nearest
+       * side.
+       * https://github.com/ariakit/ariakit/issues/8154
+       */}
+      <Layer
+        label="ak-layer-fade-<number>"
+        className="ak-layer ak-frame ak-frame-cover ak-frame-border flex-col"
+      >
+        <Layer className="ak-layer ak-frame ak-frame-cover ak-frame-border ak-frame-row">
+          <Cell
+            label="push"
+            className="ak-layer-push-100 ak-layer-min-l-23 ak-layer-max-l-96 *:ak-text"
+          />
+          <Cell
+            label="push fade"
+            className="ak-layer-push-100 ak-layer-min-l-23 ak-layer-max-l-96 ak-layer-fade-80 *:ak-text"
+          />
+          <Cell
+            label="offset fade"
+            className="ak-layer-orange-600 ak-layer-10 ak-layer-fade-80 *:ak-text"
+          />
+          <Cell
+            label="color fade"
+            className="ak-layer-orange-600 ak-layer-fade-50 *:ak-text"
+          />
         </Layer>
       </Layer>
       <Layer
@@ -585,6 +653,166 @@ export default function Example() {
               />
             </div>
           </Layer>
+          <Layer
+            label="bordering inherit backdrop"
+            className="ak-layer ak-frame ak-frame-p-1 ak-frame-bordering-4 flex-col"
+          >
+            <Layer className="ak-layer ak-layer-lighten-20 ak-frame ak-frame-p-1 ak-frame-cover ak-frame-bordering-inherit ak-frame-backdrop ak-edge-inherit" />
+            <Layer className="ak-layer ak-layer-darken-20 ak-frame ak-frame-p-1 ak-frame-cover ak-frame-bordering-inherit ak-frame-backdrop ak-edge-inherit" />
+            <Layer
+              label="border"
+              className="ak-layer ak-frame ak-frame-p-1 ak-frame-border flex-col"
+            >
+              <Layer
+                label="host"
+                className="ak-layer ak-layer-darken-20 ak-frame ak-frame-p-1 ak-frame-cover ak-frame-bordering-inherit ak-frame-backdrop ak-edge-inherit"
+              />
+            </Layer>
+          </Layer>
+          {/*
+           * ak-outset reads the layer around its parent layer, like a bar
+           * painted outside its control. Each ak-outset child hangs below its
+           * parent, so it paints on the outer layer. The first group shows the
+           * same utilities painted on their parent. The nested text checks that
+           * text inside an ak-outset layer reads that layer again.
+           */}
+          <Layer
+            label="ak-outset"
+            className="ak-layer ak-layer-[#1e293b] ak-frame ak-frame-p-1 ak-frame-border flex-wrap items-start"
+          >
+            <Layer className="ak-layer ak-layer-[#e2e8f0] ak-frame ak-frame-p-1 ak-frame-border flex-wrap items-start">
+              <Cell label="contrast" className="ak-layer-contrast" />
+              <Cell label="lighten" className="ak-layer-lighten-10" />
+              <Cell label="mix" className="ak-layer-blue-600 ak-layer-mix" />
+              <Layer label="text" className="ak-text ak-text-red-600" />
+              <Cell
+                label="outline"
+                className="ak-outline ak-outline-blue-600 outline-2"
+              />
+            </Layer>
+            <div className="pb-10">
+              <Layer
+                label="contrast"
+                className="ak-layer ak-layer-[#e2e8f0] ak-frame ak-frame-p-1 ak-frame-border relative"
+              >
+                <Cell
+                  label="outset"
+                  className="ak-layer-contrast ak-outset absolute top-full start-0 mt-1"
+                />
+              </Layer>
+            </div>
+            <div className="pb-10">
+              <Layer
+                label="lighten"
+                className="ak-layer ak-layer-[#e2e8f0] ak-frame ak-frame-p-1 ak-frame-border relative"
+              >
+                <Cell
+                  label="outset"
+                  className="ak-layer-lighten-10 ak-outset absolute top-full start-0 mt-1"
+                />
+              </Layer>
+            </div>
+            <div className="pb-10">
+              <Layer
+                label="mix"
+                className="ak-layer ak-layer-[#e2e8f0] ak-frame ak-frame-p-1 ak-frame-border relative"
+              >
+                <Cell
+                  label="outset"
+                  className="ak-layer-blue-600 ak-layer-mix ak-outset absolute top-full start-0 mt-1"
+                />
+              </Layer>
+            </div>
+            <div className="pb-10">
+              <Layer
+                label="text"
+                className="ak-layer ak-layer-[#e2e8f0] ak-frame ak-frame-p-1 ak-frame-border relative"
+              >
+                <Layer
+                  label="outset"
+                  className="ak-text ak-text-red-600 ak-outset absolute top-full start-0 mt-1"
+                />
+              </Layer>
+            </div>
+            <div className="pb-10">
+              <Layer
+                label="outline"
+                className="ak-layer ak-layer-[#e2e8f0] ak-frame ak-frame-p-1 ak-frame-border relative"
+              >
+                <Cell
+                  label="outset"
+                  className="ak-outline ak-outline-blue-600 outline-2 ak-outset absolute top-full start-0 mt-1"
+                />
+              </Layer>
+            </div>
+            <div className="pb-10">
+              <Layer
+                label="nested text"
+                className="ak-layer ak-layer-[#e2e8f0] ak-frame ak-frame-p-1 ak-frame-border relative"
+              >
+                <Cell
+                  label="outset"
+                  className="ak-layer-contrast *:ak-text *:ak-text-red-600 ak-outset absolute top-full start-0 mt-1"
+                />
+              </Layer>
+            </div>
+          </Layer>
+          {/* A fade that lands in the forbidden range keeps the side away from
+           * the lightness of the parent layer. The text scheme of a vivid cyan
+           * layer turns light earlier, so it can't give that side. With
+           * ak-outset, the side comes from the outer layer. A nested fade reads
+           * its own parent, not the side of the fade around it.
+           * https://github.com/ariakit/ariakit/issues/8154
+           */}
+          <Layer
+            label="ak-layer-fade side"
+            className="ak-layer ak-frame ak-frame-p-1 ak-frame-border flex-wrap items-start"
+          >
+            <Layer
+              label="neon cyan"
+              className="ak-layer ak-layer-[oklch(0.48_0.32_195)] ak-frame ak-frame-p-1 ak-frame-border"
+            >
+              <Cell
+                label="push fade"
+                className="ak-layer-push-100 ak-layer-min-l-23 ak-layer-max-l-96 ak-layer-fade-80 *:ak-text"
+              />
+            </Layer>
+            <Layer
+              label="outset"
+              className="ak-layer ak-layer-blue-600 ak-frame ak-frame-p-1 ak-frame-border"
+            >
+              <div className="pb-10">
+                <Layer
+                  label="light parent"
+                  className="ak-layer ak-layer-[#e2e8f0] ak-frame ak-frame-p-1 ak-frame-border relative"
+                >
+                  <Cell
+                    label="push fade"
+                    className="ak-layer-push-100 ak-layer-min-l-23 ak-layer-max-l-96 ak-layer-fade-80 ak-outset absolute top-full start-0 mt-1"
+                  />
+                </Layer>
+              </div>
+            </Layer>
+            <Layer
+              label="nested"
+              className="ak-layer ak-layer-blue-600 ak-frame ak-frame-p-1 ak-frame-border"
+            >
+              <Layer
+                label="outer fade"
+                className="ak-layer ak-layer-push-100 ak-layer-min-l-23 ak-layer-max-l-96 ak-layer-fade-80 ak-frame ak-frame-p-1 ak-frame-border"
+              >
+                <Layer
+                  label="light layer"
+                  className="ak-layer ak-layer-[oklch(0.78_0.02_250)] ak-frame ak-frame-p-1 ak-frame-border"
+                >
+                  <Cell
+                    label="push fade"
+                    className="ak-layer-push-100 ak-layer-min-l-23 ak-layer-max-l-96 ak-layer-fade-80 *:ak-text"
+                  />
+                </Layer>
+              </Layer>
+            </Layer>
+          </Layer>
           <Cell
             label="raw mix"
             className="ak-layer-mix ak-layer-mix-color-[oklch(0.6_0.15_30)] ak-layer-mix-amount-[35%] *:ak-text"
@@ -796,6 +1024,7 @@ export default function Example() {
           </Layer>
         </Layer>
       </Layer>
+      <NestedRadii />
     </div>
   );
 }

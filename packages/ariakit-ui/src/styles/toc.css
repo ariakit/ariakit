@@ -1,0 +1,38 @@
+/* For the style recipe in toc.ts, import these files in order after Tailwind
+   CSS.
+
+   @import "./ui.css";
+   @import "./active.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./button.css";
+   @import "./prose.css";
+   @import "./scroller.css";
+   @import "./disclosure.css";
+   @import "./check-mark.css";
+   @import "./list.css";
+   @import "./nav.css";
+   @import "./toc.css"; */
+
+/* A :has() ancestor selector before the link makes Chrome restyle whole nested
+   lists when the current link changes. Expose that state via a non-inherited
+   flag so only children reading it need restyling. */
+@property --toc-item-nested-current {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@utility ui-toc-item {
+  /* The aria-current check matches the ui-selected variant. */
+  &:has(> .ui-nav-list [aria-current]:not([aria-current=""], [aria-current="false"])) {
+    --toc-item-nested-current: 1;
+  }
+}
+
+@utility ui-toc-link--selected-bold-true {
+  @variant ui-selected {
+    @apply font-adaptive;
+  }
+}

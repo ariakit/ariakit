@@ -42,7 +42,7 @@
     "babel-preset-solid": "1.9.12",
     "chalk": "5.6.2",
     "clsx": "2.1.1",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "8.0.0",
     "date-fns": "4.1.0",
     "dotenv": "17.3.1",
     "examples": "workspace:*",
@@ -97,7 +97,6 @@
   "devDependencies": {
     "@playwright/test": "1.62.0",
     "@types/babel__core": "7.20.5",
-    "@types/cross-spawn": "6.0.6",
     "@types/fs-extra": "11.0.4",
     "@types/hast": "3.0.5",
     "@types/lodash": "4.17.24",

@@ -1,0 +1,46 @@
+/* The CSS of the active style recipe in active.ts. Import this file after
+   ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./active.css"; */
+
+@utility ui-active {
+  /* Keep these channels defined even when $active is off so composed
+     transition lists stay valid. */
+  --active-transition: scale;
+  --active-duration: 100ms;
+  /* Keep the press scales unitless so hit areas can divide by them. */
+  --active-scale-x: 1;
+  --active-scale-y: 1;
+
+  &:where(.ui-active--on) {
+    &:has(:is(.ui-control-description)) {
+      /* Halve vertical depth for taller controls with descriptions.
+         $activeDepthY still overrides this rule. */
+      --active-depth-y: calc(var(--active-depth) * 0.5);
+    }
+
+    @variant ui-active {
+      @apply scale-x-(--active-scale-x) scale-y-(--active-scale-y);
+      /* Per-axis depths override the shared depth, including values set through
+         the style attribute. */
+      --active-scale-x: min(1, 0.98 + 0.02 * calc(1 - clamp(0, var(--active-depth-x,var(--active-depth)) / 10, 1)));
+      --active-scale-y: min(1, 0.94 + 0.06 * calc(1 - clamp(0, var(--active-depth-y,var(--active-depth)) / 10, 1)));
+    }
+
+    @variant ui-settled {
+      /* Settled elements ignore presses. Cancel any return transition
+         immediately so scripts measuring a moving bar see the final
+         geometry. */
+      scale: none;
+      --active-transition: --none;
+      --active-duration: 0s;
+      --active-scale-x: 1;
+      --active-scale-y: 1;
+    }
+  }
+
+  &:where(.ui-active--transition) {
+    @apply transition-(--active-transition) duration-(--active-duration);
+  }
+}

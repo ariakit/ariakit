@@ -1,254 +1,529 @@
-import { cv } from "clava";
-import { getSpacingValue } from "../utils/styles.ts";
+import { cv, cx } from "clava";
+import type { GapValue } from "../utils/styles.ts";
+import {
+  getEmPaddingValue,
+  getEmSpacingValue,
+  getGapLength,
+} from "../utils/styles.ts";
+import { checkMark } from "./check-mark.ts";
 import {
   disclosure,
   disclosureButton,
   disclosureContentBody,
 } from "./disclosure.ts";
-import { edge } from "./edge.ts";
-import { layer } from "./layer.ts";
+import { edge, hasEdgeColor } from "./edge.ts";
+import { frame } from "./frame.ts";
+import { hasLayerBackground, isLayerColor } from "./layer.ts";
+import { getGapYClass, hasSlotSurface } from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
+import { text } from "./text.ts";
+import { tint } from "./tint.ts";
 
-// Surface lightness on the $lightnessOffset scale: the counter chip, and the
-// empty check slot beside a bullet or a dash. Those two glyphs paint no
-// surface, so they get no offset.
-const COUNTER_LIGHTNESS = 2.5;
+// Lightness offsets for counter and icon chips and for empty check slots. Plain
+// bullets and dashes have no surface offset.
+const CHIP_LIGHTNESS = 1.5;
 const SLOT_LIGHTNESS = 1;
 
+/**
+ * The flags that a list sets for the markers of its rows, for a style recipe
+ * that picks the marker of the rows in a part of a list, such as a nested list
+ * in a table of contents.
+ */
+export const listMarkerClasses = {
+  counter: cx(
+    "[--list-marker:counter] [--list-counter:1] [--list-glyph:0]",
+    "[--list-circle:0]",
+  ),
+  // Rows use the bullet width to locate the start of their text.
+  bullet: cx(
+    "[--list-marker:bullet] [--list-counter:0] [--list-glyph:1]",
+    "[--list-glyph-width:var(--list-bullet-size)] [--list-circle:0]",
+  ),
+  // Use the bullet's size and position but draw only the edge so the guide can
+  // reach it.
+  circle: cx(
+    "[--list-marker:bullet] [--list-counter:0] [--list-glyph:1]",
+    "[--list-glyph-width:var(--list-bullet-size)] [--list-circle:1]",
+  ),
+  // Clear the inherited flags, so a marker in a row, such as a status icon,
+  // sits like a marker outside a list.
+  none: cx(
+    "[--list-marker:initial] [--list-counter:initial] [--list-glyph:initial]",
+    "[--list-circle:initial]",
+  ),
+};
+
+/**
+ * Sets the space between two rows on a list root. Nested lists inherit it.
+ * Numbers scale the spacing token of the list text.
+ */
+export function getListGapStyle(value?: GapValue) {
+  const length = getGapLength(value, getEmSpacingValue);
+  if (length == null) return;
+  return { style: { "--list-gap-root": length } };
+}
+
+/** A list with adaptive item spacing, markers, and optional guides. */
 export const list = cv({
-  class: [
-    "list grid gap-(--list-gap) [counter-reset:list]",
-    "[--list-gap-base:var(--list-gap-root,--spacing(4))]",
-    // Inside prose the rhythm comes from prose, but an explicit $gap still
-    // wins because it lands in the style attribute. This ties the line above
-    // on specificity and beats it on order; the nested rule below outranks
-    // both, so a nested list keeps halving.
-    "in-[.prose]:[--list-gap-base:var(--list-gap-root,var(--prose-gap))]",
-    "[--list-item-padding:--spacing(1)]",
-    "[--list-gap:calc(var(--list-gap-base)*0.5-var(--list-item-padding))]",
-    "[--list-item-gap:calc(var(--list-gap)+var(--list-item-padding)*0.5)]",
-    // A list inside a list halves the gap it would otherwise use, so $gap set
-    // once on the outermost list still tightens as lists nest. This selector
-    // beats the rule above on specificity, not on stylesheet order.
-    "[:is(&_&)]:[--list-gap-base:calc(var(--list-gap-root,--spacing(4))*0.5)]",
-    // Descendants and nested lists read these flags through container style
-    // queries. Custom properties inherit, so each list declares the off
-    // values to clear the flags of the list around it.
-    "[--list-blocks:0] [--list-last-row:0]",
-    // Marks the row that closes this list, where the guide fades out.
-    "[&>li:last-of-type]:[--list-last-row:1]",
-    // How far the guide keeps from a marker. The guide runs from marker to
-    // marker under them, and each marker hides it under a halo this wide.
-    "[--list-guide-gap:--spacing(1)]",
-    // ui-list-blocks matches a list that contains a block element, or a list
-    // inside an ancestor list in blocks mode.
-    "ui-list-blocks:[--list-blocks:1]",
-    "ui-list-blocks:[--list-item-padding:--spacing(2)]",
-    "ui-list-blocks:[--list-gap:calc(var(--list-gap-base)*0.75-var(--list-item-padding))]",
-    // ui-list-sections matches a list that contains a heading. This gap wins
-    // over the blocks gap because ui-list-sections registers later.
-    "ui-list-sections:[--list-gap:calc(var(--list-gap-base)*1-var(--list-item-padding))]",
-  ],
+  class: "ui-list",
   variants: {
     /**
-     * Whether the list is ordered. The component renders the element; here it
-     * only picks the default marker, so an ordered list counts its rows.
+     * Uses numbered markers by default. The component chooses the list element.
      */
     $ordered: {
       true: "",
       false: "",
     },
     /**
-     * Sets the marker every row draws: a numbered chip (`counter`), a disc
-     * (`bullet`) or a short line (`dash`). Left unset, an ordered list counts
-     * its rows and an unordered one dashes them, or bullets them when it asks
-     * for a guide. The markers read the kind through container style queries,
-     * and the counter flag also decides whether a guide draws on its own.
+     * Lays out the rows in a column (`vertical`) or in a row of equal columns
+     * (`horizontal`). A horizontal list puts each marker above its content, and
+     * the guide runs between the markers. It does not support disclosure rows.
+     * Another string is a CSS value that resolves to one of the two names. Pass
+     * a `var()` to change the layout with CSS, such as in a container query.
      */
-    $marker: {
-      counter: "[--list-marker:counter] [--list-counter:1] [--list-glyph:0]",
-      bullet: "[--list-marker:bullet] [--list-counter:0] [--list-glyph:1]",
-      dash: "[--list-marker:dash] [--list-counter:0] [--list-glyph:1]",
+    $layout(value?: "vertical" | "horizontal" | (string & {})) {
+      if (value == null) return;
+      // Always set the flag, so a nested list does not inherit it.
+      if (value === "vertical") return "grid [--list-layout:vertical]";
+      // The rows place themselves in one grid row, in columns of equal width.
+      if (value === "horizontal") {
+        return "grid [--list-layout:horizontal] auto-cols-fr";
+      }
+      return {
+        class: "grid auto-cols-fr",
+        style: { "--list-layout": value },
+      };
     },
     /**
-     * Whether a guide joins the markers, running from each one to the next.
-     * `auto` draws it under counters in blocks mode, where numbered rows read
-     * as steps. The guide segments and the disclosure indent both read this
-     * flag.
+     * Sets the row marker: `counter`, `icon`, `box`, `bullet`, `circle`,
+     * `dash`, `auto`, or `none`. Defaults to counters for ordered lists,
+     * bullets when `$guide` is `true`, and `auto` otherwise. `auto` draws
+     * dashes, and a list nested in it draws bullets, in turns. An `icon` marker
+     * is a chip that holds the icon of its row. A `box` marker paints no
+     * surface, and what fills it, such as an `Avatar` or an image, takes the
+     * whole marker box, less the room around an arc of progress. It gets the
+     * guide of an icon. A `circle` is a bullet without fill: a ring as wide as
+     * the line of the guide, which runs to it with no gap, so the circles and
+     * the guide read as one line, like the stops of a route. With `none`, the
+     * rows have no marker and keep no room for one, and the guide is off by
+     * default. A check isn't a marker kind: set `checked` on a `ListItem`
+     * instead.
+     */
+    $marker: {
+      counter: listMarkerClasses.counter,
+      icon: "ui-list--marker-icon",
+      box: "ui-list--marker-box",
+      bullet: listMarkerClasses.bullet,
+      circle: listMarkerClasses.circle,
+      dash: "ui-list--marker-dash",
+      auto: "ui-list--marker-auto",
+      none: listMarkerClasses.none,
+    },
+    /**
+     * Joins adjacent markers with a guide. `auto` enables guides for counters,
+     * icons, and boxes in block mode.
      */
     $guide: {
-      auto: "[--list-guide:calc(var(--list-counter)*var(--list-blocks))]",
+      auto: "ui-list--guide-auto",
       true: "[--list-guide:1]",
       false: "[--list-guide:0]",
     },
     /**
-     * Sets the base gap between items before the mode formulas apply. A nested
-     * list halves it. Numbers scale the spacing token.
+     * Draws a nested list as a branch of the row that holds it, like a branch
+     * in a commit graph. A curve joins the marker of that row to the first
+     * marker of this list, and another joins the last marker of this list to
+     * the marker of the next row in the parent list, if there is one. It turns
+     * on the guide. Each curve is as tall as a row of one line. In a row with
+     * more lines, a stem and a tail join the curves to the markers, in browsers
+     * with CSS anchor positioning. In other browsers, such a row needs the
+     * guide of its list to run past it, or the curve does not reach its marker.
+     * Nothing can come after the list in its row. Only `ListItem` rows draw the
+     * curves, so the first and the last rows of the list can't be a
+     * `ListDisclosure`.
      */
-    $gap(value?: string | number) {
+    $branch: {
+      true: "[--list-branch:1]",
+      false: "[--list-branch:0]",
+    },
+    /**
+     * Sets how far a nested list moves in from the row that holds it: the
+     * distance from the marker of that row to the markers of the list. By
+     * default, a nested list starts at the text of its row. The value applies
+     * to this list when it is nested in a list item, and the lists nested in it
+     * inherit it. The curves of a list with `$branch` follow it. Numbers scale
+     * the spacing token.
+     */
+    $indent(value?: string | number) {
       if (value == null) return;
       return {
-        style: { "--list-gap-root": getSpacingValue(value) },
+        style: { "--list-indent": getEmSpacingValue(value) },
       };
     },
     /**
-     * Sets the item frame padding. Numbers scale the spacing token.
+     * Sets the space between two rows. It applies as it is, whatever the rows
+     * hold and whatever their padding is, so `0` makes the frames of the rows
+     * touch. Nested lists inherit it. Numbers scale the spacing token. By
+     * default, and with `auto` or `true`, the space derives from `$baseGap`.
+     * `false` also makes the frames touch, and `unset` leaves the space to the
+     * CSS.
+     */
+    $gap(value?: GapValue) {
+      return getListGapStyle(value);
+    },
+    /**
+     * Sets the base gap that the default space between two rows derives from:
+     * half of it for rows of text, three quarters for rows with blocks, and all
+     * of it for rows with headings, less the item padding. It defaults to the
+     * gap of the prose around the list, so a list keeps the rhythm of its text.
+     * Nested lists inherit it. Numbers scale the spacing token. `$gap` replaces
+     * the derived space.
+     */
+    $baseGap(value?: string | number) {
+      if (value == null) return;
+      return {
+        style: { "--list-gap-base-root": getEmSpacingValue(value) },
+      };
+    },
+    /**
+     * Sets the size of the marker box, which the rows keep for their markers.
+     * Counters, icons, checks, and progress grow with the box, the content of a
+     * `box` marker fills it, less the room around an arc of progress, and
+     * bullets, circles, and dashes keep their size. Rows grow with a box taller
+     * than the lines that it spans, and the marker stays centered on those
+     * lines: the first line, unless `$markerSpan` sets more lines. The text
+     * keeps at least the item padding from the box with each size. In a
+     * vertical list, rows without frames also keep at least 0.75em from the
+     * marker, so a bullet or a dash on a guide, which stays on the center of a
+     * larger box, can move away from its text. The box is one line by default.
+     * A vertical list of bullets, circles, or dashes on a guide gets a box as
+     * wide as the font size, unless a row has a check or progress; set `1lh` to
+     * give it the box of one line. In such a list, the text of every row keeps
+     * its distance to the check, so a bullet or a dash is farther from its
+     * text. Nested lists don't inherit it. Numbers scale the spacing token.
+     */
+    $markerSize(value?: string | number) {
+      if (value == null) return;
+      return {
+        style: { "--list-marker-box": getEmSpacingValue(value) },
+      };
+    },
+    /**
+     * Sets how many lines of text the marker box spans, like the `$rowSpan` of
+     * a slot. The box centers on the first lines of each row, and each row is
+     * at least that many lines tall. When it spans more than one line, the box
+     * is as tall as those lines, unless `$markerSize` sets its size. So `2`
+     * gives an avatar as tall as a name and a time below it, and a smaller
+     * `$markerSize`, such as `1.5lh`, centers the avatar on both lines. `1.5`
+     * gives a row of one line a larger avatar that starts at the top of the
+     * line. In a horizontal list, the box sits above the content, and only its
+     * size applies. A list nested in a row starts after the text of the row, so
+     * give such a row at least as many lines of text as the box spans. Nested
+     * lists don't inherit it. Defaults to `1`.
+     */
+    $markerSpan(value?: number) {
+      if (value == null) return;
+      return {
+        style: { "--list-marker-span": `${value}` },
+      };
+    },
+    /**
+     * Sets the size of a bullet or a circle marker. The text of the rows keeps
+     * its distance to the marker. Nested lists don't inherit it. Numbers scale
+     * the spacing token. Defaults to `0.4375em`.
+     */
+    $bulletSize(value?: string | number) {
+      if (value == null) return;
+      return {
+        style: { "--list-bullet-size": getEmSpacingValue(value) },
+      };
+    },
+    /**
+     * Sets the item frame padding. The gap between the blocks of a row and the
+     * distance from the marker to the text follow it, so a marker sits as far
+     * from the text as from the edges of a frame. In a vertical list without
+     * frames, the marker keeps at least 0.75em from the text. Numbers scale the
+     * spacing token and round to a whole pixel.
      */
     $itemPadding(value?: string | number) {
       if (value == null) return;
       return {
-        style: { "--list-item-padding": getSpacingValue(value) },
+        style: { "--list-item-padding": getEmPaddingValue(value) },
+      };
+    },
+    /**
+     * Sets the gap between the blocks of a row, such as a title and its
+     * description, in place of the item padding. It doesn't move the marker.
+     * Nested lists inherit it. Numbers scale the spacing token.
+     */
+    $itemGap(value?: string | number) {
+      if (value == null) return;
+      return {
+        style: { "--list-item-gap-root": getEmSpacingValue(value) },
       };
     },
   },
   defaultVariants: {
     $ordered: false,
-    $guide: "auto",
-    // Always resolved, so a nested list resets the flags of the list around it:
-    // custom properties inherit.
+    // Reset inherited branch and layout flags on nested lists.
+    $branch: false,
+    $layout: "vertical",
+    // A branch draws its curves with the guide. Clava passes `false` as the
+    // default of a variant with boolean keys, so it can't mean an explicit
+    // value here.
+    $guide(_defaultValue, variants) {
+      if (variants.$branch) return true;
+      // The automatic guide reads the marker flags, which this marker clears.
+      if (variants.$marker === "none") return false;
+      return "auto";
+    },
+    // Always resolve the marker to reset inherited list flags.
     $marker(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       if (variants.$ordered) return "counter";
-      // A guide through dashes crosses them; through bullets it reads as a
-      // track between stops.
       if (variants.$guide === true) return "bullet";
-      return "dash";
+      return "auto";
     },
+    $markerSize(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$markerSpan == null) return defaultValue;
+      if (variants.$markerSpan <= 1) return defaultValue;
+      return `${variants.$markerSpan}lh`;
+    },
+  },
+  refine({ variants, addClass }) {
+    // Bullets, circles, and dashes on a guide sit on the line, in the center of
+    // the marker box.
+    if (variants.$guide !== true) return;
+    if (variants.$marker === "counter") return;
+    if (variants.$marker === "icon") return;
+    if (variants.$marker === "box") return;
+    // A horizontal row puts the marker box above its content.
+    if (variants.$layout === "horizontal") return;
+    // Space text from the check or progress marker while keeping the guide
+    // centered. Match markers in items, nested rows and disclosure buttons.
+    addClass(
+      "has-[>.ui-list-item-check,>*>.ui-list-item-check,>*>*>.ui-list-item-check]:[--list-glyph-space:0.2em]",
+    );
+    if (variants.$markerSize != null) return;
+    // A 1em box limits bullet and nested list indentation. Keep the full line
+    // height for checks and progress markers that fill the box.
+    addClass(
+      "not-has-[>.ui-list-item-check,>*>.ui-list-item-check,>*>*>.ui-list-item-check]:[--list-marker-box:1em]",
+    );
   },
 });
 
-// The marker and the guide are absolute, so a row must stay their positioning
-// context. A row pads like a control (see text-frame.ts), so its text sits
-// where a control's would.
+/** Shared padding and line height for list items and disclosure rows. */
 const listRow = cv({
   extend: [textFrame],
-  class: [
-    "relative",
-    // A row freezes the line height it inherits into a length, so every
-    // child keeps it. Without this a heading child scales the ratio by its
-    // own font size, and its first line stops lining up with the marker.
-    "leading-[1lh]",
-    // The row's own border, for the guide to cross. The frame channel does
-    // not inherit, so the row copies it into one that does.
-    "[--list-row-border:var(--ak-frame-border)]",
-  ],
+  class: "ui-list-row",
   defaultVariants: {
-    // Rows are unpainted regions of the surface around them.
     $layer: false,
     $rounded: "xl",
     $p: "var(--list-item-padding)",
+    // Grow the border outward like a ring to align markers and guides with
+    // unbordered rows.
+    $m(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (!variants.$border) return defaultValue;
+      return "calc(var(--list-row-border)*-1)";
+    },
+  },
+  refine({ variants, addClass, addStyle }) {
+    if (!hasLayerBackground(variants)) return;
+    // Raise surfaced rows above neighboring guides. Start their own guide below
+    // the surface with an inline flag that beats the per-row reset.
+    addClass("z-2");
+    addStyle({ "--list-row-solid": "1" });
   },
 });
 
+/**
+ * A list row with space for a marker and optional block content. The row is
+ * rounded only when it has a surface or a border. Set `$rounded` on a row that
+ * shows its corners in another way.
+ */
 export const listItem = cv({
   extend: [listRow],
   class: [
-    // The marker column is one line box at the frame padding, where a control
-    // puts its icon slot, and the text starts one control inset past it: the
-    // frame padding plus the optical side padding (see --px in text-frame.ts).
-    // The longhand wins over the padding shorthand by stylesheet order.
-    "ps-[calc(var(--px)+1lh)]",
-    // ui-list-item-blocks matches an item that contains a block element.
-    "ui-list-item-blocks:grid ui-list-item-blocks:gap-(--list-item-gap)",
-  ],
-});
-
-export const listItemContent = cv({
-  // The marker must precede the row's own children. After them, Firefox and
-  // Safari read a nested list's counter instead of this list's. The marker then
-  // holds :first-child, so the row's first real child fires the not-first
-  // margin in heading.ts. This wrapper gives :first-child back, and display:
-  // contents generates no box, so the children lay out as they would in the row
-  // itself.
-  //
-  // Keep this a span. The block-mode variants match a p, div, details or
-  // heading child, so a div would put every list and every item into blocks
-  // mode.
-  class: "contents",
-});
-
-export const listItemMarker = cv({
-  extend: [edge],
-  class: [
-    // The marker overlays the gutter that the start padding reserves, so the
-    // marker stays out of the row's own flow.
-    "list-marker absolute pointer-events-none grid place-items-center",
-    // The check is drawn at the weight the checkbox draws its own mark (see
-    // choice.ts): a lighter stroke reads thin inside the filled disc.
-    "[&>svg]:size-[60%] [&>svg]:stroke-3",
-    // The guide runs under the markers from centre to centre. Each marker
-    // sits over it and wears a halo in the surface colour, so the guide stops
-    // a gap short of any marker shape: chip, disc, dash or check slot.
-    "z-3 outline-(--ak-layer-parent) outline-(length:--list-guide-gap,0px)",
-    // Keep the halo in the canvas color and the glyphs in system colors.
-    // Automatic adjustment would repaint the halo as a thick foreground edge
-    // and remove the bullet's fill and the empty slot's ring.
-    "forced-colors:forced-color-adjust-none forced-colors:outline-[Canvas]",
-    "forced-colors:[--ak-edge:CanvasText]",
-    // A disc inset inside a square the size of one line, which holds the
-    // number, the check icon and the progress arc. The bullet and dash rules
-    // below reshape the disc through these same longhand properties and win
-    // by stylesheet order.
-    "[--list-marker-inset:0.2em]",
-    "[--list-marker-size:calc(1lh-var(--list-marker-inset)*2)]",
-    "top-(--ak-frame-padding) inset-s-(--ak-frame-padding) m-(--list-marker-inset)",
-    // Outside a list there is no row padding to keep to, and the frame
-    // padding inherits from any frame around, so the marker fills the
-    // positioned box one line tall that holds it.
-    "not-in-[.list]:top-0 not-in-[.list]:inset-s-0",
-    "w-(--list-marker-size) h-(--list-marker-size) rounded-full",
-    "ui-list-counter:[counter-increment:list]",
-    "ui-list-counter:before:content-[counter(list)]",
-    "ui-list-counter:before:absolute ui-list-counter:before:inset-0",
-    "ui-list-counter:before:text-center ui-list-counter:before:font-semibold",
-    "ui-list-counter:before:leading-(--list-marker-size)",
-    "ui-list-counter:before:[font-size-adjust:0.45]",
-    // The arc's thickness, which the circular fill's mask reads. The slot of
-    // a bullet or a dash, and a marker outside any list, take a thick arc;
-    // the counter rule sorts after this one and keeps a thin ring around the
-    // number.
-    "[--progress-thickness:calc(30%+0.25%*var(--contrast,0))]",
-    "ui-list-counter:[--progress-thickness:0.15em]",
+    "ui-list-item",
+    // As classes, these longhands override `textFrame` padding to fit markers
+    // taller than a line.
+    "pbs-[calc(var(--py)+var(--list-marker-overhang))]",
+    "pbe-[calc(var(--py)+var(--list-marker-overhang))]",
+    // Horizontal markers sit above the content. Override `textFrame` with these
+    // classes to drop the extra overhang.
+    "ui-list-horizontal:pbe-(--py) ui-list-horizontal:pe-(--px)",
   ],
   variants: {
     /**
-     * The marker's check state. `"none"` is a plain bullet, dash or number with
-     * no check at all, `false` an empty slot, `true` a completed one. Defaults
-     * to `"none"`, or to a value derived from `$progress` when that is set.
+     * Reserves the marker column. Set `false` for a row without a marker that
+     * spans the full width, such as a card in a timeline. The guide still
+     * passes the row, so raise the content above it. The style component sets
+     * `false` in a list with `$marker="none"`.
+     */
+    $marker: {
+      true: [
+        // This class overrides `textFrame` padding to reserve the marker and
+        // gap.
+        "ps-[calc(var(--py)+var(--list-marker-box,1lh)+var(--list-text-inset))]",
+        // Horizontal markers need equal space above and below. These classes
+        // override `textFrame` padding. Line height already adds space above
+        // the text, so no minimum gap is needed.
+        "ui-list-horizontal:ps-(--px)",
+        "ui-list-horizontal:pbs-[calc(var(--py)*2+var(--list-marker-box,1lh))]",
+        // Both values set the flag, so a row in a row without a marker does
+        // not inherit it.
+        "[--list-row-marker-on:1]",
+      ],
+      // The guide passes a row without a marker in one piece.
+      false: "[--list-row-marker-on:0]",
+    },
+    /**
+     * Marks a row whose marker shows a check, an empty check slot, or progress.
+     * A list of bullets or dashes on a guide has a narrow marker box by
+     * default, and it keeps a box of one line when a row has this mark. The
+     * style component sets it from `checked` and `progress`.
+     */
+    $check: "ui-list-item-check ui-list-item--check",
+    /**
+     * Shows the row as disabled, like a disabled control: lower contrast and
+     * the faintest ink on the row, its marker, and the blocks of its content.
+     * Deeper elements that set their own ink keep it. It doesn't set
+     * `aria-disabled`.
+     */
+    $disabled: [
+      "ui-list-item--disabled",
+      "ak-disabled",
+      // Use a class to override the alpha from `ink`.
+      "ak-ink-0",
+      // Fixed depths reach markers and content without walking ancestors on
+      // every restyle. Separate classes preserve order with child utilities.
+      "*:ak-ink-0 *:*:ak-ink-0",
+      // GrayText classes override `ink`, descendant colors and caller styles so
+      // disabled text stays distinct in forced colors.
+      "forced-colors:text-[GrayText]",
+      "forced-colors:**:text-[GrayText]",
+      "forced-colors:ui-text:text-[GrayText]",
+    ],
+  },
+  defaultVariants: {
+    $marker: true,
+    // A row with no fill or border still needs padding. Leave its radius unset
+    // so nested frames keep their corners or follow the surrounding frame.
+    $rounded(defaultValue, variants) {
+      if (hasSlotSurface(variants)) return defaultValue;
+      return "unset";
+    },
+  },
+  refine({ variants, addClass }) {
+    if (hasSlotSurface(variants)) {
+      // The list reads this class to keep all its rows in their frames.
+      addClass("ui-list-item-surface");
+      // Match end padding to block padding beside a marker. Keep equal inline
+      // padding elsewhere.
+      if (variants.$marker) {
+        addClass("pe-[calc(var(--px)+var(--list-marker-overhang))]");
+      }
+    } else {
+      // Pull the marker to the list edge without losing row spacing. Preserve
+      // the indent in prose.
+      addClass([
+        "-ms-[calc(var(--ak-frame-padding)*var(--list-flush))]",
+        "in-[.ui-prose]:ms-0 ui-list-horizontal:ms-0",
+      ]);
+      // Drop end padding on flush rows to align content across levels without
+      // overflow. Framed rows keep matching end padding.
+      addClass(
+        variants.$marker
+          ? "pe-[calc((var(--px)+var(--list-marker-overhang))*(1-var(--list-flush,0)))]"
+          : "pe-[calc(var(--px)*(1-var(--list-flush,0)))]",
+      );
+    }
+  },
+});
+
+/** A layout-free wrapper for list content. Use a span to avoid block mode. */
+export const listItemContent = cv({
+  class: "ui-list-item-content",
+});
+
+/**
+ * A list marker that can show a number, bullet, circle, dash, icon, check, or
+ * progress, or hold content that fills its box, such as an avatar. `$kind`
+ * paints it as a solid fill or as a tint, like a badge.
+ */
+export const listItemMarker = cv({
+  extend: [frame, tint],
+  class: [
+    "ui-list-item-marker",
+    // Keep both outline classes so Canvas overrides the parent layer color in
+    // forced colors.
+    "ui-list-counter:outline-(--ak-layer-parent)",
+    "forced-colors:ui-list-counter:outline-[Canvas]",
+    // Use classes to override caller styles so forced colors preserve
+    // system-colored fills.
+    "forced-colors:forced-color-adjust-none",
+    "forced-colors:[--ak-edge:CanvasText]",
+    // Keep both inset classes in Tailwind order so dash and bullet positions
+    // can override them.
+    "top-[calc(var(--list-marker-center-y)-var(--list-marker-size)/2)]",
+    "inset-s-[calc(var(--list-marker-center-x)-var(--list-marker-size)/2+(var(--list-marker-reach)-var(--list-marker-size)/2)*var(--list-marker-hang))]",
+  ],
+  variants: {
+    /**
+     * Sets the check state: `"none"` shows the plain marker, `false` an empty
+     * slot, and `true` a completed slot. Defaults to `"none"` unless
+     * `$progress` is set.
      */
     $checked: {
       none: [
-        "forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]",
-        "forced-colors:ui-list-counter:ring forced-colors:ui-list-counter:ring-inset",
-        // A dash is a short line drawn with the marker's bottom border, so
-        // these rules flatten the disc box instead of filling it.
-        "ui-list-dash:top-[calc(0.5lh+var(--ak-frame-padding))]",
-        "ui-list-dash:inset-s-[calc(0.25lh+var(--ak-frame-padding))]",
-        "ui-list-dash:w-[0.5lh] ui-list-dash:h-auto",
-        "ui-list-dash:m-0 ui-list-dash:rounded-none ui-list-dash:border-b",
-        // A bullet is a small disc in the edge colour the dash draws with,
-        // centred where the chip centres. Painted, not bordered: a border is
-        // rounded to whole pixels, and one half the disc wide leaves a hole.
-        // The size is a whole pixel at 16px, one up from Tailwind
-        // Typography's, so the disc holds its own beside the chip.
-        "[--list-bullet-size:0.4375em]",
-        "ui-list-bullet:top-[calc(0.5lh-var(--list-bullet-size)/2+var(--ak-frame-padding))]",
-        "ui-list-bullet:inset-s-[calc(0.5lh-var(--list-bullet-size)/2+var(--ak-frame-padding))]",
-        "ui-list-bullet:w-(--list-bullet-size) ui-list-bullet:h-(--list-bullet-size)",
-        // The edge colour is translucent, so it goes on as an image over the
-        // marker's own surface, or the guide under the disc shows through it.
-        "ui-list-bullet:m-0 ui-list-bullet:bg-linear-to-b",
-        "ui-list-bullet:from-(--ak-edge) ui-list-bullet:to-(--ak-edge)",
+        "ui-list-item-marker--checked-none",
+        // Forced-color classes override the fill, text and ring from `layer`,
+        // `ink` and `frameBase`.
+        "forced-colors:bg-[Canvas]",
+        "forced-colors:text-[CanvasText]",
+        "forced-colors:ui-list-counter:ring",
+        "forced-colors:ui-list-icon:ring",
+        // Keep the inset as a class so forced colors override caller styles.
+        "forced-colors:ui-list-counter:ring-inset",
+        "forced-colors:ui-list-icon:ring-inset",
+        // Dash classes override the base marker insets and the `frameBase`
+        // border style.
+        "ui-list-dash:top-(--list-marker-center-y)",
+        "ui-list-dash:inset-s-[calc(var(--list-marker-center-x)-0.25lh+(var(--list-marker-reach)-0.25lh)*var(--list-marker-hang))]",
+        "ui-list-dash:border-b",
+        // Bullet classes override the marker insets and layer background. Use a
+        // filled disc since thick rounded borders can leave a hole.
+        "ui-list-bullet:top-[calc(var(--list-marker-center-y)-var(--list-bullet-size)/2)]",
+        "ui-list-bullet:inset-s-[calc(var(--list-marker-center-x)-var(--list-bullet-size)/2+(var(--list-marker-reach)-var(--list-bullet-size)/2)*var(--list-marker-hang))]",
+        "not-forced-colors:ui-list-bullet:bg-transparent",
+        // This class clears both the `layer` and marker fills so the underlying
+        // surface shows through uncovered corners.
+        "ui-list-box:bg-transparent",
+        // As a class, this overrides caller styles so box contents like avatars
+        // get their usual system colors.
+        "forced-colors:ui-list-box:forced-color-adjust-auto",
       ],
       true: [
-        "before:hidden",
-        "forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
+        "ui-list-item-marker--checked-true",
+        // Use a class to override the `layer` background with Canvas.
+        "forced-colors:bg-[Canvas]",
+        // These classes override caller styles. Highlight can be translucent on
+        // macOS, so paint it over Canvas to hide the guide.
+        "forced-colors:bg-linear-to-b",
+        "forced-colors:from-[Highlight] forced-colors:to-[Highlight]",
+        // Use a class to override the `ink` color with HighlightText.
+        "forced-colors:text-[HighlightText]",
       ],
-      // An empty slot is a ring, except in a counter list, where the number
-      // fills the chip.
       false: [
-        "ring ring-inset ui-list-counter:ring-0",
-        "forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]",
+        "ring-inset",
+        // Ring classes override the ring shadow from `frameBase`.
+        "ring ui-list-counter:ring-0",
+        // These classes override the `layer` and `ink` colors and restore the
+        // ring after the frame and counter resets.
+        "forced-colors:bg-[Canvas]",
+        "forced-colors:text-[CanvasText]",
         "forced-colors:ui-list-counter:ring",
       ],
     },
@@ -263,121 +538,401 @@ export const listItemMarker = cv({
     },
   },
   defaultVariants: {
-    // $progress alone puts the marker in a check slot, and a full arc completes
-    // it.
+    $kind: "solid",
+    $rounded: "full",
+    $border(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$checked !== true) return defaultValue;
+      return true;
+    },
+    // Keep the default border inside the marker on every surface. The frame's
+    // light-surface ring would narrow the gap to the guide. Respect explicit
+    // border types.
+    $borderType(defaultValue) {
+      return defaultValue === "auto" ? "border" : defaultValue;
+    },
     $checked(_defaultValue, variants) {
       if (variants.$progress == null) return "none";
       return Number(variants.$progress) === 1;
     },
-    $layer(defaultValue, variants) {
-      if (variants.$checked !== true) return defaultValue;
-      // Replace only layer's own default. A more specific value, from an
-      // extender or a color, was asked for deliberately.
-      if (defaultValue !== true) return defaultValue;
-      return "brand";
+    // A tinted marker blends a bit more than a tinted badge, because it has no
+    // edge unless it is checked.
+    $mix(defaultValue, variants) {
+      if (variants.$kind !== "tint") return defaultValue;
+      if (!isLayerColor(variants.$layer)) return defaultValue;
+      return 20;
     },
-    $contrast(defaultValue, variants) {
-      if (variants.$checked !== true) return defaultValue;
-      return defaultValue ?? 50;
+    $layer(defaultValue, variants) {
+      // Replace only frame's transparent default; preserve explicit colors.
+      if (defaultValue !== "transparent") return defaultValue;
+      return variants.$checked === true ? "brand" : true;
     },
     $lightnessOffset(defaultValue, variants) {
-      // A completed marker paints the brand color straight, without the neutral
-      // surface underneath it.
-      if (variants.$checked === true) return defaultValue;
-      // --list-counter and --list-glyph are 1/0 flags on the list root. No
-      // variant can gate this value, because $lightnessOffset writes to the
-      // style attribute, so the calc picks the surface per marker kind. Both
-      // flags fall back to 0, so a marker outside a list stays on the plain
-      // layer.
+      // Keep colored markers unchanged and offset neutral checks like chips.
+      if (isLayerColor(variants.$layer)) return defaultValue;
+      if (variants.$checked === true) {
+        return (
+          defaultValue ?? `calc(var(--list-counter, 0) * ${CHIP_LIGHTNESS})`
+        );
+      }
+      // CSS flags select the marker surface because class variants cannot
+      // override a style attribute. Zero fallbacks support standalone markers.
       return (
         defaultValue ??
         (variants.$checked === false
-          ? `calc(var(--list-counter, 0) * ${COUNTER_LIGHTNESS} + var(--list-glyph, 0) * ${SLOT_LIGHTNESS})`
-          : `calc(var(--list-counter, 0) * ${COUNTER_LIGHTNESS})`)
+          ? `calc(var(--list-counter, 0) * ${CHIP_LIGHTNESS} + var(--list-glyph, 0) * ${SLOT_LIGHTNESS})`
+          : `calc(var(--list-counter, 0) * ${CHIP_LIGHTNESS})`)
       );
     },
+    // A plain marker shows a chosen color at full strength, like its guide. The
+    // edge of a check or an empty slot keeps its weight.
+    $edgeRaw(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$checked !== "none") return defaultValue;
+      if (!hasEdgeColor(variants.$edge)) return defaultValue;
+      return true;
+    },
+    // Match the guide's 3:1 contrast floor so bullets and lines stay the same
+    // color.
+    $edgeContrast(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$checked !== "none") return defaultValue;
+      if (!hasEdgeColor(variants.$edge)) return defaultValue;
+      return true;
+    },
     $edgeWeight(defaultValue, variants) {
-      if (variants.$checked === true) return defaultValue;
-      // A raw edge paints the exact edge color, so it skips the weight below.
       if (variants.$edgeRaw) return defaultValue;
+      // The edge of a checked marker shows only in high contrast mode, where
+      // the fill alone may not mark the circle.
+      if (variants.$checked === true) return defaultValue ?? "adaptive";
       return defaultValue ?? (variants.$checked === false ? 25 : "bold");
     },
   },
 });
 
-export const listItemGuide = cv({
-  extend: [layer],
-  class: [
-    // Under the markers, over the row's surface and over a disclosure's open
-    // content, which opens a stacking context of its own.
-    "list-guide absolute pointer-events-none z-2",
-    // Preserve both the line and its fading end in the system text color.
-    "forced-colors:forced-color-adjust-none forced-colors:[--ak-layer:CanvasText]",
-    // --list-guide is 1 only where the list draws guides, so the segment has
-    // no width anywhere else.
-    "[--list-guide-width:calc(var(--list-guide,0)*1px)]",
-    "w-(--list-guide-width)",
-    // From the centre of this row's marker to the centre of the next row's:
-    // down the row, across its bottom border, the list gap and the next
-    // row's top border. The next row's frame padding and half line box
-    // cancel this row's, so nothing about the marker's shape enters here;
-    // the markers hide the segment under their halos. A tight list computes
-    // a negative gap, which the grid lays out as none.
-    "top-[calc(var(--ak-frame-padding)+0.5lh)]",
-    "inset-s-[calc(var(--ak-frame-padding)+0.5lh-var(--list-guide-width)/2)]",
-    "h-[calc(100%+max(0px,var(--list-gap))+var(--list-row-border,0px)*2)]",
-    // The final segment fades out and stops at its own row's height.
-    "ui-list-last-row:bg-transparent ui-list-last-row:bg-linear-to-b",
-    "ui-list-last-row:from-(--ak-layer)",
-    "ui-list-last-row:from-[calc(100%-1rem)]",
-    "ui-list-last-row:to-transparent",
-    "ui-list-last-row:h-[calc(100%-var(--ak-frame-padding)-0.5lh)]",
-  ],
+/**
+ * The check of a marker. It uses the check mark style recipe, like the checkbox
+ * check, so both marks have the same shape, size rule, and wipe. It takes the
+ * text color of a tinted marker.
+ */
+export const listItemMarkerCheck = cv({
+  extend: [text, checkMark],
+  // The adaptive text color of a tinted marker clears the background color of
+  // this element, but not of the pseudo-element that draws the check.
+  class: "ui-list-item-marker-check",
+  variants: {
+    /**
+     * Shows the check. An unchecked marker keeps it out of view, so it can show
+     * with the wipe of the check mark.
+     */
+    $checked: {
+      true: [
+        "ui-list-item-marker-check--checked-true",
+        // This class overrides the fill from `ui-check-mark`. A disabled
+        // parent's GrayText could disappear against Highlight.
+        "forced-colors:after:bg-[HighlightText]",
+      ],
+      false: "ui-list-item-marker-check--checked-false",
+    },
+  },
   defaultVariants: {
-    // The segment paints the counter chip's surface, so a step list reads as
-    // chips on one line of the same material.
-    $lightnessOffset: COUNTER_LIGHTNESS,
+    $roundBox: true,
   },
 });
 
-export const listDisclosure = cv({
-  // Both reach the frame, which clava applies once. The row comes last, so its
-  // radius and padding defaults win over the disclosure's: the row supplies its
-  // own frame geometry.
-  extend: [disclosure, listRow],
+/**
+ * A piece of a guide: a line that runs along a row and can bend from one column
+ * to the next one at the top of the piece. The pieces of adjacent rows join
+ * into one guide. The piece spans both columns: its start edge is the start
+ * column and its end edge is the end column, each widened by the line. Its
+ * `::before` draws the first half of the bend, and its `::after` draws the
+ * second half and the line. A piece that doesn't bend draws only the line,
+ * along its start edge.
+ *
+ * The line takes the edge color of the piece, so the edge variants color it. A
+ * chosen `$edge` color shows at full strength, and it gets darker or lighter
+ * when it has less than 3:1 against the surface around the piece. The style
+ * recipe that extends this one, such as the guide of a list item or of a table
+ * of contents link, places the piece and sets these values on it or on an
+ * element around it:
+ *
+ * - `--guide-in`: `1` to bend from the start column to the end column.
+ * - `--guide-outward`: `1` to bend from the end column to the start column.
+ * - `--guide-span`: the distance between the two columns.
+ * - `--guide-bend-height`: how tall the bend is, from the top of the piece.
+ * - `--guide-width`: the width of the line.
+ * - `--guide-color`: a color for the line, in place of the edge color. Use it
+ *   for a color that another element resolves, with `$layer: false`.
+ */
+export const listGuide = cv({
+  extend: [edge],
+  class: [
+    "ui-list-guide",
+    // First and last item selectors skip the floating guide.
+    "ui-slot-frame-floating",
+    // Forced colors need a system-colored guide. These classes sort after
+    // caller styles.
+    "forced-colors:forced-color-adjust-none forced-colors:[--ak-edge:CanvasText]",
+  ],
+  variants: {
+    /**
+     * Sets the shape of a bend: two curves with a straight part between them
+     * (`smooth`), or one slanted line (`diagonal`). `false` sets no shape, for
+     * a piece that takes `--guide-curve` from an element around it, with `1`
+     * for curves or `0` for a slanted line.
+     */
+    $bend: {
+      smooth: "[--guide-curve:1]",
+      diagonal: "ui-list-guide--bend-diagonal",
+      false: "",
+    },
+    /**
+     * Sets the radius of the curves of a smooth bend. The curves never get
+     * larger than the bend. By default, the radius is a third of the distance
+     * between the two columns, and at least `1.5`. Numbers scale the spacing
+     * token.
+     */
+    $radius(value?: string | number) {
+      if (value == null) return;
+      return { style: { "--guide-radius": getEmSpacingValue(value) } };
+    },
+    /**
+     * Sets the line style. Dashes and dots start again in each piece and in
+     * each curve of a bend.
+     */
+    $line: {
+      solid: "ui-list-guide--line-solid",
+      dashed: "ui-list-guide--line-dashed",
+      dotted: "ui-list-guide--line-dotted",
+    },
+  },
   defaultVariants: {
-    // The row turns the layer off; the disclosure root needs the transparent
-    // one.
+    // Resolve the edge against the surface around the piece without painting a
+    // layer over the guides under it.
     $layer: "transparent",
-    // The content indents only where a guide joins the rows, and then to the
-    // text of the button: one control inset and one line box in, like a plain
-    // row's. The root pads nothing itself (see disclosure.ts), but it still
-    // publishes the padding channels the formula reads.
-    $indent:
-      "calc(var(--py) + (var(--px) - var(--py) + 1lh) * var(--list-guide))",
-    // A row indents by its marker gutter, never by an icon in its button.
+    $bend: "smooth",
+    $line: "solid",
+    // Show meaningful colors like graph lanes at full strength.
+    $edgeRaw(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (!hasEdgeColor(variants.$edge)) return defaultValue;
+      return true;
+    },
+    // Keep meaningful colors at 3:1 contrast or higher by adjusting lightness,
+    // especially for yellow on light surfaces.
+    $edgeContrast(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (!hasEdgeColor(variants.$edge)) return defaultValue;
+      return true;
+    },
+  },
+});
+
+const listItemGuideBend = [
+  // Keep the bends below the line of the parent list and the surfaces of rows.
+  "hidden z-1",
+  // From the marker column of the parent row to the marker column of this row.
+  "[--guide-span:var(--list-indent,var(--list-indent-auto))]",
+  // Each bend spans one row, leaving a gap at both its marker and the
+  // corresponding parent marker.
+  "[--guide-bend-height:max(0px,max(0px,var(--list-gap))+var(--list-guide-start)*2-var(--list-row-marker-cut,0px)-var(--list-guide-far-cut,0px))]",
+  "inset-s-[calc(var(--list-guide-x)-var(--guide-span))]",
+  "w-[calc(var(--guide-span)+var(--guide-width))]",
+  "h-(--guide-bend-height)",
+];
+
+// The stem joins the parent marker to the first bend. The tail joins the last
+// bend to the next parent marker. Anchor positioning bridges multiline rows
+// even without a parent guide. Omit both pieces where anchors aren't supported.
+const listItemGuideLink = [
+  "z-1 hidden supports-[anchor-name:--a]:block",
+  "[--guide-in:0] [--guide-outward:0]",
+  "[--guide-span:0px] [--guide-bend-height:0px]",
+  // The pieces read the guide flag of the row that holds the list, which can
+  // be off.
+  "[--list-guide:1]",
+  "[position-anchor:var(--list-guide-anchor)]",
+  // The content of the row resets the marker box, so read the box and the
+  // marker shift that the row publishes.
+  "inset-s-[calc(var(--ak-frame-padding)+var(--list-row-marker-box,1lh)/2+var(--list-row-marker-shift,0px)-var(--guide-width)/2)]",
+  "w-(--guide-width)",
+];
+
+/**
+ * A piece of the guide of a list. The line runs from the marker of its row to
+ * the marker of the next row, and the last row draws none. The bends join a
+ * branch list to the guide of the parent list, like a branch in a commit graph,
+ * and the parent guide keeps running past the branch. Each row of a branch list
+ * has both bends, and only the first and the last rows show them. `$bend` and
+ * `$radius` set the shape of the bends.
+ */
+export const listItemGuide = cv({
+  // Use the guide's edge color for both the straight line and its bends.
+  extend: [listGuide],
+  class: "ui-list-item-guide",
+  variants: {
+    /**
+     * Sets which piece of the guide this is. `line` draws the line between two
+     * markers. `in` and `out` are the bends of a branch list: `in` leaves the
+     * parent guide one row before the first row and turns into its marker, and
+     * `out` leaves the marker of the last row and turns back into the parent
+     * guide one row after it. The list item sets it on the pieces that it
+     * creates.
+     */
+    $piece: {
+      line: [
+        "ui-list-item-guide--piece-line",
+        // Keep inset classes in Tailwind order so horizontal guides override
+        // both coordinates.
+        "top-[calc(var(--list-guide-start)+var(--list-guide-skip)-var(--list-guide-lead))]",
+        "inset-s-(--list-guide-x)",
+        // Use the top edge to join marker centers across columns.
+        "ui-list-horizontal:top-(--list-guide-x)",
+        "ui-list-horizontal:inset-s-[calc(50%-var(--list-guide-lead))]",
+      ],
+      in: [
+        ...listItemGuideBend,
+        "ui-list-item-guide--piece-in",
+        // This class overrides the hidden state of `listItemGuideBend`.
+        "ui-list-branch:ui-list-first-row:block",
+      ],
+      out: [
+        ...listItemGuideBend,
+        "ui-list-item-guide--piece-out",
+        // Override `listItemGuideBend` with a later class only when there's a
+        // next parent row to reach.
+        "ui-list-branch:ui-list-last-row:not-ui-list-parent-last-row:block",
+      ],
+      stem: [
+        ...listItemGuideLink,
+        "ui-list-item-guide--piece-stem",
+        // This class overrides the corresponding inset from
+        // `listItemGuideLink`.
+        "bottom-[anchor(top,100%)]",
+      ],
+      tail: [
+        ...listItemGuideLink,
+        "ui-list-item-guide--piece-tail",
+        // Override the `listItemGuideLink` inset with a later class. Stop one
+        // gap before the next marker, a row gap plus a marker offset below.
+        // Without an anchor the fallback collapses the tail.
+        "top-[anchor(bottom,calc(200%+100lvh))]",
+      ],
+    },
+    /**
+     * Names the anchor that joins a bend of a branch list to its stem or its
+     * tail. The list creates the names and sets each on the two pieces.
+     */
+    $anchor(value?: string) {
+      if (!value) return;
+      return { style: { "--list-guide-anchor": value } };
+    },
+  },
+  defaultVariants: {
+    $piece: "line",
+  },
+});
+
+/** A disclosure row with list spacing, a marker, and an optional guide. */
+export const listDisclosure = cv({
+  // Clava applies the shared frame once. Extending listRow last sets its
+  // padding and radius defaults.
+  extend: [disclosure, listRow],
+  class: [
+    // The button has a hover surface, so the row keeps its frame, and the list
+    // keeps the other rows in theirs.
+    "ui-list-item-surface",
+    "ui-list-disclosure",
+  ],
+  variants: {
+    /**
+     * Whether the row has a marker. Without one, the content starts at the
+     * label, like the content of other disclosures. The style component sets
+     * `false` in a list with `$marker="none"`.
+     */
+    $marker: {
+      // Like a list item, both values set whether the guide stops around a
+      // marker.
+      true: "ui-list-disclosure--marker-true",
+      false: "[--list-row-marker-on:0]",
+    },
+  },
+  defaultVariants: {
+    // Restore the transparent layer that listRow disables.
+    $layer: "transparent",
+    $marker: true,
+    $indent(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (!variants.$marker) return defaultValue;
+      return "var(--list-disclosure-indent)";
+    },
     $leadingIcon: false,
   },
 });
 
+/** A disclosure button aligned with the list marker and text columns. */
 export const listDisclosureButton = cv({
   extend: [disclosureButton],
   class: [
-    // The button is a control with its own padding channels, and its label
-    // starts where a plain row's text does.
-    "[--disclosure-ps:calc(var(--px)+1lh)]",
-    // Over the guide, which the root draws beside it: a hovered or pressed
-    // button paints its surface over the segments that cross it, and the
-    // marker inside it keeps its place above them. At rest the button paints
-    // nothing, so the guide shows through.
-    "z-3",
+    "ui-list-disclosure-button",
+    // Override `textFrame` padding with these classes to fit markers taller
+    // than one line.
+    "pbs-[calc(var(--py)+var(--list-marker-overhang))]",
+    "pbe-[calc(var(--py)+var(--list-marker-overhang))]",
   ],
+  variants: {
+    /**
+     * Reserves the marker column, like `$marker` on a list item. The style
+     * component sets `false` in a list with `$marker="none"`.
+     */
+    $marker: {
+      true: [
+        "ui-list-disclosure-button--marker-true",
+        // This class overrides `textFrame` padding so end spacing grows with
+        // block padding, matching slots that read --py. Unmarked buttons keep
+        // equal side padding.
+        "pe-[calc(var(--px)+var(--list-marker-overhang))]",
+      ],
+      // Clear the indent to align labels with unmarked rows.
+      false: "[--disclosure-ps:initial]",
+    },
+    /**
+     * Marks a row whose marker shows a check, an empty check slot, or progress,
+     * like `$check` on a list item. The style component sets it from `checked`
+     * and `progress`.
+     */
+    $check: "ui-list-item-check",
+    /**
+     * Sets the gap between the label and the description. `auto` and `true` use
+     * the gap between the blocks of a list item, so the description is as far
+     * below the label as the second block of other rows. Other values work as
+     * in the slot frame `$gapY`.
+     */
+    $gapY(value?: GapValue) {
+      // Replace the inherited variant instead of adding a competing --gap-y.
+      return getGapYClass(
+        value,
+        "[--gap-y:var(--list-item-gap)] gap-y-(--gap-y)",
+      );
+    },
+  },
+  defaultVariants: {
+    $marker: true,
+  },
 });
 
+/** Disclosure content with the spacing of other list items. */
 export const listDisclosureContentBody = cv({
-  extend: [disclosureContentBody],
+  extend: [disclosureContentBody, text],
   class: [
-    "grid gap-(--list-item-gap)",
-    "in-[.list]:pbs-[calc(var(--list-item-gap)-var(--ak-frame-padding))]",
+    "gap-(--list-item-gap)",
+    // Use classes to override display and padding from `proseColumn` and
+    // `disclosureContentBody`.
+    "grid",
+    "in-[.ui-list]:pbs-[calc(var(--list-item-gap)-var(--ak-frame-padding))]",
   ],
+  defaultVariants: {
+    // Keep the guide under the content visible.
+    $layer: "transparent",
+  },
 });

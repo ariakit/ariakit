@@ -1,0 +1,70 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import type { Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "#app/test-utils/fixtures.ts";
+import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectTocBarStill } from "#app/test-utils/toc.ts";
+
+// These tests run without the private folder, so no example of this gallery can
+// need Ariakit Plus. It would leave the gallery and move the others.
+const recipePath = "/react/recipes/checkbox/";
+
+// The first example of each gallery row at 1600px, which becomes the current
+// link, and then the first section after the gallery. Each step moves the rows
+// on screen, so the active part of the end ruler moves too.
+const steps = [
+  { id: "select-all", link: "Select All" },
+  { id: "floating-check", link: "Floating Check" },
+  { id: "card-badges", link: "Card Badges" },
+  { id: "selection-limit", link: "Selection Limit" },
+  { id: "error-message", link: "Error Message" },
+  { id: "switch", link: "12 Switch" },
+  { id: "overview", link: "Overview" },
+];
+
+function getNav(page: Page) {
+  return page.getByRole("navigation", { name: "On this page" });
+}
+
+// https://github.com/ariakit/ariakit/issues/8141
+test(
+  "scroll through the gallery of the Checkbox page",
+  { tag: "@ci" },
+  async ({ page, perf }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await gotoAndSettle(page, recipePath);
+    await perf.measure(
+      async (page) => {
+        for (const step of steps) {
+          await page.evaluate((id) => {
+            document.getElementById(id)?.scrollIntoView({ block: "start" });
+          }, step.id);
+          const link = getNav(page).getByRole("link", { name: step.link });
+          await expect(link).toHaveAttribute("aria-current", "location");
+          await expectTocBarStill(page, getNav(page));
+        }
+      },
+      {
+        setup: async (page) => {
+          await page.setViewportSize({ width: 1600, height: 1000 });
+          // The table of contents is an island, which marks a current link once
+          // it hydrates.
+          await expect(getNav(page).locator("[aria-current]")).toHaveCount(1);
+          await expectTocBarStill(page, getNav(page));
+        },
+        verify: async (page) => {
+          const link = getNav(page).getByRole("link", { name: "Overview" });
+          await expect(link).toHaveAttribute("aria-current", "location");
+        },
+      },
+    );
+  },
+);

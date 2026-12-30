@@ -1,0 +1,41 @@
+---
+title: Blockquote
+category: content
+icon: text-quote
+---
+
+## Overview
+
+These examples show quotes in articles, docs, and marketing pages with the Ariakit UI `Blockquote` components. A blockquote is a section quoted from another source, with a bar on the start side.
+
+The gallery starts with a quote inside an article column. Then it names the source in a caption, highlights a line of an article as a pull quote, shows customer quotes as cards, adds quotation marks in four languages, and opens a section with an epigraph.
+
+## Components
+
+`Blockquote` uses the `blockquote` style recipe, which extends `frame` and `text`. It draws a bar on the start side in the edge color, so the bar moves to the right in right-to-left text. The bar leaves out the line spacing above the first line and below the last, so it is about as tall as the text, also next to a single line. The quote keeps the font, size, and color of the text around it, and it spaces its paragraphs, lists, and nested quotes like a `Prose` column. Text directly inside it, such as a short quote with a `Kbd`, flows like a paragraph.
+
+Set `$edge` to color the bar, as the pull quote of the Narrow Reading Column example in the App Shell recipe does. A bar with a color shows that color in full. Set `$bar={false}` to remove the bar and the space after it, for a pull quote or an epigraph. The `frame` and `text` variants still apply, such as `$size`, `$weight`, `$ink`, `$layer`, and `$p`.
+
+`$marks` adds quotation marks for the language of the quote, from its `lang` attribute: “ ” in English, „ “ in German, « » in French, and 「 」 in Japanese. The opening mark hangs before the start edge of the first paragraph, so the lines keep one straight edge. The marks go on the first and last child elements, so put the text in paragraphs, and use it with start-aligned text. Block quotes in running text usually need no marks, because the bar already shows the quote.
+
+To name the person or the source, put the `Blockquote` in a `BlockquoteFigure` and add a `BlockquoteCaption` after it, as in the Quote with Attribution example. The caption is a `figcaption`, outside the quoted words. It uses smaller muted text, and after a quote with a bar it lines up with the text of the quote. The caption can't read padding that is set on the quote, so set `$p` on the figure instead. Use the `cite` element only for the title of a work, not for the name of a person. `BlockquoteFigure` extends `frame`, so `$layer`, `$border`, `$rounded`, and `$p` make it a card that holds the quote and the caption, as in the Testimonial Cards in a Grid example. There, a `SlotFrame` in the caption puts an `Avatar` in a box slot beside the name and the role.
+
+`Prose` does not style `blockquote` elements on its own. When you render Markdown, map the `blockquote` element to `Blockquote`, as with MDX components:
+
+```tsx
+import { Blockquote } from "@ariakit/ui/components/blockquote.ariakit.react";
+
+const components = { blockquote: Blockquote };
+```
+
+## Accessibility
+
+`Blockquote` renders a `blockquote` element. NVDA and JAWS announce where a block quote starts and ends, but VoiceOver and Narrator do not. So make the source clear in the text or in a caption too, not only through the bar.
+
+Keep the name of the person or the source outside the `blockquote`, in a `BlockquoteCaption` or in the text before the quote. A name inside the quote reads as part of the quoted words. The `cite` attribute of `blockquote` is not visible, and some screen readers read its URL aloud, so show a link in the caption when the source matters.
+
+The marks of `$marks` stay out of the accessibility tree, so screen readers do not read them before and after the quote.
+
+A pull quote repeats words from the same article, so it is not a quote from another source. Render it as an `aside` inside an `article`, as in the Pull Quote that Breaks the Column example. Inside an `article`, the `aside` is not a landmark. Screen readers read the repeated words a second time.
+
+Do not use `Blockquote` only to indent text or to draw a bar beside a note. Use it only for quoted text.

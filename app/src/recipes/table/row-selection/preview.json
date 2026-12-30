@@ -1,0 +1,4 @@
+{
+  "title": "Row Selection with Bulk Actions",
+  "description": "A files table rendered as a grid with Composite, CompositeRow, and CompositeItem, so the arrow keys move between cells, with a Checkbox in each row and a select-all Checkbox in the head that shows a mixed state. A click on the passive content of a row toggles it like its checkbox, Shift-click selects a range, and the bar above the table swaps its title for a toolbar of bulk actions at the same height. Use it when people pick rows to act on them together, such as to download or delete files."
+}

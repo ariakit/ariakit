@@ -34,6 +34,66 @@ runs:
           playwright-${{ runner.os }}-${{ inputs.workspace }}-${{ steps.engines.outputs.cache-key }}-
           playwright-${{ runner.os }}-${{ inputs.workspace }}-
 
+    # Some Azure apt mirror nodes serve packages at tens of kB/s, and apt
+    # doesn't fail over from a slow mirror, only from a failing one. Keep the
+    # Azure mirror as the last fallback for the Playwright system dependencies.
+    # TODO: Remove this step once the upstream issue is fixed:
+    # https://github.com/actions/runner-images/issues/14823
+    - name: Prefer the Ubuntu archive over the Azure apt mirror
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        mirrors=/etc/apt/apt-mirrors.txt
+        if [[ -f "$mirrors" ]]; then
+          sudo sed -i -E '/^https?:\/\/azure\.archive\.ubuntu\.com\//s/priority:[0-9]+/priority:99/' "$mirrors"
+          cat "$mirrors"
+        fi
+
+    # Some runners start with an empty ubuntu.sources file, so apt sees no
+    # Ubuntu repository and can't find the Playwright system dependencies.
+    # Write the default Ubuntu source only when the file is empty.
+    # TODO: Remove this step once the upstream issue is fixed:
+    # https://github.com/actions/runner-images/issues/15501
+    - name: Restore an empty Ubuntu apt source
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sources=/etc/apt/sources.list.d/ubuntu.sources
+        if [[ ! -f "$sources" || -s "$sources" ]]; then
+          exit 0
+        fi
+        codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+        keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+        if [[ -z "$codename" || ! -f "$keyring" ]]; then
+          echo "::error::Can't restore the empty $sources file"
+          exit 1
+        fi
+        echo "::warning::Restoring the empty $sources file"
+        sudo tee "$sources" > /dev/null <<EOF
+        Types: deb
+        URIs: mirror+file:/etc/apt/apt-mirrors.txt
+        Suites: $codename $codename-updates $codename-backports $codename-security
+        Components: main restricted universe multiverse
+        Signed-By: $keyring
+        EOF
+        cat "$sources"
+
+    # The runner image adds a packages.microsoft.com apt source, and some of
+    # its servers answer 403 at times. Then apt fails the whole update, but
+    # the Playwright system dependencies come only from the Ubuntu archive,
+    # and no other step installs from that source.
+    - name: Remove the Microsoft apt source
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        shopt -s nullglob
+        for file in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+          if grep -q 'packages\.microsoft\.com' "$file"; then
+            echo "Removing $file"
+            sudo rm "$file"
+          fi
+        done
+
     - name: Install Playwright
       if: steps.cache-playwright.outputs.cache-hit != 'true'
       shell: bash

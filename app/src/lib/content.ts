@@ -15,10 +15,12 @@ import { toText } from "hast-util-to-text";
 import rehypeParse from "rehype-parse";
 import { unified } from "unified";
 import { getFramework, isFramework } from "./framework.ts";
+import type { RecipeCategory } from "./recipe-categories.ts";
+import { RECIPE_CATEGORIES } from "./schemas.ts";
 import type { Framework } from "./schemas.ts";
 
 interface ContentGroup {
-  type: "examples" | "components" | "styles";
+  type: "recipes" | "components";
   label: string;
   path: string | ((framework: Framework) => string);
 }
@@ -34,15 +36,10 @@ const contentGroups: Record<string, ContentGroup> = {
     label: "Components",
     path: (framework) => `${framework}/components`,
   },
-  "ariakit-tailwind": {
-    type: "styles",
-    label: "Styles",
-    path: "styles",
-  },
-  examples: {
-    type: "examples",
-    label: "Examples",
-    path: "examples",
+  recipes: {
+    type: "recipes",
+    label: "Recipes",
+    path: "recipes",
   },
 };
 
@@ -84,46 +81,40 @@ export function filterGuidesByGroup(groupPath: string) {
   };
 }
 
-export interface FilterPreviewsParams {
-  type?: "examples" | "components";
-  entries?: CollectionEntry<"examples" | "components">[];
-  framework?: Framework;
+/** A page entry whose examples are previews, such as a recipe. */
+export interface PreviewOwnerEntry {
+  id: string;
+  collection: "recipes" | "components";
 }
 
-export function filterPreviews(
-  params: FilterPreviewsParams,
-): (preview: CollectionEntry<"previews">) => boolean;
+/** A recipe with the components that its frontmatter lists. */
+export interface ComponentRecipeEntry extends PreviewOwnerEntry {
+  collection: "recipes";
+  data: { components: { id: string }[] };
+}
 
-export function filterPreviews(
-  previews: CollectionEntry<"previews">[],
-  params: FilterPreviewsParams,
-): CollectionEntry<"previews">[];
+/** The fields of a recipe or component that order the site navigation. */
+export interface NavigationOrderData {
+  title: string;
+  category?: RecipeCategory;
+}
 
-export function filterPreviews(
-  previewsOrParams: CollectionEntry<"previews">[] | FilterPreviewsParams,
-  params: FilterPreviewsParams = {},
+function getCategoryIndex(data: NavigationOrderData) {
+  if (!data.category) return -1;
+  return RECIPE_CATEGORIES.indexOf(data.category);
+}
+
+/**
+ * Compares entries in the order of the site navigation. Entries of the same
+ * category stay together, in the order of the categories, and the titles order
+ * the entries in a category.
+ */
+export function compareNavigationOrder(
+  a: NavigationOrderData,
+  b: NavigationOrderData,
 ) {
-  const hasPreviews = Array.isArray(previewsOrParams);
-  params = !Array.isArray(previewsOrParams) ? previewsOrParams : params;
-  const filter = (preview: CollectionEntry<"previews">) => {
-    if (params.type) {
-      const isComponentPreview = preview.id.endsWith("_component");
-      if (params.type === "examples" && isComponentPreview) return false;
-      if (params.type === "components" && !isComponentPreview) return false;
-    }
-    if (params.framework) {
-      if (!preview.data.frameworks.includes(params.framework)) return false;
-    }
-    if (params.entries) {
-      const isEntryPreview = params.entries.some((entry) => {
-        if (preview.id === entry.id) return true;
-        return preview.id.startsWith(`${entry.id}/`);
-      });
-      if (!isEntryPreview) return false;
-    }
-    return true;
-  };
-  return hasPreviews ? previewsOrParams.filter(filter) : filter;
+  const categoryOrder = getCategoryIndex(a) - getCategoryIndex(b);
+  return categoryOrder || a.title.localeCompare(b.title);
 }
 
 let markdownRenderer: MarkdownRenderer | null = null;

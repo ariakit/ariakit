@@ -1,6 +1,6 @@
 {
   "name": "@ariakit/tailwind",
-  "version": "0.2.8",
+  "version": "0.3.1",
   "description": "Tailwind CSS utilities for building accessible web apps",
   "keywords": [
     "a11y",
@@ -36,8 +36,8 @@
     "build": "node src/build.ts"
   },
   "devDependencies": {
-    "csstype": "3.2.3",
-    "tailwindcss": "4.3.3"
+    "csstype": "3.2.4",
+    "tailwindcss": "4.3.5"
   },
   "peerDependencies": {
     "tailwindcss": "^4.0.3"

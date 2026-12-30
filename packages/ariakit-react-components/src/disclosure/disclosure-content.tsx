@@ -9,7 +9,15 @@ import {
   forwardRef,
 } from "@ariakit/react-utils";
 import type { Options, Props } from "@ariakit/react-utils";
-import { afterPaint, invariant, removeUndefinedValues } from "@ariakit/utils";
+import {
+  afterPaint,
+  getDocument,
+  hasOwnProperty,
+  invariant,
+  removeUndefinedValues,
+  setProperty,
+  supportsInert,
+} from "@ariakit/utils";
 import type { ElementType, RefObject } from "react";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -22,9 +30,48 @@ type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
 type TransitionState = "enter" | "leave" | null;
 
+// The longhands that the transition shorthand sets.
+const TRANSITION_LONGHANDS = [
+  "transitionBehavior",
+  "transitionDelay",
+  "transitionDuration",
+  "transitionProperty",
+  "transitionTimingFunction",
+] as const;
+
 function afterTimeout(timeoutMs: number, cb: () => void) {
   const timeoutId = setTimeout(cb, timeoutMs);
   return () => clearTimeout(timeoutId);
+}
+
+// Calls `callback` at the first input that could reach `element`: a key press
+// in its document, which can move focus into it, or a pointer that moves over
+// it or presses it. Returns a function that stops listening. The listeners
+// capture, so they run before the browser moves focus for that input, and a
+// pointer move runs them before the mouse events of the same move reach
+// handlers that focus on hover. A press elsewhere on the page can't reach the
+// element, so it doesn't pay for the style update.
+function onFirstInput(element: Element, callback: () => void) {
+  const doc = getDocument(element);
+  const listeners = [
+    [doc, "keydown"],
+    [element, "pointerdown"],
+    [element, "pointerover"],
+    [element, "pointermove"],
+  ] as const;
+  const removeListeners = () => {
+    for (const [target, type] of listeners) {
+      target.removeEventListener(type, listener, true);
+    }
+  };
+  const listener = () => {
+    removeListeners();
+    callback();
+  };
+  for (const [target, type] of listeners) {
+    target.addEventListener(type, listener, true);
+  }
+  return removeListeners;
 }
 
 function parseCSSTime(time: string | undefined) {
@@ -111,17 +158,35 @@ export const useDisclosureContent = createHook<
   const ref = useRef<HTMLType>(null);
   const id = useId(props.id);
   const [transition, setTransition] = useState<TransitionState>(null);
+  // Content that hasn't been visible yet ignores its element and its animated
+  // state, which are set right after it mounts. They only matter once it's
+  // visible, so closed content doesn't render again for them.
+  const shownRef = useRef(false);
   const { open, mounted, animated, contentElement } = useStoreStateObject(
     store,
+    ["mounted", "animated", "contentElement"],
     {
       open: "open",
       mounted: "mounted",
-      animated: "animated",
-      contentElement: "contentElement",
+      animated: (state) =>
+        (state.mounted || shownRef.current) && state.animated,
+      contentElement: (state) =>
+        state.mounted || shownRef.current ? state.contentElement : null,
     },
   );
-  const otherElement = useStoreState(store.disclosure, "contentElement");
+  const otherElement = useStoreState(
+    store.disclosure,
+    ["mounted", "contentElement"],
+    (state) => (state?.mounted ? state.contentElement : null),
+  );
   const hasClosedRef = useRef(false);
+
+  const hidden = isHidden(mounted, props.hidden, alwaysVisible);
+
+  useSafeLayoutEffect(() => {
+    if (hidden) return;
+    shownRef.current = true;
+  }, [hidden]);
 
   // This is a workaround to avoid the content element from being reset to null
   // on fast refresh.
@@ -176,6 +241,41 @@ export const useDisclosureContent = createHook<
       setTransition(open ? "enter" : mounted ? "leave" : null);
     });
   }, [animated, contentElement, open, mounted]);
+
+  const leaving = transition === "leave";
+
+  // Closing content stays on the page until its exit animation ends. Make it
+  // inert until then, so that it doesn't take clicks or focus from the elements
+  // under it, such as when a full-screen backdrop fades out. The content
+  // element is a dependency, so an element that React renders in place of the
+  // content during the exit, such as a backdrop of another type, is inert too.
+  useSafeLayoutEffect(() => {
+    if (!supportsInert()) return;
+    if (open) return;
+    if (!mounted) return;
+    if (!contentElement) return;
+    const makeInert = () => setProperty(contentElement, "inert", true);
+    // An element without children, such as a backdrop, is cheap to make inert,
+    // so the page under it takes clicks from the first frame.
+    if (!contentElement.firstElementChild) return makeInert();
+    // Chrome restyles the whole content when it becomes inert, which can take
+    // most of the first frame of the close. The content gets the leave state
+    // after that frame paints, so it becomes inert then, in the same style
+    // update. This effect runs before the effect below reads the computed
+    // style, which would otherwise update the style in two passes.
+    if (leaving) return makeInert();
+    // Until then, the content still looks open. A key press, or a pointer that
+    // moves over it or presses it, makes it inert at once, so no input can move
+    // focus into it, such as a menu item that takes focus on hover.
+    let restore: (() => void) | undefined;
+    const removeListeners = onFirstInput(contentElement, () => {
+      restore = makeInert();
+    });
+    return () => {
+      removeListeners();
+      restore?.();
+    };
+  }, [open, mounted, contentElement, leaving]);
 
   useSafeLayoutEffect(() => {
     if (!store) return;
@@ -255,14 +355,32 @@ export const useDisclosureContent = createHook<
     [store],
   );
 
-  const hidden = isHidden(mounted, props.hidden, alwaysVisible);
   const styleProp = props.style;
   const style = useMemo(() => {
-    if (hidden) {
-      return { ...styleProp, display: "none" };
+    if (!hidden) {
+      return styleProp;
     }
-    return styleProp;
-  }, [hidden, styleProp]);
+    const hiddenStyle = { ...styleProp, display: "none" };
+    if (!animated) {
+      return hiddenStyle;
+    }
+    // Animated content is hidden only after its exit transitions end, display
+    // included. A discrete display transition that starts now would keep it on
+    // the page for another duration, and Chrome makes an element inert while it
+    // transitions to display: none, which restyles every element in it.
+    if (!styleProp || !hasOwnProperty(styleProp, "transition")) {
+      return { ...hiddenStyle, transitionBehavior: "normal" };
+    }
+    // React updates a shorthand and its longhands key by key, so it can't
+    // restore a longhand that a changed shorthand resets. A style prop that
+    // mixes them keeps its own transition values while hidden.
+    if (TRANSITION_LONGHANDS.some((key) => hasOwnProperty(styleProp, key))) {
+      return hiddenStyle;
+    }
+    // React compares keys, so a longhand next to a transition key, even an
+    // undefined one, would conflict. The key itself is replaced instead.
+    return { ...hiddenStyle, transition: "none" };
+  }, [hidden, animated, styleProp]);
 
   props = {
     "data-open": open || undefined,

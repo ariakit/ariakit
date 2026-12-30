@@ -1,0 +1,508 @@
+{
+  "format": 1,
+  "version": "2026-12-15",
+  "commit": "8a4b6c0d1e2f3a5b7c9d0e1f2a3b4c5d6e7f8091",
+  "groups": {
+    "code-block": {
+      "title": "Code block"
+    },
+    "dialog": {
+      "title": "Dialog"
+    },
+    "frame": {
+      "title": "Frame"
+    },
+    "input": {
+      "title": "Input"
+    },
+    "navigation": {
+      "title": "Navigation"
+    },
+    "tabs": {
+      "title": "Tabs"
+    },
+    "ui": {
+      "title": "UI components"
+    }
+  },
+  "items": {
+    "code-block": {
+      "type": "example",
+      "title": "Code block",
+      "group": "code-block",
+      "use": "Use it to show code with colors that the server prepared.",
+      "note": {
+        "any": "Call load() of index.server.ts on the server, and pass its result to the example as props.",
+        "next": "Call load() of index.server.ts in a function with \"use cache\", and pass its result to the example as props."
+      },
+      "url": "/react/recipes/code-block/",
+      "entry": "examples/code-block.tsx",
+      "own": ["examples/code-block.tsx", "examples/code-block.server.ts"]
+    },
+    "dialog": {
+      "type": "example",
+      "title": "Dialog",
+      "group": "dialog",
+      "use": "Use it to ask a person before you delete something.",
+      "url": "/react/recipes/dialog/",
+      "entry": "examples/dialog.tsx",
+      "own": ["examples/dialog.tsx"]
+    },
+    "dialog/side-sheet": {
+      "type": "example",
+      "title": "Side sheet",
+      "group": "dialog",
+      "use": "Use it for filters or settings next to the page.",
+      "aliases": ["dialog/drawer"],
+      "url": "/react/recipes/dialog/",
+      "entry": "examples/dialog/side-sheet.tsx",
+      "own": ["examples/dialog/side-sheet.tsx"]
+    },
+    "dialog/wizard": {
+      "type": "example",
+      "title": "Wizard",
+      "group": "dialog",
+      "use": "Use it for a long form with several steps.",
+      "plus": true,
+      "url": "/react/recipes/dialog/",
+      "entry": "examples/dialog/wizard.tsx",
+      "own": ["examples/dialog/wizard.tsx"]
+    },
+    "frame/greeting": {
+      "type": "example",
+      "title": "Greeting",
+      "group": "frame",
+      "use": "Use it for a greeting from the server.",
+      "entry": "examples/frame/greeting.tsx",
+      "own": ["examples/frame/greeting.tsx"]
+    },
+    "frame/welcome": {
+      "type": "example",
+      "title": "Welcome",
+      "group": "frame",
+      "use": "Use it for a welcome from the server.",
+      "entry": "examples/frame/welcome.tsx",
+      "own": ["examples/frame/welcome.tsx"]
+    },
+    "input/labeled": {
+      "type": "example",
+      "title": "Labeled",
+      "group": "input",
+      "use": "Use it for a field with a label.",
+      "entry": "examples/input/labeled.tsx",
+      "own": ["examples/input/labeled.tsx"]
+    },
+    "navigation": {
+      "type": "example",
+      "title": "Navigation",
+      "group": "navigation",
+      "use": "Use it for the main links of an app.",
+      "url": "/react/recipes/navigation/",
+      "entry": "examples/navigation.tsx",
+      "own": ["examples/navigation.tsx", "examples/navigation/router.tsx"]
+    },
+    "navigation/steps": {
+      "type": "example",
+      "title": "Steps",
+      "group": "navigation",
+      "use": "Use it to show the steps of a long form.",
+      "plus": true,
+      "url": "/react/recipes/navigation/",
+      "entry": "examples/navigation/steps.tsx",
+      "own": ["examples/navigation/steps.tsx"]
+    },
+    "navigation/top-bar": {
+      "type": "example",
+      "title": "Top bar",
+      "group": "navigation",
+      "use": "Use it for a few links at the top of the page.",
+      "url": "/react/recipes/navigation/",
+      "entry": "examples/navigation/top-bar.tsx",
+      "own": [
+        "examples/navigation/top-bar.tsx",
+        "examples/navigation/router.tsx"
+      ]
+    },
+    "tabs/nextjs": {
+      "type": "example",
+      "title": "Tabs with the Next.js App Router",
+      "group": "tabs",
+      "use": "Use it when each tab has an address of its own.",
+      "readOnly": "This example is a folder of pages, so read it and write your own.",
+      "url": "/react/recipes/tabs/",
+      "entry": "examples/tabs/nextjs/layout.tsx",
+      "own": [
+        "examples/tabs/nextjs/layout.tsx",
+        "examples/tabs/nextjs/mail-tabs.tsx"
+      ]
+    },
+    "ui/button": {
+      "type": "component",
+      "title": "Button",
+      "group": "ui",
+      "use": "Use it for an action on the page.",
+      "url": "/react/components/button/",
+      "entry": "components/button.tsx",
+      "own": ["components/button.tsx"]
+    },
+    "ui/button-group": {
+      "type": "component",
+      "title": "Button group",
+      "group": "ui",
+      "use": "Use it for buttons that belong together.",
+      "url": "/react/components/button-group/",
+      "entry": "components/button-group.tsx",
+      "own": ["components/button-group.tsx"]
+    },
+    "ui/card": {
+      "type": "component",
+      "title": "Card",
+      "group": "ui",
+      "use": "Use it for a box with a shadow.",
+      "entry": "components/card.tsx",
+      "own": ["components/card.tsx"]
+    },
+    "ui/card-title": {
+      "type": "component",
+      "title": "Card title",
+      "group": "ui",
+      "use": "Use it for the title of a card.",
+      "entry": "components/card-title.tsx",
+      "own": ["components/card-title.tsx"]
+    },
+    "ui/dialog": {
+      "type": "component",
+      "title": "Dialog",
+      "group": "ui",
+      "use": "Use it for content above the page.",
+      "url": "/react/components/dialog/",
+      "entry": "components/dialog.tsx",
+      "own": ["components/dialog.tsx"]
+    },
+    "ui/frame": {
+      "type": "component",
+      "title": "Frame",
+      "group": "ui",
+      "use": "Use it for a box around some content.",
+      "entry": "components/frame.tsx",
+      "own": ["components/frame.tsx"]
+    },
+    "ui/input": {
+      "type": "component",
+      "title": "Input",
+      "group": "ui",
+      "use": "Use it for a text with one line.",
+      "entry": "components/input.tsx",
+      "own": ["components/input.tsx"]
+    },
+    "ui/message": {
+      "type": "component",
+      "title": "Message",
+      "group": "ui",
+      "use": "Use it for a text next to the content.",
+      "entry": "components/message.tsx",
+      "own": ["components/message.tsx"]
+    },
+    "ui/select": {
+      "type": "component",
+      "title": "Select",
+      "group": "ui",
+      "use": "Use it for a list of options.",
+      "entry": "components/select.tsx",
+      "own": ["components/select.tsx"]
+    },
+    "ui/separator": {
+      "type": "component",
+      "title": "Separator",
+      "group": "ui",
+      "use": "Use it between two sections.",
+      "url": "/react/components/separator/",
+      "entry": "components/separator.tsx",
+      "own": ["components/separator.tsx"]
+    },
+    "ui/tip": {
+      "type": "component",
+      "title": "Tip",
+      "group": "ui",
+      "use": "Use it for a short advice.",
+      "entry": "components/tip.tsx",
+      "own": ["components/tip.tsx"]
+    }
+  },
+  "files": {
+    "components/button-group.tsx": {
+      "imports": {},
+      "client": true,
+      "exports": ["ButtonGroup"],
+      "license": "MIT"
+    },
+    "components/button.tsx": {
+      "imports": {
+        "./control.ts": "components/control.ts"
+      },
+      "client": true,
+      "packages": ["clava"],
+      "exports": ["Button", "ButtonProps", "button"],
+      "license": "MIT"
+    },
+    "components/card-title.tsx": {
+      "imports": {},
+      "client": true,
+      "exports": ["CardTitle", "CardTitleProps"],
+      "license": "MIT"
+    },
+    "components/card.tsx": {
+      "imports": {
+        "./frame.tsx": "components/frame.tsx"
+      },
+      "client": true,
+      "packages": ["clava"],
+      "exports": ["Card", "CardProps", "card"],
+      "license": "MIT"
+    },
+    "components/control.ts": {
+      "imports": {
+        "./frame.tsx": "components/frame.tsx"
+      },
+      "packages": ["clava"],
+      "exports": ["control"],
+      "license": "MIT"
+    },
+    "components/dialog.tsx": {
+      "imports": {
+        "../utils/use-description.ts": "utils/use-description.ts",
+        "./button.tsx": "components/button.tsx"
+      },
+      "client": true,
+      "packages": ["@ariakit/react", "clava"],
+      "exports": [
+        "Dialog",
+        "DialogDisclosure",
+        "DialogDismiss",
+        "DialogHeading",
+        "DialogProps",
+        "DialogProvider",
+        "dialog"
+      ],
+      "license": "MIT"
+    },
+    "components/frame.tsx": {
+      "imports": {
+        "../utils/styles.ts": "utils/styles.ts"
+      },
+      "client": true,
+      "packages": ["clava"],
+      "exports": ["Frame", "FrameProps", "frame"],
+      "license": "MIT"
+    },
+    "components/input.tsx": {
+      "imports": {
+        "../utils/use-label.ts": "utils/use-label.ts",
+        "./control.ts": "components/control.ts"
+      },
+      "client": true,
+      "packages": ["clava"],
+      "exports": ["Input", "InputProps", "input"],
+      "license": "MIT"
+    },
+    "components/message.tsx": {
+      "imports": {},
+      "client": true,
+      "exports": ["Note", "NoteProps"],
+      "license": "MIT"
+    },
+    "components/select.tsx": {
+      "imports": {
+        "../utils/tone.ts": "utils/tone.ts",
+        "./control.ts": "components/control.ts"
+      },
+      "client": true,
+      "packages": ["clava"],
+      "exports": ["Select", "SelectProps"],
+      "license": "MIT"
+    },
+    "components/separator.tsx": {
+      "imports": {},
+      "client": true,
+      "packages": ["@ariakit/react", "clava"],
+      "exports": ["Separator", "SeparatorProps", "separator"],
+      "license": "MIT"
+    },
+    "components/tip.tsx": {
+      "imports": {
+        "../utils/tone.ts": "utils/tone.ts"
+      },
+      "client": true,
+      "exports": ["Tip", "TipProps"],
+      "license": "MIT"
+    },
+    "examples/code-block.server.ts": {
+      "imports": {
+        "../utils/highlight.server.ts": "utils/highlight.server.ts"
+      },
+      "exports": ["load"],
+      "license": "MIT"
+    },
+    "examples/code-block.tsx": {
+      "imports": {},
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/dialog.tsx": {
+      "imports": {
+        "../components/button.tsx": "components/button.tsx",
+        "../components/dialog.tsx": "components/dialog.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/dialog/side-sheet.tsx": {
+      "imports": {
+        "../../components/button-group.tsx": "components/button-group.tsx",
+        "../../components/button.tsx": "components/button.tsx",
+        "../../components/dialog.tsx": "components/dialog.tsx",
+        "../../components/separator.tsx": "components/separator.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/dialog/wizard.tsx": {
+      "imports": {
+        "../../components/button.tsx": "components/button.tsx",
+        "../../components/dialog.tsx": "components/dialog.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "Ariakit Plus"
+    },
+    "examples/frame/greeting.tsx": {
+      "imports": {
+        "../../components/frame.tsx": "components/frame.tsx",
+        "../../utils/greeting.server.ts": "utils/greeting.server.ts"
+      },
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/frame/welcome.tsx": {
+      "imports": {
+        "../../components/frame.tsx": "components/frame.tsx",
+        "../../utils/greeting.server.ts": "utils/greeting.server.ts"
+      },
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/input/labeled.tsx": {
+      "imports": {
+        "../../components/frame.tsx": "components/frame.tsx",
+        "../../components/input.tsx": "components/input.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/navigation.tsx": {
+      "imports": {
+        "./navigation/router.tsx": "examples/navigation/router.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/navigation/router.tsx": {
+      "imports": {},
+      "client": true,
+      "exports": ["Link", "Router"],
+      "license": "MIT"
+    },
+    "examples/navigation/steps.tsx": {
+      "imports": {},
+      "client": true,
+      "exports": ["default"],
+      "license": "Ariakit Plus"
+    },
+    "examples/navigation/top-bar.tsx": {
+      "imports": {
+        "../../components/separator.tsx": "components/separator.tsx",
+        "./router.tsx": "examples/navigation/router.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/tabs/nextjs/layout.tsx": {
+      "imports": {
+        "./mail-tabs.tsx": "examples/tabs/nextjs/mail-tabs.tsx"
+      },
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/tabs/nextjs/mail-tabs.tsx": {
+      "imports": {},
+      "client": true,
+      "packages": ["@ariakit/react"],
+      "exports": ["MailTabs"],
+      "license": "MIT"
+    },
+    "utils/greeting.server.ts": {
+      "imports": {
+        "./styles.ts": "utils/styles.ts"
+      },
+      "exports": ["getGreeting"],
+      "license": "MIT"
+    },
+    "utils/highlight.server.ts": {
+      "imports": {},
+      "packages": ["hast-util-to-html"],
+      "devPackages": ["@types/hast"],
+      "exports": ["highlight"],
+      "license": "MIT"
+    },
+    "utils/styles.ts": {
+      "imports": {},
+      "exports": ["getSpacing"],
+      "license": "MIT"
+    },
+    "utils/tone.ts": {
+      "imports": {},
+      "exports": ["getToneName"],
+      "license": "MIT"
+    },
+    "utils/use-description.ts": {
+      "imports": {},
+      "client": true,
+      "exports": ["useDescription"],
+      "license": "MIT"
+    },
+    "utils/use-label.ts": {
+      "imports": {},
+      "client": true,
+      "exports": ["useLabel"],
+      "license": "MIT"
+    }
+  },
+  "models": {
+    "free": "9d5c7022162e078f8ceaf3ee164c877d6099d5e655870faa433818e3795a3e55"
+  },
+  "packages": {
+    "@ariakit/react": "^0.4.45",
+    "@ariakit/tailwind": "^0.3.0",
+    "@types/hast": "^3.0.5",
+    "clava": "^0.7.5",
+    "hast-util-to-html": "^9.0.7"
+  },
+  "requires": {
+    "react": ">=19",
+    "tailwindcss": ">=4.3.3"
+  },
+  "gone": [
+    {
+      "file": "components/badge.tsx",
+      "names": ["Badge", "BadgeProps", "badge"],
+      "hint": "Use a span with your own classes.",
+      "since": "2026-12-15"
+    }
+  ]
+}

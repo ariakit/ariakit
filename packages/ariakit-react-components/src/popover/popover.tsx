@@ -1,5 +1,6 @@
 import { useStoreState } from "@ariakit/react-store";
 import {
+  useBooleanEvent,
   useEvent,
   usePortalRef,
   useSafeLayoutEffect,
@@ -10,22 +11,30 @@ import {
 } from "@ariakit/react-utils";
 import type { Props } from "@ariakit/react-utils";
 import { sync } from "@ariakit/store";
-import { invariant } from "@ariakit/utils";
 import {
-  arrow,
-  autoUpdate,
-  computePosition,
-  flip,
-  limitShift,
-  offset,
-  shift,
-  size,
-} from "@floating-ui/dom";
+  contains,
+  getActiveElement,
+  getWindow,
+  hasFocusWithin,
+  invariant,
+} from "@ariakit/utils";
 import type { ElementType, HTMLAttributes } from "react";
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { DialogOptions } from "../dialog/dialog.tsx";
 import { createDialogComponent, useDialog } from "../dialog/dialog.tsx";
+import { isElementInside } from "../dialog/utils/tree-cleanup.ts";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
+import { getTreeActiveElement } from "../focusable/__utils.ts";
+import type { Layout, PositionAnchor } from "./__position-dom.ts";
+import {
+  getSize,
+  isAnchorHidden,
+  readLayout,
+  watchLayout,
+} from "./__position-dom.ts";
+import type { ArrowGeometry, ArrowOffset, Size } from "./__position.ts";
+import { getDefaultFallbacks, getPosition } from "./__position.ts";
 import type { Placement } from "./__utils.ts";
 import { getBasePlacement } from "./__utils.ts";
 import {
@@ -45,6 +54,34 @@ type TagName = typeof TagName;
  */
 const placingWriters = new WeakMap<PopoverStore, number>();
 
+// The arrow padding next to corners that aren't rounded.
+const minArrowPadding = 4;
+
+interface EffectsRequest {
+  resolve: () => void;
+}
+
+/**
+ * Returns a function that renders the component again and resolves after React
+ * runs the effects of that render. React runs the effects of the descendants
+ * first, so the work that they do there is done by then.
+ */
+function useRenderWithEffects() {
+  const [request, setRequest] = useState<EffectsRequest | null>(null);
+
+  useEffect(() => {
+    request?.resolve();
+  }, [request]);
+
+  return useCallback(() => {
+    return new Promise<void>((resolve) => {
+      // React would otherwise render in a later task, and the browser could
+      // paint a frame in between.
+      flushSync(() => setRequest({ resolve }));
+    });
+  }, []);
+}
+
 interface AnchorRect {
   x?: number;
   y?: number;
@@ -61,35 +98,16 @@ interface OverflowPaddingObject {
 
 type OverflowPadding = number | OverflowPaddingObject;
 
-function createDOMRect(x = 0, y = 0, width = 0, height = 0) {
-  if (typeof DOMRect === "function") {
-    return new DOMRect(x, y, width, height);
-  }
-  // JSDOM doesn't support DOMRect constructor.
-  const rect = {
-    x,
-    y,
-    width,
-    height,
-    top: y,
-    right: x + width,
-    bottom: y + height,
-    left: x,
-  };
-  return { ...rect, toJSON: () => rect };
-}
-
 function getDOMRect(anchorRect?: AnchorRect | null) {
-  if (!anchorRect) return createDOMRect();
+  if (!anchorRect) return new DOMRect();
   const { x, y, width, height } = anchorRect;
-  return createDOMRect(x, y, width, height);
+  return new DOMRect(x, y, width, height);
 }
 
 function getAnchorElement(
   anchorElement: HTMLElement | null,
   getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null,
-) {
-  // https://floating-ui.com/docs/virtual-elements
+): PositionAnchor {
   const contextElement = anchorElement || undefined;
   return {
     contextElement,
@@ -108,7 +126,7 @@ function isValidPlacement(flip: string): flip is Placement {
   return /^(?:top|bottom|left|right)(?:-(?:start|end))?$/.test(flip);
 }
 
-// https://floating-ui.com/docs/misc#subpixel-and-accelerated-positioning
+/** Rounds to a whole device pixel, so the browser draws sharp text. */
 function roundByDPR(value: number) {
   const dpr = window.devicePixelRatio || 1;
   return Math.round(value * dpr) / dpr;
@@ -119,117 +137,193 @@ function getOverflowPaddingValue(padding: OverflowPadding) {
   return Math.max(padding.left ?? 0, padding.right ?? 0);
 }
 
-function getOffsetMiddleware(
-  arrowElement: HTMLElement | null,
-  props: Pick<PopoverOptions, "gutter" | "shift">,
+function getFallbackPlacements(
+  placement: Placement,
+  flip: PopoverOptions["flip"],
 ) {
-  // https://floating-ui.com/docs/offset
-  return offset(({ placement }: { placement: Placement }) => {
-    const arrowOffset = (arrowElement?.clientHeight || 0) / 2;
-    const finalGutter =
-      typeof props.gutter === "number"
-        ? props.gutter + arrowOffset
-        : (props.gutter ?? arrowOffset);
-    // If there's no placement alignment (*-start or *-end), we'll fallback to
-    // the crossAxis offset as it also works for center-aligned placements.
-    const hasAlignment = !!placement.split("-")[1];
-    return {
-      crossAxis: !hasAlignment ? props.shift : undefined,
-      mainAxis: finalGutter,
-      alignmentAxis: props.shift,
-    };
-  });
-}
-
-function getFlipMiddleware(
-  props: Pick<PopoverOptions, "flip" | "overflowPadding">,
-) {
-  if (props.flip === false) return;
-  const fallbackPlacements =
-    typeof props.flip === "string" ? props.flip.split(" ") : undefined;
-
+  if (flip === false) return [];
+  if (typeof flip !== "string") return getDefaultFallbacks(placement);
+  const fallbackPlacements = flip.split(" ");
   invariant(
-    !fallbackPlacements || fallbackPlacements.every(isValidPlacement),
+    fallbackPlacements.every(isValidPlacement),
     process.env.NODE_ENV !== "production" &&
       "`flip` expects a spaced-delimited list of placements",
   );
-
-  // https://floating-ui.com/docs/flip
-  return flip({
-    padding: props.overflowPadding,
-    fallbackPlacements,
-  });
+  return fallbackPlacements;
 }
 
-function getShiftMiddleware(
-  props: Pick<
-    PopoverOptions,
-    "slide" | "shift" | "overlap" | "overflowPadding"
-  >,
-) {
-  if (!props.slide && !props.overlap) return;
-  // https://floating-ui.com/docs/shift
-  return shift({
-    mainAxis: props.slide,
-    crossAxis: props.overlap,
-    padding: props.overflowPadding,
-    limiter: limitShift(),
-  });
+interface GetTransformOriginParams {
+  arrowSize: Size;
+  placement: Placement;
+  arrowOffset: ArrowOffset;
 }
 
-function getSizeMiddleware(
-  props: Pick<PopoverOptions, "sameWidth" | "fitViewport" | "overflowPadding">,
-  shouldCancel?: () => boolean,
-) {
-  // https://floating-ui.com/docs/size
-  return size({
-    padding: props.overflowPadding,
-    apply({ elements, availableWidth, availableHeight, rects }) {
-      // The size middleware runs during computePosition, before the awaited
-      // call resolves. Ignore stale runs before mutating sizing styles.
-      if (shouldCancel?.()) return;
+function getTransformOrigin({
+  arrowSize,
+  placement,
+  arrowOffset: { x, y },
+}: GetTransformOriginParams) {
+  const centerX = arrowSize.width / 2;
+  const centerY = arrowSize.height / 2;
+  const originX = x != null ? x + centerX : -centerX;
+  const originY = y != null ? y + centerY : -centerY;
+  switch (getBasePlacement(placement)) {
+    case "top":
+      return `${originX}px calc(100% + ${centerY}px)`;
+    case "bottom":
+      return `${originX}px ${-centerY}px`;
+    case "left":
+      return `calc(100% + ${centerX}px) ${originY}px`;
+    case "right":
+      return `${-centerX}px ${originY}px`;
+  }
+}
 
-      const wrapper = elements.floating;
-      const referenceWidth = Math.round(rects.reference.width);
+/** Sets an inline style and returns whether its value changed. */
+function setStyle(element: HTMLElement, property: string, value: string) {
+  if (element.style.getPropertyValue(property) === value) return false;
+  element.style.setProperty(property, value);
+  return true;
+}
 
-      availableWidth = Math.floor(availableWidth);
-      availableHeight = Math.floor(availableHeight);
+interface SetSizeStylesParams {
+  popover: HTMLElement;
+  anchorWidth: number;
+  available: Size;
+  sameWidth: boolean;
+  fitViewport: boolean;
+}
 
-      wrapper.style.setProperty(
-        "--popover-anchor-width",
-        `${referenceWidth}px`,
-      );
-      wrapper.style.setProperty(
-        "--popover-available-width",
-        `${availableWidth}px`,
-      );
-      wrapper.style.setProperty(
-        "--popover-available-height",
-        `${availableHeight}px`,
-      );
+/** Sets the styles that can resize the popover. Returns whether any changed. */
+function setSizeStyles({
+  popover,
+  anchorWidth,
+  available,
+  sameWidth,
+  fitViewport,
+}: SetSizeStylesParams) {
+  // The coordinates have tiny errors, so 99.9999 pixels are 100 pixels.
+  const width = `${Math.floor(available.width + 0.001)}px`;
+  const height = `${Math.floor(available.height + 0.001)}px`;
+  const changes = [
+    setStyle(popover, "--popover-anchor-width", `${anchorWidth}px`),
+    setStyle(popover, "--popover-available-width", width),
+    setStyle(popover, "--popover-available-height", height),
+    sameWidth && setStyle(popover, "width", `${anchorWidth}px`),
+    fitViewport && setStyle(popover, "max-width", width),
+    fitViewport && setStyle(popover, "max-height", height),
+  ];
+  return changes.includes(true);
+}
 
-      if (props.sameWidth) {
-        wrapper.style.width = `${referenceWidth}px`;
+interface CornerRadius {
+  x: number;
+  y: number;
+}
+
+function getRadiusLength(value: string, reference: number) {
+  const length = Number.parseFloat(value);
+  // Values that don't resolve to a single length or percentage, such as a
+  // calc() that mixes both, count as square corners.
+  if (Number.isNaN(length)) return 0;
+  if (value.endsWith("%")) return (length * reference) / 100;
+  return length;
+}
+
+function getCornerRadius(
+  value: string,
+  width: number,
+  height: number,
+): CornerRadius {
+  // A computed corner radius is either one value for both axes or a horizontal
+  // value followed by a vertical value.
+  const [x = "", y = x] = value.split(" ");
+  return { x: getRadiusLength(x, width), y: getRadiusLength(y, height) };
+}
+
+function getRadiusScale(length: number, start: number, end: number) {
+  const sum = start + end;
+  if (sum <= length) return 1;
+  return length / sum;
+}
+
+/**
+ * Returns the arrow padding that keeps the arrow off the rounded corners of the
+ * element on the side where the arrow renders. Each end of that side gets its
+ * own padding of at least 4px.
+ */
+function getCornerArrowPadding(element: HTMLElement, placement: Placement) {
+  const style = getWindow(element).getComputedStyle(element);
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+  const getRadius = (property: string) =>
+    getCornerRadius(style.getPropertyValue(property), width, height);
+  const topLeft = getRadius("border-top-left-radius");
+  const topRight = getRadius("border-top-right-radius");
+  const bottomRight = getRadius("border-bottom-right-radius");
+  const bottomLeft = getRadius("border-bottom-left-radius");
+  // When the radii on a side add up to more than its length, browsers scale all
+  // radii down by the same factor. That's how a 9999px radius draws a pill
+  // whose ends span half of its height.
+  // https://drafts.csswg.org/css-backgrounds/#corner-overlap
+  const scale = Math.min(
+    getRadiusScale(width, topLeft.x, topRight.x),
+    getRadiusScale(width, bottomLeft.x, bottomRight.x),
+    getRadiusScale(height, topLeft.y, bottomLeft.y),
+    getRadiusScale(height, topRight.y, bottomRight.y),
+  );
+  const getPadding = (radius: number) =>
+    Math.max(minArrowPadding, radius * scale);
+  // The arrow renders on the side that faces the anchor, which is opposite to
+  // the placement.
+  switch (getBasePlacement(placement)) {
+    case "top":
+      return {
+        left: getPadding(bottomLeft.x),
+        right: getPadding(bottomRight.x),
+      };
+    case "bottom":
+      return { left: getPadding(topLeft.x), right: getPadding(topRight.x) };
+    case "left":
+      return {
+        top: getPadding(topRight.y),
+        bottom: getPadding(bottomRight.y),
+      };
+    case "right":
+      return { top: getPadding(topLeft.y), bottom: getPadding(bottomLeft.y) };
+  }
+}
+
+interface GetArrowGeometryParams {
+  arrowElement: HTMLElement;
+  popover: HTMLElement;
+  arrowPadding: number | undefined;
+  /** The element whose rounded corners the arrow must stay off. */
+  cornerElement: HTMLElement | null | undefined;
+}
+
+function getArrowGeometry({
+  arrowElement,
+  popover,
+  arrowPadding,
+  cornerElement,
+}: GetArrowGeometryParams): ArrowGeometry {
+  const container = arrowElement.offsetParent ?? popover;
+  return {
+    ...getSize(arrowElement),
+    // Inline elements have no client size.
+    container: () => ({
+      width: container.clientWidth || popover.clientWidth,
+      height: container.clientHeight || popover.clientHeight,
+    }),
+    padding: (placement) => {
+      if (arrowPadding == null && cornerElement) {
+        return getCornerArrowPadding(cornerElement, placement);
       }
-
-      if (props.fitViewport) {
-        wrapper.style.maxWidth = `${availableWidth}px`;
-        wrapper.style.maxHeight = `${availableHeight}px`;
-      }
+      const value = arrowPadding ?? minArrowPadding;
+      return { top: value, right: value, bottom: value, left: value };
     },
-  });
-}
-
-function getArrowMiddleware(
-  arrowElement: HTMLElement | null,
-  props: Pick<PopoverOptions, "arrowPadding">,
-) {
-  if (!arrowElement) return;
-  // https://floating-ui.com/docs/arrow
-  return arrow({
-    element: arrowElement,
-    padding: props.arrowPadding,
-  });
+  };
 }
 
 /**
@@ -258,10 +352,11 @@ export const usePopover = createHook<TagName, PopoverOptions>(
     sameWidth = false,
     fitViewport = false,
     gutter,
-    arrowPadding = 4,
+    arrowPadding,
     overflowPadding = 8,
     getAnchorRect,
     updatePosition,
+    hideWhenAnchorHidden = false,
     ...props
   }) {
     const context = usePopoverProviderContext();
@@ -275,6 +370,12 @@ export const usePopover = createHook<TagName, PopoverOptions>(
 
     const arrowElement = useStoreState(store, "arrowElement");
     const anchorElement = useStoreState(store, "anchorElement");
+    // The portal calls this while it renders to read its document from the
+    // anchor element.
+    const getContextElement = useCallback(
+      () => store?.getState().anchorElement,
+      [store],
+    );
     // The disclosure element is only used as the preserveTabOrder anchor, which
     // takes effect only on portals and is disabled by the dialog for modal
     // dialogs, so don't subscribe to it unless the feature can take effect.
@@ -291,18 +392,53 @@ export const usePopover = createHook<TagName, PopoverOptions>(
     const mounted = useStoreState(store, "mounted");
     const rendered = useStoreState(store, "rendered");
 
-    const defaultArrowElementRef = useRef<HTMLElement | null>(null);
+    // The popover element that the dialog already asked the initial focus for
+    // since `open` last changed.
+    const requestedElementRef = useRef<HTMLElement | null>(null);
 
     // Focus can only move into the popover once it has been positioned,
     // otherwise there may be scroll jumps. See the menu-placing-pass sandbox.
-    // That's the question `unstable_placing` already answers, so it's read from
-    // there rather than tracked a second time.
-    const positioned = !placing;
+    // That's the question `unstable_placing` answers, but only for the initial
+    // focus: once the dialog asked for it, the popover must not wait again for
+    // a later pass, or the dialog would ask a second time when the pass ends.
+    // The ref is safe to read here: it's set while `placing` is false, and it's
+    // reset when `open` changes, which renders again.
+    // https://github.com/ariakit/ariakit/issues/7625
+    const requestedInitialFocus =
+      !!popoverElement && requestedElementRef.current === popoverElement;
+    const positioned = !placing || requestedInitialFocus;
+
+    const autoFocusOnShowProp = useBooleanEvent(autoFocusOnShow);
+
+    // The dialog calls this right before it takes its initial focus.
+    const shouldAutoFocusOnShow = useEvent((element: HTMLElement | null) => {
+      const shouldFocus = autoFocusOnShowProp(element);
+      // The gate can still be open in the render that starts a pass, before a
+      // request has counted. The gate then closes, and the dialog asks again
+      // when that pass ends, so this request doesn't count. Outside a pass, it
+      // counts whatever the callback answers, because an app can take the focus
+      // in the callback and return `false`.
+      // https://github.com/ariakit/ariakit/pull/7762#discussion_r4204210733
+      if (!store?.getState().unstable_placing) {
+        requestedElementRef.current = popoverElement;
+      }
+      return shouldFocus;
+    });
+
+    // The initial focus counts for one open. A ref takes effect in the same
+    // step as the store update, where React 18 can apply state in a later
+    // render, after the dialog already asked for the focus again.
+    useSafeLayoutEffect(() => {
+      return sync(store, ["open"], () => {
+        requestedElementRef.current = null;
+      });
+    }, [store]);
 
     const { portalRef, domReady } = usePortalRef(portal, props.portalRef);
 
     const getAnchorRectProp = useEvent(getAnchorRect);
     const updatePositionProp = useEvent(updatePosition);
+    const renderWithEffects = useRenderWithEffects();
     const hasCustomUpdatePosition = !!updatePosition;
     const overflowPaddingTop =
       typeof overflowPadding === "number"
@@ -327,6 +463,14 @@ export const usePopover = createHook<TagName, PopoverOptions>(
     // positioning effect below must keep running.
     const hiddenWhileUnmounted =
       !mounted && isHidden(mounted, props.hidden, props.alwaysVisible);
+
+    // PopoverArrow reads this from the store, not from a context. A context
+    // change that reaches a Suspense boundary before it hydrates makes React
+    // replace the HTML from the server with the fallback.
+    useSafeLayoutEffect(() => {
+      if (mounted) return;
+      store?.setState("unstable_visibleWhileUnmounted", !hiddenWhileUnmounted);
+    }, [store, mounted, hiddenWhileUnmounted]);
 
     useSafeLayoutEffect(() => {
       // Every pass starts unplaced, not just the one that follows the popup
@@ -357,7 +501,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
 
       // The popover element stays connected to the DOM when it's closed but not
       // unmounted. The default updatePosition function bails out while
-      // unmounted, so autoUpdate would only keep ancestor scroll/resize
+      // unmounted, so watching the layout would only keep scroll/resize
       // listeners and observers running for a hidden element. Skip all of it
       // and set everything up again once the popover is shown. Custom
       // updatePosition callbacks still run while hidden since they may position
@@ -372,6 +516,10 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       // Whether this effect run has written a position, which is what makes the
       // popover somewhere real rather than at its pre-placement origin.
       let placed = false;
+      // Whether a position update of this effect run found the anchor visible.
+      // Some anchors read as hidden from the start, such as one with `display:
+      // contents`, so only a change from visible to hidden closes the popover.
+      let anchorWasVisible = false;
 
       const shouldCancelUpdate = () => {
         if (canceled) return true;
@@ -379,133 +527,227 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         return false;
       };
 
-      const updatePosition = async () => {
-        if (shouldCancelUpdate()) return;
-        if (!mounted) return;
-
-        if (!arrowElement) {
-          defaultArrowElementRef.current =
-            defaultArrowElementRef.current || document.createElement("div");
+      // Focus can also be in a nested popup that renders in its own portal, or
+      // in a persistent element. The dialog marks both as inside.
+      const hasFocusInside = () => {
+        if (hasFocusWithin(popoverElement)) return true;
+        const contentElement = store?.getState().contentElement;
+        const isInside = (element: Element) => {
+          if (contains(popoverElement, element)) return true;
+          if (!contentElement) return false;
+          return isElementInside(element, contentElement);
+        };
+        // With focus inside a same-origin frame, the frame element is the
+        // active element of the popover's document, while the element with
+        // focus is in the frame's document.
+        const documentActiveElement = getActiveElement(popoverElement, {
+          frame: false,
+        });
+        if (documentActiveElement && isInside(documentActiveElement)) {
+          return true;
         }
+        // A tree sees focus inside a shadow root as focus on its host. So the
+        // check starts in the tree of the popover and goes down through each
+        // open shadow root that has focus, such as the one of a web component,
+        // or of an overlay that a nested popup renders in.
+        let activeElement: Element | null =
+          getTreeActiveElement(popoverElement);
+        while (activeElement) {
+          if (isInside(activeElement)) return true;
+          activeElement = activeElement.shadowRoot?.activeElement ?? null;
+        }
+        return false;
+      };
 
-        const arrow = arrowElement || defaultArrowElementRef.current;
+      const hideIfAnchorHidden = (anchorHidden = false) => {
+        if (!anchorHidden) {
+          anchorWasVisible = true;
+          return;
+        }
+        if (!anchorWasVisible) return;
+        // An anchor that left the DOM has an empty rect, so it reads as hidden,
+        // but nothing clipped it. The popover stays open as before.
+        if (anchorElement && !anchorElement.isConnected) return;
+        if (!store?.getState().open) return;
+        if (hasFocusInside()) return;
+        // A controlled open state may ignore the request. Ask again only after
+        // the anchor shows and hides again.
+        anchorWasVisible = false;
+        store.hide();
+      };
 
-        const middleware = [
-          getOffsetMiddleware(arrow, { gutter, shift }),
-          getFlipMiddleware({
-            flip,
-            overflowPadding: positioningPadding,
-          }),
-          getShiftMiddleware({
-            slide,
-            shift,
-            overlap,
-            overflowPadding: positioningPadding,
-          }),
-          getArrowMiddleware(arrow, { arrowPadding }),
-          getSizeMiddleware(
-            {
+      const setPosition = (layout: Layout, arrowSize: Size) => {
+        const anchorWidth = Math.round(layout.anchor.width);
+        let popoverSize = layout.popover;
+        // Without an arrow, the arrow offset only places the transform origin,
+        // so this geometry must not move the popover.
+        const noArrow: ArrowGeometry = {
+          width: 0,
+          height: 0,
+          container: () => popoverSize,
+          padding: () => ({}),
+        };
+
+        const next = getPosition({
+          ...layout,
+          placement,
+          fallbacks: getFallbackPlacements(placement, flip),
+          gutter: (gutter ?? 0) + arrowSize.height / 2,
+          shift,
+          slide,
+          overlap,
+          arrow: arrowElement
+            ? getArrowGeometry({
+                arrowElement,
+                popover: popoverElement,
+                arrowPadding,
+                cornerElement: store?.getState().contentElement,
+              })
+            : noArrow,
+          // The last call has the final values.
+          resize: (available, nextPlacement, arrowOffset) => {
+            // Set with the sizes, because the popover is measured next, and
+            // each change of an inherited property restyles all of its content.
+            setStyle(
+              popoverElement,
+              "--popover-transform-origin",
+              getTransformOrigin({
+                arrowSize,
+                placement: nextPlacement,
+                arrowOffset,
+              }),
+            );
+            const resized = setSizeStyles({
+              popover: popoverElement,
+              anchorWidth,
+              available,
               sameWidth,
               fitViewport,
-              overflowPadding: positioningPadding,
-            },
-            shouldCancelUpdate,
-          ),
-        ];
-
-        // https://floating-ui.com/docs/computePosition
-        const pos = await computePosition(anchor, popoverElement, {
-          placement,
-          strategy: fixed ? "fixed" : "absolute",
-          middleware,
+            });
+            if (resized) {
+              popoverSize = getSize(popoverElement);
+            }
+            return popoverSize;
+          },
         });
+        store?.setState("currentPlacement", next.placement);
 
-        // autoUpdate cleanup doesn't abort an in-flight computePosition call.
-        // Check again before writing state or styles from an obsolete run.
-        if (shouldCancelUpdate()) return;
-
-        store?.setState("currentPlacement", pos.placement);
-
-        const x = roundByDPR(pos.x);
-        const y = roundByDPR(pos.y);
-
-        // https://floating-ui.com/docs/misc#subpixel-and-accelerated-positioning
-        Object.assign(popoverElement.style, {
-          top: "0",
-          left: "0",
-          transform: `translate3d(${x}px,${y}px,0)`,
-        });
-
+        const x = roundByDPR(next.x);
+        const y = roundByDPR(next.y);
+        popoverElement.style.transform = `translate3d(${x}px,${y}px,0)`;
         placed = true;
 
-        // https://floating-ui.com/docs/arrow#usage
-        if (arrow && pos.middlewareData.arrow) {
-          const { x: arrowX, y: arrowY } = pos.middlewareData.arrow;
+        if (!arrowElement) return;
+        const { x: arrowX, y: arrowY } = next.arrowOffset;
+        Object.assign(arrowElement.style, {
+          left: arrowX != null ? `${arrowX}px` : "",
+          top: arrowY != null ? `${arrowY}px` : "",
+          // Clear a previous static side. In RTL, a stale `right` can override
+          // the new `left` and detach the arrow.
+          right: "",
+          bottom: "",
+          [getBasePlacement(next.placement)]: "100%",
+        });
+      };
 
-          const side = getBasePlacement(pos.placement);
-
-          const centerX = arrow.clientWidth / 2;
-          const centerY = arrow.clientHeight / 2;
-
-          const originX = arrowX != null ? arrowX + centerX : -centerX;
-          const originY = arrowY != null ? arrowY + centerY : -centerY;
-
-          popoverElement.style.setProperty(
-            "--popover-transform-origin",
-            {
-              top: `${originX}px calc(100% + ${centerY}px)`,
-              bottom: `${originX}px ${-centerY}px`,
-              left: `calc(100% + ${centerX}px) ${originY}px`,
-              right: `${-centerX}px ${originY}px`,
-            }[side],
-          );
-
-          Object.assign(arrow.style, {
-            left: arrowX != null ? `${arrowX}px` : "",
-            top: arrowY != null ? `${arrowY}px` : "",
-            // Clear a previous static side. In RTL, a stale `right` can
-            // override the new `left` and detach the arrow.
-            right: "",
-            bottom: "",
-            [side]: "100%",
-          });
+      const updatePosition = () => {
+        if (shouldCancelUpdate()) return;
+        if (!mounted) return;
+        // The transform moves the popover from the start of its containing
+        // block.
+        setStyle(popoverElement, "top", "0px");
+        setStyle(popoverElement, "left", "0px");
+        const layout = readLayout({
+          anchor,
+          popover: popoverElement,
+          padding: positioningPadding,
+        });
+        const arrowSize = {
+          width: arrowElement?.clientWidth ?? 0,
+          height: arrowElement?.clientHeight ?? 0,
+        };
+        // Read this before the styles change, so the browser computes the
+        // layout once.
+        const anchorHidden =
+          hideWhenAnchorHidden && isAnchorHidden(anchor, popoverElement);
+        setPosition(layout, arrowSize);
+        if (hideWhenAnchorHidden) {
+          hideIfAnchorHidden(anchorHidden);
         }
       };
 
-      const update = async () => {
+      // Items don't scroll into view and the popover doesn't take the initial
+      // focus while `unstable_placing` is true.
+      const releaseWaiters = async () => {
+        if (!store?.getState().unstable_placing) return;
+        // An app can send the event that led here in an effect, where React
+        // can't render at once.
+        await Promise.resolve();
+        if (shouldCancelUpdate()) return;
+        // A custom callback can finish at once, before a virtualized list
+        // measures its items in an effect. A waiter would then scroll to where
+        // an item was before the measurement.
+        await renderWithEffects();
+        if (shouldCancelUpdate()) return;
+        store.setState("unstable_placing", false);
+      };
+
+      const updateCustomPosition = async () => {
         if (shouldCancelUpdate()) return;
 
         try {
-          if (hasCustomUpdatePosition) {
-            await updatePositionProp({ updatePosition });
-          } else {
-            await updatePosition();
-          }
+          await updatePositionProp({
+            // The callback may change styles right after this call, without
+            // `await`, so read the layout later.
+            updatePosition: () => Promise.resolve().then(updatePosition),
+          });
         } catch (error) {
           // A failed positioning pass releases waiters if it wrote a position;
           // otherwise there is nowhere safe to focus or scroll.
           // https://github.com/ariakit/ariakit/pull/7032#discussion_r3703343800
-          if (placed && !shouldCancelUpdate()) {
-            store?.setState("unstable_placing", false);
+          if (placed) {
+            void releaseWaiters();
           }
           throw error;
         }
 
         // Keep readiness with the outer pass: a custom callback may call the
         // default positioner and then continue changing the result.
-        if (shouldCancelUpdate()) return;
-        store?.setState("unstable_placing", false);
+        await releaseWaiters();
       };
 
-      // https://floating-ui.com/docs/autoUpdate
-      const cancelAutoUpdate = autoUpdate(anchor, popoverElement, update, {
-        // JSDOM doesn't support ResizeObserver
-        elementResize: typeof ResizeObserver === "function",
-      });
+      const update = () => {
+        if (hasCustomUpdatePosition) {
+          void updateCustomPosition();
+          return;
+        }
+        updatePosition();
+        void releaseWaiters();
+      };
+
+      let stopWatching: (() => void) | undefined;
+
+      const start = () => {
+        if (canceled) return;
+        stopWatching = watchLayout({
+          anchor,
+          popover: popoverElement,
+          onChange: update,
+        });
+        update();
+      };
+
+      if (hasCustomUpdatePosition) {
+        start();
+      } else {
+        // Let the other effects of this commit write to the DOM first, so that
+        // the browser computes the layout once for all of them.
+        queueMicrotask(start);
+      }
 
       return () => {
         canceled = true;
-        cancelAutoUpdate();
+        stopWatching?.();
       };
     }, [
       store,
@@ -533,11 +775,12 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       getAnchorRectProp,
       hasCustomUpdatePosition,
       updatePositionProp,
+      renderWithEffects,
+      hideWhenAnchorHidden,
     ]);
 
-    // Makes sure the wrapper element that's passed to floating UI has the same
-    // z-index as the popover element so users only need to set the z-index
-    // once.
+    // Makes sure the wrapper element has the same z-index as the popover
+    // element so users only need to set the z-index once.
     useSafeLayoutEffect(() => {
       if (!mounted) return;
       if (!domReady) return;
@@ -589,7 +832,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
     const position = fixed ? "fixed" : "absolute";
 
     // Wrap our element in a div that will be used to position the popover. This
-    // way the user doesn't need to override the popper's position to create
+    // way the user doesn't need to override the popover's position to create
     // animations.
     props = useWrapElement(
       props,
@@ -597,7 +840,8 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         <div
           {...wrapperProps}
           style={{
-            // https://floating-ui.com/docs/computeposition#initial-layout
+            // Without these styles, the first measured width would depend on
+            // where the element renders.
             position,
             top: 0,
             left: 0,
@@ -639,9 +883,15 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       portal,
       preserveTabOrder,
       preserveTabOrderAnchor: disclosureElement || anchorElement,
-      autoFocusOnShow: positioned && autoFocusOnShow,
+      autoFocusOnShow: positioned && !!autoFocusOnShow && shouldAutoFocusOnShow,
+      unstable_getContextElement: getContextElement,
       ...props,
       portalRef,
+      // The dialog element renders in the wrapper element, and React creates a
+      // new wrapper when the popover moves out of a portal. The popups that
+      // opened after this one find the popover through that wrapper.
+      // https://github.com/ariakit/ariakit/issues/7751
+      unstable_wrapperElement: popoverElement,
     });
 
     return props;
@@ -701,6 +951,8 @@ export interface PopoverOptions<
    * @default false
    */
   portal?: DialogOptions<T>["portal"];
+  /** @default true */
+  preserveTabOrder?: DialogOptions<T>["preserveTabOrder"];
   /**
    * The distance, in pixels, between the popover and the anchor element.
    *
@@ -780,7 +1032,10 @@ export interface PopoverOptions<
   fitViewport?: boolean;
   /**
    * The minimum padding, in pixels, between the arrow and the popover corner.
-   * @default 4
+   *
+   * By default, the padding matches the popover's corner radius on the side
+   * where the arrow renders, so the arrow stays on the straight part of that
+   * side. The default is never less than 4 pixels.
    */
   arrowPadding?: number;
   /**
@@ -819,6 +1074,22 @@ export interface PopoverOptions<
   updatePosition?: (props: {
     updatePosition: () => Promise<void>;
   }) => void | Promise<void>;
+  /**
+   * Whether the popover hides when its anchor goes from visible to fully hidden
+   * while the popover is open. The anchor is hidden when the scroll containers
+   * and other elements that clip it hide all of it, on either axis. A page
+   * scroll that moves the anchor out of the browser window doesn't count. When
+   * [`getAnchorRect`](https://ariakit.com/reference/popover#getanchorrect)
+   * returns a rect, that rect is the anchor.
+   *
+   * The popover stays open while focus is inside it or in a popup nested in it,
+   * and an anchor that's hidden when the popover opens doesn't close it. The
+   * default `updatePosition` function runs this check, so a custom
+   * [`updatePosition`](https://ariakit.com/reference/popover#updateposition)
+   * callback that doesn't call it skips the check.
+   * @default false
+   */
+  hideWhenAnchorHidden?: boolean;
 }
 
 export type PopoverProps<T extends ElementType = TagName> = Props<

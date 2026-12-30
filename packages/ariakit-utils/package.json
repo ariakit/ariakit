@@ -1,6 +1,6 @@
 {
   "name": "@ariakit/utils",
-  "version": "0.2.1",
+  "version": "0.2.5",
   "description": "Ariakit utilities",
   "keywords": [
     "ariakit",
@@ -21,13 +21,13 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "ariakit build --index-only",
-    "clean": "ariakit clean",
-    "docs": "ariakit docs --write"
+    "build": "ariakit-scripts build --index-only",
+    "clean": "ariakit-scripts clean",
+    "docs": "ariakit-scripts docs --write"
   },
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
-    "vitest": "5.0.2"
+    "vitest": "5.1.2"
   },
   "exports": {
     ".": "./src/index.ts",

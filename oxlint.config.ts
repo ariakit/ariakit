@@ -35,7 +35,22 @@ export default defineConfig({
       name: "comment-reflow",
       specifier: "oxlint-plugin-comment-reflow",
     },
+    "oxlint-tailwindcss",
   ],
+  settings: {
+    tailwindcss: {
+      // Mirrors tailwindCSS.experimental.configFile in .vscode/settings.json.
+      entryPoint: [
+        { files: "templates/react/**", use: "templates/react/src/style.css" },
+        { files: "**", use: "app/src/styles/global.css" },
+      ],
+      // The cva extractor reads `class` and object variants of Clava recipes,
+      // but not string, function, or `{ class }` variant values. Recipes also
+      // add classes in `refine` through `addClass`.
+      calleeExtractors: { cv: "cva" },
+      callees: ["addClass"],
+    },
+  },
   options: {
     // Type-aware rules resolve `astro:content` through the gitignored
     // `app/.astro`, so the `lint` and `lint-fix` scripts and the pre-commit
@@ -50,7 +65,11 @@ export default defineConfig({
     // otherwise never fail CI.
     denyWarnings: true,
   },
-  ignorePatterns: ["website", "**/*.astro"],
+  ignorePatterns: [
+    "website",
+    "**/*.astro",
+    "packages/ariakit/fixtures/projects",
+  ],
   categories: {
     correctness: "error",
     suspicious: "warn",
@@ -113,6 +132,80 @@ export default defineConfig({
       // https://github.com/ariakit/ariakit/issues/7250
       files: ["**/*.solid.*", "packages/ariakit-solid*/**"],
       rules: disabledReactRules,
+    },
+    {
+      // A .server module runs only on the server. A value import from a module
+      // that the browser can load, such as an example or its shared data, would
+      // bundle it, and Shiki with it. Type imports leave no code.
+      files: ["**/*.{ts,tsx}"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                regex: "\\.server(\\.tsx?)?$",
+                allowTypeImports: true,
+                message:
+                  "Import only types from a .server module. Pass its results as props from the server file instead.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // These modules never reach the browser, so they can use .server values:
+      // other .server modules, tests and their helpers, the app pages, and the
+      // app config, whose Markdown plugins run at build time.
+      files: [
+        "**/*.server.{ts,tsx}",
+        "app/astro.config.ts",
+        "**/*.test*.{ts,tsx}",
+        "**/test.{ts,tsx}",
+        "**/*.e2e*.{ts,tsx}",
+        "**/tests/**",
+        "**/*.perf.{ts,tsx}",
+        "**/test-utils/**",
+        "app/src/pages/**",
+      ],
+      rules: {
+        "no-restricted-imports": "off",
+      },
+    },
+    {
+      files: [
+        "app/**",
+        "nextjs/**",
+        "packages/ariakit-ui/src/**",
+        "templates/react/**",
+      ],
+      rules: {
+        "tailwindcss/enforce-canonical": "error",
+        "tailwindcss/no-deprecated-classes": "error",
+      },
+    },
+    {
+      // These sandboxes load @ariakit/tailwind without Ariakit UI and cover the
+      // arbitrary value syntax of its utilities, which the rules would rewrite.
+      files: ["app/src/sandbox/ariakit-tailwind*/**"],
+      rules: {
+        "tailwindcss/enforce-canonical": "off",
+        "tailwindcss/no-deprecated-classes": "off",
+      },
+    },
+    {
+      // ts-morph declares Node subclasses via intersection-based mixin bases,
+      // which triggers false positives. Remove once oxlint-tsgolint traverses
+      // intersection base types.
+      // https://github.com/typescript-eslint/typescript-eslint/issues/13214#issuecomment-7046818762
+      files: [
+        "app/src/lib/jsdoc-loader.ts",
+        "packages/ariakit-scripts/src/docs.ts",
+      ],
+      rules: {
+        "typescript/no-unsafe-class-instance-assignment": "off",
+      },
     },
   ],
 });

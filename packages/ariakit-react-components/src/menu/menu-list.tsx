@@ -48,10 +48,15 @@ function useAriaLabelledBy({ store, ...props }: MenuListProps) {
     const menu = contentElement;
     if (!menu) return;
     const menuLabel = label || menu.hasAttribute("aria-label");
-    const nextId = menuLabel ? undefined : disclosureElement?.id || undefined;
-    // The label depends on attributes of the rendered menu and disclosure.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setId(nextId);
+    const labelElement = menuLabel ? null : disclosureElement;
+    const updateId = () => setId(labelElement?.id || undefined);
+    updateId();
+    if (!labelElement) return;
+    // The button can get another id while its element stays the same. Read only
+    // the id then, because a render function can set the label based on it.
+    const observer = new MutationObserver(updateId);
+    observer.observe(labelElement, { attributeFilter: ["id"] });
+    return () => observer.disconnect();
   }, [label, disclosureElement, contentElement]);
 
   return id;
@@ -176,15 +181,19 @@ export const useMenuList = createHook<TagName, MenuListOptions>(
     // Expose the list's actual hidden state so MenuItem can avoid registering
     // items while they're not shown. This accounts for `alwaysVisible` and
     // `hidden={false}`, where the list is visible even though the store is
-    // closed. See https://github.com/ariakit/ariakit/issues/3214.
+    // closed. See https://github.com/ariakit/ariakit/issues/3214. When the
+    // state depends on the store, MenuItem reads it from there.
+    const hiddenWhileMounted = isHidden(true, props.hidden, alwaysVisible);
+    const hiddenWhileUnmounted = isHidden(false, props.hidden, alwaysVisible);
+    const listHidden = hiddenWhileMounted || (hiddenWhileUnmounted && store);
     props = useWrapElement(
       props,
       (element) => (
-        <MenuListHiddenContext.Provider value={hidden}>
+        <MenuListHiddenContext.Provider value={listHidden}>
           {element}
         </MenuListHiddenContext.Provider>
       ),
-      [hidden],
+      [listHidden],
     );
 
     props = {

@@ -1,0 +1,134 @@
+/* For the style recipe in dialog.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./active.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./button.css";
+   @import "./scroller.css";
+   @import "./popover.css";
+   @import "./dialog.css";
+
+   The component in dialog.ariakit.react.tsx also needs carousel.css. */
+
+@utility ui-dialog {
+  /* $maxWidth and $height set these channels inline, so they win over the
+     defaults. */
+  --dialog-max-width: --spacing(100);
+  position: fixed;
+  inset: var(--dialog-inset);
+  height: var(--dialog-height);
+  /* Override native dialog content sizing so short content uses the same
+     width. */
+  width: auto;
+  max-width: var(--dialog-max-width);
+  /* Use Ariakit's visual viewport height to avoid virtual keyboards; native
+     dialogs fall back to dynamic viewport height. */
+  --dialog-max-height: calc(var(--dialog-viewport-height,100dvh) - var(--dialog-inset) * 2);
+  max-height: var(--dialog-max-height);
+  /* Content that fits in its scroll area, such as a code block, fits in the
+     dialog, inside its padding and edge. */
+  --scrollport-height: calc(var(--dialog-max-height) - 2 * (var(--ak-frame-padding,0px) + var(--ak-frame-border,0px)));
+
+  @variant ui-base {
+    /* Keep inset specificity low for $placement overrides. Reset height so
+       nested dialogs don't inherit a side sheet's height. */
+    --dialog-inset: --spacing(3);
+    --dialog-height: fit-content;
+  }
+
+  &:has(> .ui-dialog-scroller) {
+    /* In rounded iframes Chrome can paint blurred sticky headers outside
+       DialogScroller corners. Make the dialog the backdrop root. Doing this on
+       the scroller would prevent blurring the content underneath. */
+    filter: blur(0px);
+  }
+
+  &:where(.ui-dialog--placement-start) {
+    margin-inline-end: auto;
+    --dialog-sheet-offset: calc(-100% - var(--dialog-inset));
+
+    @variant rtl {
+      --dialog-sheet-offset: calc(100% + var(--dialog-inset));
+    }
+  }
+
+  /* Slide side sheets by their width plus the inset. Use the popover opening
+     curve without scaling. */
+  &:where(.ui-dialog--sheet) {
+    --dialog-height: var(--dialog-max-height);
+    --dialog-inset: --spacing(2);
+    --popover-hidden-scale: 100%;
+
+    @variant ui-open {
+      @variant starting {
+        translate: var(--dialog-sheet-offset) 0;
+      }
+    }
+
+    @variant ui-closed {
+      translate: var(--dialog-sheet-offset) 0;
+    }
+  }
+
+  &:where(.ui-dialog--placement-end) {
+    margin-inline-start: auto;
+    --dialog-sheet-offset: calc(100% + var(--dialog-inset));
+
+    @variant rtl {
+      --dialog-sheet-offset: calc(-100% - var(--dialog-inset));
+    }
+  }
+
+  &:where(.ui-dialog--placement-top) {
+    margin-inline: auto;
+    margin-bottom: auto;
+  }
+
+  &:where(.ui-dialog--placement-bottom) {
+    margin-inline: auto;
+    margin-top: auto;
+  }
+
+  &:where(.ui-dialog--placement-top-start) {
+    margin-inline-end: auto;
+    margin-bottom: auto;
+  }
+
+  &:where(.ui-dialog--placement-top-end) {
+    margin-inline-start: auto;
+    margin-bottom: auto;
+  }
+
+  &:where(.ui-dialog--placement-bottom-start) {
+    margin-inline-end: auto;
+    margin-top: auto;
+  }
+
+  &:where(.ui-dialog--placement-bottom-end) {
+    margin-inline-start: auto;
+    margin-top: auto;
+  }
+}
+
+/* A size container can't size itself from its contents. Let DialogScroller
+   fill the fixed-height flex column and allow caller layout classes to
+   override it. */
+@utility ui-dialog-fixed-height {
+  @variant ui-base {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@utility ui-dialog-scroller {
+  flex-grow: 1;
+
+  .ui-dialog-fixed-height > & {
+    /* A size container takes no height from its content, so only a dialog
+       with a set height can make one. */
+    container-type: size;
+  }
+}

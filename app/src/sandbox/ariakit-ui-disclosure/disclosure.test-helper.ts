@@ -4,7 +4,7 @@ export function getClassTokens(element: Element) {
 }
 
 /** The root and the body of the disclosure that a button opens. */
-export function getDisclosureParts(button: HTMLElement) {
+export function getDisclosureParts(button: Element) {
   const root = button.parentElement;
   const contentId = button.getAttribute("aria-controls") ?? "";
   const body = document.getElementById(contentId)?.firstElementChild;

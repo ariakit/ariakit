@@ -1,3 +1,4 @@
+import type { StyleClassValue } from "clava";
 import { cv } from "clava";
 import { includes } from "../utils/includes.ts";
 import {
@@ -7,54 +8,132 @@ import {
   getScaledStyleClass,
 } from "../utils/styles.ts";
 import type { ChromaValues, ColorValues, HueValues } from "../utils/styles.ts";
+import { ink } from "./ink.ts";
 
-export const text = cv({
-  class: "text",
+const fontSizeClasses = {
+  auto: "",
+  xs: "text-xs",
+  sm: "text-sm",
+  md: "text-base",
+  lg: "text-lg",
+  xl: "text-xl",
+};
+
+export type FontSizeName = keyof typeof fontSizeClasses;
+
+// Share one line-height class. Tailwind only emits theme variables referenced
+// in classes, so named steps can't use inline styles.
+const fontLeadingClasses = {
+  auto: "",
+  none: "[--font-leading:1]",
+  tight: "[--font-leading:var(--leading-tight)]",
+  snug: "[--font-leading:var(--leading-snug)]",
+  normal: "[--font-leading:var(--leading-normal)]",
+  relaxed: "[--font-leading:var(--leading-relaxed)]",
+  loose: "[--font-leading:var(--leading-loose)]",
+};
+
+export type FontLeadingName = keyof typeof fontLeadingClasses;
+
+// Zero specificity beats inherited leading but yields to any line-height class.
+// Both text-* and numeric sizes read --tw-leading first.
+const FONT_LEADING_CLASS = "ui-base:leading-(--font-leading)";
+
+// Zero specificity lets any weight class on the element win, whatever its
+// order. The adaptive weight comes from the --font-weight-adaptive token in
+// ui.css.
+const fontWeightClasses = {
+  auto: "",
+  thin: "ui-base:font-thin",
+  extralight: "ui-base:font-extralight",
+  light: "ui-base:font-light",
+  normal: "ui-base:font-normal",
+  medium: "ui-base:font-medium",
+  semibold: "ui-base:font-semibold",
+  bold: "ui-base:font-bold",
+  extrabold: "ui-base:font-extrabold",
+  black: "ui-base:font-black",
+  adaptive: "ui-base:font-adaptive",
+};
+
+export type FontWeightName = keyof typeof fontWeightClasses;
+
+function isFontSizeName(value: unknown): value is FontSizeName {
+  if (typeof value !== "string") return false;
+  return Object.hasOwn(fontSizeClasses, value);
+}
+
+function isFontLeadingName(value: unknown): value is FontLeadingName {
+  if (typeof value !== "string") return false;
+  return Object.hasOwn(fontLeadingClasses, value);
+}
+
+function isFontWeightName(value: unknown): value is FontWeightName {
+  if (typeof value !== "string") return false;
+  return Object.hasOwn(fontWeightClasses, value);
+}
+
+/**
+ * Resolves a font size: a named size to its Tailwind class, and a positive
+ * number to a class that multiplies the font size of the parent. Extenders that
+ * replace `$size` can delegate other values to it, so the named sizes and
+ * numbers keep working. Other values return nothing.
+ */
+export function getFontSizeClass(
+  value: unknown,
+): StyleClassValue | string | undefined {
+  if (isFontSizeName(value)) return fontSizeClasses[value];
+  if (typeof value !== "number") return;
+  if (!Number.isFinite(value)) return;
+  if (value <= 0) return;
+  return {
+    // Here 1lh is the parent's line height and 1em / scale is its font size.
+    // Follow Tailwind by subtracting 2px of line height per 1px of font
+    // reduction, clamping the ratio between 1 and the parent's. Larger text
+    // keeps the parent ratio up to 2. Use tan(atan2(a,b)) for a unitless ratio
+    // where Firefox calc() can't divide lengths. Pair size and leading so
+    // caller text-xs through text-xl and leading-* classes win.
+    class:
+      "text-[calc(var(--font-scale)*1em)]/(--tw-leading,clamp(1,tan(atan2(calc(1lh-2*(1em/var(--font-scale)-1em)),1em)),tan(atan2(1lh,calc(1em/var(--font-scale))))))",
+    style: { "--font-scale": `${value}` },
+  };
+}
+
+/**
+ * Resolves a line height: a named step to the Tailwind leading scale, a
+ * non-negative number to a unitless ratio, and another non-empty string to a
+ * raw CSS value. Extenders that replace `$leading` can delegate other values to
+ * it, so these values keep working. `auto` and other values return nothing.
+ */
+export function getFontLeadingClass(
+  value: unknown,
+): StyleClassValue | undefined {
+  if (value === "auto") return;
+  if (isFontLeadingName(value)) {
+    return { class: [fontLeadingClasses[value], FONT_LEADING_CLASS] };
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return;
+    if (value < 0) return;
+    return {
+      class: FONT_LEADING_CLASS,
+      style: { "--font-leading": `${value}` },
+    };
+  }
+  if (typeof value !== "string") return;
+  if (!value) return;
+  return { class: FONT_LEADING_CLASS, style: { "--font-leading": value } };
+}
+
+/**
+ * Color adjustments for adaptive text. They only set color inputs; `text`
+ * enables the adaptive color that reads them.
+ */
+const textModifiers = cv({
   variants: {
     /**
-     * Sets the element's base text color, which can be modified by other text
-     * variants.
-     *
-     * - If set to `true`, the element will use the parent layer's background
-     *   color as its base text color and adjust it automatically to meet WCAG
-     *   AA contrast.
-     * - If set to a color, the element will have that color as its base text
-     *   color.
-     *
-     * Set to `false` to disable the text system.
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
-     */
-    $text(value?: ColorValues | (string & {}) | boolean) {
-      if (!value) return;
-      if (value === true) {
-        return "ui-text:ak-text";
-      }
-      if (includes(COLOR_VALUES, value)) {
-        const colorMap = {
-          canvas: "ui-text:ak-text ui-text:ak-text-canvas",
-          brand: "ui-text:ak-text ui-text:ak-text-brand",
-          secondary: "ui-text:ak-text ui-text:ak-text-secondary",
-          success: "ui-text:ak-text ui-text:ak-text-success",
-          warning: "ui-text:ak-text ui-text:ak-text-warning",
-          danger: "ui-text:ak-text ui-text:ak-text-danger",
-        } satisfies Record<ColorValues, string>;
-        return colorMap[value];
-      }
-      return {
-        class: "ui-text:ak-text ui-text:ak-text-color-(--text-color)",
-        style: { "--text-color": value },
-      };
-    },
-    /**
-     * Pushes text lightness farther from the parent layer beyond the automatic
-     * readability floor. This value represents the **minimum** lightness
-     * offset, from `0` to `100`. It automatically increases as the `--contrast`
-     * value increases, like in high-contrast mode.
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
+     * Sets the minimum lightness shift beyond the readability floor, from `0`
+     * to `100`. The shift increases with `--contrast`.
      */
     $textPush(value?: string | number) {
       return getScaledStyleClass({
@@ -63,12 +142,7 @@ export const text = cv({
         class: "ui-text:ak-text-push-(--text-push)",
       });
     },
-    /**
-     * Lightens the text color by the specified amount (0-100).
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
-     */
+    /** Lightens the text color by the specified amount (0-100). */
     $textLighten(value?: string | number) {
       return getScaledStyleClass({
         value,
@@ -76,12 +150,7 @@ export const text = cv({
         class: "ui-text:ak-text-lighten-(--text-lighten)",
       });
     },
-    /**
-     * Darkens the text color by the specified amount (0-100).
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
-     */
+    /** Darkens the text color by the specified amount (0-100). */
     $textDarken(value?: string | number) {
       return getScaledStyleClass({
         value,
@@ -92,9 +161,6 @@ export const text = cv({
     /**
      * Sets the minimum lightness (0-100) of the text color after all other text
      * variants have been applied.
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
      */
     $textLightnessMin(value?: string | number) {
       return getScaledStyleClass({
@@ -107,9 +173,6 @@ export const text = cv({
     /**
      * Sets the maximum lightness (0-100) of the text color after all other text
      * variants have been applied.
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
      */
     $textLightnessMax(value?: string | number) {
       return getScaledStyleClass({
@@ -123,9 +186,6 @@ export const text = cv({
      * Sets the exact chroma of the text color. Accepts either a named chroma
      * like `"muted"` (`5`), `"balanced"` (`15`), `"vivid"` (`22`), or `"neon"`
      * (`32`), or a numeric value like `40`.
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
      */
     $textChroma(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
@@ -144,12 +204,7 @@ export const text = cv({
         class: "ui-text:ak-text-c-(--text-chroma)",
       });
     },
-    /**
-     * Increases the text chroma by the specified amount (0-40).
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
-     */
+    /** Increases the text chroma by the specified amount (0-40). */
     $textSaturate(value?: string | number) {
       return getScaledStyleClass({
         value,
@@ -157,12 +212,7 @@ export const text = cv({
         class: "ui-text:ak-text-saturate-(--text-saturate)",
       });
     },
-    /**
-     * Decreases the text chroma by the specified amount (0-40).
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
-     */
+    /** Decreases the text chroma by the specified amount (0-40). */
     $textDesaturate(value?: string | number) {
       return getScaledStyleClass({
         value,
@@ -172,9 +222,6 @@ export const text = cv({
     },
     /**
      * Shifts the text hue toward the warm hue by the specified amount (0-100).
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
      */
     $textWarm(value?: string | number) {
       return getScaledStyleClass({
@@ -185,9 +232,6 @@ export const text = cv({
     },
     /**
      * Shifts the text hue toward the cool hue by the specified amount (0-100).
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
      */
     $textCool(value?: string | number) {
       return getScaledStyleClass({
@@ -199,9 +243,6 @@ export const text = cv({
     /**
      * Sets the minimum chroma (0-40) of the text color after all other text
      * variants have been applied.
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
      */
     $textChromaMin(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
@@ -223,9 +264,6 @@ export const text = cv({
     /**
      * Sets the maximum chroma (0-40) of the text color after all other text
      * variants have been applied.
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
      */
     $textChromaMax(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
@@ -248,9 +286,6 @@ export const text = cv({
      * Sets the exact hue of the text color. Accepts a named hue like `"red"` or
      * `"blue"`, a color harmony like `"complementary"`, or a degree value like
      * `240`.
-     *
-     * **Important**: When used on a `$layer` element, this applies to `$text`
-     * or SVG elements inside it, not to text direclty inside the layer element.
      */
     $textHue(value?: HueValues | (string & {}) | number) {
       if (value == null) return;
@@ -284,6 +319,137 @@ export const text = cv({
         class: "ui-text:ak-text-h-(--text-hue)",
         style: { "--text-hue": `${value}` },
       };
+    },
+  },
+});
+
+/**
+ * Text with a font, a strength, and an adaptive color. Without a color variant,
+ * it sets no color, so it also applies to regular text. An ancestor with color
+ * variants colors it. On a `$layer` element, the color variants affect nested
+ * `$text` or SVG elements, not text directly inside the layer. Slot frames,
+ * control groups, carousels, and tables of contents extend it for the font size
+ * that their padding, gaps, and slots scale with.
+ */
+export const text = cv({
+  extend: [ink, textModifiers],
+  class: "ui-text",
+  variants: {
+    /**
+     * Sets the font family to the `sans`, `serif`, or `mono` font of the theme.
+     * `mono` also sets `font-size-adjust` to `0.48`, which keeps a consistent
+     * x-height across platform monospace fonts. `sans` and `serif` set only the
+     * family, so they keep an inherited adjustment. `auto`, the default,
+     * inherits both.
+     */
+    $font: {
+      auto: "",
+      sans: "font-sans",
+      serif: "font-serif",
+      mono: "font-mono [font-size-adjust:0.48]",
+    },
+    /**
+     * Sets the font size that padding, gaps, and icons scale with. Named sizes
+     * use the Tailwind text scale, so `sm` always has the size of `text-sm`. A
+     * positive number multiplies the font size of the parent, so `0.875` is
+     * `0.875em`. A smaller number also takes off two pixels of line height for
+     * each pixel of font size. The line-height ratio stays between 1 and the
+     * ratio of the parent, and a larger number keeps the parent ratio when the
+     * parent line is at most twice its font size. With the default Tailwind
+     * theme, `0.75`, `0.875`, `1.125`, and `1.25` have the font sizes of `xs`,
+     * `sm`, `lg`, and `xl` in 16px text, and `0.75` and `0.875` also have their
+     * line heights. `$leading` replaces the line height of named sizes and
+     * numbers. `auto`, the default, inherits both.
+     */
+    $size(value?: FontSizeName | number) {
+      return getFontSizeClass(value);
+    },
+    /**
+     * Sets the line height. Named steps use the Tailwind leading scale, so
+     * `tight` has the line height of `leading-tight`, `none` is `1`, and
+     * `normal` is the `1.5` of the scale, not the CSS keyword. A non-negative
+     * number is a unitless ratio of the font size, such as `1.7`, which
+     * descendants inherit as a ratio. Another string is a raw CSS value, such
+     * as `1lh` or `var(--my-leading)`. It replaces the line height of a named
+     * or numeric `$size`. It has zero specificity, so a line-height class on
+     * the element, from the caller or an extender, wins over it. `auto`, the
+     * default, keeps the line height of `$size` or the parent.
+     */
+    $leading(value?: FontLeadingName | number | (string & {})) {
+      return getFontLeadingClass(value);
+    },
+    /**
+     * Sets the font weight. Named weights use the Tailwind font weight scale,
+     * so `semibold` has the weight of `font-semibold`. `adaptive` is `medium`
+     * at no contrast and grows to `semibold` as `--contrast` goes to `100`, so
+     * the text gets heavier in high contrast mode. Buttons use it. A number
+     * from `1` to `1000` is a weight, such as `450`. It has zero specificity,
+     * so a weight class or rule on the element, from the caller or an extender,
+     * wins over it. `auto`, the default, inherits the weight.
+     */
+    $weight(value?: FontWeightName | number) {
+      if (isFontWeightName(value)) return fontWeightClasses[value];
+      if (typeof value !== "number") return;
+      if (!Number.isFinite(value)) return;
+      if (value < 1) return;
+      if (value > 1000) return;
+      return {
+        class: "ui-base:font-[weight:var(--font-weight)]",
+        style: { "--font-weight": `${value}` },
+      };
+    },
+    /**
+     * Keeps the text on one line, so the element grows to fit it, such as a
+     * table column with dates. Descendants inherit it, and `false` wraps the
+     * text again inside a parent that doesn't wrap. It sets only the wrap mode,
+     * so balanced or pretty text keeps its wrap style, and preformatted text
+     * keeps its white space.
+     */
+    $nowrap(value?: boolean) {
+      // Leave the mode inherited when unset. Avoid text-nowrap because its
+      // text-wrap shorthand also resets the wrap style.
+      if (value == null) return;
+      return value ? "[text-wrap-mode:nowrap]" : "[text-wrap-mode:wrap]";
+    },
+    /**
+     * Sets the base text color. `true` adapts the parent layer color to meet
+     * WCAG AA contrast; a color sets the base explicitly. `false` disables the
+     * text system. Other text variants adjust this color. A variant that emits
+     * output also enables it by default.
+     */
+    $text(value?: ColorValues | (string & {}) | boolean) {
+      if (!value) return;
+      if (value === true) {
+        return "ui-text:ak-text";
+      }
+      if (includes(COLOR_VALUES, value)) {
+        const colorMap = {
+          canvas: "ui-text:ak-text ui-text:ak-text-canvas",
+          brand: "ui-text:ak-text ui-text:ak-text-brand",
+          secondary: "ui-text:ak-text ui-text:ak-text-secondary",
+          success: "ui-text:ak-text ui-text:ak-text-success",
+          warning: "ui-text:ak-text ui-text:ak-text-warning",
+          danger: "ui-text:ak-text ui-text:ak-text-danger",
+        } satisfies Record<ColorValues, string>;
+        return colorMap[value];
+      }
+      return {
+        class: "ui-text:ak-text ui-text:ak-text-color-(--text-color)",
+        style: { "--text-color": value },
+      };
+    },
+  },
+  defaultVariants: {
+    $font: "auto",
+    $size: "auto",
+    $leading: "auto",
+    $weight: "auto",
+    $text(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // Only color modifiers require adaptive color. Explicit values and static
+      // defaults win, while computed defaults on extenders receive true.
+      if (textModifiers.class(variants)) return true;
+      return defaultValue;
     },
   },
 });

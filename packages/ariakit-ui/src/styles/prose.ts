@@ -1,48 +1,44 @@
 import { cv } from "clava";
-import { getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import { getGapLength, getSpacingValue } from "../utils/styles.ts";
 
 /**
- * Lays children out on a shared vertical rhythm. The gap is declared as well as
- * spent, so a nested column resets the gap of the one around it instead of
- * inheriting it. The spacing step is em-based, so the rhythm stays proportional
- * to the text the column holds.
+ * A column with text-relative vertical spacing. Nested columns reset the gap.
  */
 export const proseColumn = cv({
-  class: "flex flex-col gap-(--prose-gap) [--prose-gap:--spacing(5)]",
+  class: [
+    "ui-prose-column",
+    "flex-col",
+    // Keep flex as a class so `listDisclosureContentBody` can override it.
+    "flex",
+    // This class overrides the gap from `ui-nav-rows`.
+    "gap-(--prose-gap)",
+  ],
   variants: {
     /**
-     * Sets the gap between the children that drives the vertical rhythm.
-     * Numbers scale the spacing token.
+     * Sets the vertical gap between children. Numbers scale the spacing token.
+     * By default, and with `auto` or `true`, it is 5. `false` and `0` remove
+     * it, and `unset` leaves it to the CSS.
      */
-    $gap(value?: string | number) {
-      if (value == null) return;
-      return {
-        style: { "--prose-gap": getSpacingValue(value) },
-      };
+    $gap(value?: GapValue) {
+      const length = getGapLength(value, getSpacingValue);
+      if (length == null) return;
+      return { style: { "--prose-gap": length } };
     },
   },
 });
 
+/**
+ * A prose column with readable text spacing and low-specificity text styles. A
+ * child that isn't text, such as a code block, a callout, or a table, takes the
+ * leading of a line of its text on each side, so it sits as far from the text
+ * as two paragraphs. So does a block in a list row with blocks.
+ */
 export const prose = cv({
   extend: [proseColumn],
   class: [
-    // The marker other components select on, such as the list gap in
-    // list.ts. A plain class needs neither a flag nor a custom variant the
-    // reader would have to install.
-    "prose",
-    // The typographic origin: descendants size themselves in em and lh
-    // against this. The size sits in `:where()`, so it has no specificity and
-    // any text-* or leading-* class on the element wins, whatever order
-    // Tailwind gives the two.
-    "[:where(&)]:text-base/relaxed ak-dark:ak-ink-75 ak-light:ak-ink-90",
-    // The plain markup an author writes inline, for the elements this folder
-    // has no component for. The whole selector sits in `:where()`, so these
-    // rules carry no specificity and a class on the element always wins.
-    // Paragraphs and list items re-derive the ink inside a child that paints
-    // its own surface, so body copy keeps the muted tone of the column rather
-    // than taking that layer's full ink.
-    "[:where(&_:is(p,li))]:ak-dark:ak-ink-75",
-    "[:where(&_:is(p,li))]:ak-light:ak-ink-90",
-    "[:where(&_strong)]:ak-ink-100 [:where(&_strong)]:font-medium",
+    "ui-prose",
+    // These classes override the default alpha from `ink`.
+    "ak-dark:ak-ink-75 ak-light:ak-ink-90",
   ],
 });

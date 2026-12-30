@@ -11,9 +11,8 @@
 import fs from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-// Cloudflare Workers domain for Next.js app
-const NEXTJS_WORKERS_DOMAIN = "ariakit-nextjs.workers.dev";
-// Production domain for Next.js app
+// Production domain for Next.js app. Workers Previews of the Next.js Worker use
+// its subdomains: <preview name>.nextjs.ariakit.com.
 const NEXTJS_PRODUCTION_DOMAIN = "nextjs.ariakit.com";
 // Default port for the Next.js dev server. The dev-app script overrides this
 // via the NEXTJS_PORT env variable when the default port is already in use.
@@ -21,13 +20,23 @@ const NEXTJS_DEFAULT_PORT = "3000";
 
 /**
  * Regex pattern to match Next.js preview URLs. Matches:
- * /{framework}/previews/{example}/ where the first example segment contains
- * "nextjs". Examples:
- * - /react/previews/tab-nextjs/
+ * /{framework}/previews/{example}/. `isNextjsPreviewId` then selects the ids of
+ * Next.js previews. Examples:
+ * - /react/previews/tabs/nextjs/
  * - /react/previews/menu-nextjs-app-router/
  * - /react/previews/menu-nextjs/nested/
  */
 const PREVIEW_PATTERN = /^\/\w+\/previews\/(.+?)\/?$/;
+
+// Matches the Workers Preview hosts of the ariakit-preview Worker, such as
+// pr-123.preview.ariakit.com. The preview deploy workflow gives the Next.js
+// Worker's Preview the same name.
+const PREVIEW_HOST_PATTERN = /^([^.]+)\.preview\.ariakit\.com$/;
+
+// The staging host. The preview deploy workflow deploys main to it and to the
+// Next.js Worker's Preview named main.
+const STAGING_HOST = "preview.ariakit.com";
+const STAGING_NEXTJS_PREVIEW_NAME = "main";
 
 // Next.js App Router convention files that should be auto-included in the
 // source plugin
@@ -43,6 +52,18 @@ const NEXTJS_CONVENTION_FILES = [
 
 type NextjsConventionFile = (typeof NEXTJS_CONVENTION_FILES)[number];
 
+/**
+ * Returns the origin of an absolute HTTP or HTTPS URL, or undefined for any
+ * other value.
+ */
+function getHttpOrigin(value?: string) {
+  if (!value) return;
+  const url = URL.parse(value);
+  if (!url) return;
+  if (url.protocol !== "https:" && url.protocol !== "http:") return;
+  return url.origin;
+}
+
 interface GetNextjsUrlFromRequestParams {
   requestUrl: string;
   path: string;
@@ -52,12 +73,16 @@ interface GetNextjsUrlFromRequestParams {
 
 /**
  * Derives the Next.js app URL from the current request URL. This allows dynamic
- * URL determination at runtime without needing build-time configuration.
+ * URL determination at runtime without needing build-time configuration. The
+ * request query string is preserved.
  *
  * URL mapping:
  * - localhost:* → http://localhost:{NEXTJS_PORT || 3000}
- * - {alias}.ariakit-preview.workers.dev → {alias}.ariakit-nextjs.workers.dev
- * - ariakit-preview.workers.dev → ariakit-nextjs.workers.dev
+ * - any other host with a valid NEXTJS_URL → the origin of NEXTJS_URL (the
+ *   preview deploy workflow pairs each app Preview deployment with the Next.js
+ *   deployment of the same commit)
+ * - {name}.preview.ariakit.com → {name}.nextjs.ariakit.com
+ * - preview.ariakit.com → main.nextjs.ariakit.com
  * - next.ariakit.com → nextjs.ariakit.com
  * - ariakit.com and *.ariakit.com → nextjs.ariakit.com
  * - ariakit.org and *.ariakit.org → nextjs.ariakit.com (legacy, redirected
@@ -71,7 +96,10 @@ export function getNextjsUrlFromRequest({
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   try {
     const url = new URL(requestUrl);
-    const { hostname, protocol } = url;
+    const { hostname, protocol, search } = url;
+    // Copy the raw search string to keep repeated keys and encoded values that
+    // shared example links can carry.
+    const pathWithSearch = `${normalizedPath}${search}`;
     // Development: localhost
     if (
       hostname === "localhost" ||
@@ -79,18 +107,20 @@ export function getNextjsUrlFromRequest({
       hostname === "0.0.0.0"
     ) {
       const port = env?.NEXTJS_PORT || NEXTJS_DEFAULT_PORT;
-      return `http://localhost:${port}${normalizedPath}`;
+      return `http://localhost:${port}${pathWithSearch}`;
     }
-    // Preview deployment on workers.dev
-    if (hostname.endsWith(".workers.dev")) {
-      // Extract alias if present (e.g., pr-123.ariakit-preview.workers.dev)
-      const match = hostname.match(/^([^.]+)\.ariakit-preview\.workers\.dev$/);
-      if (match) {
-        const alias = match[1];
-        return `${protocol}//${alias}.${NEXTJS_WORKERS_DOMAIN}${normalizedPath}`;
-      }
-      // No alias, use main workers domain
-      return `${protocol}//${NEXTJS_WORKERS_DOMAIN}${normalizedPath}`;
+    const pairedOrigin = getHttpOrigin(env?.NEXTJS_URL);
+    if (pairedOrigin) {
+      return `${pairedOrigin}${pathWithSearch}`;
+    }
+    // Staging or a Workers Preview of the app without a paired Next.js
+    // deployment
+    const previewName =
+      hostname === STAGING_HOST
+        ? STAGING_NEXTJS_PREVIEW_NAME
+        : hostname.match(PREVIEW_HOST_PATTERN)?.[1];
+    if (previewName) {
+      return `${protocol}//${previewName}.${NEXTJS_PRODUCTION_DOMAIN}${pathWithSearch}`;
     }
     // Production or custom domain on ariakit.com (or legacy ariakit.org)
     if (
@@ -99,10 +129,10 @@ export function getNextjsUrlFromRequest({
       hostname.endsWith(".ariakit.org") ||
       hostname === "ariakit.org"
     ) {
-      return `${protocol}//${NEXTJS_PRODUCTION_DOMAIN}${normalizedPath}`;
+      return `${protocol}//${NEXTJS_PRODUCTION_DOMAIN}${pathWithSearch}`;
     }
     // Fallback: replace hostname with production Next.js domain
-    return `${protocol}//${NEXTJS_PRODUCTION_DOMAIN}${normalizedPath}`;
+    return `${protocol}//${NEXTJS_PRODUCTION_DOMAIN}${pathWithSearch}`;
   } catch {
     // If URL parsing fails, fallback to production
     return `https://${NEXTJS_PRODUCTION_DOMAIN}${normalizedPath}`;
@@ -123,8 +153,12 @@ export function getNextjsPreviewId(pathname: string): string | null {
 }
 
 export function isNextjsPreviewId(previewId: string) {
-  const [exampleId] = previewId.split("/");
-  return !!exampleId?.toLowerCase().includes("nextjs");
+  const [rootSegment, ...nestedSegments] = previewId.toLowerCase().split("/");
+  if (rootSegment?.includes("nextjs")) return true;
+  // A recipe keeps its Next.js example in a nested folder, such as tabs/nextjs.
+  // Only a folder that starts with the name counts, so a nested name that only
+  // mentions Next.js stays in the Astro app.
+  return nestedSegments.some((segment) => segment.startsWith("nextjs"));
 }
 
 /**
@@ -134,6 +168,12 @@ export function isNextjsConventionFile(
   filename: string,
 ): filename is NextjsConventionFile {
   return NEXTJS_CONVENTION_FILES.includes(filename as NextjsConventionFile);
+}
+
+/** Returns the page or the layout that shows a Next.js example. */
+export function getNextjsEntryFile(dir: string) {
+  const files = ["layout.tsx", "page.tsx"].map((file) => join(dir, file));
+  return files.find((file) => fs.existsSync(file));
 }
 
 /**

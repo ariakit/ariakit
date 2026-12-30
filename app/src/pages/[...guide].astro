@@ -8,11 +8,16 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import Meta from "#app/components/meta.astro";
-import { filterGuidesByGroup, getGuideDetail } from "#app/lib/content.ts";
-import Layout from "#app/pages/_layout.astro";
+
+import { HeadingDescription } from "@ariakit/ui/components/heading.ariakit.react";
 import type { GetStaticPaths } from "astro";
 import { getCollection, render } from "astro:content";
+import { mdxComponents } from "#app/components/mdx-components.react.tsx";
+import Meta from "#app/components/meta.astro";
+import PageIntro from "#app/components/page-intro.astro";
+import { filterGuidesByGroup, getGuideDetail } from "#app/lib/content.ts";
+import { getCollectionTrail } from "#app/lib/trail.ts";
+import Layout from "#app/pages/_layout.astro";
 
 export const getStaticPaths = (async () => {
   const entries = await getCollection("guides");
@@ -33,9 +38,12 @@ const guides = (
 ).map(getGuideDetail);
 Astro.locals.framework = framework;
 const title = entry.data.title;
+// Only the guides of a framework sit under a collection, such as
+// `/react/components/`.
+const trail = framework ? getCollectionTrail(type, title) : undefined;
 ---
 
-<Layout {title}>
+<Layout {title} {headings} section={type}>
   <Meta
     slot="meta"
     id={entry.id}
@@ -44,36 +52,30 @@ const title = entry.data.title;
     {title}
     pagePath={path}
     description={entry.data.description}
+    {trail}
   />
   <nav aria-label="Guides">
-    <a href={groupPath + "/"}>{groupLabel}</a>
+    {/* The group, such as Components, has no page, so its name is text. */}
+    <span>{groupLabel}</span>
     <ul>
-      {
-        guides.map((guide) => (
-          <li>
-            <a
-              href={guide.path}
-              aria-current={guide.path === path ? "page" : undefined}
-            >
-              {guide.data.title}
-            </a>
-          </li>
-        ))
-      }
+      {guides.map((guide) => (
+        <li>
+          <a
+            href={guide.path}
+            aria-current={guide.path === path ? "page" : undefined}
+          >
+            {guide.data.title}
+          </a>
+        </li>
+      ))}
     </ul>
   </nav>
-  <h1>{title}</h1>
-  {entry.data.description && <p>{entry.data.description}</p>}
-  {
-    headings.length > 0 && (
-      <nav aria-label="On this page">
-        <ul>
-          {headings.map((item) => (
-            <li><a href={"#" + item.slug}>{item.text}</a></li>
-          ))}
-        </ul>
-      </nav>
-    )
-  }
-  <Content {framework} />
+  <PageIntro slot="intro" {title} {trail} pattern>
+    {entry.data.description && (
+      <HeadingDescription>{entry.data.description}</HeadingDescription>
+    )}
+  </PageIntro>
+  {/* The content renders in the grid of the body: its text in Prose columns,
+      and its code fences in popouts, wider than the text. */}
+  <Content {framework} components={mdxComponents} />
 </Layout>

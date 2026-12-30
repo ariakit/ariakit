@@ -1,0 +1,14 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index b2adbeac6608bdfefc3672ab60cd0166b1a4f325..8c85b4683b3e9328f8b4f68e06d3f9883cdb7f77 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -62,7 +62,8 @@ function applyLinks(releases, packagesByName, linked) {
+ // src/increment.ts
+ function incrementVersion(release, preInfo) {
+ 	if (release.type === "none") return release.oldVersion;
+-	let version = semverInc(release.oldVersion, release.type);
++	const isBeta = preInfo == null && release.type !== "major" && semverParse(release.oldVersion)?.prerelease.length > 0;
++	let version = semverInc(release.oldVersion, isBeta ? "prerelease" : release.type);
+ 	if (preInfo != null && preInfo.state.mode !== "exit") {
+ 		const preVersion = mapGetOrThrowInternal(preInfo.preVersions, release.name, `preVersion for ${release.name} does not exist when preState is defined`);
+ 		version += `-${preInfo.state.tag}.${preVersion}`;

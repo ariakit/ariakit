@@ -75,23 +75,17 @@ export function get<T>(
   path: StringLike | Array<string | number>,
   defaultValue?: T,
 ): T {
-  const pathKeys = getPath(path);
-  return getPathValue(values, pathKeys, defaultValue);
-}
-
-function getPathValue<T>(
-  values: FormStoreValues,
-  path: PathSegment[],
-  defaultValue?: T,
-): T {
-  const [key, ...rest] = path;
-  if (key == null || !values || isPrototypePathSegment(key)) {
-    return defaultValue as T;
+  const segments: unknown[] = Array.isArray(path) ? path : getPath(path);
+  let value: unknown = segments.length ? values : undefined;
+  // This runs for every field on every change, so it walks the path without
+  // copying it.
+  for (const segment of segments) {
+    const key = typeof segment === "number" ? segment : String(segment);
+    if (!value) return defaultValue as T;
+    if (isPrototypePathSegment(key)) return defaultValue as T;
+    value = (value as FormStoreValues)[key];
   }
-  if (!rest.length) {
-    return values[key] ?? defaultValue;
-  }
-  return getPathValue(values[key], rest, defaultValue);
+  return (value ?? defaultValue) as T;
 }
 
 function isArrayIndex(key: PathSegment) {
@@ -227,11 +221,22 @@ function getNameHandler(cache: FormStoreValues, prevKeys: string[] = []) {
   return handler;
 }
 
+interface PendingCalls {
+  validations: number;
+  submissions: number;
+  /**
+   * The last errors that a validation cleared when it started. Kept only while
+   * validations are pending.
+   */
+  clearedErrors?: FormStoreState["errors"];
+}
+
 function getStoreCallbacks(
   store?: Store & {
     __unstableCallbacks?: Store<{
       validate: FormStoreCallback[];
       submit: FormStoreCallback[];
+      pending?: PendingCalls;
     }>;
   },
 ) {
@@ -306,9 +311,17 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
   const callbacksInitialState = {
     validate: syncCallbacksState?.validate || [],
     submit: syncCallbacksState?.submit || [],
+    // Count overlapping validate() and submit() calls so each pending flag is
+    // only cleared after the last call settles, including calls that started
+    // before reset() or on a composed store. Composed stores share this object
+    // by reference rather than through state sync, so the counts stay correct
+    // even after a composed store is torn down while its call is pending. See
+    // https://github.com/ariakit/ariakit/issues/7893
+    pending: syncCallbacksState?.pending ?? { validations: 0, submissions: 0 },
   };
 
   const callbacks = createStore(callbacksInitialState, syncCallbacks);
+  const { pending } = callbacksInitialState;
 
   setup(form, () => init(callbacks));
 
@@ -320,20 +333,45 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
   );
 
   const validate = async () => {
-    form.setState("validating", true);
-    form.setState("errors", {});
-    const validateCallbacks = callbacks.getState().validate;
+    pending.validations += 1;
     try {
+      form.setState("validating", true);
+      const { errors: previousErrors } = form.getState();
+      if (hasMessages(previousErrors)) {
+        pending.clearedErrors = previousErrors;
+      }
+      const { clearedErrors } = pending;
+      form.setState("errors", {});
+      const validateCallbacks = callbacks.getState().validate;
       // Run all the validation callbacks sequentially so they run in a
       // predictable order. See https://github.com/ariakit/ariakit/issues/2282
       for (const callback of validateCallbacks) {
         await callback(form.getState());
       }
+      const { errors } = form.getState();
+      // A controlled `errors` prop can put the cleared errors back into the
+      // store until the app renders, so they are not a result of this call.
+      const sawErrors = hasMessages(errors) && errors !== clearedErrors;
       // Wait for the next frame to allow the errors to be set on the state.
       await nextFrame();
+      // Errors do not say which validation set them. If another validation
+      // cleared or unset errors in the meantime, they may be a result of this
+      // call. Rejecting a valid value is better than continuing with a rejected
+      // one. See https://github.com/ariakit/ariakit/issues/8900
+      if (pending.clearedErrors !== clearedErrors) return false;
+      if (sawErrors && pending.validations > 1) return false;
       return !hasMessages(form.getState().errors);
+    } catch (error) {
+      // Stay pending until the next frame, like a validation that finishes,
+      // because the callback can unset errors before it throws.
+      await nextFrame();
+      throw error;
     } finally {
-      form.setState("validating", false);
+      pending.validations -= 1;
+      if (!pending.validations) {
+        pending.clearedErrors = undefined;
+        form.setState("validating", false);
+      }
     }
   };
 
@@ -359,6 +397,8 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     removeValue: (name, index) =>
       form.setState("values", (values) => {
         const array = get(values, name, [] as unknown[]);
+        if (!isArrayIndex(index)) return values;
+        if (index >= array.length) return values;
         return set(values, name, [
           ...array.slice(0, index),
           null,
@@ -405,9 +445,10 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       };
     },
     submit: async () => {
-      form.setState("submitting", true);
-      form.setState("touched", setAll(form.getState().values, true));
+      pending.submissions += 1;
       try {
+        form.setState("submitting", true);
+        form.setState("touched", setAll(form.getState().values, true));
         if (await validate()) {
           const submitCallbacks = callbacks.getState().submit;
           // Run all the submit callbacks sequentially so they run in a
@@ -429,7 +470,10 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
         form.setState("submitFailed", (count) => count + 1);
         throw error;
       } finally {
-        form.setState("submitting", false);
+        pending.submissions -= 1;
+        if (!pending.submissions) {
+          form.setState("submitting", false);
+        }
       }
     },
 
@@ -437,8 +481,10 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       form.setState("values", values);
       form.setState("errors", errors);
       form.setState("touched", touched);
-      form.setState("validating", false);
-      form.setState("submitting", false);
+      // Calls still in progress keep their pending flags. For example, Form
+      // resets after the first successful submission while an autosave runs.
+      form.setState("validating", pending.validations > 0);
+      form.setState("submitting", pending.submissions > 0);
       form.setState("submitSucceed", 0);
       form.setState("submitFailed", 0);
       form.setState("valid", !hasMessages(errors));
@@ -571,6 +617,8 @@ export interface FormStoreFunctions<
    * [`FormRemove`](https://ariakit.com/reference/form-remove) focus handling.
    * Filter out `null` values before submitting if your payload should omit
    * removed items.
+   *
+   * An index outside the array is ignored.
    * @example
    * store.removeValue("tags", 0);
    * store.removeValue("tags", 1);

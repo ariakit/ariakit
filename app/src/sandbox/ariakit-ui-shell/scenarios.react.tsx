@@ -9,19 +9,26 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import {
   Shell,
-  ShellMainContent,
-  ShellMainPopout,
-  ShellMainFeature,
-  ShellMainFull,
+  ShellMainHeader,
+  ShellContent,
+  ShellPopout,
+  ShellFeature,
+  ShellWide,
+  ShellFull,
   ShellFooter,
+  ShellStart,
   ShellHeader,
+  ShellEnd,
   ShellMainIntro,
   ShellMain,
   ShellMainBody,
   ShellSidebar,
   ShellSidebarBody,
+  ShellSidebarFooter,
+  ShellSidebarHeader,
 } from "@ariakit/ui/components/shell.ariakit.react";
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -35,6 +42,169 @@ type Seam = "border" | "dashed" | "none";
 
 function isSeam(value: string): value is Seam {
   return ["border", "dashed", "none"].includes(value);
+}
+
+// The default option leaves the size unset, so main takes the default variant.
+type MainSize = "default" | "auto" | "sm" | "md" | "lg";
+
+function isMainSize(value: string): value is MainSize {
+  return ["default", "auto", "sm", "md", "lg"].includes(value);
+}
+
+type MainMinSize = "md" | "lg";
+
+function isMainMinSize(value: string): value is MainMinSize {
+  return ["md", "lg"].includes(value);
+}
+
+/**
+ * A reading page whose controls set the size of main and the text of a part.
+ */
+export function ReadingScenario({ controls }: ScenarioProps) {
+  const [size, setSize] = useState<MainSize>("auto");
+  const [minSize, setMinSize] = useState<MainMinSize>("md");
+  const [wider, setWider] = useState(false);
+  const [smallerIntro, setSmallerIntro] = useState(false);
+  return (
+    <Shell>
+      <ShellHeader>
+        <ShellStart>
+          <span>Site header</span>
+        </ShellStart>
+        <ShellEnd>{controls}</ShellEnd>
+      </ShellHeader>
+      <ShellMain
+        $size={size === "default" ? undefined : size}
+        $minSize={minSize}
+        $maxWidth={wider ? "50rem" : undefined}
+      >
+        <ShellMainHeader>
+          <div>Page header</div>
+        </ShellMainHeader>
+        <ShellMainIntro className={smallerIntro ? "text-xs" : undefined}>
+          <Prose>
+            <p>Intro prose</p>
+          </Prose>
+        </ShellMainIntro>
+        <ShellMainBody>
+          <div className="flex flex-wrap items-center gap-4">
+            <label>
+              Main size{" "}
+              <select
+                value={size}
+                onChange={(event) => {
+                  const { value } = event.currentTarget;
+                  if (isMainSize(value)) {
+                    setSize(value);
+                  }
+                }}
+              >
+                <option value="default">default</option>
+                <option value="auto">auto</option>
+                <option value="sm">sm</option>
+                <option value="md">md</option>
+                <option value="lg">lg</option>
+              </select>
+            </label>
+            <label>
+              Main minimum size{" "}
+              <select
+                value={minSize}
+                onChange={(event) => {
+                  const { value } = event.currentTarget;
+                  if (isMainMinSize(value)) {
+                    setMinSize(value);
+                  }
+                }}
+              >
+                <option value="md">md</option>
+                <option value="lg">lg</option>
+              </select>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                tabIndex={0}
+                checked={wider}
+                onChange={(event) => setWider(event.currentTarget.checked)}
+              />{" "}
+              Wider column
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                tabIndex={0}
+                checked={smallerIntro}
+                onChange={(event) =>
+                  setSmallerIntro(event.currentTarget.checked)
+                }
+              />{" "}
+              Smaller intro
+            </label>
+          </div>
+          <Prose>
+            <p>Body prose</p>
+          </Prose>
+          <p>Plain text</p>
+          <Button>Unsized button</Button>
+          <div className="text-xs">
+            <Prose>
+              <p>Prose in smaller text</p>
+            </Prose>
+          </div>
+          <Prose className="text-sm/relaxed">
+            <p>Prose with its own size</p>
+          </Prose>
+          {/* Each panel takes its content height, so one capture holds all three
+              within the screenshot size limit. The first two mains keep the
+              shell's text, so their Prose shows whether the size of the outer
+              main stops at the nested shell. */}
+          <Shell className="min-h-0!">
+            <ShellHeader>
+              <ShellStart>
+                <span>Automatic panel header</span>
+              </ShellStart>
+            </ShellHeader>
+            <ShellMain $size="auto">
+              <ShellMainBody>
+                <Prose>
+                  <p>Automatic panel prose</p>
+                </Prose>
+              </ShellMainBody>
+            </ShellMain>
+          </Shell>
+          <Shell $size="lg" className="min-h-0!">
+            <ShellHeader>
+              <ShellStart>
+                <span>Large panel header</span>
+              </ShellStart>
+            </ShellHeader>
+            <ShellMain $size="auto">
+              <ShellMainBody>
+                <Prose>
+                  <p>Large panel prose</p>
+                </Prose>
+              </ShellMainBody>
+            </ShellMain>
+          </Shell>
+          <Shell className="min-h-0!">
+            <ShellHeader>
+              <ShellStart>
+                <span>Sized panel header</span>
+              </ShellStart>
+            </ShellHeader>
+            <ShellMain $size="lg">
+              <ShellMainBody>
+                <Prose>
+                  <p>Sized panel prose</p>
+                </Prose>
+              </ShellMainBody>
+            </ShellMain>
+          </Shell>
+        </ShellMainBody>
+      </ShellMain>
+    </Shell>
+  );
 }
 
 export function GeometryScenario({ controls }: ScenarioProps) {
@@ -55,27 +225,35 @@ export function GeometryScenario({ controls }: ScenarioProps) {
   const startId = useId();
   const endId = useId();
   const gutter = flushGutter ? 0 : compactGutter ? 2 : undefined;
-  const border = !seams ? false : inheritSeams ? "inherit" : 2;
-  const borderType = seam === "border" ? undefined : seam;
+  // A seam of no type draws no edge, like seams that are off. Bars draw 1px
+  // edges, so the sidebars do too.
+  const border =
+    !seams || seam === "none" ? false : inheritSeams ? "inherit" : true;
+  const borderType = seam === "dashed" ? "dashed" : undefined;
   return (
     <Shell
+      $size="md"
       $duration={600}
       $border={inheritSeams ? 3 : undefined}
       $edge={inheritSeams ? "brand" : undefined}
     >
       <ShellHeader
-        $height={largeHeader ? "lg" : "md"}
-        $p={widePadding ? 12 : undefined}
+        $p={largeHeader ? 4 : 3}
+        $px={widePadding ? 12 : undefined}
         $border={border}
         $borderType={borderType}
-        start={<span>Layout details</span>}
-        end={controls}
-      />
+      >
+        <ShellStart>
+          <span>Layout details</span>
+        </ShellStart>
+        <ShellEnd>{controls}</ShellEnd>
+      </ShellHeader>
       <ShellSidebar
         id={startId}
         aria-label="Layout navigation"
         aria-describedby="navigation-description"
-        render={<nav title="Navigation body" />}
+        landmark="nav"
+        title="Navigation body"
         className="layout-navigation"
         dir={sidebarDirection === "inherit" ? undefined : sidebarDirection}
         $edge={customSidebarColor ? "var(--sidebar-edge)" : undefined}
@@ -248,32 +426,41 @@ export function GeometryScenario({ controls }: ScenarioProps) {
           <Frame $rounded="8px" $p={2} aria-label="Inset frame">
             Inset frame
           </Frame>
-          <ShellMainContent aria-label="Content band">
+          <ShellContent aria-label="Content band">
             <p>Content text</p>
-          </ShellMainContent>
-          <ShellMainPopout $p={4} aria-label="Popout band">
+          </ShellContent>
+          <ShellPopout $py={4} aria-label="Popout band">
             <p>Popout text</p>
-            <ShellMainContent>
+            <ShellContent>
               <p>Content inside popout</p>
-            </ShellMainContent>
-          </ShellMainPopout>
-          <ShellMainFeature $p={4} aria-label="Feature band">
+            </ShellContent>
+          </ShellPopout>
+          <ShellFeature $py={4} aria-label="Feature band">
             <p>Feature text</p>
-            <ShellMainContent>
+            <ShellContent>
               <p>Content inside feature</p>
-            </ShellMainContent>
-          </ShellMainFeature>
-          <ShellMainFull $p={4} aria-label="Full band">
+            </ShellContent>
+          </ShellFeature>
+          <ShellWide $py={4} aria-label="Wide band">
+            <p>Wide text</p>
+            <ShellContent>
+              <p>Content inside wide</p>
+            </ShellContent>
+          </ShellWide>
+          <ShellFull $py={4} aria-label="Full band">
             <p>Full text</p>
-            <ShellMainContent>
+            <ShellContent>
               <p>Content inside full</p>
-            </ShellMainContent>
-            <ShellMainPopout aria-label="Nested popout band">
+            </ShellContent>
+            <ShellPopout aria-label="Nested popout band">
               <p>Nested popout text</p>
-            </ShellMainPopout>
-            <ShellMainFeature aria-label="Nested feature band">
+            </ShellPopout>
+            <ShellFeature aria-label="Nested feature band">
               <p>Nested feature text</p>
-            </ShellMainFeature>
+            </ShellFeature>
+            <ShellWide aria-label="Nested wide band">
+              <p>Nested wide text</p>
+            </ShellWide>
             <table className="w-[1200px]">
               <caption>Wide data table</caption>
               <tbody>
@@ -282,11 +469,28 @@ export function GeometryScenario({ controls }: ScenarioProps) {
                 </tr>
               </tbody>
             </table>
-          </ShellMainFull>
+          </ShellFull>
+          {/* One Prose can hold an article with bands, such as code blocks in
+              popouts. */}
+          <Prose aria-label="Prose with bands">
+            <p>Prose text</p>
+            <ShellPopout aria-label="Prose popout band">
+              <p>Prose popout text</p>
+            </ShellPopout>
+            <ShellFeature aria-label="Prose feature band">
+              <p>Prose feature text</p>
+            </ShellFeature>
+            <ShellWide aria-label="Prose wide band">
+              <p>Prose wide text</p>
+            </ShellWide>
+            <ShellFull aria-label="Prose full band">
+              <p>Prose full text</p>
+            </ShellFull>
+          </Prose>
           <div className="h-[1000px]">
             <p>Scroll to see the contents below the introduction.</p>
           </div>
-          <ShellMainFull $p={0} aria-label="Flush band">
+          <ShellFull aria-label="Flush band">
             <Frame
               $rounded="8px"
               $p={6}
@@ -295,7 +499,7 @@ export function GeometryScenario({ controls }: ScenarioProps) {
             >
               A band at the shell edge
             </Frame>
-          </ShellMainFull>
+          </ShellFull>
         </ShellMainBody>
       </ShellMain>
       <ShellSidebar
@@ -308,7 +512,7 @@ export function GeometryScenario({ controls }: ScenarioProps) {
         $show
         $border={border}
         $borderType={borderType}
-        render={<nav />}
+        landmark="nav"
         aria-label="Layout contents"
       >
         <ShellSidebarBody>
@@ -318,11 +522,14 @@ export function GeometryScenario({ controls }: ScenarioProps) {
         </ShellSidebarBody>
       </ShellSidebar>
       <ShellFooter
-        $p={widePadding ? 12 : undefined}
+        $px={widePadding ? 12 : undefined}
         $border={border}
         $borderType={borderType}
-        start={<span>Layout footer</span>}
-      />
+      >
+        <ShellStart>
+          <span>Layout footer</span>
+        </ShellStart>
+      </ShellFooter>
     </Shell>
   );
 }
@@ -333,17 +540,18 @@ export function NestedScenario({ controls }: ScenarioProps) {
   const [updates, setUpdates] = useState(0);
   return (
     <>
-      <Shell aria-label="Outer shell">
-        <ShellHeader
-          $height="sm"
-          start={<span>Outer header</span>}
-          end={controls}
-        />
+      <Shell id="outer-shell" $size="md">
+        <ShellHeader $p={2}>
+          <ShellStart>
+            <span>Outer header</span>
+          </ShellStart>
+          <ShellEnd>{controls}</ShellEnd>
+        </ShellHeader>
         <ShellSidebar
           $width="xs"
           $show
           aria-label="Outer navigation"
-          render={<nav />}
+          landmark="nav"
         >
           <ShellSidebarBody>
             <a href="#nested-content" tabIndex={0}>
@@ -354,16 +562,17 @@ export function NestedScenario({ controls }: ScenarioProps) {
         <ShellMain>
           <ShellMainBody $p={0}>
             <div className="h-40">Outer introduction</div>
-            <Shell aria-label="Middle shell">
-              <ShellHeader
-                $height={largeHeader ? "lg" : "md"}
-                start={<span>Middle header</span>}
-              />
+            <Shell id="middle-shell" $size="md">
+              <ShellHeader $p={largeHeader ? 4 : 3}>
+                <ShellStart>
+                  <span>Middle header</span>
+                </ShellStart>
+              </ShellHeader>
               <ShellSidebar
                 $width="sm"
                 $show
                 aria-label="Middle navigation"
-                render={<nav />}
+                landmark="nav"
               >
                 <ShellSidebarBody>
                   <a href="#nested-content" tabIndex={0}>
@@ -371,19 +580,20 @@ export function NestedScenario({ controls }: ScenarioProps) {
                   </a>
                 </ShellSidebarBody>
               </ShellSidebar>
-              <ShellMain render={<div />}>
+              <ShellMain>
                 <ShellMainBody $p={0}>
                   <div className="h-40">Middle introduction</div>
-                  <Shell aria-label="Inner shell">
-                    <ShellHeader
-                      $height="lg"
-                      start={<span>Inner header</span>}
-                    />
+                  <Shell id="inner-shell" $size="md">
+                    <ShellHeader $p={4}>
+                      <ShellStart>
+                        <span>Inner header</span>
+                      </ShellStart>
+                    </ShellHeader>
                     <ShellSidebar
                       $width="xs"
                       $show
                       aria-label="Inner navigation"
-                      render={<nav />}
+                      landmark="nav"
                     >
                       <ShellSidebarBody>
                         <a href="#nested-content" tabIndex={0}>
@@ -391,7 +601,7 @@ export function NestedScenario({ controls }: ScenarioProps) {
                         </a>
                       </ShellSidebarBody>
                     </ShellSidebar>
-                    <ShellMain render={<div />}>
+                    <ShellMain>
                       <ShellMainBody>
                         <div id="nested-content" className="grid gap-4">
                           <label>
@@ -441,5 +651,82 @@ export function NestedScenario({ controls }: ScenarioProps) {
           document.body,
         )}
     </>
+  );
+}
+
+/**
+ * An app window over a wallpaper. The start sidebar is transparent, so the
+ * wallpaper shows through all of its parts. The end sidebar paints a lighter
+ * layer, and its header and footer show that same surface. Both sidebars stack
+ * above main: the ring of the panel in main reaches into the start sidebar
+ * column, and main runs under the end sidebar.
+ */
+export function TransparentScenario({ controls }: ScenarioProps) {
+  return (
+    // No layer paints the gradient, so a part that paints its own layer shows
+    // as a solid block over it. The sandbox styles are in the stylesheet of
+    // every app page, so the scenario reuses utilities from other sandboxes.
+    <div className="min-h-dvh bg-linear-to-b from-sky-500/40 to-rose-500/40">
+      <Shell $size="md">
+        <ShellHeader>
+          <ShellStart>Transparent sidebar</ShellStart>
+          <ShellEnd>{controls}</ShellEnd>
+        </ShellHeader>
+        <ShellSidebar
+          $width="xs"
+          $show
+          $layer="transparent"
+          $border={false}
+          aria-label="Workspace"
+          landmark="nav"
+        >
+          <ShellSidebarHeader $border={false}>Workspace</ShellSidebarHeader>
+          <ShellSidebarBody>
+            <ul className="grid gap-2">
+              <li>
+                <a href="#transparent-panel" tabIndex={0}>
+                  Home
+                </a>
+              </li>
+              <li>
+                <a href="#transparent-panel" tabIndex={0}>
+                  Projects
+                </a>
+              </li>
+            </ul>
+          </ShellSidebarBody>
+          <ShellSidebarFooter>Workspace footer</ShellSidebarFooter>
+        </ShellSidebar>
+        <ShellMain $size="auto">
+          {/* A direct child of main, unlike the main body, doesn't clip its
+              ring at the edges of main. */}
+          <Frame
+            id="transparent-panel"
+            $lighten
+            $border={3}
+            $borderType="ring"
+            $edge="brand"
+            $edgeRaw
+            $rounded="xl"
+            $p={3}
+            className="col-span-full h-[1000px]"
+          >
+            A panel whose ring reaches into the start sidebar column
+          </Frame>
+        </ShellMain>
+        <ShellSidebar
+          $side="end"
+          $width="xs"
+          $show
+          $lighten
+          aria-label="Details"
+          landmark="aside"
+        >
+          <ShellSidebarHeader>Details</ShellSidebarHeader>
+          <ShellSidebarBody>Painted sidebar body</ShellSidebarBody>
+          <ShellSidebarFooter>Details footer</ShellSidebarFooter>
+        </ShellSidebar>
+      </Shell>
+    </div>
   );
 }

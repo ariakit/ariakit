@@ -6,7 +6,11 @@ export default defineConfig({
   sortImports: { newlinesBetween: false },
   ignorePatterns: [
     "*.css",
-    "**/worker-configuration.d.ts",
+    "packages/ariakit/package.json",
     "packages/ariakit-*/package.json",
+    // These projects stay as their official templates write them.
+    "packages/ariakit/fixtures/projects",
+    // Drizzle writes these files again with each migration.
+    "app/migrations/meta",
   ],
 });

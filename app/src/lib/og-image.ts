@@ -12,7 +12,7 @@ import { trim } from "./string.ts";
 
 export interface GetPageOGImagePathParams {
   id?: string;
-  type?: "pages" | "examples" | "components" | "styles";
+  type?: "pages" | "recipes" | "components" | "styles";
   framework?: Framework;
   pagePath?: string;
 }
@@ -34,24 +34,22 @@ export function getPageOGImagePath({
   if (type === "pages") {
     return getOGImagePath("/default");
   }
-  if (type !== "components" && type !== "examples") {
+  if (type !== "components" && type !== "recipes") {
     return getOGImagePath("/default");
   }
   if (!framework) {
     return getOGImagePath("/default");
   }
-  if (id === "") {
+  // The collections, such as /react/recipes/, have no pages or images.
+  if (!id) {
     return getOGImagePath("/default");
   }
-  const resolvedPagePath = id
-    ? `/${framework}/${type}/${id}`
-    : `/${framework}/${type}`;
-  return getOGImagePath(resolvedPagePath);
+  return getOGImagePath(`/${framework}/${type}/${id}`);
 }
 
 export interface GetOGImageItemKeyParams {
   id?: string;
-  type?: "pages" | "examples" | "components" | "styles";
+  type?: "pages" | "recipes" | "components" | "styles";
   framework?: Framework;
 }
 

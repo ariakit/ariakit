@@ -1,587 +1,687 @@
 import { cv, cx } from "clava";
+import { getPaddingValue } from "../utils/styles.ts";
 import {
   button,
-  buttonGlider,
+  buttonBar,
   buttonGroup,
   buttonLabel,
   buttonSeparator,
   buttonSlot,
 } from "./button.ts";
+import { carousel, carouselStepClasses } from "./carousel.ts";
+import { focus } from "./focus.ts";
 import { frame } from "./frame.ts";
-import { gliderCover } from "./glider.ts";
-import { selected } from "./selected.ts";
+import { gliderFollower, gliderHolder } from "./glider.ts";
+import { hover } from "./hover.ts";
+import { hasLayerBackground } from "./layer.ts";
+import { segmentClass } from "./segment.ts";
+import { hasSelectedSurface, selectedHoverClass } from "./selected.ts";
+import { slotFrame } from "./slot-frame.ts";
 
+interface TabsEdgeVariants {
+  $edgeWeight?: unknown;
+}
+
+// The space that a full panel corner and a full folder curve need side by side.
+const TABS_FULL_MEET = "(var(--tabs-notch,0px) + var(--tabs-radius))";
+
+// Subtract the root edge from the space the two curves need. When the edge
+// exceeds the indent, the folder overlaps it and sits twice the indent from the
+// outside, so half the space suffices.
+const TABS_AUTO_INDENT = `max(${TABS_FULL_MEET} - var(--tabs-bordering), ${TABS_FULL_MEET} / 2)`;
+
+/** Whether the tabs root edge is hidden at rest by its weight. */
+function hidesTabsEdge(variants: TabsEdgeVariants) {
+  if (variants.$edgeWeight === "adaptive") return true;
+  if (variants.$edgeWeight === 0) return true;
+  return false;
+}
+
+/**
+ * A tab container that shares its surface, edges, and geometry with the tab
+ * strip and panels.
+ */
 export const tabs = cv({
   extend: [frame],
   class: [
-    "tabs",
-    // The strip runs under the panel's top corners, so the panel paints over
-    // the strip, and the tabs and the gliders paint over the panel so that a
-    // selected tab covers the seam. The root keeps that stack to itself: the
-    // panel first, the hover glider second, a flat or bevel selected glider
-    // third, the focus glider fourth, a folder selected glider fifth, the
-    // tabs sixth, and a bar keeps the glider's own place above them all.
-    "isolate",
-    // A fixed bar follows scrolling tabs without Firefox's RTL inset error.
-    // Clip at the root's outside edge, including its ring, without putting the
-    // strip in a stacking context below the panel.
-    "[&:has(>.glider-group>.glider-bar)]:[clip-path:inset(-100vmax_calc(-1*var(--tabs-ring)))]",
-    // The root yields to the width its parent gives it, a grid track or a flex
-    // line included, and the strip scrolls the tabs that do not fit. Without
-    // this, the tabs, which never wrap, set the root's minimum width, and the
-    // root grows past its parent to show all of them.
-    "min-w-0",
-    // The tabs, the glider and the panel all read the root's geometry. The
-    // padding and the radius inherit, but every frame on the way down rewrites
-    // them, and the edge widths never inherit at all.
-    "[--tabs-padding:var(--ak-frame-padding)]",
-    "[--tabs-radius:var(--ak-frame-radius)]",
-    "[--tabs-border:var(--ak-frame-border)]",
-    "[--tabs-ring:var(--ak-frame-ring)]",
-    // The edge width, whichever of the two the adaptive edge picked.
-    "[--tabs-bordering:calc(var(--tabs-border)+var(--tabs-ring))]",
-    // The tabs and the gliders read the root's surface too, so they lift off it
-    // as the panel does while the strip under them sinks below it.
-    "[--tabs-layer:var(--ak-layer)]",
-    // The root does not clip at its edge. The strip reaches over the edge but
-    // paints its surface inside it, and a tab or panel edge that lands on the
-    // root's edge draws itself there. A border covers the root's edge, since
-    // it lies on its own surface. A ring is translucent and lies on nothing
-    // of its own, so a ring landing on the root's ring stacks into a darker
-    // line. That stays: an opaque surface under the ring would cut it off
-    // from a shadow below it, the way a border is, and reading as part of
-    // the shadow is what a ring is for.
-    // While the first tab is a selected folder, its start curve and the panel's
-    // start corner meet halfway between the root's edge and that tab. A strip
-    // thinner than the edge pulls its tabs onto the edge, so the room is the
-    // padding plus what the edge leaves of it. Otherwise the curve and the
-    // corner keep their own radius.
-    "has-[>:first-child>.ui-folder[aria-selected='true']:nth-child(1_of_.control)]:[--tabs-meet:calc((var(--tabs-padding)+min(var(--tabs-padding),var(--tabs-border)))/2)]",
-    // The panel follows the strip's scroll to square the corner a scrolled-off
-    // tab is cut at, and a sibling can only reach that timeline through a scope
-    // on the root.
-    "[timeline-scope:--tabs-scroll]",
-    // Only a folder's curves meet the panel's top corners, so the notch below
-    // exists only while the strip has a folder tab or a folder glider.
-    "has-[.ui-folder]:[--tabs-folder:1]",
-    // A ring folder's box runs three pixels past the seam, two more than the
-    // edge it lands on, for the cut the folder makes there. The strip has to
-    // hold those pixels, or the box hangs out of it, and the strip scrolls it
-    // into view when the tab takes focus and the whole row moves up. A border
-    // folder ends on its edge and needs no room.
-    "[--tabs-over:calc(max(0px,calc(min(var(--tabs-ring)*1000000,3px)-var(--tabs-ring)))*var(--tabs-folder,0))]",
+    // The panels follow a glider in the strip, so they are in its scope.
+    "ui-glider-scope",
+    "ui-tabs",
   ],
   variants: {
     /**
-     * Paints the root's own edge in transparent while the selected tab and the
-     * panel keep drawing it, for a folder with no card around it. The edge
-     * keeps its width, so the seam and the corners stay where they are.
+     * Shows the root edge around the strip and panels. With `false`, only the
+     * selected folder and the panels draw the edge. The root keeps the edge
+     * width, so seams and corners stay aligned. Pair it with `$darken={false}`
+     * so that the strip also takes the color around the root. Defaults to
+     * `true`.
      */
-    $edgeHidden: "border-transparent ring-transparent",
+    $outerEdge: {
+      false: [
+        "ui-tabs--outer-edge-false",
+        // Forced colors paint transparent borders in the text color. Use a
+        // Canvas class that sorts after caller styles.
+        "forced-colors:border-[Canvas]",
+      ],
+    },
     /**
-     * Rounds the panel's top corners under folder tabs, whose curves they meet.
-     * The strip runs one radius under the panel, so its surface shows through
-     * the corners, as a browser's tab strip does. The start corner shrinks to
-     * meet the first tab's curve while that tab is a selected folder, either
-     * corner squares while the strip's content continues past its side, and
-     * under flat or bevel tabs, or a bar, both stay square. Off, the strip ends
-     * at the seam and the panel keeps square top corners.
+     * Sets how the curve of a selected outer folder fits beside the panel
+     * corner. `cut` keeps the full curve and cuts it at the root edge, as if
+     * the root clipped its overflow. The panel corner then stays square until
+     * the full curve fits, and rounds with the space left after it. `adapt`
+     * shrinks the curve and the corner together so that both fit the indent.
+     * Defaults to `cut`, or to `adapt` with `$outerEdge={false}`. An explicit
+     * `cut` there still draws the edge along the cut.
      */
-    $panelRoundedTop: [
-      // The notch is how far the strip runs under the panel, and the most a
-      // panel corner rounds.
-      "[--tabs-notch:calc(var(--tabs-radius)*var(--tabs-folder,0))]",
-    ],
+    $folderCurve: {
+      adapt: "",
+      // The strip tabs and panels of this root read the marker.
+      cut: "ui-tabs--folder-curve-cut",
+    },
+    /**
+     * Rounds panel corners under folder tabs. The first selected folder reduces
+     * the start corner, and the last selected folder of a stretched strip
+     * reduces the end corner. A strip that fades keeps the corners round while
+     * it scrolls. The reduced start corner opens as the first folder fades out,
+     * and the end corner squares while a selected last folder leaves the end,
+     * until the fade hides it. Without the fade, scrolling squares each clipped
+     * side. Other tab kinds and `false` keep square corners.
+     */
+    $panelRoundedTop: {
+      true: "ui-tabs--panel-rounded-top-true",
+      // An explicit zero keeps nested tabs from inheriting the outer notch.
+      false: "[--tabs-notch:0px]",
+    },
+    /**
+     * Sets the space between the root edge and the strip ends, where a selected
+     * outer folder meets the panel. Unlike `$p`, it keeps the space above the
+     * tabs and their radius. Without it, the strip ends use the strip padding
+     * and the panel corners use the root padding. `auto` makes this space and
+     * the root edge together as wide as the panel corner radius plus the folder
+     * curve radius, so both stay full beside a selected outer folder. Like
+     * other values, it takes the place of the padding there instead of adding
+     * to it. It has no effect on tabs without folders. `none` removes the
+     * space. Numbers multiply the spacing token and round to a whole pixel.
+     */
+    $indent(value?: "none" | "auto" | (string & {}) | number) {
+      if (value == null) return;
+      if (value === "auto") {
+        // With this marker, the strip uses the value only beside folders, which
+        // have the curves that it makes room for.
+        return {
+          class: "ui-tabs--indent-auto",
+          style: { "--tabs-indent": TABS_AUTO_INDENT },
+        };
+      }
+      // The marker lets the strip use this value in place of its own padding.
+      return {
+        class: "ui-tabs--indent",
+        style: {
+          "--tabs-indent": getPaddingValue(value === "none" ? 0 : value),
+        },
+      };
+    },
   },
   defaultVariants: {
-    // The root owns the folder's shape, as a control group does: the strip and
-    // the panel take their radius and padding from it.
     $rounded: "xl",
-    $p: 1,
+    $p: "none",
     $border: true,
+    // Not transparent like other frames, so an explicit transparent layer can
+    // opt out of the strip color below.
+    $layer: true,
+    // Darken the strip half a step to separate it from tabs and panels.
+    // Preserve extender defaults and let transparent roots opt out.
+    $darken(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$layer === "transparent") return;
+      return 0.5;
+    },
+    // That darkening would swap the adaptive edge to a border on light surfaces
+    // and a ring on dark ones.
+    $borderType(defaultValue) {
+      if (defaultValue === "auto") return "appearance";
+      return defaultValue;
+    },
+    $outerEdge: true,
+    // Only cut a curve against a visible root edge. Otherwise shrink it to fit,
+    // preserving extender defaults.
+    $folderCurve(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$outerEdge === false) return "adapt";
+      return "cut";
+    },
     $panelRoundedTop: true,
   },
-  refine({ variants, setVariants }) {
+  refine({ variants, setVariants, addClass }) {
+    if (hidesTabsEdge(variants)) {
+      // The panel and folders paint another surface under their borders, where
+      // the strip color would show as a line around the hidden edge.
+      addClass("ui-tabs-edge-hidden-at-rest");
+    }
+    if (variants.$layer === "transparent" && !hasLayerBackground(variants)) {
+      // Let a transparent root reveal whatever lies beneath the strip.
+      addClass("ui-tabs--strip-clear");
+    }
     if (variants.$border !== false) return;
-    // Without an edge utility the root passes the surrounding frame's edge
-    // through to the tabs and the panel, which inherit it. An explicit false
-    // publishes a zero edge instead, so they inherit none. The type is set by
-    // hand because frame's computed default reads a zero width as none.
-    setVariants({ $border: 0, $borderType: "auto" });
+    // Publish zero width to block inherited edges. Force a real border since
+    // frame treats zero as absent and Firefox can paint arcs for zero-width
+    // rings.
+    setVariants({ $border: 0, $borderType: "border" });
   },
 });
 
-// A selected folder's start curve meets the panel's start corner at the root's
-// edge, so it takes the radius the root publishes while the first tab is the
-// selected one. Only a selected folder draws the curve, so the rule needs no
-// first-child test. The selected gate matters: the before-* variant gives the
-// pseudo-element content, and one that exists on an unselected tab would carry
-// the small radius over and animate it when the tab is selected.
-const tabStartCurve = cx(
-  "ui-selected:before:[--folder-radius:min(var(--tabs-radius),var(--tabs-meet,var(--tabs-radius)))]",
-);
-
-// The transparent background covers the layer the hover shifts, so a flat or
-// bevel tab paints it back on its own box. The extra variant sorts this after
-// the rule at rest. Keyboard focus paints the box in the brand layer, selected
-// or not, the way a composite row marks its focused item, and the brand layer
-// gives the label its colour. An unselected tab reads the strip's colour with a
-// variant of its own, so the brand carries that variant too to outrank it. The
-// selected tab's lift comes off while the box is brand, so the brand reads the
-// same on every tab.
 const tabBox = cx(
-  "not-ui-selected:ui-hover:bg-(--ak-layer)",
+  "ui-tab--box",
   "ui-focus-visible:ak-layer-brand ui-focus-visible:ak-layer-contrast",
   "not-ui-selected:ui-focus-visible:ak-layer-brand",
-  "ui-focus-visible:ak-layer-offset-0",
-  "not-ui-selected:ui-focus-visible:bg-(--ak-layer)",
-  // A selected glider wipes the box it covers. The tab paints the brand box
-  // back over the cover for its focus, unless a focus glider follows and
-  // paints it instead.
-  "supports-anchor:not-has-[~.glider.focus]:ui-selected:ui-focus-visible:bg-(--ak-layer)!",
 );
 
-// A folder tab drops its bottom corners and merges into the panel below when
-// selected. Unselected, it is a button in the strip, and its hover is a pill
-// inside its box.
+// The layer around the root, which selected folders and panels take by default.
+const TABS_LAYER = "var(--tabs-layer)";
+
+/**
+ * Checks whether a selected folder or a panel keeps the layer around the tabs,
+ * or the layer of its parent with `true` or `transparent`, which it lightens by
+ * default. A color of its own, such as `brand`, or another modifier, such as
+ * `$darken`, replaces the lighten.
+ */
+function keepsTabsLayer(variants: Parameters<typeof hasLayerBackground>[0]) {
+  const { $layer } = variants;
+  const parentLayer =
+    $layer === TABS_LAYER || $layer === true || $layer === "transparent";
+  if (!parentLayer) return false;
+  // Test for other modifiers on a transparent layer, ignoring inherited
+  // lightening.
+  const others = { ...variants, $layer: "transparent", $lighten: false };
+  return !hasLayerBackground(others);
+}
+
+const tabsBorder = cx("ui-tabs-border ak-edge-inherit");
+
+// Cover the root ring at its own width to avoid doubling translucent edges.
+// Like the panel, paint the strip beneath the border on all sides. When the
+// edge is hidden at rest, use the folder surface to hide the seam while the
+// curves cover straight borders.
+const tabsInheritedBorder = cx(
+  "ak-frame-bordering-inherit ak-frame-backdrop",
+  // This class overrides the background image from `tab`.
+  "[.ui-tabs-edge-hidden-at-rest>.ui-tab-strip>&,.ui-tabs-edge-hidden-at-rest>*>.ui-tab-strip>&]:ak-frame-backdrop-(--ak-layer)",
+);
+
+interface TabsBorderVariants {
+  $border?: unknown;
+  $borderType?: unknown;
+}
+
+/**
+ * Whether a folder tab or panel draws the root edge as its border. An explicit
+ * width or border type draws its own border instead.
+ */
+function inheritsTabsBorder(variants: TabsBorderVariants) {
+  if (variants.$border != null) return false;
+  if (variants.$borderType != null) return false;
+  return true;
+}
+
 const tabFolder = cx(
-  "ui-folder",
-  // The curves take the root's radius, the one the panel's corners have, rather
-  // than the smaller radius the frame nesting gives the tab.
-  "[--folder-radius:var(--tabs-radius)]",
-  tabStartCurve,
-  // The strip merges the row with the root's edge by pulling it up by the
-  // edge's width, where a border, drawn inside the tab's box, lands on the
-  // edge. A ring is drawn outside the box, so a ring tab steps back down by
-  // its ring to land the ring on the edge rather than past it, and a first
-  // tab steps back from the start edge the same way.
-  "mt-[min(var(--tabs-merge),var(--ak-frame-ring))]",
-  "first:ms-[min(var(--tabs-merge),var(--ak-frame-ring))]",
-  // The strip ends a tab one padding above the seam, and a selected tab reaches
-  // through that padding and over the panel's edge, as far as the folder says
-  // its own edge needs. Only the bottom padding grows, so the label keeps its
-  // place, and the margin gives the room back so the row keeps its height. A
-  // working selected glider reaches instead of the tab.
-  "[--tab-reach:calc(var(--tabs-float)+var(--folder-reach,0px))]",
-  "supports-anchor:has-[~.glider.selected]:[--tab-reach:0px]",
-  "ui-selected:pb-[calc(var(--py)+var(--tab-reach))]",
-  "ui-selected:-mb-(--tab-reach)",
-  // An unselected tab has no edge of its own, hovered or not.
-  "not-ui-selected:border-transparent not-ui-selected:ring-0",
-  "not-ui-selected:ui-hover:border-transparent",
-  // The hover and the keyboard focus paint the layer the tab resolved as a
-  // pill --tab-inset inside the tab's box, on the pseudo-element the curves
-  // leave free while the tab is not selected. The pseudo-element is placed
-  // from the padding box, one edge width inside the tab's box on every side
-  // but the bottom, where a folder has no edge, and that width does not reach
-  // a pseudo-element, so the tab derives the placement. The corners stay
-  // concentric. The pill is shaped at rest and painted by the state.
-  "[--tab-inset-x:calc(var(--tab-inset)-var(--ak-frame-border))]",
-  "not-ui-selected:after:-z-1",
-  "not-ui-selected:after:inset-(--tab-inset-x)",
-  "not-ui-selected:after:bottom-(--tab-inset)",
-  "not-ui-selected:after:rounded-[max(0px,calc(var(--ak-frame-radius)-var(--tab-inset)))]",
-  "not-ui-selected:ui-hover:after:bg-(--ak-layer)",
-  "not-ui-selected:ui-focus-visible:after:bg-(--ak-layer)",
-  // Keyboard focus on an unselected folder paints that pill in the brand
-  // layer, the way a composite row marks its focused item, and the brand
-  // layer gives the label its colour. The contrast keeps the pill apart from
-  // a brand surface behind the strip.
+  "ui-tab--folder ui-folder",
+  tabsBorder,
+  // Forced colors remove a selected folder's only marker on a borderless root.
+  // Give it at least a 1px edge and preserve wider root borders.
+  "ui-selected:forced-colors:ak-frame-border-[length:max(1px,var(--border-width,1px))]",
+  // Use brand contrast so the focus surface remains distinct on a
+  // brand-colored strip.
   "not-ui-selected:ui-focus-visible:ak-layer-brand",
-  "not-ui-selected:ui-focus-visible:ak-layer-contrast",
-  // The selected folder marks keyboard focus on its edge instead, so the seam
-  // stays and nothing crosses it. The edge takes the focus colour and grows by
-  // --tab-focus-extra: to two pixels at least, and by half of itself at least,
-  // so it stands out from an edge that is brand already. The extra width grows
-  // inward, taken from the padding, so the box, the label and the outer
-  // silhouette stay put, and a tab with less padding than that gets a thinner
-  // mark rather than a bigger box. A border grows itself, a ring keeps its
-  // width and gets a border inside it, and the curves widen their band by the
-  // same amount through the folder, which grows them toward the box.
-  "ui-selected:ui-focus-visible:[--tab-focus-extra:min(max(1px,calc(2px-var(--ak-frame-border)-var(--ak-frame-ring)),round(up,calc((var(--ak-frame-border)+var(--ak-frame-ring))/2),1px)),var(--py,0px),var(--px,0px))]",
-  "ui-selected:ui-focus-visible:border-t-[calc(var(--ak-frame-border)+var(--tab-focus-extra))]",
-  "ui-selected:ui-focus-visible:border-x-[calc(var(--ak-frame-border)+var(--tab-focus-extra))]",
-  "ui-selected:ui-focus-visible:pt-[calc(var(--py,0px)-var(--tab-focus-extra))]",
-  "ui-selected:ui-focus-visible:px-[calc(var(--px,0px)-var(--tab-focus-extra))]",
-  "ui-selected:ui-focus-visible:border-(--ak-outline)",
-  "ui-selected:ui-focus-visible:ring-(--ak-outline)",
-  "ui-selected:ui-focus-visible:[--folder-edge:var(--ak-outline)]",
-  "ui-selected:ui-focus-visible:[--folder-extra:var(--tab-focus-extra)]",
 );
 
+// Strip padding already shows on both sides. Subtract it from folder padding
+// down to 1.5 steps to limit strip growth.
+const TAB_FOLDER_PADDING =
+  "round(max(var(--spacing) * 1.5, var(--spacing) * 2 - var(--tabs-float, 0px)), 1px)";
+
+/** A tab with flat or folder styling and keyboard focus feedback. */
 export const tab = cv({
-  extend: [button, selected],
+  extend: [button],
   class: [
-    // Sixth in the root's stack, over the panel and the gliders.
+    "ui-tab",
+    // Use a class to override the z-index from `control`.
     "z-6",
-    // Only the selected tab paints at rest. The others keep their layer, which
-    // their hover paint reads, and show the surface behind them.
-    "not-ui-selected:bg-transparent",
-    // The selected tab reads the root's surface and lifts off it, below: a
-    // folder with the lighten, so it turns white on a light surface, as the
-    // panel does, and a flat or bevel pill with the offset. The other tabs
-    // read the strip they sit on and take no lift, so their hover lifts them
-    // one step off the strip.
+    // Unselected tabs use the strip surface without a lift. Selected tabs use
+    // the root surface to match the panel.
     "not-ui-selected:ak-layer-color-(--ak-layer-parent)",
-    "not-ui-selected:ak-layer-lighten-0",
-    "not-ui-selected:ak-layer-offset-0",
-    // Each kind marks keyboard focus its own way, below, in place of the
-    // button's ring: outside the box, that ring crosses the seam of a selected
-    // folder and is cut by the strip's scroll clip. The browser's own ring
-    // goes with it.
-    "ui-focus-visible:outline-none",
+    "not-ui-selected:ak-layer-lighten-0 not-ui-selected:ak-layer-offset-0",
   ],
   variants: {
     /**
-     * Sets how the tab paints. A `flat` tab is a plain button that lifts off
-     * the strip when selected, a `bevel` tab raises the selected tab with the
-     * gradient and inner shadow of a push button, and a `folder` tab drops its
-     * bottom corners and merges into the panel below. Whatever the kind, an
-     * unselected tab shows the surface behind it until hovered: a flat or bevel
-     * tab then paints its whole box, a folder tab a pill inside it.
+     * Sets the selected tab shape: `flat` lifts the surface, and `folder` joins
+     * the panel. Unselected folder tabs use an inset hover surface; other kinds
+     * fill the box. `segmented` goes inside a segmented `TabList`.
      */
-    $kind(value?: "flat" | "bevel" | "folder") {
+    $kind(value?: "flat" | "folder" | "segmented") {
       if (value == null) return;
-      if (value === "folder") return tabFolder;
-      if (value === "bevel") {
-        return [tabBox, "ui-selected:ui-bevel-button"];
-      }
-      return tabBox;
+      if (value === "segmented") return segmentClass;
+      // Tab kinds supply their own focus indicators. The button ring would
+      // cross the folder seam and be clipped by the strip.
+      const noRing = "ui-focus-visible:outline-none";
+      if (value === "folder") return [tabFolder, noRing];
+      return [tabBox, noRing];
     },
   },
   defaultVariants: {
     $kind: "folder",
-    // The tab lifts off the root's surface rather than the strip's, so its
-    // selected fill matches the panel, which lifts the same way off the same
-    // surface.
-    $layer: "var(--tabs-layer)",
-    // The lift the selected tab takes; the classes above keep it off the other
-    // tabs. A folder lightens one step, as the panel it merges into does. A
-    // flat or bevel pill takes an offset of one and a half instead, the
-    // separation a raised pill gets on either theme, and stays ahead of a
-    // hovered neighbour's one step.
-    $selectedOffset(_defaultValue, variants) {
+    $layer: TABS_LAYER,
+    // Only labels with data-text reserve the heavier width. Changing a tab's
+    // weight would shift neighboring tabs.
+    $weight: "normal",
+    // Flat tabs lift 1.5 steps, above the one-step hover state. Folders use the
+    // same lightening as the panel.
+    $selectedOffset(defaultValue, variants) {
+      if (variants.$kind === "segmented") return defaultValue;
       if (variants.$kind === "folder") return false;
       return 1.5;
     },
     $lightnessOffset: false,
-    $lighten(defaultValue, variants) {
-      if (variants.$kind === "folder") return defaultValue ?? true;
-      return false;
-    },
-    // The radius comes from the frame nesting, concentric with the strip.
-    $rounded: "unset",
-    // The kinds mark keyboard focus themselves, so the button's ring stays off.
-    // Its colour stays on: the selected folder's edge takes it.
-    $focus: false,
-    $focusColor: "brand",
-    // A folder inherits the root's edge to merge with the panel.
-    $border(defaultValue, variants) {
+    $p(defaultValue, variants) {
       if (variants.$kind !== "folder") return defaultValue;
-      return defaultValue ?? "inherit";
+      // Replace only the control padding, so an extender's default stays.
+      if (defaultValue !== 2) return defaultValue;
+      return TAB_FOLDER_PADDING;
+    },
+    // Idle tabs dim their text, which inherits into slots, like navigation
+    // links. Hover and selection restore full ink. Segments set their own
+    // strength.
+    $ink(defaultValue) {
+      return defaultValue ?? 80;
+    },
+    $selectedInk: 100,
+    $lighten(defaultValue, variants) {
+      if (variants.$kind === "segmented") return defaultValue;
+      if (variants.$kind !== "folder") return false;
+      // Preserve any lightening set by an extender.
+      if (defaultValue != null) return defaultValue;
+      return keepsTabsLayer(variants);
+    },
+    $rounded: "unset",
+    // Disable the button ring but keep its color for the folder focus edge.
+    // Segmented tabs share the ring of the other segments.
+    $focus(_defaultValue, variants) {
+      return variants.$kind === "segmented";
+    },
+    $focusColor: "brand",
+    // A width from $border would otherwise draw a ring on light surfaces.
+    // Folders keep a border, so it joins the panel.
+    $borderType(defaultValue, variants) {
+      if (variants.$kind !== "folder") return defaultValue;
+      if (defaultValue === "auto") return "border";
+      return defaultValue;
     },
   },
   refine({ variants, addClass }) {
-    if (variants.$kind === "folder") return;
+    // Every kind paints its selected tab, including folders that lighten it to
+    // match the panel, so hover keeps that surface.
+    if (!hasSelectedSurface(variants)) {
+      addClass(selectedHoverClass);
+    }
+    if (variants.$kind === "folder" && inheritsTabsBorder(variants)) {
+      // Unselected folders have no visible border or fill, so they skip the
+      // surface that the border paints beneath it.
+      addClass([tabsInheritedBorder, "not-ui-selected:bg-none"]);
+    }
     if (variants.$border != null) return;
-    // Only the selected tab paints at rest. Keep its fallback edge while
-    // removing it from the transparent tabs beside it.
+    // Replace the 1px forced-colors fallback edge on unselected tabs. Folders
+    // keep the root edge width, so an edgeless root keeps them borderless.
+    if (variants.$kind === "folder") {
+      addClass(
+        "not-ui-selected:forced-colors:ak-frame-border-(--border-width)",
+      );
+      return;
+    }
     addClass("not-ui-selected:forced-colors:ak-frame-border-0");
   },
 });
 
+/** A tab slot for an icon, avatar, badge, or shortcut. */
 export const tabSlot = buttonSlot;
 
-export const tabLabel = buttonLabel;
-
-export const tabSeparator = buttonSeparator;
-
-export const tabGlider = cv({
-  extend: [buttonGlider],
-  // The glider's own duration-* has a vertical variant that sorts after this
-  // one and would otherwise win in a vertical strip.
-  class: "[&.glider-animated]:duration-(--duration-tabs)!",
-  variants: {
-    /**
-     * Adds `folder` to the glider's `flat`, `bevel` and `bar`: the glider takes
-     * the shape of a selected folder tab, curves included, and reaches down to
-     * the panel. A `bar` also gives the tab it marks its hover back.
-     */
-    $kind: {
-      folder: [
-        "ui-folder",
-        gliderCover,
-        // The curves take the root's radius, as the tab's do.
-        "[--folder-radius:var(--tabs-radius)]",
-        tabStartCurve,
-        // Only the selected folder glider reaches over the seam, as far as the
-        // tab would. A hover or focus glider covers the tab.
-        "ui-selected:[--glider-reach:calc(var(--tabs-float)+var(--folder-reach,0px))]",
-        // A selected folder glider sits above the focus glider, unlike a flat
-        // or bevel cover, so the focus pill slides under it while the edge
-        // below marks the focus. Fifth in the root's stack.
-        "ui-selected:z-5",
-        // The edge turns to the focus colour at once, as the tab's own does
-        // and as the curves do, so the glider's colour transition comes off
-        // its list.
-        "ui-selected:transition-[inset-inline-start,height,width,outline,display]",
-        // A selected folder glider marks keyboard focus on the tab it covers
-        // as the tab marks it on itself: the edge takes the focus colour and
-        // grows inward by the same extra width. The glider is sized from the
-        // tab's box and has no padding to give back, so only its edge moves,
-        // and the tab's own mark paints in the same place over it. The colour
-        // is the one the tab's focus reads, from the same utilities.
-        "ak-outline ak-outline-brand",
-        "ui-selected:[.control[aria-selected='true']:is(:focus-visible,[data-focus-visible])~&]:[--tab-focus-extra:max(1px,calc(2px-var(--ak-frame-border)-var(--ak-frame-ring)),round(up,calc((var(--ak-frame-border)+var(--ak-frame-ring))/2),1px))]",
-        "ui-selected:[.control[aria-selected='true']:is(:focus-visible,[data-focus-visible])~&]:border-t-[calc(var(--ak-frame-border)+var(--tab-focus-extra))]",
-        "ui-selected:[.control[aria-selected='true']:is(:focus-visible,[data-focus-visible])~&]:border-x-[calc(var(--ak-frame-border)+var(--tab-focus-extra))]",
-        "ui-selected:[.control[aria-selected='true']:is(:focus-visible,[data-focus-visible])~&]:border-(--ak-outline)",
-        "ui-selected:[.control[aria-selected='true']:is(:focus-visible,[data-focus-visible])~&]:ring-(--ak-outline)",
-        "ui-selected:[.control[aria-selected='true']:is(:focus-visible,[data-focus-visible])~&]:[--folder-edge:var(--ak-outline)]",
-        "ui-selected:[.control[aria-selected='true']:is(:focus-visible,[data-focus-visible])~&]:[--folder-extra:var(--tab-focus-extra)]",
-      ],
-    },
-    $state: {
-      selected: [
-        // Third in the root's stack, over the panel and the hover glider and
-        // under the focus glider, which covers a flat or bevel cover as it
-        // covers the tab. A folder cover goes above the focus glider, and a
-        // bar keeps the glider's own place on top. Each state sets its own
-        // place because the glider's classes sort by value, not by state.
-        "z-3",
-      ],
-      focus: [
-        "z-4",
-        // A focus glider is the brand pill of the tab it covers rather than the
-        // ring the glider draws elsewhere: it paints the fill, and the covered
-        // tab, which keeps the brand layer for its label, paints no pill or box
-        // of its own. A folder's pill is a pseudo-element placed on its own; a
-        // flat tab has none, and giving it one would add a flex gap to the
-        // box. With no tab in focus there is no anchor, so the glider leaves
-        // rather than fall to the group's start.
-        "outline-none",
-        // Focus moves between tabs through a moment with no tab focused, and
-        // a glider that left the page then could not travel. So the pill is
-        // anchored to the active tab as well, which passes from one tab to
-        // the next in one step, and it stays in the page, unseen rather than
-        // taken out, while no tab has keyboard focus. Its box stays on the
-        // active tab, so it travels when focus moves, appears in place when
-        // focus enters the strip, and goes at once when focus leaves.
-        "[.control[data-active-item]:has(~&)]:[--glider-focus:--glider-focus]",
-        "not-peer-ui-focus-visible:invisible",
-        // The glider's travel stays on the list and its leaving comes off it:
-        // a hover glider waits to leave so the pointer can cross a gap, but
-        // focus leaves the strip in one move, and the pill goes with it.
-        "supports-anchor:transition-[inset-inline-start,height,width]",
-        "supports-anchor:[.control.ui-folder:has(~&)]:not-ui-selected:ui-focus-visible:after:bg-transparent!",
-        "supports-anchor:[.control:not(.ui-folder):has(~&)]:ui-focus-visible:bg-transparent!",
-        // The label's colour follows the glider on its way, rather than turn
-        // before it arrives. This list replaces the tab's own, so the press
-        // rides on it at its own duration (see $transition in active.ts).
-        "supports-anchor:[.control:has(~&)]:transition-[color,var(--active-transition)]",
-        "supports-anchor:[.control:has(~&)]:duration-[var(--duration-tabs),var(--active-duration)]",
-        "supports-anchor:[.control:has(~&)]:ease-tabs",
-        // A selected folder, or the folder cover standing in for it, sits
-        // above the glider, so the pill slides under it and the edge marks
-        // the focus. A flat or bevel cover sits below, so the pill covers it.
-      ],
-      hover: "z-2",
-    },
-  },
+/**
+ * The close mark of a tab that can close, after its label. It takes the pointer
+ * like a button, with its own hover surface over the hover surface of the tab,
+ * but it is not a control: a tab can't hold one, so the tab closes itself from
+ * the keyboard.
+ */
+export const tabRemove = cv({
+  extend: [tabSlot, hover],
+  class: [
+    "ui-tab-remove",
+    // Keep the icon at font size inside the larger pointer target.
+    "[--slot-icon-size:1em]",
+  ],
   defaultVariants: {
-    $kind: "folder",
-    // A selected cover stands in for the tab, so it lifts off the surface the
-    // selected tab reads, the root's. A hover cover lifts off the strip, as a
-    // hovered tab does, a focus cover is the brand pill a focused tab paints,
-    // and a bar carries its colour off the strip, so those keep the glider's
-    // layer.
-    $layer(defaultValue, variants) {
-      if (variants.$kind === "bar") return defaultValue;
-      if (variants.$state === "hover") return defaultValue;
-      if (variants.$state === "focus") return "brand";
-      return "var(--tabs-layer)";
+    // A line-tall square keeps equal top and side spacing and enlarges the
+    // pointer target.
+    $size: "xl",
+    $aspect: "square",
+    // A round hover surface sets the mark apart from the corners of the tab.
+    $rounded: "full",
+    // The mark has room around its icon, so it sits closer to the label.
+    $mx: "closeGap",
+    $ink: 60,
+    $hoverInk: 100,
+    $hoverOffset: true,
+    // The hover surface needs the layer that a slot leaves out by default.
+    $layer(defaultValue) {
+      if (defaultValue === false) return "transparent";
+      return defaultValue;
     },
-    // The glider's own lifts arrive as the default value, and the tab scheme
-    // replaces them for the painted covers: a selected cover lifts as the tab
-    // it stands in for does, a folder with the lighten below and a flat or
-    // bevel pill with an offset of one and a half, a hovered tab lifts one step
-    // off the strip, and a focused tab paints the brand layer with no lift. A
-    // bar carries its colour another way, so it keeps the glider's values.
-    $lightnessOffset(defaultValue, variants) {
-      if (variants.$kind === "bar") return defaultValue;
-      if (variants.$state === "hover") return true;
-      if (variants.$state !== "selected") return false;
-      if (variants.$kind === "folder") return false;
-      return 1.5;
-    },
-    // The focused tab's pill keeps its contrast with a brand surface behind the
-    // strip, and so does the cover that stands in for it.
-    $contrast(defaultValue, variants) {
-      if (variants.$state !== "focus") return defaultValue;
-      return defaultValue ?? true;
-    },
-    // A selected cover lifts as the tab it stands in for does: a folder
-    // lightens one step, with the panel, and a flat or bevel pill takes the
-    // offset above instead.
-    $lighten(defaultValue, variants) {
-      if (variants.$kind === "bar") return defaultValue;
-      if (variants.$state !== "selected") return defaultValue;
-      if (variants.$kind === "folder") return defaultValue ?? true;
-      return false;
-    },
-    // A selected folder glider takes the root's edge, as the tab does, and
-    // frame leaves the edge variants unset for it. The other kinds keep the
-    // glider's own ring, and a hover or focus glider has no edge to show.
-    $border(defaultValue, variants) {
-      if (variants.$kind !== "folder") return defaultValue;
-      if (variants.$state !== "selected") return defaultValue;
-      return defaultValue ?? "inherit";
-    },
-    // A hover or focus glider is the pill a hovered or focused folder tab
-    // paints for itself, inset from the tab's box by the strip's inset. The
-    // frame takes the margin off its nested radius, so the corners stay
-    // concentric on their own. A selected glider covers the whole tab.
-    $m(defaultValue, variants) {
-      if (variants.$kind !== "folder") return defaultValue;
-      if (variants.$state === "selected") return defaultValue;
-      if (variants.$state === "none") return defaultValue;
-      return defaultValue ?? "var(--tab-inset)";
-    },
-  },
-  refine({ variants, addClass }) {
-    if (variants.$kind === "bar") return;
-    if (variants.$state !== "selected") return;
-    // The cover owns the tab's edge, including an inherited ring.
-    addClass("supports-anchor:[.control:has(~&)]:ui-selected:ring-transparent");
   },
 });
 
+/**
+ * Tab label text with optional truncation. Set `data-text` to the label text to
+ * show the label of a selected tab in a heavier weight without moving the tabs,
+ * as `buttonLabel` describes. Without `data-text`, the label keeps the normal
+ * weight.
+ */
+export const tabLabel = buttonLabel;
+
+/** A divider between tabs. Defaults to the `sm` size. */
+export const tabSeparator = cv({
+  extend: [buttonSeparator],
+  class: "ui-tab-separator",
+  defaultVariants: {
+    // A mark as tall as the font, not the line, sits lighter beside short tab
+    // labels.
+    $size: "sm",
+  },
+});
+
+/**
+ * A thin bar inside a flat tab that marks it while selected. The tab keeps its
+ * hover surface.
+ */
+export const tabBar = buttonBar;
+
+const tabStrip = cx(
+  "ui-tab-strip",
+  "ui-tabs-float",
+  // This class overrides the `ui-tab-strip` margin beside a row control.
+  "[.ui-tab-list-carousel>&&]:[@container_style(--tab-list-followed:0)]:mb-(--ak-frame-margin)",
+  // These classes override the inset and scroll padding from
+  // `carouselFrameClass`.
+  "[--carousel-inset:calc(var(--carousel-overhang)+max(var(--carousel-button-space),var(--carousel-clear))+var(--carousel-fade-size))]",
+  // Scroll the whole tab, including its outer curve, clear of the fade and
+  // buttons.
+  "scroll-px-[max(var(--tabs-radius),var(--carousel-inset))]",
+);
+
+/**
+ * A horizontally scrolling tab strip with content-sized or stretched tabs, or a
+ * segmented control with `$kind="segmented"`.
+ */
 export const tabList = cv({
   extend: [buttonGroup],
-  class: [
-    "flex",
-    // The strip ends flat where the panel begins.
-    "rounded-b-none!",
-    // The panel's edge tucks into the strip by its width, border or ring, so
-    // the strip pads that much more below the tabs, and the row keeps one
-    // padding above the seam as it keeps one below the root's edge. The width
-    // is the root's, and so is the edge the tab and the panel inherit, but each
-    // of them picks border or ring for itself, so the strip leaves the reach
-    // over the seam to the folder.
-    "[--tabs-float:var(--ak-frame-padding)]",
-    "[--tabs-dock:calc(var(--tabs-float)+var(--tabs-bordering))]",
-    // Below the seam the strip runs on under the panel by the notch, so its
-    // surface shows through the panel's rounded corners, and by the pixels a
-    // ring folder's box runs past the seam.
-    "pb-[calc(var(--tabs-dock)+var(--tabs-notch,0px)+var(--tabs-over,0px))]",
-    // The panel paints over the strip, so the strip cannot open the stacking
-    // context a glider group does, or its tabs could not paint over the panel.
-    // The root opens one for all of them instead.
-    "z-auto",
-    // A folder tab takes the root's edge. A strip thinner than that edge would
-    // set the tab's edge beside the root's, so the strip merges the row with
-    // the root's edge: it pulls the row up by the difference and the tabs land
-    // on the edge. Only a folder merges; a flat or bevel strip keeps its tabs
-    // inside the edge. Of that pull, the frame margin below spends only the
-    // part an edge that takes room asks for, a border rather than a ring, so
-    // the radius nested in the strip stays concentric and the seam below keeps
-    // its place.
-    "[--tabs-merge:calc(max(0px,calc(var(--tabs-bordering)-var(--tabs-float)))*var(--tabs-folder,0))]",
-    "[--tabs-pull:calc(max(0px,calc(var(--tabs-border)-var(--tabs-float)))*var(--tabs-folder,0))]",
-    // The strip's box reaches over the root's whole edge, ring included, so
-    // that the scroll clip below never cuts a tab edge that lands on it, and
-    // pads the row back to where the merge puts it. The box ends on the root's
-    // outermost curve, so the clip follows that curve and spares the corner of
-    // a tab that takes it.
-    "-mt-[calc(var(--tabs-padding)+var(--tabs-bordering))]",
-    "-mx-[calc(var(--tabs-padding)+var(--tabs-bordering))]",
-    "pt-[calc(var(--tabs-bordering)+var(--tabs-float)-var(--tabs-merge))]",
-    "px-[calc(var(--tabs-bordering)+var(--tabs-float)-var(--tabs-merge))]",
-    "rounded-ss-[calc(var(--tabs-radius)+var(--tabs-ring))]!",
-    "rounded-se-[calc(var(--tabs-radius)+var(--tabs-ring))]!",
-    // The box reaches over the root's edge, so the strip paints its surface
-    // inside the edge instead of over its whole box, cornered like the root's
-    // inner corners.
-    "ui-tabs-well",
-    // A hovered folder tab, and the glider covering one, paint a pill this far
-    // inside the tab's box: past the merge, then a fifth of the font size.
-    "[--tab-inset:calc(0.2em+var(--tabs-merge))]",
-    // A tab's end curve is painted one root radius past its box. This spacer
-    // keeps the last one inside the scroll clip, whether the tabs fill the
-    // strip or overflow it, so it must not give way to them.
-    "after:w-(--tabs-radius) after:shrink-0",
-    // Trailing tabs stay reachable by pointer when the strip overflows.
-    "overflow-x-auto overflow-y-clip overscroll-x-contain scrollbar-none",
-    // A tab scrolled into view brings its end curve, painted one root radius
-    // past its box. The frame's own scroll padding is the strip's padding,
-    // which is thinner, and sorts before this one.
-    "scroll-px-(--tabs-radius)",
-    // The panel reads this timeline to square the corner a scrolled-off tab is
-    // cut at; the root scopes the name for it.
-    "[scroll-timeline:--tabs-scroll_inline]",
-  ],
   variants: {
     /**
-     * Lays the tabs out along the strip. `horizontal` sizes each tab to its
-     * content, and `stretch` shares the strip's width between the tabs. The
-     * strip is horizontal only: its folder curves, its well and its scroll clip
-     * have no vertical form.
+     * Sets `strip` for a list that joins the panels, or `segmented` for a list
+     * that stands on its own around segmented tabs.
+     */
+    $kind(value?: "strip" | "segmented") {
+      if (value == null) return;
+      if (value === "segmented") {
+        // Without a Tabs root, the list contains the z-index of its tabs.
+        return "flex isolate ui-segment-group";
+      }
+      return tabStrip;
+    },
+    /**
+     * Sets content-sized tabs with `horizontal`, or equal-width tabs with
+     * `stretch`, which fill the strip and treat the last tab like the first.
+     * Only horizontal strips are supported.
      */
     $layout(value?: "horizontal" | "stretch") {
       if (value !== "stretch") return;
-      // Not the group's full width: the strip reaches over the root's edge
-      // through negative margins, which widen only a box of auto width.
-      return "[&>.control]:basis-0 [&>.control]:min-w-0 [&>.control]:grow";
+      // Auto width lets negative margins cross the root edge. Remove the end
+      // spacer so the outer tabs match and either folder can meet the panel.
+      return "ui-tab-list--layout-stretch after:hidden [&>.ui-control]:basis-0 [&>.ui-control]:min-w-0 [&>.ui-control]:grow [&>.ui-control]:[--stretch-px-scale:0.75]";
     },
+    /**
+     * Fades the tabs at each end of a list that scrolls while more tabs lie
+     * that way, and fully behind a visible scroll button. The color of a strip
+     * or a segmented list stays, but a border on a strip, such as a divider
+     * below the tabs, fades with them. Defaults to `true`.
+     */
+    $fade: {
+      true: "ui-carousel-faded ui-tab-list--fade-true",
+      false: "ui-carousel-no-fade",
+    },
+    /**
+     * Sets how far a scroll button moves the list: `view`, the default, moves
+     * it by the visible width less the fades and buttons, and `item` moves it
+     * to the next tab. No press moves the list by less than the fade and button
+     * cover, and a step that would leave less than that goes on to the end.
+     */
+    $step: carouselStepClasses,
   },
   defaultVariants: {
-    $joined: false,
-    // The strip paints the root's surface half a step darker, a well the tabs
-    // sit in. The selected tab and the panel lift off the root itself, so the
-    // two stand out of the well together.
+    $kind: "strip",
+    // Replaces the static false default that the map's false key sets.
+    $fade: true,
+    $joined(defaultValue, variants) {
+      if (variants.$kind === "segmented") return defaultValue;
+      return false;
+    },
+    // The strip inherits the root layer, which Tabs darkens. A segmented list
+    // stands on its own and shades itself.
     $layer: true,
-    $darken: 0.5,
-    $cover: true,
-    $p: "unset",
-    $rounded: "unset",
-    // The cover adds this margin to its stretch and takes it off the radius, so
-    // the radius nested in the strip stays concentric with the root's where the
-    // row lands. The classes above move the box itself further.
-    $m: "calc(-1 * var(--tabs-pull))",
+    $cover(defaultValue, variants) {
+      if (variants.$kind === "segmented") return defaultValue;
+      return true;
+    },
+    $p(defaultValue, variants) {
+      if (variants.$kind === "segmented") return defaultValue;
+      return "unset";
+    },
+    $rounded(defaultValue, variants) {
+      if (variants.$kind === "segmented") return defaultValue;
+      return "unset";
+    },
+    // Adjust nested frame rounding for the border overlap; the classes above
+    // move the scroll box.
+    $m(defaultValue, variants) {
+      if (variants.$kind === "segmented") return defaultValue;
+      return "calc(-1 * var(--tabs-merge))";
+    },
+  },
+  refine({ variants, addClass }) {
+    if (variants.$kind !== "segmented") return;
+    if (variants.$layout !== "stretch") return;
+    addClass("w-full");
   },
 });
 
-export const tabPanels = cv({
-  extend: [frame],
+/**
+ * A carousel root that holds a tab strip and its scroll buttons in one grid
+ * cell, so the buttons center on the tabs whatever the display of the `tabs`
+ * root. The strip fades its tabs at the ends, so this paints the strip color
+ * behind the strip, with the same margins over the root edge.
+ */
+export const tabListCarousel = cv({
+  extend: [carousel],
+  class: "ui-tab-list-carousel",
+  defaultVariants: {
+    $kind: "row",
+    // The strip reaches over the root padding and edge, where the fade and the
+    // scroll buttons start.
+    $bleed: "calc(var(--tabs-padding) + var(--tabs-bordering))",
+  },
+});
+
+const tabRowSticky = cx(
+  "ui-tab-row--sticky",
+  // Forced colors drop shadows. Use classes that sort after caller styles to
+  // draw the edge with a border and cover content behind and above the tabs
+  // with Canvas.
+  "forced-colors:after:border-(length:--tabs-bordering)",
+  "forced-colors:after:forced-color-adjust-none forced-colors:after:border-[CanvasText]",
+  "forced-colors:after:shadow-[0_0_0_100vmax_Canvas]",
+  // The strip's glider finds the parent row as a follower. The row's frame
+  // pseudo-element inherits its corners as the selected box travels. Count
+  // controls beside the strip so corners stay round and shrink as those
+  // controls fold.
+  gliderHolder,
+  // Keep resets as classes to sort with child utilities. Each animation frame
+  // should restyle row parts without reaching the tabs inside.
+  "[&>*]:[--tab-row-corner-s:initial] [&>*]:[--tab-row-corner-e:initial]",
+  "[&>*]:[--tab-row-radius-s:initial] [&>*]:[--tab-row-radius-e:initial]",
+);
+
+/**
+ * A row that holds a tab strip and the controls beside it, such as a button
+ * that opens a tab, or the buttons of a window. It takes the place of the
+ * `tabListCarousel` around the strip, so it also holds the scroll buttons of
+ * the strip and paints the strip color behind the whole row. The controls are
+ * outside the element with the `tablist` role. The strip takes the width of its
+ * tabs and scrolls when the row is full, so a control after it stays next to
+ * the last tab. An element with a `grow` class takes the free space, so the
+ * controls after it sit at the end of the row. A margin class on a
+ * `tabRowButton` can't do that, because the frame margin of the button wins.
+ */
+export const tabRow = cv({
+  extend: [tabListCarousel],
+  class: "ui-glider-row ui-tab-row ui-tabs-float",
+  variants: {
+    /**
+     * Keeps the row at the top of the scroll area while the page scrolls the
+     * panels under it. A frame below the row then keeps the edge and the
+     * corners of the panels in view, down to the end of the scroll area, and
+     * the strip color covers the content that scrolls past the frame. The tabs
+     * are at least as tall as the scroll area, so short panels fill the frame.
+     * Use it for tabs that fill a page down to its end, with
+     * `$outerEdge={false}` and `$darken={false}` on `tabs`, because the outer
+     * edge would scroll with the page, and the cover has the strip color. The
+     * scroll area is the screen, or a size container, between the sticky bars
+     * of a shell. Another scroll area can set `--scrollport-height`,
+     * `--scrollport-start`, and `--scrollport-end`. To keep a space around the
+     * row and the frame, set `$m` on `tabs`. That space takes presses above the
+     * row and below the frame, so a press there doesn't reach the content that
+     * the strip color covers. The row covers the start of the scroll area, and
+     * CSS can't give its height to the panels, so a control that gets the focus
+     * can stay under the row. Give the scroll area a start scroll padding, such
+     * as `scroll-pbs-*` on the page or on the size container, a little taller
+     * than the row and the space above it, so the browser scrolls a focused
+     * control into the frame. Leave room there for the focus ring and for the
+     * border and the padding of a field. With `$m`, also give the scroll area
+     * an end scroll padding as tall as that margin, such as `scroll-pbe-*`,
+     * because the margin below the frame covers the content too. The frame also
+     * covers the edge of the panels, where their focus ring would be, so give
+     * each tab panel a tab stop, such as a field. Ariakit then keeps the focus
+     * off the tab panel. Defaults to `false`.
+     */
+    $sticky: {
+      true: tabRowSticky,
+      false: "relative",
+    },
+  },
+  defaultVariants: {
+    $sticky: false,
+  },
+});
+
+// Like the tabs, a part of a tab row moves onto a root edge wider than the
+// space above it, and keeps its corners concentric with the root there.
+const TAB_ROW_PART_MARGIN = "calc(-1 * var(--tabs-merge))";
+
+const tabRowPart = cx(
+  "ui-tab-row-part",
+  // This class overrides the bottom margin from `control`.
+  "[&.ak-frame]:mb-0",
+);
+
+/**
+ * A button in a `tabRow`, beside the tab strip. It looks like a tab that is not
+ * selected: the same height, text strength, hover surface, and corners. Set the
+ * same `$kind` as the tabs.
+ */
+export const tabRowButton = cv({
+  extend: [tab],
+  class: tabRowPart,
+  defaultVariants: {
+    $m: TAB_ROW_PART_MARGIN,
+  },
+});
+
+/**
+ * A static part of a `tabRow`, such as a logo or a title beside the tab strip.
+ * It has the box of a folder tab that is not selected: the same padding, and a
+ * clear border with the width of the root edge. Its slots and text then line up
+ * with those of the tabs and the buttons in the row when they have the same
+ * `$p`. It has no hover surface and no focus.
+ */
+export const tabRowFrame = cv({
+  extend: [slotFrame],
   class: [
-    // First in the root's stack, over the strip's surface and under the tabs.
-    "relative z-1 overflow-clip",
-    // The panel's top edge, border or ring, tucks under the strip by its width,
-    // where the selected tab or the glider covers it, and the panel runs up
-    // over the notch the strip leaves under its top corners and over the
-    // pixels the strip keeps for a ring folder's box.
-    "-mt-[calc(var(--tabs-notch,0px)+var(--tabs-bordering)+var(--tabs-over,0px))]",
-    // The top corners round by the notch the root publishes, which is none
-    // under flat or bevel tabs or a bar, or with the root's $panelRoundedTop
-    // off. The start corner shrinks to meet the first tab's curve while that
-    // tab is a selected folder.
-    "rounded-ss-[calc(min(var(--tabs-notch,0px),var(--tabs-meet,var(--tabs-notch,0px)))*var(--tabs-round-s,1))]",
-    "rounded-se-[calc(var(--tabs-notch,0px)*var(--tabs-round-e,1))]",
-    // Each top corner squares while the strip's content continues past that
-    // side, so a tab cut at the strip's edge meets a straight corner.
-    "ui-tabs-round",
-    // The start corner animates only beside a selected glider, whose travel it
-    // follows. Without anchor support the glider is not shown.
-    "ease-tabs",
-    "supports-anchor:[.tabs:has(.glider.selected)_&]:transition-[border-radius]",
-    "supports-anchor:[.tabs:has(.glider.selected)_&]:duration-(--duration-tabs)",
+    "ui-tab-row-frame",
+    tabRowPart,
+    "ak-frame-bordering-inherit ak-frame-backdrop",
   ],
   defaultVariants: {
-    // The panel lifts as the selected tab does, so the two read as one sheet.
-    $lighten: true,
+    $p: TAB_FOLDER_PADDING,
+    $m: TAB_ROW_PART_MARGIN,
+  },
+});
+
+/**
+ * A panel surface whose top edge and corners join the selected tab. It shows a
+ * focus ring on its edge when it, or a tab panel in it, has the keyboard focus.
+ */
+export const tabPanels = cv({
+  extend: [frame, focus],
+  class: [
+    "ui-tab-panels",
+    // Reset the root's corner overlap on panel children so Chrome doesn't
+    // restyle their contents when selection enters or leaves an outer folder.
+    // Classes preserve the order with child utilities.
+    "[&>*]:[--tabs-meet:initial] [&>*]:[--tabs-meet-end:initial]",
+    tabsBorder,
+    // Only folders meet the panel. The first folder sits twice the overlap from
+    // the strip start, so derive moving corners from the glider position.
+    gliderFollower,
+  ],
+  variants: {
+    // A panel with no tab stops takes keyboard focus itself, so show the ring
+    // for that case too.
+    $focus: {
+      1: "ui-tab-panels--focus-1",
+      true: "ui-tab-panels--focus-true",
+      2: "ui-tab-panels--focus-2",
+      3: "ui-tab-panels--focus-3",
+    },
+  },
+  defaultVariants: {
+    // Like selected tabs, lighten the surrounding layer unless a color or
+    // modifier overrides it. The root layer belongs to the strip.
+    $layer: TABS_LAYER,
+    $lighten(defaultValue, variants) {
+      // Preserve any lightening set by an extender.
+      if (defaultValue != null) return defaultValue;
+      return keepsTabsLayer(variants);
+    },
     $p: 3,
     $cover: true,
-    // The edge is the root's, as on the tab.
-    $border: "inherit",
+    // A width from $border would otherwise draw a ring on light surfaces.
+    $borderType(defaultValue) {
+      if (defaultValue === "auto") return "border";
+      return defaultValue;
+    },
+    $focus: true,
+    $focusOffset: "unset",
+  },
+  refine({ variants, addClass }) {
+    if (!inheritsTabsBorder(variants)) return;
+    // Use the strip as the backdrop except over a hidden root ring, where the
+    // border lies outside the root and needs the surrounding layer.
+    addClass(
+      "ak-frame-bordering-inherit ak-frame-backdrop [.ui-tabs-edge-hidden-at-rest>&]:ak-frame-backdrop-(--tabs-layer)",
+    );
   },
 });

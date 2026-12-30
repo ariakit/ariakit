@@ -1,0 +1,21 @@
+@import "@ariakit/tailwind";
+
+/* With default, the values of your own theme win. */
+@theme default {
+  --color-brand: oklch(56.7% 0.15 248);
+}
+
+body {
+  @apply antialiased;
+}
+
+/* The space around the content of a frame. */
+@property --frame-padding {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@utility ui-spacing-em {
+  --spacing: 0.25em;
+}

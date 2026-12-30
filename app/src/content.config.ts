@@ -13,14 +13,17 @@ import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 import { defineCollection, reference } from "astro:content";
 import { jsdoc } from "./lib/jsdoc-loader.ts";
-import { componentLoader, exampleLoader } from "./lib/mdx-loader.ts";
+import { componentLoader, recipeLoader } from "./lib/mdx-loader.ts";
+import { keys } from "./lib/object.ts";
 import { PreviewKindSchema, previewConfig } from "./lib/preview-config.ts";
 import { previewLoader } from "./lib/preview-discovery.ts";
+import { recipeIcons } from "./lib/recipe-icons.ts";
+import { RECIPE_CATEGORIES } from "./lib/schemas.ts";
 
-function generateExampleId(options: { entry: string }) {
-  return options.entry
-    .replace(/\/[^/]+\.mdx?$/, "")
-    .replace(/^(?:examples|sandbox)\//, "");
+// Recipes and component pages share these collections, so the id keeps the
+// content directory, as in recipes/navigation or docs/components/separator.
+function generateContentId(options: { entry: string }) {
+  return options.entry.replace(/\/[^/]+\.mdx?$/, "");
 }
 
 const guides = defineCollection({
@@ -41,9 +44,25 @@ const guides = defineCollection({
   }),
 });
 
+// The pages of the Styles section. Guides and utilities share one URL
+// namespace, so the id keeps the group folder only for the navigation.
+const styles = defineCollection({
+  loader: glob({
+    pattern: "{guides,utilities}/*/index.mdx",
+    base: join(import.meta.dirname, "docs/styles"),
+    generateId: ({ entry }) => entry.replace(/\/index\.mdx$/, ""),
+  }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    // The place of the page in its group, so folder names stay plain slugs.
+    order: z.number(),
+  }),
+});
+
 const components = defineCollection({
   loader: componentLoader({
-    base: join(import.meta.dirname, "examples"),
+    base: join(import.meta.dirname, "docs/components"),
   }),
   schema: componentLoader.schema(
     z.object({
@@ -52,31 +71,38 @@ const components = defineCollection({
   ),
 });
 
-const examples = defineCollection({
-  loader: exampleLoader({
-    base: join(import.meta.dirname, "examples"),
+const recipes = defineCollection({
+  loader: recipeLoader({
+    base: join(import.meta.dirname, "recipes"),
   }),
-  schema: exampleLoader.schema(
+  schema: recipeLoader.schema(
     z.object({
       title: z.string(),
+      // The group of the recipe in the site navigation.
+      category: z.enum(RECIPE_CATEGORIES),
+      // The Lucide icon before the recipe label in the site navigation.
+      icon: z.enum(keys(recipeIcons)),
       components: z.array(reference("components")).default([]),
+      // Whether all examples of the recipe need Ariakit Plus. They are in
+      // src/plus/recipes, and the page is here, because everybody can read it.
+      plus: z.boolean().default(false),
     }),
   ),
 });
 
 const descriptions = defineCollection({
   loader: glob({
-    pattern: "**/description.mdx",
-    base: join(import.meta.dirname, "examples"),
-    generateId: generateExampleId,
+    pattern: "{recipes,docs/components}/*/description.mdx",
+    base: import.meta.dirname,
+    generateId: generateContentId,
   }),
 });
 
 const galleries = defineCollection({
   loader: glob({
-    pattern: "**/gallery.mdx",
-    base: join(import.meta.dirname, "examples"),
-    generateId: generateExampleId,
+    pattern: "{recipes,docs/components}/*/gallery.mdx",
+    base: import.meta.dirname,
+    generateId: generateContentId,
   }),
 });
 
@@ -110,8 +136,9 @@ const references = defineCollection({
 
 export const collections = {
   guides,
+  styles,
   components,
-  examples,
+  recipes,
   descriptions,
   galleries,
   previews,

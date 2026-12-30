@@ -1,0 +1,127 @@
+/* For the style recipe in popover.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./active.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./button.css";
+   @import "./scroller.css";
+   @import "./popover.css";
+
+   The hovercard.ts style recipe shares this stylesheet. The components in
+   popover.ariakit.react.tsx and hovercard.ariakit.react.tsx also need
+   carousel.css. */
+
+/* Keep ui-open and ui-closed complementary for native and Ariakit overlays.
+   Set data-open on markup that must render open. */
+@custom-variant ui-open {
+  &:is([open], :popover-open, :open, [data-open]) {
+    @slot;
+  }
+}
+
+@custom-variant ui-closed {
+  &:not(:is([open], :popover-open, :open, [data-open])) {
+    @slot;
+  }
+}
+
+/* Put open variants before ui-backdrop; reversing them puts ::backdrop inside
+   :is(), which invalidates the selector. */
+@custom-variant ui-backdrop {
+  &::backdrop,
+  :where([data-backdrop]):has(+ &, + * &) {
+    @slot;
+  }
+}
+
+@utility ui-popover {
+  /* Use utilities so transition-none still works. Each state sets its duration.
+     Include translate for sliding extensions such as side sheets. */
+  @apply transition-[overlay,display,scale,translate,opacity];
+  /* Keep the browser easing curve when closing. */
+  @apply ease-[ease];
+  z-index: 10;
+  transition-behavior: allow-discrete;
+  /* Use the Ariakit anchor origin when supplied; native popovers retain the
+     default center origin. */
+  transform-origin: var(--popover-transform-origin);
+  /* Reset the page offsets because sticky page bars don't cover the popup. */
+  --scrollport-start: 0px;
+  --scrollport-end: 0px;
+
+  @variant ui-base {
+    /* A scroll area in a popup keeps the scroll at its end, so the page behind
+       the popup stays in place. */
+    --popover-overscroll: contain;
+    /* Reset the scale on each popup so nested ones don't inherit it. Zero
+       specificity lets extenders set --popover-hidden-scale. */
+    --popover-hidden-scale: 95%;
+    /* Give content such as code blocks the height inside the padding and
+       borders. Zero specificity lets dialogs supply their own height. */
+    --scrollport-height: calc(var(--popover-available-height,100dvh) - 2 * (var(--ak-frame-padding,0px) + var(--ak-frame-border,0px)));
+  }
+
+  @variant ui-open {
+    /* Slow to a stop without overshoot so the focused field or button doesn't
+       move after the popup appears open. */
+    @apply duration-150 ease-out;
+
+    @variant starting {
+      scale: var(--popover-hidden-scale);
+      opacity: 0;
+    }
+
+    @variant motion-safe {
+      /* Keep the compositing layer while open. Dropping it after the transition
+         can snap a subpixel popup position to the nearest pixel on a 1x
+         display. */
+      will-change: scale;
+    }
+  }
+
+  @variant ui-closed {
+    @apply duration-250;
+    scale: var(--popover-hidden-scale);
+    opacity: 0;
+  }
+
+  @variant ui-open {
+    @variant starting {
+      @variant ui-backdrop {
+        opacity: 0;
+      }
+    }
+  }
+
+  @variant ui-closed {
+    @variant ui-backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+@utility ui-popover-positioner--slide {
+  @variant motion-safe {
+    &:has(> [data-enter]) {
+      /* Limit :has() to the positioner to reduce restyles. Gate the slide on
+         motion-safe because :has() outranks a motion-reduce class. */
+      @apply transition-transform duration-150 ease-out;
+    }
+  }
+}
+
+@utility ui-popover-scroller {
+  overflow: auto;
+  @container style(--popover-overscroll: contain) {
+    overscroll-behavior: contain;
+    /* The areas in this one can pass the scroll on to it. */
+    --popover-overscroll: nested;
+  }
+
+  @container style(--popover-overscroll: nested) {
+    overscroll-behavior: var(--scroller-overscroll);
+  }
+}

@@ -1,0 +1,29 @@
+/* For the style recipe in tooltip.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./active.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./button.css";
+   @import "./scroller.css";
+   @import "./popover.css";
+   @import "./tooltip.css";
+
+   The component in tooltip.ariakit.react.tsx also needs carousel.css. */
+
+@utility ui-tooltip {
+  /* Allow caller max-w-* utilities to override the wrapping limit. */
+  --tooltip-max-width: --spacing(80);
+  max-width: var(--tooltip-max-width);
+
+  &[data-instant] {
+    @variant ui-closed {
+      /* Hide the outgoing tooltip immediately to avoid overlap. Only
+         transition: none cancels an exit already in progress. The replacement
+         can still animate in. */
+      transition-property: none;
+    }
+  }
+}

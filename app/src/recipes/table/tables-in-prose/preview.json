@@ -1,0 +1,5 @@
+{
+  "title": "Tables in Prose at Different Widths",
+  "description": "A documentation page in a Shell with three tables between Prose blocks: a keyboard table in the text column, a props table in ShellPopout that moves the type and the default under the prop name when a container query finds it narrow, and a screen reader support matrix in ShellFeature with a sticky first column and icons with hidden labels. Use it to place tables in an article, where each table takes the band that fits its content.",
+  "fullscreen": true
+}

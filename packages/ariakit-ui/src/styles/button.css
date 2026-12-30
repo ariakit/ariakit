@@ -1,0 +1,58 @@
+/* For the style recipe in button.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./active.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./button.css";
+
+   ButtonGroup in button-group.ariakit.react.tsx also needs carousel.css. Its
+   style recipe is in button.ts. */
+
+@utility ui-button {
+  &:not(:is(button)) {
+    @apply select-none;
+  }
+
+  @variant ui-base {
+    /* Zero specificity lets cursor utilities win regardless of Tailwind's rule
+       order. */
+    cursor: pointer;
+  }
+}
+
+@utility ui-button-label {
+  &[data-text] {
+    @variant before {
+      /* A zero-height copy of data-text at the selected weight sets the label
+         width, so the control keeps its size when it becomes selected. */
+      @apply content-[attr(data-text)] font-adaptive;
+      display: block;
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+    }
+
+    @variant group-ui-selected/control {
+      @variant ui-base {
+        /* Zero specificity lets a weight class on the label win in every
+           state. */
+        @apply font-adaptive;
+      }
+    }
+  }
+
+  &:where(.ui-button-label--grow-false) {
+    /* A label in a content column keeps the start of the column. */
+    .ui-control > & {
+      &[data-text] {
+        @variant ui-base {
+          /* Zero specificity lets an alignment class on the label win. */
+          text-align: center;
+        }
+      }
+    }
+  }
+}

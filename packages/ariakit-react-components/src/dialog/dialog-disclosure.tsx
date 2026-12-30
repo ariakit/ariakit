@@ -34,10 +34,12 @@ export const useDialogDisclosure = createHook<TagName, DialogDisclosureOptions>(
         "DialogDisclosure must receive a `store` prop or be wrapped in a DialogProvider component.",
     );
 
-    const contentElement = useStoreState(store, "contentElement");
+    const popupRole = useStoreState(store, ["contentElement"], (state) =>
+      getPopupRole(state.contentElement, "dialog"),
+    );
 
     props = {
-      "aria-haspopup": getPopupRole(contentElement, "dialog"),
+      "aria-haspopup": popupRole,
       ...props,
     };
 

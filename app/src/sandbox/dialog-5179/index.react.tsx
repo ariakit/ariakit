@@ -277,7 +277,8 @@ function DocumentRootExample({ stopPropagation }: DocumentRootExampleProps) {
     const root = createRoot(document);
     root.render(<DocumentRootDocument />);
     return () => {
-      root.unmount();
+      // The parent root may still be rendering its cleanup.
+      queueMicrotask(() => root.unmount());
       document.removeEventListener("keydown", onKeyDown, capture);
     };
   }, [iframe, stopPropagation]);
@@ -298,6 +299,14 @@ export default function Example() {
       <DialogExample name="Outer ancestor dialog" portal={false} stopOnEscape />
       <DialogExample
         name="Outer capture dialog"
+        portal={false}
+        stopOnEscapeCapture
+      />
+      {/* The page outside a modal dialog is inert, so only a non-modal dialog
+      lets its disclosure keep focus and receive Escape while it's open. */}
+      <DialogExample
+        modal={false}
+        name="Outer capture outside dialog"
         portal={false}
         stopOnEscapeCapture
       />

@@ -1,0 +1,4 @@
+{
+  "title": "Section Tabs on a Divider",
+  "description": "A settings page with a horizontal Nav of section tabs, where $divider draws a line under the tabs and the bar of the current tab covers it as it travels to the clicked tab. The current tab has no surface, through $selectedPush turned off, and labels set through text keep the tab widths when the current tab turns heavier. Use it for section links between a page heading and its content, and prefer Tabs with Counts for tabs in a card header that already has a bottom edge."
+}

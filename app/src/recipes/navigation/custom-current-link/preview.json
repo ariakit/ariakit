@@ -1,0 +1,4 @@
+{
+  "title": "Custom Current Link",
+  "description": "A vertical Nav uses $layer, $mix, and $text with $selectedPush turned off to give the current link a brand tint, icon, and label. The bar prop sets $offset to inset so the icon and label slide together to make room for the bar inside the link. Use it to mark the current page with a brand color and keep the bar visible in high contrast mode."
+}

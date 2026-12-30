@@ -1,0 +1,4 @@
+{
+  "title": "Pull Quote that Breaks the Column",
+  "description": "An article where a Blockquote rendered as an aside repeats one sentence in larger semibold text with $bar={false}, $size, and $marks, and grows past the reading column on wide layouts through a named container query. The aside sits inside the article, so it is not a landmark, and screen readers read the repeated sentence again. Use it to highlight a line of the same article; use Quote with Attribution for words from another source."
+}

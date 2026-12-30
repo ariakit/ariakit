@@ -1,6 +1,6 @@
 {
   "name": "@ariakit/solid-components",
-  "version": "0.1.8",
+  "version": "0.1.13",
   "description": "Ariakit Solid components",
   "keywords": [
     "ariakit",
@@ -29,8 +29,8 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "ariakit build",
-    "clean": "ariakit clean"
+    "build": "ariakit-scripts build",
+    "clean": "ariakit-scripts clean"
   },
   "dependencies": {
     "@ariakit/components": "workspace:*",
@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
-    "solid-js": "1.9.15"
+    "solid-js": "1.9.21"
   },
   "peerDependencies": {
     "solid-js": "^1.8"

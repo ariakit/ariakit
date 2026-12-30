@@ -9,11 +9,11 @@
  */
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
-import { uniq } from "#app/lib/array.ts";
 import { getGuideDetail } from "#app/lib/content.ts";
 import { getOGImageItemKey, getOGImagePath } from "#app/lib/og-image.ts";
+import { getStylePages } from "#app/lib/styles.ts";
 
-const types = ["pages", "examples", "components", "styles"] as const;
+const types = ["pages", "recipes", "components", "styles"] as const;
 
 export interface OGImageItem {
   type: (typeof types)[number];
@@ -57,8 +57,8 @@ export async function getOGImageItem({
 
 async function computeOGImageItems(): Promise<OGImageItem[]> {
   const components = await getCollection("components");
-  const examples = await getCollection("examples");
-  const entries = [...components, ...examples];
+  const recipes = await getCollection("recipes");
+  const entries = [...components, ...recipes];
   const items = entries.flatMap((entry) => {
     const type = entry.collection;
     const frameworks = entry.data.frameworks;
@@ -88,31 +88,14 @@ async function computeOGImageItems(): Promise<OGImageItem[]> {
     } as const;
   });
 
-  const exampleIndexes = uniq(
-    items
-      .filter((item) => item.type === "examples")
-      .flatMap((item) => item.framework),
-  ).map((framework) => {
-    const path = "/examples";
+  const styles = await getCollection("styles");
+  const stylePages = getStylePages(styles).map(({ entry, path }) => {
     return {
-      path: `/${framework}${path}`,
-      imagePath: getOGImagePath(`/${framework}${path}`),
-      type: "examples",
-      framework,
-    } as const;
-  });
-
-  const componentIndexes = uniq(
-    items
-      .filter((item) => item.type === "components")
-      .flatMap((item) => item.framework),
-  ).map((framework) => {
-    const path = "/components";
-    return {
-      path: `/${framework}${path}`,
-      imagePath: getOGImagePath(`/${framework}${path}`),
-      type: "components",
-      framework,
+      path,
+      type: "styles",
+      imagePath: getOGImagePath(path),
+      title: entry.data.title,
+      id: entry.id,
     } as const;
   });
 
@@ -130,13 +113,7 @@ async function computeOGImageItems(): Promise<OGImageItem[]> {
     },
   ] satisfies OGImageItem[];
 
-  return [
-    ...items,
-    ...guidePages,
-    ...exampleIndexes,
-    ...componentIndexes,
-    ...genericPages,
-  ];
+  return [...items, ...guidePages, ...stylePages, ...genericPages];
 }
 
 export function getOGImageItems(): Promise<OGImageItem[]> {

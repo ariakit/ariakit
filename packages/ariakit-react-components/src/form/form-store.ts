@@ -1,6 +1,11 @@
 import * as Core from "@ariakit/components/form/form-store";
 import type { StringLike } from "@ariakit/components/form/types";
-import { useStore, useStoreProps, useStoreState } from "@ariakit/react-store";
+import {
+  useKeyedStoreState,
+  useStore,
+  useStoreProps,
+  useStoreState,
+} from "@ariakit/react-store";
 import type { Store } from "@ariakit/react-store";
 import { useEvent } from "@ariakit/react-utils";
 import type { PickRequired } from "@ariakit/utils";
@@ -11,6 +16,7 @@ import type {
   CollectionStoreState,
 } from "../collection/collection-store.ts";
 import { useCollectionStoreProps } from "../collection/collection-store.ts";
+import { valueSubscription } from "./__field-state.ts";
 
 type FormStoreHookStore<T extends FormStoreValues = FormStoreValues> = Omit<
   FormStore<T>,
@@ -34,7 +40,12 @@ export function useFormValue<T = any>(
   store: FormStoreHookStore,
   name: StringLike,
 ): T {
-  return useStoreState(store, ["values"], () => store.getValue<T>(name));
+  return useKeyedStoreState({
+    store,
+    key: String(name),
+    subscription: valueSubscription,
+    getSnapshot: () => store.getValue<T>(name),
+  });
 }
 
 /**
@@ -109,12 +120,19 @@ export function useFormStoreProps<T extends FormStoreHookStore>(
   useStoreProps(collectionStore, props, "errors", "setErrors");
   useStoreProps(collectionStore, props, "touched", "setTouched");
 
+  // Oxlint 1.99 flattens scopes for closures that call a hook, which also
+  // invalidates the downstream store useMemo. Remove if oxlint stops treating
+  // returned hook closures as render-time hook calls.
+  // https://github.com/oxc-project/oxc/pull/31372
+  // https://github.com/oxc-project/oxc/pull/31533
+  // oxlint-disable-next-line react/preserve-manual-memoization -- public hook method
   const useValue = useCallback<FormStore["useValue"]>(
     // oxlint-disable-next-line react/hooks -- public hook method
     (name) => useFormValue(collectionStore, name),
     [collectionStore],
   );
 
+  // oxlint-disable-next-line react/preserve-manual-memoization -- public hook method
   const useValidate = useCallback<FormStore["useValidate"]>(
     (callback) => {
       // oxlint-disable-next-line react/hooks -- public hook method
@@ -123,6 +141,7 @@ export function useFormStoreProps<T extends FormStoreHookStore>(
     [collectionStore],
   );
 
+  // oxlint-disable-next-line react/preserve-manual-memoization -- public hook method
   const useSubmit = useCallback<FormStore["useSubmit"]>(
     (callback) => {
       // oxlint-disable-next-line react/hooks -- public hook method
@@ -131,6 +150,7 @@ export function useFormStoreProps<T extends FormStoreHookStore>(
     [collectionStore],
   );
 
+  // oxlint-disable-next-line react/preserve-manual-memoization -- depends on hook methods above
   return useMemo(
     () => ({
       ...collectionStore,

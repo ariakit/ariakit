@@ -1,0 +1,211 @@
+/* For the style recipe in avatar.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./avatar.css"; */
+
+@utility ui-avatar {
+  /* A number size follows the text size. */
+  @apply ui-spacing-em size-(--avatar-box);
+  /* Preserve the line height and set the capital height of the initials to
+     0.3 times the avatar size. tan(atan2(a,b)) divides lengths where Firefox
+     calc() cannot. */
+  @apply leading-[1lh];
+  position: relative;
+  display: inline-grid;
+  /* Use the full avatar as the grid cell to center initials even when their
+     line is taller. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: none;
+  place-items: center;
+  white-space: nowrap;
+  /* Top alignment keeps a one-line avatar from increasing the line height. Flex
+     and grid items ignore it. */
+  vertical-align: top;
+  /* The same default as the group, which sets --avatar-size for its avatars. */
+  --avatar-box: var(--avatar-size,2lh);
+  font-size-adjust: cap-height calc(0.3 * tan(atan2(var(--avatar-box), 1em)));
+  /* Floating slots follow this radius. */
+  --corner-radius: min(var(--ak-frame-radius, 0px), var(--avatar-box) / 2);
+
+  :where(:is(.ui-avatar-group)) & {
+    /* The background-colored shadow separates overlapping avatars while leaving
+       room for a border ring inside it. */
+    @apply shadow-[0_0_0_calc(var(--ring-room,0px)+var(--avatar-gap,max(2px,var(--avatar-box)/16)))_var(--ak-layer-parent)];
+
+    @variant ui-focus-visible {
+      /* Draw the focus ring over the next avatar. */
+      z-index: 1;
+    }
+  }
+
+  & > svg {
+    @apply size-[50%];
+    display: block;
+  }
+
+  .ui-slot-frame-slot > & {
+    /* The registered slot height overrides $size and resolves in the slot's
+       font. */
+    --avatar-box: var(--slot-height);
+  }
+
+  .ui-list-item-marker > & {
+    /* The marker overrides $size to center the avatar on its guide and text
+       lines while leaving room for a progress arc. */
+    --avatar-box: var(--list-marker-content-size);
+  }
+
+  &:where(.ui-avatar--ring) {
+    /* Browsers round a border down to whole pixels of the screen, so round the
+       line up to them first. */
+    --ring-step: 1px;
+    --ring-size: round(up, var(--avatar-box) / 24, var(--ring-step));
+    --ring-shift: 0px;
+    --ring-width: calc(max(2px, var(--ring-size)) - var(--ring-shift));
+    --ring-gap: calc(max(1px, var(--ring-size)) + var(--ring-shift));
+    --ring-room: calc(var(--ring-width) + var(--ring-gap));
+    /* The ring is positioned from inside the border of the avatar. Compute this
+       here, because ::before does not inherit --ak-frame-border. */
+    --ring-inset: calc((var(--ring-room) + var(--ak-frame-border, 0px)) * -1);
+    /* The ring already separates the avatars of a group. */
+    --avatar-gap: 1px;
+
+    &.ui-avatar {
+      /* The extra class wins over $focusOffset, which would put the focus ring
+         on this one. */
+      outline-offset: calc(var(--ring-room) + 2px);
+    }
+
+    @media (resolution >= 2dppx) {
+      --ring-step: 0.5px;
+
+      @variant ak-dark {
+        /* A light line on a dark surface looks thicker than it is. */
+        --ring-shift: 0.5px;
+      }
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: var(--ring-inset);
+      border: var(--ring-width) solid var(--ak-edge);
+      border-radius: calc(var(--corner-radius) + var(--ring-room));
+      pointer-events: none;
+    }
+  }
+
+  &:where(.ui-avatar--fade-mix) {
+    /* Fading a tint twice can make it disappear. Restore full color before
+       the disabled fade. Match the states in getDisabledContentClass in
+       control.ts. */
+    @variant group-ui-disabled/control {
+      @apply ak-layer-mix-amount-100;
+    }
+
+    @variant group-ui-disabled-within/choice {
+      @apply ak-layer-mix-amount-100;
+    }
+
+    @variant group-ui-field-disabled/control {
+      &:not(:is(button, input, a):not(:disabled, [aria-disabled='true']) *) {
+        @apply ak-layer-mix-amount-100;
+      }
+    }
+  }
+}
+
+@utility ui-avatar-image {
+  position: absolute;
+  inset: 0;
+  /* Before the page hydrates, a failed photo is still here, and the browser can
+     draw a broken-image icon over the fallback. Chrome draws none when the
+     height is auto, so the minimum and maximum heights fill the avatar. */
+  width: 100%;
+  height: auto;
+  min-height: 100%;
+  /* Safari draws none in an empty box. The height of a failed photo is 0, and
+     the factor makes any other height fill the avatar. Browsers without
+     calc-size(), such as Firefox, use the plain minimum above. */
+  min-height: calc-size(max-content, min(size * 9999, 100%));
+  max-height: 100%;
+  /* The width and height attributes would give a failed photo a height. */
+  aspect-ratio: auto;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+@utility ui-avatar-fallback {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-self: stretch;
+  place-items: center;
+
+  & > svg {
+    @apply size-[50%];
+    display: block;
+  }
+
+  /* Once the photo loads, a faded or transparent photo shows the avatar
+     surface, not the initials. The image can come before or after the
+     fallback. */
+  .ui-avatar:has(> .ui-avatar-image[data-loaded]) > & {
+    visibility: hidden;
+  }
+}
+
+@utility ui-avatar-slot {
+  /* The border that cuts the slot out of the avatar. */
+  --slot-cut: max(1px, round(var(--avatar-box) / 24, 1px));
+
+  .ui-avatar > & {
+    --slot-height: calc(var(--slot-box) - var(--slot-cut) * 2);
+    min-width: var(--slot-box);
+    border-width: var(--slot-cut);
+    /* The size of the avatar can use em or lh units, so they must mean the same
+       here. The text takes its size from the slot, below. */
+    font-size: inherit;
+    line-height: inherit;
+    /* A letter or a count takes a little more than half of the slot. The avatar
+       sets this for its initials. */
+    font-size-adjust: cap-height calc(0.56 * tan(atan2(var(--slot-height), 1em)));
+  }
+
+  /* The room at the sides keeps one digit round, and lets a longer count grow
+     into the avatar. */
+  &:where(.ui-slot-frame-slot--kind-text) {
+    padding-inline: calc(var(--slot-height) * 0.2);
+  }
+
+  :where(.ui-avatar-group) & {
+    /* Draw the slot over the next avatar, also when that one has focus. */
+    z-index: 2;
+  }
+}
+
+@utility ui-avatar-slot--size-auto {
+  /* An even size keeps an icon in the middle. */
+  --size: round(calc(var(--avatar-box) * 0.36), 2px);
+}
+
+@utility ui-avatar-group {
+  /* A number size follows the text size of the group. */
+  @apply ui-spacing-em;
+  display: flex;
+  /* Keep the slots and the focus rings of the avatars under what covers the
+     group. */
+  isolation: isolate;
+  /* The same default as the avatar. The overlap below needs the size here,
+     and the avatars inherit it. */
+  --avatar-size: 2lh;
+
+  & > * {
+    @variant not-first {
+      margin-inline-start: calc(var(--avatar-size) / -8);
+    }
+  }
+}

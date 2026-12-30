@@ -29,13 +29,9 @@ export function isEdgeColor(value: unknown): value is EdgeColorValues {
   return includes(COLOR_VALUES, value);
 }
 
-/** Resolves an edge color for an inherited CSS channel. */
-export function getEdgeColorValue(
-  value?: EdgeColorValues | "unset" | (string & {}),
-) {
-  if (value == null) return;
-  if (value === "unset") return;
-  return isEdgeColor(value) ? `var(--color-${value})` : value;
+/** Checks whether a value of the `$edge` variant sets an edge color. */
+export function hasEdgeColor(value: unknown) {
+  return value != null && value !== "unset";
 }
 
 /** Resolves named edge weights to their opacity on the 0–100 scale. */
@@ -50,10 +46,10 @@ export function getEdgeWeightValue(
   return weights[value];
 }
 
-// The hairline color these variants tune is derived by the layer utility on the
-// same element, and none of the channels they write inherit, so an element that
-// carries no layer of its own gets nothing from them. That is why this extends
-// `layer` rather than standing beside it.
+/**
+ * Edge colors derived from a layer on the same element. Edge channels do not
+ * inherit.
+ */
 export const edge = cv({
   extend: [layer],
   variants: {
@@ -82,17 +78,27 @@ export const edge = cv({
       };
     },
     /**
-     * Applies the edge color exactly as specified, without the default alpha
-     * and lightness adjustments. It clears the `$edgeWeight`, `$edgePush`,
-     * `$edgeLighten`, and `$edgeDarken` defaults that a component sets, while
-     * values passed along with it still apply.
+     * Uses full edge opacity without the default lightness push. Clears
+     * component defaults for `$edgeWeight`, `$darkEdgeWeight`, `$edgePush`,
+     * `$edgeLighten`, and `$edgeDarken`. Explicit values and global
+     * `--contrast` adjustments still apply.
      */
     $edgeRaw: "ak-edge-raw",
     /**
-     * Sets the edge opacity. Accepts a named weight or a numeric value (0-100).
-     * Setting it to `adaptive` makes the edge appear only in high-contrast
-     * mode. A single overridable channel: instance values always replace the
-     * default instead of fighting it by stylesheet order.
+     * Keeps the edge at 3:1 or more against the surface around the element, as
+     * WCAG asks for the boundary of a control. With the default push, a neutral
+     * edge raises its opacity. A neutral edge with `$edgeRaw` or a smaller
+     * `$edgePush` keeps its color and can stay under the floor. An edge with a
+     * color becomes solid and moves its lightness toward the floor. High
+     * contrast mode raises the floor to 4.5:1, and disabled elements lower it.
+     * A lighter `$edgeWeight` doesn't go under the floor, so turn the floor off
+     * for a lighter edge.
+     */
+    $edgeContrast: "ak-edge-contrast",
+    /**
+     * Sets edge opacity from a named weight or a number (0–100). `adaptive`
+     * shows the edge only in high-contrast mode, unless `$edgeContrast` keeps
+     * it at the floor.
      */
     $edgeWeight(value?: EdgeWeightValues | "unset" | (string & {}) | number) {
       if (value == null) return;
@@ -115,17 +121,47 @@ export const edge = cv({
       });
     },
     /**
+     * Sets edge opacity on dark surfaces, in place of `$edgeWeight`. Takes a
+     * named weight or a number (0–100). Table parts apply it to their own edge.
+     * Unlike `$edgeWeight`, it isn't a default for the edges of nested cells,
+     * but a row without a border still gives its edge to the grid lines of its
+     * cells, except cells without a border that have a layer of their own, such
+     * as pinned cells or cells with edge variants. It doesn't turn on the
+     * automatic border of a row or cell.
+     */
+    $darkEdgeWeight(
+      value?: EdgeWeightValues | "unset" | (string & {}) | number,
+    ) {
+      if (value == null) return;
+      if (value === "unset") return;
+      if (includes(EDGE_WEIGHT_VALUES, value)) {
+        const valueMap = {
+          adaptive: "ak-dark:ak-edge-0",
+          light: "ak-dark:ak-edge-5",
+          normal: "ak-dark:ak-edge-10",
+          medium: "ak-dark:ak-edge-20",
+          bold: "ak-dark:ak-edge-40",
+        } satisfies Record<EdgeWeightValues, string>;
+        return valueMap[value];
+      }
+      return getScaledStyleClass({
+        value,
+        allowZero: true,
+        property: "--dark-edge-alpha",
+        class: "ak-dark:ak-edge-alpha-(--dark-edge-alpha)",
+      });
+    },
+    /**
      * Uses very dark edges on low-dark layers, typically for native-app-like
      * interfaces with dark surfaces and black or nearly black dividers.
      */
     $edgeDark:
       "ak-dark-low:ak-edge-push-[-0.28] ak-dark-low:ak-edge-alpha-[calc((1-l)*(1-l))]",
     /**
-     * Pushes the edge lightness away from the current color to create contrast.
-     * By default, it's `100` (full contrast) for the edge derived from the
-     * layer, and `0` for a named or custom `$edge` color, which keeps its own
-     * lightness and hue. Set it to change either, or use `$edgeRaw` (which sets
-     * both alpha and lightness) to use the exact base edge color.
+     * Pushes edge lightness to increase contrast with the layer. Defaults to
+     * `100` for layer-derived edges and `0` for named or custom `$edge` colors.
+     * Global `--contrast` still adjusts lightness. Use `$edgeRaw` to clear
+     * component alpha and lightness defaults.
      */
     $edgePush(value?: string | number) {
       return getScaledStyleClass({
@@ -135,9 +171,7 @@ export const edge = cv({
         allowZero: true,
       });
     },
-    /**
-     * Lightens the edge color by the specified amount (0-100).
-     */
+    /** Lightens the edge color by the specified amount (0-100). */
     $edgeLighten(value?: string | number) {
       return getScaledStyleClass({
         value,
@@ -145,9 +179,7 @@ export const edge = cv({
         class: "ak-edge-lighten-(--edge-lighten)",
       });
     },
-    /**
-     * Darkens the edge color by the specified amount (0-100).
-     */
+    /** Darkens the edge color by the specified amount (0-100). */
     $edgeDarken(value?: string | number) {
       return getScaledStyleClass({
         value,
@@ -202,9 +234,7 @@ export const edge = cv({
         class: "ak-edge-c-(--edge-chroma)",
       });
     },
-    /**
-     * Increases the edge chroma by the specified amount (0-40).
-     */
+    /** Increases the edge chroma by the specified amount (0-40). */
     $edgeSaturate(value?: string | number) {
       return getScaledStyleClass({
         value,
@@ -212,9 +242,7 @@ export const edge = cv({
         class: "ak-edge-saturate-(--edge-saturate)",
       });
     },
-    /**
-     * Decreases the edge chroma by the specified amount (0-40).
-     */
+    /** Decreases the edge chroma by the specified amount (0-40). */
     $edgeDesaturate(value?: string | number) {
       return getScaledStyleClass({
         value,
@@ -304,10 +332,13 @@ export const edge = cv({
     },
   },
   defaultVariants: {
-    // The raw utility sets the alpha and the lightness, but a component's
-    // default for either sorts after it in the stylesheet and wins. Clearing
-    // those defaults lets the raw color through. Values passed with it stay.
+    // Clear component defaults that would override the raw color by stylesheet
+    // order. Explicit caller values still apply.
     $edgeWeight(defaultValue, variants) {
+      if (variants.$edgeRaw) return undefined;
+      return defaultValue;
+    },
+    $darkEdgeWeight(defaultValue, variants) {
       if (variants.$edgeRaw) return undefined;
       return defaultValue;
     },
@@ -324,9 +355,6 @@ export const edge = cv({
       if (defaultValue != null) return defaultValue;
       if (variants.$edge == null) return defaultValue;
       if (variants.$edge === "unset") return defaultValue;
-      // The full push turns the layer's own color into a black or white
-      // hairline. On a color asked for by name, it would clamp the lightness to
-      // either end and take the hue with it.
       return 0;
     },
   },

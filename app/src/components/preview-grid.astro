@@ -1,0 +1,33 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { ShellFull } from "@ariakit/ui/components/shell.ariakit.react";
+---
+
+{/* Lays out the gallery tiles in a grid with lines between them and no gaps,
+    across the whole width of main. The layout places each tile for each column
+    count, and gallery.css picks the count from the width of main. */}
+<ShellFull>
+  <Frame
+    $p="none"
+    className={[
+      "preview-grid grid",
+      // A tall example scrolls inside its tile, which fits on screen below the
+      // sticky headers. The small viewport height does not change while mobile
+      // browser toolbars collapse.
+      "[--preview-grid-top:calc(var(--shell-top)+var(--shell-head)+var(--shell-main-head,0px)+1rem)]",
+      "[--preview-card-max-height:calc(100svh-var(--preview-grid-top)-var(--shell-foot)-1rem)]",
+    ].join(" ")}
+  >
+    <slot />
+  </Frame>
+</ShellFull>

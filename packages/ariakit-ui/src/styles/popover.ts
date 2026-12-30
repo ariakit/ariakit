@@ -1,91 +1,100 @@
 import { cv } from "clava";
 import { button } from "./button.ts";
-import { frame, frameBase } from "./frame.ts";
+import { floatingFrame } from "./floating-frame.ts";
+import { frameBase } from "./frame.ts";
+import { scroller } from "./scroller.ts";
+import { hasSelectedSurface } from "./selected.ts";
 
+/**
+ * A floating frame with open, close, and backdrop animations. Static markup
+ * needs `data-open` to appear open. It sets no text size, so a popup in a
+ * portal, such as a menu with `portal`, takes the text size of the document by
+ * default, not of a `Shell`. Set the size on the popup, such as with `text-sm`.
+ */
 export const popover = cv({
-  extend: [frame],
+  extend: [floatingFrame],
   class: [
-    "z-10",
-    // ui-open and ui-closed read the native open state and Ariakit's
-    // data-open alike, so one list serves every kind of popover. Static
-    // markup adds data-open to render open.
-    // A utility, not an arbitrary property, so a caller's transition-none
-    // can switch the motion off. Its default duration never shows: each of
-    // the two states sets its own.
-    "transition-[overlay,display,scale,opacity] transition-discrete",
-    // The leave keeps the browser's curve, which the utility above would
-    // otherwise swap for Tailwind's default.
-    "ease-[ease]",
-    "ui-open:duration-(--duration-overshoot) ui-open:ease-overshoot",
-    "ui-open:starting:scale-95 ui-open:starting:opacity-0",
-    "ui-closed:duration-250 ui-closed:scale-95 ui-closed:opacity-0",
-    // ui-backdrop reaches the native ::backdrop and the element Ariakit
-    // renders before the dialog alike. Opacity only: the dialog's own display
-    // and overlay transitions keep a native backdrop rendered through the
-    // leave, and a display transition on the Ariakit element would keep it
-    // over the page after Ariakit hides it.
+    "ui-popover",
+    // Animate only opacity. A display transition would delay removal of the
+    // hidden backdrop. Classes preserve the order with other backdrop
+    // utilities.
     "ui-backdrop:transition-opacity ui-backdrop:duration-250 ui-backdrop:ease-[ease]",
-    "ui-open:starting:ui-backdrop:opacity-0 ui-closed:ui-backdrop:opacity-0",
-    // Reduced motion drops the scale and the fade, which carry nothing the
-    // end state does not. It removes the transitioned properties rather than
-    // zeroing the durations, because the open and closed durations above
-    // outrank a plain duration, and because Ariakit then hides a closing
-    // popover at once instead of waiting for a transition end.
-    "motion-reduce:transition-none motion-reduce:ui-backdrop:transition-none",
-    // Scale from the anchor side when Ariakit provides the
-    // `transform-origin`; the invalid var() fallback leaves the default
-    // center origin for native popovers.
-    "origin-(--popover-transform-origin)",
+    "motion-reduce:ui-backdrop:transition-none",
+    // Remove the transition itself so state-specific durations can't delay
+    // hiding. The reduced-motion class sorts after caller styles.
+    "motion-reduce:transition-none",
   ],
+});
+
+/**
+ * The element that Ariakit positions around a popup, through the `wrapperProps`
+ * of the popup. The Ariakit UI popup style components apply it and take its
+ * variants as props. With an Ariakit component, pass `popoverPositioner.jsx()`
+ * to `wrapperProps`.
+ */
+export const popoverPositioner = cv({
   variants: {
     /**
-     * Sets the popover shadow. A variant rather than a base class so extending
-     * styles like the tooltip can lighten it — clava concatenates classes, and
-     * a competing shadow class would lose to the base one by stylesheet order.
+     * Slides a popup that several anchors share when it moves to another
+     * anchor. Ariakit adds `data-enter` to the popup after its first paint,
+     * which comes after the default positioning puts it at its first anchor, so
+     * the slide waits for it, and the popup does not travel when it opens. A
+     * custom `updatePosition` that places the popup after that paint makes it
+     * travel from where the positioner starts. The popup needs its own enter
+     * animation for that order, which the `popover` style recipe has. Reduced
+     * motion turns the slide off. In a scroll container, an open popup trails
+     * its anchor while the container scrolls.
      */
-    $shadow: {
-      none: "",
-      md: "shadow-md",
-      xl: "shadow-xl",
-    },
-  },
-  defaultVariants: {
-    $layer: "canvas",
-    $shadow: "xl",
-    $rounded: "2xl",
-    $forceRounded: true,
-    $p: 4,
-    // Popovers always float above the content, so they lift unconditionally
-    // instead of taking the adaptive offset.
-    $lighten: true,
-    // A lifted surface, so the adaptive edge resolves to a border over dark
-    // content and a ring over light content.
-    $border: true,
+    $slide: "ui-popover-positioner--slide",
   },
 });
 
+/**
+ * A button that opens a popover. `$selectedOffset`, `$selectedPush`, and
+ * `$selectedLighten` also paint while the popover is open.
+ */
 export const popoverDisclosure = cv({
   extend: [button],
+  refine({ variants, addClass }) {
+    if (!hasSelectedSurface(variants)) return;
+    // Limit this to popover disclosures. A shared ui-selected rule would also
+    // match long-lived expanded states like nav sections, sidebar toggles and
+    // comboboxes.
+    addClass([
+      "ui-popover-disclosure--surface",
+      "[--selected-push:initial] [--selected-lighten:initial]",
+      "aria-expanded:ak-state-(--selected-offset,0)",
+      "aria-expanded:ak-state-push-(--selected-push,0)",
+      "aria-expanded:ak-state-lighten-(--selected-lighten,0)",
+      "aria-expanded:ui-hover:ak-state-(--selected-offset,0)",
+      "aria-expanded:ui-hover:ak-state-push-(--selected-push,0)",
+      "aria-expanded:ui-hover:ak-state-lighten-(--selected-lighten,0)",
+    ]);
+  },
 });
 
+/** A button that closes a popover. */
 export const popoverDismiss = cv({
   extend: [button],
 });
 
-// A viewport into the popover surface rather than a surface of its own, so it
-// takes the frame geometry without the layer and edge that come with it.
-export const popoverScroll = cv({
-  extend: [frameBase],
-  class: "overflow-auto overscroll-contain",
+/**
+ * A scrollable viewport that uses the popover surface without painting its own.
+ */
+export const popoverScroller = cv({
+  extend: [frameBase, scroller],
+  class: "ui-popover-scroller",
   defaultVariants: {
     $cover: true,
   },
 });
 
+/** A prominent heading for a popover. */
 export const popoverHeading = cv({
   class: "text-lg font-medium",
 });
 
+/** Muted description text for a popover. */
 export const popoverDescription = cv({
   class: "ak-ink-80",
 });

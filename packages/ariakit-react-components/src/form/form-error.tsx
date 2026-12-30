@@ -1,5 +1,5 @@
 import type { StringLike } from "@ariakit/components/form/types";
-import { useStoreState } from "@ariakit/react-store";
+import { useKeyedStoreState } from "@ariakit/react-store";
 import {
   useMergeRefs,
   createElement,
@@ -11,6 +11,7 @@ import type { Props } from "@ariakit/react-utils";
 import type { ElementType } from "react";
 import type { CollectionItemOptions } from "../collection/collection-item.tsx";
 import { useCollectionItem } from "../collection/collection-item.tsx";
+import { validitySubscription } from "./__field-state.ts";
 import { useFormItem } from "./form-context.tsx";
 import type { FormStore } from "./form-store.ts";
 
@@ -61,11 +62,16 @@ export const useFormError = createHook<TagName, FormErrorOptions>(
       component: "FormError",
     });
 
-    const children = useStoreState(form, ["errors", "touched"], () => {
-      const error = form.getError(name);
-      if (error == null) return;
-      if (!form.getFieldTouched(name)) return;
-      return error;
+    const children = useKeyedStoreState({
+      store: form,
+      key: name,
+      subscription: validitySubscription,
+      getSnapshot: () => {
+        const error = form.getError(name);
+        if (error == null) return;
+        if (!form.getFieldTouched(name)) return;
+        return error;
+      },
     });
 
     props = {

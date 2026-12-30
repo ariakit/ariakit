@@ -1,0 +1,7 @@
+@utility ui-input {
+  cursor: text;
+}
+
+@utility ui-input-hint {
+  opacity: 0.7;
+}

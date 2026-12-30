@@ -1,53 +1,67 @@
 import { cv, cx } from "clava";
-import { getSpacingValue } from "../utils/styles.ts";
-import { frame, frameBase } from "./frame.ts";
+import type { GapValue } from "../utils/styles.ts";
+import {
+  getGapLength,
+  getPaddingValue,
+  getSpacingValue,
+} from "../utils/styles.ts";
+import { frame, frameBase, getFramePaddingClass } from "./frame.ts";
+import type { FramePaddingValue } from "./frame.ts";
+import { layer } from "./layer.ts";
+import { scroller } from "./scroller.ts";
 
 export type ShellWidth = string | number;
 
 /**
- * A page-scroll grid with a header, an intro, a body and a footer, and up to
- * two sidebar tracks per side. Each part publishes its own geometry; absent or
- * closed sidebars take no space.
+ * A page layout with a header, main content, footer, and up to two sidebars per
+ * side. Closed or absent sidebars take no space.
  */
 export const shell = cv({
   extend: [frame],
   class: [
-    // A single-axis clip around sticky chrome causes compositor jitter in
-    // WebKit. The main intro and body own the horizontal clip instead.
-    // https://bugs.webkit.org/show_bug.cgi?id=320439
-    "shell isolate grid @container/shell rounded-none!",
-    "min-h-[100cqb]",
-    "grid-cols-[[shell-start]_auto_auto_[main-start]_minmax(0,1fr)_[main-end]_auto_auto_[shell-end]]",
-    "grid-rows-[[shell-start_header-start]_auto_[header-end_main-start_main-header-start]_auto_[main-header-end_intro-start]_auto_[intro-end_body-start]_minmax(0,1fr)_[body-end_footer-start]_auto_[footer-end_shell-end]]",
-    // Match Chrome's macOS window corner without rounding the shell itself.
-    "[--shell-radius:20px]",
-    "[--shell-start-1-width:0px] [--shell-start-2-width:0px]",
-    "[--shell-end-1-width:0px] [--shell-end-2-width:0px]",
-    "[--shell-header-height:0px] [--shell-main-max-width:48rem]",
-    "[--shell-duration:300ms] [--shell-motion:1] motion-reduce:[--shell-motion:0]",
-    "[--shell-time:calc(var(--shell-duration)*var(--shell-motion))]",
-    "[--shell-ease:cubic-bezier(0.2,0,0,1)]",
-    "[--shell-header-step:--spacing(1)]",
-    "[--shell-local-header-height:calc(var(--shell-header-step)*16)]",
-    "[&:has(>.shell-header)]:[--shell-local-header-height:var(--shell-header-height)]",
-    "[--shell-main-header-height:var(--shell-local-header-height)] [--shell-main-head:0px]",
-    "[--shell-head:0px]",
-    "[&:has(>.shell-header-sticky)]:[--shell-head:var(--shell-header-height)]",
-    // Alternating registered lengths avoid same-element custom-property
-    // cycles. These mutually exclusive selectors support three shell levels;
-    // each further level needs another rule with the opposite channel.
-    "[&:not(.shell_*)]:[--shell-top:0px]",
-    "[&:not(.shell_*)]:[--shell-below-a:calc(var(--shell-top)+var(--shell-head))]",
-    "[.shell_&:not(.shell_.shell_*)]:[--shell-top:var(--shell-below-a)]",
-    "[.shell_&:not(.shell_.shell_*)]:[--shell-below-b:calc(var(--shell-top)+var(--shell-head))]",
-    "[.shell_.shell_&]:[--shell-top:var(--shell-below-b)]",
-    "[.shell_.shell_&]:[--shell-below-a:calc(var(--shell-top)+var(--shell-head))]",
-    "[.shell>&]:col-[main] [.shell>&]:row-[body] [.shell>&]:min-h-0",
-    "[.shell>&]:[--shell-duration:inherit] [.shell>&]:[--shell-motion:inherit]",
-    "[.shell>&]:[--shell-ease:inherit] [.shell>&]:[--shell-main-max-width:inherit]",
+    "ui-shell",
+    // Keep motion and print overrides as classes so they sort after caller
+    // styles.
+    "motion-reduce:[--shell-motion:0]",
     "print:h-auto print:min-h-0",
   ],
   variants: {
+    /**
+     * Sets the base text size. Bar heights, sidebar rows, and spacing follow
+     * it; `Prose` stays at 1rem unless `ShellMain` sets `$size`. `auto` uses
+     * `sm`, so a top-level shell doesn't need `sm`. A nested shell takes the
+     * text size around it, or the outer shell's size inside a sized
+     * `ShellMain`, and keeps the bar heights of the outer shell. Use another
+     * value to change a nested shell's size. Defaults to `auto`.
+     */
+    // Use rem for bar steps. Firefox resolves registered em lengths against the
+    // parent font when the shell changes size. The leading restores shell line
+    // height inside a resized main.
+    $size: {
+      auto: "ui-shell--size-auto",
+      sm: "ui-shell--size-sm text-sm",
+      md: "ui-shell--size-md text-base",
+      lg: "ui-shell--size-lg text-lg",
+    },
+    /**
+     * Sets what the content of this shell is centered on while main has free
+     * space. `shell` counts the sidebars of this shell. `outer` also counts the
+     * open sidebars of the outer shell, so a shell in a panel of the outer
+     * main, such as a chat with its own settings sidebar in a tab panel, keeps
+     * its content on the center of the outer shell. The outer shell is the
+     * shell around this one when this shell is directly inside it, or else the
+     * shell whose `ShellMain` holds it, through any wrappers. A shell with
+     * `outer` centers on that shell only, not on shells further out. Keep the
+     * same space between that main and this shell at both sides. The content
+     * column of `ShellMainBody` is already centered on the outer shell, so use
+     * `outer` for a shell that spans main, such as one in a panel or in
+     * `ShellFull`. In that main, the folds of this shell take the timing of the
+     * outer shell unless `$duration` sets its own. Defaults to `shell`.
+     */
+    $center: {
+      shell: "",
+      outer: "ui-shell-center-outer",
+    },
     /**
      * Sets the duration of sidebar folds and content compensation. Numbers are
      * milliseconds. Zero and reduced motion disable these animations.
@@ -57,26 +71,47 @@ export const shell = cv({
       const duration = typeof value === "number" ? `${value}ms` : value;
       return { style: { "--shell-duration": duration } };
     },
+    /**
+     * Sets the default maximum width of the content areas in this shell's
+     * header and footer, of a `ShellMain` in this shell, and of a `Shell`
+     * directly inside it, where it is the box that holds that shell's sidebars
+     * and main. The shell, its bars, and its own sidebars keep the full width.
+     * Next to that inner shell, the areas in the bars take this width less the
+     * bar's padding on each side, so they start where parts at the bar's edges
+     * do, inside the box. With the default space of the bars, that is on the
+     * rows of its sidebars. A `$maxWidth` on a bar or on `ShellMain` replaces
+     * the default for that part. On the inner `Shell`, it sets the defaults for
+     * that shell's parts, and the box keeps this width. `$show` on the inner
+     * shell's sidebars measures that shell's full width, so keep it at or below
+     * this width. Numbers count quarters of the shell's text size, like the
+     * default spacing token. Other values must be CSS lengths, not percentages.
+     */
+    $maxWidth(value?: ShellWidth) {
+      if (value == null) return;
+      const width =
+        typeof value === "number"
+          ? `calc(var(--shell-header-step) * (${value}))`
+          : value;
+      return {
+        class: "ui-shell--paged",
+        style: { "--shell-max-width": width, "--shell-main-max-width": width },
+      };
+    },
   },
   defaultVariants: {
+    $size: "auto",
+    $center: "shell",
     $layer: "transparent",
-    $rounded: "var(--shell-radius)",
+    // Square page corners leave nested frames their own radius except along
+    // edges. Inside a frame like a dialog the shell rounds concentrically.
+    $rounded: "none",
     $p: "none",
   },
 });
 
-const facingBorder = cx(
-  "[&:is(.shell-header,.shell-main-header,.shell-sidebar-header)]:border-be-(length:--border-width)",
-  "[&:is(.shell-footer,.shell-sidebar-footer)]:border-bs-(length:--border-width)",
-  // The column follows the shell direction; the body can have its own dir.
-  "[.shell-sidebar-start:dir(ltr)>&]:border-r-(length:--border-width)",
-  "[.shell-sidebar-start:dir(rtl)>&]:border-l-(length:--border-width)",
-  "[.shell-sidebar-end:dir(ltr)>&]:border-l-(length:--border-width)",
-  "[.shell-sidebar-end:dir(rtl)>&]:border-r-(length:--border-width)",
-);
-
 /**
- * A single facing edge that does not change the nested frame border channel.
+ * A surface with one facing edge that preserves the nested frame border
+ * channel.
  */
 const seam = cv({
   extend: [frame],
@@ -84,7 +119,7 @@ const seam = cv({
   variants: {
     /**
      * Sets the facing edge width in pixels. `true` means 1px; `false` means
-     * zero.
+     * zero. `inherit` uses the inherited edge color.
      */
     $border(value?: "inherit" | boolean | number) {
       if (value == null) return;
@@ -92,24 +127,30 @@ const seam = cv({
       const width = typeof value === "boolean" ? Number(value) : value;
       return { style: { "--border-width": `${width}px` } };
     },
-    /** Draws one facing edge as a solid border, a dashed border, or no edge. */
-    $borderType(value?: "border" | "dashed" | "none") {
+    /**
+     * Draws the facing edge as a solid or a dashed border. To draw no edge, set
+     * `$border` to `false`, like on other frames.
+     */
+    $borderType(value?: "border" | "dashed") {
       if (value === "border") {
-        return [facingBorder, "[--shell-facing-border:var(--border-width)]"];
+        return [
+          "ui-shell-facing-border",
+          "[--shell-facing-border:var(--border-width)]",
+        ];
       }
       if (value === "dashed") {
         return cx(
-          facingBorder,
+          "ui-shell-facing-border",
           "border-dashed [--shell-facing-border:var(--border-width)]",
         );
       }
+      // Another border type of a frame doesn't draw a one-sided edge.
       return "[--shell-facing-border:0px]";
     },
   },
   defaultVariants: {
-    // The bars and the sidebar parts are surfaces that content scrolls under,
-    // so they paint the layer they open instead of keeping the frame's
-    // see-through default.
+    // Paint the layer so scrolling content does not show through bars and
+    // sidebars.
     $layer: true,
     $border: true,
     $borderType(defaultValue) {
@@ -117,7 +158,6 @@ const seam = cv({
       switch (defaultValue) {
         case "border":
         case "dashed":
-        case "none":
           return defaultValue;
         default:
           return "border";
@@ -127,333 +167,384 @@ const seam = cv({
 });
 
 /**
- * The shared geometry of the header and the footer: three columns, with the
- * center part on the bar's middle while both sides fit and moved over when a
- * side needs more than its half. A bare `1fr` is `minmax(auto, 1fr)`, so each
- * side keeps its content minimum. The inline padding is the bar padding or the
- * device's safe area, whichever is larger; the insets are physical, so the bars
- * use physical padding here and stay logical everywhere else.
+ * Default padding at the sides of a bar: the space above and below a default
+ * control. Each bar reads it from its own space, so a bar that takes its space
+ * from the shell header gets that header's space. The space rounds to a whole
+ * pixel like the space in the bar's height, so the sides match the space above
+ * and below a default control. The default three steps round like the main
+ * gutter and the sidebar body's padding, so they all keep one edge.
+ */
+const barInsetDefault = "var(--shell-bar-inset)";
+// Unrounded, like the spacing of the bar parts.
+const barGapDefault = "calc(var(--spacing) * 2)";
+
+/** The padding at the sides of a bar, apart from the space that `$p` sets. */
+const barPaddingVariants = {
+  /**
+   * Sets the padding at the sides apart from `$p`, which still sets the height.
+   * Numbers scale the spacing token and round to a whole pixel; strings pass
+   * through as CSS lengths or expressions. `none` removes the padding. Defaults
+   * to the space that `$p` sets.
+   */
+  $px(value?: FramePaddingValue) {
+    return getFramePaddingClass(value);
+  },
+};
+
+/**
+ * Three columns keep the center aligned until a side needs more room. Content
+ * minimums come from `1fr`; physical safe-area insets set the minimum side
+ * padding. Without a center part, each side track fits its part, so a side part
+ * can take the room that the other side part leaves before its content wraps.
+ * Other content in the middle track needs a center part to stay centered. A
+ * side part with `$grow` keeps its half. With a content area, the columns aim
+ * the middle one at main's column instead. Every bar reads the sidebars,
+ * because a selector can't let only the bars with an area through the shell's
+ * reset without restyling what they hold on each toggle.
  */
 const bar = cx(
-  "col-[shell] grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-0!",
-  "pl-[max(var(--ak-frame-padding),env(safe-area-inset-left))]",
-  "pr-[max(var(--ak-frame-padding),env(safe-area-inset-right))]",
-  // A growing center part takes a double share of the leftover, so it grows
-  // while staying centered as long as both sides fit in a quarter of the bar.
-  // The part announces it with the class its $grow variant emits.
-  "[&:has(>.shell-bar-center.shell-bar-grow)]:grid-cols-[1fr_minmax(auto,2fr)_1fr]",
+  "ui-shell-bar ui-shell-slot-state",
+  // As a class, this reset yields to safe-area padding from `shellFooter`.
+  "py-0!",
 );
 
 /**
- * Blurs the page behind a bar: a medium backdrop blur with a translucent
- * surface, chosen so that bar text stays above a 7:1 contrast over any backdrop
- * in either theme. Where backdrop filters are unsupported or reduced
- * transparency is requested, the opaque layer color returns; the layer utility
- * paints the opaque color first, and the fallbacks sort after it. A backdrop
- * filter creates a stacking context and a containing block for fixed
- * descendants, and nested backdrop filters do not compose.
+ * The 80% surface keeps text contrast above 7:1. Use an opaque fallback when
+ * backdrop filters are unsupported or transparency is reduced. Backdrop filters
+ * create stacking and fixed-position contexts; nested filters do not compose.
  */
 const blur = cx(
-  "backdrop-blur-md bg-[color-mix(in_oklab,var(--ak-layer)_80%,transparent)]",
+  "backdrop-blur-md",
+  // This class overrides the opaque background from `layer`.
+  "bg-[color-mix(in_oklab,var(--ak-layer)_80%,transparent)]",
   "supports-[not(backdrop-filter:blur(1px))]:bg-(--ak-layer)",
   "[@media(prefers-reduced-transparency:reduce)]:bg-(--ak-layer)",
 );
 
+/** The settings of main that a content area in a bar needs to match. */
+const barAreaVariants = {
+  /**
+   * Sets the main gutter that a content area in this bar uses to find main's
+   * column. Set it to the same value as `$p` on `ShellMain`. The padding at the
+   * bar's sides stays the smallest space at its edge. Numbers scale the spacing
+   * token and round to a whole pixel, and they follow the element's text. So
+   * when `ShellMain` sets `$size`, set a CSS length on both. Defaults to the
+   * default main gutter.
+   */
+  $gutter(value?: "none" | (string & {}) | number) {
+    if (value == null) return;
+    return {
+      style: {
+        "--shell-gutter": getPaddingValue(value === "none" ? 0 : value),
+      },
+    };
+  },
+  /**
+   * Sets the width of main's column that a content area in this bar aims for.
+   * Set it to the same value as `$maxWidth` on `ShellMain`. Numbers scale the
+   * spacing token, and they follow the element's text. So when `ShellMain` sets
+   * `$size`, set a CSS length on both. Defaults to `$maxWidth` on the shell,
+   * less the bar's padding on each side next to a shell directly inside it, or
+   * to the shell's column, which follows `$size` on `ShellMain`.
+   */
+  $maxWidth(value?: ShellWidth) {
+    if (value == null) return;
+    return { style: { "--shell-main-max-width": getSpacingValue(value) } };
+  },
+};
+
+/**
+ * A shell header with three aligned sections and optional sticky positioning.
+ */
 export const shellHeader = cv({
   extend: [seam],
-  class: [
-    bar,
-    // The bar is a query container for its own parts. Its minimum height is
-    // the token that the rest of the shell reads as the header's height.
-    "shell-header row-[header] box-border min-h-(--shell-header-height) @container/shell-header",
-    "z-4",
-  ],
+  class: [bar, "ui-shell-header"],
   variants: {
+    ...barAreaVariants,
+    ...barPaddingVariants,
     /**
-     * Keeps the header in view while its row is in view. It keeps its space, so
-     * nothing flows under it. The shell reads the class this emits to publish
-     * the header's height as the offset sticky sidebar bodies and anchors keep.
-     * Defaults to `true`.
+     * Sets the space around the content, in whole steps of the spacing token
+     * from 0 to 6. It pads the sides, and it makes the header as tall as a
+     * default control plus this space above and below it. The facing edge adds
+     * to that height. A taller part takes its extra height from the space. The
+     * shell reads the height from this value to place sticky parts, so a CSS
+     * length goes to `$px`, which sets only the sides. Defaults to 3.
      */
-    $sticky: "shell-header-sticky sticky inset-bs-(--shell-top)",
-    /**
-     * Sets the outer height, including the border. Defaults to `md`.
-     */
-    $height: {
-      sm: "[.shell:has(>&)]:[--shell-header-height:calc(var(--shell-header-step)*14)] [--shell-header-height:calc(var(--shell-header-step)*14)]",
-      md: "[.shell:has(>&)]:[--shell-header-height:calc(var(--shell-header-step)*16)] [--shell-header-height:calc(var(--shell-header-step)*16)]",
-      lg: "[.shell:has(>&)]:[--shell-header-height:calc(var(--shell-header-step)*18)] [--shell-header-height:calc(var(--shell-header-step)*18)]",
+    $p: {
+      0: "ui-shell-header--p-0",
+      1: "ui-shell-header--p-1",
+      2: "ui-shell-header--p-2",
+      3: "ui-shell-header--p-3",
+      4: "ui-shell-header--p-4",
+      5: "ui-shell-header--p-5",
+      6: "ui-shell-header--p-6",
     },
     /**
-     * Blurs the page behind the bar through a translucent surface, which falls
-     * back to the opaque one where backdrop filters are unsupported or reduced
-     * transparency is requested.
+     * Draws the facing edge. `true` draws 1px; `false` draws none. `inherit`
+     * uses the inherited edge color and width. The edge adds to the height that
+     * `$p` sets. The shell reads that sum to place sticky parts, so each width
+     * has its own rule. To add a width, add a value here, and copy the rule of
+     * the `true` value in shell.css with that width.
+     */
+    $border: {
+      true: "ui-shell-header--border-true",
+      false: "ui-shell-header--border-false",
+      inherit: "ui-shell-header--border-inherit ak-edge-inherit",
+    },
+    /**
+     * Keeps the header in view within its row and reserves its space. Sticky
+     * sidebars and anchors use its height as an offset. Defaults to `true`.
+     */
+    $sticky: "ui-shell-header--sticky",
+    /**
+     * Blurs the page behind a translucent surface. Uses an opaque surface when
+     * backdrop filters are unsupported or transparency is reduced.
      */
     $blur: blur,
     /**
-     * Moves the center part to a second row spanning the bar when the bar's
-     * content is narrower than 40rem. A stacked bar is taller than its height
-     * token, so use a matching `$height` class for the stacked state.
+     * Moves the center section to a full-width second row below 40rem. The
+     * header grows by that row, but the shell still reads the height that `$p`
+     * sets. So parts that stick below a sticky header keep the offset of one
+     * row. A center section in a content area keeps its row even when CSS hides
+     * it, so render it only where it shows.
      */
-    $stackCenter: [
-      "@max-[40rem]/shell-header:[&>.shell-bar-center]:col-span-full",
-      "@max-[40rem]/shell-header:[&>.shell-bar-center]:row-start-2",
-    ],
+    $stackCenter: "ui-shell-header--stack-center",
   },
   defaultVariants: {
     $sticky: true,
-    $height: "md",
     $p: 3,
+    $px: barInsetDefault,
+    $gap: barGapDefault,
   },
 });
 
 /**
- * A bar part: a flex cell that keeps its content minimum by default, so the
- * center part sits on the bar's middle while both sides fit and moves over when
- * a side needs more than its half. The three parts extend it with their column
- * and their resting alignment.
+ * A header or footer section that preserves its content width by default. Next
+ * to a content area, tracks have no gaps, so an empty side track doesn't move
+ * the area off the column. Each part keeps the space itself.
  */
 export const shellBarPart = cv({
-  class: "flex items-center gap-2",
+  class: "ui-shell-bar-part",
   variants: {
     /**
-     * Lets the part lose width instead of pushing its neighbors over. The cap
-     * to the track is required, or the part keeps its content width and paints
-     * over its neighbor. Text children truncate with the `truncate` utility; a
-     * form control keeps its intrinsic minimum unless it gets `min-w-0` or a
-     * width. The clip margin keeps focus rings visible; WebKit does not support
-     * it, and there the ring is clipped at the part's edge. This is not a way
-     * to hide controls: a clipped control cannot be scrolled back into view,
-     * and a bar that must drop buttons needs an overflow menu.
+     * Lets the section shrink below its content width. Use `truncate` on text
+     * and `min-w-0` or an explicit width on controls. WebKit clips focus rings
+     * at the section edge. Use an overflow menu for controls that must remain
+     * reachable.
      */
     $shrink: {
-      true: "max-w-full box-border min-w-0 overflow-clip [overflow-clip-margin:0.25rem]",
-      false: "min-w-auto",
+      true: "ui-shell-bar-part--shrink-true",
+      false: "ui-shell-bar-part--shrink-false",
     },
-    /**
-     * Fills the part's track instead of resting at its edge or on its middle.
-     * Each part adds the resting alignment it leaves, and the center part the
-     * class the bar reads.
-     */
+    /** Fills the section's track instead of using its resting alignment. */
     $grow: {
-      true: "justify-self-stretch",
+      true: "ui-shell-bar-part--grow-true justify-self-stretch",
     },
   },
 });
 
-export const shellHeaderStart = cv({
+/**
+ * A side part alone in a bar spans the bar, not only its side track. So its
+ * content wraps only when the bar has no more room.
+ */
+const loneSidePart = cx(
+  // Use a class so `shellStart` and `shellEnd` can override the full span.
+  "[.ui-shell-bar>&:only-child]:col-span-full",
+);
+
+/** The start section of a shell header, footer, or main header. */
+export const shellStart = cv({
   extend: [shellBarPart],
-  class: "shell-bar-start col-1",
+  class: [
+    "ui-shell-start",
+    // This class overrides `loneSidePart` to reserve the start column.
+    "[.ui-shell-main-header:has(>.ui-shell-bar-part)>&]:col-1 [.ui-shell-bar>.ui-shell-main-band>&]:col-1",
+    loneSidePart,
+  ],
   variants: {
-    /**
-     * Fills the part's track instead of resting at the bar's start edge.
-     */
+    // The track also holds the part's margin, so the cap leaves room for it.
+    $shrink: {
+      true: "ui-shell-start--shrink-true",
+    },
+    /** Fills the part's track instead of resting at the bar's start edge. */
     $grow: { false: "justify-self-start" },
   },
 });
 
-export const shellHeaderCenter = cv({
+/** The center section of a shell header, footer, or main header. */
+export const shellCenter = cv({
   extend: [shellBarPart],
-  class: "shell-bar-center col-2",
+  class: "ui-shell-center",
   variants: {
     /**
-     * Takes a double share of the bar's leftover width, growing while staying
-     * centered as long as both sides fit in a quarter of the bar: the bar reads
-     * the class this emits. Beside a very wide side part it sits further off
-     * center than a plain part; `$shrink` on both sides keeps it exactly
-     * centered. Paired with `$shrink` on this part, the bar becomes a fixed
-     * one-two-one split in which the center truncates while the sides still
-     * have room, so avoid that pair.
+     * Gives the center twice the free width. It stays centered while both sides
+     * fit within one quarter. Set `$shrink` on both sides for exact centering.
+     * Avoid `$shrink` on this section: it fixes the columns at a 1:2:1 ratio.
      */
-    $grow: { true: "shell-bar-grow", false: "justify-self-center" },
+    $grow: { false: "justify-self-center" },
   },
 });
 
-export const shellHeaderEnd = cv({
+/** The end section of a shell header, footer, or main header. */
+export const shellEnd = cv({
   extend: [shellBarPart],
-  class: "shell-bar-end col-3",
+  class: [
+    "ui-shell-end",
+    // This class overrides `loneSidePart` to reserve the end column.
+    "[.ui-shell-main-header:has(>.ui-shell-bar-part)>&]:col-3 [.ui-shell-bar>.ui-shell-main-band>&]:col-3",
+    loneSidePart,
+  ],
   variants: {
-    /**
-     * Fills the part's track instead of resting at the bar's end edge.
-     */
+    // The track also holds the part's margin, so the cap leaves room for it.
+    $shrink: {
+      true: "ui-shell-end--shrink-true",
+    },
+    /** Fills the part's track instead of resting at the bar's end edge. */
     $grow: { false: "justify-self-end" },
   },
 });
 
+/**
+ * A shell footer with three aligned sections and device-safe bottom spacing.
+ */
 export const shellFooter = cv({
   extend: [seam],
   class: [
     bar,
-    // Always static and as tall as its content: a sticky sidebar body may
-    // never leave its column, which ends where the footer row begins, so a
-    // footer of any height pushes the body up on its own.
-    "shell-footer row-[footer] @container/shell-footer",
-    "z-3",
+    "ui-shell-footer",
+    // These classes override `bar` padding to preserve the bottom safe area.
     "pbs-0! pbe-[env(safe-area-inset-bottom)]!",
   ],
   variants: {
-    /** Sets the interior height plus its facing border. Defaults to `md`. */
-    $height: {
-      sm: "min-h-[calc(--spacing(14)+var(--shell-facing-border))]",
-      md: "min-h-[calc(--spacing(16)+var(--shell-facing-border))]",
-      lg: "min-h-[calc(--spacing(18)+var(--shell-facing-border))]",
+    ...barAreaVariants,
+    ...barPaddingVariants,
+    /**
+     * Sets the space around the content, in whole steps of the spacing token
+     * from 0 to 6. It pads the sides, and it makes the footer as tall as a
+     * default control plus this space above and below it. The facing edge adds
+     * to that height. A taller part takes its extra height from the space. The
+     * shell reads the height from this value to place parts above a sticky
+     * footer, so a CSS length goes to `$px`, which sets only the sides.
+     * Defaults to 3.
+     */
+    // Only sticky footers need to reserve space for parts above them.
+    $p: {
+      0: "ui-shell-footer--p-0",
+      1: "ui-shell-footer--p-1",
+      2: "ui-shell-footer--p-2",
+      3: "ui-shell-footer--p-3",
+      4: "ui-shell-footer--p-4",
+      5: "ui-shell-footer--p-5",
+      6: "ui-shell-footer--p-6",
     },
     /**
-     * Blurs the page behind the bar through a translucent surface, which falls
-     * back to the opaque one where backdrop filters are unsupported or reduced
-     * transparency is requested.
+     * Draws the facing edge. `true` draws 1px; `false` draws none. `inherit`
+     * uses the inherited edge color and width. The edge adds to the height that
+     * `$p` sets. The shell reads that sum to place parts above a sticky footer,
+     * so each width has its own rule. To add a width, add a value here, and
+     * copy the rule of the `true` value in shell.css with that width.
+     */
+    $border: {
+      true: "ui-shell-footer--border-true",
+      false: "ui-shell-footer--border-false",
+      inherit: "ui-shell-footer--border-inherit ak-edge-inherit",
+    },
+    /**
+     * Keeps the footer in view at the bottom of the scroll area. Sticky
+     * sidebars stop above it, and main content scrolls focused elements above
+     * it. Defaults to `false`.
+     */
+    $sticky: "ui-shell-footer--sticky",
+    /**
+     * Blurs the page behind a translucent surface. Uses an opaque surface when
+     * backdrop filters are unsupported or transparency is reduced.
      */
     $blur: blur,
   },
   defaultVariants: {
     $p: 3,
-    $height: "md",
+    $px: barInsetDefault,
+    $gap: barGapDefault,
   },
 });
 
-export const shellFooterStart = shellHeaderStart;
-export const shellFooterCenter = shellHeaderCenter;
-export const shellFooterEnd = shellHeaderEnd;
-
 /**
- * A folding column around the public sidebar panel. The column stays rendered
- * at zero width while the panel is removed from layout, so reopening animates
- * without a starting style or an entrance animation on the initial render.
+ * A sidebar column that folds to zero width while its panel keeps its full
+ * width. Reopening animates without an entrance animation on first render.
+ * Mirror the panel's `data-open` on the column so it renders in place while the
+ * panel is still streaming in.
  */
 export const shellSidebar = cv({
-  class: [
-    "shell-slot-state",
-    "[--shell-sidebar-head:0px]",
-    // Keep the panel's offset while its own column closes or collapses.
-    "[&.shell-sidebar-end]:[--shell-sidebar-head:calc(var(--shell-main-head)*(1-var(--shell-end-1-from-main)))]",
-    "[.shell-sidebar-end~&.shell-sidebar-end]:[--shell-sidebar-head:calc(var(--shell-main-head)*var(--shell-header-free-1)*(1-var(--shell-end-2-from-main)))]",
-    "shell-sidebar flex flex-col box-border @container/shell-sidebar rounded-none!",
-    "z-2 w-(--shell-slot-width) overflow-clip",
-    "[&:not(:has(>.shell-sidebar-panel[data-open]))]:w-0",
-    "[&>.shell-sidebar-panel:not([data-open])]:hidden",
-    "transition-[width] duration-(--shell-time) ease-(--shell-ease)",
-  ],
+  class: "ui-shell-sidebar ui-shell-slot-state flex-col",
   variants: {
     /**
      * Chooses the side. Up to two columns per side follow their DOM order: the
      * first start column is outermost and the first end column is innermost.
      */
     $side: {
-      start: "shell-sidebar-start col-1 [.shell-sidebar-start~&]:col-2",
-      end: "shell-sidebar-end col-4 [.shell-sidebar-end~&]:col-5",
+      start: "ui-shell-sidebar--side-start",
+      end: "ui-shell-sidebar--side-end",
     },
     /**
-     * Sets this sidebar's width and publishes it to the shell. Defaults to
-     * `md`.
+     * Sets this sidebar's width and publishes it to the shell. `3xs` fits a
+     * rail of square icon buttons in a vertical button group at any shell size.
+     * Defaults to `md` (16rem), which fits the navigation of an app.
      */
     $width: {
-      xs: [
-        "[--shell-slot-width:10rem]",
-        "[.shell:has(>&.shell-sidebar-start:not(.shell-sidebar-start~*))]:[--shell-start-1-width:10rem]",
-        "[.shell:has(>.shell-sidebar-start~&.shell-sidebar-start)]:[--shell-start-2-width:10rem]",
-        "[.shell:has(>&.shell-sidebar-end:not(.shell-sidebar-end~*))]:[--shell-end-1-width:10rem]",
-        "[.shell:has(>.shell-sidebar-end~&.shell-sidebar-end)]:[--shell-end-2-width:10rem]",
-      ],
-      sm: [
-        "[--shell-slot-width:12rem]",
-        "[.shell:has(>&.shell-sidebar-start:not(.shell-sidebar-start~*))]:[--shell-start-1-width:12rem]",
-        "[.shell:has(>.shell-sidebar-start~&.shell-sidebar-start)]:[--shell-start-2-width:12rem]",
-        "[.shell:has(>&.shell-sidebar-end:not(.shell-sidebar-end~*))]:[--shell-end-1-width:12rem]",
-        "[.shell:has(>.shell-sidebar-end~&.shell-sidebar-end)]:[--shell-end-2-width:12rem]",
-      ],
-      md: [
-        "[--shell-slot-width:16rem]",
-        "[.shell:has(>&.shell-sidebar-start:not(.shell-sidebar-start~*))]:[--shell-start-1-width:16rem]",
-        "[.shell:has(>.shell-sidebar-start~&.shell-sidebar-start)]:[--shell-start-2-width:16rem]",
-        "[.shell:has(>&.shell-sidebar-end:not(.shell-sidebar-end~*))]:[--shell-end-1-width:16rem]",
-        "[.shell:has(>.shell-sidebar-end~&.shell-sidebar-end)]:[--shell-end-2-width:16rem]",
-      ],
-      lg: [
-        "[--shell-slot-width:20rem]",
-        "[.shell:has(>&.shell-sidebar-start:not(.shell-sidebar-start~*))]:[--shell-start-1-width:20rem]",
-        "[.shell:has(>.shell-sidebar-start~&.shell-sidebar-start)]:[--shell-start-2-width:20rem]",
-        "[.shell:has(>&.shell-sidebar-end:not(.shell-sidebar-end~*))]:[--shell-end-1-width:20rem]",
-        "[.shell:has(>.shell-sidebar-end~&.shell-sidebar-end)]:[--shell-end-2-width:20rem]",
-      ],
-      xl: [
-        "[--shell-slot-width:24rem]",
-        "[.shell:has(>&.shell-sidebar-start:not(.shell-sidebar-start~*))]:[--shell-start-1-width:24rem]",
-        "[.shell:has(>.shell-sidebar-start~&.shell-sidebar-start)]:[--shell-start-2-width:24rem]",
-        "[.shell:has(>&.shell-sidebar-end:not(.shell-sidebar-end~*))]:[--shell-end-1-width:24rem]",
-        "[.shell:has(>.shell-sidebar-end~&.shell-sidebar-end)]:[--shell-end-2-width:24rem]",
-      ],
+      "3xs": "ui-shell-sidebar--width-3xs",
+      xs: "ui-shell-sidebar--width-xs",
+      sm: "ui-shell-sidebar--width-sm",
+      md: "ui-shell-sidebar--width-md",
+      lg: "ui-shell-sidebar--width-lg",
+      xl: "ui-shell-sidebar--width-xl",
     },
     /**
-     * Shows an open sidebar at or above a named shell-container width. Prefix
-     * the name with `max-` to show it only below that width. `true` allows
-     * every width; `false` hides it at every width. Defaults to `3xl` (48rem).
+     * Shows an open sidebar at or above a named shell-container width: `md`,
+     * `3xl`, `4xl`, `5xl`, or `6xl`. Prefix the name with `max-` to show it
+     * only below that width. `true` allows every width; `false` hides it at
+     * every width. Defaults to `3xl` (48rem). To add a size, add its value here
+     * and its rules in shell.css, where `--shell-breakpoint` lists the sizes.
      */
     $show: {
+      // The extra class outranks the column width, so the column folds outside
+      // its range whatever its panel state.
       true: "",
-      false:
-        "shell-sidebar-hidden [&:has(>.shell-sidebar-panel[data-open])]:w-0 [&>.shell-sidebar-panel]:hidden",
-      "3xs":
-        "shell-sidebar-show-3xs @max-3xs/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-3xs/shell:[&>.shell-sidebar-panel]:hidden",
-      "2xs":
-        "shell-sidebar-show-2xs @max-2xs/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-2xs/shell:[&>.shell-sidebar-panel]:hidden",
-      xs: "shell-sidebar-show-xs @max-xs/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-xs/shell:[&>.shell-sidebar-panel]:hidden",
-      sm: "shell-sidebar-show-sm @max-sm/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-sm/shell:[&>.shell-sidebar-panel]:hidden",
-      md: "shell-sidebar-show-md @max-md/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-md/shell:[&>.shell-sidebar-panel]:hidden",
-      lg: "shell-sidebar-show-lg @max-lg/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-lg/shell:[&>.shell-sidebar-panel]:hidden",
-      xl: "shell-sidebar-show-xl @max-xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "2xl":
-        "shell-sidebar-show-2xl @max-2xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-2xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "3xl":
-        "shell-sidebar-show-3xl @max-3xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-3xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "4xl":
-        "shell-sidebar-show-4xl @max-4xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-4xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "5xl":
-        "shell-sidebar-show-5xl @max-5xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-5xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "6xl":
-        "shell-sidebar-show-6xl @max-6xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-6xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "7xl":
-        "shell-sidebar-show-7xl @max-7xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @max-7xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-3xs":
-        "shell-sidebar-show-max-3xs @3xs/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @3xs/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-2xs":
-        "shell-sidebar-show-max-2xs @2xs/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @2xs/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-xs":
-        "shell-sidebar-show-max-xs @xs/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @xs/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-sm":
-        "shell-sidebar-show-max-sm @sm/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @sm/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-md":
-        "shell-sidebar-show-max-md @md/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @md/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-lg":
-        "shell-sidebar-show-max-lg @lg/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @lg/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-xl":
-        "shell-sidebar-show-max-xl @xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-2xl":
-        "shell-sidebar-show-max-2xl @2xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @2xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-3xl":
-        "shell-sidebar-show-max-3xl @3xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @3xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-4xl":
-        "shell-sidebar-show-max-4xl @4xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @4xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-5xl":
-        "shell-sidebar-show-max-5xl @5xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @5xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-6xl":
-        "shell-sidebar-show-max-6xl @6xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @6xl/shell:[&>.shell-sidebar-panel]:hidden",
-      "max-7xl":
-        "shell-sidebar-show-max-7xl @7xl/shell:[&:has(>.shell-sidebar-panel[data-open])]:w-0 @7xl/shell:[&>.shell-sidebar-panel]:hidden",
+      false: "ui-shell-sidebar--show-false",
+      md: "ui-shell-sidebar--show-md",
+      "3xl": "ui-shell-sidebar--show-3xl",
+      "4xl": "ui-shell-sidebar--show-4xl",
+      "5xl": "ui-shell-sidebar--show-5xl",
+      "6xl": "ui-shell-sidebar--show-6xl",
+      "max-md": "ui-shell-sidebar--show-max-md",
+      "max-3xl": "ui-shell-sidebar--show-max-3xl",
+      "max-4xl": "ui-shell-sidebar--show-max-4xl",
+      "max-5xl": "ui-shell-sidebar--show-max-5xl",
+      "max-6xl": "ui-shell-sidebar--show-max-6xl",
+    },
+    /**
+     * Keeps the panel in place while the column folds, so main uncovers the
+     * panel when the sidebar opens and covers it when the sidebar closes. Main
+     * also covers the edge of the panel that faces it until the column is fully
+     * open, so that edge shows only at rest. A sidebar that main uncovers
+     * usually has no edge: set `$border` to `false` on its panel. `zoom` also
+     * brings the panel forward: it fades in and grows from 95% to its full
+     * size, from its top corner at the outer side of the shell. The panel keeps
+     * a scale when it is open, so it is the containing block of fixed elements
+     * inside it. Without `$reveal`, the panel moves with the edge that faces
+     * main. Defaults to `false`.
+     */
+    $reveal: {
+      true: "ui-shell-sidebar--reveal-place",
+      zoom: "ui-shell-sidebar--reveal-place ui-shell-sidebar--reveal-zoom",
     },
     /** Selects the first row the sidebar spans. Defaults to `main`. */
     $from: {
-      main: "shell-sidebar-from-main row-[main-start/body-end]",
-      intro: "shell-sidebar-from-intro row-[intro-start/body-end]",
-      body: "shell-sidebar-from-body row-[body]",
+      main: "ui-shell-sidebar--from-main row-[main-start/body-end]",
+      intro: "ui-shell-sidebar--from-intro row-[intro-start/body-end]",
+      body: "ui-shell-sidebar--from-body row-[body]",
     },
-    /**
-     * Keeps the panel below the sticky headers that span its column.
-     */
-    $sticky: [
-      "[&>.shell-sidebar-panel]:sticky",
-      "[&>.shell-sidebar-panel]:inset-bs-[calc(var(--shell-top)+var(--shell-head)+var(--shell-sidebar-head))]",
-      "[&>.shell-sidebar-panel]:max-h-[calc(100cqb-var(--shell-top)-var(--shell-head)-var(--shell-sidebar-head))]",
-    ],
+    /** Keeps the panel below the sticky headers that span its column. */
+    $sticky: "ui-shell-sidebar--sticky",
   },
   defaultVariants: {
     $side: "start",
@@ -464,312 +555,463 @@ export const shellSidebar = cv({
   },
 });
 
-/** The public sidebar element keeps its full width while its column folds. */
+/** A sidebar panel that keeps its full width while its column folds. */
 export const shellSidebarPanel = cv({
   extend: [seam],
-  class: [
-    "shell-sidebar-panel box-border w-(--shell-slot-width) min-h-0 flex-auto flex flex-col",
-    // Supporting browsers defer removal until the fold ends. Others hide at once.
-    "transition-[display] transition-discrete duration-(--shell-time)",
-    // Unlike auto margins, end alignment also handles an overflowing panel,
-    // keeping its facing border against the column while the column folds.
-    "[.shell-sidebar-start>&]:self-end",
-    "[.shell-sidebar-end>&]:self-start",
-  ],
+  class: "ui-shell-sidebar-panel flex-col",
   defaultVariants: { $p: "none" },
 });
 
-/** A fixed header above the sidebar's scrollable body. */
+/** A fixed header above the scrollable sidebar body. */
 export const shellSidebarHeader = cv({
   extend: [seam],
-  class:
-    "shell-sidebar-header flex flex-none items-center box-border min-h-(--shell-local-header-height) py-0!",
+  class: "ui-shell-sidebar-header",
   variants: {
+    ...barPaddingVariants,
     /**
-     * Sets the outer height, including the border. Defaults to the shell
-     * header.
+     * Sets the space around the content, in whole steps of the spacing token
+     * from 0 to 6. It pads the sides, and it makes the header as tall as a
+     * default control plus this space above and below it. The facing edge adds
+     * to that height. A taller part takes its extra height from the space.
+     * Defaults to the space of the shell header, or to 3 without one. At the
+     * default 3, the sides match the default padding of the sidebar body. At
+     * another space, set the same `$p` on the sidebar body to keep header and
+     * body content on one edge.
      */
-    $height: {
-      sm: "[--shell-local-header-height:calc(var(--shell-header-step)*14)]",
-      md: "[--shell-local-header-height:calc(var(--shell-header-step)*16)]",
-      lg: "[--shell-local-header-height:calc(var(--shell-header-step)*18)]",
+    $p: {
+      0: "ui-shell-sidebar-header--p-0",
+      1: "ui-shell-sidebar-header--p-1",
+      2: "ui-shell-sidebar-header--p-2",
+      3: "ui-shell-sidebar-header--p-3",
+      4: "ui-shell-sidebar-header--p-4",
+      5: "ui-shell-sidebar-header--p-5",
+      6: "ui-shell-sidebar-header--p-6",
     },
   },
-  defaultVariants: { $p: 3 },
+  defaultVariants: {
+    $px: barInsetDefault,
+    // The body scrolls between the bars, so they can show the sidebar surface
+    // without repainting it. Use $layer to opt into a fill.
+    $layer: "transparent",
+  },
 });
 
-/** The scrollable center of a sidebar panel. */
+/**
+ * The scrollable center of a sidebar panel. A direct vertical `Nav` with
+ * `$cover` spans the body's padding, so edge bars cover the facing edge of the
+ * sidebar while the body touches it, and a direct `Nav` with `$fill` takes the
+ * body's height.
+ */
 export const shellSidebarBody = cv({
-  extend: [frameBase],
-  class: "shell-sidebar-body min-h-0 flex-auto overflow-y-auto rounded-none!",
+  extend: [frameBase, scroller],
+  class: "ui-shell-sidebar-body",
   defaultVariants: { $p: 3 },
 });
 
-/** A fixed footer below the sidebar's scrollable body. */
+/** A fixed footer below the scrollable sidebar body. */
 export const shellSidebarFooter = cv({
   extend: [seam],
-  class: "shell-sidebar-footer flex-none",
-  defaultVariants: { $p: 3 },
+  class: "ui-shell-sidebar-footer flex-none",
+  defaultVariants: { $p: 3, $layer: "transparent" },
 });
 
 /**
- * The gutter track of a centered main: at least the gutter, at most the free
- * space beyond the content's maximum width, and in between the gutter plus the
- * compensation for the other side's sidebars. The tracks are `auto`, which the
- * grid stretches by equal amounts, so the offset between them survives; `1fr`
- * gutters would collapse it. Below the width that fits everything, the
- * compensation gives way first and the content column keeps its width.
- */
-const slotSpaces = cx(
-  // The occupied widths animate with each column. Main uses them for
-  // centering; the intro also reserves the end columns that it spans.
-  "[--shell-start-1-space:calc(var(--shell-start-1-width)*var(--shell-start-1-open)*var(--shell-start-1-fit))]",
-  "[--shell-start-2-space:calc(var(--shell-start-2-width)*var(--shell-start-2-open)*var(--shell-start-2-fit))]",
-  "[--shell-end-1-space:calc(var(--shell-end-1-width)*var(--shell-end-1-open)*var(--shell-end-1-fit))]",
-  "[--shell-end-2-space:calc(var(--shell-end-2-width)*var(--shell-end-2-open)*var(--shell-end-2-fit))]",
-  "transition-[--shell-start-1-space,--shell-start-2-space,--shell-end-1-space,--shell-end-2-space]",
-  "duration-(--shell-time) ease-(--shell-ease)",
-  // Each space is clamped at zero when the sides are summed: an overshooting
-  // easing can take a length below zero while the column stops at zero.
-  "[--shell-start-total:calc(max(0px,var(--shell-start-1-space))+max(0px,var(--shell-start-2-space)))]",
-  "[--shell-end-total:calc(max(0px,var(--shell-end-1-space))+max(0px,var(--shell-end-2-space)))]",
-);
-
-const compensation = cx(
-  "[--shell-comp-end:max(0px,calc(var(--shell-start-total)-var(--shell-end-total)))]",
-  "[--shell-comp-start:max(0px,calc(var(--shell-end-total)-var(--shell-start-total)))]",
-);
-
-const centered = cx(
-  "[--shell-free:calc(100%-var(--shell-content-end-space)-var(--shell-main-max-width)-var(--shell-gutter)-2*var(--shell-popout)-2*var(--shell-feature))]",
-  "[--shell-track-start:clamp(var(--shell-gutter),var(--shell-free),calc(var(--shell-gutter)+var(--shell-comp-start)))]",
-  "[--shell-track-end:calc(var(--shell-content-end-space)+clamp(var(--shell-gutter),var(--shell-free),calc(var(--shell-gutter)+var(--shell-comp-end))))]",
-  "grid-cols-[[full-start]_minmax(var(--shell-track-start),auto)_[feature-start]_minmax(0,var(--shell-feature))_[popout-start]_minmax(0,var(--shell-popout))_[content-start]_minmax(min(var(--shell-main-max-width),max(0px,calc(100%-var(--shell-content-end-space)-2*var(--shell-gutter)))),var(--shell-main-max-width))_[content-end]_minmax(0,var(--shell-popout))_[popout-end]_minmax(0,var(--shell-feature))_[feature-end]_minmax(var(--shell-track-end),auto)_[full-end]]",
-);
-
-/**
- * The main area: a named-lines grid (`full` spans the gutters, `content` sits
- * between them) and a query container, so its content reacts to the width it
- * has rather than the window's. Every direct child is a grid item in the
- * content column, so margins do not collapse; `Prose` is the text container to
- * use. Anchors inside land below a sticky header.
- *
- * The content column stays on the shell's center whatever the sidebars are
- * doing: each slot's declared width times its open flag is a transitioned
- * length, and the difference between the sides is spent as the emptier gutter,
- * in step with the drawer that is folding. Full centering needs the shell to be
- * at least as wide as the open sidebars plus the content maximum plus two
- * gutters plus the difference between the sides; below that the content column
- * drifts toward the sidebar by up to half its width before it gives up width.
+ * A content grid with named columns. Children occupy `content`; use `Prose` for
+ * text because grid-item margins do not collapse. A `Prose` child that holds
+ * main bands lays out on the same columns, so its text stays in `content` and
+ * each band takes its own columns. A main header with side parts has no named
+ * columns, so a `Prose` in it stays a column. Unequal gutters keep content
+ * centered in the shell; compensation decreases before the content narrows.
  */
 const content = cx(
-  centered,
-  compensation,
-  "shell-content grid justify-stretch min-w-0 rounded-none!",
-  // The inset is a grid track. Publish it to the frame padding channel
-  // so nested frames still compute a concentric radius from that distance.
-  "[--shell-popout:1rem] [--shell-feature:3.5rem]",
-  "ak-frame-p-(--shell-gutter) px-0!",
+  "ui-shell-content-grid",
+  // A cover child must reach the edge, so this uses the track gutter when the
+  // part has one. The bracket form sorts after ak-frame-p-0, so an
+  // ak-frame-p-0 class doesn't remove this padding.
+  // oxlint-disable-next-line tailwindcss/enforce-canonical -- ak-frame-p-(...) sorts before ak-frame-p-0
+  "ak-frame-p-[var(--shell-track-gutter,var(--shell-gutter))]",
+  // Use a class so print styles override caller clipping.
   "print:overflow-visible",
-  "[&>*]:col-[content] [&>*]:min-w-0",
-  // A fragment link lands below a sticky header.
-  "[&_[id]]:[scroll-margin-block-start:calc(var(--shell-top)+var(--shell-head)+var(--shell-main-head)+1rem)]",
+  // Keep these as classes to sort with child utilities. Bands and side parts
+  // set their own minimum widths. :where() keeps specificity at one class.
+  "*:col-[content] *:not-[:where(.ui-shell-main-band,.ui-shell-bar-part)]:min-w-0",
 );
 
 const contentVariants = {
   /**
+   * Sets the vertical space between children. Numbers scale the spacing token.
+   * By default, and with `auto` or `true`, it is 6. `false` and `0` remove it,
+   * and `unset` leaves it to the CSS.
+   */
+  $gap(value?: GapValue) {
+    const length = getGapLength(value, getSpacingValue);
+    if (length == null) return;
+    return { style: { "--shell-content-gap": length } };
+  },
+  /**
    * Sets the maximum width of a centered content column. Numbers scale the
-   * spacing token. Defaults to 48rem.
+   * spacing token. Defaults to `$maxWidth` on the shell, or to 42rem, or 42em
+   * when `ShellMain` sets `$size`.
    */
   $maxWidth(value?: ShellWidth) {
     if (value == null) return;
     return { style: { "--shell-main-max-width": getSpacingValue(value) } };
   },
   /**
-   * Sets the minimum content gutter and block padding. Numbers scale the
-   * spacing token. Inherits from main by default. `none` removes the space;
-   * `unset` leaves the CSS gutter unchanged.
+   * Sets the minimum content gutter. Unless main sets `$py`, it also sets the
+   * space above and below the body without an intro, and below the body after
+   * an intro that sets `$py`. After an intro, the body starts three bar steps
+   * below it, and the intro sets its own space with `$py`. Numbers scale the
+   * spacing token and round to a whole pixel. Inherits from main by default.
+   * `none` removes the space; `unset` leaves the CSS gutter unchanged.
    */
   $p(value?: "unset" | "none" | (string & {}) | number) {
     if (value == null) return;
     if (value === "unset") return;
     return {
       style: {
-        "--shell-gutter": getSpacingValue(value === "none" ? 0 : value),
+        "--shell-gutter": getPaddingValue(value === "none" ? 0 : value),
       },
     };
   },
 };
 
 /**
- * The main landmark shares the shell's columns and rows without containment.
+ * The main landmark, sharing the shell columns and rows without containment.
+ * It's a style container named `shell-main`, which a shell inside it with
+ * `$center="outer"` queries. A container name of your own replaces that name,
+ * so keep `shell-main` in the list, such as `[container-name:shell-main_list]`.
  */
 export const shellMain = cv({
-  class: [
-    "shell-main col-[main-start/shell-end] row-[main-start/body-end] grid grid-cols-subgrid grid-rows-subgrid min-w-0",
-    "shell-slot-state",
-    slotSpaces,
-    // Resolve registered slot lengths here; the parts inherit the totals.
-    "[--shell-header-end-space:calc(max(0px,var(--shell-end-1-space))*var(--shell-header-free-1)+max(0px,var(--shell-end-2-space))*var(--shell-header-free-1)*var(--shell-header-free-2))]",
-    "[--shell-intro-end-space:calc(max(0px,var(--shell-end-1-space))*var(--shell-intro-free-1)+max(0px,var(--shell-end-2-space))*var(--shell-intro-free-1)*var(--shell-intro-free-2))]",
-    // Nested shells inside main also clear its sticky local header. Only the
-    // first two levels publish offsets: the supported third level consumes them.
-    "[.shell:not(.shell_*)>&]:[--shell-below-a:calc(var(--shell-top)+var(--shell-head)+var(--shell-main-head))]",
-    "[.shell_.shell:not(.shell_.shell_.shell)>&]:[--shell-below-b:calc(var(--shell-top)+var(--shell-head)+var(--shell-main-head))]",
-  ],
+  class: "ui-shell-main ui-shell-slot-state",
   variants: {
     /**
-     * Sets the shared main gutter. Numbers scale the spacing token. A CSS
-     * length can use container queries on the nearest shell. Defaults to 3.
+     * Sets the text size of main and a column of 42em, and `Prose` inside main
+     * follows that text. Bars and sidebars keep the shell's size. `auto` leaves
+     * the shell's text and the shell's column, and `Prose` stays at 1rem. `lg`
+     * uses `$minSize` when the shell is narrower than 40rem. A shell inside a
+     * sized main doesn't pass the size on. Defaults to `md`, the size of
+     * reading pages, such as docs and articles. Use `auto` for an app screen
+     * that keeps the text of the shell.
+     */
+    $size: {
+      auto: "",
+      sm: "ui-shell-main--sized-main ui-shell-main--size-sm text-sm",
+      md: "ui-shell-main--sized-main ui-shell-main--size-md text-base",
+      lg: "ui-shell-main--sized-main ui-shell-main--size-lg text-lg",
+    },
+    /**
+     * Sets the text size of a `$size="lg"` main when the shell is narrower than
+     * 40rem. Use `lg` to keep the large text there. Other sizes don't change.
+     * In a directly nested shell, this measures the outer shell. Defaults to
+     * `md`.
+     */
+    $minSize: {
+      md: "",
+      lg: "",
+    },
+    /**
+     * Sets the shared main gutter. Numbers scale the spacing token, so they
+     * follow the text of main, and round to a whole pixel. A CSS length can use
+     * container queries on the nearest shell. Defaults to 3, measured at the
+     * shell's text size. Use `$py` to set the space above and below the parts
+     * apart from it.
      */
     $p(value?: "unset" | "none" | (string & {}) | number) {
       return contentVariants.$p(value);
     },
     /**
-     * Sets the shared maximum content width. Numbers scale the main's spacing
-     * token. Parts inherit this value unless they set their own `$maxWidth`.
-     * Use a number or length to keep parts aligned. Percentages resolve against
-     * each part's width; the header and intro can span end columns.
+     * Sets the space above the intro, or above the body without an intro, and
+     * below the body. Numbers scale the spacing token; other values must be CSS
+     * lengths, not percentages. Defaults to `gutter`: without an intro, the
+     * body uses its gutter on both edges. With an intro, the intro uses its own
+     * `$py`. When that is `auto`, the body ends with the space above the intro,
+     * so the page ends with the space it starts with. Otherwise, the body ends
+     * with its gutter. Any value other than `gutter` sets the space below the
+     * body, with or without an intro. `none` removes the space.
+     */
+    $py(value?: "gutter" | "none" | (string & {}) | number) {
+      if (value == null) return;
+      if (value === "gutter") return;
+      // The registered length resolves relative units at main.
+      return {
+        style: {
+          "--shell-main-py-length": getSpacingValue(
+            value === "none" ? 0 : value,
+          ),
+          "--shell-main-py": "var(--shell-main-py-length)",
+        },
+      };
+    },
+    /**
+     * Sets the shared maximum content width. Numbers scale the spacing token.
+     * Parts can override it with `$maxWidth`. Prefer lengths for alignment:
+     * percentages resolve against each part, and header or intro widths can
+     * include sidebars. Defaults to `$maxWidth` on the shell, or to 42rem, or
+     * 42em with `$size`.
      */
     $maxWidth(value?: ShellWidth) {
       return contentVariants.$maxWidth(value);
     },
   },
-  defaultVariants: { $p: 3 },
+  defaultVariants: {
+    $size: "md",
+    $minSize: "md",
+    $py: "gutter",
+    // Match the bar inset of three steps at a quarter of the shell font size
+    // each, even when main overrides that size.
+    $p(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$size === "auto") return 3;
+      return "round(calc(var(--shell-header-step)*3),1px)";
+    },
+  },
+  refine({ variants, addClass }) {
+    if (variants.$size !== "lg") return;
+    if (variants.$minSize !== "md") return;
+    // A small shell can't hold 42em at this text either, so main and the bars
+    // stay on the same edges.
+    addClass("@max-[40rem]/shell:text-base");
+  },
 });
 
-/** The sticky main header spans the contiguous unoccupied end columns. */
+/**
+ * A main header that spans adjacent unoccupied end columns and can stay in
+ * view.
+ */
 export const shellMainHeader = cv({
   extend: [seam],
-  class: [
-    content,
-    "shell-main-header col-start-1 col-end-[calc(2+var(--shell-header-free-1)+var(--shell-header-free-1)*var(--shell-header-free-2))] row-[main-header]",
-    "box-border min-h-(--shell-main-header-height) content-center py-0! z-3",
-    "[--shell-content-end-space:var(--shell-header-end-space)]",
-  ],
+  class: [content, "ui-shell-main-header"],
   variants: {
     ...contentVariants,
     /**
-     * Keeps the main header below the shell's sticky headers. Defaults to true.
+     * Sets the space above and below the content, in whole steps of the spacing
+     * token from 0 to 6. It makes the header as tall as a default control plus
+     * this space above and below it. The facing edge adds to that height. A
+     * taller part takes its extra height from the space. At the sides, the
+     * smallest space at the edge grows or shrinks by the difference from the
+     * default 3, and the content keeps the main gutter. The shell reads the
+     * height from this value to place sticky parts, so a CSS length goes to
+     * `$px`, which sets only the gutter. Defaults to the space of the shell
+     * header, or to 3 without one.
      */
-    $sticky:
-      "shell-main-header-sticky sticky inset-bs-[calc(var(--shell-top)+var(--shell-head))]",
+    // Publish spacing and edge only for sticky headers that need clearance
+    // below. Changing inherited values on the shell restyles every part.
+    $p: {
+      0: "ui-shell-main-header--p-0",
+      1: "ui-shell-main-header--p-1",
+      2: "ui-shell-main-header--p-2",
+      3: "ui-shell-main-header--p-3",
+      4: "ui-shell-main-header--p-4",
+      5: "ui-shell-main-header--p-5",
+      6: "ui-shell-main-header--p-6",
+    },
     /**
-     * Shows the header at or above a named shell-container width. Prefix the
-     * name with `max-` to show it only below that width. `true` keeps it at
-     * every width; `false` hides it at every width. A hidden header takes no
-     * space and has no sticky offset. Defaults to `true`.
+     * Draws the facing edge. `true` draws 1px; `false` draws none. `inherit`
+     * uses the inherited edge color and width. The edge adds to the height that
+     * `$p` sets. The shell reads that sum to place sticky parts, so each width
+     * has its own rule. To add a width, add a value here, and copy the rule of
+     * the `true` value in shell.css with that width.
+     */
+    $border: {
+      true: "ui-shell-main-header--border-true",
+      false: "ui-shell-main-header--border-false",
+      inherit: "ui-shell-main-header--border-inherit ak-edge-inherit",
+    },
+    /**
+     * Sets the minimum content gutter apart from `$p`, which still sets the
+     * height. Numbers scale the spacing token and round to a whole pixel.
+     * Defaults to the main gutter, with the smallest space at the edge adjusted
+     * for the space that `$p` sets. `none` removes the gutter; `unset` keeps
+     * the default.
+     */
+    $px(value?: FramePaddingValue) {
+      if (value == null) return;
+      if (value === "unset") return;
+      const gutter = getPaddingValue(value === "none" ? 0 : value);
+      return {
+        style: { "--shell-gutter": gutter, "--shell-track-gutter": gutter },
+      };
+    },
+    /**
+     * Keeps the main header below the shell's sticky headers. With a non-sticky
+     * `ShellHeader`, the main header takes the top once the header scrolls
+     * away. Defaults to true.
+     */
+    $sticky: "ui-shell-main-header--sticky",
+    /**
+     * Shows the header at or above a named shell-container width: `md`, `3xl`,
+     * `4xl`, `5xl`, or `6xl`. Prefix the name with `max-` to show it only below
+     * that width. `true` keeps it at every width; `false` hides it at every
+     * width. A hidden header takes no space and has no sticky offset. Defaults
+     * to `true`. To add a size, add its value here and its rules in shell.css,
+     * like a size of `$show` on `ShellSidebar`.
      */
     $show: {
       true: "",
-      false: "shell-main-header-hidden hidden",
-      "3xs": "shell-main-header-show-3xs @max-3xs/shell:hidden",
-      "2xs": "shell-main-header-show-2xs @max-2xs/shell:hidden",
-      xs: "shell-main-header-show-xs @max-xs/shell:hidden",
-      sm: "shell-main-header-show-sm @max-sm/shell:hidden",
-      md: "shell-main-header-show-md @max-md/shell:hidden",
-      lg: "shell-main-header-show-lg @max-lg/shell:hidden",
-      xl: "shell-main-header-show-xl @max-xl/shell:hidden",
-      "2xl": "shell-main-header-show-2xl @max-2xl/shell:hidden",
-      "3xl": "shell-main-header-show-3xl @max-3xl/shell:hidden",
-      "4xl": "shell-main-header-show-4xl @max-4xl/shell:hidden",
-      "5xl": "shell-main-header-show-5xl @max-5xl/shell:hidden",
-      "6xl": "shell-main-header-show-6xl @max-6xl/shell:hidden",
-      "7xl": "shell-main-header-show-7xl @max-7xl/shell:hidden",
-      "max-3xs": "shell-main-header-show-max-3xs @3xs/shell:hidden",
-      "max-2xs": "shell-main-header-show-max-2xs @2xs/shell:hidden",
-      "max-xs": "shell-main-header-show-max-xs @xs/shell:hidden",
-      "max-sm": "shell-main-header-show-max-sm @sm/shell:hidden",
-      "max-md": "shell-main-header-show-max-md @md/shell:hidden",
-      "max-lg": "shell-main-header-show-max-lg @lg/shell:hidden",
-      "max-xl": "shell-main-header-show-max-xl @xl/shell:hidden",
-      "max-2xl": "shell-main-header-show-max-2xl @2xl/shell:hidden",
-      "max-3xl": "shell-main-header-show-max-3xl @3xl/shell:hidden",
-      "max-4xl": "shell-main-header-show-max-4xl @4xl/shell:hidden",
-      "max-5xl": "shell-main-header-show-max-5xl @5xl/shell:hidden",
-      "max-6xl": "shell-main-header-show-max-6xl @6xl/shell:hidden",
-      "max-7xl": "shell-main-header-show-max-7xl @7xl/shell:hidden",
-    },
-    /**
-     * Sets the outer height, including the border. Defaults to the shell
-     * header.
-     */
-    $height: {
-      sm: "[.shell:has(>.shell-main>&)]:[--shell-main-header-height:calc(var(--shell-header-step)*14)] [--shell-main-header-height:calc(var(--shell-header-step)*14)]",
-      md: "[.shell:has(>.shell-main>&)]:[--shell-main-header-height:calc(var(--shell-header-step)*16)] [--shell-main-header-height:calc(var(--shell-header-step)*16)]",
-      lg: "[.shell:has(>.shell-main>&)]:[--shell-main-header-height:calc(var(--shell-header-step)*18)] [--shell-main-header-height:calc(var(--shell-header-step)*18)]",
+      false: "ui-shell-main-header--show-false hidden",
+      md: "ui-shell-main-header--show-md",
+      "3xl": "ui-shell-main-header--show-3xl",
+      "4xl": "ui-shell-main-header--show-4xl",
+      "5xl": "ui-shell-main-header--show-5xl",
+      "6xl": "ui-shell-main-header--show-6xl",
+      "max-md": "ui-shell-main-header--show-max-md",
+      "max-3xl": "ui-shell-main-header--show-max-3xl",
+      "max-4xl": "ui-shell-main-header--show-max-4xl",
+      "max-5xl": "ui-shell-main-header--show-max-5xl",
+      "max-6xl": "ui-shell-main-header--show-max-6xl",
     },
     /** Blurs the page behind the header through a translucent surface. */
     $blur: blur,
   },
-  defaultVariants: { $p: "unset", $sticky: true, $show: true },
+  defaultVariants: { $sticky: true, $show: true },
 });
 
 /** The introduction inside the main landmark, above its body. */
 export const shellMainIntro = cv({
   extend: [frameBase],
-  class: [
-    content,
-    "shell-main-intro content-start col-start-1 col-end-[calc(2+var(--shell-intro-free-1)+var(--shell-intro-free-1)*var(--shell-intro-free-2))] row-[intro] @container/shell-main-intro overflow-x-clip",
-    "[--shell-content-end-space:var(--shell-intro-end-space)]",
-  ],
-  variants: contentVariants,
-  defaultVariants: { $p: "unset" },
+  class: [content, "ui-shell-main-intro"],
+  variants: {
+    ...contentVariants,
+    /**
+     * Sets the space above and below the intro. Before a body, which always
+     * starts three bar steps lower, the intro ends that much earlier, so the
+     * space below the intro is the same up to the body's content. A space
+     * smaller than three bar steps leaves those three steps. Numbers scale the
+     * spacing token; other values must be CSS lengths, not percentages.
+     * Defaults to `auto`, the same space on both edges, which grows with the
+     * width of the intro: open sidebars beside it reduce the space, and
+     * adjacent end sidebars that start at the body don't. With `auto`, the body
+     * ends with the same space, `$py` on main replaces the space above the
+     * intro and below the body when set, and fragment targets in the intro
+     * otherwise clear the largest space. Other values don't reach the body,
+     * which then ends with `$py` on main, or with its gutter, so set the same
+     * value on `ShellMain`. `gutter` uses the gutter on both edges. `none`
+     * removes the space, so `py-*`, `pt-*`, and `pb-*` can set it. The body
+     * still adds its three bar steps below `pb-*`. These classes don't reach
+     * the body or move fragment targets, so set `pb-*` on the body to match the
+     * space above, and use a value when the intro has targets.
+     */
+    $py(value?: "auto" | "gutter" | "none" | (string & {}) | number) {
+      if (value == null) return;
+      if (value === "auto") return;
+      const space =
+        value === "gutter"
+          ? "var(--shell-gutter)"
+          : getSpacingValue(value === "none" ? 0 : value);
+      return {
+        // The body after this intro can't read the value, so it keeps its own
+        // end instead of the fluid space.
+        class: "ui-shell-main-intro--py",
+        style: {
+          // The registered length resolves relative units at the intro, and it
+          // replaces the space above that main sets.
+          "--shell-main-py-length": space,
+          "--shell-main-py": "var(--shell-main-py-length)",
+          "--shell-main-intro-space": "var(--shell-main-py-length)",
+        },
+      };
+    },
+  },
+  defaultVariants: { $p: "unset", $py: "auto" },
 });
 
 /** The main content grid, excluding the end sidebar columns. */
 export const shellMainBody = cv({
   extend: [frameBase],
-  class: [
-    content,
-    "shell-main-body content-start col-[main] row-[body] @container/shell-main-body overflow-x-clip",
-    "[--shell-content-end-space:0px]",
-  ],
-  variants: contentVariants,
-  defaultVariants: { $p: "unset" },
+  class: [content, "ui-shell-main-body"],
+  variants: {
+    ...contentVariants,
+    /**
+     * Sets what the content column is centered on while the body has free
+     * space. `shell` counts the sidebars of the shell when the body is directly
+     * inside `ShellMain`. Behind a wrapper in `ShellMain`, such as in a tab
+     * panel, the body can't read the sidebars, so it centers the column on the
+     * wrapper. `outer` makes that body ask the nearest `ShellMain` for its open
+     * sidebars, so the column stays on the center of the shell. Keep the same
+     * space between that main and the body at both sides. It has no effect on a
+     * body directly inside `ShellMain`. Defaults to `shell`.
+     */
+    $center: {
+      shell: "",
+      outer: "ui-shell-main-body--center-outer",
+    },
+  },
+  defaultVariants: { $p: "unset", $center: "shell" },
 });
 
 /**
- * A band across named main columns. Children fill the band's width, and a
- * narrower band can nest inside it. Keep nesting to two levels: deeply nested
- * subgrids can hang WebKit. Do not add a query container, auto margins, or
- * inline padding: each breaks the inherited column alignment.
+ * A band across named main columns. Children fill its width. Limit nesting to
+ * two levels to avoid WebKit hangs. A `Prose` that holds bands in a main
+ * header, intro, or body counts as a level. Query containers, auto margins, and
+ * inline padding break column alignment. In a bar, or a main header with side
+ * parts, the band is a content area in the middle track, which has no named
+ * columns, so it can't hold other bands. Its width doesn't depend on its
+ * content, so a side part can take room from it. A `min-w-*` class stops it.
  * https://bugs.webkit.org/show_bug.cgi?id=268595
+ *
+ * A band is a layer, not a frame. Its children sit in grid columns, not inside
+ * frame padding, so a frame in a band takes its corners from the frame around
+ * the band, such as the main body. A `$cover` frame would cover that frame too,
+ * past the columns of the band, so put it in a frame inside the band.
  */
 const mainBand = cv({
-  extend: [frame],
+  extend: [layer],
   class: [
-    "shell-main-band grid grid-cols-subgrid min-w-0 rounded-none! px-0!",
-    "[.shell-content>&]:contain-inline-size [.shell-main-band>&]:contain-inline-size",
-    "[&>*]:col-span-full [&>*]:min-w-0",
+    "ui-shell-main-band",
+    // Keep these as classes to sort with child utilities. Bar parts keep their
+    // content minimum unless $shrink is set.
+    "*:col-span-full *:not-[:where(.ui-shell-bar-part)]:min-w-0",
   ],
-  defaultVariants: { $p: "none" },
+  variants: {
+    /**
+     * Sets the padding above and below the band. Numbers scale the spacing
+     * token and round to a whole pixel; strings pass through as raw lengths or
+     * expressions. The band has no inline padding, which would move its
+     * columns.
+     */
+    $py(value?: string | number) {
+      if (value == null) return;
+      return {
+        class: "py-(--shell-band-py)",
+        style: { "--shell-band-py": getPaddingValue(value) },
+      };
+    },
+  },
+  // Open a color context without painting over the parent surface.
+  defaultVariants: { $layer: "transparent" },
 });
 
 /** The centered content column, including inside a wider main band. */
-export const shellMainContent = cv({
+export const shellContent = cv({
   extend: [mainBand],
-  class:
-    "shell-main-content [.shell-content>&]:col-[content] [.shell-main-band>&]:col-[content]",
+  class: "ui-shell-content",
 });
 
 /** Extends one step beyond the centered content column. */
-export const shellMainPopout = cv({
+export const shellPopout = cv({
   extend: [mainBand],
-  class:
-    "shell-main-popout [.shell-content>&]:col-[popout] [.shell-main-band>&]:col-[popout]",
+  class: "ui-shell-popout",
 });
 
-/** Extends beyond the popout column, while leaving the outer gutters. */
-export const shellMainFeature = cv({
+/** Extends beyond the popout column while leaving the outer gutters. */
+export const shellFeature = cv({
   extend: [mainBand],
-  class:
-    "shell-main-feature [.shell-content>&]:col-[feature] [.shell-main-band>&]:col-[feature]",
+  class: "ui-shell-feature",
 });
 
-/** Fills the main part's width, including its outer gutters. */
-export const shellMainFull = cv({
+/**
+ * Extends beyond the feature column to the widest span centered on the content
+ * column. Sidebar compensation stays outside it, so it matches the full band
+ * when no sidebar offsets the content.
+ */
+export const shellWide = cv({
   extend: [mainBand],
-  class:
-    "shell-main-full [.shell-content>&]:col-[full] [.shell-main-band>&]:col-[full]",
+  class: "ui-shell-wide",
+});
+
+/** Fills the main section width, including its outer gutters. */
+export const shellFull = cv({
+  extend: [mainBand],
+  class: "ui-shell-full",
 });

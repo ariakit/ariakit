@@ -16,7 +16,7 @@ import {
   DialogDismiss,
   DialogHeading,
   DialogProvider,
-  DialogScroll,
+  DialogScroller,
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import { Input } from "@ariakit/ui/components/input.ariakit.react";
 import { useState } from "react";
@@ -51,7 +51,7 @@ function RenameProjectExample() {
     <div className="flex flex-col items-start gap-2">
       <p className="ak-ink-70 text-sm">Current name: {name}</p>
       <DialogProvider store={store}>
-        <DialogDisclosure $kind="bevel">Rename project</DialogDisclosure>
+        <DialogDisclosure $lightnessPush>Rename project</DialogDisclosure>
         <Dialog unmountOnHide className="flex flex-col gap-4">
           <DialogHeading>Rename project</DialogHeading>
           <DialogDescription>
@@ -72,7 +72,7 @@ function RenameProjectExample() {
             <Input name="name" defaultValue={name} aria-label="Project name" />
             <div className="flex justify-end gap-2">
               <DialogDismiss>Cancel</DialogDismiss>
-              <Button type="submit" $layer="brand" $kind="bevel">
+              <Button type="submit" $layer="brand">
                 Save
               </Button>
             </div>
@@ -94,6 +94,20 @@ function DialogCloseButton({ label }: DialogCloseButtonProps) {
   return <DialogDismiss aria-label={label} />;
 }
 
+interface DialogLabeledCloseButtonProps {
+  /** Whether the button shows its text label. */
+  showLabel: boolean;
+}
+
+// Shows its label conditionally, so the dismiss gets children that are present
+// but false.
+// https://github.com/ariakit/ariakit/issues/8361
+function DialogLabeledCloseButton({
+  showLabel,
+}: DialogLabeledCloseButtonProps) {
+  return <DialogDismiss>{showLabel && "Close"}</DialogDismiss>;
+}
+
 export default function DialogExamples() {
   return (
     <ExampleGrid>
@@ -102,24 +116,24 @@ export default function DialogExamples() {
         description="A raised surface over a blurred wash of the page. It stretches between the viewport insets up to a maximum width."
         code={`
           <DialogProvider>
-            <DialogDisclosure $kind="bevel">View receipt</DialogDisclosure>
+            <DialogDisclosure $lightnessPush>View receipt</DialogDisclosure>
             <Dialog>
               <DialogHeading>Success</DialogHeading>
               <DialogDescription>…</DialogDescription>
-              <DialogDismiss $kind="bevel">OK</DialogDismiss>
+              <DialogDismiss $lightnessPush>OK</DialogDismiss>
             </Dialog>
           </DialogProvider>
         `}
       >
         <DialogProvider>
-          <DialogDisclosure $kind="bevel">View receipt</DialogDisclosure>
+          <DialogDisclosure $lightnessPush>View receipt</DialogDisclosure>
           <Dialog className="flex flex-col gap-4">
             <DialogHeading>Success</DialogHeading>
             <DialogDescription>
               Your payment has been processed. We have emailed your receipt.
             </DialogDescription>
             <div className="flex justify-end gap-2">
-              <DialogDismiss $kind="bevel">OK</DialogDismiss>
+              <DialogDismiss $lightnessPush>OK</DialogDismiss>
             </div>
           </Dialog>
         </DialogProvider>
@@ -130,7 +144,7 @@ export default function DialogExamples() {
         description="A dismiss without children is a square icon button at the end of the heading row."
         code={`
           <DialogProvider>
-            <DialogDisclosure $kind="bevel">Invite member</DialogDisclosure>
+            <DialogDisclosure $lightnessPush>Invite member</DialogDisclosure>
             <Dialog>
               <DialogHeading>Invite sent</DialogHeading>
               <DialogDismiss />
@@ -140,7 +154,7 @@ export default function DialogExamples() {
         `}
       >
         <DialogProvider>
-          <DialogDisclosure $kind="bevel">Invite member</DialogDisclosure>
+          <DialogDisclosure $lightnessPush>Invite member</DialogDisclosure>
           <Dialog className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
               <DialogHeading>Invite sent</DialogHeading>
@@ -158,13 +172,13 @@ export default function DialogExamples() {
         description="A field and an end-aligned action row. Save submits the form, and the dialog closes with the new name."
         code={`
           <DialogProvider>
-            <DialogDisclosure $kind="bevel">Rename project</DialogDisclosure>
+            <DialogDisclosure $lightnessPush>Rename project</DialogDisclosure>
             <Dialog>
               <DialogHeading>Rename project</DialogHeading>
               <DialogDescription>…</DialogDescription>
               <Input />
               <DialogDismiss>Cancel</DialogDismiss>
-              <Button type="submit" $layer="brand" $kind="bevel">Save</Button>
+              <Button type="submit" $layer="brand">Save</Button>
             </Dialog>
           </DialogProvider>
         `}
@@ -177,30 +191,30 @@ export default function DialogExamples() {
         description="The max-h-64 class caps the dialog. The body scrolls between the fixed heading and action, and bleeds to the side edges."
         code={`
           <DialogProvider>
-            <DialogDisclosure $kind="bevel">Release notes</DialogDisclosure>
+            <DialogDisclosure $lightnessPush>Release notes</DialogDisclosure>
             <Dialog>
               <DialogHeading>Release notes</DialogHeading>
-              <DialogScroll>
+              <DialogScroller>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
-              </DialogScroll>
-              <DialogDismiss $kind="bevel">Done</DialogDismiss>
+              </DialogScroller>
+              <DialogDismiss $lightnessPush>Done</DialogDismiss>
             </Dialog>
           </DialogProvider>
         `}
       >
         <DialogProvider>
-          <DialogDisclosure $kind="bevel">Release notes</DialogDisclosure>
+          <DialogDisclosure $lightnessPush>Release notes</DialogDisclosure>
           <Dialog className="flex max-h-64 flex-col">
             <DialogHeading>Release notes</DialogHeading>
-            <DialogScroll className="grid gap-3">
+            <DialogScroller className="grid gap-3">
               {releaseNotes.map((note) => (
                 <DialogDescription key={note}>{note}</DialogDescription>
               ))}
-            </DialogScroll>
+            </DialogScroller>
             <div className="flex justify-end gap-2">
-              <DialogDismiss $kind="bevel">Done</DialogDismiss>
+              <DialogDismiss $lightnessPush>Done</DialogDismiss>
             </div>
           </Dialog>
         </DialogProvider>
@@ -211,10 +225,10 @@ export default function DialogExamples() {
         description="Content taller than the viewport. The dialog stops at the viewport insets, and only the body scrolls."
         code={`
           <DialogProvider>
-            <DialogDisclosure $kind="bevel">Terms of service</DialogDisclosure>
+            <DialogDisclosure $lightnessPush>Terms of service</DialogDisclosure>
             <Dialog>
               <DialogHeading>Terms of service</DialogHeading>
-              <DialogScroll>
+              <DialogScroller>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
@@ -227,23 +241,23 @@ export default function DialogExamples() {
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
                 <DialogDescription>…</DialogDescription>
-              </DialogScroll>
-              <DialogDismiss $kind="bevel">Agree</DialogDismiss>
+              </DialogScroller>
+              <DialogDismiss $lightnessPush>Agree</DialogDismiss>
             </Dialog>
           </DialogProvider>
         `}
       >
         <DialogProvider>
-          <DialogDisclosure $kind="bevel">Terms of service</DialogDisclosure>
+          <DialogDisclosure $lightnessPush>Terms of service</DialogDisclosure>
           <Dialog className="flex flex-col">
             <DialogHeading>Terms of service</DialogHeading>
-            <DialogScroll className="grid gap-3">
+            <DialogScroller className="grid gap-3">
               {termsSections.map((section) => (
                 <DialogDescription key={section}>{section}</DialogDescription>
               ))}
-            </DialogScroll>
+            </DialogScroller>
             <div className="flex justify-end gap-2">
-              <DialogDismiss $kind="bevel">Agree</DialogDismiss>
+              <DialogDismiss $lightnessPush>Agree</DialogDismiss>
             </div>
           </Dialog>
         </DialogProvider>
@@ -254,18 +268,18 @@ export default function DialogExamples() {
         description="The max-w-64 class narrows the dialog below its default maximum width. It stays centered between the insets."
         code={`
           <DialogProvider>
-            <DialogDisclosure $kind="bevel">Sign out</DialogDisclosure>
+            <DialogDisclosure $lightnessPush>Sign out</DialogDisclosure>
             <Dialog>
               <DialogHeading>Sign out?</DialogHeading>
               <DialogDescription>…</DialogDescription>
               <DialogDismiss>Cancel</DialogDismiss>
-              <DialogDismiss $kind="bevel">Sign out</DialogDismiss>
+              <DialogDismiss $lightnessPush>Sign out</DialogDismiss>
             </Dialog>
           </DialogProvider>
         `}
       >
         <DialogProvider>
-          <DialogDisclosure $kind="bevel">Sign out</DialogDisclosure>
+          <DialogDisclosure $lightnessPush>Sign out</DialogDisclosure>
           <Dialog className="flex max-w-64 flex-col gap-4">
             <DialogHeading>Sign out?</DialogHeading>
             <DialogDescription>
@@ -273,7 +287,7 @@ export default function DialogExamples() {
             </DialogDescription>
             <div className="flex justify-end gap-2">
               <DialogDismiss>Cancel</DialogDismiss>
-              <DialogDismiss $kind="bevel">Sign out</DialogDismiss>
+              <DialogDismiss $lightnessPush>Sign out</DialogDismiss>
             </div>
           </Dialog>
         </DialogProvider>
@@ -284,24 +298,24 @@ export default function DialogExamples() {
         description="The dialog, its ink and its dismiss take the brand color. The backdrop does not, because it washes the page behind the dialog."
         code={`
           <DialogProvider>
-            <DialogDisclosure $kind="bevel">Upgrade</DialogDisclosure>
+            <DialogDisclosure $lightnessPush>Upgrade</DialogDisclosure>
             <Dialog $layer="brand">
               <DialogHeading>Upgrade to Pro</DialogHeading>
               <DialogDescription>…</DialogDescription>
-              <DialogDismiss $kind="bevel">Maybe later</DialogDismiss>
+              <DialogDismiss $lightnessPush>Maybe later</DialogDismiss>
             </Dialog>
           </DialogProvider>
         `}
       >
         <DialogProvider>
-          <DialogDisclosure $kind="bevel">Upgrade</DialogDisclosure>
+          <DialogDisclosure $lightnessPush>Upgrade</DialogDisclosure>
           <Dialog $layer="brand" className="flex flex-col gap-4">
             <DialogHeading>Upgrade to Pro</DialogHeading>
             <DialogDescription>
               Unlock unlimited projects and priority support.
             </DialogDescription>
             <div className="flex justify-end gap-2">
-              <DialogDismiss $kind="bevel">Maybe later</DialogDismiss>
+              <DialogDismiss $lightnessPush>Maybe later</DialogDismiss>
             </div>
           </Dialog>
         </DialogProvider>
@@ -312,7 +326,7 @@ export default function DialogExamples() {
         description="A dialog opened from another one shows on top of it. Escape closes the inner dialog first, and focus goes back to the button that opened it."
         code={`
           <DialogProvider>
-            <DialogDisclosure $kind="bevel">Project settings</DialogDisclosure>
+            <DialogDisclosure $lightnessPush>Project settings</DialogDisclosure>
             <Dialog>
               <DialogHeading>Project settings</DialogHeading>
               <DialogDescription>…</DialogDescription>
@@ -322,16 +336,16 @@ export default function DialogExamples() {
                   <DialogHeading>Delete project?</DialogHeading>
                   <DialogDescription>…</DialogDescription>
                   <DialogDismiss>Cancel</DialogDismiss>
-                  <DialogDismiss $layer="danger" $kind="bevel">Delete</DialogDismiss>
+                  <DialogDismiss $layer="danger">Delete</DialogDismiss>
                 </Dialog>
               </DialogProvider>
-              <DialogDismiss $kind="bevel">Done</DialogDismiss>
+              <DialogDismiss $lightnessPush>Done</DialogDismiss>
             </Dialog>
           </DialogProvider>
         `}
       >
         <DialogProvider>
-          <DialogDisclosure $kind="bevel">Project settings</DialogDisclosure>
+          <DialogDisclosure $lightnessPush>Project settings</DialogDisclosure>
           <Dialog className="flex flex-col gap-4">
             <DialogHeading>Project settings</DialogHeading>
             <DialogDescription>
@@ -347,13 +361,11 @@ export default function DialogExamples() {
                   </DialogDescription>
                   <div className="flex justify-end gap-2">
                     <DialogDismiss>Cancel</DialogDismiss>
-                    <DialogDismiss $layer="danger" $kind="bevel">
-                      Delete
-                    </DialogDismiss>
+                    <DialogDismiss $layer="danger">Delete</DialogDismiss>
                   </div>
                 </Dialog>
               </DialogProvider>
-              <DialogDismiss $kind="bevel">Done</DialogDismiss>
+              <DialogDismiss $lightnessPush>Done</DialogDismiss>
             </div>
           </Dialog>
         </DialogProvider>
@@ -371,13 +383,33 @@ export default function DialogExamples() {
         `}
       >
         <DialogProvider>
-          <DialogDisclosure $kind="bevel">View messages</DialogDisclosure>
+          <DialogDisclosure $lightnessPush>View messages</DialogDisclosure>
           <Dialog className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
               <DialogHeading>Messages</DialogHeading>
               <DialogCloseButton />
             </div>
             <DialogDescription>No new messages.</DialogDescription>
+          </Dialog>
+        </DialogProvider>
+      </Example>
+
+      {/* Regression fixture: an icon-only dismiss whose children are empty. */}
+      <Example
+        title="Dismiss with a conditional label"
+        description="A wrapper shows the dismiss label only on a condition. When the condition is false, the dismiss keeps its icon and default name."
+        code={`
+          <DialogDismiss>{showLabel && "Close"}</DialogDismiss>
+        `}
+      >
+        <DialogProvider>
+          <DialogDisclosure $lightnessPush>View reminders</DialogDisclosure>
+          <Dialog className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <DialogHeading>Reminders</DialogHeading>
+              <DialogLabeledCloseButton showLabel={false} />
+            </div>
+            <DialogDescription>No upcoming reminders.</DialogDescription>
           </Dialog>
         </DialogProvider>
       </Example>
