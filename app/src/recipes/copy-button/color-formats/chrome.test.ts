@@ -17,7 +17,7 @@ testClipboard(
       await copy.click();
       const copied = page.getByRole("button", { name: `Copied ${name}` });
       await expect.element(copied).toBeVisible();
-      expect(getBox(copied)).toEqual(before);
+      expect(getBox(copied).toJSON()).toEqual(before.toJSON());
       expect(await clipboard.readText()).toBe(value);
     }
   },

@@ -50,7 +50,11 @@ testClipboard(
     expect(JSON.parse(await clipboard.readText())).toEqual(json);
     // The closed list doesn't take the focus back.
     await expect.element(getCopy("Copy JSON"), { timeout: 4000 }).toHaveFocus();
-    expect(getBox(getArrow())).toEqual(arrowBefore);
+    // The click on the option can scroll the page, so compare only the inline
+    // position. The longer label grows to the other side.
+    const arrowAfter = getBox(getArrow());
+    expect(arrowAfter.x).toBe(arrowBefore.x);
+    expect(arrowAfter.width).toBe(arrowBefore.width);
     await clipboard.writeText("before");
     await getCopy("Copy JSON").click();
     await expect.element(getCopy("Copied")).toBeVisible();

@@ -16,7 +16,7 @@ testClipboard(
     await expect.element(copied).toBeVisible();
     await expect.element(copied.getByCss("svg.lucide-check")).toBeVisible();
     await expect.element(copied.getByText("Copy Rose")).not.toBeVisible();
-    expect(getBox(copied)).toEqual(before);
+    expect(getBox(copied).toJSON()).toEqual(before.toJSON());
     expect(await clipboard.readText()).toBe("#e11d48");
     // Only the pressed button reports the copy.
     await expect
@@ -36,5 +36,5 @@ test("keeps the value and the size after a failed copy", async () => {
   await expect.element(failed.getByCss("svg.lucide-x")).toBeVisible();
   // The value stays, so people can still select or type it.
   await expect.element(failed.getByText("#4f46e5")).toBeVisible();
-  expect(getBox(failed)).toEqual(before);
+  expect(getBox(failed).toJSON()).toEqual(before.toJSON());
 });
