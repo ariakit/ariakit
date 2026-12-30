@@ -56,6 +56,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./button": "./src/button.ts",
+    "./checkbox": "./src/checkbox.ts",
     "./command": "./src/command.ts",
     "./focus-trap": "./src/focus-trap.ts",
     "./focusable": "./src/focusable.ts",
