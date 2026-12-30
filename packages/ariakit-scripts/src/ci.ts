@@ -170,7 +170,7 @@ function isCLIServerPath(file: string) {
   return (
     // The order of the styles.
     file === "app/src/styles/base.css" ||
-    file === "app/src/pages/api/plus/logins.ts" ||
+    /^app\/src\/pages\/api\/plus\/(?:access|account|logins)\.ts$/.test(file) ||
     // Each request goes through this file.
     file === "app/src/worker.ts" ||
     file.startsWith("app/migrations/") ||

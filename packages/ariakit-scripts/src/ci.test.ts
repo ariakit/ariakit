@@ -607,6 +607,8 @@ test("runs CLI checks for the server and the files of the CLI", () => {
     "app/src/pages/sign-in/[...path].astro",
     "app/src/pages/api/auth/[...all].ts",
     "app/src/pages/api/cli/v1/list.ts",
+    "app/src/pages/api/plus/access.ts",
+    "app/src/pages/api/plus/account.ts",
     "app/src/pages/api/plus/logins.ts",
     "app/src/worker.ts",
     "app/src/lib/auth.ts",
