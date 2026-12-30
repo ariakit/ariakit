@@ -65,6 +65,7 @@
     "./focusable": "./src/focusable.ts",
     "./group": "./src/group.ts",
     "./heading": "./src/heading.ts",
+    "./popover": "./src/popover.ts",
     "./portal": "./src/portal.ts",
     "./role": "./src/role.ts",
     "./separator": "./src/separator.ts",
