@@ -44,7 +44,7 @@ const captureDirectory = visualProject
 const captureEnvironment = captureDirectory
   ? await measureEnvironment({
       appPackageFile: path.join(process.cwd(), "package.json"),
-      applicationFontPackage: "@fontsource-variable/inter",
+      applicationFontPackage: "@fontsource-variable/geist",
       outputDirectory: captureDirectory,
     })
   : undefined;

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
+import { expectTocBarStill } from "#app/test-utils/browser/toc.ts";
 
 // Returns the names of the links whose rows the bar covers but whose headings
 // start below the scroll viewport, and how many rows the bar covers.
@@ -34,6 +35,18 @@ function getHiddenBarLinks(dialog: Locator) {
   return { covered, hidden };
 }
 
+// Returns the distance from the bottom of the scroll viewport to the first
+// heading that starts below it.
+function getFirstHeadingOffsetBelow(dialog: Locator) {
+  const element = dialog.element();
+  const bottom = element.firstElementChild?.getBoundingClientRect().bottom ?? 0;
+  for (const heading of element.querySelectorAll("h2")) {
+    const offset = heading.getBoundingClientRect().top - bottom;
+    if (offset >= 0) return offset;
+  }
+  throw new Error("Missing a heading below the scroll viewport");
+}
+
 test("follows the scroll container of the dialog", async () => {
   await page.getByRole("button", { name: "Read the terms" }).click();
   const dialog = page.getByRole("dialog", { name: "Terms of service" });
@@ -54,13 +67,24 @@ test("follows the scroll container of the dialog", async () => {
 });
 
 test("covers only the sections on screen once the dialog opens", async () => {
-  // At this height, a heading starts just below the scroll viewport. The dialog
-  // opens from a smaller scale, which moves the heading up until the animation
-  // ends.
-  await page.viewport(1100, 620);
-  await page.getByRole("button", { name: "Read the terms" }).click();
+  const width = 1100;
+  const height = 620;
+  await page.viewport(width, height);
+  const button = page.getByRole("button", { name: "Read the terms" });
   const dialog = page.getByRole("dialog", { name: "Terms of service" });
+  await button.click();
   await expect.poll(() => dialog.element().getAnimations().length).toBe(0);
+  // Resize the window so a heading starts 4px below the scroll viewport, with
+  // any font. The dialog opens from a smaller scale, which moves the heading up
+  // into the viewport until the animation ends.
+  const offset = getFirstHeadingOffsetBelow(dialog);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await page.viewport(width, Math.round(height + offset - 4));
+  await button.click();
+  await expect.poll(() => dialog.element().getAnimations().length).toBe(0);
+  // The bar glides to its new range after the dialog animation ends.
+  await expectTocBarStill(dialog.getByRole("navigation", { name: "Sections" }));
   const rows = getHiddenBarLinks(dialog);
   expect(rows?.covered).toBeGreaterThan(0);
   expect(rows?.hidden).toEqual([]);

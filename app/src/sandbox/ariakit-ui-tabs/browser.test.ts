@@ -1060,8 +1060,11 @@ function scrollStripFromStart(list: Locator, left: number) {
 // Scrolls a tab strip to a distance from its end.
 function scrollStripFromEnd(list: Locator, distance: number) {
   const node = list.element();
+  // These lengths are rounded, so their difference can stop short of the end in
+  // Firefox. A scroll past the end stops at the exact end.
   const end = node.scrollWidth - node.clientWidth;
-  node.scrollTo({ left: end - distance, behavior: "instant" });
+  const left = distance ? end - distance : node.scrollWidth;
+  node.scrollTo({ left, behavior: "instant" });
 }
 
 // Brings an area into view and scrolls it at once. A wheel scroll can animate
