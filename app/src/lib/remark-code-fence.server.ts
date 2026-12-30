@@ -9,6 +9,7 @@
  */
 import { highlight } from "@ariakit/ui/utils/highlight.server";
 import { isObject } from "@ariakit/utils";
+import { cx } from "clava";
 import type {
   CodeFenceFile,
   CodeFenceProps,
@@ -58,6 +59,12 @@ export interface RemarkCodeFencesOptions {
    * the name of an MDX component element, such as a name with a Figure suffix.
    */
   features?: (string | RegExp)[];
+  /**
+   * The MDX components that go in a `ShellFull` of their own at the top level
+   * of body content, from one edge of main to the other. A pattern matches the
+   * name of an MDX component element, such as a name with a Spread suffix.
+   */
+  spreads?: (string | RegExp)[];
 }
 
 interface ParsedFence {
@@ -76,6 +83,7 @@ interface ComponentNames {
   prose: string;
   popout: string;
   feature: string;
+  full: string;
 }
 
 // Adds the names that a binding pattern declares, such as `{ a, b: [c] }`.
@@ -162,6 +170,7 @@ function getComponentNames(tree: MdastNode): ComponentNames {
     prose: getName("CodeFenceProse"),
     popout: getName("CodeFencePopout"),
     feature: getName("CodeFenceFeature"),
+    full: getName("CodeFenceFull"),
   };
 }
 
@@ -214,25 +223,28 @@ interface SplitBodyContentParams {
   tree: MdastNode;
   isPopout: (node: MdastNode) => boolean;
   isFeature: (node: MdastNode) => boolean;
+  isSpread: (node: MdastNode) => boolean;
   names: ComponentNames;
 }
 
 // Puts each run of text in a Prose in the content column, each fence and popout
-// component in a ShellPopout, and each feature in a ShellFeature. A band around
-// them spaces them with the gap of a Prose, so the text keeps the rhythm of one
-// Prose column. It is the first of the two band levels that a shell allows, and
-// it spans the widest part, because the parts can only use the column lines
-// inside it. Unlike the Code Blocks in Prose example, the parts aren't in one
-// Prose, because the figures in the bands would take the text of the Prose,
-// such as its line height.
+// component in a ShellPopout, each feature in a ShellFeature, and each spread
+// in a ShellFull. A band around them spaces them with the gap of a Prose, so
+// the text keeps the rhythm of one Prose column. It is the first of the two
+// band levels that a shell allows, and it spans the widest part, because the
+// parts can only use the column lines inside it. Unlike the Code Blocks in
+// Prose example, the parts aren't in one Prose, because the figures in the
+// bands would take the text of the Prose, such as its line height.
 function splitBodyContent({
   tree,
   isPopout,
   isFeature,
+  isSpread,
   names,
 }: SplitBodyContentParams) {
   let hasPopout = false;
   let hasFeature = false;
+  let hasSpread = false;
   const moduleNodes: MdastNode[] = [];
   const parts: MdastNode[] = [];
   let run: MdastNode[] = [];
@@ -254,27 +266,37 @@ function splitBodyContent({
       flush();
       hasFeature = true;
       parts.push(createWrapper(names.feature, "", [child]));
+    } else if (isSpread(child)) {
+      flush();
+      hasSpread = true;
+      parts.push(createWrapper(names.full, "", [child]));
     } else {
       run.push(child);
     }
   }
   flush();
-  const band = hasFeature ? names.feature : names.popout;
+  const getBand = () => {
+    if (hasSpread) return names.full;
+    if (hasFeature) return names.feature;
+    return names.popout;
+  };
+  const className = cx(
+    "ui-spacing-em gap-y-5 *:ui-prose-box:my-[calc((1.75em-1cap)/2)]",
+    // The shell takes a full band at the end of the body for one that touches
+    // the footer, and removes the space below it. This one ends with text.
+    hasSpread && "pb-16",
+  );
   // Like a box in a Prose, each part that isn't a Prose takes the leading of
   // the text on each side, so a code block sits as far from the text as two
   // paragraphs. The band keeps its own text, which the parts inherit, so the
   // parts measure the leading at the line height of a Prose, 1.75, not at the
   // line height of the band.
-  const body = createWrapper(
-    band,
-    "ui-spacing-em gap-y-5 *:ui-prose-box:my-[calc((1.75em-1cap)/2)]",
-    parts,
-  );
+  const body = createWrapper(getBand(), className, parts);
   tree.children = [...moduleNodes, body];
   tree.children.unshift(createImport("Prose", names.prose, proseModule));
   // Each band is imported only when the content uses it, as a part or around
   // the parts.
-  if (hasPopout || !hasFeature) {
+  if (hasPopout || (!hasFeature && !hasSpread)) {
     tree.children.unshift(
       createImport("ShellPopout", names.popout, shellModule),
     );
@@ -283,6 +305,9 @@ function splitBodyContent({
     tree.children.unshift(
       createImport("ShellFeature", names.feature, shellModule),
     );
+  }
+  if (hasSpread) {
+    tree.children.unshift(createImport("ShellFull", names.full, shellModule));
   }
 }
 
@@ -398,6 +423,7 @@ export function remarkCodeFences({
   isBodyContent,
   popouts = [],
   features = [],
+  spreads = [],
 }: RemarkCodeFencesOptions = {}) {
   return (tree: MdastNode, file: FenceFile) => {
     // Plain Markdown has no components, so only MDX files get the blocks.
@@ -524,6 +550,7 @@ export function remarkCodeFences({
         tree,
         isPopout: (node) => fences.has(node) || matches(node, popouts),
         isFeature: (node) => matches(node, features),
+        isSpread: (node) => matches(node, spreads),
         names,
       });
     }

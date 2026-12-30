@@ -765,7 +765,7 @@ const hasSidebar = sidebar && navigation.length > 0;
             </ShellMainIntro>
           )}
           <ShellMainBody
-            className="gap-y-8 pb-16"
+            className="relative gap-y-8 pb-16"
             data-app-hero-line={heroLine || undefined}
           >
             {/* The examples heading is out of the flow, so it doesn't add a
@@ -773,11 +773,14 @@ const hasSidebar = sidebar && navigation.length > 0;
                 contents scrolls, so it reaches the top of the page before the
                 first row of examples and doesn't tie with it. The body of
                 main counts the columns of a tile gallery in this band. See
-                gallery.css. */}
+                gallery.css. The text after the gallery starts a new part of
+                the page, so the band has space below it. The first heading of
+                the text can't add this space, because the text is in a band of
+                its own, not right beside the gallery. */}
             {examples.length > 0 ? (
               <GalleryBand
                 data-tile-band={tileGallery || undefined}
-                className="relative gap-y-[1.75rem]"
+                className="relative gap-y-[1.75rem] not-last:mb-(--app-intro-space)"
               >
                 <h2 id={examplesId} class="sr-only -top-4">
                   Examples

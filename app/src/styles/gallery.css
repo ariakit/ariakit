@@ -192,7 +192,7 @@
    scroll sideways without the clip. The shell can't clip them instead: a clip on
    one axis around the sticky header and the top ruler hides their lines and
    makes them shake in Safari. See shell.css. */
-[data-tile-bounding-boxes] .ui-shell-main-body {
+[data-tile-bounding-boxes] > .ui-shell-main > .ui-shell-main-body {
   overflow: clip;
   --app-ruler-reach: min(4px, var(--app-ruler-side));
   padding-inline: var(--app-ruler-reach);
