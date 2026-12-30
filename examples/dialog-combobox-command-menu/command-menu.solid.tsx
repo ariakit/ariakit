@@ -1,0 +1,101 @@
+/**
+ * @license
+ * This file is part of Ariakit Plus. For the full license, see
+ * https://ariakit.com/plus/license
+ */
+import * as Ariakit from "@ariakit/solid";
+import type { JSX } from "@solidjs/web";
+import { clsx } from "clsx";
+import { omit } from "solid-js";
+
+export interface CommandMenuProps extends Ariakit.DialogProps {
+  open?: Ariakit.DialogStoreProps["open"];
+  onOpenChange?: Ariakit.DialogStoreProps["setOpen"];
+  onSearch?: Ariakit.ComboboxProviderProps["setInputValue"];
+}
+
+export function CommandMenu(props: CommandMenuProps) {
+  const rest = omit(props, "open", "onOpenChange", "onSearch", "children");
+  const dialog = Ariakit.createDialogStore({
+    get open() {
+      return props.open;
+    },
+    get setOpen() {
+      return props.onOpenChange;
+    },
+  });
+  return (
+    <Ariakit.Dialog
+      unmountOnHide
+      backdrop={(attrs) => <div {...attrs} class="backdrop" />}
+      {...rest}
+      store={dialog}
+      class={clsx("dialog", props.class)}
+    >
+      <Ariakit.ComboboxProvider
+        disclosure={dialog}
+        focusLoop={false}
+        compositeElementInFocusOrder={false}
+        resetValueOnHide
+        setInputValue={props.onSearch}
+      >
+        {props.children}
+      </Ariakit.ComboboxProvider>
+    </Ariakit.Dialog>
+  );
+}
+
+export interface CommandMenuInputProps extends Ariakit.ComboboxProps {}
+
+export function CommandMenuInput(props: CommandMenuInputProps) {
+  return (
+    <div class="combobox-wrapper">
+      <Ariakit.Combobox
+        autoSelect="always"
+        {...props}
+        class={clsx("combobox", props.class)}
+      />
+      <Ariakit.DialogDismiss class="button secondary escape">
+        Esc
+      </Ariakit.DialogDismiss>
+    </div>
+  );
+}
+
+export interface CommandMenuListProps extends Ariakit.ComboboxListProps {}
+
+export function CommandMenuList(props: CommandMenuListProps) {
+  return <Ariakit.ComboboxList {...props} class={clsx("list", props.class)} />;
+}
+
+export interface CommandMenuGroupProps extends Ariakit.ComboboxGroupProps {
+  label?: JSX.Element;
+}
+
+export function CommandMenuGroup(props: CommandMenuGroupProps) {
+  const rest = omit(props, "label");
+  return (
+    <Ariakit.ComboboxGroup {...rest} class={clsx("group", props.class)}>
+      {props.label && (
+        <Ariakit.ComboboxGroupLabel class="group-label">
+          {props.label}
+        </Ariakit.ComboboxGroupLabel>
+      )}
+      {props.children}
+    </Ariakit.ComboboxGroup>
+  );
+}
+
+export interface CommandMenuItemProps extends Ariakit.ComboboxItemProps {}
+
+export function CommandMenuItem(props: CommandMenuItemProps) {
+  return (
+    <Ariakit.ComboboxItem
+      hideOnClick
+      focusOnHover
+      blurOnHoverEnd={false}
+      {...props}
+      class={clsx("list-item", props.class)}
+    />
+  );
+}
