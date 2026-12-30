@@ -263,3 +263,35 @@ test("remeasures mounted rows without rereading offscreen items", async () => {
   await expect.poll(() => list.style.height).toBe("3000px");
   expect(reads).toBe(before);
 });
+
+test("restoring a filtered list never mounts the entire measured range", async () => {
+  const items = Array.from({ length: 1000 }, (_, i) => ({ id: `row-${i}` }));
+  const [filtered, setFiltered] = createSignal(false);
+  const mounted = new Set<string>();
+  const root = mount(() => (
+    <div style={{ height: "60px", overflow: "auto" }}>
+      <CollectionRenderer
+        items={filtered() ? items.slice(-1) : items}
+        estimatedItemSize={20}
+        overscan={0}
+      >
+        {(item) => {
+          mounted.add(item.id);
+          return (
+            <div ref={item.ref} style={{ ...item.style, height: "20px" }}>
+              {item.id},
+            </div>
+          );
+        }}
+      </CollectionRenderer>
+    </div>
+  ));
+  const firstPage = "row-0,row-1,row-2,";
+  await expect.poll(() => root.textContent).toBe(firstPage);
+  setFiltered(true);
+  await expect.poll(() => root.textContent).toBe("row-999,");
+  mounted.clear();
+  setFiltered(false);
+  await expect.poll(() => root.textContent).toBe(firstPage);
+  expect(mounted.size).toBe(3);
+});

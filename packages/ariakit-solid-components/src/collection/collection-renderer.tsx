@@ -1118,6 +1118,12 @@ export function useCollectionRenderer<T extends Item = any>(
           (_, index) => (count < 0 ? length - index - 1 : index),
         );
       }
+      // After filtering, the old layout has no offsets for restored rows.
+      // Searching it would treat every missing offset as zero and mount
+      // offscreen rows until the measurement effect publishes the new layout.
+      if (props.itemSize == null && data().indices !== itemIndices().indices) {
+        return previous ?? [];
+      }
       const first = findNearestIndex(list, current.start, getItemOffset);
       let last = first;
       while (last < length && getItemOffset(last) < current.end) last++;
