@@ -17,7 +17,7 @@ import {
 } from "@ariakit/ui/components/skeleton.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { cx } from "clava";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StripePayment } from "#app/components/stripe-payment.react.tsx";
 import type { License } from "#app/lib/license.ts";
 import { getOwn } from "#app/lib/object.ts";
@@ -86,7 +86,7 @@ interface SessionFormProps {
 
 /** Starts the payment of a license, and gives it to Stripe's form. */
 function SessionForm({ license, userId, onError }: SessionFormProps) {
-  const { page, setOffer, finish, refresh } = useFlow();
+  const { page, setOffer, finish, reload, refresh } = useFlow();
   const { code } = page.params;
   const [session, setSession] = useState<Session | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -134,9 +134,23 @@ function SessionForm({ license, userId, onError }: SessionFormProps) {
     return () => controller.abort();
   }, [license, code, userId, setOffer, refresh, onError]);
 
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+
   const onComplete = async () => {
     if (!session) return;
     const checkout = await completeCheckout(session.sessionId);
+    if (left.current) {
+      // The buyer went on, such as to the sign-in with another account, and
+      // stays there. The account of this payment gets the license in any case.
+      void reload();
+      return;
+    }
     if (checkout) {
       finish(checkout);
       return;

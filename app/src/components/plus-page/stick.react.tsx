@@ -128,11 +128,24 @@ function ease(progress: number) {
   return 1 - (-2 * progress + 2) ** 3 / 2;
 }
 
+/** The keys that scroll the page, or go to another control of it. */
+const moveKeys = new Set([
+  "ArrowDown",
+  "ArrowUp",
+  "End",
+  "Home",
+  "PageDown",
+  "PageUp",
+  "Tab",
+  " ",
+]);
+
 let stopScroll: (() => void) | null = null;
 
 /**
  * Scrolls the page to a place that can move on the way, because the boxes above
- * it change their size at the same time. It stops when the person scrolls.
+ * it change their size at the same time. It stops when the person scrolls or
+ * goes to another control.
  */
 export function scrollPage(getTop: () => number | null, onEnd?: () => void) {
   stopScroll?.();
@@ -145,6 +158,12 @@ export function scrollPage(getTop: () => number | null, onEnd?: () => void) {
   stopScroll = stop;
   window.addEventListener("wheel", stop, { passive: true, signal });
   window.addEventListener("touchstart", stop, { passive: true, signal });
+  const onKeyDown = (event: KeyboardEvent) => {
+    // Such as in a menu, whose keys do not scroll the page.
+    if (event.defaultPrevented) return;
+    if (moveKeys.has(event.key)) stop();
+  };
+  window.addEventListener("keydown", onKeyDown, { signal });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const from = window.scrollY;
   const startTime = performance.now();

@@ -21,6 +21,7 @@ import { McpIcon } from "#app/icons/mcp.react.tsx";
 import { authClient } from "#app/lib/auth-client.react.ts";
 import { getAuthErrorText } from "#app/lib/auth-errors.ts";
 import { getCliCommand, getClientName } from "#app/lib/cli.ts";
+import { givesPlus } from "#app/lib/membership.ts";
 import { DEVICE_PATH } from "#app/lib/paths.ts";
 import { UNKNOWN_ERROR_TEXT } from "#app/lib/plus-client.react.ts";
 import type { DeviceAnswer, DeviceState } from "#app/lib/plus-page.ts";
@@ -242,7 +243,7 @@ function Answer({ device, answer, takesFocus }: AnswerProps) {
     ? `${getClientName(client)} on ${system}`
     : getClientName(client);
   // Only the MCP server needs a license.
-  const licensed = client !== "mcp" || memberships.length > 0;
+  const licensed = client !== "mcp" || memberships.some(givesPlus);
   if (licensed) {
     return (
       <Message
@@ -263,7 +264,8 @@ function Answer({ device, answer, takesFocus }: AnswerProps) {
         className="justify-self-center"
         render={<PageLink href={getLicenseHref(null)} />}
       >
-        Choose a license
+        {/* A payment waits for a bank, or the owner of a team has no seat. */}
+        {memberships.length ? "Go to your account" : "Choose a license"}
       </Button>
     </Message>
   );

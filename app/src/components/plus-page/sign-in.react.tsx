@@ -51,10 +51,11 @@ const providers = [
  * creates the account here.
  */
 function Providers() {
-  const { busy, setBusy } = useFlow();
+  const { busy, setBusy, getSignInHref } = useFlow();
   return (
     <form
       method="post"
+      action={getSignInHref("email")}
       // GitHub and Google have their own pages, and the client router cannot
       // follow a form to another site.
       data-astro-reload=""
@@ -414,7 +415,7 @@ export function SignInPanel() {
   const form = <SignInForm key={signInStep} />;
   if (signInStep === "code" || signInStep === "password") return form;
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PreviousAccount />
       <Providers />
       <Or />

@@ -112,6 +112,15 @@ export async function createVisitor(
   return `${id}@example.com`;
 }
 
+/** Waits until the scripts of the page run. Its content shows before that. */
+export async function waitForScripts(page: Page) {
+  // Astro removes the attribute of the island once it hydrates.
+  await page
+    .locator("astro-island:not([ssr])")
+    .first()
+    .waitFor({ state: "attached" });
+}
+
 /** The button that only the account page has. */
 export function getSignOut(page: Page) {
   return page.getByRole("button", { name: "Sign out", exact: true });
@@ -185,6 +194,41 @@ export function addPurchase(email: string, license: "personal" | "team") {
       .run(id, userId, license, `pi_${id}`);
   });
   return id;
+}
+
+/** Adds a payment of an account that waits for a bank. */
+export function addPendingCheckout(
+  email: string,
+  license: "personal" | "team",
+) {
+  changeAccount(email, (client, userId) => {
+    client
+      .prepare(
+        "insert into pending_checkout (session_id, user_id, license) values (?, ?, ?)",
+      )
+      .run(`cs_${crypto.randomUUID()}`, userId, license);
+  });
+}
+
+/** Invites an account to a new team, whose owner is gone. */
+export function addInvitation(email: string, name: string) {
+  const id = crypto.randomUUID();
+  const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+  changeAccount(email, (client) => {
+    client
+      .prepare(
+        "insert into purchase (id, license, grant_reason) values (?, 'team', 'A test')",
+      )
+      .run(id);
+    client
+      .prepare("insert into team (id, name, purchase_id) values (?, ?, ?)")
+      .run(id, name, id);
+    client
+      .prepare(
+        "insert into invitation (id, team_id, email, expires_at) values (?, ?, ?, ?)",
+      )
+      .run(id, id, email, expiresAt);
+  });
 }
 
 /** Gives a team to an account, and seats to it and the other accounts. */

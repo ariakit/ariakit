@@ -51,6 +51,8 @@ export async function getPlusAccount(
   person: TeamUser,
 ): Promise<PlusAccount> {
   const userId = person.id;
+  // Before the queries, so that a change after them is always newer.
+  const readAt = Date.now();
   const [hasPersonal, teams, pending, invitations, logins, methods, customer] =
     await Promise.all([
       hasPersonalLicense(database, userId),
@@ -73,6 +75,7 @@ export async function getPlusAccount(
     logins,
     methods,
     billing: !!customer,
+    readAt,
   };
 }
 

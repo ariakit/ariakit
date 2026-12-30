@@ -65,7 +65,11 @@ const isPublic =
         event.loader = async () => {
           await loader();
           const { newDocument } = event;
-          if (!newDocument || hasPage(newDocument)) return;
+          if (!newDocument) return;
+          // A link works before React takes over the page. The boxes that stay
+          // would then get the data of the next step too early.
+          const isReady = !document.querySelector("astro-island[ssr]");
+          if (isReady && hasPage(newDocument)) return;
           event.preventDefault();
         };
       });

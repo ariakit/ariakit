@@ -103,6 +103,8 @@ export interface FlowValue {
   joinTeam: (invitationId: string) => Promise<string | null>;
   /** Reads the account again. */
   reload: () => Promise<PlusAccount | null>;
+  /** The server saved a password of the person. */
+  onPasswordSave: () => void;
   signOut: (everywhere: boolean) => Promise<string | null>;
   deleted: boolean;
   onDelete: () => void;
@@ -111,8 +113,8 @@ export interface FlowValue {
   dismissDuplicate: () => void;
   problem: PageProblem | null;
 
-  /** The step of the sign-in, when the page has one. */
-  signInStep: SignInStep | null;
+  /** The step of the sign-in that the form of the page shows. */
+  signInStep: SignInStep;
   signInError: SignInError | null;
   clearSignInError: () => void;
   getSignInHref: (step: SignInStep, changesAccount?: boolean) => string;
@@ -192,6 +194,8 @@ function focusStep(step: string) {
   if (!matchMedia("(pointer: fine)").matches) return;
   const element = findStep("step", step);
   if (!element) return;
+  // The step can focus its own field.
+  if (element.contains(document.activeElement)) return;
   const field =
     element.querySelector<HTMLElement>("input, a[href]") ??
     element.querySelector<HTMLElement>("button");
@@ -233,6 +237,13 @@ function getPageState(page: ServedPage): PageState {
   return { page, account: page.account, result: page.flash.result ?? null };
 }
 
+/** The answers can come in another order than the server read them. */
+function getNewest(current: PlusAccount | null, next: PlusAccount | null) {
+  if (!current) return next;
+  if (!next) return next;
+  return current.readAt > next.readAt ? current : next;
+}
+
 /** The home shows these above everything else. */
 const homeProblems = new Set<PageProblem | null>([
   "invitation",
@@ -253,7 +264,9 @@ function getMode({ page, result }: PageState): Mode {
 }
 
 /** Whether the person had something before the path of a page. */
-function isShortPath({ account, flash }: ServedPage) {
+function isShortPath({ account, flash, place }: ServedPage) {
+  // Only the long path has the sign-in.
+  if (getSignInStep(place)) return false;
   const memberships = account?.memberships ?? [];
   return memberships.some(({ id }) => id !== flash.membershipId);
 }
@@ -268,6 +281,7 @@ const emptyAccount: PlusAccount = {
   logins: [],
   methods: { providers: [], password: false },
   billing: false,
+  readAt: 0,
 };
 
 // The browser waits for an answer as long as the server sends nothing.
@@ -300,7 +314,11 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
   const mode = deleted ? "signIn" : getMode(state);
 
   const applyPage = (next: ServedPage) => {
-    setState(getPageState(next));
+    setState(({ page, account }) => {
+      const state = getPageState(next);
+      if (page.user?.id !== next.user?.id) return state;
+      return { ...state, account: getNewest(account, next.account) };
+    });
     setOffers(toOffers(next.offers));
     setShort(isShortPath(next));
     setBoughtId(next.flash.membershipId ?? null);
@@ -355,24 +373,31 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
     return result && result !== "joined" ? (membership?.license ?? null) : null;
   };
   const license = getLicense();
-  const step: Step = !license ? "license" : user ? "payment" : "account";
+  const getStep = (): Step => {
+    // A person can also sign in before the choice of a license.
+    if (!license) return signInStep && !preview ? "account" : "license";
+    return user ? "payment" : "account";
+  };
+  const step = getStep();
 
-  // The next step is the current one, wherever the person was before.
-  const [lastStep, setLastStep] = useState(step);
-  if (step !== lastStep) {
-    setLastStep(step);
+  // The next step is the current one, wherever the person was before. A license
+  // is progress too, for a person who opened the sign-in before the choice.
+  const stepKey = `${license}:${step}`;
+  const [lastStepKey, setLastStepKey] = useState(stepKey);
+  if (stepKey !== lastStepKey) {
+    setLastStepKey(stepKey);
     setActive(null);
   }
 
   // The page follows the person to the next step, and focuses it.
-  const scrolledStep = useRef(step);
+  const scrolledStepKey = useRef(stepKey);
   const isLongPath = mode === "path" && !short;
   useEffect(() => {
-    if (step === scrolledStep.current) return;
-    scrolledStep.current = step;
+    if (stepKey === scrolledStepKey.current) return;
+    scrolledStepKey.current = stepKey;
     if (!isLongPath) return;
     goToBox(step, () => focusStep(step));
-  }, [step, isLongPath]);
+  }, [stepKey, step, isLongPath]);
 
   // A person who arrives with finished steps starts at the open one, without a
   // scroll.
@@ -432,41 +457,43 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
     return () => clearTimeout(timer);
   }, [promotionEnd, paying, refresh, getNow]);
 
+  const showAccount = useCallback((next: PlusAccount) => {
+    setState((current) => {
+      const { account } = current;
+      // The person signed out in the meantime.
+      if (!account) return current;
+      return { ...current, account: getNewest(account, next) };
+    });
+  }, []);
+
   const userId = page.user?.id;
-  const lastRead = useRef<AbortController>(null);
-  const lastReadTime = useRef(served.now);
   const reload = useCallback(async () => {
     if (!userId) return null;
-    // An older answer can be from before the last change.
-    lastRead.current?.abort();
-    const controller = new AbortController();
-    lastRead.current = controller;
-    const next = await readAccount(userId, controller.signal);
-    if (controller.signal.aborted) return null;
-    lastReadTime.current = getNow();
+    const next = await readAccount(userId);
     if (next === "signedOut") {
       refresh();
       return null;
     }
     if (next) {
-      setState((current) => ({ ...current, account: next }));
+      showAccount(next);
     }
     return next;
-  }, [userId, refresh, getNow]);
+  }, [userId, refresh, showAccount]);
 
   // Other people change a team, and a bank confirms a payment, while the page
   // is in the background.
   const isHome = mode === "home";
+  const { readAt } = account;
   useEffect(() => {
     if (!isHome) return;
     const onChange = () => {
       if (document.visibilityState !== "visible") return;
-      if (getNow() - lastReadTime.current < 20_000) return;
+      if (getNow() - readAt < 20_000) return;
       void reload();
     };
     document.addEventListener("visibilitychange", onChange);
     return () => document.removeEventListener("visibilitychange", onChange);
-  }, [isHome, reload, getNow]);
+  }, [isHome, readAt, reload, getNow]);
 
   const runAction = async (action: TeamAction) => {
     const error = await sendTeamAction(action);
@@ -497,7 +524,8 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
   const getLicenseHref = (next: License | null) => {
     const { code } = params;
     if (next) {
-      const openStep = page.user ? "payment" : "email";
+      // A person whose code is on its way does not ask for it again.
+      const openStep = page.user ? "payment" : (signInStep ?? "email");
       return getPlaceHref(
         { view: "checkout", license: next, step: openStep },
         { code },
@@ -509,6 +537,19 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       { code },
     );
   };
+
+  const getSignInHref = (
+    next: SignInStep,
+    changesAccount = params.changesAccount,
+  ) => {
+    const target =
+      place.view === "account"
+        ? ({ view: "signIn", step: next } as const)
+        : { ...place, step: next };
+    return getPlaceHref(target, { ...params, changesAccount });
+  };
+  // The first page of the checkout has the form too, before its own address.
+  const formStep = signInStep ?? "email";
 
   const value: FlowValue = {
     page,
@@ -543,6 +584,7 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       // The first license of a person is the end of a path.
       const ends = !memberships.length;
       const known = new Set(memberships.map(({ id }) => id));
+      const { href } = window.location;
       const error = await sendTeamAction({ action: "accept", invitationId });
       if (error || !invitation || !userId) {
         const next = await reload();
@@ -561,6 +603,11 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
         refresh();
         return null;
       }
+      if (window.location.href !== href) {
+        // The person went on, such as to a payment, and stays there.
+        showAccount(next);
+        return null;
+      }
       const joined = next.memberships.find(({ id }) => !known.has(id));
       setBoughtId(joined?.id ?? null);
       setProblem(null);
@@ -570,14 +617,21 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       } else {
         restoreFocus();
       }
-      setState((current) => ({
-        ...current,
-        account: next,
-        result: ends ? "joined" : null,
-      }));
+      showAccount(next);
+      setState((current) => ({ ...current, result: ends ? "joined" : null }));
       return null;
     },
     reload,
+    onPasswordSave: () => {
+      // The answer about the account can get lost, and the password is there.
+      setState((current) => {
+        const { account } = current;
+        if (!account) return current;
+        const methods = { ...account.methods, password: true };
+        return { ...current, account: { ...account, methods } };
+      });
+      void reload();
+    },
     signOut: async (everywhere) => {
       const { error } = everywhere
         ? await authClient.revokeSessions()
@@ -599,16 +653,10 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       restoreFocus();
     },
     problem,
-    signInStep,
+    signInStep: formStep,
     signInError,
     clearSignInError: () => setSignInError(null),
-    getSignInHref: (next, changesAccount = params.changesAccount) => {
-      const target =
-        place.view === "account"
-          ? ({ view: "signIn", step: next } as const)
-          : { ...place, step: next };
-      return getPlaceHref(target, { ...params, changesAccount });
-    },
+    getSignInHref,
     busy,
     setBusy,
     submitSignIn: async (form, data) => {
@@ -621,7 +669,7 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       };
       // The sign-in with a code is the only one that needs no check.
       const sendsCode = data.get("action") === SEND_CODE_ACTION;
-      if (signInStep !== "code" || sendsCode) {
+      if (formStep !== "code" || sendsCode) {
         try {
           data.set(BOT_CHECK_FIELD, await getBotCheckToken());
         } catch {
@@ -630,19 +678,20 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
         }
       }
       const timer = setTimeout(() => fail({ status: 503 }), ANSWER_TIMEOUT);
-      await navigate(getPlaceHref(place, params), {
+      await navigate(getSignInHref(formStep), {
         formData: data,
         sourceElement: form,
         // Back goes to the step before the code or the password, which is over
         // after them.
-        history: signInStep === "email" ? "auto" : "replace",
+        history: formStep === "email" ? "auto" : "replace",
       });
       clearTimeout(timer);
     },
     result,
     finish: ({ result, membershipId, account }) => {
       setBoughtId(membershipId);
-      setState((current) => ({ ...current, account, result }));
+      showAccount(account);
+      setState((current) => ({ ...current, result }));
       // A reload must not start another payment.
       const home = getPlaceHref({ view: "account" }, { membershipId });
       window.history.replaceState(window.history.state, "", home);

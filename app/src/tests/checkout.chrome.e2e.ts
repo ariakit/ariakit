@@ -7,9 +7,11 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
+  addInvitation,
+  addPendingCheckout,
   addPurchase,
   addTeam,
   changeAccount,
@@ -18,6 +20,7 @@ import {
   getSignOut,
   signIn,
   signUp,
+  waitForScripts,
 } from "./account.e2e-helper.ts";
 
 // Cloudflare tells the country of a visitor. This one has its own prices, so
@@ -202,6 +205,7 @@ test("a buyer goes from the license to the payment on one page", async ({
   const team = getLicense(page, "Team");
   await expect(team).toContainText("$789");
   // The client router keeps this window, and a new page would not.
+  await waitForScripts(page);
   await page.evaluate(() => Object.assign(window, { kept: true }));
   await team.click();
   await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
@@ -224,6 +228,130 @@ test("a buyer goes from the license to the payment on one page", async ({
   await page.getByRole("link", { name: /^Continue as/ }).click();
   await expect(page).toHaveURL("/plus/checkout/personal/payment/");
   expect(await page.evaluate(() => "kept" in window)).toBe(true);
+});
+
+test("a visitor can sign in before the choice of a license", async ({
+  page,
+}) => {
+  const email = await createVisitor(page);
+  const signInPath = "/plus/checkout/sign-in/?code=LATER";
+  await page.route(
+    `**${signInPath}`,
+    (route) => route.fulfill({ contentType: "text/html", body: "At GitHub" }),
+    { times: 1 },
+  );
+  await page.goto("/plus/checkout/?code=LATER");
+  await page.getByRole("button", { name: "Continue with GitHub" }).click();
+  await expect(page.getByText("At GitHub")).toBeVisible();
+  await expect(page).toHaveURL(signInPath);
+
+  // The page opens at the error, below the licenses.
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto(`${signInPath}&error=access_denied`);
+  await expect(
+    page.getByText("You did not finish the sign-in."),
+  ).toBeInViewport();
+
+  await page.goto("/plus/checkout/?code=LATER");
+  await signIn(page, email);
+  await expect(page).toHaveURL("/plus/checkout/?code=LATER");
+  await expect(
+    page.getByRole("link", { name: /use another account$/ }),
+  ).toBeVisible();
+  await expect(getLicense(page, "Personal")).toBeFocused();
+});
+
+test("the page follows a visitor who chooses a license after the sign-in opened", async ({
+  page,
+}) => {
+  const email = await createVisitor(page);
+  const getTop = () => page.evaluate(() => window.scrollY);
+  await page.goto("/plus/checkout/sign-in/");
+  await waitForScripts(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await getLicense(page, "Team").click();
+  await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
+  await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused();
+  expect(await getTop()).toBeGreaterThan(0);
+
+  // The way back does not wait for the server.
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/plus/checkout/", async (route) => {
+    await answer.promise;
+    await route.fallback();
+  });
+  await getLicense(page, "Team").click();
+  await expect.poll(getTop).toBe(0);
+  answer.resolve();
+  await expect(page).toHaveURL("/plus/checkout/");
+
+  // The code that is on its way also works for the license.
+  await page.getByRole("textbox", { name: "Email" }).fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page).toHaveURL("/plus/checkout/sign-in/code/");
+  await getLicense(page, "Team").click();
+  await expect(page).toHaveURL("/plus/checkout/team/sign-in/code/");
+});
+
+test("a license works before React takes over the page", async ({ page }) => {
+  await createVisitor(page);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const clicked = Promise.withResolvers<void>();
+  await page.route("**/plus-page.react*", async (route) => {
+    await clicked.promise;
+    await route.fallback();
+  });
+  await page.goto("/plus/checkout/");
+  await getLicense(page, "Team").click();
+  await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
+  clicked.resolve();
+  await waitForScripts(page);
+  await expect(page.getByRole("textbox", { name: "Email" })).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test("a long address stays in its box on a phone", async ({ page }) => {
+  await createBuyer(page);
+  const email = await createVisitor(page, { country: COUNTRY });
+  await page.setViewportSize({ width: 375, height: 800 });
+  const box = page.getByRole("region", { name: "Account" });
+  const getEnd = async (locator: Locator) => {
+    const rect = await locator.boundingBox();
+    return (rect?.x ?? Infinity) + (rect?.width ?? 0);
+  };
+  const expectInside = async (locator: Locator) => {
+    await expect(locator).toBeVisible();
+    await expect
+      .poll(async () => (await getEnd(locator)) - (await getEnd(box)))
+      .toBeLessThan(0);
+  };
+  await page.goto("/plus/checkout/team/sign-in/?change=1");
+  await expectInside(page.getByRole("button", { name: /Google$/ }));
+  const field = page.getByRole("textbox", { name: "Email" });
+  await expectInside(field);
+  await field.fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expectInside(page.getByRole("link", { name: "Use another address" }));
+  await page.getByRole("link", { name: "Use your password instead" }).click();
+  await expectInside(page.getByRole("textbox", { name: "Password" }));
+  await expectInside(page.getByRole("link", { name: "Use another address" }));
+});
+
+test("a key of the person stops the move to the next step", async ({
+  page,
+}) => {
+  await createVisitor(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/plus/checkout/");
+  await waitForScripts(page);
+  await getLicense(page, "Team").click();
+  await page.waitForFunction(() => window.scrollY > 0);
+  await page.keyboard.press("Home");
+  // No state tells when the move would have ended.
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByRole("textbox", { name: "Email" })).not.toBeFocused();
 });
 
 test("a link with a code shows what it takes off", async ({ page }) => {
@@ -315,6 +443,9 @@ test("a person who signs in and has a team decides again", async ({ page }) => {
   await page.getByRole("link", { name: "Buy another team for $789" }).click();
   await expect(page).toHaveURL("/plus/checkout/team/payment/");
   await expect.poll(() => licenses).toEqual(["team"]);
+  // An old page of the person can still ask for another account.
+  await page.goto("/plus/checkout/team/sign-in/?change=1");
+  await expect(page.getByRole("link", { name: /^Continue as/ })).toBeVisible();
 });
 
 test("a buyer who comes back from a bank sees the new license once", async ({
@@ -351,13 +482,7 @@ test("a team that waits for a bank stops a second payment", async ({
   test.slow();
   const email = await createBuyer(page);
   addPurchase(email, "personal");
-  changeAccount(email, (client, userId) => {
-    client
-      .prepare(
-        "insert into pending_checkout (session_id, user_id, license) values (?, ?, 'team')",
-      )
-      .run(`cs_${crypto.randomUUID()}`, userId);
-  });
+  addPendingCheckout(email, "team");
   const notice = page.getByText(/^Your Team license starts when/);
   await page.reload();
   // The account opens with the license that works, and shows the payment too.
@@ -383,17 +508,14 @@ test("a team that waits for a bank stops a second payment", async ({
 
 test("the account shows a payment that waits for a bank", async ({ page }) => {
   const email = await createBuyer(page);
-  changeAccount(email, (client, userId) => {
-    client
-      .prepare(
-        "insert into pending_checkout (session_id, user_id, license) values (?, ?, 'personal')",
-      )
-      .run(`cs_${crypto.randomUUID()}`, userId);
-  });
+  addPendingCheckout(email, "personal");
   await page.reload();
   const notice = page.getByText(/^Your Personal license starts when/);
   await expect(page.getByText("Payment on its way")).toBeVisible();
   await expect(notice).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Connect your agent" }),
+  ).toBeHidden();
   // The person cannot pay a second time, and does not have the license yet.
   await page.goto("/plus/checkout/personal/");
   await expect(page).toHaveURL("/plus/");
@@ -460,6 +582,96 @@ test("a buyer who paid goes to the return page without an answer", async ({
   await sendStripeEvent(page, "confirm");
   await expect(page.getByText("The return page")).toBeVisible();
   await expect(page).toHaveURL(returnUrl);
+});
+
+for (const answer of ["an answer", "no answer"]) {
+  test(`a buyer who left the payment stays there after ${answer}`, async ({
+    page,
+  }) => {
+    await createBuyer(page);
+    const ended = Promise.withResolvers<void>();
+    await page.route("**/api/plus/complete", async (route) => {
+      await ended.promise;
+      if (answer === "no answer") return route.abort();
+      const membership = { id: "test", license: "team", owner: true };
+      const account = {
+        memberships: [{ ...membership, name: "Test", seat: true, people: [] }],
+        invitations: [],
+        logins: [],
+        methods: { providers: [], password: false },
+        billing: true,
+        readAt: Date.now(),
+      };
+      return route.fulfill({
+        json: { status: "paid", membershipId: "test", account },
+      });
+    });
+    await openPayment(page);
+    await sendStripeEvent(page, "ready");
+    const asked = page.waitForRequest("**/api/plus/complete");
+    await sendStripeEvent(page, "confirm");
+    const request = await asked;
+    await page.getByRole("link", { name: /use another account$/ }).click();
+    const field = page.getByRole("textbox", { name: "Email" });
+    await expect(field).toBeVisible();
+    await field.fill("grace");
+    ended.resolve();
+    await request.response().catch(() => null);
+    // No state tells that the page got the answer and did nothing.
+    await page.waitForTimeout(1500);
+    await expect(page).toHaveURL("/plus/checkout/team/sign-in/?change=1");
+    await expect(field).toHaveValue("grace");
+    await expect(
+      page.getByRole("heading", { name: "Welcome to Plus" }),
+    ).toBeHidden();
+  });
+}
+
+test("a person who joined a team can buy another one at once", async ({
+  page,
+}) => {
+  const email = await createBuyer(page);
+  addInvitation(email, "Design");
+  const licenses = await refusePayments(page);
+  await page.reload();
+  await page.getByRole("button", { name: /^Accept/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome to Plus" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: /your licenses/ }).click();
+  await page.getByRole("menuitem", { name: /^Team Up to/ }).click();
+  await expect(page).toHaveURL("/plus/checkout/team/payment/");
+  await expect(page.getByText("We could not start the payment.")).toBeVisible();
+  expect(licenses).toEqual(["team"]);
+});
+
+test("a late answer to an invitation does not replace the payment", async ({
+  page,
+}) => {
+  const email = await createBuyer(page);
+  addInvitation(email, "Design");
+  await refusePayments(page);
+  await page.reload();
+  await waitForScripts(page);
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/plus/account", async (route) => {
+    await answer.promise;
+    await route.fallback();
+  });
+  const asked = page.waitForRequest("**/api/plus/account");
+  await page.getByRole("button", { name: /^Accept/ }).click();
+  const request = await asked;
+  await getLicense(page, "Team").click();
+  const payment = page.getByText("We could not start the payment.");
+  await expect(payment).toBeVisible();
+  answer.resolve();
+  await request.response();
+  // No state tells that the page got the late answer and stayed.
+  await page.waitForTimeout(1500);
+  await expect(payment).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Welcome to Plus" }),
+  ).toBeHidden();
 });
 
 test("a visitor sees the full price when a promotion ends", async ({

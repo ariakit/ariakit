@@ -65,6 +65,17 @@ export interface PlusAccount {
   methods: SignInMethods;
   /** Whether Stripe has invoices for the account. */
   billing: boolean;
+  /** When the server read all this, so that a late answer replaces nothing. */
+  readAt: number;
+}
+
+/**
+ * Whether a license gives Ariakit Plus to the person now, as `plusUserIds`
+ * decides. The owner of a team can be without a seat.
+ */
+export function givesPlus({ license, seat, pending }: Membership) {
+  if (pending) return false;
+  return license === "personal" || !!seat;
 }
 
 /** The seats that are taken. An invitation holds one until it expires. */

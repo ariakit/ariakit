@@ -10,6 +10,7 @@
 import type { Page } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
+  addPendingCheckout,
   addPurchase,
   createVisitor,
   expect,
@@ -132,10 +133,20 @@ test("the MCP server also needs a license", async ({ page, request }) => {
   await page.getByRole("link", { name: "Choose a license" }).click();
   await expect(page).toHaveURL("/plus/checkout/");
 
+  const allowAnother = async () => {
+    const code = await startCliSignIn(request, "macOS", "mcp");
+    await page.goto(code.verification_uri_complete);
+    await getButtons(page).allow.click();
+  };
+  // A payment that waits for a bank gives nothing yet.
+  addPendingCheckout(email, "team");
+  await allowAnother();
+  await expect(getHeading(page, "One more thing")).toBeFocused();
+  await page.getByRole("link", { name: "Go to your account" }).click();
+  await expect(page.getByText("Payment on its way")).toBeVisible();
+
   addPurchase(email, "personal");
-  const otherCode = await startCliSignIn(request, "macOS", "mcp");
-  await page.goto(otherCode.verification_uri_complete);
-  await getButtons(page).allow.click();
+  await allowAnother();
   await expect(getHeading(page, allowed)).toBeFocused();
 });
 

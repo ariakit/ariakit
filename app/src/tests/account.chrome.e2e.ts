@@ -11,6 +11,7 @@ import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
+  addInvitation,
   addPurchase,
   addTeam,
   changeAccount,
@@ -22,6 +23,7 @@ import {
   signIn,
   signUp,
   signUpTwo,
+  waitForScripts,
 } from "./account.e2e-helper.ts";
 
 /** The cards of the examples ask this before they show the prompt. */
@@ -67,8 +69,11 @@ test("create an account, add a password, sign in with it, and delete it", async 
   await getCode(page).fill(code === "000000" ? "111111" : "000000");
   await expect(page.getByText(/^This code is not correct/)).toBeVisible();
   await page.reload();
-  // Some email apps copy the code with a space.
-  await getCode(page).fill(`${code.slice(0, 3)} ${code.slice(3)}`);
+  // Some email apps copy the code with spaces. A paste has the limits of the
+  // field, which `fill` does not have.
+  await waitForScripts(page);
+  await getCode(page).focus();
+  await page.keyboard.insertText(code.split("").join(" "));
   await expect(page).toHaveURL("/plus/");
 
   const addPassword = page.getByRole("button", { name: "Add a password" });
@@ -167,6 +172,51 @@ test("an account without a password goes after a sign-out on all devices", async
   await expect(
     page.getByRole("heading", { name: "Your account is deleted" }),
   ).toBeVisible();
+});
+
+test("a page deletes only the account that it shows", async ({ page }) => {
+  test.slow();
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  await page.getByRole("button", { name: "Delete account…" }).click();
+  // Another person signs in, and the old page stays open.
+  const otherPage = await page.context().newPage();
+  const otherEmail = await createVisitor(otherPage);
+  await otherPage.goto("/plus/");
+  await getSignOut(otherPage).click();
+  await expect(otherPage).toHaveURL("/sign-in/");
+  await signIn(otherPage, otherEmail);
+  await expect(getSignOut(otherPage)).toBeVisible();
+
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Delete account" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("region", { name: "Account" }).getByText(otherEmail),
+  ).toBeVisible();
+  // This throws for an account that is gone.
+  for (const address of [email, otherEmail]) {
+    changeAccount(address, () => {});
+  }
+});
+
+test("a saved password shows without an answer about the account", async ({
+  page,
+}) => {
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  await page.getByRole("button", { name: "Add a password" }).click();
+  await getCode(page).fill(await readCode(email, "password"));
+  await getPassword(page, "New password").fill(password);
+  await page.route("**/api/plus/account", (route) => route.abort());
+  await page.getByRole("button", { name: "Save the password" }).click();
+  await expect(page.getByText("Your new password works")).toBeVisible();
+  await expect(page.getByText("password sign-in")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Change your password" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Delete account…" }).click();
+  await expect(getPassword(page)).toBeFocused();
 });
 
 test("a sign-in returns to the page that asked for it", async ({ page }) => {
@@ -397,6 +447,124 @@ test("an invitation shows in the account that is open", async ({
   await expect(
     memberPage.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
+});
+
+test("a late answer about the account does not replace a newer one", async ({
+  page,
+}) => {
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  addInvitation(email, "Design");
+  await page.reload();
+  await waitForScripts(page);
+  const accept = page.getByRole("button", { name: /^Accept/ });
+  const joined = Promise.withResolvers<void>();
+  const read = Promise.withResolvers<void>();
+  await page.route(
+    "**/api/plus/account",
+    async (route) => {
+      const response = await route.fetch();
+      read.resolve();
+      await joined.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const answered = page.waitForResponse("**/api/plus/account");
+  await page.evaluate(() => {
+    const { now } = Date;
+    Date.now = () => now() + 60_000;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await read.promise;
+  await accept.click();
+  const seat = page.getByText("You have a seat in Design.");
+  await expect(seat).toBeVisible();
+  joined.resolve();
+  await answered;
+  // No state tells that the page got the late answer and did nothing.
+  await page.waitForTimeout(500);
+  await expect(seat).toBeVisible();
+});
+
+test("a late page does not bring back a canceled invitation", async ({
+  page,
+}) => {
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  const teamId = addTeam("Design", [email]);
+  await page.reload();
+  await page
+    .getByRole("textbox", { name: /person to invite$/ })
+    .fill("grace@example.com");
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  const actions = page.getByRole("button", {
+    name: "Actions for grace@example.com",
+  });
+  await expect(actions).toBeVisible();
+  const read = Promise.withResolvers<void>();
+  const canceled = Promise.withResolvers<void>();
+  await page.route(`**/plus/?id=${teamId}`, async (route) => {
+    const response = await route.fetch();
+    read.resolve();
+    await canceled.promise;
+    await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: /your licenses/ }).click();
+  await page.getByRole("menuitem", { name: "Design" }).click();
+  await read.promise;
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Cancel the invitation" }).click();
+  await expect(actions).toBeHidden();
+  canceled.resolve();
+  await expect(page).toHaveURL(`/plus/?id=${teamId}`);
+  // No state tells that the page showed the late answer.
+  await page.waitForTimeout(500);
+  await expect(actions).toBeHidden();
+});
+
+test("an owner sees that the email for the last seat did not go out", async ({
+  page,
+}) => {
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  const teamId = addTeam("The first team", [email]);
+  changeAccount(email, (client) => {
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      client
+        .prepare(
+          "insert into invitation (id, team_id, email, expires_at) values (?, ?, ?, ?)",
+        )
+        .run(
+          crypto.randomUUID(),
+          teamId,
+          `${index}@example.com`,
+          Date.now() + 60 * 60 * 1000,
+        );
+    }
+  });
+  await page.reload();
+  await expect(page.getByText("9 of 10 seats")).toBeVisible();
+  await page.route(
+    "**/api/plus/team",
+    async (route) => {
+      await route.fetch();
+      await route.fulfill({ status: 502, json: { error: "send" } });
+    },
+    { times: 1 },
+  );
+  await page
+    .getByRole("textbox", { name: /person to invite$/ })
+    .fill("grace@example.com");
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page.getByText("10 of 10 seats")).toBeVisible();
+  const error = page.getByText(/^The invitation is saved, but/);
+  await expect(error).toBeVisible();
+  await page
+    .getByRole("button", { name: "Actions for grace@example.com" })
+    .click();
+  await page.getByRole("menuitem", { name: "Send again" }).click();
+  await expect(error).toBeHidden();
 });
 
 test("an invitation that ends does not surprise either person", async ({

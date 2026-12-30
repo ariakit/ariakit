@@ -622,11 +622,11 @@ export interface LicenseBoxProps {
  * one, and the box goes to the header with the rest of the page.
  */
 export function LicenseBox({ bought, fixed }: LicenseBoxProps) {
-  const { license, membership, active, account } = useFlow();
+  const { license, membership, step, active, account } = useFlow();
   // In the home, an invitation comes before a purchase.
   const isCurrent = fixed
     ? !account.invitations.length
-    : !active || active === "license";
+    : (active ?? step) === "license";
   const one = !!license || !!bought;
   const getDock = () => {
     if (fixed) return null;

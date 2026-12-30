@@ -215,7 +215,6 @@ export function CodeInput({
         autoComplete={letters ? "off" : "one-time-code"}
         autoCapitalize={letters ? "characters" : undefined}
         spellCheck={false}
-        maxLength={length + 4}
         value={value}
         readOnly={busy}
         autoFocus

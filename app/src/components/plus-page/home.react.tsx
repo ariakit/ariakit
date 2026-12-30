@@ -252,6 +252,7 @@ export function Home() {
       </div>
     );
   }
+  const isActive = !!membership && !membership.pending;
   return (
     <div className="flex w-full flex-none flex-col items-center gap-px lg:flex-row lg:items-start lg:justify-center">
       <Column className="lg:w-[599px]">
@@ -282,17 +283,14 @@ export function Home() {
               <Gap />
             </Fragment>
           ))}
-        {membership && !membership.pending && (
+        {isActive && membership.license === "team" && (
           <>
-            {membership.license === "team" && (
-              <>
-                <TeamSection key={membership.id} team={membership} />
-                <Gap />
-              </>
-            )}
-            <ConnectSection />
+            <TeamSection key={membership.id} team={membership} />
+            <Gap />
           </>
         )}
+        {/* The command line works without a license, also while one waits. */}
+        {(isActive || account.logins.length > 0) && <ConnectSection />}
       </Column>
       <Gap />
       <Column className="lg:w-[359px]">

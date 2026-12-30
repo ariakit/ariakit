@@ -341,7 +341,7 @@ interface PasswordError {
 
 /** A new password, with a code from an email. The old one is not needed. */
 function PasswordPanel({ onBack, onSave }: PasswordPanelProps) {
-  const { user, account, reload } = useFlow();
+  const { user, account, onPasswordSave } = useFlow();
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<PasswordError | null>(null);
@@ -393,7 +393,7 @@ function PasswordPanel({ onBack, onSave }: PasswordPanelProps) {
         setError(null);
         const { error } = await savePassword({ email, code, password });
         if (!error) {
-          await reload();
+          onPasswordSave();
           onSave();
           return;
         }

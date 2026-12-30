@@ -21,8 +21,9 @@ import {
   seat,
   team,
 } from "./db-schema.ts";
-import { getOwned } from "./membership.ts";
+import { getOwned, givesPlus } from "./membership.ts";
 import { getMembershipId, getPlusAccount } from "./plus-account.ts";
+import { hasPlus } from "./plus.ts";
 
 function person(id: string) {
   return { id, email: `${id}@example.com`, emailVerified: true };
@@ -34,6 +35,7 @@ const empty = {
   logins: [],
   methods: { providers: [], password: false },
   billing: false,
+  readAt: expect.any(Number),
 };
 
 const LATER = new Date(Date.now() + 60_000);
@@ -233,6 +235,37 @@ test("the account shows a payment that waits for a bank", async () => {
     ...empty,
     memberships: [{ id: "cs_1", license: "team", pending: true }],
   });
+});
+
+test("the page and the server agree about who has Plus", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = await createPeople(client);
+  await database.insert(purchase).values([
+    { id: "team", userId: "ada", grantReason: "A gift", license: "team" },
+    { id: "mine", userId: "cid", grantReason: "A gift" },
+  ]);
+  await database
+    .insert(team)
+    .values({ id: "a", name: "A", ownerId: "ada", purchaseId: "team" });
+  const check = async () => {
+    const people = ["ada", "bob", "cid"].map(async (id) => {
+      const { memberships } = await getPlusAccount(database, person(id));
+      const value = memberships.some(givesPlus);
+      expect(value, id).toBe(await hasPlus(database, id));
+      return value;
+    });
+    return Promise.all(people);
+  };
+  // Ada gave the own seat away, and the payment of Bob waits for a bank.
+  await database
+    .insert(pendingCheckout)
+    .values({ sessionId: "cs_1", userId: "bob", license: "personal" });
+  expect(await check()).toEqual([false, false, true]);
+  await database.insert(seat).values([
+    { teamId: "a", userId: "ada" },
+    { teamId: "a", userId: "bob" },
+  ]);
+  expect(await check()).toEqual([true, true, true]);
 });
 
 test("a personal license adds nothing to one, or to a team of the person", () => {

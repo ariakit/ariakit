@@ -139,22 +139,30 @@ function TeamName({ team }: TeamProps) {
   );
 }
 
-function InviteForm({ team }: TeamProps) {
+interface InviteFormProps extends TeamProps {
+  error: string | null;
+  setError: (error: string | null) => void;
+}
+
+function InviteForm({ team, error, setError }: InviteFormProps) {
   const { runAction, getLicenseHref } = useFlow();
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [invited, setInvited] = useState<string | null>(null);
   const formRef = useErrorFocus(error);
   const id = useId();
   const full = (
-    <Text $ink={70} render={<p />}>
-      All {TEAM_SIZE} seats are taken. Remove a person, or{" "}
-      <Link render={<PageLink href={getLicenseHref("team")} />}>
-        buy another team
-      </Link>
-      .
-    </Text>
+    <div className="grid gap-5">
+      {/* The invitation for the last seat is there, but not its email. */}
+      <FormError>{error}</FormError>
+      <Text $ink={70} render={<p />}>
+        All {TEAM_SIZE} seats are taken. Remove a person, or{" "}
+        <Link render={<PageLink href={getLicenseHref("team")} />}>
+          buy another team
+        </Link>
+        .
+      </Text>
+    </div>
   );
   const form = (
     <form
@@ -377,8 +385,10 @@ const order: Person["status"][] = ["invited", "expired", "member"];
 function OwnedTeam({ team, current }: TeamProps) {
   const { mode, runAction } = useFlow();
   const [error, setError] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
   const act: Act = async (action) => {
     setError(null);
+    setInviteError(null);
     const text = await runAction(action);
     setError(text);
     return text;
@@ -403,7 +413,7 @@ function OwnedTeam({ team, current }: TeamProps) {
         )
       }
     >
-      <InviteForm team={team} />
+      <InviteForm team={team} error={inviteError} setError={setInviteError} />
       <FormError>{error}</FormError>
       <Rows aria-label="People" className="-my-1.5">
         <OwnerRow team={team} act={act} />

@@ -48,10 +48,9 @@ function isPlusAccount(value: unknown): value is PlusAccount {
  */
 export async function readAccount(
   userId: string,
-  signal?: AbortSignal,
 ): Promise<PlusAccount | "signedOut" | null> {
   try {
-    const response = await fetchInTime("/api/plus/account", { signal });
+    const response = await fetchInTime("/api/plus/account");
     if (response.status === 401) return "signedOut";
     const answer: unknown = await response.json();
     if (!response.ok || !isObject(answer)) return null;

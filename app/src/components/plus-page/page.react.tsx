@@ -126,7 +126,7 @@ function AccountChip({ small }: AccountChipProps) {
 function AccountBox() {
   const { user, step, active } = useFlow();
   const estimate = useSignInEstimate();
-  const current = active ? active === "account" : step === "account";
+  const current = (active ?? step) === "account";
   const later = step === "license" && !current;
   return (
     <div className="contents [--wide:0] lg:[--wide:1]">
@@ -270,7 +270,10 @@ interface PaymentBoxProps {
 function PaymentBox({ ended, onGo }: PaymentBoxProps) {
   const { user, license, result, active } = useFlow();
   // A buyer who comes back from a bank has no form here.
-  const [returned] = useState(!!result);
+  const [returned, setReturned] = useState(!!result);
+  if (returned && !result) {
+    setReturned(false);
+  }
   const open = !!user && (!!license || !!result);
   const waits = result === "processing";
   const current = open && !waits && (!active || active === "payment");
