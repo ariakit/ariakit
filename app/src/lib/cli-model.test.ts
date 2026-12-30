@@ -350,7 +350,7 @@ export const button = cv({ extend: [control, segment], class: "button" });
     expect(text).toMatch(/const button = cv\(\{\s+extend: \[control\],/);
   });
 
-  test("a base takes no default of an edited style recipe back", () => {
+  test("another component changes no default that comes from an edited one", () => {
     const model = build({
       "styles/segment.ts": `import { cv } from "clava";
 import { frame } from "./frame.ts";
@@ -370,14 +370,92 @@ import { segment } from "./segment.ts";
 export const button = cv({ extend: [control, segment], class: "button" });
 `,
     });
+    const compose = (components: string[]) => {
+      const { files } = createComposer(model).compose({
+        components,
+        whole: { "styles/control.ts#control": ["styles/frame.ts#frame"] },
+      });
+      return new Map(
+        files
+          .flatMap(({ pieces }) => pieces)
+          .map(({ name, text }) => [name, text]),
+      );
+    };
+    const before = compose(["button", "frame"]);
+    const after = compose(["button", "frame", "input"]);
+    // The input needs the segment too, which extends the frame. After the
+    // control, the padding of that frame would win over the edited one.
+    expect(before.has("segment")).toBe(false);
+    expect(after.has("segment")).toBe(true);
+    expect(after.get("button")).toMatch(/cv\(\{\s+extend: \[control\],/);
+    expect(after.get("button")).not.toContain("$p");
+    expect(after.get("button")).toBe(before.get("button"));
+  });
+
+  test("a type can name a base that each style recipe has a copy of", () => {
+    const createRecipe = (name: string) => `import { cv } from "clava";
+import { control } from "./control.ts";
+import { segment } from "./segment.ts";
+
+export const ${name} = cv({ extend: [control, segment], class: "${name}" });
+export const ${name}Hint = cv({ class: "${name}-hint" });
+`;
+    const model = build({
+      "styles/segment.ts": `import type { VariantProps } from "clava";
+import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const segment = cv({ extend: [frame], class: "segment" });
+
+export function hasPadding(variants: VariantProps<typeof segment>) {
+  return variants.$p != null;
+}
+`,
+      "styles/button.ts": createRecipe("button"),
+      "styles/input.ts": createRecipe("input"),
+      "components/button.ariakit.react.tsx": `import { button } from "../styles/button.ts";
+import { hasPadding } from "../styles/segment.ts";
+
+export function Button() {
+  return <button type="button" {...button.jsx({})} hidden={hasPadding({})} />;
+}
+`,
+    });
     const text = createComposer(model)
       .compose({
-        components: ["button", "frame", "input"],
+        components: ["button", "input"],
         whole: { "styles/control.ts#control": ["styles/frame.ts#frame"] },
       })
       .files.map(getText)
       .join("\n");
-    // The segment extends the frame too, whose padding is 4.
+    expect(text).toMatch(/const button = cv\(\{\s+extend: \[control\],/);
+    expect(text).toMatch(/const input = cv\(\{\s+extend: \[control\],/);
+    expect(text).toContain("variants: VariantProps<typeof segment>");
+    expect(text).toContain("const segment = cv(");
+  });
+
+  test("an edited base takes no default of the one before it back", () => {
+    const model = build({
+      "styles/segment.ts": `import { cv } from "clava";
+import { frame } from "./frame.ts";
+
+export const segment = cv({ extend: [frame], class: "segment" });
+`,
+      "styles/button.ts": `import { cv } from "clava";
+import { control } from "./control.ts";
+import { segment } from "./segment.ts";
+
+export const button = cv({ extend: [control, segment], class: "button" });
+`,
+    });
+    const text = createComposer(model)
+      .compose({
+        components: ["button", "frame", "input"],
+        whole: { "styles/segment.ts#segment": ["styles/frame.ts#frame"] },
+      })
+      .files.map(getText)
+      .join("\n");
+    // The segment has a frame inside, whose padding is 4.
     expect(text).toMatch(
       /const button = cv\(\{\s+extend: \[control, segment\],\s+class: "button",\s+defaultVariants: \{\s+\$p: 2,\s+\},/,
     );

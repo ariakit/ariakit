@@ -236,6 +236,27 @@ export function createComposer(model: Model) {
         (base) =>
           !bases.some((other) => other !== base && hasBase(other, base)),
       );
+    /**
+     * Finds a base that brings our defaults back over the ones of an edited
+     * base before it. For example, an edited `floatingFrame` has its own copy
+     * of `frame`, and `slotFrame` after it extends `frame` too.
+     */
+    const findRepeatedBase = (bases: string[]) => {
+      if (!frozen.size) return;
+      return bases.find((base, index) => {
+        if (frozen.has(base)) return false;
+        const before = getClosure(bases.slice(0, index));
+        const closure = getClosure([base]);
+        const inside = [...before].flatMap((key) => [
+          ...(frozen.get(key) ?? []),
+        ]);
+        return inside.some((key) => {
+          if (before.has(key)) return false;
+          if (!closure.has(key)) return false;
+          return !!getUnit(key).recipe?.defaults.length;
+        });
+      });
+    };
     // A base comes before its extenders in the source.
     for (const key of [...frozen.keys()].sort(byRank)) {
       const merged = frozen.get(key) ?? new Set();
@@ -374,13 +395,13 @@ export function createComposer(model: Model) {
 
     /**
      * Finds the fixed defaults that a project would not get. An edited style
-     * recipe has its own copy of what merged into it, such as of `layer`. When
-     * another base extends `layer` too, that one comes later, and its defaults
-     * win. `layers` has our source, in the order in which Clava applies it.
+     * recipe has its own copy of what merged into it, such as of `layer`. After
+     * another base that extends `layer` too, the defaults of that copy win.
+     * `layers` has our source, in the order in which Clava applies it.
      *
-     * The text of the person is not here, so this gives our default also when
-     * they changed it. It does not find a default that a computed one of the
-     * same variant hides, which none of our components has.
+     * With two edited bases, this gives our default also when the person
+     * changed it. It does not find a default that a computed one of the same
+     * variant hides, which none of our components has.
      */
     const getLostDefaults = (layers: Layer[], bases: string[]) => {
       if (!frozen.size) return [];
@@ -418,7 +439,11 @@ export function createComposer(model: Model) {
       });
     };
 
-    const flattenUnit = (key: string): Emitted => {
+    /**
+     * Writes a unit, with the style recipes that merge into it. `copied` has
+     * the ones that merge into it although others need them too.
+     */
+    const flattenUnit = (key: string, copied = new Set<string>()): Emitted => {
       const getHost = (item: string) => hosts.get(item) ?? item;
       const unit = getUnit(key);
       const plain = { unit, code: unit.code, merged: [], bases: getBases(key) };
@@ -432,7 +457,9 @@ export function createComposer(model: Model) {
       const kept = frozen.get(key);
       const isApart = (item: string) => {
         if (item === key) return false;
-        return kept ? !kept.has(item) : getHost(item) !== key;
+        if (kept) return !kept.has(item);
+        const host = getHost(item);
+        return host !== key && !copied.has(host);
       };
       const visit = (item: string) => {
         if (visited.has(item)) return;
@@ -453,6 +480,18 @@ export function createComposer(model: Model) {
         (layer) => !layer.apart && layer.key !== key,
       );
       const own = reduceBases(bases);
+      const repeated = kept ? undefined : findRepeatedBase(own);
+      if (repeated) {
+        // With its own copy of that base, it uses the defaults of the edited
+        // one. The composer does not have the text of the person, so it cannot
+        // write these defaults.
+        try {
+          return flattenUnit(key, new Set([...copied, repeated]));
+        } catch (error) {
+          // Not each base can merge. Then our defaults win over edited ones.
+          if (!(error instanceof UnsafeMerge)) throw error;
+        }
+      }
       const defaults = getLostDefaults(layers, own);
       if (!merged.length && !defaults.length) return plain;
       if (unit.alias) {
@@ -522,7 +561,17 @@ export function createComposer(model: Model) {
         separate.add(error.recipe);
         continue;
       }
-      const loop = findTypeLoop(result.emitted);
+      const { emitted, typeOnly } = result;
+      // When all that extend it have their own copy, a type can still name it.
+      const missing = [...typeOnly].filter((key) => {
+        const host = hosts.get(key);
+        return host != null && !emitted.has(host);
+      });
+      if (missing.length) {
+        missing.forEach((key) => lonely.add(key));
+        continue;
+      }
+      const loop = findTypeLoop(emitted);
       if (loop) {
         separate.add(loop);
         continue;
