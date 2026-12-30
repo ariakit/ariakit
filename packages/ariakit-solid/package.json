@@ -58,6 +58,7 @@
     "./button": "./src/button.ts",
     "./checkbox": "./src/checkbox.ts",
     "./collection": "./src/collection.ts",
+    "./combobox": "./src/combobox.ts",
     "./command": "./src/command.ts",
     "./composite": "./src/composite.ts",
     "./dialog": "./src/dialog.ts",

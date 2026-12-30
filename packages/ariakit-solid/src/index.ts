@@ -1,6 +1,7 @@
 export * from "./button.ts";
 export * from "./checkbox.ts";
 export * from "./collection.ts";
+export * from "./combobox.ts";
 export * from "./command.ts";
 export * from "./composite.ts";
 export * from "./dialog.ts";
