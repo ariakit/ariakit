@@ -171,6 +171,28 @@ test("each team of an owner starts with another name", async () => {
   ]);
 });
 
+test("two teams at the same time start with different names", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const buy = async (index: number) => {
+    const session = await getSession({
+      id: `cs_${index}`,
+      payment_intent: `pi_${index}`,
+      metadata: { user_id: "ada", license: "team" },
+    });
+    return fulfillCheckout(database, session);
+  };
+  // One visit can settle several payments that waited for a bank.
+  await Promise.all([buy(1), buy(2), buy(3)]);
+  const teams = await database.select({ name: team.name }).from(team);
+  expect(teams.map(({ name }) => name).sort()).toEqual([
+    "ada's team",
+    "ada's team 2",
+    "ada's team 3",
+  ]);
+});
+
 test("a free session uses its own id as the payment", async () => {
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);

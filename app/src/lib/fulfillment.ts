@@ -153,20 +153,24 @@ export type FulfillResult =
 
 /**
  * The first name of a new team, which its owner can change. A second team of
- * the same owner gets a number, so that the two do not look the same.
+ * the same owner gets a number, so that the two do not look the same. It is a
+ * part of the insert, because two payments can end at the same time.
  */
-async function getTeamName(database: Database, userId: string, email: string) {
+function getTeamName(ownerId: string, email: string) {
   const base = `${email.split("@")[0] || "Ariakit Plus"}'s team`;
-  const teams = await database
-    .select({ name: team.name })
-    .from(team)
-    .where(eq(team.ownerId, userId));
-  const names = new Set(teams.map(({ name }) => name));
-  let name = base;
-  for (let number = 2; names.has(name); number++) {
-    name = `${base} ${number}`;
-  }
-  return name;
+  // Goes on to the next number as long as the owner has a team with the name.
+  return sql`(
+    with recursive "names" ("number", "name") as (
+      select 1, ${base}
+      union all
+      select "number" + 1, ${base} || ' ' || ("number" + 1) from "names"
+      where exists (
+        select 1 from ${team}
+        where ${team.ownerId} = ${ownerId} and ${team.name} = "names"."name"
+      )
+    )
+    select "name" from "names" order by "number" desc limit 1
+  )`;
 }
 
 /** Keeps a payment that waits for a bank, so that the account shows it. */
@@ -266,7 +270,7 @@ export async function fulfillCheckout(
   if (license === "team") {
     const teamId = crypto.randomUUID();
     const email = session.customer_details?.email ?? "";
-    const name = await getTeamName(database, userId, email);
+    const name = getTeamName(userId, email);
     const now = Date.now();
     const creditPurchaseId = credit?.purchaseId ?? null;
     // Empty when the license left the account of the buyer, who paid for the
