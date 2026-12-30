@@ -550,7 +550,8 @@ export function Page() {
       end={settled && user && <AccountChip small />}
     >
       {mode !== "home" && (mode !== "path" || short) && <Room />}
-      {mode === "home" && <Home />}
+      {/* A dialog or an error of one person must not stay for the next one. */}
+      {mode === "home" && <Home key={user?.id} />}
       {mode === "path" && <Path />}
       {mode === "signIn" && <SignInBox />}
       {mode === "device" && <DevicePath />}

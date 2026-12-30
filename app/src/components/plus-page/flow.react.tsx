@@ -227,14 +227,27 @@ function morph(update: () => void) {
   document.startViewTransition(change);
 }
 
+/** What depends on the person of a page. */
 interface PageState {
   page: ServedPage;
   account: PlusAccount | null;
   result: Result | null;
+  /** The license or the seat that is new. */
+  boughtId: string | null;
+  problem: PageProblem | null;
+  short: boolean;
 }
 
 function getPageState(page: ServedPage): PageState {
-  return { page, account: page.account, result: page.flash.result ?? null };
+  const { account, flash } = page;
+  return {
+    page,
+    account,
+    result: flash.result ?? null,
+    boughtId: flash.membershipId ?? null,
+    problem: flash.problem ?? null,
+    short: isShortPath(page),
+  };
 }
 
 /** The answers can come in another order than the server read them. */
@@ -302,8 +315,6 @@ export interface FlowProviderProps {
 export function FlowProvider({ served, children }: FlowProviderProps) {
   const [state, setState] = useState(() => getPageState(served));
   const [offers, setOffers] = useState(() => toOffers(served.offers));
-  const [short, setShort] = useState(() => isShortPath(served));
-  const [boughtId, setBoughtId] = useState(served.flash.membershipId ?? null);
   const [duplicate, setDuplicate] = useState(served.flash.duplicate ?? null);
   const [signInError, setSignInError] = useState(served.signIn.error);
   const [busy, setBusy] = useState<Busy>(null);
@@ -311,9 +322,8 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
   const [preview, setPreview] = useState<{ license: License | null }>();
   const [saleEnded, setSaleEnded] = useState(false);
   const [deleted, setDeleted] = useState(false);
-  const [problem, setProblem] = useState(served.flash.problem ?? null);
   const [active, setActive] = useState<string | null>(null);
-  const { page, result } = state;
+  const { page, result, boughtId, problem, short } = state;
   const account = state.account ?? emptyAccount;
   const mode = deleted ? "signIn" : getMode(state);
 
@@ -324,10 +334,7 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       return { ...state, account: getNewest(account, next.account) };
     });
     setOffers(toOffers(next.offers));
-    setShort(isShortPath(next));
-    setBoughtId(next.flash.membershipId ?? null);
     setDuplicate(next.flash.duplicate ?? null);
-    setProblem(next.flash.problem ?? null);
     setSignInError(next.signIn.error);
     setBusy(null);
     setPreview(undefined);
@@ -461,16 +468,26 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
     return () => clearTimeout(timer);
   }, [promotionEnd, paying, refresh, getNow]);
 
-  const showAccount = useCallback((next: PlusAccount) => {
-    setState((current) => {
-      const { account } = current;
-      // The person signed out in the meantime.
-      if (!account) return current;
-      return { ...current, account: getNewest(account, next) };
-    });
-  }, []);
-
   const userId = page.user?.id;
+  /**
+   * Changes the page after an answer about this person. Another one can have
+   * signed in since the request, or nobody is signed in anymore.
+   */
+  const updateState = useCallback(
+    (update: (current: PageState) => Partial<PageState>) => {
+      setState((current) => {
+        if (current.page.user?.id !== userId) return current;
+        return { ...current, ...update(current) };
+      });
+    },
+    [userId],
+  );
+  const showAccount = useCallback(
+    (next: PlusAccount) =>
+      updateState(({ account }) => ({ account: getNewest(account, next) })),
+    [updateState],
+  );
+
   const reload = useCallback(async () => {
     if (!userId) return null;
     const next = await readAccount(userId);
@@ -597,7 +614,7 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
         const isGone = !next?.invitations.some(({ id }) => id === invitationId);
         const hasNewTeam = next?.memberships.some(({ id }) => !known.has(id));
         if (next && isGone && !hasNewTeam) {
-          setProblem("invitation");
+          updateState(() => ({ problem: "invitation" }));
         }
         restoreFocus();
         return error;
@@ -607,32 +624,29 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
         refresh();
         return null;
       }
-      if (window.location.href !== href) {
-        // The person went on, such as to a payment, and stays there.
-        showAccount(next);
-        return null;
-      }
+      showAccount(next);
+      // The person went on, such as to a payment, and stays there.
+      if (window.location.href !== href) return null;
       const joined = next.memberships.find(({ id }) => !known.has(id));
-      setBoughtId(joined?.id ?? null);
-      setProblem(null);
-      if (ends) {
-        // The result takes the focus itself.
-        setShort(true);
-      } else {
+      updateState(({ short }) => ({
+        boughtId: joined?.id ?? null,
+        problem: null,
+        result: ends ? "joined" : null,
+        short: ends || short,
+      }));
+      // The result takes the focus itself.
+      if (!ends) {
         restoreFocus();
       }
-      showAccount(next);
-      setState((current) => ({ ...current, result: ends ? "joined" : null }));
       return null;
     },
     reload,
     onPasswordSave: () => {
       // The answer about the account can get lost, and the password is there.
-      setState((current) => {
-        const { account } = current;
-        if (!account) return current;
+      updateState(({ account }) => {
+        if (!account) return {};
         const methods = { ...account.methods, password: true };
-        return { ...current, account: { ...account, methods } };
+        return { account: { ...account, methods } };
       });
       void reload();
     },
@@ -693,9 +707,8 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
     },
     result,
     finish: ({ result, membershipId, account }) => {
-      setBoughtId(membershipId);
       showAccount(account);
-      setState((current) => ({ ...current, result }));
+      updateState(() => ({ result, boughtId: membershipId }));
       // A reload must not start another payment.
       const home = getPlaceHref({ view: "account" }, { membershipId });
       window.history.replaceState(window.history.state, "", home);

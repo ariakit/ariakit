@@ -473,12 +473,6 @@ function PasswordPanel({ onBack, onSave }: PasswordPanelProps) {
 
 /** The account of the person, in the home. */
 export function SettingsCard() {
-  const { user } = useFlow();
-  // A dialog about one account must not stay open for the next one.
-  return <AccountSettings key={user?.id} />;
-}
-
-function AccountSettings() {
   const [changing, setChanging] = useState(false);
   const [returned, setReturned] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

@@ -484,8 +484,8 @@ test("a late answer about the account does not replace a newer one", async ({
   await signUp(page, email);
   addInvitation(email, "Design");
   await page.reload();
-  await waitForScripts(page);
   const accept = page.getByRole("button", { name: /^Accept/ });
+  await accept.click({ trial: true });
   const joined = Promise.withResolvers<void>();
   const read = Promise.withResolvers<void>();
   await page.route(
@@ -509,6 +509,68 @@ test("a late answer about the account does not replace a newer one", async ({
   // No state tells that the page got the late answer and did nothing.
   await page.waitForTimeout(500);
   await expect(seat).toBeVisible();
+});
+
+test("a late answer about one person does not show to the next one", async ({
+  page,
+}) => {
+  test.slow();
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  addPurchase(email, "personal");
+  addInvitation(email, "Design");
+  await page.reload();
+  const accept = page.getByRole("button", { name: /^Accept/ });
+  await expect(accept).toBeVisible();
+  // The owner cancels the invitation, so the page has a message about it too.
+  changeAccount(email, (client) => {
+    client.prepare("delete from invitation where email = ?").run(email);
+  });
+  const read = Promise.withResolvers<void>();
+  const changed = Promise.withResolvers<void>();
+  const held = page.waitForRequest("**/api/plus/account");
+  await page.route(
+    "**/api/plus/account",
+    async (route) => {
+      const response = await route.fetch();
+      const answer = await response.json();
+      read.resolve();
+      await changed.promise;
+      // The server can wait for Stripe before it reads the account.
+      answer.account.readAt = Date.now() + 1000;
+      await route.fulfill({ response, json: answer });
+    },
+    { times: 1 },
+  );
+  await accept.click();
+  await read.promise;
+
+  const otherPage = await page.context().newPage();
+  const otherEmail = await createVisitor(otherPage);
+  await otherPage.goto("/plus/");
+  await getSignOut(otherPage).click();
+  await expect(otherPage).toHaveURL("/sign-in/");
+  await signIn(otherPage, otherEmail);
+  await expect(getSignOut(otherPage)).toBeVisible();
+  // The page sees that another person is there now.
+  await returnToPage(page);
+  const settings = page.getByRole("region", { name: "Account" });
+  await expect(settings).toContainText(otherEmail);
+  const licenses = page.getByRole("group", { name: "License" });
+  await expect(licenses).toBeVisible();
+  changed.resolve();
+  // The page gives up on an answer that takes too long, and then this test
+  // would prove nothing.
+  expect(await (await held).response()).not.toBeNull();
+  // No state tells that the page got the late answer and did nothing.
+  await page.waitForTimeout(500);
+  await expect(licenses).toBeVisible();
+  await expect(
+    page.getByText("This invitation does not work anymore"),
+  ).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: /your licenses/ }),
+  ).toBeHidden();
 });
 
 test("a late page does not bring back a canceled invitation", async ({
