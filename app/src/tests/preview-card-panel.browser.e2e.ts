@@ -19,6 +19,7 @@ import {
   getPanelCode,
   getCodeButton,
   getCommand,
+  getCommandPart,
   openCode,
   routeAccess,
 } from "./preview-card-panel.e2e-helper.ts";
@@ -77,6 +78,9 @@ test("the panel covers the preview, which keeps its state and its place", async 
 test("the bar keeps its buttons in place, and they go back to the preview", async ({
   page,
 }) => {
+  // The parts of the panel are below each other in a narrow card, so the code
+  // and the command take turns.
+  await page.setViewportSize({ width: 1000, height: 720 });
   await gotoAndSettle(page, "/react/recipes/badge/");
   const card = await getCard(page, "Badge");
   const codeButton = getCodeButton(card);
@@ -277,7 +281,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await block.locator("code").innerHTML(),
     );
     const rowCopy = row.getByRole("button");
-    const blockCopy = block.getByRole("button");
+    const blockCopy = getCommandPart(card).getByRole("button");
     await expect(copyPrompt).toBeVisible();
     // The command in the row takes no focus before it is there.
     await copyPrompt.focus();
