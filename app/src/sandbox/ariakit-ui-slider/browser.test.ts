@@ -274,3 +274,27 @@ test("follows a typed number and corrects it on blur", async () => {
   await userEvent.tab();
   await expect.element(field).toHaveValue(400);
 });
+
+// Browsers count steps in decimals, without the small errors of JavaScript.
+test("has the value that it shows with calculated limits", async () => {
+  const scope = page.getByRole("article", { name: "Calculated limits" });
+  const price = scope.getByRole("slider", { name: "Highest price" });
+  const priceInput = scope.getByRole("spinbutton", { name: "Highest price" });
+  await expect.element(price).toHaveValue("1998");
+  await expect.element(priceInput).toHaveValue(1998);
+  price.element().focus();
+  await userEvent.keyboard("{Home}{End}");
+  await expect.element(price).toHaveValue("1998");
+  await expect.element(priceInput).toHaveValue(1998);
+
+  const position = scope.getByRole("slider", { name: "Position" });
+  const text = (value: string) => scope.getByText(value, { exact: true });
+  await expect.element(position).toHaveValue("10");
+  await expect.element(text("10")).toBeVisible();
+  position.element().focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(text("9.9583333")).toBeVisible();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(position).toHaveValue("10");
+  await expect.element(text("10")).toBeVisible();
+});

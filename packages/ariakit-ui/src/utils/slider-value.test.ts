@@ -52,6 +52,24 @@ test("getNearestSliderValue rounds like a native range input", () => {
   );
 });
 
+test("getNearestSliderValue counts steps in decimals", () => {
+  const last = (max: number, step: number, min = 0) =>
+    getNearestSliderValue(max, { min, max, step });
+  // The last step is the one that browsers reach.
+  expect(last(19.99 * 100, 1)).toBe(1998);
+  expect(last(0.99999999999, 1)).toBe(0);
+  expect(last(0.3, 0.1)).toBe(0.3);
+  expect(last(0.1 * 3, 0.1)).toBe(0.3);
+  expect(last(10, 1 / 24)).toBe(10);
+  expect(last(10, 1 / 60)).toBe(10);
+  expect(last(100, 100 / 3)).toBe(66.6666666666667);
+  expect(last(1.1, 0.1, 0.3)).toBe(1.1);
+  expect(last(1e-100, 1e-101)).toBe(1e-100);
+  expect(last(1e21, 1e20)).toBe(1e21);
+  expect(getNearestSliderValue(Number.NaN, percent)).toBe(50);
+  expect(getNearestSliderValue(Number.POSITIVE_INFINITY, percent)).toBe(100);
+});
+
 test("getDefaultSliderFormat shows the difference between two steps", () => {
   const write = (value: number, step: number | "any", min = 0) => {
     const format = getDefaultSliderFormat({ min, max: 100, step });
@@ -106,4 +124,9 @@ test("getSliderMarks makes a scale with small, medium, and large marks", () => {
   expect(
     getSliderMarks({ min: 16, max: 21, step: 1 }, 2).map(({ value }) => value),
   ).toEqual([16, 18, 20]);
+  // The last mark is on the track, also when its number is a little larger.
+  const calculated = { min: 0, max: 0.99999999999, step: 1 };
+  expect(getSliderMarks(calculated, 1).at(-1)?.ratio).toBe(1);
+  const tiny = { min: 0, max: 1e-100, step: 1e-101 };
+  expect(getSliderMarks(tiny, 1e-101).at(-1)?.value).toBe(1e-100);
 });

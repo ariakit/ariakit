@@ -651,6 +651,27 @@ export default function SliderExamples() {
       </Example>
 
       <Example
+        title="Calculated limits"
+        description="Numbers with small errors in JavaScript: 19.99 times 100 is a little less than 1999, and a step of 1 / 24 has no last decimal. The input still has the value that people see."
+        stretch
+        code={`
+          <SliderField max={19.99 * 100} defaultValue={19.99 * 100}>
+          <SliderField max={10} step={1 / 24} defaultValue={10}>
+        `}
+      >
+        <SliderField max={19.99 * 100} defaultValue={19.99 * 100}>
+          <SliderLabel>Highest price</SliderLabel>
+          <SliderValueInput />
+          <Slider />
+        </SliderField>
+        <SliderField max={10} step={1 / 24} defaultValue={10}>
+          <SliderLabel>Position</SliderLabel>
+          <SliderValue />
+          <Slider />
+        </SliderField>
+      </Example>
+
+      <Example
         title="One value or a range"
         description="The button changes the value of the field between one number and a range."
         stretch
