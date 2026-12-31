@@ -571,3 +571,83 @@ for (const width of [320, 768]) {
     }
   });
 }
+
+// Reads how much of the marks of a drawing shows: of its layer of marks, of one
+// of its lines, and of a value.
+function getMarks(figure: Locator) {
+  return figure.evaluate((element) => {
+    const layer = element.querySelector("[aria-hidden]:has(> svg)");
+    const line = layer?.querySelector("svg > path:not([stroke-dasharray])");
+    const value = layer?.querySelector("[data-mark='text']");
+    if (!layer || !line || !value) return null;
+    return {
+      layer: getComputedStyle(layer).opacity,
+      rest: Number.parseFloat(getComputedStyle(line).strokeDashoffset),
+      value: getComputedStyle(value).opacity,
+    };
+  });
+}
+
+/** Scrolls until this many pixels of the box of a drawing show. */
+async function showPart(page: Page, figure: Locator, pixels: number) {
+  await figure.locator("[data-drawing-box]").evaluate((box, pixels) => {
+    const { top } = box.getBoundingClientRect();
+    const target = top + window.scrollY - window.innerHeight + pixels;
+    window.scrollTo({ top: target, behavior: "instant" });
+  }, pixels);
+  await flushFrames(page);
+}
+
+test("a drawing draws its marks once, when enough of it shows", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  const figure = page.getByRole("figure", { name: "tab row that stays" });
+  // The marks go this slowly to be read on their way.
+  const client = await page.context().newCDPSession(page);
+  await client.send("Animation.enable");
+  await client.send("Animation.setPlaybackRate", { playbackRate: 0.02 });
+
+  // The top of the drawing isn't enough to follow its lines.
+  await showPart(page, figure, 60);
+  await expect(getLabels(figure).first()).toBeAttached({ timeout: 15_000 });
+  await flushFrames(page);
+  expect(await getMarks(figure)).toMatchObject({ layer: "0" });
+
+  await showPart(page, figure, 380);
+  await expect
+    .poll(async () => (await getMarks(figure))?.rest)
+    .toBeGreaterThan(100);
+  expect(await getMarks(figure)).toMatchObject({ layer: "1", value: "0" });
+
+  await client.send("Animation.setPlaybackRate", { playbackRate: 20 });
+  await expect
+    .poll(() => getMarks(figure))
+    .toEqual({ layer: "1", rest: 0, value: "1" });
+
+  // The marks of another part show at once, and so do the ones of a drawing
+  // that a person comes back to.
+  await client.send("Animation.setPlaybackRate", { playbackRate: 0.02 });
+  await figure.getByRole("button", { name: /^Scroll padding/ }).click();
+  const height = getLabels(figure).filter({ hasText: /^\d+$/ });
+  await expect(height).toHaveText("60");
+  expect(await getMarks(figure)).toEqual({ layer: "1", rest: 0, value: "1" });
+  await page.keyboard.press("Home");
+  await showPart(page, figure, 60);
+  await flushFrames(page);
+  expect(await getMarks(figure)).toEqual({ layer: "1", rest: 0, value: "1" });
+});
+
+test("the marks of a drawing show at once with reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  const figure = page.getByRole("figure", { name: "tab row that stays" });
+  const client = await page.context().newCDPSession(page);
+  await client.send("Animation.enable");
+  await client.send("Animation.setPlaybackRate", { playbackRate: 0.02 });
+  await showPart(page, figure, 60);
+  await expect(getLabels(figure).first()).toBeAttached({ timeout: 15_000 });
+  expect(await getMarks(figure)).toEqual({ layer: "1", rest: 0, value: "1" });
+});
