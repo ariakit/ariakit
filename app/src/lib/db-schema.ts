@@ -204,8 +204,10 @@ export const customer = sqliteTable("customer", {
 
 /**
  * A completed checkout whose payment waits for a bank, so it has no purchase
- * yet. The account shows it. Each visit of the buyer asks Stripe about it, and
- * the row goes away when the payment ends in any way.
+ * yet. The account shows it while it waits, and each visit of the buyer asks
+ * Stripe about it. The row goes away when the buyer gets the license. After a
+ * payment that failed it stays, because Stripe can send its events late, twice,
+ * and in any order, and the buyer must get one email.
  */
 export const pendingCheckout = sqliteTable(
   "pending_checkout",
@@ -215,8 +217,15 @@ export const pendingCheckout = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    // Only TypeScript limits this value, as the comment of `status` explains.
+    // Only TypeScript limits this value and the next one, as the comment of
+    // `status` in `purchase` explains.
     license: text("license", { enum: licenses }).notNull(),
+    // A visit of the buyer can see that the payment was refused before the
+    // webhook does, and then only hides it. The webhook sends the email, and
+    // the buyer is notified after that.
+    status: text("status", { enum: ["waiting", "refused", "notified"] })
+      .default("waiting")
+      .notNull(),
     createdAt: timestamp("created_at"),
   },
   (table) => [index("pending_checkout_userId_idx").on(table.userId)],

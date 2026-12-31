@@ -14,7 +14,6 @@ import { getAuth } from "./auth.server.ts";
 import { handleAuthRequest } from "./auth.ts";
 import { getPageOffers, settlePendingCheckouts } from "./checkout.ts";
 import type { CliPlace } from "./cli-sign-in.ts";
-import { sendEmail } from "./email.ts";
 import { clearFlash, readFlash, setFlash } from "./flash.ts";
 import { logError } from "./log-error.ts";
 import type { Membership } from "./membership.ts";
@@ -40,7 +39,6 @@ import {
 } from "./plus-place.ts";
 import { getDatabase, getRequestUser, isSameOrigin } from "./plus.server.ts";
 import { getPublicOffers } from "./public-offers.server.ts";
-import { getRefusalMessage } from "./refused-payment.ts";
 import { handleSignInForm, readSignIn } from "./sign-in-form.server.ts";
 import { getStripeClient } from "./stripe.ts";
 import type { TeamUser } from "./teams.ts";
@@ -49,17 +47,12 @@ import type { TeamUser } from "./teams.ts";
  * Reads the account of a person, after the payments that a bank confirmed gave
  * their licenses.
  */
-export async function readPlusAccount(user: TeamUser, origin: string) {
+export async function readPlusAccount(user: TeamUser) {
   const database = getDatabase();
   const stripe = getStripeClient();
   if (stripe) {
-    await settlePendingCheckouts({
-      database,
-      stripe,
-      userId: user.id,
-      sendRefusal: (payment) => sendEmail(getRefusalMessage(payment, origin)),
-      waitUntil,
-    });
+    const userId = user.id;
+    await settlePendingCheckouts({ database, stripe, userId, waitUntil });
   }
   return getPlusAccount(database, user);
 }
@@ -212,7 +205,7 @@ async function readPlusPage(
   const sitePath = getSitePath(request.headers.get("referer"), url.origin);
   const signIn = readSignIn(cookies);
   let signInError: SignInError | null = null;
-  const account = user && (await readPlusAccount(user, url.origin));
+  const account = user && (await readPlusAccount(user));
   const memberships = account?.memberships ?? [];
   const owned = getOwned(memberships);
   const visitor: Visitor = {

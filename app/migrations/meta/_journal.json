@@ -78,6 +78,13 @@
       "when": 1798648405976,
       "tag": "0010_checkout_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798681264370,
+      "tag": "0011_failed_payments",
+      "breakpoints": true
     }
   ]
 }

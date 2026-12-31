@@ -23,7 +23,7 @@ export const GET = privateRoute(async ({ request }) => {
   if (!user) {
     return privateJson({ error: "signedOut" }, { status: 401, headers });
   }
-  const account = await readPlusAccount(user, new URL(request.url).origin);
+  const account = await readPlusAccount(user);
   // Another tab can have signed in another person since the page opened.
   return privateJson({ userId: user.id, account }, { headers });
 });
