@@ -128,7 +128,14 @@ export default defineConfig({
       // Perf CI enables this so CDP script profiles can resolve source maps. It
       // uploads the build, so the maps have only positions, and not the code.
       sourcemap: process.env.PERF_SOURCE_MAP === "true",
-      rolldownOptions: { output: { sourcemapExcludeSources: true } },
+      rolldownOptions: {
+        output: {
+          sourcemapExcludeSources: true,
+          // CI also uploads the code of the server, which keeps these comments.
+          // In the Plus components, they are a part of the private source.
+          comments: { jsdoc: false },
+        },
+      },
     },
     plugins: [
       missingPlusPlugin(srcDir),

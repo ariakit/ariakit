@@ -10,6 +10,7 @@
 import { DatabaseSync } from "node:sqlite";
 import type { DeviceCodeAnswer, DeviceTokenError } from "ariakit/protocol";
 import { CLIENT_HEADER, CLIENT_ID } from "ariakit/protocol";
+import { hashPassword } from "better-auth/crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EmailMessage } from "./auth.ts";
 import { createAuth, handleAuthRequest } from "./auth.ts";
@@ -145,9 +146,17 @@ function createClient() {
 
   const getCode = () => emails.at(-1)?.text.match(/^\d{6}$/m)?.[0] ?? "";
 
-  const signUp = (password: string, address = email) =>
-    request("/sign-up/email", { name: "Ada", email: address, password });
+  /** Asks for the code of a sign-in, which also creates an account. */
+  const askForSignIn = (address = email) =>
+    request("/email-otp/send-verification-otp", {
+      email: address,
+      type: "sign-in",
+    });
 
+  const signInWithCode = (otp = getCode(), address = email) =>
+    request("/sign-in/email-otp", { email: address, otp });
+
+  /** Asks for the code of a new password. */
   const askForCode = (address = email) =>
     request("/email-otp/request-password-reset", { email: address });
 
@@ -156,6 +165,28 @@ function createClient() {
 
   const signIn = (password: string, address = email) =>
     request("/sign-in/email", { email: address, password });
+
+  /** Creates an account and gives it a password, which also signs in. */
+  const signUp = async (password: string) => {
+    await askForSignIn();
+    await signInWithCode();
+    await askForCode();
+    return savePassword(password);
+  };
+
+  /**
+   * Adds an account that nobody confirmed. Before the emailed codes, anyone
+   * could make one with the address and a password of their choice.
+   */
+  const addUnconfirmed = async (password: string) => {
+    const hash = await hashPassword(password);
+    client.exec(`
+      INSERT INTO user (id, name, email) VALUES ('stranger', '', '${email}');
+      INSERT INTO account
+        (id, account_id, provider_id, user_id, password, updated_at)
+        VALUES ('old', 'stranger', 'credential', 'stranger', '${hash}', 0);
+    `);
+  };
 
   const getCookie = (response: Response) =>
     response.headers
@@ -195,7 +226,10 @@ function createClient() {
     runBefore,
     runAfter,
     getCode,
+    askForSignIn,
+    signInWithCode,
     signUp,
+    addUnconfirmed,
     askForCode,
     savePassword,
     signIn,
@@ -205,19 +239,16 @@ function createClient() {
   };
 }
 
-test("confirm the address before the first sign-in", async () => {
+test("the first sign-in with a code creates the account", async () => {
   const client = createClient();
-  expect((await client.signUp(password)).status).toBe(200);
-  expect((await client.signIn(password)).status).toBe(401);
-
-  await client.askForCode();
+  await client.askForSignIn();
   const otp = client.getCode();
-  const wrong = await client.savePassword(
-    password,
+  const wrong = await client.signInWithCode(
     otp === "000000" ? "111111" : "000000",
   );
   expect(wrong.status).toBe(400);
   expect(wrong.headers.getSetCookie()).toEqual([]);
+  expect(client.query("SELECT * FROM user")).toEqual([]);
   expect(client.emails).toEqual([
     {
       to: email,
@@ -227,78 +258,99 @@ test("confirm the address before the first sign-in", async () => {
       html: expect.stringContaining(otp),
     },
   ]);
-  // The password also signs in, without another bot check.
-  const user = { email, emailVerified: true };
-  const saved = await client.savePassword(password);
-  expect(await client.getUser(saved)).toMatchObject(user);
-  const signedIn = await client.signIn(password);
-  expect(await client.getUser(signedIn)).toMatchObject(user);
+
+  const first = await client.getUser(await client.signInWithCode(otp));
+  expect(first).toMatchObject({ email, emailVerified: true });
   // The code works once.
-  expect((await client.savePassword(password, otp)).status).toBe(400);
+  expect((await client.signInWithCode(otp)).status).toBe(400);
+  expect((await client.signIn(password)).status).toBe(401);
+
+  await client.askForSignIn();
+  expect(await client.getUser(await client.signInWithCode())).toEqual(first);
+  // The code of a sign-in saves no password.
+  await client.askForSignIn();
+  expect((await client.savePassword(password)).status).toBe(400);
+  await client.askForCode();
+  const saved = await client.savePassword(password);
+  expect(await client.getUser(saved)).toMatchObject({ email });
+  const signedIn = await client.signIn(password);
+  expect(await client.getUser(signedIn)).toMatchObject({ email });
 });
 
-test("the person with the code decides the password", async () => {
+test("a code removes the password that a stranger chose", async () => {
   const client = createClient();
   const strangerPassword = "a password that a stranger knows";
-  await client.signUp(strangerPassword);
-  await client.signUp(password);
-  await client.askForCode();
-
-  // These send or accept codes that keep the password of the stranger.
-  const otp = client.getCode();
-  for (const path of [
-    "/email-otp/send-verification-otp",
-    "/email-otp/verify-email",
-    "/sign-in/email-otp",
-  ]) {
-    expect((await client.request(path, { email, otp })).status).toBe(404);
-  }
-  expect((await client.savePassword(password)).status).toBe(200);
+  await client.addUnconfirmed(strangerPassword);
   expect((await client.signIn(strangerPassword)).status).toBe(401);
-  expect((await client.signIn(password)).status).toBe(200);
+
+  await client.askForSignIn();
+  const session = await client.signInWithCode();
+  expect(await client.getUser(session)).toMatchObject({
+    email,
+    emailVerified: true,
+  });
+  expect((await client.signIn(strangerPassword)).status).toBe(401);
+  expect(client.query("SELECT * FROM account")).toEqual([]);
+
+  // These would create an account with a password that needs no code, or accept
+  // a code that keeps the password of the stranger.
+  const body = { email, password, name: "", otp: "000000" };
+  for (const path of [
+    "/sign-up/email",
+    "/email-otp/verify-email",
+    "/email-otp/check-verification-otp",
+  ]) {
+    expect((await client.request(path, body)).status).toBe(404);
+  }
+  const emails = client.emails.length;
+  for (const type of ["email-verification", "forget-password"]) {
+    const path = "/email-otp/send-verification-otp";
+    expect((await client.request(path, { email, type })).status).toBe(404);
+  }
+  expect(client.emails).toHaveLength(emails);
 });
 
 test("no answer tells whether an address has an account", async () => {
   const client = createClient();
   const stranger = "stranger@example.com";
-  const first = await client.signUp(password);
-  const second = await client.signUp(password);
-  expect(second.status).toBe(first.status);
-  expect(Object.keys(await second.json())).toEqual(
-    Object.keys(await first.json()),
-  );
-
+  const visitorPassword = "a password that the visitor chose";
+  await client.addUnconfirmed(visitorPassword);
   const getAnswer = async (response: Response) => ({
     status: response.status,
     headers: [...response.headers],
     text: await response.text(),
   });
-  const known = await getAnswer(await client.askForCode());
-  expect(await getAnswer(await client.askForCode(stranger))).toEqual(known);
-  expect(client.emails.map(({ to }) => to)).toEqual([email]);
+  const expectSame = async (
+    getResponse: (address: string) => Promise<Response>,
+  ) => {
+    const known = await getAnswer(await getResponse(email));
+    expect(await getAnswer(await getResponse(stranger))).toEqual(known);
+  };
+
+  // A visitor can try the password of an account that nobody confirmed.
+  await expectSame((address) => client.signIn(visitorPassword, address));
+  await expectSame((address) => client.askForSignIn(address));
+  expect(client.emails.map(({ to }) => to)).toEqual([email, stranger]);
+  await expectSame((address) => client.askForCode(address));
+  expect(client.emails.map(({ to }) => to)).toEqual([email, stranger, email]);
 
   // The library stops counting after three tries.
-  const wrong = client.getCode() === "000000" ? "111111" : "000000";
+  const codes = client.emails.map(({ text }) => text.match(/^\d{6}$/m)?.[0]);
+  const wrong =
+    ["000000", "111111", "222222", "333333"].find(
+      (code) => !codes.includes(code),
+    ) ?? "";
   for (let i = 0; i < 4; i++) {
-    const answer = await client.savePassword(password, wrong);
-    const strangerAnswer = await client.savePassword(password, wrong, stranger);
-    expect(await getAnswer(answer)).toEqual(await getAnswer(strangerAnswer));
+    await expectSame((address) =>
+      client.savePassword(password, wrong, address),
+    );
+    await expectSame((address) => client.signInWithCode(wrong, address));
   }
-
-  // A visitor signs up with both addresses, and then tries the same password.
-  const visitorPassword = "a password that the visitor chose";
-  await client.signUp(visitorPassword);
-  await client.signUp(visitorPassword, stranger);
-  const answer = await client.signIn(visitorPassword);
-  const strangerAnswer = await client.signIn(visitorPassword, stranger);
-  expect(await getAnswer(answer)).toEqual(await getAnswer(strangerAnswer));
 });
 
 test("reset the password with the code of either email", async () => {
   const client = createClient();
   await client.signUp(password);
-  await client.askForCode();
-  await client.savePassword(password);
   const oldSession = await client.signIn(password);
   expect(await client.getUser(oldSession)).toMatchObject({ email });
 
@@ -322,8 +374,6 @@ test("a reset ends only the sign-ins with the old password", async () => {
   const client = createClient();
   const newPassword = "another long password for ada";
   await client.signUp(password);
-  await client.askForCode();
-  await client.savePassword(password);
 
   // The whole reset happens after the sign-in checked the old password.
   await client.askForCode();
@@ -371,8 +421,6 @@ test("the old password stays when the sessions cannot end", async () => {
   const client = createClient();
   const newPassword = "another long password for ada";
   await client.signUp(password);
-  await client.askForCode();
-  await client.savePassword(password);
 
   await client.askForCode();
   client.runBefore('update "account"', async () => {
@@ -397,8 +445,6 @@ test("the old password stays when the sessions cannot end", async () => {
 test("change or delete an account only with a code or the password", async () => {
   const client = createClient();
   await client.signUp(password);
-  await client.askForCode();
-  await client.savePassword(password);
   const session = await client.signIn(password);
   const send = (path: string, body: Record<string, string>) =>
     client.request(path, body, { cookie: client.getCookie(session) });
@@ -414,17 +460,20 @@ test("change or delete an account only with a code or the password", async () =>
   const list = await client.request("/list-sessions", undefined, { cookie });
   expect(list.status).toBe(404);
 
-  expect((await send("/delete-user", {})).status).toBe(400);
+  const { id: userId } = await client.getUser(session);
+  const deleteUser = (body: Record<string, string>) =>
+    send("/delete-user", { userId, ...body });
+  expect((await deleteUser({})).status).toBe(400);
   // The server cannot check whether there is a password.
   vi.spyOn(console, "error").mockImplementation(() => {});
   client.runBefore('select "id", "expires_at"', () =>
     Promise.reject(new Error("No connection to the database")),
   );
-  expect((await send("/delete-user", {})).status).toBe(400);
+  expect((await deleteUser({})).status).toBe(400);
   const wrong = { password: "not the password" };
-  expect((await send("/delete-user", wrong)).status).toBe(400);
+  expect((await deleteUser(wrong)).status).toBe(400);
   expect(await client.getUser(session)).toMatchObject({ email });
-  expect((await send("/delete-user", { password })).status).toBe(200);
+  expect((await deleteUser({ password })).status).toBe(200);
   expect(await client.getUser(session)).toBeUndefined();
 });
 
@@ -501,7 +550,10 @@ test("a new password or a deleted account ends the codes of waiting programs", a
   expect(getOwners()).toEqual([user.id, ...others]);
 
   const cookie = client.getCookie(session);
-  const body = { password: "another long password for ada" };
+  const body = {
+    userId: user.id,
+    password: "another long password for ada",
+  };
   const deleted = await client.request("/delete-user", body, { cookie });
   expect(deleted.status).toBe(200);
   expect(getOwners()).toEqual(others);
@@ -511,8 +563,6 @@ test("two first sign-ins with GitHub link the account once", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const client = createClient();
   await client.signUp(password);
-  await client.askForCode();
-  await client.savePassword(password);
 
   const others: Response[] = [];
   client.runBefore('insert into "account"', async () => {
@@ -547,8 +597,8 @@ test("GitHub opens nothing with an address that nobody confirmed", async () => {
   await tryAsStranger();
   expect(client.query("SELECT * FROM user")).toEqual([]);
 
-  // A stranger signs up here with the address of Ada, who then uses GitHub.
-  await client.signUp(password);
+  // A stranger signed up here with the address of Ada, who then uses GitHub.
+  await client.addUnconfirmed(password);
   const refused = await client.signInWithGitHub();
   const location = refused.headers.get("location");
   expect(location).toBe("/sign-in/?error=account_not_linked");
@@ -580,7 +630,9 @@ test("delete an account without a password soon after the sign-in", async () => 
   const client = createClient();
   const session = await client.signInWithGitHub();
   const cookie = client.getCookie(session);
-  const deleteUser = () => client.request("/delete-user", {}, { cookie });
+  const { id: userId } = await client.getUser(session);
+  const deleteUser = () =>
+    client.request("/delete-user", { userId }, { cookie });
 
   client.execute("UPDATE session SET created_at = created_at - 86400000");
   expect((await deleteUser()).status).toBe(400);
@@ -589,11 +641,42 @@ test("delete an account without a password soon after the sign-in", async () => 
   expect(await client.getUser(session)).toBeUndefined();
 });
 
+test("a page of another account deletes nothing", async () => {
+  const client = createClient();
+  // Another person signed in on this browser since the page opened.
+  await client.signUp(password);
+  const session = await client.signIn(password);
+  const cookie = client.getCookie(session);
+  client.execute(
+    "INSERT INTO user (id, name, email) VALUES ('bob', '', 'bob@example.com')",
+  );
+  const bodies = [{ userId: "bob", password }, { userId: "bob" }, { password }];
+  for (const body of bodies) {
+    const refused = await client.request("/delete-user", body, { cookie });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: "ACCOUNT_CHANGED" });
+  }
+  // Nobody knows which account this would delete.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  client.runBefore('select "id", "expires_at"', () =>
+    Promise.reject(new Error("No connection to the database")),
+  );
+  const body = { userId: "bob", password };
+  const unknown = await client.request("/delete-user", body, { cookie });
+  expect(unknown.status).toBe(401);
+  expect(client.query("SELECT email FROM user ORDER BY email")).toEqual([
+    { email },
+    { email: "bob@example.com" },
+  ]);
+});
+
 test("only the owner of an active team must pass it on before deleting the account", async () => {
   const client = createClient();
   const session = await client.signInWithGitHub();
   const cookie = client.getCookie(session);
-  const deleteUser = () => client.request("/delete-user", {}, { cookie });
+  const { id: userId } = await client.getUser(session);
+  const deleteUser = () =>
+    client.request("/delete-user", { userId }, { cookie });
   client.execute(`
     INSERT INTO purchase (id, user_id, grant_reason, license)
       SELECT 'order', id, 'A gift', 'team' FROM user WHERE email = '${email}';
@@ -636,7 +719,8 @@ async function createTeamMember() {
     client,
     id,
     getOwner: () => client.query("SELECT owner_id FROM team"),
-    deleteUser: () => client.request("/delete-user", {}, { cookie }),
+    deleteUser: () =>
+      client.request("/delete-user", { userId: id }, { cookie }),
     passTeam: () =>
       passTeam(client.database, {
         teamId: "team",
@@ -681,27 +765,30 @@ test("log each failure without personal data", async () => {
   const client = createClient();
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   // The second query breaks the rule that each address has one account.
-  await Promise.all([client.signUp(password), client.signUp(password)]);
+  await client.askForSignIn();
+  client.runBefore('insert into "user"', () => client.signInWithGitHub());
+  expect((await client.signInWithCode()).status).toBe(500);
   // The service of leaked passwords is down.
   stubServices({ leaks: new Response(null, { status: 503 }) });
-  expect((await client.signUp(password)).status).toBe(500);
+  await client.askForCode();
+  expect((await client.savePassword(password)).status).toBe(500);
   // After GitHub, the person must see a page.
   const response = await client.signInWithGitHub("offline");
   const location = response.headers.get("location");
   expect(location).toBe("/sign-in/?error=internal_server_error");
   expect(log.mock.calls).toEqual([
-    ["Failed to create user UNIQUE constraint failed: user.email"],
+    ["The sign-in failed: UNIQUE constraint failed: user.email"],
     [expect.stringMatching(/^The sign-in failed: .*Failed to check password/)],
     ["The sign-in failed: No connection to GitHub"],
   ]);
 });
 
-test("a bot cannot sign up, try a password, or send an email", async () => {
+test("a bot cannot try a password or send an email", async () => {
   const client = createClient();
-  const body = { name: "Ada", email, password };
+  const body = { email, password, type: "sign-in" };
   for (const path of [
-    "/sign-up/email",
     "/sign-in/email",
+    "/email-otp/send-verification-otp",
     "/email-otp/request-password-reset",
   ]) {
     const tryWith = async (token: string) => {
@@ -711,8 +798,6 @@ test("a bot cannot sign up, try a password, or send an email", async () => {
     expect(await tryWith("")).toBe(400);
     expect(await tryWith("a token of a bot")).toBe(403);
   }
-  // The address has no account yet.
-  await client.askForCode();
   expect(client.emails).toEqual([]);
 });
 
@@ -738,10 +823,9 @@ const newPassword = "another long password for ada";
 // A signed-in person, and what a program and the page for its code send.
 async function createCli() {
   const client = createClient();
-  await client.signUp(password);
-  await client.askForCode();
-  const session = await client.savePassword(password);
+  const session = await client.signUp(password);
   const cookie = client.getCookie(session);
+  const { id: userId } = await client.getUser(session);
 
   const start = async (body = {}, headers = {}): Promise<DeviceCodeAnswer> => {
     const fields = { client_id: CLIENT_ID, ...body };
@@ -771,7 +855,16 @@ async function createCli() {
   const getSessions = () =>
     client.query("SELECT token, program FROM session WHERE program NOT NULL");
 
-  return { client, cookie, start, open, answer, getToken, getSessions };
+  return {
+    client,
+    cookie,
+    userId,
+    start,
+    open,
+    answer,
+    getToken,
+    getSessions,
+  };
 }
 
 test("a program gets a session after the person allows it", async () => {
@@ -875,8 +968,8 @@ const ends = {
     client.request("/revoke-sessions", {}, { cookie }),
   "a sign-out on all other devices": ({ client, cookie }) =>
     client.request("/revoke-other-sessions", {}, { cookie }),
-  "the end of the account": ({ client, cookie }) =>
-    client.request("/delete-user", { password }, { cookie }),
+  "the end of the account": ({ client, cookie, userId }) =>
+    client.request("/delete-user", { userId, password }, { cookie }),
 } satisfies Record<
   string,
   (cli: Awaited<ReturnType<typeof createCli>>) => Promise<Response>

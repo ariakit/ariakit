@@ -94,3 +94,27 @@ export function formatAmount(amount: number, currency: string) {
     maximumFractionDigits: shown,
   }).format(amount / 10 ** getDecimals(currency));
 }
+
+/**
+ * An amount for a price on the site, in whole units and rounded up, such as
+ * `€699`. The checkout of Stripe shows the exact amount.
+ */
+export function formatPrice(amount: number, currency: string) {
+  return new Intl.NumberFormat("en-US", getPriceFormat(currency)).format(
+    toWholePrice(amount, currency),
+  );
+}
+
+/** The number that `formatPrice` shows. */
+export function toWholePrice(amount: number, currency: string) {
+  return Math.ceil(amount / 10 ** getDecimals(currency));
+}
+
+/** The format of `formatPrice`, for a component that animates the number. */
+export function getPriceFormat(currency: string) {
+  return {
+    style: "currency",
+    currency: currency.toUpperCase(),
+    maximumFractionDigits: 0,
+  } as const;
+}

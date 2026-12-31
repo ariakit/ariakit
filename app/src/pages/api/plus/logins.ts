@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { endLogin, getLogins, loginActionSchema } from "#app/lib/logins.ts";
+import { endLogin, loginActionSchema } from "#app/lib/logins.ts";
 import {
   getDatabase,
   getRequestUser,
@@ -18,20 +18,9 @@ import { privateJson, privateRoute } from "#app/lib/private-route.ts";
 export const prerender = false;
 
 /**
- * The machines where a program uses the account of the person who is signed in.
- * The route of the sign-in library for this refuses a person who signed in more
- * than a day ago, and it sends the token of each session.
+ * Signs out one of the machines where a program uses the account of the person
+ * who is signed in. `loginActionSchema` has the body.
  */
-export const GET = privateRoute(async ({ request }) => {
-  const { user, headers } = await getRequestUser(request);
-  if (!user) {
-    return privateJson({ error: "signedOut" }, { status: 401, headers });
-  }
-  const logins = await getLogins(getDatabase(), user.id);
-  return privateJson({ logins }, { headers });
-});
-
-/** Signs out one of these machines. `loginActionSchema` has the body. */
 export const POST = privateRoute(async ({ request }) => {
   if (!isSameOrigin(request)) {
     return privateJson({ error: "origin" }, { status: 403 });

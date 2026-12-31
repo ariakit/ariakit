@@ -43,12 +43,29 @@ function renderEmail(element: ReactElement) {
   return `<!doctype html>${renderToStaticMarkup(element)}`;
 }
 
+/** What a person does with the code of an email. */
+export type CodePurpose = "sign-in" | "password";
+
+export interface CodeEmailParams {
+  email: string;
+  code: string;
+  purpose: CodePurpose;
+}
+
 /**
- * The email for a sign-up and for a new password. The server treats both the
- * same, so the email does not say which one it was.
+ * The email with a code. The first sign-in of an address also creates its
+ * account, and the server treats both the same, so the email does not say which
+ * one it was.
  */
-export function createCodeEmail(email: string, code: string): EmailContent {
-  const intro = `Enter this code to confirm ${email} and save your password:`;
+export function createCodeEmail({
+  email,
+  code,
+  purpose,
+}: CodeEmailParams): EmailContent {
+  const intro =
+    purpose === "sign-in"
+      ? `Enter this code to sign in as ${email}:`
+      : `Enter this code to save a new password for ${email}:`;
   const lifetime = "The code works for 10 minutes. Do not give it to anyone.";
   const ignore = "If you did not ask for this code, you can ignore this email.";
   return {
@@ -90,7 +107,7 @@ export function createInvitationEmail({
   url,
 }: InvitationEmailParams): EmailContent {
   const intro = `${owner} invites you to their Ariakit Plus team.`;
-  const steps = `To answer, sign in or create an account with ${email}:`;
+  const steps = `To answer, continue with ${email}:`;
   const match = `Your account shows this invitation with the reference ${reference}.`;
   const lifetime = "The invitation works for 7 days.";
   const ignore = "If you do not know this person, you can ignore this email.";

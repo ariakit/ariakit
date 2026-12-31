@@ -25,6 +25,7 @@ import { and, eq, notExists } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { EmailContent } from "#app/components/auth-emails.react.tsx";
 import { createCodeEmail } from "#app/components/auth-emails.react.tsx";
+import { ACCOUNT_CHANGED } from "./auth-errors.ts";
 import * as authSchema from "./auth-schema.ts";
 import { botCheckedPaths } from "./bot-check.ts";
 import { cliSignIn, hideCliSessions } from "./cli-sign-in.ts";
@@ -73,14 +74,15 @@ const invalidSignIn = {
 // answer that replaces each of them.
 const replacedAnswers = [
   {
-    // The library counts the tries only for an address with an account.
+    // For a new password, the library counts the tries only for an address with
+    // an account.
     pattern: /"(OTP_EXPIRED|TOO_MANY_ATTEMPTS)"/,
     status: 400,
     body: { message: "Invalid OTP", code: "INVALID_OTP" },
   },
   {
-    // After a sign-up with the address of another person, this answer to the
-    // same password would mean that the address had no account before.
+    // An account from before the emailed codes can have a password that a
+    // stranger chose. This answer would tell the stranger about the account.
     pattern: /"EMAIL_NOT_VERIFIED"/,
     status: 401,
     body: invalidSignIn,
@@ -144,13 +146,14 @@ export function createAuth({
     database: hideCliSessions(
       drizzleAdapter(database, { provider: "sqlite", schema: authSchema }),
     ),
-    // A code always comes with a password, which replaces the old one. Anyone
-    // can sign up with the address of another person, so a code that only
-    // confirms the address would keep the password of the stranger.
     disabledPaths: [
-      "/sign-in/email-otp",
+      // The first sign-in with an emailed code creates the account. Anyone could
+      // sign up here with the address of another person.
+      "/sign-up/email",
+      // A code signs in or comes with a new password. Before the first sign-in
+      // of an address, the library removes each password that it had. One that
+      // only confirms the address would keep the password of a stranger.
       "/email-otp/verify-email",
-      "/email-otp/send-verification-otp",
       "/email-otp/check-verification-otp",
       "/forget-password/email-otp",
       // The pages do not use this route, and it can keep old sessions.
@@ -168,14 +171,30 @@ export function createAuth({
       "/revoke-session",
     ],
     hooks: {
-      // The library deletes an account without a password when the session is
-      // less than one day old. That is only right for a person who signs in
-      // with GitHub or Google and has no password.
       before: createAuthMiddleware(async (context) => {
+        if (context.path === "/email-otp/send-verification-otp") {
+          // The other types are for paths that are off, or have their own path.
+          if (context.body?.type === "sign-in") return;
+          throw new APIError("NOT_FOUND");
+        }
         if (context.path !== "/delete-user") return;
-        if (context.body?.password) return;
-        const { internalAdapter } = context.context;
+        const { password, userId } = context.body ?? {};
         const session = await getSessionFromCtx(context);
+        // Another person can have signed in since the page asked this one.
+        if (session && userId !== session.user.id) {
+          throw new APIError("CONFLICT", {
+            message: "Another account is signed in",
+            code: ACCOUNT_CHANGED,
+          });
+        }
+        if (password) {
+          if (session) return;
+          throw new APIError("UNAUTHORIZED");
+        }
+        // The library deletes an account without a password when the session is
+        // less than one day old. That is only right for a person who has no
+        // password.
+        const { internalAdapter } = context.context;
         const account =
           session &&
           (await internalAdapter.findCredentialAccount(session.user.id));
@@ -343,8 +362,10 @@ export function createAuth({
         storeOTP: "encrypted",
         // With two emails open, both show the code that works.
         resendStrategy: "reuse",
-        async sendVerificationOTP({ email, otp }) {
-          await sendEmail({ to: email, ...createCodeEmail(email, otp) });
+        async sendVerificationOTP({ email, otp, type }) {
+          const purpose = type === "sign-in" ? "sign-in" : "password";
+          const content = createCodeEmail({ email, code: otp, purpose });
+          await sendEmail({ to: email, ...content });
         },
       }),
       ...cliSignIn(database),
