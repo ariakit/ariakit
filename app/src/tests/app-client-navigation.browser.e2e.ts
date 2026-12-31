@@ -160,14 +160,14 @@ test("Back to a page marks the section of its hash", async ({ page }) => {
   // In a window this tall, this section is at the top and the last one is on
   // screen too. In a taller one, the section would need the very end of the
   // page, which Firefox misses on Back while the examples still load.
-  await page.setViewportSize({ width: 1280, height: 1200 });
-  await gotoAndSettle(page, "/react/recipes/skeleton/");
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await gotoAndSettle(page, "/react/recipes/carousel/");
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
-  const components = toc.getByRole("link", { name: "Components" });
+  const section = toc.getByRole("link", { name: "Text on a photo" });
   await openContents(page);
-  await components.click();
-  await expect(components).toHaveAttribute("aria-current", "location");
+  await section.click();
+  await expect(section).toHaveAttribute("aria-current", "location");
   await page
     .getByRole("navigation", { name: "Site" })
     .getByRole("link", { name: /^Breadcrumb/ })
@@ -177,15 +177,15 @@ test("Back to a page marks the section of its hash", async ({ page }) => {
   );
   // The URL changes at once, but the page can take longer to load than a link
   // has to bring its heading into place, which is two seconds.
-  await page.route("**/react/recipes/skeleton/", async (route) => {
+  await page.route("**/react/recipes/carousel/", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 2500));
     await route.continue();
   });
   await page.goBack();
   await expectNextPage(
-    page.getByRole("heading", { name: "Skeleton", level: 1 }),
+    page.getByRole("heading", { name: "Carousel", level: 1 }),
   );
-  await expect(components).toHaveAttribute("aria-current", "location");
+  await expect(section).toHaveAttribute("aria-current", "location");
   await expect(
     toc.getByRole("link", { name: "Accessibility" }),
   ).not.toHaveAttribute("aria-current");

@@ -279,7 +279,7 @@ test("table of contents marks the section in view", async ({ page }) => {
   // In a window this tall, the last two sections of this page are too short to
   // reach the top.
   await page.setViewportSize({ width: 1280, height: 1300 });
-  await gotoAndSettle(page, "/react/recipes/skeleton/");
+  await gotoAndSettle(page, "/react/recipes/carousel/");
   const toc = page.getByRole("navigation", { name: "On this page" });
   // The table of contents marks the current section after its island hydrates.
   const island = page
@@ -290,10 +290,10 @@ test("table of contents marks the section in view", async ({ page }) => {
   const title = page
     .getByRole("navigation", { name: "On this page" })
     .locator('a[href="#top"]');
-  await expect(title).toHaveText("Skeleton");
+  await expect(title).toHaveText("Carousel");
   await expect(title).toHaveAttribute("aria-current", "location");
   await expect(
-    toc.getByRole("link", { name: "Components" }),
+    toc.getByRole("link", { name: "Text on a photo" }),
   ).not.toHaveAttribute("aria-current");
   // The last sections are too short to reach the top. At the end of the page,
   // the activation line has slid down past the last heading.
@@ -303,16 +303,15 @@ test("table of contents marks the section in view", async ({ page }) => {
     toc.getByRole("link", { name: "Accessibility" }),
   ).toHaveAttribute("aria-current", "location");
   await expect(
-    toc.getByRole("link", { name: "Components" }),
+    toc.getByRole("link", { name: "Text on a photo" }),
   ).not.toHaveAttribute("aria-current");
   // A click on the earlier section also scrolls to the end, where both headings
   // are above the line, and marks the clicked section.
   await openContents(page);
-  await toc.getByRole("link", { name: "Components" }).click();
-  await expect(toc.getByRole("link", { name: "Components" })).toHaveAttribute(
-    "aria-current",
-    "location",
-  );
+  await toc.getByRole("link", { name: "Text on a photo" }).click();
+  await expect(
+    toc.getByRole("link", { name: "Text on a photo" }),
+  ).toHaveAttribute("aria-current", "location");
   await expect(
     toc.getByRole("link", { name: "Accessibility" }),
   ).not.toHaveAttribute("aria-current");
@@ -336,7 +335,7 @@ test("table of contents marks the section in view", async ({ page }) => {
       async () => {
         await page.mouse.wheel(0, -40);
         return toc
-          .getByRole("link", { name: "Components" })
+          .getByRole("link", { name: "Text on a photo" })
           .getAttribute("aria-current");
       },
       { intervals: [50] },
