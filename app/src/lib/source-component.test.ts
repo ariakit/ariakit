@@ -19,7 +19,7 @@ const UI_DIR = join(import.meta.dirname, "../../../packages/ariakit-ui/src");
 // Component pages have few examples now, so these tests also call the function
 // with the code of made-up examples. Their imports lead to real files, because
 // the function reads which element a style component renders.
-function getCode(lines: string[]) {
+function getCode(lines: string[], files: Record<string, string> = {}) {
   const content = lines.join("\n");
   const paths = [...content.matchAll(/"@ariakit\/ui\/([^"]+)"/g)].map(
     ([, path = ""]) => path,
@@ -30,7 +30,11 @@ function getCode(lines: string[]) {
       return [`@ariakit/ui/${path}`, join(UI_DIR, `${path}.${extension}`)];
     }),
   );
-  return getComponentCode({ file: "index.react.tsx", content, imports });
+  return getComponentCode({
+    file: "index.react.tsx",
+    content,
+    imports: { ...imports, ...files },
+  });
 }
 
 test("shows only the elements of a component page example", () => {
@@ -169,6 +173,22 @@ test("keeps the variables in the names of properties", () => {
   expect(code).toBe('const key = "title";\n\n<div {...{ [key]: "Text" }} />');
 });
 
+// The page doesn't show other files, so the code would not have the name.
+for (const line of [
+  'import { data } from "./data.ts";',
+  'import data from "./data.ts";',
+  'import * as data from "@ariakit/ui/components/frame.ariakit.react";',
+]) {
+  test(`refuses an example that uses a name of another file: ${line}`, () => {
+    const lines = [
+      line,
+      "export default function Example() { return <div>{data.text}</div>; }",
+    ];
+    const files = { "./data.ts": "/data.ts" };
+    expect(() => getCode(lines, files)).toThrow("it uses data from");
+  });
+}
+
 test("refuses an example that it can't simplify", () => {
   expect(() =>
     getCode([
@@ -213,7 +233,23 @@ test("refuses an example that it can't simplify", () => {
       "}",
       "export default function Example() { return <Checkbox />; }",
     ]),
-  ).toThrow("it declares Checkbox");
+  ).toThrow("it uses the name Checkbox");
+  // The code would have the same name for the icon and for the menu.
+  expect(() =>
+    getCode([
+      'import * as ak from "@ariakit/react";',
+      'import { Menu } from "lucide-react";',
+      "export default function Example() { return <ak.Menu><Menu /></ak.Menu>; }",
+    ]),
+  ).toThrow("it uses the name Menu");
+  expect(() =>
+    getCode([
+      'import * as ak from "@ariakit/react";',
+      "export default function Example() {",
+      '  return ["Text"].map((Tab) => <ak.Tab key={Tab}>{Tab}</ak.Tab>);',
+      "}",
+    ]),
+  ).toThrow("it uses the name Tab");
   expect(() => getCode(["export const Example = () => <div />;"])).toThrow(
     "its default export isn't a function",
   );

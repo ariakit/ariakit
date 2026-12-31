@@ -38,6 +38,8 @@ interface ExampleImports {
   ui: Map<string, UiImport>;
   /** The local names of the namespaces of Ariakit, such as `ak`. */
   namespaces: Set<string>;
+  /** The paths of other local files, by the local names of their exports. */
+  files: Map<string, string>;
 }
 
 export interface GetComponentCodeParams {
@@ -49,23 +51,38 @@ export interface GetComponentCodeParams {
 }
 
 function readImports(file: ts.SourceFile, imports: Record<string, string>) {
-  const result: ExampleImports = { ui: new Map(), namespaces: new Set() };
+  const result: ExampleImports = {
+    ui: new Map(),
+    namespaces: new Set(),
+    files: new Map(),
+  };
   for (const statement of file.statements) {
     if (!ts.isImportDeclaration(statement)) continue;
     if (!ts.isStringLiteral(statement.moduleSpecifier)) continue;
-    const bindings = statement.importClause?.namedBindings;
-    if (!bindings) continue;
+    const { name: defaultName, namedBindings } = statement.importClause ?? {};
     const path = statement.moduleSpecifier.text;
-    if (ts.isNamespaceImport(bindings)) {
-      if (!/^@ariakit\/(?:react|solid)$/.test(path)) continue;
-      result.namespaces.add(bindings.name.text);
+    const target = imports[path];
+    if (target && defaultName) {
+      result.files.set(defaultName.text, path);
+    }
+    if (!namedBindings) continue;
+    if (ts.isNamespaceImport(namedBindings)) {
+      const { text } = namedBindings.name;
+      if (/^@ariakit\/(?:react|solid)$/.test(path)) {
+        result.namespaces.add(text);
+      } else if (target) {
+        result.files.set(text, path);
+      }
       continue;
     }
-    const target = imports[path];
-    if (!target || !isInlinedFile(target)) continue;
-    for (const { name, propertyName } of bindings.elements) {
+    if (!target) continue;
+    for (const { name, propertyName } of namedBindings.elements) {
       const imported = propertyName?.text ?? name.text;
-      result.ui.set(name.text, { file: target, name: imported });
+      if (isInlinedFile(target)) {
+        result.ui.set(name.text, { file: target, name: imported });
+      } else {
+        result.files.set(name.text, path);
+      }
     }
   }
   return result;
@@ -158,7 +175,7 @@ export function getComponentCode({
   imports,
 }: GetComponentCodeParams) {
   const file = parseCode(path, content);
-  const { ui, namespaces } = readImports(file, imports);
+  const { ui, namespaces, files } = readImports(file, imports);
   const example = getExampleFunction(file);
   const body: readonly ts.Statement[] = example?.body?.statements ?? [];
   const last = body.at(-1);
@@ -198,6 +215,12 @@ export function getComponentCode({
     const tagElement = getTagElement(node);
     // The tag of an element of HTML can have the name of a style recipe.
     if (tagElement && /^[a-z]/.test(node.text)) return;
+    const filePath = files.get(node.text);
+    if (filePath) {
+      throw new Error(
+        `A component page can't show ${path}, because it uses ${node.text} from ${filePath}, and the page doesn't show that file. Declare it in the example, or import a UI component by its name.`,
+      );
+    }
     const target = ui.get(node.text);
     if (!target) {
       usedNames.add(node.text);
@@ -322,12 +345,10 @@ export function getComponentCode({
   // A statement that shows can use the names of others, before or after it, so
   // this repeats until it adds no more.
   while (showUsed()) {}
-  const conflict = [...shown]
-    .flatMap(getDeclaredNames)
-    .find((name) => writtenNames.has(name));
+  const conflict = [...usedNames].find((name) => writtenNames.has(name));
   if (conflict) {
     throw new Error(
-      `A component page can't show ${path}, because it declares ${conflict}, which is also a name of Ariakit in the code.`,
+      `A component page can't show ${path}, because it uses the name ${conflict}, which is also a name of Ariakit in the code.`,
     );
   }
   const setup = statements
