@@ -113,10 +113,8 @@ export function Scale({
           </span>
         ))}
       </div>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 bottom-8 font-mono text-[0.6875rem] leading-4 font-medium"
-      >
+      {/* The label of the guide is the only place that names the limit. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 bottom-8 font-mono text-[0.6875rem] leading-4 font-medium">
         {gap && (
           <span
             className="absolute top-7 bottom-0 bg-[repeating-linear-gradient(45deg,currentColor_0_1px,transparent_1px_6px)] opacity-20"
