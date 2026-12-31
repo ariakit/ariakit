@@ -391,6 +391,39 @@ test("a person joins a team with the invitation of its owner", async ({
   await expect(page.getByText("2 of 10 seats")).toBeVisible();
 });
 
+test("the question about a team closes when the page shows another one", async ({
+  page,
+}) => {
+  // Three sign-ins take long on CI.
+  test.slow();
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  await getSignOut(page).click();
+  await expect(page).toHaveURL("/sign-in/");
+  const owner = await createVisitor(page);
+  await signUp(page, owner);
+  const ids = [
+    await addTeam("Design", [owner, email]),
+    await addTeam("Compiler", [owner, email]),
+  ];
+  await getSignOut(page).click();
+  await signIn(page, email);
+  await expect(getSignOut(page)).toBeVisible();
+  await page.goto(`/plus/?id=${ids[0]}`);
+  await page.getByRole("link", { name: /^Compiler/ }).click();
+  await expect(page).toHaveURL(`/plus/?id=${ids[1]}`);
+  await page.getByRole("button", { name: "Leave the team…" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Leave Compiler?" }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`/plus/?id=${ids[0]}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Design", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("a person tells apart two teams with the same name", async ({
   page,
   browser,

@@ -348,7 +348,7 @@ function LicensePart() {
         <Text $ink={70}>{getText(membership)}</Text>
       </div>
       {memberships.length > 1 && <LicenseList />}
-      {isGuest && <LeaveButton team={membership} />}
+      {isGuest && <LeaveButton key={membership.id} team={membership} />}
       <BuyLinks />
       <Text $size="sm" render={<p />}>
         <Link href={LICENSE_PATH}>License agreement</Link>
