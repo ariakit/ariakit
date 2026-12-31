@@ -7,10 +7,16 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { expect } from "@playwright/test";
+import { expect as baseExpect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { routePhotos } from "#app/test-utils/photos.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+
+// An app on the page works only after its scripts load, and the chat asks for
+// them after the scroll to it. On a slow runner, that can take longer than the
+// default 5 seconds, so a test may also take more than the default 30 seconds.
+const expect = baseExpect.configure({ timeout: 20_000 });
+test.describe.configure({ timeout: 60_000 });
 
 test.beforeEach(({ page }) => routePhotos(page));
 
@@ -144,7 +150,7 @@ test("a visitor can use the app when the agents are done, or take it before", as
   await expect(app).toHaveAttribute("data-build", "running");
   await expect(openParts).not.toHaveCount(0);
   // The agents build the last part after seven seconds.
-  await expect(openParts).toHaveCount(0, { timeout: 15_000 });
+  await expect(openParts).toHaveCount(0);
   await app.getByRole("button", { name: "Fewer travelers" }).click();
   await expect(app.getByText("$930")).toBeVisible();
 
