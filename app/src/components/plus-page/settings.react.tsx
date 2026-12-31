@@ -326,6 +326,15 @@ function PasswordPanel({ onBack, onSave }: PasswordPanelProps) {
     setSentAt(Date.now());
   }, []);
 
+  // The panel is much higher than what it replaces, and its field takes the
+  // focus without a scroll.
+  useEffect(() => {
+    const part = findPart("settings");
+    if (!part) return;
+    // The part can be higher than its content.
+    showPart(part, { end: formRef.current });
+  }, [formRef]);
+
   // The person asked for this with the button that opened the panel.
   useEffect(() => {
     let closed = false;

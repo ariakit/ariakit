@@ -424,6 +424,23 @@ test("the question about a team closes when the page shows another one", async (
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("the code for a new password is in view at the end of the window", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  const email = await createVisitor(page);
+  await signUp(page, email);
+  const button = page.getByRole("button", { name: "Add a password" });
+  await waitForScripts(page);
+  await button.evaluate((element) => {
+    const { bottom } = element.getBoundingClientRect();
+    window.scrollBy({ top: bottom - 590, behavior: "instant" });
+  });
+  await button.click();
+  await expect(getCode(page)).toBeFocused();
+  await expect(getCode(page)).toBeInViewport({ ratio: 1 });
+});
+
 test("a person tells apart two teams with the same name", async ({
   page,
   browser,

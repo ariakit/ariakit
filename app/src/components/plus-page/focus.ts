@@ -92,13 +92,21 @@ export function findPart(name: string) {
   return document.querySelector<HTMLElement>(`[data-part="${name}"]`);
 }
 
+interface ShowPartOptions {
+  /** Scrolls also when the end of this element is out of view. */
+  end?: HTMLElement | null;
+}
+
 /**
  * Scrolls to a part, right below the header, when most of it is out of view.
  */
-export function showPart(element: HTMLElement) {
+export function showPart(element: HTMLElement, { end }: ShowPartOptions = {}) {
   const { top } = element.getBoundingClientRect();
   const margin = Number.parseFloat(getComputedStyle(element).scrollMarginTop);
-  if (top >= margin && top <= window.innerHeight * 0.6) return;
+  const isInView = end
+    ? end.getBoundingClientRect().bottom <= window.innerHeight
+    : top <= window.innerHeight * 0.6;
+  if (top >= margin && isInView) return;
   scrollPage(top + window.scrollY - margin);
 }
 
