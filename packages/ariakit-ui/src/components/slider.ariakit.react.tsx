@@ -220,7 +220,7 @@ function useSliderInput({
   const mergedRef = useMergeRefs(ref, inputRef);
 
   // The server and the first render estimate the position from the props.
-  const [ratio, setRatio] = React.useState(() => {
+  const [inputRatio, setInputRatio] = React.useState(() => {
     const firstValue = value ?? defaultValue;
     // A native range input with no value starts in the middle.
     if (firstValue == null) {
@@ -229,24 +229,32 @@ function useSliderInput({
     const nearest = getNearestSliderValue(Number(firstValue), limits);
     return getSliderRatio(nearest, limits);
   });
+  // The field rounds its value like the input. Reading the input too would
+  // render all marks a second time for each step.
+  const inField = fieldValue != null;
+  const ratio = inField ? getSliderRatio(fieldValue, limits) : inputRatio;
 
   // Read the input after it rounds the value to the step, and again when the
   // value props or the range change. An input that the user has not changed
   // follows a new defaultValue.
   useSafeLayoutEffect(() => {
+    if (inField) return;
     const input = inputRef.current;
     if (!input) return;
-    setRatio(getInputRatio(input));
-  }, [value, defaultValue, min, max, step]);
+    setInputRatio(getInputRatio(input));
+  }, [inField, value, defaultValue, min, max, step]);
 
   useFormReset(inputRef, field?.resetValues[index], () => {
-    // Once for both inputs of a range.
-    if (index === 0) {
-      field?.reset();
+    if (field) {
+      // Once for both inputs of a range.
+      if (index === 0) {
+        field.reset();
+      }
+      return;
     }
     const input = inputRef.current;
     if (!input) return;
-    setRatio(getInputRatio(input));
+    setInputRatio(getInputRatio(input));
   });
 
   // Call this after the event handlers of the app, which can change the input,
@@ -255,7 +263,7 @@ function useSliderInput({
     // React restores controlled values after the event, so the effect tracks
     // those.
     if (controlled) return;
-    setRatio(getInputRatio(input));
+    setInputRatio(getInputRatio(input));
   };
 
   // Limit the value in both events. React calls onInput first, and the app can
