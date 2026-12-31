@@ -147,6 +147,14 @@ astro-static-slot {
   }
 }
 
+/* A preview card panel whose column for the prompt and the command has room for
+   a larger text. See preview-card-panel.react.tsx. */
+@custom-variant wide-panel {
+  @container panel (min-width: 56rem) and (min-height: 26rem) {
+    @slot;
+  }
+}
+
 /* A preview card panel with room for a larger text, as in a card of a full row
    with a tall preview. See plus-offer.react.tsx. */
 @custom-variant large-panel {
