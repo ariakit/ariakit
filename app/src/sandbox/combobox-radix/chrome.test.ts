@@ -1,1 +1,1 @@
-import "../combobox/chrome.test.ts";
+import "../combobox-basic/chrome.test.ts";

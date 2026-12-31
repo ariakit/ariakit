@@ -102,6 +102,30 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     });
   });
 
+  test("highlights the option with keyboard focus @visual", async ({
+    page,
+    visual,
+  }) => {
+    await forEachColorSchemeOf(
+      page,
+      ["Open suggestions"],
+      async (colorScheme) => {
+        const box = page.getByRole("article", { name: "Open suggestions" });
+        await box.getByRole("combobox", { name: "Snack" }).click();
+        await page.keyboard.press("ArrowDown");
+        await test
+          .expect(box.locator("[data-active-item]"))
+          .toHaveAttribute("data-focus-visible");
+        await captureInView({
+          visual,
+          box,
+          colorScheme,
+          item: "ariakit-ui-combobox/keyboard-option",
+        });
+      },
+    );
+  });
+
   // https://github.com/ariakit/ariakit/issues/7473
   test("keeps long options inside a narrow viewport @visual", async ({
     page,

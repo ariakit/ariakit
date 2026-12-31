@@ -226,7 +226,7 @@ for (const { path, name, place } of [
   { path: "/react/recipes/badge/", name: "Badge", place: "in" },
   {
     path: "/react/components/getting-started/",
-    name: "Combobox Group",
+    name: "Grouped Options",
     place: "outside",
   },
 ]) {
@@ -410,11 +410,11 @@ test("the end of the parts beside the code comes first in a panel too low for th
 
 test("a card outside a gallery opens the same panel", async ({ page }) => {
   await gotoAndSettle(page, "/react/components/getting-started/");
-  const card = await getCard(page, "Combobox Group");
+  const card = await getCard(page, "Grouped Options");
   await card.getByRole("button", { name: "Copy prompt" }).click();
   // The panel loads first, so the wait uses the test budget.
   await getCommand(card).waitFor();
-  await expect(getCommand(card)).toContainText("add combobox-group");
+  await expect(getCommand(card)).toContainText("add combobox/grouped-options");
   await expect(getCode(card)).toContainText("export default function Example");
   await getCommand(card).focus();
   await page.keyboard.press("Escape");

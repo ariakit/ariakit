@@ -1,0 +1,4 @@
+{
+  "title": "Tag",
+  "componentDescription": "Use it for a field that holds several values as tags, such as recipients or keywords, which people add as they type and remove one by one."
+}

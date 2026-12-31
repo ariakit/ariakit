@@ -12,7 +12,7 @@ import {
   getPanelCode,
 } from "./preview-card-panel.e2e-helper.ts";
 import {
-  COMBOBOX_GROUP_GUIDE,
+  GROUPED_OPTIONS_GUIDE,
   getExampleBox,
   getPreviewViewport,
   getViewportEdge,
@@ -33,10 +33,15 @@ async function getRevealedComboboxState(page: Page) {
   const revealed = await page.waitForFunction(
     () => {
       const iframe = document.querySelector<HTMLIFrameElement>(
-        'iframe[title="Combobox Group"]',
+        'iframe[title="Grouped Options"]',
       );
       const viewport = iframe?.parentElement;
-      if (viewport?.getAttribute("aria-busy") !== "false") return null;
+      if (viewport?.getAttribute("aria-busy") !== "false") {
+        // The card is below the first ones, and it loads its frame once it
+        // comes near the window.
+        iframe?.scrollIntoView();
+        return null;
+      }
       const doc = iframe?.contentDocument;
       const combobox = doc?.querySelector("[role=combobox]");
       return {
@@ -91,36 +96,38 @@ async function addNativePopups(container: Locator) {
 
 test("combobox preview cards work in their iframes", async ({ page }) => {
   test.skip(...withoutPlus);
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  await gotoAndSettle(page, "/react/recipes/combobox/");
 
-  for (const title of ["Combobox Group", "Custom Items"]) {
-    const iframe = page.locator(`iframe[title="${title}"]`);
-    const preview = await waitForFrameHydration(iframe);
-    await preview
-      .getByRole("combobox", { name: "Find records" })
-      .fill("annual");
-    await expect(
-      preview.getByRole("option", { name: /annual_report\.pdf/ }),
-    ).toBeVisible();
-    await expect(preview.getByRole("group", { name: "Files" })).toBeVisible();
-    if (title === "Custom Items") {
-      await expect(
-        preview.getByRole("option", { name: /annual_report\.pdf/ }),
-      ).toContainText("Documents");
-    }
-    await preview.getByRole("option", { name: /annual_report\.pdf/ }).click();
-    await expect(
-      preview.getByRole("combobox", { name: "Find records" }),
-    ).toHaveValue("annual_report.pdf");
-    await expect(preview.getByRole("listbox")).not.toBeVisible();
-    await preview
-      .getByRole("combobox", { name: "Find records" })
-      .fill("No matching record");
-    await expect(preview.getByText("No results found")).toBeVisible();
-    await expect(preview.getByRole("option")).toHaveCount(0);
-  }
+  const rooms = await waitForFrameHydration(
+    page.locator('iframe[title="Grouped Options"]'),
+  );
+  const room = rooms.getByRole("combobox", { name: "Room" });
+  await room.fill("orch");
+  await expect(
+    rooms.getByRole("group", { name: "Free for 6 people" }),
+  ).toBeVisible();
+  const orchard = rooms.getByRole("option", { name: /Orchard/ });
+  await expect(orchard).toContainText("Floor 3");
+  await orchard.click();
+  await expect(room).toHaveValue("Orchard");
+  await expect(rooms.getByRole("listbox")).not.toBeVisible();
+  await room.fill("No matching room");
+  await expect(rooms.getByRole("status")).toHaveText("No rooms found");
+  await expect(rooms.getByRole("option")).toHaveCount(0);
 
-  const card = await getCard(page, "Combobox Group");
+  const help = await waitForFrameHydration(
+    page.locator('iframe[title="Links with Highlighted Matches"]'),
+  );
+  await help
+    .getByRole("combobox", { name: "How can we help?" })
+    .fill("invoice");
+  await help.getByRole("option", { name: /Find your past invoices/ }).click();
+  await expect(
+    help.getByRole("heading", { name: "Find your past invoices" }),
+  ).toBeVisible();
+  await expect(help.getByRole("listbox")).not.toBeVisible();
+
+  const card = await getCard(page, "Grouped Options");
   await getCodeButton(card).click();
   const code = getCode(card);
   // The code is busy until it shows. Before that, Firefox renders it in a long
@@ -134,10 +141,10 @@ test("combobox preview cards work in their iframes", async ({ page }) => {
 test("preview card frames do not scroll or take focus until activated", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
-  const combobox = frame.getByRole("combobox", { name: "Find records" });
+  const combobox = frame.getByRole("combobox", { name: "Room" });
   const getPageScroll = () => page.evaluate(() => window.scrollY);
   const getFrameScroll = () =>
     frame.locator("html").evaluate((html) => html.scrollTop);
@@ -182,13 +189,13 @@ test("preview card frames do not scroll or take focus until activated", async ({
 test("preview card frames scroll vertically after a horizontal scroll", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const region = page.getByRole("region", { name: "Combobox Group" });
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const region = page.getByRole("region", { name: "Grouped Options" });
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
   // The card activates the frame for the page, so it waits for the card to
   // hydrate too, which can come after the frame.
-  await waitForShownFrame(page, "Combobox Group");
+  await waitForShownFrame(page, "Grouped Options");
   // The handle names the viewport it resizes.
   const handle = region.getByRole("separator", {
     name: "Resize preview",
@@ -291,16 +298,16 @@ test("preview card frames scroll after a resize with the handle", async ({
   test.slow();
   // The card is wide enough to resize.
   await page.setViewportSize({ width: 1600, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
   // The frame scrolls to the popup that it opens before the card shows it.
-  await waitForShownFrame(page, "Combobox Group");
+  await waitForShownFrame(page, "Grouped Options");
   const getPageScroll = () => page.evaluate(() => window.scrollY);
   const getFrameScroll = () => root.evaluate((html) => html.scrollTop);
   const handle = page
-    .getByRole("region", { name: "Combobox Group" })
+    .getByRole("region", { name: "Grouped Options" })
     .getByRole("separator", { name: "Resize preview" });
 
   const handleBox = await handle.boundingBox();
@@ -333,7 +340,7 @@ test("preview card frames scroll after a resize with the handle", async ({
   expect(await getPageScroll()).toBe(pageScroll);
 
   // A click on the docs page makes the frame inactive again.
-  await page.getByRole("heading", { name: "Combobox Group", level: 1 }).click();
+  await page.getByRole("heading", { name: "Combobox", level: 1 }).click();
   await expect(root).not.toHaveAttribute("data-preview-active", "");
 
   // A key on the handle also counts as a resize.
@@ -358,7 +365,9 @@ test("preview card frames scroll after a resize with the handle", async ({
   // also makes the frame inactive, even after a click in the frame itself.
   await iframe.click({ position: { x: 8, y: 8 } });
   await expect(root).toHaveAttribute("data-preview-active", "");
-  const otherFrame = page.locator('iframe[title="Custom Items"]');
+  const otherFrame = page.locator(
+    'iframe[title="Links with Highlighted Matches"]',
+  );
   await otherFrame.click({ position: { x: 8, y: 8 } });
   await expect(root).not.toHaveAttribute("data-preview-active", "");
 
@@ -377,10 +386,10 @@ test("preview card frames scroll after a resize with the handle", async ({
 test("preview card frames scroll after a click on the card", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const region = page.getByRole("region", { name: "Combobox Group" });
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const region = page.getByRole("region", { name: "Grouped Options" });
   const card = region.locator("[data-preview-card]");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
   // The frame scrolls to the popup that it opens before the card shows it.
@@ -406,7 +415,7 @@ test("preview card frames scroll after a click on the card", async ({
 
   // A click on the title in the top bar moves focus to the card, which lets the
   // frame scroll and gives the viewport a brand border.
-  await region.getByRole("heading", { name: "Combobox Group" }).click();
+  await region.getByRole("heading", { name: "Grouped Options" }).click();
   await expect(card).toBeFocused();
   await expect(root).toHaveAttribute("data-preview-active", "");
   await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
@@ -428,7 +437,7 @@ test("preview card frames scroll after a click on the card", async ({
   expect(await getPageScroll()).toBe(pageScroll);
 
   // A click on the docs page makes the frame inactive again.
-  await page.getByRole("heading", { name: "Combobox Group", level: 1 }).click();
+  await page.getByRole("heading", { name: "Combobox", level: 1 }).click();
   await expect(root).not.toHaveAttribute("data-preview-active", "");
   await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
 
@@ -442,10 +451,12 @@ test("preview card frames scroll after a click on the card", async ({
 
   // A click in another preview frame sends no event to the docs page, but the
   // card loses its brand border, even after a click on its top bar.
-  await region.getByRole("heading", { name: "Combobox Group" }).click();
+  await region.getByRole("heading", { name: "Grouped Options" }).click();
   await iframe.click({ position: { x: 8, y: 8 } });
   await expect(root).toHaveAttribute("data-preview-active", "");
-  const otherFrame = page.locator('iframe[title="Custom Items"]');
+  const otherFrame = page.locator(
+    'iframe[title="Links with Highlighted Matches"]',
+  );
   await otherFrame.click({ position: { x: 8, y: 8 } });
   await expect(root).not.toHaveAttribute("data-preview-active", "");
   await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
@@ -454,13 +465,13 @@ test("preview card frames scroll after a click on the card", async ({
 test("Escape makes preview card frames inactive once their example closes its popup", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const region = page.getByRole("region", { name: "Combobox Group" });
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const region = page.getByRole("region", { name: "Grouped Options" });
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
 
-  const combobox = frame.getByRole("combobox", { name: "Find records" });
+  const combobox = frame.getByRole("combobox", { name: "Room" });
   // The frame scrolls to the popup that it opens before the card shows it.
   await expect(iframe.locator("xpath=..")).toHaveAttribute(
     "aria-busy",
@@ -497,7 +508,7 @@ test("Escape makes preview card frames inactive once their example closes its po
 
   // The same goes for the card outside the frame. A click on the title in the
   // top bar moves focus to the card.
-  await region.getByRole("heading", { name: "Combobox Group" }).click();
+  await region.getByRole("heading", { name: "Grouped Options" }).click();
   await expect(region.locator("[data-preview-card]")).toBeFocused();
   await expect(root).toHaveAttribute("data-preview-active", "");
   await page.keyboard.press("Escape");
@@ -511,8 +522,8 @@ test("Escape makes preview card frames inactive once their example closes its po
 test("Escape keeps preview card frames active while it closes a native dialog or popover", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
 
@@ -554,7 +565,7 @@ test("Escape keeps preview card frames active while it closes a native dialog or
 });
 
 test("preview cards show the popup of their example open", async ({ page }) => {
-  await page.goto("/react/recipes/combobox-group/", { waitUntil: "commit" });
+  await page.goto("/react/recipes/combobox/", { waitUntil: "commit" });
   const revealed = await getRevealedComboboxState(page);
   // The card waits for the example to hydrate before it shows the frame, so a
   // failure here means the card showed the frame too early, and a failure on
@@ -562,7 +573,7 @@ test("preview cards show the popup of their example open", async ({ page }) => {
   expect(revealed.hydrated).toBe(true);
   expect(revealed.expanded).toBe("true");
 
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const html = iframe.contentFrame().locator("html");
   // The frame centers the popup two frames after its first scroll, and no state
   // reports a scroll that would follow the reveal.
@@ -573,7 +584,7 @@ test("preview cards show the popup of their example open", async ({ page }) => {
 
   await iframe.scrollIntoViewIfNeeded();
   const preview = iframe.contentFrame();
-  const combobox = preview.getByRole("combobox", { name: "Find records" });
+  const combobox = preview.getByRole("combobox", { name: "Room" });
   const listbox = preview.getByRole("listbox");
   await expect(listbox).toBeVisible();
   // The frame stays inactive, so the popup does not take focus from the page.
@@ -581,7 +592,9 @@ test("preview cards show the popup of their example open", async ({ page }) => {
 
   // The frame scrolls so the popup opens below the combobox and its label.
   const frameBox = await iframe.boundingBox();
-  const labelBox = await preview.getByText("Find records").boundingBox();
+  const labelBox = await preview
+    .getByText("Room", { exact: true })
+    .boundingBox();
   const comboboxBox = await combobox.boundingBox();
   const listboxBox = await listbox.boundingBox();
   expect(frameBox).not.toBeNull();
@@ -596,7 +609,7 @@ test("preview cards show the popup of their example open", async ({ page }) => {
 
   // Interactions on the docs page do not close the popup in the frame, also
   // while the panel of the card covers it.
-  const card = await getCard(page, "Combobox Group");
+  const card = await getCard(page, "Grouped Options");
   await getCodeButton(card).click();
   await expect(iframe).toBeHidden();
   expect(await combobox.getAttribute("aria-expanded")).toBe("true");
@@ -624,9 +637,9 @@ test("preview cards wait for a slow example to open its popup", async ({
     await new Promise((resolve) => setTimeout(resolve, 5000));
     await route.fallback();
   });
-  await page.goto("/react/recipes/combobox-group/", { waitUntil: "commit" });
+  await page.goto("/react/recipes/combobox/", { waitUntil: "commit" });
   const revealed = await getRevealedComboboxState(page);
-  expect(routedFrames).toContain("/react/previews/combobox-group/");
+  expect(routedFrames).toContain("/react/previews/combobox/grouped-options/");
   expect(revealed.expanded).toBe("true");
 });
 
@@ -655,7 +668,7 @@ test("preview cards wait for the reports of a page whose frame loads first", asy
     const recordFrameLoad = (event: Event) => {
       const { target } = event;
       if (!(target instanceof HTMLIFrameElement)) return;
-      if (target.title !== "Combobox Group") return;
+      if (target.title !== "Grouped Options") return;
       const doc = target.contentDocument;
       if (!doc?.querySelector("html[data-preview-embedded]")) return;
       Reflect.set(window, "previewFrameLoaded", true);
@@ -672,14 +685,19 @@ test("preview cards wait for the reports of a page whose frame loads first", asy
   // handles the load event of the frame.
   const { promise: frameLoading, resolve: loadFrame } =
     Promise.withResolvers<void>();
-  await page.route("**/react/previews/combobox-group/", async (route) => {
-    if (route.request().frame() === page.mainFrame()) return route.fallback();
-    await frameLoading;
-    await route.fallback();
-  });
-  await page.goto("/react/recipes/combobox-group/", { waitUntil: "commit" });
-  const iframe = page.locator('iframe[title="Combobox Group"]');
-  const viewport = page.locator(":has(> iframe[title='Combobox Group'])");
+  await page.route(
+    "**/react/previews/combobox/grouped-options/",
+    async (route) => {
+      if (route.request().frame() === page.mainFrame()) return route.fallback();
+      await frameLoading;
+      await route.fallback();
+    },
+  );
+  await page.goto("/react/recipes/combobox/", { waitUntil: "commit" });
+  const iframe = page.locator('iframe[title="Grouped Options"]');
+  const viewport = page.locator(":has(> iframe[title='Grouped Options'])");
+  // The card hydrates once it comes near the window.
+  await iframe.scrollIntoViewIfNeeded();
   // On a slow runner, the card can take longer than the assertion timeout to
   // hydrate, and the frame to load, so these waits use the test budget.
   await page
@@ -848,12 +866,12 @@ test("gallery tiles fill their row and scroll with it", async ({ page }) => {
 test("a preview card outside a gallery has the edge of its own window", async ({
   page,
 }) => {
-  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
-  const region = page.getByRole("region", { name: "Combobox Group" });
+  await gotoAndSettle(page, GROUPED_OPTIONS_GUIDE);
+  const region = page.getByRole("region", { name: "Grouped Options" });
   const card = region.locator("[data-preview-card]");
   // The frame loads once it comes near the viewport.
   await card.scrollIntoViewIfNeeded();
-  const iframe = await waitForShownFrame(page, "Combobox Group");
+  const iframe = await waitForShownFrame(page, "Grouped Options");
   await expect(card).toHaveCSS("border-top-left-radius", "0px");
   await expect(card.locator("[data-tile-crosshair]")).not.toHaveCSS(
     "box-shadow",
@@ -881,9 +899,9 @@ test("a preview card outside a gallery shows a preview taller than the window", 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 500 });
-  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
-  const region = await getCard(page, "Combobox Group");
-  await waitForShownFrame(page, "Combobox Group");
+  await gotoAndSettle(page, GROUPED_OPTIONS_GUIDE);
+  const region = await getCard(page, "Grouped Options");
+  await waitForShownFrame(page, "Grouped Options");
   const card = region.locator("[data-preview-card]");
   // No guide has an example with a `minHeight`, which sets this value.
   await region

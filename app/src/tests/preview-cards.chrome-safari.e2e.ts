@@ -153,18 +153,20 @@ test("Next.js preview cards hide the prompt label in narrow browser chrome", asy
 test("preview card frames take focus from another frame after a horizontal scroll", async ({
   page,
 }) => {
-  // The gallery has two frames, one next to the other.
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  // The gallery has two frames.
+  await gotoAndSettle(page, "/react/recipes/combobox/");
   const card = page
-    .getByRole("region", { name: "Combobox Group" })
+    .getByRole("region", { name: "Grouped Options" })
     .locator("[data-preview-card]");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
-  await waitForShownFrame(page, "Combobox Group");
+  await waitForShownFrame(page, "Grouped Options");
   const html = frame.locator("html");
-  const otherIframe = page.locator('iframe[title="Custom Items"]');
+  const otherIframe = page.locator(
+    'iframe[title="Links with Highlighted Matches"]',
+  );
   const otherFrame = await waitForFrameHydration(otherIframe);
-  await waitForShownFrame(page, "Custom Items");
+  await waitForShownFrame(page, "Links with Highlighted Matches");
   await widenExample(frame.locator("body"));
   await expect
     .poll(() => html.evaluate((el) => el.scrollWidth > el.clientWidth))
@@ -172,7 +174,7 @@ test("preview card frames take focus from another frame after a horizontal scrol
 
   // The person works in the other frame first.
   const otherCombobox = otherFrame.getByRole("combobox", {
-    name: "Find records",
+    name: "How can we help?",
   });
   await otherCombobox.click();
   await expect(otherCombobox).toBeFocused();

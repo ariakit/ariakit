@@ -1,0 +1,5 @@
+{
+  "title": "Grouped Options",
+  "description": "A room field for a meeting, where ComboboxGroup sorts the matches into free rooms, rooms that are too small, and busy rooms. Each ComboboxItem has a label, a description, and the number of seats at the end, and the busy rooms are disabled but stay in reach of the arrow keys, so people can read when they are free. Use it when a label for each group helps people choose, or when some options need a reason why they are not available.",
+  "open": true
+}

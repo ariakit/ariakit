@@ -3,12 +3,12 @@ import { page, userEvent } from "vitest/browser";
 import { hoverOver } from "#app/test-utils/browser/ariakit-ui.ts";
 
 test("keeps the active result highlighted after the pointer leaves", async () => {
-  const input = page.getByRole("combobox", { name: "Find records" });
-  await input.fill("m");
-  const other = page.getByRole("option", { name: "John Smith" });
+  const input = page.getByRole("combobox", { name: "Room" });
+  await input.fill("screen");
+  const other = page.getByRole("option", { name: /Lagoon/ });
   await hoverOver(other);
   await input.hover();
-  const target = page.getByRole("option", { name: "Sarah Davis" });
+  const target = page.getByRole("option", { name: /Summit/ });
   target.element().scrollIntoView({ block: "nearest", inline: "nearest" });
   await expect.element(target).not.toHaveAttribute("data-active-item");
   const restingBackground = getComputedStyle(target.element()).backgroundColor;
@@ -22,6 +22,6 @@ test("keeps the active result highlighted after the pointer leaves", async () =>
     .not.toBe(restingBackground);
   input.element().focus();
   await userEvent.keyboard("{Enter}");
-  await expect.element(input).toHaveValue("Sarah Davis");
+  await expect.element(input).toHaveValue("Summit");
   await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
 });

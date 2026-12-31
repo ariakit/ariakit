@@ -71,7 +71,11 @@
   @variant ui-focus {
     /* Follow current focus. The active item keeps data-active-item after focus
        leaves the combobox, so that attribute would leave a stale highlight. */
-    @apply ak-state-5;
+    @variant not-ui-focus-visible {
+      /* Keyboard focus paints the brand color, and this step would move that
+         color further from the popup than its contrast needs. */
+      @apply ak-state-5;
+    }
   }
 }
 

@@ -117,7 +117,7 @@ test("site navigation describes each page with its example count", async ({
     navigation.getByRole("link", { name: "App Shell" }),
   ).toHaveAccessibleDescription(/^\d+ examples$/);
   await expect(
-    navigation.getByRole("link", { name: "Combobox Group" }),
+    navigation.getByRole("link", { name: "Combobox" }),
   ).toHaveAccessibleDescription(/^\d+ examples?$/);
 });
 
@@ -276,8 +276,10 @@ test("site sidebars hold one navigation landmark each", async ({ page }) => {
 });
 
 test("table of contents marks the section in view", async ({ page }) => {
-  // This page ends with two short sections.
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  // In a window this tall, the last two sections of this page are too short to
+  // reach the top.
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  await gotoAndSettle(page, "/react/recipes/skeleton/");
   const toc = page.getByRole("navigation", { name: "On this page" });
   // The table of contents marks the current section after its island hydrates.
   const island = page
@@ -288,32 +290,31 @@ test("table of contents marks the section in view", async ({ page }) => {
   const title = page
     .getByRole("navigation", { name: "On this page" })
     .locator('a[href="#top"]');
-  await expect(title).toHaveText("Combobox Group");
+  await expect(title).toHaveText("Skeleton");
   await expect(title).toHaveAttribute("aria-current", "location");
-  await expect(toc.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
-    "aria-current",
-  );
-  // The sections after the gallery are too short to reach the top. At the end
-  // of the page, the activation line has slid down past the last heading.
+  await expect(
+    toc.getByRole("link", { name: "Components" }),
+  ).not.toHaveAttribute("aria-current");
+  // The last sections are too short to reach the top. At the end of the page,
+  // the activation line has slid down past the last heading.
+  await openContents(page);
+  await toc.getByRole("link", { name: "Accessibility" }).click();
+  await expect(
+    toc.getByRole("link", { name: "Accessibility" }),
+  ).toHaveAttribute("aria-current", "location");
+  await expect(
+    toc.getByRole("link", { name: "Components" }),
+  ).not.toHaveAttribute("aria-current");
+  // A click on the earlier section also scrolls to the end, where both headings
+  // are above the line, and marks the clicked section.
   await openContents(page);
   await toc.getByRole("link", { name: "Components" }).click();
   await expect(toc.getByRole("link", { name: "Components" })).toHaveAttribute(
     "aria-current",
     "location",
   );
-  await expect(toc.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
-    "aria-current",
-  );
-  // A click on the earlier section also scrolls to the end, where both headings
-  // are above the line, and marks the clicked section.
-  await openContents(page);
-  await toc.getByRole("link", { name: "Overview" }).click();
-  await expect(toc.getByRole("link", { name: "Overview" })).toHaveAttribute(
-    "aria-current",
-    "location",
-  );
   await expect(
-    toc.getByRole("link", { name: "Components" }),
+    toc.getByRole("link", { name: "Accessibility" }),
   ).not.toHaveAttribute("aria-current");
   // Scrolling by hand follows the line again, which is still past the last
   // heading near the end.
@@ -322,7 +323,7 @@ test("table of contents marks the section in view", async ({ page }) => {
       async () => {
         await page.mouse.wheel(0, -4);
         return toc
-          .getByRole("link", { name: "Components" })
+          .getByRole("link", { name: "Accessibility" })
           .getAttribute("aria-current");
       },
       { intervals: [50] },
@@ -335,14 +336,14 @@ test("table of contents marks the section in view", async ({ page }) => {
       async () => {
         await page.mouse.wheel(0, -40);
         return toc
-          .getByRole("link", { name: "Overview" })
+          .getByRole("link", { name: "Components" })
           .getAttribute("aria-current");
       },
       { intervals: [50] },
     )
     .toBe("location");
   await expect(
-    toc.getByRole("link", { name: "Components" }),
+    toc.getByRole("link", { name: "Accessibility" }),
   ).not.toHaveAttribute("aria-current");
 });
 

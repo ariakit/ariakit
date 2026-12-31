@@ -1086,6 +1086,9 @@ importers:
       '@ariakit/react':
         specifier: workspace:*
         version: link:../ariakit-react
+      '@ariakit/react-components':
+        specifier: workspace:*
+        version: link:../ariakit-react-components
       '@ariakit/react-utils':
         specifier: workspace:*
         version: link:../ariakit-react-utils

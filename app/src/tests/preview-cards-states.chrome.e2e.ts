@@ -3,22 +3,22 @@ import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
-  COMBOBOX_GROUP_GUIDE,
+  GROUPED_OPTIONS_GUIDE,
   routeExampleModules,
   waitForFrameHydration,
   waitForShownFrame,
 } from "./preview-cards.e2e-helper.ts";
 
 test("preview cards reload the page in their frame", async ({ page }) => {
-  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, GROUPED_OPTIONS_GUIDE);
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const preview = await waitForFrameHydration(iframe);
-  const combobox = preview.getByRole("combobox", { name: "Find records" });
-  await combobox.fill("annual");
-  await preview.getByRole("option", { name: /annual_report\.pdf/ }).click();
-  await expect(combobox).toHaveValue("annual_report.pdf");
+  const combobox = preview.getByRole("combobox", { name: "Room" });
+  await combobox.fill("orch");
+  await preview.getByRole("option", { name: /Orchard/ }).click();
+  await expect(combobox).toHaveValue("Orchard");
 
-  const card = page.getByRole("region", { name: "Combobox Group" });
+  const card = page.getByRole("region", { name: "Grouped Options" });
   await card.getByRole("button", { name: "Reload preview" }).click();
   // The locator follows the new document, which starts the example from its
   // initial state.
@@ -31,9 +31,9 @@ test("preview cards show an example that fails to hydrate", async ({
   const routedFrames = await routeExampleModules(page, (route) =>
     route.abort(),
   );
-  await page.goto(COMBOBOX_GROUP_GUIDE, { waitUntil: "commit" });
-  const iframe = await waitForShownFrame(page, "Combobox Group");
-  expect(routedFrames).toContain("/react/previews/combobox-group/");
+  await page.goto(GROUPED_OPTIONS_GUIDE, { waitUntil: "commit" });
+  const iframe = await waitForShownFrame(page, "Grouped Options");
+  expect(routedFrames).toContain("/react/previews/combobox/grouped-options/");
   // The server-rendered combobox has no name until hydration labels it.
   const combobox = iframe.contentFrame().getByRole("combobox");
   await expect(combobox).toHaveAttribute("aria-expanded", "false");
@@ -45,18 +45,21 @@ test("preview cards show a static example that opens its popup", async ({
   // No recipe has a static example that opens its popup, so the card frame
   // loads a static preview page that asks to open it. The page has no island to
   // hydrate.
-  await page.route("**/react/previews/combobox-group/", async (route) => {
-    const url = new URL(
-      "/astro/previews/ariakit-ui-shell-static/",
-      route.request().url(),
-    );
-    const response = await route.fetch({ url: url.href });
-    const html = await response.text();
-    const body = html.replace("<html", "<html data-preview-open");
-    await route.fulfill({ response, body });
-  });
-  await page.goto(COMBOBOX_GROUP_GUIDE, { waitUntil: "commit" });
-  const iframe = await waitForShownFrame(page, "Combobox Group");
+  await page.route(
+    "**/react/previews/combobox/grouped-options/",
+    async (route) => {
+      const url = new URL(
+        "/astro/previews/ariakit-ui-shell-static/",
+        route.request().url(),
+      );
+      const response = await route.fetch({ url: url.href });
+      const html = await response.text();
+      const body = html.replace("<html", "<html data-preview-open");
+      await route.fulfill({ response, body });
+    },
+  );
+  await page.goto(GROUPED_OPTIONS_GUIDE, { waitUntil: "commit" });
+  const iframe = await waitForShownFrame(page, "Grouped Options");
   const toggle = iframe
     .contentFrame()
     .getByRole("button", { name: "Toggle sidebar" });
@@ -95,9 +98,9 @@ test("preview cards show an example that throws", async ({ page }) => {
       body: "export default function Example() { throw new Error('Example'); }",
     }),
   );
-  await page.goto(COMBOBOX_GROUP_GUIDE, { waitUntil: "commit" });
-  await waitForShownFrame(page, "Combobox Group");
-  expect(routedFrames).toContain("/react/previews/combobox-group/");
+  await page.goto(GROUPED_OPTIONS_GUIDE, { waitUntil: "commit" });
+  await waitForShownFrame(page, "Grouped Options");
+  expect(routedFrames).toContain("/react/previews/combobox/grouped-options/");
 });
 
 for (const width of [1600, 700]) {

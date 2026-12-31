@@ -29,8 +29,8 @@ async function addSearchFields(container: Locator) {
 test("Escape keeps preview card frames active while it clears a search field", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
 

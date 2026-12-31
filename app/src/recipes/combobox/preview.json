@@ -1,4 +1,5 @@
 {
   "title": "Combobox",
+  "description": "Two Combobox fields for the airports of a flight, From and To, with a button that swaps them. match-sorter filters the airports by city, code, or name, and autoSelect with autoComplete=\"both\" completes the best match inline while people type. Use it as the starting point for a text field where people pick one value from a list that they know, before adding groups, tags, or results from a server.",
   "componentDescription": "Use it when people choose a value from a list that opens, either by typing in a text field or from a select button."
 }
