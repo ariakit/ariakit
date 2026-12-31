@@ -173,7 +173,7 @@ Override any of these in your own `@theme` block:
 @theme {
   --contrast: 50;
   --chroma-balanced: 0.18;
-  --hue-brand: 250;
+  --hue-indigo: 277;
   --hue-warm: var(--hue-orange);
 }
 ```
