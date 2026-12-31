@@ -46,45 +46,31 @@ function roundError(value: number) {
   return Number(value.toFixed(9));
 }
 
-/**
- * Removes the error of a calculated limit, such as `0.1 + 0.2`. With such a
- * limit, the last step can be out of reach, and browsers can report a value on
- * a step as invalid and stop the submit.
- */
-function removeFloatError(value: number, otherLimit = 0) {
-  if (Number.isInteger(value)) return value;
-  // A limit that should be `0`, such as `0.3 - 0.1 * 3`, has no other digits
-  // than its error, so only the other limit shows that it is one.
-  if (Math.abs(value) < Math.abs(otherLimit) * 1e-12) return 0;
-  // A difference has a larger error than a sum. The one of `5.1 - 5` is in the
-  // 15th digit.
-  const rounded = Number(value.toPrecision(13));
-  // A number without a last decimal, such as `1 / 3`, keeps all its digits.
-  return rounded === Number(value.toPrecision(10)) ? rounded : value;
-}
-
 function toNumber(value: number | string | undefined, defaultValue: number) {
   if (value == null) return defaultValue;
   if (value === "") return defaultValue;
   const number = Number(value);
-  return Number.isFinite(number) ? number : defaultValue;
+  if (!Number.isFinite(number)) return defaultValue;
+  // Adding `0` turns `-0`, such as `Math.round(-0.4)`, into `0`. The text would
+  // otherwise show "-0".
+  return number + 0;
 }
 
 /**
  * Turns native range props into numbers, with the defaults of a native range
- * input for the ones that are missing or not valid.
+ * input for the ones that are missing or not valid. A calculated limit keeps
+ * its error, as in a native input: `19.99 * 100` is a little less than `1999`,
+ * so the last step is `1998`. Round such a limit in the app.
  */
 export function getSliderLimits(props: {
   min?: number | string;
   max?: number | string;
   step?: number | string;
 }): SliderLimits {
-  const minNumber = toNumber(props.min, 0);
-  const maxNumber = toNumber(props.max, 100);
-  const min = removeFloatError(minNumber, maxNumber);
-  const max = removeFloatError(maxNumber, minNumber);
+  const min = toNumber(props.min, 0);
+  const max = toNumber(props.max, 100);
   if (props.step === "any") return { min, max, step: "any" };
-  const step = removeFloatError(toNumber(props.step, 1));
+  const step = toNumber(props.step, 1);
   return { min, max, step: step > 0 ? step : 1 };
 }
 

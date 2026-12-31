@@ -22,23 +22,28 @@ test("getSliderLimits falls back to the defaults of a native range input", () =>
   });
 });
 
-test("getSliderLimits removes the error of calculated numbers", () => {
-  expect(
-    getSliderLimits({ min: 0.1 + 0.2, max: 19.99 * 100, step: 0.1 * 3 }),
-  ).toEqual({ min: 0.3, max: 1999, step: 0.3 });
-  const getMin = (min: number) => getSliderLimits({ min }).min;
-  expect(getMin(-0.1 - 0.2)).toBe(-0.3);
-  expect(getMin(5.1 - 5)).toBe(0.1);
-  expect(getMin(100 - 99.7)).toBe(0.3);
-  expect(getMin(0.3 - 0.1 * 3)).toBe(0);
-  expect(getSliderLimits({ min: -1, max: 0.1 * 3 - 0.3 }).max).toBe(0);
-  // These numbers have no error to remove.
-  expect(getSliderLimits({ min: 1, max: 1e13 }).min).toBe(1);
-  expect(getSliderLimits({ min: 1e-20, max: 1e-19 }).min).toBe(1e-20);
-  expect(getMin(1 / 3)).toBe(1 / 3);
-  expect(getMin(1 / 24)).toBe(1 / 24);
-  expect(getMin(0.123456789)).toBe(0.123456789);
-  expect(getMin(1_700_000_000_000_123)).toBe(1_700_000_000_000_123);
+// https://github.com/ariakit/ariakit/pull/9287#discussion_r5106003311
+// https://github.com/ariakit/ariakit/pull/9287#discussion_r5106337725
+// https://github.com/ariakit/ariakit/pull/9287#discussion_r5106337732
+test("getSliderLimits keeps the exact limits", () => {
+  const scales = [
+    { min: 0.1 + 0.2, max: 19.99 * 100, step: 0.1 * 3 },
+    { min: 1 / 3, max: 1, step: 1 / 24 },
+    { min: 0.5, max: 1e12, step: 1 },
+    { min: 1700000000.0001, max: 1700000000.0002, step: 0.0001 },
+  ];
+  for (const scale of scales) {
+    expect(getSliderLimits(scale)).toEqual(scale);
+    // Firefox reports a value that is a little less than the minimum as
+    // invalid.
+    expect(getNearestSliderValue(scale.min, scale)).toBe(scale.min);
+  }
+});
+
+test("getSliderLimits has no negative zero", () => {
+  const limit = Math.round(-0.4);
+  expect(getSliderLimits({ min: limit }).min).toBe(0);
+  expect(getSliderLimits({ min: -10, max: limit }).max).toBe(0);
 });
 
 test("getSliderLargeStep returns whole steps near a tenth of the range", () => {
@@ -85,10 +90,6 @@ test("getNearestSliderValue counts steps in decimals", () => {
   expect(last(1.1, 0.1, 0.3)).toBe(1.1);
   expect(last(1e-100, 1e-101)).toBe(1e-100);
   expect(last(1e21, 1e20)).toBe(1e21);
-  // The first step is the exact minimum.
-  expect(getNearestSliderValue(0, { min: 1 / 3, max: 1, step: 0.1 })).toBe(
-    1 / 3,
-  );
   expect(getNearestSliderValue(Number.NaN, percent)).toBe(50);
   expect(getNearestSliderValue(Number.POSITIVE_INFINITY, percent)).toBe(100);
 });
