@@ -21,6 +21,11 @@ import {
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
+import {
+  SlotFrame,
+  SlotFrameSlot,
+  SlotFrameText,
+} from "@ariakit/ui/components/slot-frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { Check, Pencil, UsersRound } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -263,9 +268,12 @@ interface PersonRowProps extends TeamProps {
 }
 
 const sentText = (
-  <span role="status" className="flex items-center gap-1">
-    <Check aria-hidden className="size-[1em]" /> Sent
-  </span>
+  <SlotFrame $p="none" role="status" render={<span />}>
+    <SlotFrameSlot aria-hidden>
+      <Check />
+    </SlotFrameSlot>
+    <SlotFrameText>Sent</SlotFrameText>
+  </SlotFrame>
 );
 
 function PersonRow({ team, person, act }: PersonRowProps) {

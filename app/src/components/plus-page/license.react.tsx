@@ -52,7 +52,9 @@ import {
   Box,
   boxProps,
   edgeProps,
+  fillProps,
   HEADER,
+  pillProps,
   SMALL,
   span,
 } from "./shell.react.tsx";
@@ -364,7 +366,7 @@ interface LicenseOptionProps {
   name: string;
   detail: string;
   taken: number;
-  /** What is at the end, such as a price. */
+  /** The slot at the end, such as a price. */
   end: ReactNode;
   current?: boolean;
 }
@@ -383,16 +385,14 @@ function LicenseOption({
       render={<PageLink href={href} aria-current={current || undefined} />}
       {...option.jsx({ $p: 2.5, className: "w-full" })}
     >
-      <ButtonSlot $kind="box" $rowSpan={2} $size="md">
-        <Text $text="brand" className="grid h-full items-center">
-          <Seats taken={taken} className="h-5! w-12.5!" />
-        </Text>
+      <ButtonSlot $kind="text" $rowSpan={2} render={<Text $text="brand" />}>
+        <Seats taken={taken} className="h-5! w-12.5!" />
       </ButtonSlot>
       <ButtonContent>
         <ButtonLabel>{name}</ButtonLabel>
         <ButtonDescription>{detail}</ButtonDescription>
       </ButtonContent>
-      <span className="self-center">{end}</span>
+      {end}
     </ak.MenuItem>
   );
 }
@@ -428,7 +428,13 @@ function LicenseMenu() {
             detail={getMembershipDetail(item)}
             taken={item.pending ? 0 : countSeats(item)}
             current={current}
-            end={current && <Check aria-hidden className="size-4" />}
+            end={
+              current && (
+                <ButtonSlot aria-hidden $rowSpan={2}>
+                  <Check />
+                </ButtonSlot>
+              )
+            }
           />
         );
       })}
@@ -452,7 +458,11 @@ function LicenseMenu() {
             taken={license === "team" ? TEAM_SIZE : 1}
             current={buying === license}
             end={
-              <span className="grid justify-items-end">
+              <ButtonSlot
+                $kind="text"
+                $rowSpan={2}
+                className="flex-col items-end"
+              >
                 <span className="font-semibold">
                   {formatPrice(total, currency)}
                 </span>
@@ -462,7 +472,7 @@ function LicenseMenu() {
                     {formatPrice(amount, currency)}
                   </Text>
                 )}
-              </span>
+              </ButtonSlot>
             }
           />
         );
@@ -493,32 +503,28 @@ export function LicensePill() {
   return (
     <ak.MenuProvider placement="bottom">
       <Button
-        $size="sm"
-        $leading="1.5625rem"
-        $p={1.75}
-        $rounded="none"
-        $forceRounded
-        $focusOffset="unset"
-        $hoverOffset={0.4}
+        {...pillProps}
+        {...fillProps}
         title="Your licenses"
-        className="w-full -outline-offset-2"
         render={<ak.MenuButton />}
       >
-        <ButtonSlot $kind="box">
-          <Text $text="brand" className="grid h-full items-center ps-1.5">
-            <Seats taken={getTaken()} className="h-3.5! w-9!" />
-          </Text>
+        <ButtonSlot $kind="text" render={<Text $text="brand" />}>
+          <Seats taken={getTaken()} className="h-3.5! w-9!" />
         </ButtonSlot>
         <ButtonLabel>
           {name}
           <span className="sr-only">, your licenses</span>
         </ButtonLabel>
         {buying && offer && (
-          <Text $weight="semibold">
+          <ButtonSlot $kind="text" render={<Text $weight="semibold" />}>
             {formatPrice(offer.total, offer.currency)}
-          </Text>
+          </ButtonSlot>
         )}
-        {upgrades && <Text $text="brand">Upgrade</Text>}
+        {upgrades && (
+          <ButtonSlot $kind="text" render={<Text $text="brand" />}>
+            Upgrade
+          </ButtonSlot>
+        )}
         <ButtonSlot>
           <SwapIcon />
         </ButtonSlot>
@@ -537,7 +543,6 @@ function LineBadge({ className, style, ...props }: BadgeProps) {
       $kind="solid"
       $size="xs"
       $p={1}
-      $forceRounded
       className={cx(
         "absolute top-full whitespace-nowrap tabular-nums",
         className,
@@ -600,12 +605,7 @@ function LineBadges() {
     : "Ariakit Plus is not on sale here yet";
   if (notice) {
     return (
-      <LineBadge
-        {...boxProps}
-        $kind="tint"
-        $rounded="full"
-        className="left-1/2"
-      >
+      <LineBadge {...boxProps} $kind="tint" className="left-1/2">
         <BadgeLabel>{notice}</BadgeLabel>
       </LineBadge>
     );

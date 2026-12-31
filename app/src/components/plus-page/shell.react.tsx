@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import {
+  Badge,
+  BadgeLabel,
+  BadgeSlot,
+} from "@ariakit/ui/components/badge.ariakit.react";
+import type { ButtonProps } from "@ariakit/ui/components/button.ariakit.react";
+import {
   Button,
   ButtonLabel,
   ButtonSlot,
@@ -25,12 +31,6 @@ import {
   ShellMain,
   ShellStart,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import type { SlotFrameSlotProps } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import {
-  SlotFrame,
-  SlotFrameSlot,
-  SlotFrameText,
-} from "@ariakit/ui/components/slot-frame.ariakit.react";
 import { cx } from "clava";
 import { ArrowLeft } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
@@ -103,6 +103,25 @@ export const boxProps = {
   $border: true,
   $borderType: "border",
 } as const satisfies FrameProps;
+
+/**
+ * The size of the text on the thread and in the header. The padding makes one
+ * line as tall as a box in the header, without the lines of the box.
+ */
+export const pillProps = {
+  $size: "sm",
+  $p: `calc((${SMALL - 2}px - 1lh) / 2)`,
+  // The extra room of a round end would also push an icon away from its text.
+  $balanceRoundEnds: false,
+} as const satisfies ButtonProps;
+
+/** A button that fills a box, which cuts off what is outside of it. */
+export const fillProps = {
+  $rounded: "none",
+  $forceRounded: true,
+  $focusOffset: "unset",
+  className: "w-full -outline-offset-2",
+} as const satisfies ButtonProps;
 
 const move = (...properties: string[]) =>
   properties.map((name) => `${name} ${MOVE}ms ${moveEase}`).join(", ");
@@ -291,6 +310,7 @@ function Header({ center, end }: Pick<PageShellProps, "center" | "end">) {
         <ShellContent>
           <ShellStart className="ps-2">
             <Button
+              {...pillProps}
               $rounded="full"
               $forceRounded
               // The scripts of the site start again with a new document.
@@ -423,11 +443,6 @@ export interface KnotProps {
   id?: string;
   /** The name of the step. */
   label: string;
-  /**
-   * Moves the icon away from the round end of the pill, for a square one, whose
-   * corners reach further than a circle.
-   */
-  inset?: SlotFrameSlotProps["$roundEndInset"];
   children: ReactNode;
 }
 
@@ -438,38 +453,33 @@ export function Knot({
   later,
   id,
   label,
-  inset,
   children,
 }: KnotProps) {
   const surface = current
     ? ({ $layer: success ? "success" : "brand", $mix: false } as const)
     : ({
         ...boxProps,
-        $borderType: later ? "dashed" : "border",
+        // The gaps make dashes look lighter than the line of the box.
+        ...(later &&
+          ({ $borderType: "dashed", $edgeWeight: "medium" } as const)),
         $lightnessOffset: false,
       } as const);
   return (
-    <SlotFrame
+    <Badge
+      $kind="solid"
+      {...pillProps}
       {...surface}
-      // A line of 25px with 6px around it is as tall as the other boxes on the
-      // thread. The slot keeps the same distance to all edges.
-      $leading="1.5625rem"
-      $p={1.5}
-      $rounded="full"
-      $forceRounded
       className="transition-colors duration-500"
     >
-      <SlotFrameSlot
+      <BadgeSlot
         key={id}
         aria-hidden
-        $size="lg"
-        $roundEndInset={inset}
         className="motion-safe:animate-[plus-page-pop_320ms_var(--ease-overshoot)]"
       >
         {children}
-      </SlotFrameSlot>
-      <SlotFrameText $weight="medium">{label}</SlotFrameText>
-    </SlotFrame>
+      </BadgeSlot>
+      <BadgeLabel>{label}</BadgeLabel>
+    </Badge>
   );
 }
 

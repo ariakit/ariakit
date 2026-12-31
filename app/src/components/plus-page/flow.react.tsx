@@ -203,16 +203,14 @@ function focusStep(step: string) {
   if (!element) return;
   // The step can focus its own field.
   if (element.contains(document.activeElement)) return;
-  const field =
-    element.querySelector<HTMLElement>("input, a[href]") ??
-    element.querySelector<HTMLElement>("button");
-  if (field) {
-    field.focus({ preventScroll: true });
+  // Stripe's fields are in a frame, and the page cannot look into it. The box
+  // takes the focus, so the next Tab goes to the first field.
+  if (step === "payment") {
+    focusPart(element.querySelector<HTMLElement>("section") ?? element);
     return;
   }
-  // Stripe's fields are in a frame, so the step itself takes the focus. The
-  // form that had it is gone.
-  focusPart(element);
+  const field = element.querySelector<HTMLElement>("input, a[href]");
+  field?.focus({ preventScroll: true });
 }
 
 /**

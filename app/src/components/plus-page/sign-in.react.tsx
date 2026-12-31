@@ -379,7 +379,7 @@ function PreviousAccount() {
         <ButtonDescription>Continue as</ButtonDescription>
         <ButtonLabel>{previousUser.email}</ButtonLabel>
       </ButtonContent>
-      <ButtonSlot className="self-center">
+      <ButtonSlot $rowSpan={2}>
         <ArrowRight />
       </ButtonSlot>
     </Button>
