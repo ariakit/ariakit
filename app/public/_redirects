@@ -1,5 +1,14 @@
 /updates /changelog 301
 
+# One sign-in for everybody. The first one creates the account, and an emailed
+# code takes the place of a forgotten password.
+/sign-up /sign-in/ 301
+/sign-up/ /sign-in/ 301
+/reset-password /sign-in/ 301
+/reset-password/ /sign-in/ 301
+/plus/team /plus/ 301
+/plus/team/ /plus/ 301
+
 /guides /react/components/getting-started/ 301
 /guides/ /react/components/getting-started/ 301
 /examples /react/recipes/app-shell/ 301

@@ -19,6 +19,11 @@ export interface Page {
   content: string;
 }
 
+// The drawings of a page and their imports. A code block can't match, because
+// neither the folder of the drawings nor `client:` is in our examples.
+const drawingPattern =
+  /^(?:import .+ from "#app\/components\/drawing\/.+";|<\w+ client:\w+ \/>)\n+/gm;
+
 /** Reads the page of a recipe, or of a component for `components/<name>`. */
 export function readPage(source: string, name: string): Page | null {
   const dir = name.startsWith("components/") ? "docs" : "recipes";
@@ -30,7 +35,9 @@ export function readPage(source: string, name: string): Page | null {
   if (!parts?.groups?.content || !title?.groups?.title) {
     throw new Error(`${path} has no title`);
   }
-  return { title: title.groups.title, content: parts.groups.content.trim() };
+  // Only the site can show the drawings.
+  const content = parts.groups.content.replace(drawingPattern, "").trim();
+  return { title: title.groups.title, content };
 }
 
 // Joins with one empty line, and leaves out the parts without a text.

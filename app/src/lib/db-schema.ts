@@ -203,6 +203,26 @@ export const customer = sqliteTable("customer", {
 });
 
 /**
+ * A completed checkout whose payment waits for a bank, so it has no purchase
+ * yet. The account shows it. Each visit of the buyer asks Stripe about it, and
+ * the row goes away when the payment ends in any way.
+ */
+export const pendingCheckout = sqliteTable(
+  "pending_checkout",
+  {
+    // The id of the Checkout Session in the account of Ariakit FZ-LLC.
+    sessionId: text("session_id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Only TypeScript limits this value, as the comment of `status` explains.
+    license: text("license", { enum: licenses }).notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (table) => [index("pending_checkout_userId_idx").on(table.userId)],
+);
+
+/**
  * A place in a team, which gives Plus while the purchase of the team is active.
  * A team has at most 10 seats and pending invitations together, so a statement
  * that adds either must count them in the same statement.
@@ -241,6 +261,12 @@ export const invitation = sqliteTable(
     email: text("email").notNull(),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
     createdAt: timestamp("created_at"),
+    // The person who sent the last email, who can have passed the team to
+    // another person since. Empty after a deletion of that account, and for an
+    // invitation from before this column.
+    invitedBy: text("invited_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
   },
   (table) => [
     uniqueIndex("invitation_teamId_email_uidx").on(table.teamId, table.email),

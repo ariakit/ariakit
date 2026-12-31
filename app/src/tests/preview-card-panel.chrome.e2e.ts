@@ -13,6 +13,7 @@ import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import { largestStyleRecalculation } from "#app/test-utils/style.ts";
+import { waitForScripts } from "./account.e2e-helper.ts";
 import {
   getBackButton,
   getCard,
@@ -488,9 +489,38 @@ test("a sign-in from the panel goes back to the card", async ({ page }) => {
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = await getCard(page, "Navigation");
   await getCodeButton(card).click();
-  await expect(card.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+  const signIn = card.getByRole("link", { name: "Sign in" });
+  await expect(signIn).toHaveAttribute(
     "href",
     "/sign-in/?next=%2Freact%2Frecipes%2Fnavigation%2F%23navigation",
+  );
+  // A person who does not sign in goes back to the page of the card.
+  await signIn.click();
+  const backToSite = page.getByRole("link", { name: "Back to site" });
+  await expect(backToSite).toBeVisible();
+  await waitForScripts(page);
+  await expect(backToSite).toHaveAttribute(
+    "href",
+    "/react/recipes/navigation/",
+  );
+});
+
+test("the panel leads a visitor to the sign-in and back", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await routeAccess(page, "signedOut");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
+  await card.getByRole("button", { name: "Copy prompt" }).click();
+  await card.getByRole("link", { name: "Sign in" }).click();
+  const backToSite = page.getByRole("link", { name: "Back to site" });
+  await expect(backToSite).toBeVisible();
+  await waitForScripts(page);
+  await expect(backToSite).toHaveAttribute(
+    "href",
+    "/react/recipes/navigation/",
   );
 });
 

@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, gt, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne, not, or, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { user } from "./auth-schema.ts";
@@ -16,6 +16,7 @@ import { invitation, purchase, seat, team } from "./db-schema.ts";
 import type { Database } from "./fulfillment.ts";
 import { TEAM_SIZE } from "./license.ts";
 import { logError } from "./log-error.ts";
+import type { Membership, Person, UserInvitation } from "./membership.ts";
 
 type AnyDatabase = BaseSQLiteDatabase<"async", unknown>;
 
@@ -42,7 +43,7 @@ function ownsActiveTeam(teamId: string, ownerId: string) {
   )`;
 }
 
-function hasSeat(teamId: string, userId: string) {
+function hasSeat(teamId: string | SQL, userId: string) {
   return sql`exists (
     select 1 from ${seat}
     where ${seat.teamId} = ${teamId} and ${seat.userId} = ${userId}
@@ -73,13 +74,6 @@ function hasRoom({ teamId, email, now }: HasRoomParams) {
   ) < ${TEAM_SIZE}`;
 }
 
-export interface TeamDetails {
-  id: string;
-  name: string;
-  seats: { userId: string; email: string }[];
-  invitations: { id: string; email: string; expired: boolean }[];
-}
-
 interface OwnerParams {
   teamId: string;
   /** The person who sends the request. Only the owner can change a team. */
@@ -87,47 +81,76 @@ interface OwnerParams {
 }
 
 /**
- * What the owner of an active team sees about it, or `null` for anyone else,
- * because the seats and invitations have the addresses of other people.
+ * The active teams of a person, with a seat or as the owner. Only the owner
+ * sees the people of a team, because they have the addresses of other people.
  */
-export async function getOwnedTeam(
+export async function getTeams(
   database: Database,
-  { teamId, ownerId }: OwnerParams,
+  userId: string,
   now = Date.now(),
-): Promise<TeamDetails | null> {
+) {
+  const ownedIds = database
+    .select({ id: team.id })
+    .from(team)
+    .innerJoin(purchase, eq(purchase.id, team.purchaseId))
+    .where(and(eq(team.ownerId, userId), eq(purchase.status, "active")));
   // One batch, so that a person who accepts at the same time is in one of the
-  // two lists.
-  const [[found], seats, invitations] = await database.batch([
+  // two lists, and so that many teams need no more queries than one.
+  const [teams, seats, invitations] = await database.batch([
     database
-      .select({ id: team.id, name: team.name })
+      .select({
+        id: team.id,
+        name: team.name,
+        owner: sql<boolean>`${team.ownerId} = ${userId}`.mapWith(Boolean),
+        seat: sql<boolean>`${hasSeat(sql`${team.id}`, userId)}`.mapWith(
+          Boolean,
+        ),
+      })
       .from(team)
-      .where(and(eq(team.id, teamId), ownsActiveTeam(teamId, ownerId))),
+      .innerJoin(purchase, eq(purchase.id, team.purchaseId))
+      .where(
+        and(
+          eq(purchase.status, "active"),
+          // Each side reads an index, so this reads the teams of the person and
+          // not all of them.
+          sql`(${team.ownerId} = ${userId} or ${team.id} in (
+            select ${seat.teamId} from ${seat} where ${seat.userId} = ${userId}
+          ))`,
+        ),
+      )
+      .orderBy(asc(team.createdAt)),
     database
-      .select({ userId: seat.userId, email: user.email })
+      .select({ teamId: seat.teamId, id: seat.userId, email: user.email })
       .from(seat)
       .innerJoin(user, eq(user.id, seat.userId))
-      .where(eq(seat.teamId, teamId))
+      .where(and(inArray(seat.teamId, ownedIds), ne(seat.userId, userId)))
       .orderBy(asc(seat.createdAt)),
     database
       .select({
+        teamId: invitation.teamId,
         id: invitation.id,
         email: invitation.email,
         expiresAt: invitation.expiresAt,
       })
       .from(invitation)
-      .where(eq(invitation.teamId, teamId))
+      .where(inArray(invitation.teamId, ownedIds))
       .orderBy(asc(invitation.createdAt)),
   ]);
-  if (!found) return null;
-  return {
-    ...found,
-    seats,
-    invitations: invitations.map(({ id, email, expiresAt }) => ({
-      id,
-      email,
-      expired: expiresAt.getTime() <= now,
-    })),
-  };
+  return teams.map((item): Membership => {
+    const membership: Membership = { ...item, license: "team" };
+    if (!item.owner) return membership;
+    const people: Person[] = [];
+    for (const { teamId, id, email, expiresAt } of invitations) {
+      if (teamId !== item.id) continue;
+      const expired = expiresAt.getTime() <= now;
+      people.push({ id, email, status: expired ? "expired" : "invited" });
+    }
+    for (const { teamId, id, email } of seats) {
+      if (teamId !== item.id) continue;
+      people.push({ id, email, status: "member" });
+    }
+    return { ...membership, people };
+  });
 }
 
 /**
@@ -173,14 +196,15 @@ export async function inviteToTeam(
     .insert(invitation)
     .select(
       sql`select ${crypto.randomUUID()}, ${teamId}, ${email},
-          ${expiresAt.getTime()}, ${now}
+          ${expiresAt.getTime()}, ${now}, ${ownerId}
           where ${ownsActiveTeam(teamId, ownerId)}
           and not ${isMember}
           and ${hasRoom({ teamId, email, now })}`,
     )
     .onConflictDoUpdate({
       target: [invitation.teamId, invitation.email],
-      set: { expiresAt },
+      // The new owner of a team can send an invitation of the old one again.
+      set: { expiresAt, invitedBy: ownerId },
     })
     .returning({ id: invitation.id });
   if (saved) {
@@ -225,17 +249,6 @@ export async function cancelInvitation(
 }
 
 /**
- * What a person sees about an invitation. It leaves out the address of the
- * owner, because the team can have another owner since the invitation. The
- * email names the one who sent it.
- */
-export interface UserInvitation {
-  id: string;
-  reference: string;
-  team: string;
-}
-
-/**
  * The invitations that a person can accept. An address that nobody confirmed
  * gets none, because anyone can sign up with the address of another person.
  */
@@ -246,10 +259,11 @@ export async function getUserInvitations(
 ): Promise<UserInvitation[]> {
   if (!emailVerified) return [];
   const invitations = await database
-    .select({ id: invitation.id, team: team.name })
+    .select({ id: invitation.id, team: team.name, invitedBy: user.email })
     .from(invitation)
     .innerJoin(team, eq(team.id, invitation.teamId))
     .innerJoin(purchase, eq(purchase.id, team.purchaseId))
+    .leftJoin(user, eq(user.id, invitation.invitedBy))
     .where(
       and(
         eq(invitation.email, email),
@@ -258,10 +272,9 @@ export async function getUserInvitations(
       ),
     )
     .orderBy(asc(invitation.createdAt));
-  return invitations.map(({ id, team }) => ({
-    id,
-    reference: getInvitationReference(id),
-    team,
+  return invitations.map((item) => ({
+    ...item,
+    reference: getInvitationReference(item.id),
   }));
 }
 

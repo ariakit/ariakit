@@ -10,18 +10,25 @@
 
 export const ACCOUNT_PATH = "/plus/";
 export const SIGN_IN_PATH = "/sign-in/";
-export const SIGN_UP_PATH = "/sign-up/";
-export const RESET_PASSWORD_PATH = "/reset-password/";
 export const CHECKOUT_PATH = "/plus/checkout/";
 /** The page that the buyer returns to after the payment. */
 export const CHECKOUT_RETURN_PATH = "/plus/checkout/complete/";
-/** The page where the owner manages a team, whose id is the parameter `id`. */
-export const TEAM_PATH = "/plus/team/";
 export const INSTALL_PATH = "/install/";
 /** The page `/install/` as Markdown, for agents. */
 export const INSTALL_MARKDOWN_PATH = "/install.md";
 /** The page where a person allows the sign-in of a program. */
 export const DEVICE_PATH = "/device/";
+
+/**
+ * For a link from a page of the site to the checkout or the account. The server
+ * makes these pages for each person, so the client router must not load them
+ * before a click. They also have other scripts than the site, and a link back
+ * to the page that the person came from, which only a new document knows.
+ */
+export const newDocumentProps = {
+  "data-astro-prefetch": "false",
+  "data-astro-reload": "",
+};
 
 /** The parameter of the page that a sign-in returns to. */
 export const NEXT_PARAM = "next";

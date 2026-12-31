@@ -9,15 +9,17 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { APP_PLUS_LINK_ID } from "#app/lib/app.ts";
+import { CHECKOUT_PATH, newDocumentProps } from "#app/lib/paths.ts";
 
 export interface AppPlusLinkProps {
   current: boolean;
 }
 
 /**
- * The header link to the account. It looks the same for everyone, since the
- * pages are static files that do not know who is signed in. The top ruler shows
- * it while it's current. See rulers.css.
+ * The header link to Ariakit Plus. It is the same for everyone, since the pages
+ * are static files that do not know who is signed in. The checkout shows the
+ * prices to a visitor, and leads a person who is signed in to the account. The
+ * top ruler shows the link while it's current. See rulers.css.
  */
 export function AppPlusLink({ current }: AppPlusLinkProps) {
   return (
@@ -25,7 +27,13 @@ export function AppPlusLink({ current }: AppPlusLinkProps) {
       id={APP_PLUS_LINK_ID}
       // The surface of the other links of the header.
       $selectedPush
-      render={<a href="/plus/" aria-current={current ? "page" : undefined} />}
+      render={
+        <a
+          href={CHECKOUT_PATH}
+          aria-current={current ? "page" : undefined}
+          {...newDocumentProps}
+        />
+      }
     >
       Plus
     </Button>

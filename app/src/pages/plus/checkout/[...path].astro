@@ -1,0 +1,23 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { servePlusPage } from "#app/lib/plus-page.server.ts";
+import PlusLayout from "../../_plus-layout.astro";
+
+export const prerender = false;
+
+const served = await servePlusPage(Astro, "checkout");
+if (served instanceof Response) return served;
+---
+
+{/* Each step has an address, such as `/plus/checkout/team/sign-in/code/`. The
+    server sends the browser to the one that the person may see. */}
+<PlusLayout {served} />

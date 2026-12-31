@@ -43,6 +43,13 @@ export const POST: APIRoute = async ({ request }) => {
   if (!isLicense(license)) {
     return privateJson({ error: "license" }, { status: 400, headers });
   }
+  // The buyer can sign in with another account in another tab. The license must
+  // go to the one that the page shows.
+  const userId =
+    body && typeof body === "object" && "userId" in body ? body.userId : null;
+  if (userId !== user.id) {
+    return privateJson({ error: "account" }, { status: 409, headers });
+  }
   const stripe = getStripeClient();
   const publishableKey = env.STRIPE_PUBLISHABLE_KEY;
   if (!stripe || !publishableKey) {
@@ -64,6 +71,7 @@ export const POST: APIRoute = async ({ request }) => {
   }
   return privateJson(
     {
+      sessionId: result.sessionId,
       clientSecret: result.clientSecret,
       publishableKey,
       offer: result.offer,

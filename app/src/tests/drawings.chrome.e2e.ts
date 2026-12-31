@@ -1,0 +1,255 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import type { Locator, Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "#app/test-utils/fixtures.ts";
+import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { getLabels, showDrawing } from "./drawings.e2e-helper.ts";
+
+// Checks that a drawing has this many labels, and that none of them goes over
+// an edge of the drawing or covers another one.
+async function expectReadableLabels(
+  page: Page,
+  figure: Locator,
+  count: number,
+) {
+  // The labels follow a change on the next frame, which no page state reports.
+  await flushFrames(page);
+  await expect(getLabels(figure)).toHaveCount(count);
+  const problems = await getLabels(figure).evaluateAll((elements) => {
+    const drawing = elements[0]?.closest("figure")?.firstElementChild;
+    if (!drawing) return ["no drawing"];
+    const edge = drawing.getBoundingClientRect();
+    const labels = elements.map((label) => ({
+      text: label.textContent,
+      box: label.getBoundingClientRect(),
+    }));
+    const problems: string[] = [];
+    labels.forEach(({ text, box }, index) => {
+      const fits =
+        box.left >= edge.left &&
+        box.right <= edge.right &&
+        box.top >= edge.top &&
+        box.bottom <= edge.bottom;
+      if (!fits) {
+        problems.push(`${text} is cut`);
+      }
+      for (const other of labels.slice(index + 1)) {
+        const width =
+          Math.min(box.right, other.box.right) -
+          Math.max(box.left, other.box.left);
+        const height =
+          Math.min(box.bottom, other.box.bottom) -
+          Math.max(box.top, other.box.top);
+        if (width > 1 && height > 1) {
+          problems.push(`${other.text} covers ${text}`);
+        }
+      }
+    });
+    return problems;
+  });
+  expect(problems).toEqual([]);
+}
+
+// The drawings measure the real components, but the names of the zones and the
+// next press come from copies of what the components do. These tests fail when
+// the two drift apart.
+
+test("the centered column drawing says what it measures", async ({ page }) => {
+  await gotoAndSettle(page, "/react/recipes/app-shell/");
+  const figure = await showDrawing(page, "centered column");
+  const width = figure.getByRole("slider", { name: "Window width" });
+  const navigation = figure.getByRole("switch", { name: "Navigation" });
+  const contents = figure.getByRole("switch", { name: "Contents" });
+  const zone = figure.getByRole("status");
+  const mainCenter = figure.getByText("center of main", { exact: true });
+  const offset = figure.getByText(/^-?\d+ off center$/);
+
+  // With one sidebar, the column is in the center of the window from 1350px.
+  await width.fill("1350");
+  await expect(zone).toContainText("Centered on the window.");
+  await expect(offset).toHaveText("0 off center");
+  await expect(mainCenter).toBeVisible();
+  await width.fill("1330");
+  await expect(zone).toContainText("Giving way.");
+  await expect(offset).toHaveText("10 off center");
+  // On a small window, the column is in the center of main.
+  await width.fill("1000");
+  await expect(zone).toContainText("Centered in what’s left.");
+  await expect(offset).toHaveText("128 off center");
+
+  // Two sidebars with the same width leave the center of main in the center of
+  // the window.
+  await contents.check();
+  await expect(offset).toHaveText("0 off center");
+  await expect(mainCenter).toBeHidden();
+  await width.fill("1440");
+  await expect(zone).toContainText("Centered on the window.");
+  await expect(offset).toHaveText("0 off center");
+  await expect(mainCenter).toBeHidden();
+  await expect(figure.getByText("128", { exact: true })).toHaveCount(2);
+
+  await navigation.uncheck();
+  await width.fill("1000");
+  await expect(zone).toContainText("Centered in what’s left.");
+  await expect(offset).toHaveText("-128 off center");
+  await expect(mainCenter).toBeVisible();
+});
+
+test("the centered column drawing follows the font size of the page", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/app-shell/");
+  // As with a larger font size in the settings of the browser.
+  await page.addStyleTag({ content: "html { font-size: 20px !important }" });
+  const figure = await showDrawing(page, "centered column");
+  const width = figure.getByRole("slider", { name: "Window width" });
+  const zone = figure.getByRole("status");
+  const offset = figure.getByText(/^-?\d+ off center$/);
+  // The largest window has room for the column in its center.
+  await width.press("End");
+  await expect(zone).toContainText("Centered on the window.");
+  await expect(offset).toHaveText("0 off center");
+  await width.press("Home");
+  await expect(zone).toContainText("Centered in what’s left.");
+  await expect(offset).toHaveText("160 off center");
+  // A size that gives the window a fraction of a pixel.
+  await page.addStyleTag({
+    content: "html { font-size: 16.125px !important }",
+  });
+  await expect(figure.getByText("806px", { exact: true })).toBeVisible();
+  await expect(zone).toContainText("Centered in what’s left.");
+  // The slider keeps the rounded size. At another font size, it's a little less
+  // than the smallest window.
+  await width.press("End");
+  await width.press("Home");
+  await page.addStyleTag({ content: "html { font-size: 33px !important }" });
+  await expect(figure.getByText(/^16(49|50)px$/)).toBeVisible();
+  await expect(zone).toContainText("Centered in what’s left.");
+});
+
+test("the values of the drawings stay in view on a narrow screen", async ({
+  page,
+}) => {
+  // Three page loads in place of one.
+  test.setTimeout(test.info().timeout * 2);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await gotoAndSettle(page, "/react/recipes/app-shell/");
+  const bar = await showDrawing(page, "controls of a header");
+  await expect(bar.getByText("57", { exact: true })).toBeVisible();
+  await expectReadableLabels(page, bar, 4);
+  const column = await showDrawing(page, "centered column");
+  // With only the navigation, the center of main is after the one of the
+  // window.
+  await expect(column.getByText("85 off center")).toBeVisible();
+  await expectReadableLabels(page, column, 3);
+  // With only the contents, it's before it, once the sidebars stop moving.
+  await column.getByRole("switch", { name: "Contents" }).check();
+  await column.getByRole("switch", { name: "Navigation" }).uncheck();
+  await expect(column.getByText("-85 off center")).toBeVisible();
+  await expectReadableLabels(page, column, 3);
+
+  await gotoAndSettle(page, "/react/recipes/avatar/");
+  const avatar = await showDrawing(page, "parts of an avatar");
+  await expect(avatar.getByText("45°", { exact: true })).toBeVisible();
+  for (const size of ["24px", "56px", "80px"]) {
+    await avatar.getByRole("button", { name: size }).click();
+    // The size of the avatar shows with each part, and the slot also has its
+    // angle.
+    for (const [part, value, count] of [
+      ["Slot", /^[\d.]+px$/, 3],
+      ["Initials", /^[\d.]+px$/, 2],
+      ["Cut", /^[\d.]+px$/, 2],
+      ["Ring", /^[\d.]+px \+ [\d.]+px$/, 2],
+    ] as const) {
+      await avatar.getByRole("button", { name: part }).click();
+      await expectReadableLabels(page, avatar, count);
+      await expect(getLabels(avatar).last()).toHaveText(value);
+    }
+  }
+
+  await gotoAndSettle(page, "/react/recipes/carousel/");
+  const rowEnd = await showDrawing(page, "end of a row");
+  await expect(rowEnd.getByText("0 of 32")).toBeVisible();
+  await rowEnd.getByRole("slider", { name: "Scrolled" }).press("End");
+  await expect(rowEnd.getByText("32 of 32")).toBeVisible();
+  await expectReadableLabels(page, rowEnd, 2);
+});
+
+test("the end of a row has room for its values with a larger font", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/carousel/");
+  await page.addStyleTag({ content: "html { font-size: 20px !important }" });
+  const figure = await showDrawing(page, "end of a row");
+  await figure.getByRole("slider", { name: "Scrolled" }).press("End");
+  await expect(figure.getByText("40 of 40")).toBeVisible();
+  for (const part of ["Button", "Target", "Fade", "Bleed"]) {
+    await figure.getByRole("button", { name: new RegExp(`^${part}`) }).click();
+    await expectReadableLabels(page, figure, 2);
+  }
+});
+
+test("the slide width stays known while the slides move", async ({ page }) => {
+  await gotoAndSettle(page, "/react/recipes/carousel/");
+  const figure = await showDrawing(page, "gaps between them");
+  const formula = figure.locator("p", { hasText: "basis = " });
+  await figure.getByRole("slider", { name: "Slides in view" }).fill("1");
+  await expect(formula).toHaveText(/100% = [1-9]\d*px$/);
+  // The width follows the count on the next frame, which no page state reports.
+  await flushFrames(page);
+  const width = await formula.textContent();
+  // While they move, no slide is fully in view.
+  const texts = await formula.evaluateHandle((element) => {
+    const texts: (string | null)[] = [];
+    new MutationObserver(() => texts.push(element.textContent)).observe(
+      element,
+      { characterData: true, childList: true, subtree: true },
+    );
+    return texts;
+  });
+  const slides = figure.getByRole("region", { name: "Templates" });
+  await slides.getByRole("button", { name: "Next slide" }).click();
+  await expect(slides.getByText("Showing slide 2 of 7")).toBeAttached();
+  await flushFrames(page);
+  expect(await texts.jsonValue()).toEqual([]);
+  await expect(formula).toHaveText(width ?? "");
+});
+
+test("a press scrolls the row by the distance in the drawing", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/carousel/");
+  const figure = await showDrawing(page, "row of cards");
+  const row = figure.getByRole("list", { name: "Integrations" });
+  const nextPress = figure.getByText(/^next press \d+$/);
+  const next = figure.getByRole("button", { name: "Scroll forward" });
+  const getScroll = () => row.evaluate((element) => element.scrollLeft);
+
+  for (const step of ["item", "view"]) {
+    await figure.getByRole("radio", { name: `$step=“${step}”` }).check();
+    await row.evaluate((element) => element.scrollTo({ left: 0 }));
+    await expect.poll(getScroll).toBe(0);
+    for (let press = 0; press < 2; press++) {
+      // The label follows the row on the next frame, which no page state
+      // reports.
+      await flushFrames(page);
+      const from = await getScroll();
+      const label = (await nextPress.textContent()) ?? "";
+      const distance = Number(label.replace(/\D/g, ""));
+      expect(distance).toBeGreaterThan(0);
+      await next.click();
+      // The label rounds the distance.
+      await expect
+        .poll(async () => Math.abs((await getScroll()) - from - distance))
+        .toBeLessThanOrEqual(1);
+    }
+  }
+});

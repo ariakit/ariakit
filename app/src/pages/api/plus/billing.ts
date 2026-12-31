@@ -9,6 +9,7 @@
  */
 import type { APIRoute } from "astro";
 import { getBillingCustomerId } from "#app/lib/checkout.ts";
+import { setFlash } from "#app/lib/flash.ts";
 import { logError } from "#app/lib/log-error.ts";
 import { ACCOUNT_PATH } from "#app/lib/paths.ts";
 import {
@@ -29,9 +30,13 @@ function redirect(location: string, headers: Headers) {
  * Opens Stripe's billing page of the person who is signed in, which lists the
  * invoices of each purchase. A form on the account page sends this.
  */
-export const POST: APIRoute = async ({ request }) => {
-  const origin = new URL(request.url).origin;
+export const POST: APIRoute = async ({ cookies, request }) => {
+  const { origin, protocol } = new URL(request.url);
   const account = new URL(ACCOUNT_PATH, origin).href;
+  const fail = (headers: Headers) => {
+    setFlash(cookies, { problem: "billing" }, protocol === "https:");
+    return redirect(account, headers);
+  };
   if (!isSameOrigin(request)) {
     return new Response("Forbidden", { status: 403 });
   }
@@ -40,7 +45,7 @@ export const POST: APIRoute = async ({ request }) => {
   const stripe = getStripeClient();
   const customerId = await getBillingCustomerId(getDatabase(), user.id);
   if (!stripe || !customerId) {
-    return redirect(`${account}?billing=unavailable`, headers);
+    return fail(headers);
   }
   try {
     const session = await stripe.billingPortal.sessions.create({
@@ -50,6 +55,6 @@ export const POST: APIRoute = async ({ request }) => {
     return redirect(session.url, headers);
   } catch (error) {
     logError("Stripe refused a billing session:", error);
-    return redirect(`${account}?billing=unavailable`, headers);
+    return fail(headers);
   }
 };

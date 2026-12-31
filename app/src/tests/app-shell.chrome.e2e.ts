@@ -1009,12 +1009,15 @@ test("site sidebars hold one navigation landmark each", async ({ page }) => {
   await expect(site.getByRole("link", { name: "App Shell" })).toBeVisible();
   await expect(site.getByRole("navigation")).toHaveCount(0);
   const toc = page.getByRole("navigation", { name: "On this page" });
-  await expect(toc.getByRole("link", { name: "Overview" })).toBeVisible();
+  await expect(
+    toc.getByRole("link", { name: "Centered on the window" }),
+  ).toBeVisible();
   await expect(toc.getByRole("navigation")).toHaveCount(0);
 });
 
 test("table of contents marks the section in view", async ({ page }) => {
-  await gotoAndSettle(page, recipePath);
+  // This page ends with two short sections.
+  await gotoAndSettle(page, "/react/recipes/combobox-group/");
   const toc = page.getByRole("navigation", { name: "On this page" });
   // The table of contents marks the current section after its island hydrates.
   const island = page
@@ -1025,7 +1028,7 @@ test("table of contents marks the section in view", async ({ page }) => {
   const title = page
     .getByRole("navigation", { name: "On this page" })
     .locator('a[href="#top"]');
-  await expect(title).toHaveText("App Shell");
+  await expect(title).toHaveText("Combobox Group");
   await expect(title).toHaveAttribute("aria-current", "location");
   await expect(toc.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
     "aria-current",

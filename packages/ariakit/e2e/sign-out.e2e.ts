@@ -16,7 +16,7 @@ const websitePaths = [
   "/api/auth/get-session",
   "/api/auth/list-sessions",
   "/api/plus/account",
-  "/api/plus/team",
+  "/api/plus/access",
 ];
 
 async function askWebsite(headers: Record<string, string>) {

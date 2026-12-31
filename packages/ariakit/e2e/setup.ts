@@ -129,7 +129,7 @@ async function startServer(path: string) {
 async function openPages(url: string) {
   await using browser = await chromium.launch({ channel: "chromium" });
   const page = await browser.newPage();
-  for (const path of ["/sign-in/", "/sign-up/", "/plus/", "/device/"]) {
+  for (const path of ["/sign-in/", "/plus/checkout/", "/device/"]) {
     await page.goto(url + path, { waitUntil: "networkidle" });
   }
 }
