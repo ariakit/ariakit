@@ -143,7 +143,7 @@
 
   .ui-slider--inside:has(> input:focus-visible) > & {
     @variant not-forced-colors {
-      @apply outline-2 ak-outline-color-[var(--slider-fill,var(--color-brand))];
+      @apply outline-2 ak-outline-color-(--slider-fill,var(--color-brand));
       outline-offset: 2px;
     }
   }
@@ -208,6 +208,7 @@
 }
 
 @utility ui-slider-thumb {
+  @apply ak-outline-color-(--slider-fill,var(--color-brand)) shadow-sm transition-[scale] duration-100;
   grid-column-start: 1;
   grid-row-start: 1;
   position: relative;
@@ -215,9 +216,7 @@
   width: var(--slider-thumb-width);
   height: var(--slider-thumb-size);
   pointer-events: none;
-  @apply ak-outline-color-[var(--slider-fill,var(--color-brand))];
   outline-offset: 2px;
-  @apply shadow-sm transition-[scale] duration-100;
   --slider-thumb-value: var(--slider-value, 0);
   --slider-thumb-center: calc(var(--slider-thumb-box) / 2 + var(--slider-thumb-value) * (100% - var(--slider-thumb-box)));
   /* Percentages use the width of the grid cell, which matches the input. The
@@ -230,7 +229,7 @@
 
   &:where(.ui-slider-thumb--hole) {
     @variant after {
-      @apply ak-layer-color-[var(--slider-fill,var(--color-brand))];
+      @apply ak-layer-color-(--slider-fill,var(--color-brand));
       position: absolute;
       inset: 0;
       margin: auto;
@@ -283,7 +282,7 @@
   .ui-slider:has(> input:disabled) > &:where(:not(.ui-slider-thumb--filled)) {
     /* Mix with the surface instead of a fade, which would hide a white thumb on
        a dark track. */
-    @apply ak-disabled ak-layer-color-[color-mix(in_oklab,var(--layer-color,white)_50%,var(--ak-layer-parent))];
+    @apply ak-disabled ak-layer-[color-mix(in_oklab,var(--layer-color,white)_50%,var(--ak-layer-parent))];
     /* The surface can have a hue, and a gray thumb next to it needs none. */
     @apply ak-layer-max-c-0;
   }
@@ -311,7 +310,7 @@
   }
 
   &:where(.ui-slider-thumb--inside) {
-    @apply transition-[opacity];
+    @apply transition-opacity;
     opacity: 0;
     scale: 1;
     /* Keep the handle on the fill, before its end. */
@@ -427,7 +426,7 @@
     background-color: color-mix(in oklab, currentcolor 35%, transparent);
 
     @variant data-filled {
-      @apply ak-layer-color-[var(--slider-fill,var(--color-brand))];
+      @apply ak-layer-color-(--slider-fill,var(--color-brand));
       background-color: color-mix(in oklab, var(--ak-text) 55%, transparent);
     }
 

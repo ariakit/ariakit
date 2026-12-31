@@ -1,4 +1,4 @@
-import { cv } from "clava";
+import { cv, cx } from "clava";
 import { includes } from "../utils/includes.ts";
 import { COLOR_VALUES, getSpacingValue } from "../utils/styles.ts";
 import type { ColorValues } from "../utils/styles.ts";
@@ -350,8 +350,10 @@ export const sliderField = cv({
 });
 
 /** The colors of text inside a track, which follow the end of the fill. */
-const insideTextClasses =
-  "ui-slider-inside-text ak-layer ak-layer-color-[var(--slider-fill,var(--color-brand))]";
+const insideTextClasses = cx(
+  "ui-slider-inside-text ak-layer",
+  "ak-layer-color-(--slider-fill,var(--color-brand))",
+);
 
 /** The label of a slider, at the start of a `sliderField`. */
 export const sliderLabel = cv({
