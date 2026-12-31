@@ -46,6 +46,23 @@ function roundError(value: number) {
   return Number(value.toFixed(9));
 }
 
+/**
+ * Removes the error of a calculated limit, such as `0.1 + 0.2`. With such a
+ * limit, the last step can be out of reach, and browsers can report a value on
+ * a step as invalid and stop the submit.
+ */
+function removeFloatError(value: number, otherLimit = 0) {
+  if (Number.isInteger(value)) return value;
+  // A limit that should be `0`, such as `0.3 - 0.1 * 3`, has no other digits
+  // than its error, so only the other limit shows that it is one.
+  if (Math.abs(value) < Math.abs(otherLimit) * 1e-12) return 0;
+  // A difference has a larger error than a sum. The one of `5.1 - 5` is in the
+  // 15th digit.
+  const rounded = Number(value.toPrecision(13));
+  // A number without a last decimal, such as `1 / 3`, keeps all its digits.
+  return rounded === Number(value.toPrecision(10)) ? rounded : value;
+}
+
 function toNumber(value: number | string | undefined, defaultValue: number) {
   if (value == null) return defaultValue;
   if (value === "") return defaultValue;
@@ -62,10 +79,12 @@ export function getSliderLimits(props: {
   max?: number | string;
   step?: number | string;
 }): SliderLimits {
-  const min = toNumber(props.min, 0);
-  const max = toNumber(props.max, 100);
+  const minNumber = toNumber(props.min, 0);
+  const maxNumber = toNumber(props.max, 100);
+  const min = removeFloatError(minNumber, maxNumber);
+  const max = removeFloatError(maxNumber, minNumber);
   if (props.step === "any") return { min, max, step: "any" };
-  const step = toNumber(props.step, 1);
+  const step = removeFloatError(toNumber(props.step, 1));
   return { min, max, step: step > 0 ? step : 1 };
 }
 
@@ -101,6 +120,9 @@ export function getNearestSliderValue(
   const nearestStep =
     (distance + distance + stepUnits) / (stepUnits + stepUnits);
   const steps = nearestStep > lastStep ? lastStep : nearestStep;
+  // `fromUnits` keeps 15 digits. A minimum such as `1 / 3` would then be below
+  // the limit, which Firefox reports as invalid.
+  if (!steps) return min;
   return fromUnits(minUnits + steps * stepUnits, decimals);
 }
 

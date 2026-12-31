@@ -280,12 +280,12 @@ test("has the value that it shows with calculated limits", async () => {
   const scope = page.getByRole("article", { name: "Calculated limits" });
   const price = scope.getByRole("slider", { name: "Highest price" });
   const priceInput = scope.getByRole("spinbutton", { name: "Highest price" });
-  await expect.element(price).toHaveValue("1998");
-  await expect.element(priceInput).toHaveValue(1998);
+  await expect.element(price).toHaveValue("1999");
+  await expect.element(priceInput).toHaveValue(1999);
   price.element().focus();
   await userEvent.keyboard("{Home}{End}");
-  await expect.element(price).toHaveValue("1998");
-  await expect.element(priceInput).toHaveValue(1998);
+  await expect.element(price).toHaveValue("1999");
+  await expect.element(priceInput).toHaveValue(1999);
 
   const position = scope.getByRole("slider", { name: "Position" });
   const text = (value: string) => scope.getByText(value, { exact: true });
@@ -297,6 +297,20 @@ test("has the value that it shows with calculated limits", async () => {
   await userEvent.keyboard("{ArrowRight}");
   await expect.element(position).toHaveValue("10");
   await expect.element(text("10")).toBeVisible();
+});
+
+// https://github.com/ariakit/ariakit/pull/9287#discussion_r5106003311
+test("has a valid value with a calculated minimum", async () => {
+  const strength = page.getByRole("slider", { name: "Strength" });
+  await expect.element(strength).toHaveValue("0.3");
+  await expect.element(strength).toBeValid();
+  strength.element().focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(strength).toHaveValue("0.4");
+  await expect.element(strength).toBeValid();
+  await userEvent.keyboard("{End}");
+  await expect.element(strength).toHaveValue("1");
+  await expect.element(strength).toBeValid();
 });
 
 test("submits the default values right after a form reset", async () => {

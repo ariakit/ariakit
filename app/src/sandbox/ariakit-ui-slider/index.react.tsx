@@ -774,11 +774,12 @@ export default function SliderExamples() {
 
       <Example
         title="Calculated limits"
-        description="Numbers with small errors in JavaScript: 19.99 times 100 is a little less than 1999, and a step of 1 / 24 has no last decimal. The input still has the value that people see."
+        description="Numbers with small errors in JavaScript: 19.99 times 100 is a little less than 1999, 0.1 plus 0.2 is a little more than 0.3, and a step of 1 / 24 has no last decimal. The input still has the value that people see."
         stretch
         code={`
           <SliderField max={19.99 * 100} defaultValue={19.99 * 100}>
           <SliderField max={10} step={1 / 24} defaultValue={10}>
+          <SliderField min={0.1 + 0.2} max={1} step={0.1}>
         `}
       >
         <SliderField max={19.99 * 100} defaultValue={19.99 * 100}>
@@ -788,6 +789,11 @@ export default function SliderExamples() {
         </SliderField>
         <SliderField max={10} step={1 / 24} defaultValue={10}>
           <SliderLabel>Position</SliderLabel>
+          <SliderValue />
+          <Slider />
+        </SliderField>
+        <SliderField min={0.1 + 0.2} max={1} step={0.1} defaultValue={0.3}>
+          <SliderLabel>Strength</SliderLabel>
           <SliderValue />
           <Slider />
         </SliderField>
