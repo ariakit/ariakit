@@ -122,14 +122,15 @@ export const nav = cv({
      *
      * `tree` shows the links like the rows of a file tree. The surface of a
      * nested link has the full width, only its content moves in, and it has one
-     * line for each level above it. Each line starts under the icon of the row
-     * that holds the list, and takes the edge color of the navigation. There is
-     * no room for markers, so `$marker` and `$ordered` draw none. Put an icon
-     * or a number in a slot of the link instead. A bar stays straight, before
-     * the links. With `tree`, set `$indent` to a number or a length. Lists and
-     * links measure a percentage against different widths, so their edges don't
-     * line up. Inside an inline-size container, a container unit, such as
-     * `10cqi`, follows its width.
+     * line for each level above it. The indent and the lines stop at the third
+     * level. Each line starts under the icon of the row that holds the list,
+     * and takes the edge color of the navigation. There is no room for markers,
+     * so `$marker` and `$ordered` draw none. Put an icon or a number in a slot
+     * of the link instead. A bar stays straight, before the links. With `tree`,
+     * set `$indent` to a number or a length. Lists and links measure a
+     * percentage against different widths, so their edges don't line up. Inside
+     * an inline-size container, a container unit, such as `10cqi`, follows its
+     * width.
      */
     $guide(value?: "smooth" | "diagonal" | "rail" | "tree" | false) {
       // Navigation guides always have a shape. Pieces inherit flags for bending

@@ -15,8 +15,12 @@ export const breadcrumb = cv({
   variants: {
     /**
      * Keeps the steps on one row that scrolls sideways. The row starts at the
-     * end of the trail, so the current step shows without script. Labels with
-     * `$truncate` stay whole, because the row has all the room it needs.
+     * end of the trail, so the current step shows without script, and it stays
+     * there when the trail grows. The scroll position is 0 at the end and goes
+     * negative toward the start. The first step doesn't hang here, because the
+     * row would clip it. Labels with `$truncate` stay whole, because the row
+     * has all the room it needs. An element around the trail that is a flex
+     * item needs `min-w-0`, or it grows with the trail, and nothing scrolls.
      */
     $scroll: "ui-breadcrumb--scroll",
     /**
