@@ -121,7 +121,7 @@ function ConfettiCanvas({ from: { x, y } }: ConfettiProps) {
     const height = window.innerHeight;
     canvas.width = width * ratio;
     canvas.height = height * ratio;
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const colors = [
       style.getPropertyValue("--color-brand"),
       "oklch(74% 0.13 235)",

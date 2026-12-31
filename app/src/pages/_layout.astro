@@ -56,6 +56,7 @@ import {
   formatGalleryNumber,
   getGalleryTiles,
 } from "#app/lib/gallery-tiles.ts";
+import type { License } from "#app/lib/license.ts";
 import { ACCOUNT_PATH, PRICING_PATH, SIGN_IN_PATH } from "#app/lib/paths.ts";
 import { getTocEntries, getTocRailLines } from "#app/lib/toc-entries.ts";
 import { serializeStructuredData } from "#app/lib/trail.ts";
@@ -84,6 +85,13 @@ export interface Props {
    * the text size.
    */
   maxWidth?: string;
+  /** The license that the page is about, which sets its color. */
+  license?: License | null;
+  /**
+   * The address of a sign-in for a visitor of this page. The menu of a phone has
+   * it too. The page about Ariakit Plus has one by itself.
+   */
+  signInHref?: string | null;
 }
 
 const {
@@ -93,6 +101,7 @@ const {
   section,
   size,
   maxWidth,
+  license,
 } = Astro.props;
 const pathname = getLinkPathname(Astro.url.pathname);
 
@@ -146,18 +155,22 @@ const plusLink: AppLink = {
   icon: "plus",
   current: isCurrentLink({ href: ACCOUNT_PATH }, pathname),
 };
-const signInLink: AppLink = {
-  href: SIGN_IN_PATH,
-  label: "Sign in",
-  icon: "circle-user",
-  current: false,
-};
 const pageLinks = [pricingLink, plusLink];
-// Only a visitor sees this layout at the address of the account. The sign-in is
-// there in place of the link to the page itself in the top bar, and also in the
-// menu of a phone.
-const isPlusPage = plusLink.current;
-const menuLinks = isPlusPage ? [...pageLinks, signInLink] : pageLinks;
+// The pages of a person have their own corner. At the address of the account, a
+// visitor sees the page about Ariakit Plus, whose top bar has the sign-in in
+// place of the link to the page itself.
+const isPlusPage =
+  pathname === getLinkPathname(ACCOUNT_PATH) && !Astro.slots.has("corner");
+const { signInHref = isPlusPage ? SIGN_IN_PATH : null } = Astro.props;
+const menuLinks = [...pageLinks];
+if (signInHref) {
+  menuLinks.push({
+    href: signInHref,
+    label: "Sign in",
+    icon: "circle-user",
+    current: false,
+  });
+}
 // A page in a section has the site navigation beside it. Other pages have only
 // the header.
 const hasSidebar = !!section;
@@ -330,7 +343,7 @@ const railStyle = railLines.length
       });
     </script>
   </head>
-  <body>
+  <body data-license={license}>
     {/* The table of contents shows once the main body starts, after the intro,
         instead of moving down when the intro arrives. */}
     <Shell
@@ -411,10 +424,12 @@ const railStyle = railLines.length
             </div>
           </ShellCenter>
           <ShellEnd>
-            {/* A phone has it in the menu. */}
-            <div class="ui-shell-max-4xl:hidden">
-              <AppPlusLink signIn={isPlusPage} />
-            </div>
+            <slot name="corner">
+              {/* A phone has it in the menu. */}
+              <div class="ui-shell-max-4xl:hidden">
+                <AppPlusLink {signInHref} />
+              </div>
+            </slot>
             {hasToc && (
               <div class="ui-shell-4xl:hidden">
                 <AppTocMenu client:load {title} headings={tocHeadings} />

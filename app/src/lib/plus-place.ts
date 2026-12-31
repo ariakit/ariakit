@@ -13,7 +13,7 @@ import {
   ACCOUNT_PATH,
   CHECKOUT_PATH,
   DEVICE_PATH,
-  getLocalPath,
+  LICENSE_PATH,
   NEXT_PARAM,
   SIGN_IN_PATH,
 } from "./paths.ts";
@@ -54,8 +54,8 @@ export function getSignInStep(place: Place): SignInStep | null {
 }
 
 /**
- * Whether a person can sign in on the page of a place. The choice of a license
- * also has the form, before the sign-in has its own address.
+ * Whether a person can sign in from a place, also with another account. The
+ * choice of a license has no form, but it leads to one.
  */
 export function hasSignInForm(place: Place) {
   if (place.view === "checkout" && place.step === "license") return true;
@@ -242,21 +242,14 @@ export function getPlaceHref(place: Place, params: PlaceParams = {}) {
 }
 
 /**
- * The path of a page of the site, from the address of the page before this one.
- * Returns `null` for another site, and for the pages that share this shell. The
- * account is one of them, and a visitor sees a page of the site at its address.
+ * Whether a person comes from a page that is the same for everybody, by the
+ * address of that page. The steps and the account are not.
  */
-export function getSitePath(
-  referrer: string | null,
-  origin: string,
-  signedIn: boolean,
-) {
-  if (!referrer || !URL.canParse(referrer)) return null;
+export function isFromSite(referrer: string | null, origin: string) {
+  if (!referrer || !URL.canParse(referrer)) return false;
   const url = new URL(referrer);
-  if (url.origin !== origin) return null;
-  const isLanding = url.pathname === ACCOUNT_PATH && !signedIn;
-  const shellPaths = [ACCOUNT_PATH, SIGN_IN_PATH, DEVICE_PATH];
-  const isShell = shellPaths.some((path) => url.pathname.startsWith(path));
-  if (isShell && !isLanding) return null;
-  return getLocalPath(`${url.pathname}${url.search}`, origin);
+  if (url.origin !== origin) return false;
+  if (url.pathname === LICENSE_PATH) return true;
+  const personalPaths = [ACCOUNT_PATH, SIGN_IN_PATH, DEVICE_PATH];
+  return !personalPaths.some((path) => url.pathname.startsWith(path));
 }

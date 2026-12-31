@@ -21,7 +21,7 @@ export function LogoIcon({ size = "1em", ...props }: LogoIconProps) {
       height={size}
       viewBox="0 0 48 48"
       {...props}
-      className={cx("ak-text ak-text-primary fill-current", props.className)}
+      className={cx("ak-text ak-text-brand fill-current", props.className)}
     >
       <circle cx="29" cy="24" r="5" />
       <path

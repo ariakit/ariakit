@@ -13,7 +13,6 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
   Input,
   InputDescription,
@@ -28,15 +27,13 @@ import { cx } from "clava";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useFirstFocus } from "./parts.react.tsx";
 
 /** The digits of an emailed code. */
 export const CODE_LENGTH = 6;
 
 /** The time that an email needs to arrive. */
 const RESEND_SECONDS = 30;
-
-/** A code in two halves is easier to compare. */
-const isHalf = (index: number, length: number) => index === length / 2 - 1;
 
 export function Spinner() {
   return <LoaderCircle className="animate-spin" />;
@@ -147,7 +144,7 @@ export interface CodeInputProps {
 }
 
 /**
- * One cell for each sign, drawn below one real input, so that paste, autofill
+ * One box for each sign, drawn below one real input, so that paste, autofill
  * from an email, and screen readers work as in any other field.
  */
 export function CodeInput({
@@ -161,52 +158,57 @@ export function CodeInput({
   name = "code",
 }: CodeInputProps) {
   const [focused, setFocused] = useState(false);
+  const ref = useFirstFocus<HTMLInputElement>();
   const active = Math.min(value.length, length - 1);
+  const half = length / 2;
+  const renderSign = (index: number) => {
+    const sign = value[index];
+    const current = focused && index === active && !busy;
+    return (
+      <span
+        key={index}
+        data-code-box
+        data-invalid={invalid || undefined}
+        data-current={current || undefined}
+        data-filled={!!sign || undefined}
+        className={cx(
+          "grid aspect-4/5 min-w-0 flex-1 place-items-center rounded-lg text-2xl font-medium tabular-nums",
+          busy && "motion-safe:animate-pulse",
+        )}
+        style={busy ? { animationDelay: `${index * 90}ms` } : undefined}
+      >
+        {sign ? (
+          <span className="motion-safe:animate-[plus-page-pop_180ms_ease-out]">
+            {sign}
+          </span>
+        ) : (
+          current && (
+            <span className="h-[1.1em] w-0.5 animate-[plus-page-caret_1.1s_steps(1)_infinite] bg-current" />
+          )
+        )}
+      </span>
+    );
+  };
+  // A code in two halves is easier to compare.
+  const renderHalf = (start: number) => (
+    <span className="flex min-w-0 flex-1 gap-2 max-sm:gap-1.5">
+      {Array.from({ length: half }, (_, index) => renderSign(start + index))}
+    </span>
+  );
   return (
     <div
       className={cx(
-        "relative flex w-full gap-2 max-sm:gap-1.5",
+        "relative flex w-full items-center gap-3 max-sm:gap-2",
         invalid && "motion-safe:animate-[plus-page-shake_360ms_ease-in-out]",
       )}
     >
-      {Array.from({ length }, (_, index) => {
-        const digit = value[index];
-        const current = focused && index === active && !busy;
-        return (
-          <Frame
-            key={index}
-            aria-hidden
-            $layer
-            $lighten={2}
-            $border
-            $rounded="lg"
-            $forceRounded
-            $edgeContrast={!invalid}
-            $edge={invalid ? "danger" : undefined}
-            $edgeRaw={invalid}
-            className={cx(
-              "grid min-w-0 flex-1 place-items-center font-medium tabular-nums",
-              "outline-2 -outline-offset-1 transition-[outline-color] duration-150",
-              current ? "outline-(--color-brand)" : "outline-transparent",
-              isHalf(index, length) && "me-2",
-              "h-14 text-2xl",
-              busy && "motion-safe:animate-pulse",
-            )}
-            style={busy ? { animationDelay: `${index * 90}ms` } : undefined}
-          >
-            {digit ? (
-              <span className="motion-safe:animate-[plus-page-pop_180ms_ease-out]">
-                {digit}
-              </span>
-            ) : (
-              current && (
-                <span className="h-[1.1em] w-0.5 animate-[plus-page-caret_1.1s_steps(1)_infinite] bg-current" />
-              )
-            )}
-          </Frame>
-        );
-      })}
+      <span aria-hidden className="contents">
+        {renderHalf(0)}
+        <span className="h-0.5 w-2.5 flex-none rounded-full bg-current/30" />
+        {renderHalf(half)}
+      </span>
       <input
+        ref={ref}
         aria-label="Code"
         name={name}
         aria-invalid={invalid || undefined}
@@ -217,7 +219,6 @@ export function CodeInput({
         spellCheck={false}
         value={value}
         readOnly={busy}
-        autoFocus
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onChange={(event) => {
@@ -308,11 +309,11 @@ export function SentTo({
   children,
 }: SentToProps) {
   return (
-    <div className="grid gap-0.5">
-      <Text $size="sm" $ink={60} render={<p />}>
+    <div className="grid gap-1">
+      <Text $ink={70} render={<p />}>
         {label}
       </Text>
-      <p className="flex min-w-0 items-center gap-1.5 text-lg font-medium">
+      <p className="flex min-w-0 items-center gap-1.5 font-medium">
         <span className="truncate">{email}</span>
         {children}
       </p>

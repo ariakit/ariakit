@@ -22,141 +22,64 @@ import {
   DialogHeaderContent,
   DialogHeading,
 } from "@ariakit/ui/components/dialog.ariakit.react";
-import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { OptionLabel } from "@ariakit/ui/components/option.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { option } from "@ariakit/ui/styles/option";
 import { popover } from "@ariakit/ui/styles/popover";
 import { cx } from "clava";
-import { Check, Ellipsis } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { Ellipsis } from "lucide-react";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { FormError } from "./fields.react.tsx";
-import { useFlow } from "./flow.react.tsx";
-import { Box, Card, Knot, span } from "./shell.react.tsx";
+import { Box, padClass, StepHeading, useIsReady } from "./parts.react.tsx";
 
-export interface SectionProps {
-  /** The name of the box, for the scroll. */
-  step: string;
+export interface PartProps {
+  /** The name of the part, for the scroll and the focus. */
+  name: string;
   title: string;
-  /** The name of the step on a path. */
-  label?: string;
-  icon: ReactNode;
-  /** Takes the place of the title. */
-  header?: ReactNode;
-  /** What is at the end of the title. */
-  end?: ReactNode;
-  /** On a path, the person did this step. */
-  done?: boolean;
-  /** On a path, the person does this step now. */
-  current?: boolean;
-  children?: ReactNode;
+  /** A fact at the end of the title. */
+  detail?: ReactNode;
+  className?: string;
+  children: ReactNode;
 }
 
-/** A part of the home, or a step at the end of a path. */
-export function Section({
-  step,
-  title,
-  label = title,
-  icon,
-  header,
-  end,
-  done,
-  current,
-  children,
-}: SectionProps) {
-  const { mode } = useFlow();
-  const content = (
-    <div className="@container/section grid grid-cols-1 gap-5">
-      <div className="flex min-h-9 items-center justify-between gap-4">
-        {header ?? (
-          <Heading $level={3} className="truncate">
-            {title}
-          </Heading>
-        )}
-        {end}
-      </div>
-      {children}
-    </div>
-  );
-  if (mode === "home") {
-    return (
-      <Card step={step} label={title}>
-        {content}
-      </Card>
-    );
-  }
+/** A part of the account, in a box that shares its lines with the others. */
+export function Part({ name, title, detail, className, children }: PartProps) {
+  const isReady = useIsReady();
   return (
     <Box
-      step={step}
-      label={title}
-      contentId={step}
-      width={span(32)}
-      padded
-      current={current}
-      later={!done && !current}
-      knot={
-        <Knot
-          label={label}
-          current={current}
-          later={!done && !current}
-          id={`${done}`}
-        >
-          {done ? <Check /> : icon}
-        </Knot>
-      }
+      data-part={name}
+      role="region"
+      aria-label={title}
+      inert={!isReady}
+      className={cx("scroll-mt-24 gap-6", padClass, className)}
     >
-      {content}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <StepHeading>{title}</StepHeading>
+        {detail && <Text $ink={70}>{detail}</Text>}
+      </div>
+      {children}
     </Box>
   );
 }
 
-export interface RowProps {
-  icon: ReactNode;
-  title: ReactNode;
-  /** A state, at the end of the row. On a phone, it is below the title. */
-  detail?: ReactNode;
-  /** The actions. */
-  children?: ReactNode;
-}
-
-/** A person or a machine. */
-export function Row({ icon, title, detail, children }: RowProps) {
-  return (
-    <li className="flex min-h-11 items-center gap-3 @max-[28rem]/section:min-h-14">
-      {icon}
-      <div className="flex min-w-0 flex-1 items-center gap-3 @max-[28rem]/section:flex-col @max-[28rem]/section:items-start @max-[28rem]/section:gap-0">
-        <span className="min-w-0 max-w-full truncate font-medium @min-[28rem]/section:flex-1">
-          {title}
-        </span>
-        {detail && (
-          <Text $size="sm" $ink={60}>
-            {detail}
-          </Text>
-        )}
-      </div>
-      {children && (
-        <div className="flex flex-none items-center gap-1">{children}</div>
-      )}
-    </li>
-  );
-}
-
-/** The list of the rows. */
-export function Rows({ className, ...props }: ComponentProps<"ul">) {
-  return <ul className={cx("grid grid-cols-1", className)} {...props} />;
-}
-
 export interface RowMenuProps {
   label: string;
+  /** The button is beside others, so it has their size and their surface. */
+  large?: boolean;
   children: ReactNode;
 }
 
-/** The actions of a row that people need only sometimes. */
-export function RowMenu({ label, children }: RowMenuProps) {
+/** The actions that people need only sometimes. */
+export function RowMenu({ label, large, children }: RowMenuProps) {
   return (
     <ak.MenuProvider placement="bottom-end">
-      <Button $size="sm" aria-label={label} render={<ak.MenuButton />}>
+      <Button
+        {...(large ? { $lightnessPush: true } : { $size: "sm" })}
+        aria-label={label}
+        title={label}
+        render={<ak.MenuButton />}
+      >
         <ButtonSlot>
           <Ellipsis />
         </ButtonSlot>
@@ -173,11 +96,11 @@ export function RowMenu({ label, children }: RowMenuProps) {
   );
 }
 
-export interface RowMenuItemProps extends ak.MenuItemProps {
+export interface MenuActionProps extends ak.MenuItemProps {
   danger?: boolean;
 }
 
-export function RowMenuItem({ danger, children, ...props }: RowMenuItemProps) {
+export function MenuAction({ danger, children, ...props }: MenuActionProps) {
   return (
     <ak.MenuItem
       {...option.jsx({
