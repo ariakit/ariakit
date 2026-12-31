@@ -12,7 +12,6 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { cx } from "clava";
@@ -39,9 +38,11 @@ import type { BoxDock } from "./shell.react.tsx";
 import {
   Box,
   boxProps,
+  fillProps,
   HEADER,
   Knot,
   PageShell,
+  pillProps,
   SMALL,
   span,
   Thread,
@@ -81,18 +82,10 @@ function AccountChip({ small }: AccountChipProps) {
   const href = changes ? getSignInHref("email", true) : getMembershipHref();
   return (
     <Button
-      // A line of 25px with 6px around it is as tall as a box in the header, so
-      // everything in the button is in its middle.
-      $size="sm"
-      $leading="1.5625rem"
-      $p={1.75}
-      $rounded="none"
-      $forceRounded
-      $focusOffset="unset"
-      $hoverOffset={0.4}
+      {...pillProps}
+      {...fillProps}
       aria-label={`${user.email}, ${action.toLowerCase()}`}
       title={action}
-      className="w-full justify-start -outline-offset-2"
       // The settings are on the page of the account.
       render={inHome ? undefined : <PageLink href={href} />}
       onClick={() => {
@@ -309,7 +302,6 @@ function PaymentBox({ ended, onGo }: PaymentBoxProps) {
           success={success}
           later={!open || waits}
           id={result ?? "form"}
-          inset={result ? undefined : "sm"}
           label={result ? resultLabels[result] : label}
         >
           {result ? resultIcons[result] : <PaymentIcon />}
@@ -382,26 +374,19 @@ function NextSteps() {
         </>
       )}
       <Thread done={false} />
-      <Frame
+      <Button
         {...boxProps}
+        {...pillProps}
         $rounded="full"
         $forceRounded
-        $p="none"
-        className="flex-none overflow-clip"
+        className="flex-none"
+        onClick={openHome}
       >
-        <Button
-          $rounded="none"
-          $forceRounded
-          $focusOffset="unset"
-          className="-outline-offset-2"
-          onClick={openHome}
-        >
-          <ButtonLabel>Go to your account</ButtonLabel>
-          <ButtonSlot>
-            <ArrowRight />
-          </ButtonSlot>
-        </Button>
-      </Frame>
+        <ButtonLabel>Go to your account</ButtonLabel>
+        <ButtonSlot>
+          <ArrowRight />
+        </ButtonSlot>
+      </Button>
     </>
   );
 }
