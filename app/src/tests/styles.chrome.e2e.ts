@@ -20,7 +20,7 @@ test("the main navigation lists Styles after Components", async ({ page }) => {
     "Components",
     "Styles",
     "Recipes",
-    "Install",
+    "Pricing",
   ]);
   // The section has no page of its own, so it links to its first guide.
   await expect(main.getByRole("link", { name: "Styles" })).toHaveAttribute(

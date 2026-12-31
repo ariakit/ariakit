@@ -11,7 +11,7 @@ import type { APIRoute } from "astro";
 import { getBillingCustomerId } from "#app/lib/checkout.ts";
 import { setFlash } from "#app/lib/flash.ts";
 import { logError } from "#app/lib/log-error.ts";
-import { ACCOUNT_PATH } from "#app/lib/paths.ts";
+import { ACCOUNT_PATH, SIGN_IN_PATH } from "#app/lib/paths.ts";
 import {
   getDatabase,
   getRequestUser,
@@ -41,7 +41,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     return new Response("Forbidden", { status: 403 });
   }
   const { user, headers } = await getRequestUser(request);
-  if (!user) return redirect(account, headers);
+  if (!user) return redirect(new URL(SIGN_IN_PATH, origin).href, headers);
   const stripe = getStripeClient();
   const customerId = await getBillingCustomerId(getDatabase(), user.id);
   if (!stripe || !customerId) {

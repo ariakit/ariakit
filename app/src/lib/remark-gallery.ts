@@ -8,7 +8,8 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { dirname } from "node:path";
-import { isObject } from "@ariakit/utils";
+import { invariant, isObject } from "@ariakit/utils";
+import { unified } from "@astrojs/markdown-remark";
 import { isInDirectory } from "./path.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
 import {
@@ -218,4 +219,26 @@ export function remarkGalleryExamples({
       wideExamples,
     };
   };
+}
+
+/**
+ * Reads the fields that `remarkGalleryExamples` adds to a gallery, without its
+ * cards. A page that only counts the examples must not load all of them.
+ */
+export async function readGalleryFields(
+  content: string,
+  filePath: string,
+  options: RemarkGalleryExamplesOptions,
+) {
+  let fields: Record<string, unknown> | undefined;
+  const readFields = () => (_tree: MdxNode, file: GalleryFile) => {
+    fields = file.data.astro?.frontmatter;
+  };
+  const processor = unified({
+    remarkPlugins: [[remarkGalleryExamples, options], readFields],
+  });
+  const renderer = await processor.createMdxRenderer?.({}, { optimize: false });
+  invariant(renderer, "The processor renders no MDX");
+  await renderer.process(content, filePath, {});
+  return fields;
 }

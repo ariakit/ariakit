@@ -41,6 +41,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { ACCOUNT_PATH } from "#app/lib/paths.ts";
 import { getSitePath } from "#app/lib/plus-place.ts";
 import {
   Pattern,
@@ -146,7 +147,10 @@ export function PageShell({
   end,
   children,
 }: PageShellProps) {
-  const { mode } = useFlow();
+  const { mode, buying, result, membership } = useFlow();
+  // The color of the page follows the license, also after the payment for it.
+  // See license.css.
+  const license = buying ?? (result ? membership?.license : null);
   // The text stays while its place closes.
   const [lastDescription, setLastDescription] = useState(description);
   if (description && description !== lastDescription) {
@@ -154,6 +158,7 @@ export function PageShell({
   }
   return (
     <Pattern
+      data-license={license}
       $layer="canvas"
       $kind="dots"
       $size={`${MODULE}px`}
@@ -214,8 +219,9 @@ export function PageShell({
 
 const BACK_KEY = "plus-page:back";
 
-function readBackPath() {
-  const path = getSitePath(document.referrer, window.location.origin);
+function readBackPath(signedIn: boolean) {
+  const { origin } = window.location;
+  const path = getSitePath(document.referrer, origin, signedIn);
   try {
     if (path) {
       sessionStorage.setItem(BACK_KEY, path);
@@ -234,8 +240,11 @@ let backPath: string | null = null;
  * this shell are not places to go back to, so a reload of one of them must not
  * forget the page before them.
  */
-function getBackPath() {
-  backPath ??= readBackPath();
+function getBackPath(signedIn: boolean) {
+  backPath ??= readBackPath(signedIn);
+  // The visitor came from the page about Ariakit Plus, and signed in since. Its
+  // address shows the account now.
+  if (signedIn && backPath.split("?")[0] === ACCOUNT_PATH) return "/";
   return backPath;
 }
 
@@ -283,10 +292,12 @@ function HeaderBox({ name, inert, className, children }: HeaderBoxProps) {
 function Header({ center, end }: Pick<PageShellProps, "center" | "end">) {
   const seatRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const { page, mode } = useFlow();
+  const { page, user, previousUser, mode } = useFlow();
+  // A person who wants to use another account is still signed in with this one.
+  const signedIn = !!(user || previousUser);
   const path = useSyncExternalStore(
     subscribe,
-    getBackPath,
+    () => getBackPath(signedIn),
     () => page.sitePath ?? "/",
   );
   useStick(seatRef, ref, { distance: 24 });

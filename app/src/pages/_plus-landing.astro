@@ -1,0 +1,64 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import "#app/components/plus-landing/style.css";
+import { ShellFull } from "@ariakit/ui/components/shell.ariakit.react";
+import Meta from "#app/components/meta.astro";
+import { AgentChat } from "#app/components/plus-landing/agent-chat.react.tsx";
+import Examples from "#app/components/plus-landing/examples.astro";
+import { Faq } from "#app/components/plus-landing/faq.react.tsx";
+import { Hero } from "#app/components/plus-landing/hero.react.tsx";
+import type { Prices } from "#app/components/plus-landing/prices.ts";
+import { PriceSection } from "#app/components/plus-landing/pricing.react.tsx";
+import { Quotes } from "#app/components/plus-landing/quotes.react.tsx";
+import Layout from "./_layout.astro";
+
+interface Props {
+  prices: Prices;
+}
+
+const { prices } = Astro.props;
+const title = "Ariakit Plus";
+---
+
+{/* What a visitor sees at the address of the account. */}
+<Layout {title}>
+  <Meta
+    slot="meta"
+    {title}
+    description="Let your agent build it. Plus gives it every example, every component, and our design rules."
+  />
+  {/* An island takes the display of its parent, so each one is in an element of
+      its own. */}
+  <ShellFull
+    data-tile-band
+    className="flex! flex-col gap-40 pb-(--app-end-space) max-sm:gap-24"
+  >
+    <div>
+      <Hero client:load {prices} />
+    </div>
+    <div>
+      <Quotes />
+    </div>
+    <Examples />
+    {/* The server sends the end of the scene, and the script takes it to the
+        place of the visitor. It starts early, so nobody sees that. */}
+    <div>
+      <AgentChat client:visible={{ rootMargin: "1200px" }} />
+    </div>
+    <div>
+      <PriceSection client:visible {prices} />
+    </div>
+    <div>
+      <Faq client:visible />
+    </div>
+  </ShellFull>
+</Layout>

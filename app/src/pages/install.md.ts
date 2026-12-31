@@ -10,7 +10,10 @@
 import type { APIRoute } from "astro";
 import { getInstallMarkdown } from "#app/lib/install.ts";
 
-/** The install page as Markdown, which a person names to their agent. */
+/**
+ * The guide to the command line as Markdown, which a person names to their
+ * agent.
+ */
 export const GET: APIRoute = ({ site, url }) => {
   return new Response(getInstallMarkdown(site ?? url), {
     headers: { "content-type": "text/markdown; charset=utf-8" },

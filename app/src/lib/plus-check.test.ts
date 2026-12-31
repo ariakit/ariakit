@@ -271,6 +271,36 @@ test("allows code that an example shows and also uses", async () => {
   expect((await findPlusCode(app)).problems).toEqual([]);
 });
 
+test("finds the code of a component that is not minified", async () => {
+  const code = `// It has to let nobody read the function that counts the steps.
+const meterSteps = 4;
+const unusedMeterStep = 9;
+function getMeterStep(value: number) {
+  return Math.round(value * meterSteps);
+}
+export function MeterTrack({ value }: { value: number }) {
+  return getMeterStep(value);
+}
+`;
+  const app = createApp({
+    // A bundler takes out the types, the comments, and what nothing uses, and
+    // it adds a number to a second name.
+    "server/meter.mjs": `const url = "https://example.com"; const meterSteps = 4;
+function getMeterStep$1(value) {}
+function MeterTrack({ value }) {}
+`,
+    "server/minified.mjs":
+      "const e=4;function t(t){return Math.round(t*e)}function n({value:e}){return t(e)}",
+  });
+  const uiDir = join(app.srcDir, "plus/ui");
+  mkdirSync(uiDir, { recursive: true });
+  writeFileSync(join(uiDir, "meter.ts"), code);
+  const { problems } = await findPlusCode(app);
+  expect(problems).toEqual([
+    "server/meter.mjs has the names of ui (meter.ts), so it is not minified",
+  ]);
+});
+
 test("does not pass without a build", async () => {
   const app = createApp({});
   const params = { ...app, buildDir: join(app.buildDir, "missing") };

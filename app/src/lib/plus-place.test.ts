@@ -93,7 +93,8 @@ function open(path: keyof typeof paths, visitor: Partial<Visitor> = {}) {
 test("a person without a session sees a step only when its turn has come", () => {
   const email = "ada@example.com";
   const code = "/device/sign-in/code/";
-  expect(open("/plus/").place).toBe("/sign-in/");
+  // The page about Ariakit Plus.
+  expect(open("/plus/").place).toBe("/plus/");
   expect(open("/plus/checkout/").place).toBe("/plus/checkout/");
   expect(open("/plus/checkout/sign-in/").place).toBe("/plus/checkout/sign-in/");
   expect(open("/plus/checkout/personal/payment/", { email }).place).toBe(
@@ -205,14 +206,15 @@ test("an address keeps only what its page needs", () => {
   );
   expect(getHref("/device/")).toBe("/device/?user_code=WDJBMJHT");
   expect(getHref("/sign-in/code/")).toBe(
-    "/sign-in/code/?next=%2Finstall%2F&code=LAUNCH25&change=1",
+    "/sign-in/code/?id=team&next=%2Finstall%2F&code=LAUNCH25&change=1",
   );
   expect(getPlaceHref({ view: "account" })).toBe("/plus/");
 });
 
 test("the way back to the site skips the pages with the same shell", () => {
   const origin = "https://ariakit.com";
-  const get = (referrer: string | null) => getSitePath(referrer, origin);
+  const get = (referrer: string | null, signedIn = true) =>
+    getSitePath(referrer, origin, signedIn);
   expect(get(`${origin}/react/recipes/dialog/?a=b#c`)).toBe(
     "/react/recipes/dialog/?a=b",
   );
@@ -221,6 +223,7 @@ test("the way back to the site skips the pages with the same shell", () => {
     "",
     "about:blank",
     "https://example.com/react/",
+    `${origin}/plus/`,
     `${origin}/plus/checkout/team/`,
     `${origin}/sign-in/code/`,
     `${origin}/device/`,
@@ -228,4 +231,9 @@ test("the way back to the site skips the pages with the same shell", () => {
   ]) {
     expect(get(referrer)).toBe(null);
   }
+  // A visitor sees a page of the site there.
+  expect(get(`${origin}/plus/?code=LAUNCH25`, false)).toBe(
+    "/plus/?code=LAUNCH25",
+  );
+  expect(get(`${origin}/plus/checkout/`, false)).toBe(null);
 });

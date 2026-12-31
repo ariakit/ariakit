@@ -1,0 +1,53 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import "#app/components/plus-landing/style.css";
+import { ShellFull } from "@ariakit/ui/components/shell.ariakit.react";
+import Meta from "#app/components/meta.astro";
+import Examples from "#app/components/plus-landing/examples.astro";
+import { Faq } from "#app/components/plus-landing/faq.react.tsx";
+import { BuildSection } from "#app/components/plus-landing/hero.react.tsx";
+import { PriceHero } from "#app/components/plus-landing/pricing.react.tsx";
+import { Quotes } from "#app/components/plus-landing/quotes.react.tsx";
+import { servePricingPage } from "#app/lib/plus-page.server.ts";
+import Layout from "./_layout.astro";
+
+export const prerender = false;
+
+const prices = await servePricingPage(Astro);
+const title = "Pricing";
+---
+
+<Layout {title}>
+  <Meta
+    slot="meta"
+    {title}
+    description="Start with the free components, styles, and examples. Add Ariakit Plus for the rest, with one payment and lifetime updates."
+  />
+  <ShellFull
+    data-tile-band
+    className="flex! flex-col gap-40 pt-(--app-intro-space) pb-(--app-end-space) max-sm:gap-24"
+  >
+    <div>
+      <PriceHero client:load {prices} />
+    </div>
+    <div>
+      <Quotes />
+    </div>
+    <div>
+      <BuildSection client:visible {prices} />
+    </div>
+    <Examples />
+    <div>
+      <Faq client:visible />
+    </div>
+  </ShellFull>
+</Layout>
