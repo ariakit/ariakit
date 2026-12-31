@@ -252,6 +252,42 @@ test("starts a field without a value in the middle of its limits", async () => {
   await expect.element(scope.getByText("200 beats per minute")).toBeVisible();
 });
 
+test("takes back a typed number when the form resets", async () => {
+  const scope = page.getByRole("article", { name: "Value input in a form" });
+  const slider = scope.getByRole("slider", { name: "Grain" });
+  const input = scope.getByRole("spinbutton", { name: "Grain" });
+  await input.fill("80");
+  await expect.element(slider).toHaveValue("80");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(slider).toHaveValue("20");
+  await expect.element(input).toHaveValue(20);
+  // The slider can't have this number, so it stays at 20 the whole time.
+  await input.fill("5");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(input).toHaveValue(20);
+  // An old number would come back when the input loses the focus.
+  await userEvent.tab();
+  await expect.element(slider).toHaveFocus();
+  await expect.element(slider).toHaveValue("20");
+});
+
+test("keeps the value of the field in its input when the form resets again", async () => {
+  const scope = page.getByRole("article", { name: "Value input in a form" });
+  const slider = scope.getByRole("slider", { name: "Grain" });
+  const input = scope.getByRole("spinbutton", { name: "Grain" });
+  await slider.fill("50");
+  await expect.element(input).toHaveValue(50);
+  await input.click();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(input).toHaveValue(20);
+  await userEvent.keyboard("{Escape}");
+  // The second reset changes no state, and the input shows the wrong number
+  // only after it. The field resets in a timeout of 0ms, so wait longer.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await expect.element(input).toHaveValue(20);
+  await expect.element(slider).toHaveValue("20");
+});
+
 test("changes a field between one value and a range", async () => {
   const scope = page.getByRole("article", { name: "One value or a range" });
   const slider = scope.getByRole("slider", { name: "Price" });

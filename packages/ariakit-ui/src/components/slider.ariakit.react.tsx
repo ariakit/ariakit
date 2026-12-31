@@ -94,6 +94,43 @@ function getInputRatio(input: HTMLInputElement) {
   return getSliderRatio(input.valueAsNumber, getSliderLimits({ min, max }));
 }
 
+/** Calls the function after the form of the input resets. */
+function useFormReset(
+  inputRef: React.RefObject<HTMLInputElement | null>,
+  callback: () => void,
+) {
+  const handleReset = useEvent(callback);
+
+  // Reset fires no input event. Listen on the root because form ownership can
+  // change and reset cannot escape a shadow root. Detached trees may later join
+  // a form in the document.
+  React.useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const rootNode = input.getRootNode();
+    const root = isDocumentOrShadowRoot(rootNode)
+      ? rootNode
+      : input.ownerDocument;
+    const win = getWindow(input);
+    let timeout = 0;
+    const onReset = (event: Event) => {
+      if (event.target !== inputRef.current?.form) return;
+      // The form applies the reset on return from this event, when no other
+      // listener cancels it.
+      win.clearTimeout(timeout);
+      timeout = win.setTimeout(() => {
+        if (event.defaultPrevented) return;
+        handleReset();
+      });
+    };
+    root.addEventListener("reset", onReset, true);
+    return () => {
+      root.removeEventListener("reset", onReset, true);
+      win.clearTimeout(timeout);
+    };
+  }, [inputRef, handleReset]);
+}
+
 interface UseSliderInputParams {
   props: NativeInputProps;
   /** Which value of the field the input has. */
@@ -162,7 +199,7 @@ function useSliderInput({
     setRatio(getInputRatio(input));
   }, [value, defaultValue, min, max, step]);
 
-  const handleReset = useEvent(() => {
+  useFormReset(inputRef, () => {
     // React keeps the value of a controlled input, so the field resets it, once
     // for both inputs of a range.
     if (index === 0) {
@@ -172,35 +209,6 @@ function useSliderInput({
     if (!input) return;
     setRatio(getInputRatio(input));
   });
-
-  // Reset fires no input event. Listen on the root because form ownership can
-  // change and reset cannot escape a shadow root. Detached trees may later join
-  // a form in the document.
-  React.useEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-    const rootNode = input.getRootNode();
-    const root = isDocumentOrShadowRoot(rootNode)
-      ? rootNode
-      : input.ownerDocument;
-    const win = getWindow(input);
-    let timeout = 0;
-    const onReset = (event: Event) => {
-      if (event.target !== inputRef.current?.form) return;
-      // The form applies the reset on return from this event, when no other
-      // listener cancels it.
-      win.clearTimeout(timeout);
-      timeout = win.setTimeout(() => {
-        if (event.defaultPrevented) return;
-        handleReset();
-      });
-    };
-    root.addEventListener("reset", onReset, true);
-    return () => {
-      root.removeEventListener("reset", onReset, true);
-      win.clearTimeout(timeout);
-    };
-  }, [handleReset]);
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
@@ -869,6 +877,7 @@ export interface SliderValueInputProps
  * </SliderField>
  */
 export function SliderValueInput({
+  ref,
   thumb = "start",
   render,
   onChange,
@@ -887,6 +896,20 @@ export function SliderValueInput({
   const range = values.length > 1;
   const min = index === 1 ? (values[0] ?? limits.min) : limits.min;
   const max = range && index === 0 ? (values[1] ?? limits.max) : limits.max;
+
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const mergedRef = useMergeRefs(ref, inputRef);
+
+  useFormReset(inputRef, () => {
+    // Without this, the input would keep the text, and set it again on blur.
+    setDraft(null);
+    const input = inputRef.current;
+    if (!input) return;
+    // The reset puts back the value attribute, which has an old number while
+    // the input has the focus in React before 19.3. When the state stays the
+    // same, React does not correct the input.
+    input.value = String(value ?? "");
+  });
 
   const getValue = (input: HTMLInputElement) => {
     if (Number.isNaN(input.valueAsNumber)) return;
@@ -910,6 +933,7 @@ export function SliderValueInput({
     disabled: field.disabled,
     ...sliderValueInput.jsx(variantProps),
     ...rest,
+    ref: mergedRef,
     type: "number",
     min,
     max,

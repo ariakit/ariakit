@@ -207,6 +207,25 @@ function SliderResetForm() {
   );
 }
 
+// Escape resets the form while the input still has the focus and its text.
+function SliderValueInputForm() {
+  return (
+    <form
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.currentTarget.reset();
+      }}
+    >
+      <SliderField min={10} defaultValue={20}>
+        <SliderLabel>Grain</SliderLabel>
+        <SliderValueInput />
+        <Slider />
+        <SliderDescription>Press Escape to start again.</SliderDescription>
+      </SliderField>
+    </form>
+  );
+}
+
 // The state is a tuple, and the field gives its setter the same type.
 function SliderLengthRange() {
   const [length, setLength] = useState<[number, number]>([20, 70]);
@@ -653,6 +672,20 @@ export default function SliderExamples() {
           </InputGroup>
           <Slider />
         </SliderField>
+      </Example>
+
+      <Example
+        title="Value input in a form"
+        description="A form reset also takes back a number that a person has not finished."
+        stretch
+        code={`
+          <SliderField min={10} defaultValue={20}>
+            <SliderValueInput />
+            <Slider />
+          </SliderField>
+        `}
+      >
+        <SliderValueInputForm />
       </Example>
 
       <Example
