@@ -303,7 +303,8 @@ function useIsColored(paid: boolean) {
  * first step to the end, and only the step beside it changes.
  */
 export function Checkout() {
-  const { page, user, license, shownLicense, step, result } = useFlow();
+  const { page, user, license, shownLicense, step, result, membership } =
+    useFlow();
   const { id, label, node } = useOpenStep();
   // The license shows the result too, and it is at the top of the page.
   const stepRef = useStepFocus(id, { toTop: id === "end" });
@@ -337,7 +338,8 @@ export function Checkout() {
             <LicenseCard
               license={isUnknown ? null : shownLicense}
               email={user?.email}
-              date={paid ? day.format(page.now) : null}
+              // The license of a guest has no day of its own.
+              date={paid ? day.format(membership?.since ?? page.now) : null}
               paid={colored}
             />
             <OrderLine />

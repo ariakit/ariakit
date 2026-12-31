@@ -23,6 +23,7 @@ import {
   createVisitor,
   expect,
   getSignOut,
+  openAccount,
   openPersonMenu,
   signIn,
   signUp,
@@ -602,11 +603,21 @@ test("a buyer who comes back from a bank sees the new license once", async ({
 }) => {
   const email = await createBuyer(page);
   const membershipId = await addTeam("The first team", [email]);
+  const { query } = await openAccount(email);
+  await query(
+    "update purchase set created_at = ? where id = ?",
+    Date.UTC(2026, 0, 2, 12),
+    membershipId,
+  );
   await addPaymentResult(page, { buyer: email, membershipId });
   await page.goto("/plus/");
   await expect(
     page.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
+  // The day of the purchase, and not the one of this page.
+  await expect(page.locator("[data-license-card]")).toContainText(
+    "Jan 2, 2026",
+  );
   await page.getByRole("link", { name: "Invite your team" }).click();
   await expect(getSignOut(page)).toBeVisible();
   await expect(page).toHaveURL(`/plus/?id=${membershipId}`);
