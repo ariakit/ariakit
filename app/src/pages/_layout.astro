@@ -236,6 +236,15 @@ const railStyle = railLines.length
       // transitions first. See app-shell.css.
       document.addEventListener("astro:before-swap", () => {
         const root = "[data-astro-transition-persist]";
+        // A link works before React takes over an island. The router would keep
+        // the island with the HTML of this page and the data of the next one,
+        // and React doesn't correct attributes that differ, such as the one of
+        // the current link. So the island of the next page takes its place.
+        for (const island of document.querySelectorAll(
+          `astro-island[ssr]${root}`,
+        )) {
+          island.removeAttribute("data-astro-transition-persist");
+        }
         const elements = document.querySelectorAll(root);
         for (const element of elements) {
           element.toggleAttribute("data-app-moves", true);

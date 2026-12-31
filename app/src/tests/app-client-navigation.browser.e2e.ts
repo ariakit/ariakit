@@ -61,6 +61,43 @@ test("site navigation stays across pages and marks the next page", async ({
   );
 });
 
+test("a link that works before the navigations hydrate marks the next page", async ({
+  page,
+}) => {
+  // The navigations hydrate only once this script arrives.
+  const script = Promise.withResolvers<void>();
+  await page.route(/\/app-navigation\.react\b/, async (route) => {
+    await script.promise;
+    await route.fallback();
+  });
+  // The load event would wait for the script.
+  await page.goto(recipePath, { waitUntil: "domcontentloaded" });
+  // The client router takes the link only after its own script runs, which adds
+  // a state to the history entry.
+  await page.waitForFunction(() => window.history.state != null);
+  // The property stays only while the page doesn't load again.
+  await page.evaluate(() => {
+    Object.assign(window, { appTestPage: true });
+  });
+  const main = page.getByRole("navigation", { name: "Main" });
+  const site = page.getByRole("navigation", { name: "Site" });
+  const mainIsland = page.locator("astro-island", { has: main });
+  const siteIsland = site.locator("astro-island");
+  await expect(mainIsland).toHaveAttribute("ssr");
+  await expect(siteIsland).toHaveAttribute("ssr");
+  await main.getByRole("link", { name: "Components" }).click();
+  await expectNextPage(
+    page.getByRole("heading", { name: "Separator", level: 1 }),
+  );
+  expect(await page.evaluate(() => "appTestPage" in window)).toBe(true);
+  script.resolve();
+  // Like the next page, the script gets the time of the test.
+  await expect(mainIsland).not.toHaveAttribute("ssr", { timeout: 0 });
+  await expect(siteIsland).not.toHaveAttribute("ssr", { timeout: 0 });
+  await expect(main.locator("[aria-current]")).toHaveText("Components");
+  await expect(site.locator("a[aria-current]")).toHaveText(/^Separator/);
+});
+
 test("site navigation shows the link of the next page", async ({ page }) => {
   // One page load and two client navigations, as in the test below.
   test.setTimeout(test.info().timeout * 2);
