@@ -605,6 +605,24 @@ test("the account shows a payment that waits for a bank", async ({ page }) => {
   await expect(page.getByText("You already have Personal")).toBeHidden();
 });
 
+test("the focus goes to the payment, and not past its form", async ({
+  page,
+}) => {
+  await createBuyer(page);
+  await openPayment(page);
+  await sendStripeEvent(page, "ready");
+  await page.goto("/plus/checkout/");
+  await waitForScripts(page);
+  await getLicense(page, "Team").click();
+  await expect(page).toHaveURL("/plus/checkout/team/payment/");
+  await sendStripeEvent(page, "ready");
+  const box = page.getByRole("region", { name: "Payment" });
+  await expect(box).toBeFocused();
+  // The browser goes into the frame of the form.
+  await page.keyboard.press("Tab");
+  await expect(page.locator("iframe[title='Payment form']")).toBeFocused();
+});
+
 test("the payment form shows when it is ready", async ({ page }) => {
   await createBuyer(page);
   await openPayment(page);
