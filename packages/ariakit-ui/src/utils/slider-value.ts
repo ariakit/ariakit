@@ -127,12 +127,15 @@ export function getSliderLargeStep({ min, max, step }: SliderLimits) {
  */
 export function getDefaultSliderFormat({
   min,
+  max,
   step,
 }: SliderLimits): Intl.NumberFormatOptions {
-  if (step === "any") return {};
+  // Without steps, the text shows a hundredth of the range.
+  const smallestStep =
+    step === "any" ? Number(((max - min) / 100).toPrecision(1)) : step;
   // Six digits tell two steps apart, also for a step such as `1 / 24`, which
   // has no last decimal. All values have the decimals of the minimum too.
-  const decimals = [min, step].map((value) =>
+  const decimals = [min, smallestStep].map((value) =>
     getDecimals(Number(value.toPrecision(6))),
   );
   // Older browsers throw above 20 decimals.

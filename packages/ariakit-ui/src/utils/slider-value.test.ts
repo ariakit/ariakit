@@ -71,8 +71,8 @@ test("getNearestSliderValue counts steps in decimals", () => {
 });
 
 test("getDefaultSliderFormat shows the difference between two steps", () => {
-  const write = (value: number, step: number | "any", min = 0) => {
-    const format = getDefaultSliderFormat({ min, max: 100, step });
+  const write = (value: number, step: number | "any", min = 0, max = 100) => {
+    const format = getDefaultSliderFormat({ min, max, step });
     return formatSliderValues([value], format, "en-US");
   };
   expect(write(1200, 1)).toBe("1,200");
@@ -81,6 +81,9 @@ test("getDefaultSliderFormat shows the difference between two steps", () => {
   expect(write(1 / 24, 1 / 24)).toBe("0.0416667");
   expect(write(1.0005, 1, 0.0005)).toBe("1.0005");
   expect(write(100 / 3, "any")).toBe("33.333");
+  expect(write(0.0002, "any", 0, 0.0004)).toBe("0.0002");
+  expect(write(1 / 3, "any", 0, 0.5)).toBe("0.333");
+  expect(write(1.0005, "any", 0.0005)).toBe("1.0005");
   expect(write(0, 1e-101)).toBe("0");
 });
 
