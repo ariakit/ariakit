@@ -23,6 +23,7 @@ const MAX_CONTRAST = 21;
 const limits = {
   text: { value: 4.5, label: "4.5 for text" },
   edge: { value: 3, label: "3 for controls" },
+  surface: { value: 3, label: "3 for controls" },
 };
 
 export interface ContrastSample {
@@ -65,6 +66,7 @@ export function ContrastDrawing({
       (sample) => {
         const style = getComputedStyle(sample);
         if (kind === "text") return [style.color];
+        if (kind === "surface") return [style.backgroundColor];
         // The surface of an element goes on below its border.
         return [style.backgroundColor, style.borderTopColor];
       },
@@ -85,7 +87,7 @@ export function ContrastDrawing({
         <Stage ref={stageRef}>
           <div
             data-page
-            className="ak-layer ak-layer-color-(--figure-page) grid items-center justify-items-center gap-6 p-6 sm:h-36 sm:grid-cols-2"
+            className="ak-layer ak-layer-color-(--figure-page) grid items-center justify-items-center gap-6 p-6 sm:h-36 sm:auto-cols-[minmax(0,1fr)] sm:grid-flow-col"
             style={style}
           >
             {samples.map((sample) => (

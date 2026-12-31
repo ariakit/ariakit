@@ -16,6 +16,18 @@ export function getLabels(figure: Locator) {
   return figure.locator("[aria-hidden] > span.w-max");
 }
 
+/**
+ * Reads the values of a contrast drawing, from the first row to the last. A row
+ * is `NaN` until the drawing measured it.
+ */
+export async function getContrasts(figure: Locator) {
+  const values = figure
+    .getByRole("list", { name: "Contrast with the page" })
+    .locator(".tabular-nums");
+  const texts = await values.allTextContents();
+  return texts.map((text) => Number.parseFloat(text));
+}
+
 /** Scrolls to a drawing of a page, and waits until it works. */
 export async function showDrawing(page: Page, name: string) {
   const figure = page.getByRole("figure", { name });
@@ -25,6 +37,18 @@ export async function showDrawing(page: Page, name: string) {
   // as hydrated. The script loads at the same time as the examples near it, so
   // it can take longer than an assertion waits.
   await expect(getLabels(figure).first()).toBeVisible({ timeout: 15_000 });
+  return figure;
+}
+
+/** Scrolls to a contrast drawing of a page, and waits until it works. */
+export async function showContrastDrawing(page: Page, name: string) {
+  const figure = page.getByRole("figure", { name });
+  await figure.scrollIntoViewIfNeeded();
+  // This drawing has no labels, but its values show at the same time. Before
+  // that, a new value of its slider would be lost.
+  await expect
+    .poll(async () => (await getContrasts(figure))[0], { timeout: 15_000 })
+    .toBeGreaterThan(0);
   return figure;
 }
 
