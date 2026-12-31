@@ -35,10 +35,12 @@ function toUnits(value: number, decimals: number) {
 }
 
 /** Returns the number of a count of units, such as `0.25` for `25`. */
-function fromUnits(units: bigint, decimals: number) {
-  // Browsers also write 15 digits, which hides the error of a step without
-  // exact decimals, such as `1 / 3`.
-  return Number(Number(`${units}e-${decimals}`).toPrecision(15));
+function fromUnits(units: bigint, decimals: number, isWhole: boolean) {
+  const value = Number(`${units}e-${decimals}`);
+  // Browsers keep all digits on a scale of whole numbers, such as times in
+  // microseconds. On other scales, they write 15 digits, which hides the error
+  // of a step without exact decimals, such as `1 / 3`.
+  return isWhole ? value : Number(value.toPrecision(15));
 }
 
 /** Hides the small errors of float division, as in `0.3 / 0.1`. */
@@ -106,10 +108,11 @@ export function getNearestSliderValue(
   const nearestStep =
     (distance + distance + stepUnits) / (stepUnits + stepUnits);
   const steps = nearestStep > lastStep ? lastStep : nearestStep;
-  // `fromUnits` keeps 15 digits. A minimum such as `1 / 3` would then be below
-  // the limit, which Firefox reports as invalid.
+  // `fromUnits` cuts the digits of a minimum such as `1 / 3`. It would then be
+  // below the limit, which Firefox reports as invalid.
   if (!steps) return min;
-  return fromUnits(minUnits + steps * stepUnits, decimals);
+  const isWhole = Number.isInteger(min) && Number.isInteger(step);
+  return fromUnits(minUnits + steps * stepUnits, decimals, isWhole);
 }
 
 /** Returns a point in the range, such as `0.5` for the middle. */
@@ -205,9 +208,14 @@ export function getSliderMarks(
   const decimals = Math.max(getDecimals(min), getDecimals(step));
   const minUnits = toUnits(min, decimals);
   const stepUnits = toUnits(step, decimals);
+  const isWhole = Number.isInteger(min) && Number.isInteger(step);
   const count = Math.floor(roundError((max - min) / step));
   for (let i = 0; i <= count; i++) {
-    const value = fromUnits(minUnits + BigInt(i) * stepUnits, decimals);
+    const value = fromUnits(
+      minUnits + BigInt(i) * stepUnits,
+      decimals,
+      isWhole,
+    );
     const distance = value - min;
     let size: SliderMarkValue["size"] = "small";
     if (isAt(distance, majorStep)) {

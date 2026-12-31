@@ -94,6 +94,28 @@ test("getNearestSliderValue counts steps in decimals", () => {
   expect(getNearestSliderValue(Number.POSITIVE_INFINITY, percent)).toBe(100);
 });
 
+// https://github.com/ariakit/ariakit/pull/9287#discussion_r5106522750
+test("a scale of whole numbers keeps all digits", () => {
+  // A time in microseconds, and one in nanoseconds.
+  const scales = [
+    { min: 1700000000000001, max: 1700000000000004, step: 1 },
+    { min: 1700000000000001000, max: 1700000000000004000, step: 1000 },
+  ];
+  for (const { min, max, step } of scales) {
+    const values = [min, min + step, min + step * 2, max];
+    const limits = { min, max, step };
+    const nearest = values.map((value) => getNearestSliderValue(value, limits));
+    expect(nearest).toEqual(values);
+    const marks = getSliderMarks(limits, step);
+    expect(marks.map(({ value }) => value)).toEqual(values);
+  }
+  // Browsers write 15 digits when the step or the minimum has decimals.
+  const halves = { min: 1.7e15, max: 1.7e15 + 20, step: 0.5 };
+  expect(getNearestSliderValue(1.7e15 + 2, halves)).toBe(1.7e15);
+  const thousands = { min: -0.75, max: 6e15, step: 1000 };
+  expect(getNearestSliderValue(5e15 + 7000, thousands)).toBe(5e15 + 7000);
+});
+
 test("getDefaultSliderFormat shows the difference between two steps", () => {
   const write = (value: number, step: number | "any", min = 0, max = 100) => {
     const format = getDefaultSliderFormat({ min, max, step });
