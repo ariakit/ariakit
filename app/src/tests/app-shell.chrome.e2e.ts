@@ -121,6 +121,18 @@ test("site navigation describes each page with its example count", async ({
   ).toHaveAccessibleDescription(/^\d+ examples?$/);
 });
 
+test("site navigation describes a page with Ariakit Plus and its example count", async ({
+  page,
+}) => {
+  test.skip(...withoutPlus);
+  await gotoAndSettle(page, recipePath);
+  const navigation = page.getByRole("navigation", { name: "Site" });
+  // The exact name shows that the badge stays out of it.
+  await expect(
+    navigation.getByRole("link", { name: "Code Block", exact: true }),
+  ).toHaveAccessibleDescription(/^Plus \d+ examples$/);
+});
+
 test("site navigation groups the recipes by category", async ({ page }) => {
   await gotoAndSettle(page, recipePath);
   const navigation = page.getByRole("navigation", { name: "Site" });
@@ -204,7 +216,7 @@ for (const { name, from, entry } of [
     from: "/react/components/separator/",
     entry: "App Shell",
   },
-  { name: "Components", from: recipePath, entry: "Separator" },
+  { name: "Components", from: recipePath, entry: "Button" },
 ]) {
   test(`top bar links ${name} to its first entry`, async ({ page }) => {
     await routePhotos(page);
@@ -219,10 +231,9 @@ for (const { name, from, entry } of [
       "page",
     );
     const site = page.getByRole("navigation", { name: "Site" });
-    await expect(site.getByRole("link", { name: entry })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(
+      site.getByRole("link", { name: entry, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 }
 

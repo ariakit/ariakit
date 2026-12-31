@@ -95,12 +95,32 @@ test("the command in the row keeps no room for its hidden scrollbar", async ({
 
 test("the scrollbar of the offer goes over the content", async ({ page }) => {
   await routeAccess(page, "signedOut");
-  // The offer is taller than a card in a small window.
   await page.setViewportSize({ width: 330, height: 900 });
   await gotoAndHydrate(page, "/react/previews/preview-card-plus/");
+  // Only a much larger text makes the offer taller than its card.
+  await page.addStyleTag({ content: ":root { font-size: 250%; }" });
   await page.getByRole("button", { name: "Copy prompt" }).click();
   // The panel loads first, so the wait uses the test budget.
   await page.getByRole("link", { name: "Get Ariakit Plus" }).waitFor();
   const card = page.getByRole("region", { name: "Wizard", exact: true });
   await expectScrollbarOverContent(getPanel(card));
 });
+
+for (const { name, width } of [
+  { name: "a card of a full row", width: 1440 },
+  { name: "a phone", width: 330 },
+]) {
+  test(`the offer fits without a scrollbar in ${name}`, async ({ page }) => {
+    await routeAccess(page, "signedOut");
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, "/react/recipes/pattern/");
+    const card = await getCard(page, "Pattern");
+    await card.getByRole("button", { name: "Copy prompt" }).click();
+    // The panel loads first, so the wait uses the test budget.
+    await card.getByRole("link", { name: "Get Ariakit Plus" }).waitFor();
+    const overflow = await getPanel(card).evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    );
+    expect(overflow).toBe(0);
+  });
+}

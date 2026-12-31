@@ -4,20 +4,41 @@ category: content
 icon: square-dashed
 ---
 
-## Overview
+import PlaceholderDetail from "#app/components/drawing/skeleton/placeholder-detail.react.tsx";
 
-These examples show loading placeholders built with the Ariakit UI `Skeleton` components. Each placeholder has the shape of the content that replaces it, so the layout does not move when the data arrives. In the examples that load data, the Reload preview button in the toolbar loads the data again.
+## A placeholder is as tall as its content
 
-The gallery includes a profile card, a timing demo, a comparison of the animations, a feed that loads more posts, a settings form, a data table, an article, and decorative thumbnails.
+When data arrives, nothing on the page should move. So put each part of the skeleton around the content that it stands for, and it takes the same space. A line of text is the hard one, because its letters are smaller than its line. `SkeletonLine` takes the height of the whole line, and paints a bar about as tall as the letters.
 
-## Components
+<PlaceholderDetail client:visible />
 
-`Skeleton` wraps the area that loads. Set its `loading` prop to `true` while the data loads. The placeholders show as soon as loading starts and stay for at least 200 milliseconds, so fast loads never flash. When loading ends, the content fades in where the placeholders were, one row at a time from the top of the screen. Set `delay` to wait before the placeholders fade in, so loads faster than the delay never show them. The Timing example uses a 150 millisecond delay.
+```tsx
+<Skeleton loading={!user}>
+  <SkeletonCircle className="size-10">
+    <Avatar $size={10}>{user?.initials}</Avatar>
+  </SkeletonCircle>
+  <SkeletonLine className="w-24">{user?.name}</SkeletonLine>
+  <SkeletonFill>
+    <Button>Follow</Button>
+  </SkeletonFill>
+</Skeleton>
+```
 
-Put the parts where the content goes. `SkeletonLine` takes the height of one line of text in its own font size. `SkeletonBox` and `SkeletonCircle` hold the space of images and avatars. `SkeletonFill` paints its child, such as a button, a badge, or an input, so the placeholder keeps the child's exact size and corners. The child must generate its own box, so use `SkeletonLine` for inline text, such as a link. Inputs, selects, and textareas show the tint without the shimmer highlight. Each part renders its children when loading ends.
+`SkeletonFill` paints its child, so a button, a badge, or a field keeps its own size and corners, and nobody can use it until the content is there. The child needs a box of its own. A link in a text has none, so use `SkeletonLine` for it. `SkeletonBox` and `SkeletonCircle` hold the space of images and avatars. They need a size, and the content needs the same one.
 
-The `$animate` prop sets the animation: `shimmer` (the default), `pulse`, or `false`. The shimmer moves a soft diagonal highlight across each part, with the same width and speed on parts of any size. With reduced motion, the shimmer changes to a pulse, and the content replaces the placeholders at once. Parts outside a `Skeleton` are static, which suits decorative thumbnails. Use `useSkeletonState` for content outside the parts, such as a submit button that waits for the form values.
+## A fast load doesn’t flash
+
+When the data comes at once, a placeholder would only flicker. So the placeholders stay for at least 200 milliseconds. With `delay`, they wait before they fade in, and a load that’s faster than the delay never shows them. The Timing example uses a delay of 150 milliseconds.
+
+Then the content fades in where the placeholders were, one row at a time from the top. When people load more items, give each page its own `Skeleton`, as the Load More example does. The items that are already there then stay in view.
+
+## All parts move in step
+
+By default, a soft highlight moves across the parts. It’s equally wide and fast on a part of any size, and it moves in all parts at the same time. `$animate="pulse"` fades the whole area instead, and `$animate={false}` keeps it still. Text fields and selects show only the tint, without the highlight.
+
+For people who prefer reduced motion, the highlight changes to a pulse, and the content replaces the placeholders at once. A part outside a `Skeleton` never moves, so it can also be a decorative shape, such as an empty thumbnail.
 
 ## Accessibility
 
-The placeholders are hidden from assistive technologies. Add `aria-busy` to the region that loads and a status message that announces when loading starts and ends. In the Load More example, each page of posts is its own `Skeleton`, so loading more posts does not hide the posts that are already visible.
+- **Loading:** screen readers skip the placeholders. Set `aria-busy` on the region that loads, and say in a status message when the loading starts and ends.
+- **Buttons that wait:** a control outside the parts works while the data loads. Read the state with `useSkeletonState`, such as to disable a submit button until the form has its values.

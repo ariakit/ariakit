@@ -335,7 +335,12 @@ export interface TableScrollerProps
   extends React.ComponentProps<"div">, VariantProps<typeof tableScroller> {}
 
 /**
- * Renders a scrollable viewport around a table.
+ * Renders a scrollable viewport around a table. A row group with `$sticky`
+ * sticks in this viewport, so give it or the container a maximum height. To
+ * make the group stick to the page instead, pass `scroller={<div />}` to the
+ * `Table`. The page then scrolls the table, and in a `Shell`, the head sticks
+ * below the sticky headers of the page. Without the viewport, the container
+ * cuts off the columns that don't fit, and nothing can scroll to them.
  * @example
  * <Table
  *   caption="People"
@@ -405,7 +410,9 @@ export interface TableRowProps
 }
 
 /**
- * Renders a table row with styles from its row group.
+ * Renders a table row with styles from its row group. A row with `hidden` is no
+ * edge of the table, such as the closed details of the row above it: the last
+ * visible row takes the bottom corners and has no line under it.
  * @example
  * <Table
  *   caption="People"
@@ -532,9 +539,9 @@ export interface TableCellFrameProps
 
 /**
  * Renders a slot frame that covers its table cell, for slots beside the text of
- * the cell, such as an icon or an avatar. Its text starts where the text of the
- * column starts, and its slots sit as far from the side line as from the top
- * line.
+ * the cell, such as an icon or an avatar. Its slots sit as far from the side
+ * line as from the top line. Text without a slot before it starts where the
+ * text of the column starts.
  * @example
  * <TableCell header="row">
  *   <TableCellFrame>
@@ -559,7 +566,8 @@ export interface TableCellSlotProps
  * far from the side line as from the top line. `$kind="box"` fits a box, such
  * as a badge or an icon button, to the line, so the row keeps its height. A
  * `box` slot shrinks a button with text, so put such a button straight in the
- * cell. Pass `aria-hidden` when the slot is decorative.
+ * cell. A `Checkbox` is a slot already, so it goes straight in the cell too.
+ * Pass `aria-hidden` when the slot is decorative.
  * @example
  * <TableCell>
  *   <TableCellSlot $kind="box">
@@ -590,12 +598,25 @@ export interface TableCellContentProps
 /**
  * Stacks lines of text in a table cell or in a `TableCellFrame`, such as a name
  * and an email. In a frame, it fills the free space in the row, so the slots
- * after it sit at the end. Give a slot beside two lines `$rowSpan={2}`.
+ * after it sit at the end. Give a slot beside two lines `$rowSpan={2}`. For a
+ * line with an icon or a link of its own, use a `SlotFrame` with `$p="none"`.
  * @example
  * <TableCell $truncate>
  *   <TableCellContent>
  *     <TableCellText $truncate>Add the delivery window</TableCellText>
  *     <TableCellText $size="xs" $ink={70}>feat/delivery</TableCellText>
+ *   </TableCellContent>
+ * </TableCell>
+ * @example
+ * <TableCell $truncate>
+ *   <TableCellContent>
+ *     <TableCellText $truncate>Add the delivery window</TableCellText>
+ *     <SlotFrame $p="none" $size="xs" $ink={70}>
+ *       <SlotFrameSlot aria-hidden>
+ *         <GitBranch />
+ *       </SlotFrameSlot>
+ *       <SlotFrameText $truncate>feat/delivery</SlotFrameText>
+ *     </SlotFrame>
  *   </TableCellContent>
  * </TableCell>
  * @example

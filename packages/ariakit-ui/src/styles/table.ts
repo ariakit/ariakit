@@ -196,7 +196,8 @@ function hasVisibleEdges(
 
 /**
  * A table with shared cell spacing, border widths, and adaptive edge colors. It
- * takes the text variants of `text`, which the cells inherit.
+ * takes the text variants of `text`, which the cells inherit. `$p` sets the
+ * padding of the cells, which defaults to `3`.
  */
 export const table = cv({
   extend: [textFrame, text],
@@ -486,9 +487,10 @@ export const tableCell = cv({
     /**
      * Truncates the text of the cell to one line with an ellipsis. The text
      * doesn't widen the column, so the column takes its width from `$grow` on
-     * its header, or from a width class. In a `TableCellContent` or a
-     * `TableCellFrame`, also set `$truncate` on each `TableCellText` that can
-     * be long.
+     * its header, or from a width class. Give that header a minimum width too,
+     * such as `min-w-40`, so the table scrolls when the column gets narrower.
+     * In a `TableCellContent` or a `TableCellFrame`, also set `$truncate` on
+     * each `TableCellText` that can be long.
      */
     $truncate: "ui-table-cell--truncate",
   },
@@ -543,9 +545,9 @@ export const tableCell = cv({
 
 /**
  * A slot frame that covers its table cell, for slots beside the text of the
- * cell, such as an icon or an avatar. Its text starts where the text of the
- * column starts, and its slots sit as far from the side line as from the top
- * line.
+ * cell, such as an icon or an avatar. Its slots sit as far from the side line
+ * as from the top line. Text without a slot before it starts where the text of
+ * the column starts.
  */
 export const tableCellFrame = cv({
   extend: [slotFrame],

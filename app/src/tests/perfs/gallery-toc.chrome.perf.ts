@@ -18,8 +18,9 @@ import { expectTocBarStill } from "#app/test-utils/toc.ts";
 const recipePath = "/react/recipes/checkbox/";
 
 // The first example of each gallery row at 1600px, which becomes the current
-// link, and then the first section after the gallery. The line of each row
-// follows how much its section is the one being read.
+// link, and then a section after the gallery without a drawing near it, which
+// would load during the measure. The line of each row follows how much its
+// section is the one being read.
 const steps = [
   { id: "select-all", link: "Select All" },
   { id: "floating-check", link: "Floating Check" },
@@ -27,7 +28,7 @@ const steps = [
   { id: "selection-limit", link: "Selection Limit" },
   { id: "error-message", link: "Error Message" },
   { id: "switch", link: "12 Switch" },
-  { id: "overview", link: "Overview" },
+  { id: "accessibility", link: "Accessibility" },
 ];
 
 function getNav(page: Page) {
@@ -61,7 +62,9 @@ test(
           await expectTocBarStill(page, getNav(page));
         },
         verify: async (page) => {
-          const link = getNav(page).getByRole("link", { name: "Overview" });
+          const link = getNav(page).getByRole("link", {
+            name: "Accessibility",
+          });
           await expect(link).toHaveAttribute("aria-current", "location");
         },
       },

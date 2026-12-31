@@ -67,8 +67,9 @@ export interface RadioGroupProps
   /**
    * Sets the gap between the label, the description, the radios, and an error.
    * Each size gives one spacing step more to a group that holds cards or radios
-   * with descriptions. `auto` is the default `md` size. With
-   * `$kind="segmented"`, it sets the gap between the segments instead, and
+   * with descriptions. `auto` is the default `md` size. Use it in place of a
+   * gap class, because the description and the items do not follow a class.
+   * With `$kind="segmented"`, it sets the gap between the segments instead, and
    * `auto` uses the padding of the segmented control, or one spacing step
    * without a surface or an edge.
    * @default "auto"
@@ -79,6 +80,7 @@ export interface RadioGroupProps
    * label names the group. An element of another type replaces it and names the
    * group only if it renders a `RadioGroupLabel`. Omitted by default; use
    * `aria-label` or `aria-labelledby` to name a group without a visible label.
+   * The label names the group after hydration.
    */
   label?: React.ReactNode | RadioGroupLabelProps;
   /**
@@ -119,15 +121,20 @@ interface SegmentsProps extends VariantProps<typeof buttonGroup> {
  * radios, and an error with the group gap, which `$gap` sets. Put the radios in
  * a `RadioList` or a `RadioCardGrid`, whose gap is two thirds of the group gap
  * by default, so the label stays further from the radios than they are from
- * each other. With `$kind="segmented"`, it lays out `RadioCard`s with the same
- * kind as a segmented control, and the other variant props style the segments.
- * They have no effect on other groups, but `$gap` then spaces the segments. A
- * `label` then goes above the segments, and `className` and `style` go on the
- * element that holds both. Segments scroll sideways when they don't fit, fade
- * at each end while more segments lie that way, and buttons scroll them with a
- * fine pointer. A wrapper holds the segments and the buttons, which sit outside
- * the element that holds the segments, and paints the surface of the segments.
- * Without a label or a description, it takes `className` and `style`.
+ * each other. `disabled` disables every radio in it. With `$kind="segmented"`,
+ * it lays out `RadioCard`s with the same kind as a segmented control, and the
+ * other variant props style the segments. They have no effect on other groups,
+ * but `$gap` then spaces the segments. A `label` then goes above the segments,
+ * and `className` and `style` go on the element that holds both. Segments
+ * scroll sideways when they don't fit, fade at each end while more segments lie
+ * that way, and buttons scroll them with a fine pointer. A wrapper holds the
+ * segments and the buttons, which sit outside the element that holds the
+ * segments, and paints the surface of the segments. Without a label or a
+ * description, it takes `className` and `style`. To join the segments, set
+ * `$layer="transparent"` and `$gap={0}` on the group, and
+ * `$edgeWeight="normal"` and `$borderType="border"` on each card. Beside other
+ * buttons, put the group and the buttons in a `Frame` with `$innerRounded`, so
+ * they share its corners.
  * @example
  * <RadioGroup label="Contact method" defaultValue="email">
  *   <RadioList>
@@ -285,8 +292,9 @@ export interface RadioListProps
 
 /**
  * Stacks the `RadioField`s or `RadioCard`s of a `RadioGroup`. Its `$gap` spaces
- * the radios, and the `auto` default takes two thirds of the group gap. It adds
- * no role. Must be nested inside a `RadioGroup`.
+ * the radios, and the `auto` default takes two thirds of the group gap. Layout
+ * classes replace the column, such as to put small cards in a row that wraps.
+ * It adds no role. Must be nested inside a `RadioGroup`.
  * @example
  * <RadioGroup label="Contact method" defaultValue="email">
  *   <RadioList>
@@ -418,9 +426,11 @@ export interface RadioCardProps
  * and disabled state. The card's content names the radio, and a
  * `RadioCardDescription` describes it before any `aria-describedby` passed to
  * the card. Use it inside a `RadioGroup`, and lay out the cards with a
- * `RadioCardGrid` or a `RadioList`. With `$kind="segmented"`, it is a segment
+ * `RadioCardGrid` or a `RadioList`. Without a `RadioCardCheck`, the edge of the
+ * checked card gets a second pixel. With `$kind="segmented"`, it is a segment
  * of a `RadioGroup` with the same kind, and a `Tooltip` around it anchors to
- * the whole segment.
+ * the whole segment. A segment takes `$invert` for an inverted thumb, `$layer`
+ * for a colored one, and `$selectedOffset` for a shaded one without a shadow.
  * @example
  * <RadioGroup aria-label="Contact method">
  *   <RadioCardGrid>
@@ -463,8 +473,9 @@ export interface RadioCardCheckProps
   extends ak.RoleProps<"span">, VariantProps<typeof radioCardCheck> {}
 
 /**
- * The drawn check of a card, reflecting the input's state. Pass a child element
- * to replace the drawn mark. Must be nested inside a `RadioCard`.
+ * The drawn check of a card, reflecting the input's state. With `$floating`, it
+ * sits on the top-end corner, and shows only while the card is checked. Pass a
+ * child element to replace the drawn mark. Must be nested inside a `RadioCard`.
  * @example
  * <RadioGroup defaultValue="email" aria-label="Contact method">
  *   <RadioCard value="email">
@@ -485,7 +496,10 @@ export interface RadioCardSlotProps
   extends ak.RoleProps<"span">, VariantProps<typeof radioCardSlot> {}
 
 /**
- * Slot for icons or other adornments. Must be nested inside a `RadioCard`.
+ * Slot for icons or other adornments. Put a `Badge` in a slot with
+ * `$kind="box"`, and also set `$floating` to put it on the top-end corner of
+ * the card. A slot beside a `RadioCardContent` takes a column of the card, so
+ * the description wraps before it. Must be nested inside a `RadioCard`.
  * @example
  * <RadioGroup aria-label="Plan">
  *   <RadioCard value="premium">
@@ -626,8 +640,9 @@ export interface RadioCardGridProps
 /**
  * Lays out the `RadioCard`s of a `RadioGroup` in a grid of equal rows, with as
  * many columns as `$minItemSize` allows. Its `$gap` spaces the cards, and the
- * `auto` default takes two thirds of the group gap. It adds no role. Must be
- * nested inside a `RadioGroup`.
+ * `auto` default takes two thirds of the group gap. A floating badge hangs over
+ * the top of its card, so give the rows more space with a larger `$gap`, and
+ * the group too. It adds no role. Must be nested inside a `RadioGroup`.
  * @example
  * <RadioGroup label="Contact method" defaultValue="email">
  *   <RadioCardGrid>

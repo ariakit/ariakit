@@ -4,8 +4,59 @@ category: content
 icon: list
 ---
 
-## Overview
+import GuideFigure from "#app/components/drawing/list/guide-figure.react.tsx";
+import MarkerDetail from "#app/components/drawing/list/marker-detail.react.tsx";
 
-These examples build lists with the Ariakit UI `List` components. A list groups related items in rows. Each row has a marker, such as a dash, a bullet, a circle, a number, an icon, or a check, and a guide can join the markers.
+## The marker belongs to the first line
 
-The gallery starts with a plain list and a list with bullets. Then it shows bullets joined by a guide, a route whose stops are circles on a guide with a color and a dashed part, ordered steps, a list of icons, lists in an article, a task list that reports live progress, an onboarding checklist, an activity timeline with icons, an activity feed with avatars, two commit histories with branches, and the stages of an order in a row. The last examples show rows that open: steps with details, and a checklist that opens one step at a time.
+A row starts with a marker, such as a bullet, a number, an icon, or a check. The marker is centered on the first line of the text, so people see where the row starts, also when the text wraps. When the marker is taller than the line, the row adds the same space above and below its text. Make the marker larger to see the row grow.
+
+<MarkerDetail client:visible />
+
+An avatar beside a name and a line below it belongs to both lines. `$markerSpan={2}` on the `List` centers the marker on two lines of text. With a gap between the lines, the marker is too high, so `$itemGap={0}` removes the gap:
+
+```tsx
+<List $marker="box" $markerSpan={2} $itemGap={0} guide>
+  <ListItem icon={<Avatar>MR</Avatar>}>
+    <p>Maya Rossi left a review</p>
+    <p>2 hours ago</p>
+  </ListItem>
+</List>
+```
+
+A nested list doesn’t take `$markerSize` or `$markerSpan` from the list around it, so set them there too.
+
+## The guide leaves room for the markers
+
+`guide` on a `List` joins its markers with a line. The line stops before a marker instead of running behind it, so the marker needs no background to cover it, and the list also works over a gradient or a photo. A `circle` marker has no gap, so the circles and the line read as one, like the stops of a route.
+
+A nested list with `$branch` leaves the line of its parent and comes back to it, like a branch in a commit history. Pick a piece to see which row draws it.
+
+<GuideFigure client:visible />
+
+Each row draws its own piece, so a row can also have its own style, such as a dashed line to a step that has not started:
+
+```tsx
+<List guide>
+  <ListItem>Order placed</ListItem>
+  <ListItem guide={{ $line: "dashed" }}>Shipped</ListItem>
+  <ListItem>Delivered</ListItem>
+</List>
+```
+
+A branch is the last thing in its row. Its first and last rows have to be a `ListItem`, and not rows that open. When a row next to a curve has more than one line, the curve needs CSS anchor positioning to reach the marker, so it can stop too early in an older browser.
+
+## More content gets more space
+
+The space between two rows depends on what the rows hold. It’s small between rows of text, larger between rows with blocks, such as a title and its description, and largest between rows with headings. It follows the gap of the prose around the list. Set `$baseGap` to change the rhythm of the whole list, or `$gap` for one fixed space.
+
+## A row of steps turns into a column
+
+`$layout="horizontal"` puts the rows side by side, with each marker above its text. That’s good for a few short steps, but a phone has no room for them. So the Horizontal Steps example passes a CSS variable to `$layout`, and a container query changes it to `vertical`. Rows that open don’t work side by side.
+
+## Accessibility
+
+- **Order:** set `ordered` when the order of the rows matters. The list is then an `ol` with numbers. `$marker` can still pick another marker.
+- **Icons:** screen readers skip an icon or an avatar in a marker, so the text of the row has to say what it shows.
+- **Checks:** `checked` and `progress` give the marker a label, such as “Checked” or “Unchecked”, and the progress as its description. A change isn’t announced, so the Task Progress example says it in a status message, and marks the current step with `aria-current="step"`.
+- **First number:** Chrome and Safari keep the old numbers when `start` changes. If it can change, also pass it as the `key` of the `List`.
