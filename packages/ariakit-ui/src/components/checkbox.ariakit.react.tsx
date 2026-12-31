@@ -172,7 +172,8 @@ const CheckboxCardMarkContext = React.createContext<CheckboxMark>(undefined);
  * `aria-describedby` passed to the card. `$mark` sets the mark of its
  * `CheckboxCardCheck`, and `$mark="switch"` also sets the `switch` role on the
  * input by default. A checked card gets a tinted surface, so it looks selected.
- * For rows of settings inside a card, use `CheckboxField` with
+ * Without a `CheckboxCardCheck`, the edge of the checked card gets a second
+ * pixel. For rows of settings inside a card, use `CheckboxField` with
  * `$mark="switch"`.
  * @example
  * <CheckboxCard name="updates">
@@ -220,8 +221,10 @@ export interface CheckboxCardCheckProps
 }
 
 /**
- * The drawn check of a card, reflecting the input's state. Pass a child element
- * to replace the drawn mark. Must be nested inside a `CheckboxCard`.
+ * The drawn check of a card, reflecting the input's state. With `$floating`, it
+ * sits on the top-end corner, and shows only while the card is checked. Pass a
+ * child element to replace the drawn mark. Must be nested inside a
+ * `CheckboxCard`.
  * @example
  * <CheckboxCard defaultChecked>
  *   <CheckboxCardCheck />
@@ -248,7 +251,8 @@ export interface CheckboxCardSlotProps
   extends ak.RoleProps<"span">, VariantProps<typeof checkboxCardSlot> {}
 
 /**
- * Slot for icons or other adornments. Must be nested inside a `CheckboxCard`.
+ * Slot for icons or other adornments. Put a `Badge` in a slot with
+ * `$kind="box"`. Must be nested inside a `CheckboxCard`.
  * @example
  * <CheckboxCard>
  *   <CheckboxCardSlot aria-hidden>★</CheckboxCardSlot>
@@ -398,11 +402,13 @@ export interface CheckboxGroupProps
  * A fieldset that groups `CheckboxField`s or `CheckboxCard`s under a legend
  * with the text style of an `InputLabel`. It stacks its `label`, its
  * `description`, its checkboxes, and an error with the group gap, which `$gap`
- * sets. Put the checkboxes in a `CheckboxList` or a `CheckboxCardGrid`, whose
- * gap is two thirds of the group gap by default, so the legend stays further
- * from the checkboxes than they are from each other. `disabled` disables every
- * checkbox in it. Each checkbox keeps its own state; wrap them in the
- * `CheckboxProvider` of `@ariakit/react` to share an array value.
+ * sets. Set `$gap` in place of a gap class, because the description and the
+ * items do not follow a class. Put the checkboxes in a `CheckboxList` or a
+ * `CheckboxCardGrid`, whose gap is two thirds of the group gap by default, so
+ * the legend stays further from the checkboxes than they are from each other.
+ * `disabled` disables every checkbox in it. Each checkbox keeps its own state;
+ * wrap them in the `CheckboxProvider` of `@ariakit/react` to share an array
+ * value.
  * @example
  * <CheckboxGroup label="Notify me about">
  *   <CheckboxList>
@@ -494,7 +500,8 @@ export interface CheckboxListProps
 /**
  * Stacks the `CheckboxField`s or `CheckboxCard`s of a `CheckboxGroup`. Its
  * `$gap` spaces the checkboxes, and the `auto` default takes two thirds of the
- * group gap. It adds no role.
+ * group gap. Layout classes replace the column, such as to put chips in a row
+ * that wraps. It adds no role.
  * @example
  * <CheckboxGroup label="Notify me about">
  *   <CheckboxList>

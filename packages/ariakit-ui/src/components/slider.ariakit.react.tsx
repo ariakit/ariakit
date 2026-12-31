@@ -694,7 +694,9 @@ export interface SliderMarksProps
 
 /**
  * Renders the marks of a slider, as a ruler under its track or as dots in it.
- * They go through the `marks` prop of `Slider`.
+ * They go through the `marks` prop of `Slider`. Leave enough room for the
+ * lines: a hundred of them need a slider of about 25rem. Use dots for a few
+ * steps.
  * @example
  * <Slider
  *   aria-label="Length"
@@ -800,9 +802,10 @@ export interface SliderFieldProps<V extends SliderFieldValue = SliderFieldValue>
 
 /**
  * Lays out a slider with its label and its value, and has the value and the
- * limits for all of them. An array makes a range, for a `SliderRange`. The
- * label names the slider, and with `format`, screen readers read the same text
- * as people see.
+ * limits for all of them. A form reset brings back the `defaultValue`. With
+ * `value` and `setValue`, set the value back in the `onReset` of the form. An
+ * array makes a range, for a `SliderRange`. The label names the slider, and
+ * with `format`, screen readers read the same text as people see.
  * @example
  * <SliderField
  *   defaultValue={60}

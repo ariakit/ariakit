@@ -11,7 +11,9 @@ test("reading pages set the default text in a 42em column beside smaller bars", 
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const prose = page
     .getByRole("main")
-    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose");
+    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose")
+    // The drawings split the text into more than one.
+    .first();
   await expect(prose).toHaveCSS("font-size", "16px");
   await expect(prose).toHaveCSS("row-gap", "20px");
   await expect(prose).toHaveCSS("width", "672px");
@@ -77,7 +79,9 @@ test("reading pages use base text and a gutter of 1rem on a phone", async ({
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const prose = page
     .getByRole("main")
-    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose");
+    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose")
+    // The drawings split the text into more than one.
+    .first();
   await expect(prose).toHaveCSS("font-size", "16px");
   const box = await prose.boundingBox();
   expect(box?.x).toBeCloseTo(16, 0);

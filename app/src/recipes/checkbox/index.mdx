@@ -4,52 +4,48 @@ category: forms
 icon: square-check
 ---
 
-## Overview
+import ChipDetail from "#app/components/drawing/checkbox/chip-detail.react.tsx";
 
-These examples build checkboxes with the Ariakit UI `Checkbox` components. A checkbox turns one option on or off. In a group of checkboxes, a person can check any number of the options, or none. To let a person pick exactly one option, use a radio group.
+## Each box has its own state
 
-The gallery starts with a plain group of notification settings. Then it shows settings with descriptions, a select-all checkbox for a list of items, and a text field that shows while a box is checked. The examples with cards show photos with a floating check, cookie settings with a category that cannot change, add-ons with badges, amenities without marks, and topics with a limit. Then the gallery shows an error message below a checkbox and chips that filter a list. The last examples show switches in rows and in cards.
+A checkbox turns one option on or off, and people can check any number of them. To let them pick exactly one, use a [Radio](/react/recipes/radio/) group. The two look alike: groups, lists, cards, and grids have the same spaces, and a checked card without a mark also gets a second edge pixel.
 
-## Components
+A `CheckboxGroup` names its checkboxes and lays them out, but it doesn’t have a value. To keep the values in one array, put a `CheckboxProvider` in the group, and give each checkbox a `value`:
 
-`CheckboxField` is a row with a native checkbox before its text. Put a `CheckboxLabel` and a `CheckboxDescription` in it to show a second line, as in the Descriptions example. The description is the accessible description of the checkbox, so it is not part of its name. Other props, such as `name`, `value`, `checked`, and `required`, go to the checkbox.
+```tsx
+<CheckboxGroup label="Data to export">
+  <ak.CheckboxProvider value={values} setValue={setValues}>
+    <CheckboxList>
+      <CheckboxField value="contacts">Contacts</CheckboxField>
+      <CheckboxField value="files">Files</CheckboxField>
+    </CheckboxList>
+  </ak.CheckboxProvider>
+</CheckboxGroup>
+```
 
-A field without a background or a border has no padding, so the checkbox starts at the edge of the row, like the icon of an `InputError`. The label of a `CheckboxGroup`, a hint, and an error message then line up with the checkboxes. To show an error, put an `InputError` after the field, list its id in the `aria-describedby` of the field, and set `aria-invalid`, as in the Error Message example.
+A checkbox for all of them shows a dash while only some are checked. Set `checked="mixed"` on it for this state. Indent the checkboxes below it, so people see which ones it changes.
 
-Each checkbox keeps its own state. Set `defaultChecked` to start with a checked box, or set `checked` and `onChange` to control it, as in the Conditional Field example. To keep the values of a group in one array, put the checkboxes in a `CheckboxProvider` from `@ariakit/react` and give each one a `value`, as in the Select All, Selection Limit, and Filter Chips examples. Set `checked="mixed"` to draw a dash for the mixed state, as on All data in the Select All example.
+## A chip keeps its size
 
-`CheckboxGroup` is a `fieldset` that groups checkboxes under a name. Its `label` prop shows a `CheckboxGroupLabel` first in the group. This label is the `legend` of the fieldset, so it names the group. The prop takes text, a `CheckboxGroupLabel` element, or `CheckboxGroupLabel` props. To name a group without a visible label, use `aria-label` or `aria-labelledby`. The group keeps no state, so put a `CheckboxProvider` inside it to keep the values in one array. Set `disabled` on the group to disable all of its checkboxes.
+When a check shows up in a chip, the chip could get wider and push away the ones after it. So the chip always keeps the place of its check, and only the check itself comes and goes. The label would then sit to one side of an unchecked chip. With `$off="centered"` on `CheckboxCardCheck`, it moves to the middle, and it slides back when the check grows.
 
-The `description` prop shows a `CheckboxGroupDescription` right after the label, close under it. The group takes it as its accessible description. A group takes one description.
+<ChipDetail client:visible />
 
-A `CheckboxGroup` stacks its label, its description, its checkboxes, and an error with the group gap. The label has the same text style as an `InputLabel`. By default, the gap is larger when the group has cards or checkboxes with descriptions, because they take more space. Set `$gap` on the group to change it. Put the checkboxes in a `CheckboxList`. Its gap spaces only the checkboxes, and by default it is two thirds of the group gap, so the label stays further from the checkboxes than they are from each other. Set `$gap` on the list to change it, such as `$gap="md"` for the small chips in the Filter Chips example. Layout classes replace its column, such as the row of chips that wraps. Text about the group can also go after the list, such as the status of the Selection Limit example.
+Use `$off="hidden"` when the label has to stay in its place, such as in a column of cards. By default, an empty box shows that people can check the card.
 
-`CheckboxCard` is a card with a hidden native checkbox, and its content names the checkbox. `CheckboxCardContent` stacks a `CheckboxCardLabel` and a `CheckboxCardDescription`. `CheckboxCardSlot` holds other content, such as an icon or a price. A `Badge` goes in a slot with `$kind="box"`. To let the description use the full width, put the label and the badge in a `CheckboxCardLabelRow` inside `CheckboxCardContent`, as in the Card Badges example. The badge wraps below the label when the row runs out of room.
+## A switch is a checkbox with another mark
 
-`CheckboxCardCheck` draws the round mark of a card. With `$floating`, a check shows on the top-end corner of the checked card only, as in the Floating Check example. `$off="hidden"` shows the check only on checked cards and keeps its space, so a card keeps its size when it changes state. `$off="centered"` also moves the label of an unchecked card to the middle of that space, and the label slides back when the check grows. The Filter Chips example uses it with `$rounded="full"` and `$size="sm"` on the cards. A card without a mark shows its checked state with the brand fill and a second edge pixel, as in the Cards Without Marks example.
+Set `$mark="switch"` on a `Checkbox`, a `CheckboxField`, or a `CheckboxCard` to draw a switch, which also gets the `switch` role. A card draws it in its `CheckboxCardCheck`. The place of the thumb shows the state, and so does the fill of the track.
 
-`CheckboxCardGrid` puts its cards in columns of equal width, with rows of equal height. `$minItemSize` sets the narrowest width of a card before the grid drops a column. Like `CheckboxList`, its gap is two thirds of the group gap by default. The grid is only a layout, and it has no role. Use it in a `CheckboxGroup` in place of a `CheckboxList`, so the label of the group names the cards, as in the Floating Check example.
-
-A switch is a checkbox with a different mark and role. Set `$mark="switch"` on a `Checkbox` or a `CheckboxField`, as in the Switch example, or on a `CheckboxCard`, as in the Switch Cards example. It draws the switch and sets the `switch` role by default. On a card, the `CheckboxCardCheck` takes the mark from the card.
-
-Set `disabled` on a checkbox or a card to disable it. A disabled checkbox keeps its state, like Strictly necessary in the Disabled Option example. When three topics are checked, the Selection Limit example disables the other topics.
+People expect a switch to work at once, like a light. If they have to save a form first, use a checkbox. A switch has no mixed state, so also use a checkbox for that.
 
 ## Accessibility
 
-Each checkbox is a Tab stop, and Space checks or clears the checkbox that has focus. A disabled checkbox is not a Tab stop. This is the [checkbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/) of the ARIA Authoring Practices Guide.
-
-The name of a group tells what the options are for. A screen reader reads it when focus moves into the group. A `fieldset` has the `group` role, and its `legend` names it, so the `label` of a `CheckboxGroup` names the group. A `CheckboxList` and a `CheckboxCardGrid` have no role, so only the group needs a name.
-
-A checkbox in the mixed state shows that some of the options it controls are checked, but not all of them. In the Select All example, All data lists the ids of its items in `aria-controls`. A click on All data in the mixed state checks all of the items, and the next click clears them. The items are indented below All data, so the layout shows which checkboxes it controls.
-
-Color alone does not show the checked state ([Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)). A checkbox shows a check mark, or a dash in the mixed state, and so does the check of a card. A card without a mark gets a second edge pixel, and in forced colors mode, such as a Windows contrast theme, its border gets wider.
-
-A switch shows its state with the position of its thumb and with the fill of its track. Use it for a setting that applies at once. Most screen readers read the state as on or off. Some read a switch as a checkbox, which still gives the correct state. Do not use the mixed state with a switch, because the [switch role](https://www.w3.org/TR/wai-aria-1.2/#switch) has no mixed state.
-
-A screen reader reads a description after the name of its checkbox. The description of a disabled card can tell why the option cannot change, as in the Disabled Option example. A badge and a price in a card are part of the name, so the Card Badges example reads "Home setup New $29." The pictures of the Floating Check example and the icons of the Cards Without Marks example are hidden from screen readers, because each option has a word that names it.
-
-In the Conditional Field example, the text field comes right after the checkbox. When the box is checked, focus stays on the checkbox, because a change of focus on input can confuse people ([On Input](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html)). Tab moves from the checkbox into the field.
-
-In the Error Message example, text tells what is wrong and how to fix it, and an icon marks it ([Error Identification](https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html)). The checkbox has `aria-invalid`, and the error is its accessible description, so a screen reader reads the error after the name and the state of the checkbox. Keep `aria-invalid` only while the error shows. The checkbox also has `required`, so a screen reader tells that the form needs it.
-
-The Selection Limit and Filter Chips examples show a count in a live region with `role="status"`, so screen readers read it without a change of focus ([Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)). At the limit, the status of the Selection Limit example tells why the other topics are disabled.
+- **Name:** the `label` of a `CheckboxGroup` is the `legend` of a `fieldset`, and a screen reader reads it when the focus moves into the group. A `CheckboxList` and a `CheckboxCardGrid` have no role, so only the group needs a name.
+- **Keys:** each checkbox is a Tab stop, and Space changes it. A disabled checkbox isn’t a Tab stop. This is the [checkbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/).
+- **A checkbox for all:** list the `id` of each checkbox that it changes in its `aria-controls`.
+- **Text in a card:** all of it is the name of the checkbox, also a badge or a price. Only a `CheckboxCardDescription` is read after the name. Hide pictures and icons that show the same as the label.
+- **Errors:** say in words what’s wrong and how to fix it, in an `InputError` after the field. Add its `id` to the `aria-describedby` of the field, and set `aria-invalid` only while the error shows. With `required`, a screen reader also says that the form needs the checkbox.
+- **Limits and counts:** when people can check only a few options, say so in an element with `role="status"`, and also why the others are disabled. A screen reader then reads it while the focus stays. Do the same for the number of results of a filter.
+- **A field for one option:** put it right after the checkbox, so Tab moves into it. Leave the focus on the checkbox when the field shows, because a move of the focus [can confuse people](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html).
+- **Switches:** most screen readers say on or off. Some say checked or not checked, which is also right.
