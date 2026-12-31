@@ -34,6 +34,10 @@ import type { CopyPromptFeedback } from "#app/components/copy-prompt-button.reac
 import { CopyPromptButton } from "#app/components/copy-prompt-button.react.tsx";
 import { playCopyPromptMotion } from "#app/components/copy-prompt-motion.ts";
 import { McpArt } from "#app/components/mcp-art.react.tsx";
+import {
+  panelButtonProps,
+  panelOutlineButtonProps,
+} from "#app/components/panel-button-props.ts";
 import { PlusBadge } from "#app/components/plus-badge.react.tsx";
 import { PlusOffer } from "#app/components/plus-offer.react.tsx";
 import { getCliCommand } from "#app/lib/cli.ts";
@@ -257,17 +261,6 @@ function Description({ className, children }: DescriptionProps) {
   );
 }
 
-// The panel has square parts, and its buttons keep round corners.
-const buttonProps = { $rounded: "lg", $forceRounded: true } as const;
-
-// The buttons beside the main one.
-const outlineProps = {
-  ...buttonProps,
-  $border: true,
-  $borderType: "inset",
-  $edgeWeight: 20,
-} as const;
-
 function getMcpDescription(released: boolean, locked: boolean) {
   if (!released) {
     return "Your agent and the command line get this example with the next release.";
@@ -291,27 +284,30 @@ function McpHeader({ released, locked, headingLevel }: McpHeaderProps) {
   return (
     <div
       className={cx(
-        "relative isolate overflow-clip @3xl/panel:flex @3xl/panel:flex-1 @3xl/panel:flex-col @3xl/panel:justify-end",
+        "relative isolate overflow-clip",
+        // In a column of its own, the picture has a band above the text. The
+        // command stays close to the prompt, so the band has a limit, and it
+        // gets lower before the parts below it leave the panel.
+        "@3xl/panel:[--band:clamp(0.75rem,min(34cqh,100cqh-20rem),18rem)]",
         !released && "pb-4",
       )}
     >
-      {/* The square is at the end of the part, or in the middle of the space
-          above the text in a column of its own. That space gets smaller with
-          the panel, and a low panel has no room for the square. */}
-      <McpArt className="absolute -top-42 -right-42 -z-1 @3xl/panel:top-[calc(50%-18rem)] @3xl/panel:right-[calc(50%-15rem)] @3xl/panel:[@container_panel_(height<22rem)]:hidden" />
+      {/* The square is at the end of the part, or in the middle of the band. A
+          low panel has no room for it. */}
+      <McpArt className="absolute -top-42 -right-42 -z-1 @3xl/panel:top-[calc(var(--band)/2-15rem)] @3xl/panel:right-[calc(50%-15rem)] @3xl/panel:mask-b-from-[calc(50%+2.5rem)] @3xl/panel:mask-b-to-[calc(50%+6.5rem)] @3xl/panel:[@container_panel_(height<26rem)]:hidden" />
       <div
         className={cx(
-          "flex flex-col gap-1 px-4 pt-20 @3xl/panel:pt-3",
+          "flex flex-col gap-1 px-4 pt-20 @3xl/panel:pt-(--band) wide-panel:gap-2 wide-panel:px-6",
           released && "pb-1",
         )}
       >
-        <div className="flex items-center gap-2 text-2xl">
+        <div className="flex items-center gap-2 text-2xl wide-panel:text-3xl">
           <Heading level={headingLevel} className="font-semibold">
             Ariakit MCP
           </Heading>
           <PlusBadge />
         </div>
-        <Description className="max-w-56 @3xl/panel:max-w-64">
+        <Description className="max-w-56 @3xl/panel:max-w-64 wide-panel:max-w-88 wide-panel:text-base/normal">
           {getMcpDescription(released, locked)}
         </Description>
       </div>
@@ -328,6 +324,7 @@ interface PartProps {
   /** The button at the end of the title. */
   action?: ReactNode;
   className?: string;
+  headerClassName?: string;
   children: ReactNode;
 }
 
@@ -343,6 +340,7 @@ function Part({
   description,
   action,
   className,
+  headerClassName,
   children,
 }: PartProps) {
   return (
@@ -356,7 +354,12 @@ function Part({
         className,
       )}
     >
-      <div className="flex items-start gap-2 p-1.5 ps-[0.8125rem] pe-1">
+      <div
+        className={cx(
+          "flex items-start gap-2 p-1.5 ps-4 pe-1",
+          headerClassName,
+        )}
+      >
         <div className="flex min-w-0 flex-1 flex-col gap-1 py-1.5">
           <Heading
             level={headingLevel}
@@ -366,7 +369,11 @@ function Part({
             <span className="flex-none ak-ink-60 [&>svg]:size-4">{icon}</span>
             {title}
           </Heading>
-          {description && <Description>{description}</Description>}
+          {description && (
+            <Description className="wide-panel:text-sm/normal">
+              {description}
+            </Description>
+          )}
         </div>
         {action}
       </div>
@@ -397,6 +404,7 @@ function RefusalContent({ reason, sectionId }: RefusalContentProps) {
       </span>
       {reason !== "unsaved" && (
         <Button
+          {...panelButtonProps}
           $size="sm"
           $lightnessPush
           render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
@@ -406,6 +414,7 @@ function RefusalContent({ reason, sectionId }: RefusalContentProps) {
       )}
       {reason === "signedOut" && (
         <Button
+          {...panelButtonProps}
           $size="sm"
           $lightnessPush
           render={<a href={getSignInPath(sectionId)} {...newDocumentProps} />}
@@ -479,7 +488,12 @@ function Code({ code, sectionId, headingLevel }: CodeProps) {
               {/* An alert, so screen readers announce the failure when it
                 shows. */}
               <span role="alert">Couldn't load the code.</span>
-              <Button $size="sm" $lightnessPush onClick={retry}>
+              <Button
+                {...panelButtonProps}
+                $size="sm"
+                $lightnessPush
+                onClick={retry}
+              >
                 Try again
               </Button>
             </>
@@ -500,6 +514,7 @@ function Code({ code, sectionId, headingLevel }: CodeProps) {
           label="Copy code"
           value={data?.text ?? ""}
           disabled={!data}
+          {...panelButtonProps}
         />
       }
     >
@@ -556,27 +571,48 @@ interface CommandProps {
 
 /** The command that adds the example. */
 function Command({ name, html, docked }: CommandProps) {
-  // Beside the button, the command looks like a control. In its part, the part
-  // is its box.
-  const blockProps = docked
-    ? ({ $rounded: "lg", $forceRounded: true } as const)
-    : ({ $rounded: "none", $border: false } as const);
+  const copyProps = {
+    value: getCliCommand(`add ${name}`),
+    label: "Copy command",
+  };
+  // Beside the button, the command looks like a control.
+  if (docked) {
+    return (
+      <CodeBlock {...panelButtonProps}>
+        <CodeBlockCode
+          html={html}
+          copy={copyProps}
+          $prompt
+          // The line of the button without the two edges of the block, so both
+          // are as tall.
+          $leading="calc(1.25rem - 2px)"
+          // The row has no room for a scrollbar. The end of a long command
+          // fades out, which shows that there is more.
+          $scrollbar="none"
+          aria-label="Command"
+        />
+      </CodeBlock>
+    );
+  }
+  // In its part, the part is its box. Its button has the size and the place of
+  // the one that copies the code. The code has some space of its own at the
+  // start, and the rest lines it up with the title.
   return (
-    <CodeBlock {...blockProps}>
-      <CodeBlockCode
-        html={html}
-        copy={{ value: getCliCommand(`add ${name}`), label: "Copy command" }}
-        $prompt
-        $lighten={docked ? undefined : false}
-        // The line of the button without the two edges of the block, so both
-        // are as tall.
-        $leading={docked ? "calc(1.25rem - 2px)" : undefined}
-        // The row has no room for a scrollbar. The end of a long command fades
-        // out, which shows that there is more.
-        $scrollbar={docked ? "none" : undefined}
-        aria-label="Command"
-      />
-    </CodeBlock>
+    <div className="flex items-center gap-2 ps-0.75 pe-1 pb-1.5 wide-panel:ps-2.75">
+      <CodeBlock $rounded="none" $border={false} className="min-w-0 flex-1">
+        <CodeBlockCode
+          html={html}
+          $prompt
+          $lighten={false}
+          // The end of a long command fades out before the button, over the
+          // padding of the code, so the last letters are clear after a scroll.
+          // A mask on the box around the scroll area would hide its focus ring.
+          className="[&>pre]:mask-r-from-[calc(100%-0.8125rem)]"
+          aria-label="Command"
+        />
+      </CodeBlock>
+      <CopyButton {...copyProps} {...panelButtonProps} />
+    </div>
   );
 }
 
@@ -758,6 +794,8 @@ function PanelContent({
       // one is at the end, under the buttons in the bar that it answers to.
       content={{
         className: cx(
+          // The row that stays is over the parts, and under the scrollbar.
+          "isolate",
           cliName &&
             "@3xl/panel:grid @3xl/panel:min-h-full @3xl/panel:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]",
         ),
@@ -768,15 +806,8 @@ function PanelContent({
         // must not end with the parts around it. A column of its own stays
         // whole without a scroll area. When the panel is too low for it, it
         // scrolls with the code until its end shows, because it sticks there.
-        <div className="contents @3xl/panel:sticky @3xl/panel:bottom-0 @3xl/panel:z-1 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:flex @3xl/panel:min-h-[100cqh] @3xl/panel:flex-col @3xl/panel:self-end @3xl/panel:border-s @3xl/panel:border-(--ak-edge)">
-          <div
-            className={cx(
-              "contents text-sm",
-              // It fills the column, with its text and buttons at the
-              // end, next to the other part.
-              "@3xl/panel:relative @3xl/panel:flex @3xl/panel:flex-[1_0_auto] @3xl/panel:flex-col @3xl/panel:pb-1.5",
-            )}
-          >
+        <div className="contents @3xl/panel:sticky @3xl/panel:bottom-0 @3xl/panel:z-1 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:block @3xl/panel:min-h-[100cqh] @3xl/panel:self-end @3xl/panel:border-s @3xl/panel:border-(--ak-edge)">
+          <div className="contents text-sm @3xl/panel:block @3xl/panel:pb-1.5 wide-panel:pb-5">
             <McpHeader
               released={released}
               locked={locked}
@@ -786,7 +817,7 @@ function PanelContent({
               <div
                 ref={rowRef}
                 className={cx(
-                  "sticky top-0 z-3 flex h-(--panel-row) flex-none items-center gap-2 px-4 @3xl/panel:relative",
+                  "sticky top-0 z-3 flex h-(--panel-row) flex-none items-center gap-2 px-4 @3xl/panel:relative wide-panel:h-16 wide-panel:px-6 wide-panel:text-base",
                   // The parts below fade out under it as they scroll, like the
                   // page under a bar.
                   "@max-3xl/panel:bg-(--ak-layer) @max-3xl/panel:after:opacity-(--dock,0) @3xl/panel:after:hidden",
@@ -795,7 +826,7 @@ function PanelContent({
               >
                 {locked ? (
                   <Button
-                    {...buttonProps}
+                    {...panelButtonProps}
                     $layer="brand"
                     render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
                     className="flex-none"
@@ -807,7 +838,7 @@ function PanelContent({
                     ref={promptRef}
                     feedback={promptSourceRef ? undefined : promptFeedback}
                     onClick={onCopyPrompt}
-                    {...buttonProps}
+                    {...panelButtonProps}
                     $layer="brand"
                     className="flex-none"
                   />
@@ -823,7 +854,7 @@ function PanelContent({
                   >
                     {!locked && (
                       <Button
-                        {...outlineProps}
+                        {...panelOutlineButtonProps}
                         render={<a href={`${CLI_GUIDE_PATH}#mcp-server`} />}
                       >
                         Set up the server
@@ -831,7 +862,7 @@ function PanelContent({
                     )}
                     {access === "signedOut" && (
                       <Button
-                        {...outlineProps}
+                        {...panelOutlineButtonProps}
                         render={
                           <a
                             href={getSignInPath(sectionId)}
@@ -861,7 +892,10 @@ function PanelContent({
               title="Command line"
               headingLevel={headingLevel}
               description="Adds the example with its components, and installs their packages."
-              className="border-t"
+              // In a low panel, the part ends at the edge of the card, which
+              // has a line of its own.
+              className="border-t @3xl/panel:[@container_panel_(height>=34rem)]:border-b"
+              headerClassName="wide-panel:px-6 wide-panel:pt-3"
             >
               <div
                 ref={commandRef}

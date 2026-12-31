@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { getExamplePrompt } from "#app/lib/example-prompt.ts";
 import { test } from "#app/test-utils/fixtures.ts";
@@ -20,6 +21,7 @@ import {
   getCode,
   getCodeButton,
   getCommand,
+  getCommandPart,
   leaveAndReturn,
   openCode,
   routeAccess,
@@ -217,9 +219,11 @@ test("the panel has the command and a link to the setup", async ({
   await gotoAndSettle(page, "/react/recipes/dialog/");
   const card = await getCard(page, "Side Sheet");
   await card.getByRole("button", { name: "Copy prompt" }).click();
-  const command = getCommand(card);
-  await command.getByRole("button", { name: "Copy command" }).click();
-  await expect(command.getByRole("button", { name: "Copied" })).toBeVisible();
+  const commandPart = getCommandPart(card);
+  await commandPart.getByRole("button", { name: "Copy command" }).click();
+  await expect(
+    commandPart.getByRole("button", { name: "Copied" }),
+  ).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     "npx ariakit@latest add dialog/side-sheet",
   );
@@ -228,6 +232,34 @@ test("the panel has the command and a link to the setup", async ({
   await expect(
     page.getByRole("heading", { name: "MCP server", exact: true }),
   ).toBeInViewport();
+});
+
+test("the buttons that copy the command and the code are the same", async ({
+  page,
+}) => {
+  // The parts of the panel are below each other in a narrow card.
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await gotoAndSettle(page, "/react/recipes/badge/");
+  const card = await getCard(page, "Badge");
+  await card.getByRole("button", { name: "Copy prompt" }).click();
+  // The button waits for the code. The panel loads first, so the wait uses the
+  // test budget.
+  await getCode(card).waitFor();
+  await expect(getCode(card)).toContainText("export default");
+  const getLook = (button: Locator) =>
+    button.evaluate((element) => {
+      const { x, width, height } = element.getBoundingClientRect();
+      const { borderRadius } = getComputedStyle(element);
+      return { x, width, height, borderRadius };
+    });
+  const look = await getLook(
+    getCommandPart(card).getByRole("button", { name: "Copy command" }),
+  );
+  // The panel is square, and its buttons are not.
+  expect(Number.parseFloat(look.borderRadius)).toBeGreaterThan(5);
+  expect(
+    await getLook(card.getByRole("button", { name: "Copy code" })),
+  ).toEqual(look);
 });
 
 test("the panel says when an example comes with the next release", async ({

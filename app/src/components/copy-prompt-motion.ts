@@ -45,13 +45,14 @@ export async function playCopyPromptMotion({
   const rest =
     slide.getBoundingClientRect().top -
     slide.parentElement.getBoundingClientRect().top;
-  // The places of the icons in both buttons.
+  // The places of the icons in both buttons, which can have different sizes. An
+  // icon is as far from the start of its button as from its top.
   const a = {
-    x: start.x - cardBox.x + 17,
+    x: start.x - cardBox.x + start.height / 2,
     y: start.y - cardBox.y + start.height / 2,
   };
   const b = {
-    x: end.x - cardBox.x + 17,
+    x: end.x - cardBox.x + end.height / 2,
     y: end.y - cardBox.y - rest + end.height / 2,
   };
   const top = Math.min(a.y, b.y) - 6;
