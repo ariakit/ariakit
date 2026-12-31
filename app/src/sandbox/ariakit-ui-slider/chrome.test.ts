@@ -466,6 +466,21 @@ test("shows the focused thumb of a range with text inside in forced colors", asy
   await expect.element(getThumb(end)).toHaveStyle("outline-style: none");
 });
 
+// The browser maps the pointer to a value with the width of the native thumb.
+// The one of the system is wider than a pin.
+test("puts the thumb of a range under the pointer in forced colors", async () => {
+  const start = page.getByRole("slider", { name: "Split pin start" });
+  await commands.emulateMedia({ forcedColors: "active" });
+  const thumb = getThumb(start);
+  await expect.element(thumb).toBeVisible();
+  const box = start.element().getBoundingClientRect();
+  const { width } = thumb.getBoundingClientRect();
+  const x = width / 2 + 0.05 * (box.width - width);
+  await start.click({ position: { x, y: box.height / 2 } });
+  await expect.element(start).toHaveValue("5");
+  expect(getCenterX(thumb)).toBeCloseTo(box.x + x, 0);
+});
+
 test("keeps the native input of a range hidden when it has a class name", async () => {
   const scope = page.getByRole("article", { name: "Range steps" });
   const start = scope.getByRole("slider", { name: "Shortest" });

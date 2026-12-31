@@ -54,9 +54,15 @@
   }
 
   &::-moz-range-thumb {
-    @apply border-0;
+    box-sizing: border-box;
     width: var(--slider-thumb-box);
     height: var(--slider-thumb-size);
+
+    /* Forced colors keep the border of the browser. A border rule would make
+       Firefox draw the native control of a slider without its track. */
+    @variant not-forced-colors {
+      @apply border-0;
+    }
   }
 
   &::-webkit-slider-thumb {
@@ -70,8 +76,14 @@
   .ui-slider--range > & {
     @variant forced-colors {
       /* Two native controls would fill the track up to each of the thumbs, so a
-         range keeps its drawn parts, in system colors. */
+         range keeps its drawn parts, in system colors, and the native thumbs
+         keep the size of the drawn ones. */
+      appearance: none;
       opacity: 0;
+
+      &::-webkit-slider-thumb {
+        appearance: none;
+      }
     }
   }
 

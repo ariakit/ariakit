@@ -109,13 +109,14 @@ export const slider = cv({
 /**
  * The native range input of a slider. It has no paint, and its thumb has the
  * size of the drawn thumb, so the value under the pointer is the value that the
- * drawn thumb shows. Forced colors show the native control instead.
+ * drawn thumb shows. In forced colors, a slider with one thumb shows the native
+ * control instead, and a range keeps its drawn parts.
  */
 export const sliderInput = cv({
   class: [
     "ui-slider-input",
     // Use classes so forced colors can override caller styles and expose the
-    // native slider.
+    // native slider. The CSS of a range overrides these classes.
     "forced-colors:opacity-100 forced-colors:appearance-auto",
     "forced-colors:[&::-webkit-slider-thumb]:appearance-auto",
   ],
