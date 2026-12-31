@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   formatSliderValues,
   getNearestSliderValue,
+  getSliderLargeStep,
   getSliderLimits,
   getSliderMarks,
   getSliderRatio,
@@ -18,6 +19,18 @@ test("getSliderLimits falls back to the defaults of a native range input", () =>
     max: 5,
     step: "any",
   });
+});
+
+test("getSliderLargeStep returns whole steps near a tenth of the range", () => {
+  const largeStep = (min: number, max: number, step: number | "any") =>
+    getSliderLargeStep({ min, max, step });
+  expect(largeStep(0, 100, 1)).toBe(10);
+  expect(largeStep(0, 600, 10)).toBe(60);
+  expect(largeStep(-20, 4, 1)).toBe(2);
+  expect(largeStep(0, 5, 1)).toBe(1);
+  expect(largeStep(0, 100, 30)).toBe(30);
+  expect(largeStep(0, 1, "any")).toBe(0.1);
+  expect(largeStep(10, 0, 1)).toBe(0);
 });
 
 test("getNearestSliderValue rounds like a native range input", () => {

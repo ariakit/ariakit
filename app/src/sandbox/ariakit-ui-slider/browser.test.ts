@@ -58,6 +58,59 @@ test("moves the value with arrow keys after a click", async () => {
   await expect.element(slider).toHaveValue("51");
 });
 
+// Browsers move by one step with an arrow key, also with Shift.
+test("moves the value by a tenth of the range with Shift and an arrow key", async () => {
+  const getSlider = (box: string, name: string) =>
+    page.getByRole("article", { name: box }).getByRole("slider", { name });
+  const press = (key: string) => userEvent.keyboard(`{Shift>}{${key}}{/Shift}`);
+
+  const volume = getSlider("Default", "Volume");
+  const thumb = getThumb(volume);
+  const center = getCenterX(thumb);
+  volume.element().focus();
+  await press("ArrowRight");
+  await expect.element(volume).toHaveValue("60");
+  expect(getCenterX(thumb)).toBeGreaterThan(center);
+  await press("ArrowUp");
+  await expect.element(volume).toHaveValue("70");
+  await press("ArrowLeft");
+  await press("ArrowDown");
+  await expect.element(volume).toHaveValue("50");
+
+  const balance = getSlider("Right to left", "Balance");
+  balance.element().focus();
+  await press("ArrowRight");
+  await expect.element(balance).toHaveValue("15");
+  await press("ArrowUp");
+  await expect.element(balance).toHaveValue("25");
+
+  // A tenth of this range is less than one step.
+  const radius = getSlider("Value", "Radius");
+  radius.element().focus();
+  await press("ArrowLeft");
+  await expect.element(radius).toHaveValue("1");
+
+  // The parent keeps this value at 80 or less.
+  const limited = getSlider("Limited value", "Limited volume");
+  limited.element().focus();
+  await press("ArrowRight");
+  await press("ArrowRight");
+  await press("ArrowRight");
+  await expect.element(page.getByText("Volume 80")).toBeVisible();
+  await expect.element(limited).toHaveValue("80");
+
+  // The end thumb is less than a large step away.
+  const opens = getSlider("Range stop", "Opens");
+  const closes = getSlider("Range stop", "Closes");
+  await expect.element(closes).toHaveValue("17");
+  opens.element().focus();
+  await userEvent.keyboard("{End}{ArrowLeft}");
+  await expect.element(opens).toHaveValue("16");
+  await press("ArrowRight");
+  await expect.element(opens).toHaveValue("17");
+  await expect.element(closes).toHaveValue("17");
+});
+
 // The thumb reads the focus of its own input, not the focus of an element
 // before the slider.
 test("shows no focus ring on the thumb when a field before it has focus", async () => {

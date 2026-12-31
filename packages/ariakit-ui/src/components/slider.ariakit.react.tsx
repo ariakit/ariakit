@@ -4,7 +4,7 @@ import {
   useMergeRefs,
   useSafeLayoutEffect,
 } from "@ariakit/react-utils";
-import { getWindow } from "@ariakit/utils";
+import { fireEvent, getWindow } from "@ariakit/utils";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
 import * as React from "react";
@@ -38,6 +38,7 @@ import type { SliderFormat, SliderLimits } from "../utils/slider-value.ts";
 import {
   formatSliderValues,
   getNearestSliderValue,
+  getSliderLargeStep,
   getSliderLimits,
   getSliderMarks,
   getSliderRatio,
@@ -92,6 +93,18 @@ function useSliderFieldContext(name: string) {
 function getInputRatio(input: HTMLInputElement) {
   const { min, max } = input;
   return getSliderRatio(input.valueAsNumber, getSliderLimits({ min, max }));
+}
+
+/**
+ * Returns `1` when an arrow key raises the value, and `-1` when it lowers it.
+ */
+function getArrowDirection(key: string, input: HTMLInputElement) {
+  if (key === "ArrowUp") return 1;
+  if (key === "ArrowDown") return -1;
+  const { direction } = getWindow(input).getComputedStyle(input);
+  if (key === "ArrowRight") return direction === "rtl" ? -1 : 1;
+  if (key === "ArrowLeft") return direction === "rtl" ? 1 : -1;
+  return 0;
 }
 
 /** Calls the function after the form of the input resets. */
@@ -152,7 +165,7 @@ function useSliderInput({
   limitInput,
 }: UseSliderInputParams) {
   const field = React.useContext(SliderFieldContext);
-  const { ref, onChange, ...rest } = props;
+  const { ref, onChange, onKeyDown, ...rest } = props;
   const limits = field?.limits ?? getSliderLimits(rest);
   const { min, max, step } = limits;
   const fieldValue = field?.values[index];
@@ -222,12 +235,36 @@ function useSliderInput({
     onChange?.(event);
   };
 
+  // Browsers move by one step with an arrow key, also with Shift.
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(event);
+    if (event.defaultPrevented) return;
+    if (!event.shiftKey) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const input = event.currentTarget;
+    const direction = getArrowDirection(event.key, input);
+    if (!direction) return;
+    event.preventDefault();
+    const previousValue = input.value;
+    // The input rounds and limits the number. React would ignore the event
+    // after a change of the value property, which it tracks.
+    input.valueAsNumber += direction * getSliderLargeStep(limits);
+    if (input.value === previousValue) return;
+    fireEvent(input, "input", { bubbles: true });
+    fireEvent(input, "change", { bubbles: true });
+  };
+
   return {
     field,
     ratio,
     inputRef,
     limits,
-    inputProps: { ...inputProps, ref: mergedRef, onChange: handleChange },
+    inputProps: {
+      ...inputProps,
+      ref: mergedRef,
+      onChange: handleChange,
+      onKeyDown: handleKeyDown,
+    },
   };
 }
 
@@ -327,9 +364,10 @@ export interface SliderProps extends NativeInputProps, SliderPartsProps {}
  * Renders a native range input over a drawn track, fill, and thumb. Variant
  * props, `className`, `style`, and `dir` go to the wrapper. Every other prop
  * goes to the input, which takes `value` or `defaultValue`, `min`, `max`, and
- * `step`, and calls `onChange` while the value changes. Name the input with
- * `aria-label` or a label element. In a `SliderField`, the field has the value,
- * the limits, the id, and the label.
+ * `step`, and calls `onChange` while the value changes. An arrow key moves the
+ * value by one step, and with Shift by a tenth of the range. Name the input
+ * with `aria-label` or a label element. In a `SliderField`, the field has the
+ * value, the limits, the id, and the label.
  * @example
  * <Slider aria-label="Volume" defaultValue={40} />
  * @example

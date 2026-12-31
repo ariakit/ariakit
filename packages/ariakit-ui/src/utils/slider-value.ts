@@ -85,6 +85,17 @@ export function getSliderValueAt(ratio: number, limits: SliderLimits) {
   return getNearestSliderValue(min + ratio * (max - min), limits);
 }
 
+/**
+ * Returns the distance of a large step: a tenth of the range, as browsers use
+ * for Page Up and Page Down, and at least one step.
+ */
+export function getSliderLargeStep({ min, max, step }: SliderLimits) {
+  if (!(max > min)) return 0;
+  const distance = (max - min) / 10;
+  if (step === "any") return distance;
+  return Math.max(1, Math.round(distance / step)) * step;
+}
+
 interface NumberRangeFormat {
   formatRange(start: number, end: number): string;
 }

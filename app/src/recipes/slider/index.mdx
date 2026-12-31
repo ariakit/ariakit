@@ -64,7 +64,7 @@ Set `$inside` on the field to put the label and the value in the track. The text
 
 ## Accessibility
 
-The slider is a native range input, so it works with a keyboard, a screen reader, and touch, and it goes in the data of a form. Arrow keys change the value by one step, Page Up and Page Down by a larger amount, and Home and End go to the limits. This is the [slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) of the ARIA Authoring Practices Guide.
+The slider is a native range input, so it works with a keyboard, a screen reader, and touch, and it goes in the data of a form. Arrow keys change the value by one step. With Shift, they change it by a tenth of the range, as Page Up and Page Down do. Home and End go to the limits. This is the [slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) of the ARIA Authoring Practices Guide.
 
 With a `format`, the input has the formatted text in `aria-valuetext`, such as "20.5°C" or "High", so a screen reader reads more than a number. `SliderValue` is hidden from screen readers, because the slider already has the formatted value. The marks are hidden for the same reason.
 
