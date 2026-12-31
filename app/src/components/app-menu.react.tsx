@@ -18,7 +18,7 @@ import {
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import { ChevronDown, TextAlignEnd } from "lucide-react";
 import type { MouseEvent, ReactElement, ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppNavigation } from "#app/components/app-navigation.react.tsx";
 import type { AppNavigationProps } from "#app/components/app-navigation.react.tsx";
 import { AppToc } from "#app/components/app-toc.react.tsx";
@@ -39,6 +39,7 @@ interface SheetProps {
  */
 function Sheet({ label, button, children }: SheetProps) {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   // The page must not scroll under the sheet. The scroll lock of a modal dialog
   // moves the page on iOS, which would take the sticky bar away.
@@ -51,14 +52,20 @@ function Sheet({ label, button, children }: SheetProps) {
     };
   }, [open]);
 
-  // A wider window hides the bar with its sheets, such as after a person turns
-  // a tablet, so an open one must not come back later.
+  // A wider shell hides the bar with its sheets, such as after a person turns a
+  // tablet, so an open one must not lock the page or come back later. The width
+  // of the window can't tell this, because it includes the scrollbar.
   useEffect(() => {
-    const media = window.matchMedia("(width >= 56rem)");
-    const close = () => setOpen(false);
-    media.addEventListener("change", close);
-    return () => media.removeEventListener("change", close);
-  }, []);
+    if (!open) return;
+    const button = buttonRef.current;
+    if (!button) return;
+    const observer = new ResizeObserver(() => {
+      if (button.getClientRects().length) return;
+      setOpen(false);
+    });
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [open]);
 
   // A link to the page that shows, or to a place on it, loads no other page
   // that would close the sheet.
@@ -70,7 +77,7 @@ function Sheet({ label, button, children }: SheetProps) {
 
   return (
     <DialogProvider open={open} setOpen={setOpen}>
-      <DialogDisclosure render={button} />
+      <DialogDisclosure ref={buttonRef} render={button} />
       <ak.Dialog
         modal={false}
         unmountOnHide

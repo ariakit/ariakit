@@ -326,10 +326,9 @@
   }
 }
 
-/* A wider window has no bar, and so no sheet. */
-@media (width < 56rem) {
-  :root[data-app-sheet-open] {
-    overflow: hidden;
-    scrollbar-gutter: stable;
-  }
+/* The page keeps the room of its scrollbar, so the shell keeps its width, which
+   decides whether it has a bar with sheets. See app-menu.react.tsx. */
+:root[data-app-sheet-open] {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
