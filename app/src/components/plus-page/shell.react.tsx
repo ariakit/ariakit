@@ -292,10 +292,12 @@ function HeaderBox({ name, inert, className, children }: HeaderBoxProps) {
 function Header({ center, end }: Pick<PageShellProps, "center" | "end">) {
   const seatRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const { page, user, mode } = useFlow();
+  const { page, user, previousUser, mode } = useFlow();
+  // A person who wants to use another account is still signed in with this one.
+  const signedIn = !!(user || previousUser);
   const path = useSyncExternalStore(
     subscribe,
-    () => getBackPath(!!user),
+    () => getBackPath(signedIn),
     () => page.sitePath ?? "/",
   );
   useStick(seatRef, ref, { distance: 24 });

@@ -136,6 +136,10 @@ test("a visitor who signs in goes back to the site, and not to the account", asy
   ).toBeVisible();
   // The account has this address now.
   await expect(back).toHaveAttribute("href", "/");
+  // The person keeps the account until the other one signs in.
+  await page.getByRole("link", { name: /use another account$/ }).click();
+  await expect(page.getByRole("link", { name: /^Continue as/ })).toBeVisible();
+  await expect(back).toHaveAttribute("href", "/");
 });
 
 test("a link with the code of a promotion keeps it until the checkout", async ({
