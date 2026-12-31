@@ -726,11 +726,11 @@ test("preview cards hover the trigger of an example that opens on hover", async 
   ).not.toBeFocused();
   // The pointer over the docs page does not reach the frame, so the tooltip
   // stays open. A move in the frame would hide it in a 0ms timer, and the
-  // tooltip would stay displayed for its 250ms exit transition and its 250ms
-  // display transition, so the wait crosses the timer and both transitions.
+  // tooltip would stay displayed for its 120ms exit transition, so the wait
+  // crosses both.
   await page.mouse.move(0, 0, { steps: 4 });
   await flushFrames(page);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(150);
   // A retrying assertion would also pass if the tooltip hid and showed again.
   expect(
     await preview.getByRole("tooltip", { name: "Notifications" }).isVisible(),

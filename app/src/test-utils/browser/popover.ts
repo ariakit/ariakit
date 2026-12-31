@@ -112,3 +112,51 @@ export function trackOpeningFocusMotion() {
     requestAnimationFrame(sample);
   });
 }
+
+/**
+ * Returns how much of its way a popup covers in the first frame of its next
+ * opening or closing, from `0` to `1`. Call it before the action that opens or
+ * closes the popup, and await the result after that action. It moves the
+ * transition to the end of a 60 Hz frame, so a slow runner doesn't change the
+ * result.
+ */
+export function trackFirstFrameProgress() {
+  // The action, such as a locator click, can take long on a slow runner. The
+  // limit stays under the timeout of a test, so that the error shows.
+  const timeout = 15_000;
+  return new Promise<number>((resolve, reject) => {
+    const measure = () => {
+      for (const popup of document.querySelectorAll("[role='dialog']")) {
+        const transition = popup
+          .getAnimations()
+          .find(
+            (animation) =>
+              animation instanceof CSSTransition &&
+              animation.transitionProperty === "opacity",
+          );
+        if (!transition) continue;
+        observer.disconnect();
+        clearTimeout(timeoutId);
+        transition.currentTime = 0;
+        const start = Number(getComputedStyle(popup).opacity);
+        transition.currentTime = 1000 / 60;
+        const end = Number(getComputedStyle(popup).opacity);
+        resolve(Math.abs(end - start));
+        return;
+      }
+    };
+    // Runs right after the change that starts the transition. An event of the
+    // transition waits for a frame, and on a busy runner, the transition can
+    // end before that frame.
+    const observer = new MutationObserver(measure);
+    observer.observe(document, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+    const timeoutId = setTimeout(() => {
+      observer.disconnect();
+      reject(new Error("The popup did not start to open or close"));
+    }, timeout);
+  });
+}

@@ -18,7 +18,7 @@ export const popover = cv({
     // Animate only opacity. A display transition would delay removal of the
     // hidden backdrop. Classes preserve the order with other backdrop
     // utilities.
-    "ui-backdrop:transition-opacity ui-backdrop:duration-250 ui-backdrop:ease-[ease]",
+    "ui-backdrop:transition-opacity ui-backdrop:duration-250 ui-backdrop:ease-out",
     "motion-reduce:ui-backdrop:transition-none",
     // Remove the transition itself so state-specific durations can't delay
     // hiding. The reduced-motion class sorts after caller styles.
