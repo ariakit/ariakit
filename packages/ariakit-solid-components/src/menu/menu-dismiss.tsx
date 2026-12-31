@@ -15,6 +15,7 @@ export function useMenuDismiss<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useMenuDismiss(props: MenuDismissProps = {}) {
   const context = useMenuScopedContext();
+
   return useHovercardDismiss(
     merge(props, {
       get store() {

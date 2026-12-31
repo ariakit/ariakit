@@ -23,6 +23,7 @@ export function useComboboxRow(props: ComboboxRowProps = {}) {
   const store = useComboboxStoreSource(props, "ComboboxRow", context);
   const role = useContext(ComboboxListRoleContext);
   const content = useStoreState(store, "contentElement");
+
   return useCompositeRow<TagName>(
     merge(props, {
       get store() {

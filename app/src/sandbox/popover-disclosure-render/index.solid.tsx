@@ -24,6 +24,7 @@ function InstrumentedPopover({
   const [renderCount, setRenderCount] = createSignal(0);
   let firstDisclosureRef: HTMLSpanElement | undefined;
   let secondDisclosureRef: HTMLSpanElement | undefined;
+
   const props = usePopover({
     store,
     modal,
@@ -95,6 +96,7 @@ function DisclosureElementRenders({
     disclosure();
     return count + 1;
   });
+
   return (
     <output aria-label={`${label} disclosure element renders`}>
       {renderCount()}

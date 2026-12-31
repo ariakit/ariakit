@@ -34,14 +34,17 @@ function menuHasFocus(store: MenubarStore, target: Element) {
   const { compositeElement, items } = store.getState();
   if (!compositeElement) return false;
   if (hasFocusWithin(compositeElement)) return true;
+
   const expanded = items.find(
     ({ element }) =>
       element !== target && element?.getAttribute("aria-expanded") === "true",
   );
   const id = expanded?.element?.getAttribute("aria-controls");
   if (!id) return false;
+
   const menu = getDocument(compositeElement).getElementById(id);
   if (!menu) return false;
+
   return (
     hasFocusWithin(menu) ||
     !!menu.querySelector("[role=menuitem][aria-expanded=true]")
@@ -64,8 +67,10 @@ export function useMenuItem(props: MenuItemProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "MenuItem must be wrapped in a MenuList, Menu or Menubar component.",
     );
+
     return store;
   });
+
   const listHidden = useContext(MenuListHiddenContext);
   const list = useContext(MenuListRoleContext);
   const content = useStoreState(() => {
@@ -73,27 +78,29 @@ export function useMenuItem(props: MenuItemProps = {}) {
     if (list?.store === current) return;
     return "hideAll" in current ? current : undefined;
   }, "contentElement");
+
   const role = createMemo(() => {
     const popup =
       list?.store === store() ? list.role : content()?.getAttribute("role");
     return (getItemRoleByPopupRole(popup) ??
       "menuitem") as MenuItemProps["role"];
   });
+
   const onClick: JSX.EventHandler<HTMLDivElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
-    if (
-      event.defaultPrevented ||
-      isDownloading(event) ||
-      isOpeningInNewTab(event)
-    )
-      return;
+    if (event.defaultPrevented) return;
+    if (isDownloading(event)) return;
+    if (isOpeningInNewTab(event)) return;
+
     const current = store();
     if (!("hideAll" in current)) return;
+
     const popup = event.currentTarget.getAttribute("aria-haspopup");
     if (popup && popup !== "false") return;
     if (isFalsyBooleanCallback(props.hideOnClick, event)) return;
     current.hideAll();
   };
+
   const item = useCompositeItem<TagName>(
     merge(omit(props, "hideOnClick", "focusOnHover", "blurOnHoverEnd"), {
       get store() {
@@ -111,6 +118,7 @@ export function useMenuItem(props: MenuItemProps = {}) {
       onClick,
     }),
   );
+
   return useCompositeHover(
     merge(item, {
       get store() {
@@ -122,14 +130,17 @@ export function useMenuItem(props: MenuItemProps = {}) {
         if (isFalsyBooleanCallback(props.focusOnHover, event)) return false;
         const current = store();
         const target = event.currentTarget;
+
         // A submenu button needs DOM focus so returning to it doesn't dismiss
         // its menu. A menubar only takes focus when it already owns focus.
         if ("hideAll" in current) {
-          if (target.hasAttribute("aria-expanded"))
+          if (target.hasAttribute("aria-expanded")) {
             target.focus({ preventScroll: true });
+          }
           return true;
         }
         if (!menuHasFocus(current, target)) return false;
+
         target.focus({ preventScroll: true });
         return true;
       },

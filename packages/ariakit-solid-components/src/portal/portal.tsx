@@ -54,12 +54,14 @@ function getRootElement(
   if (!(fullscreenElement instanceof HTMLElementClass)) {
     return rootElement;
   }
+
   // When the fullscreen element contains the root, such as when the page itself
   // is in fullscreen, portals in the root are already visible, so they stay
   // there.
   if (contains(fullscreenElement, rootElement)) {
     return rootElement;
   }
+
   // A nested portal node stays in its parent portal node, unless the fullscreen
   // element is inside the parent. The parent can't move into its own
   // descendant, so the nested portal node must be inside the fullscreen element
@@ -85,6 +87,7 @@ function getPortalContextElement({
   if (typeof portalElement === "function") return null;
   const element = getContextElement?.();
   if (!element?.isConnected) return null;
+
   // A Solid tree can render parts of it into other documents, such as a
   // same-origin iframe or a popup window. An element in one of them can be away
   // from the place of the portal in the Solid tree, so only the placeholder can
@@ -103,6 +106,7 @@ function getPortalElement(
   if (typeof portalElement === "function") {
     return portalElement(element);
   }
+
   return portalElement;
 }
 
@@ -113,15 +117,19 @@ function followFullscreen(
   parentPortalNode: HTMLElement | null,
 ) {
   const doc = getDocument(portalNode);
+
   const onFullscreenChange = () => {
     const rootElement = getRootElement(portalNode, parentPortalNode);
     if (portalNode.parentElement === rootElement) return;
+
     // The fullscreen element is inside this portal node, so the node is already
     // visible, and a node can't be appended to its own descendant.
     if (contains(portalNode, rootElement)) return;
     rootElement.appendChild(portalNode);
   };
+
   doc.addEventListener("fullscreenchange", onFullscreenChange);
+
   return () => {
     doc.removeEventListener("fullscreenchange", onFullscreenChange);
   };
@@ -135,7 +143,8 @@ function getRandomId() {
 // element that had focus in this document when its window lost focus.
 function keepTabOrder(portalNode: HTMLElement) {
   let blurredActiveElement: Element | null = null;
-  function isFocusOutside(event: FocusEvent) {
+
+  const isFocusOutside = (event: FocusEvent) => {
     return isFocusEventOutside(
       {
         currentTarget: event.currentTarget,
@@ -143,7 +152,7 @@ function keepTabOrder(portalNode: HTMLElement) {
       },
       portalNode,
     );
-  }
+  };
 
   const doc = getDocument(portalNode);
   const win = getWindow(portalNode);
@@ -151,32 +160,38 @@ function keepTabOrder(portalNode: HTMLElement) {
   let clearBlurredRaf = 0;
   const isInPortal = (element: Element | null) =>
     !!element && contains(portalNode, element);
+
   const onFocus = (event: FocusEvent) => {
     if (!isFocusOutside(event)) {
       return;
     }
+
     const focusing = event.type === "focusin";
     cancelAnimationFrame(raf);
     if (focusing) {
       return restoreFocusIn(portalNode);
     }
+
     // Wait for the next frame to allow tabindex changes after the focus event.
     raf = requestAnimationFrame(() => {
       disableFocusIn(portalNode, true);
     });
   };
+
   // Chrome fires no focus events on an iframe element when focus moves into or
   // out of its document, but the window blurs and focuses.
   const onWindowBlur = () => {
     cancelAnimationFrame(clearBlurredRaf);
     const activeElement = doc.activeElement;
     blurredActiveElement = activeElement;
+
     // Focus moved into an iframe in the portal, either from a portal element or
     // with the pointer after the tab stops were disabled.
     if (!isInPortal(activeElement)) return;
     cancelAnimationFrame(raf);
     restoreFocusIn(portalNode);
   };
+
   const onWindowFocus = () => {
     // The focus events that bring focus back to this document run in the same
     // task as this one. Forget the element after them so that later focus
@@ -184,6 +199,7 @@ function keepTabOrder(portalNode: HTMLElement) {
     clearBlurredRaf = requestAnimationFrame(() => {
       const previous = blurredActiveElement;
       blurredActiveElement = null;
+
       // Focus that leaves an iframe in the portal for an element outside it,
       // such as with a click, fires no focusout event in the portal.
       if (!isInPortal(previous)) return;
@@ -191,12 +207,14 @@ function keepTabOrder(portalNode: HTMLElement) {
       disableFocusIn(portalNode, true);
     });
   };
+
   // Restore tab stops in capture before the inner traps handle focusin. Native
   // focus would run too early on reentry after a frame outside.
   portalNode.addEventListener("focusin", onFocus, true);
   portalNode.addEventListener("focusout", onFocus, true);
   win.addEventListener("blur", onWindowBlur);
   win.addEventListener("focus", onWindowFocus);
+
   const cleanup = () => {
     cancelAnimationFrame(raf);
     cancelAnimationFrame(clearBlurredRaf);
@@ -206,12 +224,14 @@ function keepTabOrder(portalNode: HTMLElement) {
     win.removeEventListener("blur", onWindowBlur);
     win.removeEventListener("focus", onWindowFocus);
   };
+
   return { isFocusOutside, cleanup };
 }
 
 function Anchor(props: { anchor: Element; children: JSX.Element }) {
   const node = getDocument(props.anchor).createElement("span");
   node.style.position = "fixed";
+
   createEffect(
     () => props.anchor,
     (anchor) => {
@@ -219,6 +239,7 @@ function Anchor(props: { anchor: Element; children: JSX.Element }) {
       return () => node.remove();
     },
   );
+
   return <SolidPortal mount={node}>{props.children}</SolidPortal>;
 }
 
@@ -245,24 +266,31 @@ function PortalContent(props: {
       if (!enabled) return;
       const order = keepTabOrder(props.node);
       isFocusOutside = order.isFocusOutside;
+
       return () => {
         cancelAnimationFrame(frame);
         order.cleanup();
+
         // Closed popovers restore their tab stops on reentry. A visible portal
         // that opts out of tab management needs its controls back immediately.
-        if (!props.getElement()?.hidden) restoreFocusIn(props.node);
+        if (!props.getElement()?.hidden) {
+          restoreFocusIn(props.node);
+        }
       };
     },
   );
+
   onCleanup(() => {
     disposed = true;
   });
 
-  function queueFocus(element?: HTMLElement | null) {
+  const queueFocus = (element?: HTMLElement | null) => {
     queueMicrotask(() => {
-      if (!disposed && props.preserveTabOrder) element?.focus();
+      if (!disposed && props.preserveTabOrder) {
+        element?.focus();
+      }
     });
-  }
+  };
 
   const outerTraps = () => (
     <>
@@ -291,7 +319,10 @@ function PortalContent(props: {
         class="__focus-trap-outer-after"
         onFocusOut={() => cancelAnimationFrame(frame)}
         onFocusIn={(event) => {
-          if (isFocusOutside(event)) return queueFocus(innerAfter);
+          if (isFocusOutside(event)) {
+            return queueFocus(innerAfter);
+          }
+
           const nextTabbable = getNextTabbable();
           // At the end of the document, wait for the portal's own tab stops to
           // be disabled before looking for the next one.
@@ -299,6 +330,7 @@ function PortalContent(props: {
             frame = requestAnimationFrame(() => getNextTabbable()?.focus());
             return;
           }
+
           queueFocus(nextTabbable);
         }}
       />
@@ -363,7 +395,11 @@ export function usePortal(props: PortalProps = {}) {
   });
 
   const contextElement = createMemo(() => {
-    if (isServer || isHydrating() || !enabled() || portalNode()) return null;
+    if (isServer) return null;
+    if (isHydrating()) return null;
+    if (!enabled()) return null;
+    if (portalNode()) return null;
+
     return getPortalContextElement({
       portalElement: portalElement(),
       getContextElement: props.unstable_getContextElement,
@@ -375,20 +411,28 @@ export function usePortal(props: PortalProps = {}) {
   let attached:
     | { node: HTMLElement; ref: PortalOptions["portalRef"]; detach: () => void }
     | undefined;
-  function attach(node: HTMLElement, ref: PortalOptions["portalRef"]) {
+
+  const attach = (node: HTMLElement, ref: PortalOptions["portalRef"]) => {
     const cleanup = typeof ref === "function" ? ref(node) : undefined;
-    if (ref && typeof ref !== "function") ref.current = node;
+    if (ref && typeof ref !== "function") {
+      ref.current = node;
+    }
     attached = {
       node,
       ref,
       detach() {
-        if (typeof cleanup === "function") cleanup();
-        else if (typeof ref === "function") ref(null);
-        else if (ref) ref.current = null;
+        if (typeof cleanup === "function") {
+          cleanup();
+        } else if (typeof ref === "function") {
+          ref(null);
+        } else if (ref) {
+          ref.current = null;
+        }
+
         attached = undefined;
       },
     };
-  }
+  };
 
   createEffect(
     () => enabled() && { target: portalElement() },
@@ -400,25 +444,35 @@ export function usePortal(props: PortalProps = {}) {
         setPortalNode(null);
         return;
       }
+
       const connected = node.isConnected;
-      if (!connected) getRootElement(origin, context).appendChild(node);
+      if (!connected) {
+        getRootElement(origin, context).appendChild(node);
+      }
       if (!node.id) {
         const id = element ? element.id : untrack(() => props.id);
         node.id = id ? `portal/${id}` : getRandomId();
       }
+
       setPortalNode(node);
       attach(node, untrack(portalRef));
       const stop = options.target ? undefined : followFullscreen(node, context);
+
       return () => {
         stop?.();
         // Ref cleanups must see the node while it is still connected.
         attached?.detach();
-        if (!connected) node.remove();
+        if (!connected) {
+          node.remove();
+        }
       };
     },
   );
+
   createEffect(portalRef, (ref) => {
-    if (!attached || attached.ref === ref) return;
+    if (!attached) return;
+    if (attached.ref === ref) return;
+
     const { node } = attached;
     attached.detach();
     attach(node, ref);
@@ -427,6 +481,7 @@ export function usePortal(props: PortalProps = {}) {
   const wrapInstance: WrapInstance = (render) => {
     const content = () =>
       props.wrapInstance ? props.wrapInstance(render) : render();
+
     return (
       <Show when={enabled()} fallback={content()}>
         <Show

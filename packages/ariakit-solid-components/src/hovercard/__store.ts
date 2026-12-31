@@ -34,12 +34,14 @@ export function createHoverStore(
   ) {
     return createStore(factory, props);
   }
+
   const initial = untrack(() => factory(props).getState());
   // The outer store owns the change callbacks. Register them only once.
   const popover = createPopoverStore(omit(props, "setOpen", "setMounted"));
   const state = createStore(() => createState(initial, popover), props);
   const keys = getKeys(initial).filter((key) => !(key in popover.getState()));
   let first = true;
+
   createRenderEffect(
     () => ({
       parent: props.store,
@@ -58,6 +60,7 @@ export function createHoverStore(
         state.setState(key, () => defaults[key]);
       }
       if (!parent) return;
+
       return chain(
         ...keys.map((key) => {
           if (!(key in parent.getState())) return;
@@ -68,11 +71,13 @@ export function createHoverStore(
           const write = subscribe(state, [key], () => {
             parent.setState(key, () => state.getState()[key]);
           });
+
           return chain(read, write);
         }),
       );
     },
   );
+
   return {
     ...popover,
     ...state,

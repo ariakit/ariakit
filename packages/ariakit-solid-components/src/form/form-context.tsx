@@ -23,6 +23,7 @@ export const FormScopedContextProvider = ctx.ScopedContextProvider;
 
 export function useFormSource(props: { store?: FormStore }, component: string) {
   const context = useFormContext();
+
   return () => {
     const store = props.store ?? context;
     invariant(
@@ -32,6 +33,7 @@ export function useFormSource(props: { store?: FormStore }, component: string) {
           ? "Form must receive a `store` prop or be wrapped in a FormProvider component."
           : `${component} must be wrapped in a Form component.`),
     );
+
     return store;
   };
 }
@@ -74,5 +76,6 @@ export function useFormItem(
       return props.getItem ? props.getItem(next) : next;
     }) satisfies NonNullable<CollectionItemOptions["getItem"]>,
   };
+
   return { store, name, itemProps };
 }

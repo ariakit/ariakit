@@ -15,9 +15,13 @@ function ReportLink() {
   let link: HTMLAnchorElement | undefined;
   const [loaded, setLoaded] = createSignal(false);
   const [hidden, setHidden] = createSignal(false);
+
   createEffect(loaded, (ready) => {
-    if (ready) link?.focus();
+    if (ready) {
+      link?.focus();
+    }
   });
+
   return (
     <>
       <Button onClick={() => setTimeout(() => setLoaded(true))}>
@@ -42,6 +46,7 @@ function ReportLink() {
 export default function Example() {
   const [linkDisabled, setLinkDisabled] = createSignal(false);
   const [focusable, setFocusable] = createSignal(true);
+
   return (
     <div class="flex flex-col items-start gap-4 p-4">
       <Focusable

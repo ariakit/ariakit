@@ -5,6 +5,7 @@ function BasicCheckboxes() {
   const [controlled, setControlled] = createSignal(true);
   const store = Ariakit.createCheckboxStore({ defaultValue: true });
   const valuedStore = Ariakit.createCheckboxStore();
+
   return (
     <section>
       <h2>Basic checkboxes</h2>
@@ -36,11 +37,13 @@ function DynamicCheckboxes() {
     },
     setValue: setAllChecked,
   });
+
   const second = Ariakit.createCheckboxStore({
     get store() {
       return allChecked() ? first : undefined;
     },
   });
+
   return (
     <section>
       <h2>Dynamic store</h2>
@@ -57,6 +60,7 @@ function DynamicCheckboxes() {
 function ButtonCheckbox() {
   const store = Ariakit.createCheckboxStore();
   const checked = Ariakit.useStoreState(store, "value");
+
   return (
     <section>
       <h2>Rendered checkbox</h2>
@@ -72,6 +76,7 @@ function ButtonCheckbox() {
 
 function ForwardedUndefinedCheckbox(props: Ariakit.CheckboxProps<"div">) {
   const rest = omit(props, "role");
+
   return (
     <Ariakit.Checkbox<"div">
       {...rest}
@@ -94,6 +99,7 @@ function RenderPropCheckbox() {
 
 function CustomCheckbox() {
   const [checked, setChecked] = createSignal(true);
+
   return (
     <section>
       <h2>Custom checkbox</h2>

@@ -11,9 +11,9 @@ function Price() {
   return <span>10 {currency}</span>;
 }
 
-const renderPrice: RoleProps["render"] = (props) => (
-  <section role={props.role}>{props.children}</section>
-);
+function renderPrice(props: RoleProps) {
+  return <section role={props.role}>{props.children}</section>;
+}
 
 export default function Example() {
   const [currency, setCurrency] = createSignal("USD");
@@ -24,6 +24,7 @@ export default function Example() {
     EUR: (content) => <Currency value="EUR">{content()}</Currency>,
     GBP: (content) => <Currency value="GBP">{content()}</Currency>,
   };
+
   return (
     <div class="grid gap-3">
       <label>

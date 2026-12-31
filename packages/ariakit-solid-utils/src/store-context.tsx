@@ -11,25 +11,31 @@ type Provider<T> = (props: {
 // mount the same provider or watch the same store multiple times.
 function createProvider<T extends object>(contexts: Set<Provider<T>>) {
   const providers = [...contexts];
-  function StoreProvider(props: {
+
+  const StoreProvider = (props: {
     value: T | undefined;
     children?: JSX.Element;
-  }) {
-    function content(store: T | null) {
-      function nest(index: number): JSX.Element {
+  }) => {
+    const content = (store: T | null) => {
+      const nest = (index: number): JSX.Element => {
         const Provider = providers[index];
-        if (!Provider) return props.children;
+        if (!Provider) {
+          return props.children;
+        }
         return <Provider value={store}>{nest(index + 1)}</Provider>;
-      }
+      };
+
       return nest(0);
-    }
+    };
+
     // A storeless widget must still shadow the outer widget's contexts.
     return (
       <Show when={props.value} keyed fallback={content(null)}>
         {content}
       </Show>
     );
-  }
+  };
+
   StoreProvider.contexts = providers;
   return StoreProvider;
 }
@@ -49,6 +55,7 @@ export function createStoreContext<T extends object>(
   const scopedParents = scopedProviders.flatMap(
     (provider) => provider.contexts,
   );
+
   return {
     useContext: () => useContext(context) ?? undefined,
     useScopedContext: (onlyScoped = false) =>

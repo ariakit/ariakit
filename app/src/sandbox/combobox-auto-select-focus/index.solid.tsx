@@ -5,9 +5,9 @@ export default function Example() {
   const [counter, setCounter] = createSignal(0);
   const [searchValue, setSearchValue] = createSignal("");
 
-  function handleFocus() {
+  const handleFocus = () => {
     setCounter((currentValue) => currentValue + 1);
-  }
+  };
 
   return (
     <Ariakit.ComboboxProvider setValue={(newValue) => setSearchValue(newValue)}>

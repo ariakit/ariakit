@@ -21,9 +21,10 @@ export default function Example() {
 
   // Radix owns positioning and dismissal. Keep the Solid list in the same
   // provider as the input by portalling it into the Radix content node.
-  function attachContent(node: HTMLDivElement | null) {
+  const attachContent = (node: HTMLDivElement | null) => {
     setContent(node);
-  }
+  };
+
   let host!: HTMLDivElement;
   let root: ReturnType<typeof createRoot> | undefined;
   onCleanup(() => root?.unmount());
@@ -48,8 +49,9 @@ export default function Example() {
               if (
                 target === input ||
                 (target instanceof Node && content()?.contains(target))
-              )
+              ) {
                 event.preventDefault();
+              }
             },
           }),
         ),

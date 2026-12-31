@@ -21,6 +21,7 @@ const groups = Array.from({ length: groupCount }, (_, groupIndex) => {
     const itemNumber = groupIndex * itemsPerGroup + itemIndex + 1;
     return { id: `item-${itemNumber}`, label: `Item ${itemNumber}` };
   });
+
   return {
     id: `group-${groupNumber}`,
     label: `Group ${groupNumber}`,

@@ -14,19 +14,20 @@ function Form(props: FormProps) {
   let timer: ReturnType<typeof setTimeout>;
   onSettled(() => () => clearTimeout(timer));
 
-  function onSubmit(event: SubmitEvent) {
+  const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
     setPending(true);
     timer = setTimeout(() => setPending(false), 3000);
-  }
+  };
 
-  function onClick(event: MouseEvent) {
+  const onClick = (event: MouseEvent) => {
     if (props.native && pending()) {
       event.preventDefault();
       return;
     }
+
     setClicks((count) => count + 1);
-  }
+  };
 
   return (
     <form aria-label={props.label} onSubmit={onSubmit}>

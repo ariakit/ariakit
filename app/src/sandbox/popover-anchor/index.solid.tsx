@@ -521,6 +521,7 @@ function ReplacedSelectCase() {
 
 function PopoverContextPlacement() {
   const store = Ariakit.usePopoverContext();
+
   return (
     <output aria-label="Scoped Combobox context">
       {store?.getState().placement}

@@ -36,11 +36,13 @@ export function useDialogDismiss<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useDialogDismiss(props: DialogDismissProps = {}) {
   const context = useDialogScopedContext();
+
   const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
     (props.store ?? context)?.hide();
   };
+
   return useButton(
     merge(omit(props, "store"), {
       get "data-dialog-dismiss"() {

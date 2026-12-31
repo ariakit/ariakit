@@ -22,7 +22,10 @@ export function useSelectHeading(props: SelectHeadingProps = {}) {
   const heading = useContext(SelectHeadingContext);
   const fallback = createUniqueId();
   const id = () => props.id || fallback;
-  if (heading) createRenderEffect(id, heading[1]);
+  if (heading) {
+    createRenderEffect(id, heading[1]);
+  }
+
   return usePopoverHeading(
     merge(props, {
       get id() {

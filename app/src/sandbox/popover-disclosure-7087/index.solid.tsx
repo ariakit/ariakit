@@ -142,6 +142,7 @@ interface SuggestionsPopoverProps {
 // the same churn on every open.
 function SuggestionsPopover({ store }: SuggestionsPopoverProps) {
   const popover = Ariakit.createPopoverStore({ store });
+
   return (
     <Ariakit.Popover
       store={popover}

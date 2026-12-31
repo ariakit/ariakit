@@ -41,6 +41,7 @@ function activateStore(store: TooltipStore) {
     setInstant(store, false);
     hideStore(activeStore);
   }
+
   globalStore.setState("activeStore", store);
 }
 
@@ -51,6 +52,7 @@ function showStore(store: TooltipStore) {
   const { open, mounted } = store.getState();
   store.show();
   if (open) return false;
+
   if (mounted) {
     activateStore(store);
   }
@@ -66,6 +68,7 @@ function hideStore(store: TooltipStore | null) {
   if (!store) return;
   hidingStores.add(store);
   store.hide();
+
   // Another tooltip replaces this one, so mark it while it's still mounted for
   // its exit transition, including one that already started. This lets CSS skip
   // that transition. Marking it before hide() made Escape flaky on a tooltip
@@ -74,6 +77,7 @@ function hideStore(store: TooltipStore | null) {
   if (store.getState().mounted) {
     setInstant(store, true);
   }
+
   // Cleanup runs after `hide()` so controlled `open` props still see this store
   // in `hidingStores` when their batch microtask forces them open again.
   queueMicrotask(() => {
@@ -99,23 +103,30 @@ export function useTooltipAnchor(props: TooltipAnchorProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "TooltipAnchor must receive a `store` prop or be wrapped in a TooltipProvider component.",
     );
+
     return store;
   });
 
   let returningFocus = false;
+
   createRenderEffect(store, (store) => {
     const remove = createRemoveStoreCallback(store);
+
     return chain(
       remove,
       sync(store, ["open"], ({ open }) => {
         const { contentElement } = store.getState();
-        if (open || !contentElement || !hasFocusWithin(contentElement)) return;
+        if (open) return;
+        if (!contentElement) return;
+        if (!hasFocusWithin(contentElement)) return;
+
         // Suppress only the return from this tooltip. Closing a menu that
         // shares its trigger should still reveal the tooltip on keyboard focus.
         returningFocus = true;
         const timer = setTimeout(() => {
           returningFocus = false;
         });
+
         return () => {
           clearTimeout(timer);
           returningFocus = false;
@@ -127,6 +138,7 @@ export function useTooltipAnchor(props: TooltipAnchorProps = {}) {
           return;
         }
         if (globalStore.getState().activeStore !== store) return;
+
         // Keep the skip window alive after the exit transition finishes.
         const timer = setTimeout(remove, store.getState().skipTimeout);
         return () => clearTimeout(timer);
@@ -137,40 +149,50 @@ export function useTooltipAnchor(props: TooltipAnchorProps = {}) {
   // Focusable dispatches a new cancellable focus-visible event on the next
   // frame. Remember if this focus came from Dialog's restoration step.
   let returnedFocus = false;
+
   const onFocus: JSX.EventHandler<HTMLDivElement, FocusEvent> = (event) => {
     callEvent(props.onFocus, event);
     returnedFocus = returningFocus;
   };
+
   const onFocusVisible: NonNullable<TooltipAnchorProps["onFocusVisible"]> = (
     event,
   ) => {
     props.onFocusVisible?.(event);
-    if (event.defaultPrevented || isEscapeKeyEvent(event)) return;
+    if (event.defaultPrevented) return;
+    if (isEscapeKeyEvent(event)) return;
     if (returnedFocus && !("key" in event)) return;
+
     const current = store();
     current.setAnchorElement(event.currentTarget);
     showStore(current);
   };
+
   const onBlur: JSX.EventHandler<HTMLDivElement, FocusEvent> = (event) => {
     callEvent(props.onBlur, event);
     returnedFocus = false;
     if (event.defaultPrevented) return;
-    if (globalStore.getState().activeStore === store())
+    if (globalStore.getState().activeStore === store()) {
       globalStore.setState("activeStore", null);
+    }
   };
+
   const label = useStoreState(store, ["type", "contentElement"], (state) =>
     state.type === "label" ? state.contentElement : null,
   );
 
-  function showOnHoverIntent(element: HTMLElement) {
+  const showOnHoverIntent = (element: HTMLElement) => {
     if (!globalStore.getState().activeStore) return true;
     // Another anchor can take over the same store while a hide is pending. Set
     // it before skipping the normal delayed show path.
     const current = store();
     current.setAnchorElement(element);
-    if (showStore(current)) setInstant(current, true);
+    if (showStore(current)) {
+      setInstant(current, true);
+    }
+
     return false;
-  }
+  };
 
   return useHovercardTrigger<TagName>(
     merge(props, {
@@ -178,8 +200,11 @@ export function useTooltipAnchor(props: TooltipAnchorProps = {}) {
         return store();
       },
       get "aria-labelledby"() {
-        if (props["aria-labelledby"] != null) return props["aria-labelledby"];
+        if (props["aria-labelledby"] != null) {
+          return props["aria-labelledby"];
+        }
         if (props["aria-label"] != null) return undefined;
+
         const node = label();
         if (!node) return undefined;
         return disclosureContentIds.get(node)?.() || node.id;

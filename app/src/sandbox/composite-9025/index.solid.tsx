@@ -27,6 +27,7 @@ interface CreateTaskItemProps {
 function CreateTaskItem({ store, onCreate }: CreateTaskItemProps) {
   const value = ak.useStoreState(store, "value");
   const title = () => value() || "Untitled";
+
   return (
     <ak.ComboboxItem
       store={store}
@@ -51,12 +52,15 @@ function CommandMenu() {
     disclosure: menu,
     resetValueOnHide: true,
   });
+
   const createTask = (title: string) => {
     setTasks((tasks) => [...tasks, { id: tasks.length, title }]);
   };
+
   const search = ak.useStoreState(combobox, "value");
   const matches = () =>
     pages.filter((name) => name.toLowerCase().includes(search().toLowerCase()));
+
   return (
     <section class="grid justify-items-start gap-2">
       <h2>{page()}</h2>
@@ -106,6 +110,7 @@ function CommandMenu() {
 function HideableToolbar() {
   const toolbar = ak.createToolbarStore();
   const [visible, setVisible] = createSignal(true);
+
   return (
     <section class="grid justify-items-start gap-2">
       <ak.Button {...styles(button)} onClick={() => setVisible(!visible())}>
@@ -127,6 +132,7 @@ function HideableToolbar() {
 function CollapsibleToolbar() {
   const toolbar = ak.createToolbarStore();
   const [canUndo, setCanUndo] = createSignal(true);
+
   return (
     <section class="grid justify-items-start gap-2">
       <ak.Button {...styles(button)} onClick={() => setCanUndo(false)}>
@@ -148,6 +154,7 @@ function CollapsibleToolbar() {
 /** Shows the toolbar only after the user asks for it. */
 function HistorySection() {
   const [visible, setVisible] = createSignal(false);
+
   return (
     <Show
       when={visible()}

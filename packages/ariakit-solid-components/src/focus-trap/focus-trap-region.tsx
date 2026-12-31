@@ -29,7 +29,9 @@ export function useFocusTrapRegion(props: FocusTrapRegionProps = {}) {
     if (!container) return;
     const tabbables = getAllTabbableIn(container, true);
     const first = tabbables[0];
-    if (!first) return container.focus();
+    if (!first) {
+      return container.focus();
+    }
     if (event.relatedTarget === first) {
       tabbables.at(-1)?.focus();
     } else {
@@ -41,6 +43,7 @@ export function useFocusTrapRegion(props: FocusTrapRegionProps = {}) {
   // appear, Solid can replace the region with the first trap and reinsert it,
   // losing focus on browsers without Element.moveBefore.
   const marker = isServer ? null : document.createTextNode("");
+
   const wrapInstance: WrapInstance = (element) => (
     <>
       {props.enabled && <FocusTrap onFocusIn={onFocus} />}

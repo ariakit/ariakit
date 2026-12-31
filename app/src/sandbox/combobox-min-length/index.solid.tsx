@@ -8,7 +8,9 @@ export default function Example() {
   createEffect(
     () => open() && value().length < 1,
     (empty) => {
-      if (empty) setOpen(false);
+      if (empty) {
+        setOpen(false);
+      }
     },
   );
 

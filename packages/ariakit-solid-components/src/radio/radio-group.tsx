@@ -25,8 +25,11 @@ function isCheckedRadio(element?: HTMLElement | null) {
   if (!element) return false;
   if (element.localName === "input") {
     const input = element as HTMLInputElement;
-    if (input.type === "radio") return input.checked;
+    if (input.type === "radio") {
+      return input.checked;
+    }
   }
+
   return (
     element.getAttribute("role") === "radio" &&
     element.getAttribute("aria-checked") === "true"
@@ -39,6 +42,7 @@ export function useRadioGroup<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useRadioGroup(props: RadioGroupProps = {}) {
   const context = useRadioProviderContext();
+
   const store = () => {
     const value = props.store ?? context;
     invariant(
@@ -46,12 +50,15 @@ export function useRadioGroup(props: RadioGroupProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "RadioGroup must receive a `store` prop or be wrapped in a RadioProvider component.",
     );
+
     return value;
   };
+
   const parentDisabled = useContext(RadioGroupDisabledContext);
   const disabled = () => parentDisabled() || disabledFromProps(props);
   const [read, notify] = createSignal<void>(undefined, { equals: false });
   const changes = { read, notify };
+
   const wrapInstance: WrapInstance = (render) => (
     <RadioScopedContextProvider value={store()}>
       <RadioGroupDisabledContext value={disabled}>
@@ -66,10 +73,14 @@ export function useRadioGroup(props: RadioGroupProps = {}) {
     event,
   ) => {
     callEvent(props.onBlurCapture, event);
-    if (event.defaultPrevented || !isFocusEventOutside(event)) return;
+    if (event.defaultPrevented) return;
+    if (!isFocusEventOutside(event)) return;
+
     const { renderedItems } = store().getState();
     const checked = renderedItems.find((item) => isCheckedRadio(item.element));
-    if (checked) store().setActiveId(checked.id);
+    if (checked) {
+      store().setActiveId(checked.id);
+    }
   };
 
   const group = useGroup<TagName>(
@@ -84,6 +95,7 @@ export function useRadioGroup(props: RadioGroupProps = {}) {
       wrapInstance,
     }),
   );
+
   return useComposite<TagName>(
     merge(group, {
       get store() {

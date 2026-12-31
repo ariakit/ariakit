@@ -34,6 +34,7 @@ export default function Example() {
         <For each={tags()} keyed={false}>
           {(tag, index) => {
             const name = `tags.${index}`;
+
             return (
               <Show when={tag() != null}>
                 <div>
@@ -60,6 +61,7 @@ export default function Example() {
         <Repeat count={tags2().length}>
           {(index) => {
             const name = `tags2.${index}`;
+
             return (
               <ak.FormInput
                 name={name}
@@ -76,6 +78,7 @@ export default function Example() {
         <Repeat count={emails().length}>
           {(index) => {
             const name = `emails.${index}`;
+
             return (
               <ak.FormInput
                 name={name}
@@ -95,6 +98,7 @@ export default function Example() {
         <For each={versions()} keyed={false}>
           {(version, index) => {
             const name = `c++.${index}`;
+
             return (
               <Show when={version() != null}>
                 <div>

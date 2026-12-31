@@ -68,7 +68,10 @@ function nextWithValue(store: ComboboxStore, next: ComboboxStore["next"]) {
   while (id && !visited.has(id)) {
     const item = store.item(id);
     if (!item) return;
-    if (item.value != null) return id;
+
+    if (item.value != null) {
+      return id;
+    }
     visited.add(id);
     id = next({ activeId: id });
   }
@@ -90,8 +93,10 @@ function NativeSelect(props: {
     const missing = [...selected()].filter((value) => !values.has(value));
     return [...missing, ...values];
   });
+
   const [element, setElement] = createSignal<HTMLSelectElement>();
   const [changed, invalidate] = createSignal(undefined, { equals: false });
+
   // A native form reset should restore the current value. Reconcile selected
   // options as well when a controlled owner declines an autofill request.
   createRenderEffect(
@@ -104,12 +109,18 @@ function NativeSelect(props: {
       if (!node) return;
       for (const option of node.options) {
         const active = selected.has(option.value);
-        if (option.defaultSelected !== active) option.defaultSelected = active;
-        if (option.selected !== active) option.selected = active;
+        if (option.defaultSelected !== active) {
+          option.defaultSelected = active;
+        }
+        if (option.selected !== active) {
+          option.selected = active;
+        }
       }
     },
   );
+
   const options = props.options;
+
   return (
     <select
       ref={setElement}
@@ -158,6 +169,7 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
     "ComboboxSelect",
     useComboboxProviderContext(),
   );
+
   useTrackComboboxSelectPresentation(store);
   const [element, setElement] = createSignal<HTMLButtonElement | undefined>(
     undefined,
@@ -165,6 +177,7 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
   );
   const ref = createMergedRef(props, setElement);
   useComboboxElement(store, "selectElement", element);
+
   const value = useStoreState(store, "selectedValue");
   const open = useStoreState(store, "open");
   const content = useStoreState(store, "contentElement");
@@ -173,11 +186,14 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
     useStoreState(store, "selectLabelElement"),
     "id",
   );
+
   const active = useStoreState(
     store,
     ["inputElement", "activeId", "mounted", "virtualFocus", "items"],
     (state) => {
-      if (state.inputElement || !state.mounted || !state.virtualFocus) return;
+      if (state.inputElement) return;
+      if (!state.mounted) return;
+      if (!state.virtualFocus) return;
       return store().item(state.activeId)?.id;
     },
   );
@@ -185,6 +201,7 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
   const onKeyDown: KeyHandler = (event) => {
     callEvent(props.onKeyDown, event);
     if (event.defaultPrevented) return;
+
     const select = store();
     const { orientation, items, activeId, placement } = select.getState();
     const grid = !!items.find((item) => !item.disabled && item.value != null)
@@ -199,8 +216,9 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
     };
     const next = moves[event.key as keyof typeof moves];
     if (select.getState().open) {
-      if (select.getState().inputElement || select.item(activeId)?.element)
-        return;
+      if (select.getState().inputElement) return;
+      if (select.item(activeId)?.element) return;
+
       const id = next
         ? next()
         : event.key === "Home" || event.key === "PageUp"
@@ -212,12 +230,14 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
         event.preventDefault();
         select.move(id);
       }
+
       return;
     }
     if (next && !isFalsyBooleanCallback(props.moveOnKeyDown, event)) {
       event.preventDefault();
       select.move(nextWithValue(select, next));
     }
+
     const dir = getBasePlacement(placement);
     const show = {
       ArrowUp: dir === "top" || dir === "bottom",
@@ -240,15 +260,16 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
   // to the active option, leaving text and activation to a mounted input.
   const present = usePresentItem(store);
   const presentOpening = usePresentItem(store);
+
   createRenderEffect(store, (current) =>
     sync(current, ["open", "moves"], (state, prev) => {
-      if (!state.open || state.moves !== prev.moves) return;
+      if (!state.open) return;
+      if (state.moves !== prev.moves) return;
+
       const { selectElement } = current.getState();
-      if (
-        !selectElement ||
-        getTreeActiveElement(selectElement) !== selectElement
-      )
-        return;
+      if (!selectElement) return;
+      if (getTreeActiveElement(selectElement) !== selectElement) return;
+
       return presentOpening({
         markedOnly: true,
         requireFocus: true,
@@ -257,14 +278,20 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       });
     }),
   );
+
   const moves = useStoreState(store, "moves");
   const input = useStoreState(store, "inputElement");
+
   createEffect(
     () => ({ store: store(), count: moves(), input: input() }),
     ({ store, count, input }) => {
-      if (input || !count) return;
+      if (input) return;
+      if (!count) return;
+
       const { activeId, selectElement } = store.getState();
-      if (!selectElement || activeId == null) return;
+      if (!selectElement) return;
+      if (activeId == null) return;
+
       return present({
         id: activeId,
         focus: true,
@@ -273,22 +300,18 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       });
     },
   );
-  function proxy(event: KeyboardEvent) {
-    if (
-      event.defaultPrevented ||
-      event.cancelBubble ||
-      event.isComposing ||
-      !isSelfTarget(event)
-    )
-      return;
+
+  const proxy = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
+    if (event.cancelBubble) return;
+    if (event.isComposing) return;
+    if (!isSelfTarget(event)) return;
+
     const current = store();
     const { open, selectElement, inputElement, activeId } = current.getState();
-    if (
-      !open ||
-      !selectElement ||
-      getTreeActiveElement(selectElement) !== selectElement
-    )
-      return;
+    if (!open) return;
+    if (!selectElement) return;
+    if (getTreeActiveElement(selectElement) !== selectElement) return;
     if (
       ["Process", "Unidentified", "Shift", "Control", "Alt", "Meta"].includes(
         event.key,
@@ -309,14 +332,25 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       ].includes(event.key)
     )
       return;
+
     const item = current.item(activeId)?.element;
     if (!item) return;
-    if (!item.hasAttribute("data-focus")) item.focus({ preventScroll: true });
-    if (!fireProxiedKeyboardEvent(item, event)) event.preventDefault();
-  }
+
+    if (!item.hasAttribute("data-focus")) {
+      item.focus({ preventScroll: true });
+    }
+    if (!fireProxiedKeyboardEvent(item, event)) {
+      event.preventDefault();
+    }
+  };
+
   const [focused, setFocused] = createSignal(false);
+
   const wrapInstance: WrapInstance = (render) => {
-    if (!isServer) onCleanup(() => setElement(undefined));
+    if (!isServer) {
+      onCleanup(() => setElement(undefined));
+    }
+
     return (
       <ComboboxScopedContextProvider value={store()}>
         <Show when={!!props.name}>
@@ -335,13 +369,16 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       </ComboboxScopedContextProvider>
     );
   };
+
   const [autofilled, setAutofilled] = createSignal<
     ComboboxStoreSelectedValue | undefined
   >(undefined, { ownedWrite: true });
+
   createRenderEffect(value, (next) => {
     if (isServer) return;
     setAutofilled((previous) => (previous === next ? previous : undefined));
   });
+
   const rest = omit(
     props,
     "name",
@@ -352,6 +389,7 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
     "typeahead",
     "onKeyDownCapture",
   );
+
   const disclosure = usePopoverDisclosure<TagName>(
     merge(rest, {
       get store() {
@@ -378,6 +416,7 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       get "aria-haspopup"() {
         role();
         const popup = getPopupRole(content());
+
         return (
           props["aria-haspopup"] ??
           (typeof popup === "string" ? popup : "listbox")
@@ -415,6 +454,7 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       wrapInstance,
     }),
   );
+
   const typeahead = useCompositeTypeahead<TagName>(
     merge(disclosure, {
       get store() {
@@ -428,21 +468,28 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       },
     }),
   );
+
   let blurTarget: EventTarget | null = null;
+
   createRenderEffect(element, (node) => {
     if (!node) return;
+
     const focus = () => {
       blurTarget = null;
       setFocused(true);
       if (silentlyFocused(node)) return;
+
       const current = store();
       if (current.getState().inputElement) return;
+
       if (!current.getState().virtualFocus) {
         current.setActiveId(null);
         return;
       }
+
       queueMicrotask(() => {
-        if (getTreeActiveElement(node) !== node || current !== store()) return;
+        if (getTreeActiveElement(node) !== node) return;
+        if (current !== store()) return;
         present({
           focus: true,
           markedOnly: true,
@@ -451,16 +498,19 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
         });
       });
     };
+
     const blur = (event: FocusEvent) => {
       // During a native focusout the document may still report body as the
       // active element. Keep the actual destination for the option's blur.
       blurTarget = event.relatedTarget;
       setFocused(false);
     };
+
     node.addEventListener("focusin", focus, true);
     node.addEventListener("focusout", blur, true);
     node.addEventListener("keydown", proxy, true);
     node.addEventListener("keyup", proxy, true);
+
     return () => {
       node.removeEventListener("focusin", focus, true);
       node.removeEventListener("focusout", blur, true);
@@ -468,9 +518,11 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       node.removeEventListener("keyup", proxy, true);
     };
   });
+
   // The option hands DOM focus back to the trigger without blurring. Finish
   // that blur when virtual focus moves to another option or leaves the select.
   let previous: HTMLElement | undefined;
+
   createRenderEffect(
     () => (focused() ? store().item(active())?.element : undefined),
     (node) => {
@@ -478,13 +530,17 @@ export function useComboboxSelect(props: ComboboxSelectProps = {}) {
       previous = node ?? undefined;
       if (last && last !== node) {
         const relatedTarget = node ?? blurTarget ?? getTreeActiveElement(last);
-        if (relatedTarget !== last) fireBlurEvent(last, { relatedTarget });
+        if (relatedTarget !== last) {
+          fireBlurEvent(last, { relatedTarget });
+        }
       }
       if (!node) return;
+
       node.setAttribute("data-focus", "true");
       return () => node.removeAttribute("data-focus");
     },
   );
+
   return typeahead;
 }
 

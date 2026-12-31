@@ -43,24 +43,29 @@ export function useComboboxCancel(props: ComboboxCancelProps = {}) {
     "ComboboxCancel",
     useComboboxProviderContext(),
   );
+
   const composite = useStoreState(store, "compositeElement");
+
   const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
     store().move(null);
     store().setInputValue("");
   };
+
   const id = useAttribute(composite, "id");
   const empty = useStoreState(
     store,
     ["inputValue"],
     (state) => !state.inputValue,
   );
+
   const wrapInstance: WrapInstance = (render) => (
     <Show when={!props.hideWhenEmpty || !empty()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </Show>
   );
+
   return useButton(
     merge(omit(props, "store", "hideWhenEmpty"), {
       get "aria-label"() {

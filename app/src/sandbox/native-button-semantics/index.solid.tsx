@@ -17,6 +17,7 @@ function HookTab() {
 function DisabledLink() {
   const [accessible, setAccessible] = createSignal(false);
   const [opened, setOpened] = createSignal(false);
+
   return (
     <div>
       <Ariakit.Button {...styles(button)} onClick={() => setAccessible(true)}>
@@ -38,12 +39,15 @@ function DisabledLink() {
 
 function SubmitFocusFixture() {
   const [focusable, setFocusable] = createSignal(true);
+
   return (
     <Ariakit.Button
       focusable={focusable()}
       type="submit"
       onKeyDown={(event) => {
-        if (event.key === "f") setFocusable(false);
+        if (event.key === "f") {
+          setFocusable(false);
+        }
       }}
     >
       Submit focus target
@@ -53,6 +57,7 @@ function SubmitFocusFixture() {
 
 export default function Example() {
   const [focusable, setFocusable] = createSignal(true);
+
   return (
     <div>
       <Ariakit.TabProvider>

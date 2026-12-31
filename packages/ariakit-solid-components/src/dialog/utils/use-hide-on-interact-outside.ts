@@ -30,6 +30,7 @@ function isInDocument(target: Element) {
 function isDisclosure(disclosure: Element | null, target: Element) {
   if (!disclosure) return false;
   if (contains(disclosure, target)) return true;
+
   const activeId = target.getAttribute("aria-activedescendant");
   if (activeId) {
     const activeElement = getDocument(target).getElementById(activeId);
@@ -37,13 +38,16 @@ function isDisclosure(disclosure: Element | null, target: Element) {
       return contains(disclosure, activeElement);
     }
   }
+
   return false;
 }
 
 function isMouseEventOnDialog(event: Event | MouseEvent, dialog: Element) {
   if (!("clientY" in event)) return false;
   const rect = dialog.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return false;
+  if (rect.width === 0) return false;
+  if (rect.height === 0) return false;
+
   return (
     rect.top <= event.clientY &&
     event.clientY <= rect.top + rect.height &&
@@ -91,19 +95,24 @@ export function useHideOnInteractOutside(
     const win = getHighestReadableWindow(dialog);
     const doc = getDocument(dialog);
     let previous: EventTargets | undefined;
+
     const onMouseDown = (event: MouseEvent) => {
       previous = getEventTargets(event, dialog);
     };
+
     const onFocus = () => {
       interaction.focused = true;
     };
+
     const onEvent = (event: Event) => {
       const { open, disclosureElement } = store.getState();
       if (!open) return;
+
       const targets = getEventTargets(event, dialog);
       const composed = targets.elements[0];
       const target = targets.rootTarget;
-      if (!isElement(target) || !isInDocument(target)) return;
+      if (!isElement(target)) return;
+      if (!isInDocument(target)) return;
       if (composed && !isInDocument(composed)) return;
       if (
         event.type === "focusin" &&
@@ -112,23 +121,23 @@ export function useHideOnInteractOutside(
       )
         return;
       if (isEventInsideDialog(targets, dialog, disclosureElement)) return;
+
       if (getDocument(target) === doc) {
         if (
           getDocument(composed ?? target) === doc &&
           isMouseEventOnDialog(event, dialog)
         )
           return;
+
         // Once focus has entered, new elements outside the opening snapshot
         // (such as a portalled popup) shouldn't dismiss the dialog.
         if (interaction.focused && !isElementMarked(target, dialog.id)) return;
       }
       if (event.type === "click") {
         // Ignore the opening click and drags that started inside the dialog.
-        if (
-          !previous ||
-          isEventInsideDialog(previous, dialog, disclosureElement)
-        )
-          return;
+        if (!previous) return;
+        if (isEventInsideDialog(previous, dialog, disclosureElement)) return;
+
         const origin = previous.rootTarget;
         if (!isElement(origin)) return;
         if (getDocument(origin) === doc && !isElementMarked(origin, dialog.id))
@@ -136,6 +145,7 @@ export function useHideOnInteractOutside(
       }
       if (event.type === "focusin" && event.target === doc) return;
       if (isFalsyBooleanCallback(props.hideOnInteractOutside, event)) return;
+
       // A controlled parent accepts the backdrop request through its open prop.
       // Solid updates the linked store immediately, before that prop commits.
       // Preserve the opener for the owner's eventual close.
@@ -148,9 +158,13 @@ export function useHideOnInteractOutside(
         (event.type !== "focusin" ||
           (isElement(event.target) && getDocument(event.target) !== doc));
       store.hide();
-      if (store.getState().open) interaction.interactedOutside = false;
+      if (store.getState().open) {
+        interaction.interactedOutside = false;
+      }
     };
+
     dialog.addEventListener("focus", onFocus, true);
+
     return chain(
       () => dialog.removeEventListener("focus", onFocus, true),
       addGlobalEventListener("mousedown", onMouseDown, true, win),

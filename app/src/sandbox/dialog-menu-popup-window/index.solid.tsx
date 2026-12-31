@@ -19,6 +19,7 @@ function Menu() {
 // which document it's in.
 function SettingsDialog() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <>
       {/*

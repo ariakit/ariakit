@@ -21,13 +21,21 @@ function nextValue(
   value: string | number | undefined,
   checked: boolean,
 ) {
-  if (value == null) return Array.isArray(previous) ? previous : checked;
+  if (value == null) {
+    return Array.isArray(previous) ? previous : checked;
+  }
+
   const current = previous ?? [];
   if (!Array.isArray(current)) {
-    if (checked) return value;
+    if (checked) {
+      return value;
+    }
     return current === value ? false : current;
   }
-  if (checked) return current.includes(value) ? current : [...current, value];
+  if (checked) {
+    return current.includes(value) ? current : [...current, value];
+  }
+
   return current.filter((item) => item !== value);
 }
 
@@ -44,21 +52,26 @@ export function useMenuItemCheckbox(props: MenuItemCheckboxProps) {
       process.env.NODE_ENV !== "production" &&
         "MenuItemCheckbox must be wrapped in a MenuList or Menu component.",
     );
+
     return store;
   });
+
   const defaultChecked = untrack(() => props.defaultChecked);
   const value = () =>
     typeof props.value === "object" ? props.value.toString() : props.value;
+
   const field = createMemo(() => ({
     store: store(),
     name: props.name,
     value: value(),
   }));
+
   createEffect(field, ({ store, name, value }) => {
     store.setValue(name, (prev = value == null ? false : []) =>
       defaultChecked ? nextValue(prev, value, true) : prev,
     );
   });
+
   createEffect(
     () => ({ ...field(), checked: props.checked }),
     ({ store, name, value, checked }) => {
@@ -66,13 +79,21 @@ export function useMenuItemCheckbox(props: MenuItemCheckboxProps) {
       store.setValue(name, (prev) => nextValue(prev, value, checked));
     },
   );
+
   const checked = useStoreState(store, ["values"], ({ values }) => {
-    if (props.checked !== undefined) return props.checked;
+    if (props.checked !== undefined) {
+      return props.checked;
+    }
+
     const current = values[props.name];
     const item = value();
-    if (item == null) return current === true;
+    if (item == null) {
+      return current === true;
+    }
+
     return Array.isArray(current) ? current.includes(item) : current === item;
   });
+
   const onChange: JSX.ChangeEventHandler<HTMLInputElement, Event> = (event) => {
     const next = event.currentTarget.checked;
     callEvent(props.onChange, event);
@@ -81,6 +102,7 @@ export function useMenuItemCheckbox(props: MenuItemCheckboxProps) {
       nextValue(prev, value(), props.checked ?? next),
     );
   };
+
   // Isolate the checkbox from any CheckboxProvider outside the menu.
   const checkbox = useCheckbox<TagName>(
     merge(omit(props, "hideOnClick"), {
@@ -94,6 +116,7 @@ export function useMenuItemCheckbox(props: MenuItemCheckboxProps) {
       onChange,
     }),
   );
+
   return useMenuItem(
     merge(checkbox, {
       get store() {

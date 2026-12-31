@@ -22,8 +22,12 @@ type KeyEvent = Parameters<KeyHandler>[0];
 function isNativeClick(event: KeyEvent) {
   if (!event.isTrusted) return false;
   const element = event.currentTarget;
-  if (isButton(element) || element.localName === "summary") return true;
-  if (event.key === "Enter") return element.localName === "a";
+  if (isButton(element)) return true;
+  if (element.localName === "summary") return true;
+
+  if (event.key === "Enter") {
+    return element.localName === "a";
+  }
   return element.localName === "input" || element.localName === "select";
 }
 
@@ -31,8 +35,11 @@ function callHandler(
   handler: JSX.EventHandlerUnion<HTMLButtonElement, KeyboardEvent> | undefined,
   event: KeyEvent,
 ) {
-  if (typeof handler === "function") handler(event);
-  else if (handler) handler[0](handler[1], event);
+  if (typeof handler === "function") {
+    handler(event);
+  } else if (handler) {
+    handler[0](handler[1], event);
+  }
 }
 
 export interface CommandOptions<
@@ -58,36 +65,44 @@ export function useCommand(props: CommandProps = {}) {
   const ref = createMergedRef(props, setElement);
   const [active, setActive] = createSignal(false);
   const disabled = () => disabledFromProps(props);
+
   // A blur or keyup can arrive before the signal update has flushed.
   let pressed = false;
 
-  function cancelPress() {
+  const cancelPress = () => {
     if (!pressed) return;
     pressed = false;
     setActive(false);
-  }
+  };
 
   createEffect(
     () => disabled() || props.clickOnSpace === false,
     (cancel) => {
-      if (cancel) cancelPress();
+      if (cancel) {
+        cancelPress();
+      }
     },
   );
 
   createEffect(element, (node) => {
     if (!node) return;
     node.addEventListener("blur", cancelPress);
+
     return () => {
       node.removeEventListener("blur", cancelPress);
       cancelPress();
     };
   });
 
-  function onKeyDown(event: KeyEvent) {
+  const onKeyDown = (event: KeyEvent) => {
     callHandler(props.onKeyDown, event);
-    if (event.defaultPrevented || disabled() || !isSelfTarget(event)) return;
+    if (event.defaultPrevented) return;
+    if (disabled()) return;
+    if (!isSelfTarget(event)) return;
+
     const node = event.currentTarget;
-    if (isTextField(node) || node.isContentEditable) return;
+    if (isTextField(node)) return;
+    if (node.isContentEditable) return;
     if (event.key !== "Enter" && event.key !== " ") return;
 
     const enter = event.key === "Enter";
@@ -96,32 +111,44 @@ export function useCommand(props: CommandProps = {}) {
       return;
     }
     if (isNativeClick(event)) return;
+
     event.preventDefault();
     if (!enter) {
       pressed = true;
       setActive(true);
       return;
     }
+
     const click = () => fireClickEvent(node, event);
     // Firefox blocks target="_blank" when a synthetic click runs too early.
-    if (isFirefox()) queueBeforeEvent(node, "keyup", click);
-    else queueMicrotask(click);
-  }
+    if (isFirefox()) {
+      queueBeforeEvent(node, "keyup", click);
+    } else {
+      queueMicrotask(click);
+    }
+  };
 
-  function onKeyUp(event: KeyEvent) {
+  const onKeyUp = (event: KeyEvent) => {
     callHandler(props.onKeyUp, event);
-    if (!pressed || event.key !== " ") return;
+    if (!pressed) return;
+    if (event.key !== " ") return;
+
     // Clear the visual state even when the release cannot activate the command.
     cancelPress();
-    if (event.defaultPrevented || disabled() || !isSelfTarget(event)) return;
-    if (event.metaKey || props.clickOnSpace === false || isNativeClick(event))
-      return;
+    if (event.defaultPrevented) return;
+    if (disabled()) return;
+    if (!isSelfTarget(event)) return;
+    if (event.metaKey) return;
+    if (props.clickOnSpace === false) return;
+    if (isNativeClick(event)) return;
+
     event.preventDefault();
     const node = event.currentTarget;
     queueMicrotask(() => fireClickEvent(node, event));
-  }
+  };
 
   const rest = omit(props, "clickOnEnter", "clickOnSpace");
+
   return useFocusable<TagName>(
     merge(rest, {
       get ref() {
@@ -131,6 +158,7 @@ export function useCommand(props: CommandProps = {}) {
       onKeyUp,
       get type() {
         const node = element();
+
         return (
           props.type ??
           ((node ? isButton(node) : !props.render)

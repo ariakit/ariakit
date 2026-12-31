@@ -41,6 +41,7 @@ function FruitCombobox() {
       fruit.toLowerCase().includes(searchValue().toLowerCase()),
     ),
   );
+
   const visibleMatches = () => matches().slice(0, limit());
 
   return (

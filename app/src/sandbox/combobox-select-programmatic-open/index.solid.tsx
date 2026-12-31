@@ -27,6 +27,7 @@ export default function Example() {
       if (event.key !== "F2") return;
       store.show();
     };
+
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   });

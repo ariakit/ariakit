@@ -50,7 +50,10 @@ export function useDisclosure(props: DisclosureProps = {}) {
     () => ({ store: store(), node: element() }),
     ({ store, node }) => {
       if (!node) return;
-      if (!store.getState().disclosureElement) store.setDisclosureElement(node);
+      if (!store.getState().disclosureElement) {
+        store.setDisclosureElement(node);
+      }
+
       return () => {
         if (store.getState().disclosureElement === node) {
           store.setDisclosureElement(null);
@@ -63,7 +66,8 @@ export function useDisclosure(props: DisclosureProps = {}) {
   createEffect(
     () => ({ store: store(), node: element(), owner: owner() }),
     ({ store, node, owner }) => {
-      if (!node?.isConnected || owner?.isConnected) return;
+      if (!node?.isConnected) return;
+      if (owner?.isConnected) return;
       if (!store.getState().disclosureElement?.isConnected) {
         store.setDisclosureElement(node);
       }
@@ -72,22 +76,29 @@ export function useDisclosure(props: DisclosureProps = {}) {
 
   const onClick: ClickHandler = (event) => {
     const handler = props.onClick;
-    if (typeof handler === "function") handler(event);
-    else if (handler) handler[0](handler[1], event);
+    if (typeof handler === "function") {
+      handler(event);
+    } else if (handler) {
+      handler[0](handler[1], event);
+    }
     if (event.defaultPrevented) return;
     if (typeof handler === "function" && disclosureHandlers.has(handler))
       return;
     if (isFalsyBooleanCallback(props.toggleOnClick, event)) return;
+
     const disclosure = store();
     disclosure.setDisclosureElement(event.currentTarget);
     disclosure.toggle();
   };
+
   disclosureHandlers.add(onClick);
 
   // Prop hooks can outlive the Role that spreads their result. Solid refs only
   // report attachment, so release the trigger with its rendered scope.
   const wrapInstance: WrapInstance = (render) => {
-    if (!isServer) onCleanup(() => setElement(undefined));
+    if (!isServer) {
+      onCleanup(() => setElement(undefined));
+    }
     return props.wrapInstance ? props.wrapInstance(render) : render();
   };
 
@@ -100,7 +111,10 @@ export function useDisclosure(props: DisclosureProps = {}) {
         );
       },
       get "aria-controls"() {
-        if (props["aria-controls"] != null) return props["aria-controls"];
+        if (props["aria-controls"] != null) {
+          return props["aria-controls"];
+        }
+
         const node = content();
         if (!node) return undefined;
         return disclosureContentIds.get(node)?.() ?? node.id;

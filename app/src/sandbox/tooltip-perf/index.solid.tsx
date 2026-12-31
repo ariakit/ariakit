@@ -10,6 +10,7 @@ interface TooltipButtonOptions {
 
 function TooltipButton(props: Ariakit.ButtonProps & TooltipButtonOptions) {
   const buttonProps = omit(props, "tooltip");
+
   return (
     <Ariakit.TooltipProvider>
       <Ariakit.Tooltip class="tooltip">{props.tooltip}</Ariakit.Tooltip>
@@ -32,6 +33,7 @@ function ToolbarButton(props: Ariakit.ButtonProps) {
 
 function IndependentTooltipToolbar() {
   const label = "Independent tooltips";
+
   return (
     <section>
       <h2>{label}</h2>
@@ -56,6 +58,7 @@ function IndependentTooltipToolbar() {
 function SharedTooltip() {
   const store = Ariakit.useTooltipContext();
   const anchorElement = Ariakit.useStoreState(store, "anchorElement");
+
   return (
     <Ariakit.Tooltip class="tooltip" portal={false}>
       {anchorElement()?.dataset.tooltip}
@@ -65,6 +68,7 @@ function SharedTooltip() {
 
 function SharedTooltipToolbar() {
   const label = "Shared tooltip";
+
   return (
     <section>
       <h2>{label}</h2>
@@ -91,6 +95,7 @@ function SharedTooltipToolbar() {
 
 function ToolbarWithoutTooltips() {
   const label = "No tooltips";
+
   return (
     <section>
       <h2>{label}</h2>
@@ -110,6 +115,7 @@ const files = Array.from({ length: 200 }, (_, index) => `File ${index + 1}`);
 function FileList() {
   const label = "Files";
   const [showFiles, setShowFiles] = createSignal(false);
+
   return (
     <section>
       <h2>{label}</h2>

@@ -1,6 +1,6 @@
 import { useStoreState } from "@ariakit/solid-store";
 import { callEvent, createInstance } from "@ariakit/solid-utils";
-import type { Props, RenderProp, WrapInstance } from "@ariakit/solid-utils";
+import type { HTMLProps, Props, WrapInstance } from "@ariakit/solid-utils";
 import {
   disabledFromElement,
   disabledFromProps,
@@ -35,6 +35,7 @@ function getInitialFocus(key: string, side: BasePlacement) {
   } else if (key === (side === "right" ? "ArrowRight" : "ArrowLeft")) {
     return "first";
   }
+
   return undefined;
 }
 
@@ -46,9 +47,9 @@ function hasExpandedItem(items: MenuStoreState["items"], except?: Element) {
 }
 
 // VoiceOver can fire two clicks on a native button with role=menuitem.
-const renderSubmenu: RenderProp<TagName> = (props) => (
-  <div {...(props as Props<"div">)} />
-);
+function renderSubmenu(props: HTMLProps<TagName>) {
+  return <div {...(props as Props<"div">)} />;
+}
 
 /**
  * Returns props for a menu disclosure, including submenu and menubar
@@ -66,8 +67,10 @@ export function useMenuButton(props: MenuButtonProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "MenuButton must receive a `store` prop or be wrapped in a MenuProvider component.",
     );
+
     return store;
   });
+
   const fallback = createUniqueId();
   const parentIsMenubar = () => !!store().menubar && !store().parent;
   const parentContent = useStoreState(() => {
@@ -76,30 +79,43 @@ export function useMenuButton(props: MenuButtonProps = {}) {
   }, "contentElement");
   const content = useStoreState(store, "contentElement");
   const popupRole = useAttribute(content, "role");
+
   const isDisabled = (node: Element) =>
     disabledFromProps(props) || disabledFromElement(node);
-  function show(node: HTMLElement) {
+
+  const show = (node: HTMLElement) => {
     const menu = store();
     menu.setDisclosureElement(node);
     menu.show();
-  }
+  };
+
   const onFocus: JSX.FocusEventHandler<HTMLButtonElement, FocusEvent> = (
     event,
   ) => {
     callEvent(props.onFocus, event);
-    if (isDisabled(event.currentTarget) || event.defaultPrevented) return;
+    if (isDisabled(event.currentTarget)) return;
+    if (event.defaultPrevented) return;
+
     const menu = store();
-    if (event.isTrusted) menu.setAutoFocusOnShow(false);
+    if (event.isTrusted) {
+      menu.setAutoFocusOnShow(false);
+    }
     menu.setActiveId(null);
-    if (!menu.menubar || !parentIsMenubar()) return;
-    if (hasExpandedItem(menu.menubar.getState().items, event.currentTarget))
+
+    if (!menu.menubar) return;
+    if (!parentIsMenubar()) return;
+    if (hasExpandedItem(menu.menubar.getState().items, event.currentTarget)) {
       show(event.currentTarget);
+    }
   };
+
   const onKeyDown: JSX.EventHandler<HTMLButtonElement, KeyboardEvent> = (
     event,
   ) => {
     callEvent(props.onKeyDown, event);
-    if (isDisabled(event.currentTarget) || event.defaultPrevented) return;
+    if (isDisabled(event.currentTarget)) return;
+    if (event.defaultPrevented) return;
+
     const menu = store();
     const { placement, open } = menu.getState();
     const initialFocus = getInitialFocus(
@@ -107,31 +123,43 @@ export function useMenuButton(props: MenuButtonProps = {}) {
       getBasePlacement(placement),
     );
     if (!initialFocus) return;
+
     event.preventDefault();
     if (open) {
       menu.move(initialFocus === "last" ? menu.last() : menu.first());
       return;
     }
+
     show(event.currentTarget);
     menu.setAutoFocusOnShow(true);
     menu.setInitialFocus(initialFocus);
   };
+
   const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
+
     const menu = store();
     const keyboard = !event.detail;
+
     if (!menu.getState().open || keyboard) {
-      if (!menu.parent || keyboard) menu.setAutoFocusOnShow(true);
+      if (!menu.parent || keyboard) {
+        menu.setAutoFocusOnShow(true);
+      }
       menu.setInitialFocus(keyboard ? "first" : "container");
     }
-    if (menu.parent) show(event.currentTarget);
+
+    if (menu.parent) {
+      show(event.currentTarget);
+    }
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <MenuContextProvider value={store()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </MenuContextProvider>
   );
+
   const trigger = useHovercardTrigger<TagName>(
     merge(omit(props, "typeahead", "toggleOnClick"), {
       get store() {
@@ -144,16 +172,21 @@ export function useMenuButton(props: MenuButtonProps = {}) {
         return props.render ?? (store().parent ? renderSubmenu : undefined);
       },
       get role() {
-        if (props.role) return props.role;
-        if (store().parent || parentIsMenubar())
+        if (props.role) {
+          return props.role;
+        }
+        if (store().parent || parentIsMenubar()) {
           return getPopupItemRole(
             parentContent(),
             "menuitem",
           ) as MenuButtonProps["role"];
+        }
+
         return undefined;
       },
       get "aria-haspopup"() {
         const role = popupRole() ? getPopupRole(content()) : undefined;
+
         return (
           props["aria-haspopup"] ??
           (typeof role === "string"
@@ -178,6 +211,7 @@ export function useMenuButton(props: MenuButtonProps = {}) {
               (!!parent ||
                 (!!menubar && hasExpandedItem(menubar.getState().items))));
         if (!enabled) return false;
+
         // A hover can open the menu without moving DOM focus.
         (parent ?? menubar)?.setActiveId(event.currentTarget.id);
         return true;
@@ -191,6 +225,7 @@ export function useMenuButton(props: MenuButtonProps = {}) {
     }),
     TagName,
   );
+
   const disclosure = usePopoverDisclosure<TagName>(
     merge(trigger, {
       get store() {
@@ -210,6 +245,7 @@ export function useMenuButton(props: MenuButtonProps = {}) {
       },
     }),
   );
+
   return useCompositeTypeahead<TagName>(
     merge(disclosure, {
       get store() {

@@ -8,5 +8,6 @@ export function isBackdrop(
   if (backdrop === "") return true;
   if (backdrop === "true") return true;
   if (!ids.length) return true;
+
   return ids.some((id) => backdrop === id);
 }

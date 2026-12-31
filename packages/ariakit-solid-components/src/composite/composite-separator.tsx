@@ -24,8 +24,10 @@ export function useCompositeSeparator(props: CompositeSeparatorProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "CompositeSeparator must be wrapped in a Composite component.",
     );
+
     return store;
   }, "orientation");
+
   return useSeparator<TagName>(
     merge(omit(props, "store"), {
       get orientation() {

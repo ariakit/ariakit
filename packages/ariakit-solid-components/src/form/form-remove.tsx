@@ -24,7 +24,10 @@ function findNextOrPreviousField(
   const nextField = fields?.find(
     (field) => getArrayFieldIndex(field.name, name) > index,
   );
-  if (nextField) return nextField;
+  if (nextField) {
+    return nextField;
+  }
+
   return fields
     ?.reverse()
     .find((field) => getArrayFieldIndex(field.name, name) < index);
@@ -42,23 +45,29 @@ export function useFormRemove<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useFormRemove(props: FormRemoveProps) {
   const { store, name } = useFormItemContext(props, "FormRemove");
+
   const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
+
     const form = store();
     const key = name();
     const index = props.index;
     form.removeValue(key, index);
     if (props.autoFocusOnClick === false) return;
+
     const { items } = form.getState();
     const element = findNextOrPreviousField(items, key, index)?.element;
     if (element) {
       element.focus();
-      if (isTextField(element)) element.select();
+      if (isTextField(element)) {
+        element.select();
+      }
     } else {
       findPushButton(items, key)?.element?.focus();
     }
   };
+
   return useButton<TagName>(
     merge(omit(props, "store", "name", "index", "autoFocusOnClick"), {
       onClick,

@@ -15,6 +15,7 @@ export function useSelectAnchor<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectAnchor(props: SelectAnchorProps = {}) {
   const context = useSelectProviderContext();
+
   return usePopoverAnchor<TagName>(
     merge(props, {
       get store() {

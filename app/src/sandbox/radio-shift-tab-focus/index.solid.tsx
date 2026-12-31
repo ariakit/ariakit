@@ -6,16 +6,20 @@ function RadioForm(props: { frameDocument?: Document }) {
   // A portal adopts outer-document elements. Create controls in the frame's own
   // realm so its DOM constructors and focus checks apply.
   const frame = props.frameDocument;
-  function inFrame(tag: "button" | "input") {
+
+  const inFrame = (tag: "button" | "input") => {
     if (!frame) return;
+
     return (props: object) => {
       const node = frame.createElement(tag);
       spread(node, [props]);
       return node;
     };
-  }
+  };
+
   const renderButton = inFrame("button");
   const renderInput = inFrame("input");
+
   return (
     <form>
       <Ariakit.RadioProvider>
@@ -44,9 +48,9 @@ function RadioForm(props: { frameDocument?: Document }) {
 export default function Example() {
   const [iframeBody, setIframeBody] = createSignal<HTMLElement | null>(null);
 
-  function setIframe(frame: HTMLIFrameElement) {
+  const setIframe = (frame: HTMLIFrameElement) => {
     queueMicrotask(() => setIframeBody(frame.contentDocument?.body ?? null));
-  }
+  };
 
   return (
     <>

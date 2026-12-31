@@ -17,6 +17,7 @@ export function useHovercardAnchor<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useHovercardAnchor(props: HovercardAnchorProps = {}) {
   const context = useHovercardProviderContext();
+
   return useHovercardTrigger<TagName>(
     merge(props, {
       get store() {
@@ -26,6 +27,7 @@ export function useHovercardAnchor(props: HovercardAnchorProps = {}) {
           process.env.NODE_ENV !== "production" &&
             "HovercardAnchor must receive a `store` prop or be wrapped in a HovercardProvider component.",
         );
+
         return store;
       },
       setAnchorElement: true,

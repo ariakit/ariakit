@@ -9,6 +9,7 @@ function RestrictedAnswer() {
   const [open, setOpen] = createSignal(false);
   const [requests, setRequests] = createSignal(0);
   const [mounted, setMounted] = createSignal(false);
+
   return (
     <Ariakit.DisclosureProvider
       open={open()}
@@ -40,6 +41,7 @@ function Shortcuts() {
   const [pinned, setPinned] = createSignal(true);
   const [visible, setVisible] = createSignal(true);
   const [message, setMessage] = createSignal("");
+
   const shortcut = useDisclosure({
     store,
     onClick(event) {
@@ -52,8 +54,10 @@ function Shortcuts() {
       return !open();
     },
   });
+
   const trigger = useDisclosure(merge(omit(shortcut, "disabled"), { store }));
   const content = useDisclosureContent({ store, id: "notes" });
+
   return (
     <div>
       <Ariakit.Disclosure store={store} {...styles(button)}>

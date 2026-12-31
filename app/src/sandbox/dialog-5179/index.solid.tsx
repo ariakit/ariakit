@@ -20,7 +20,10 @@ function createFrameTag<T extends "div" | "input" | "button">(
 ) {
   return (props: JSX.IntrinsicElements[T]) => {
     const doc = useContext(FrameDocument);
-    if (!doc) return fallback(props);
+    if (!doc) {
+      return fallback(props);
+    }
+
     const element = doc.createElement(tag);
     spread(element, [props]);
     return element;
@@ -48,14 +51,17 @@ function Autocomplete({ capture, preventDefault }: AutocompleteProps) {
   const [open, setOpen] = createSignal(true);
   const inputId = createUniqueId();
   const listboxId = createUniqueId();
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     if (!open()) return;
+
     if (preventDefault) {
       event.preventDefault();
     } else {
       event.stopPropagation();
     }
+
     setOpen(false);
   };
 
@@ -110,13 +116,16 @@ function DialogExample({
   stopOnEscapeCapture,
 }: DialogExampleProps) {
   const [open, setOpen] = createSignal(false);
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     event.stopPropagation();
   };
+
   const Content = () => (
     <Autocomplete capture={capture} preventDefault={preventDefault} />
   );
+
   const dialog = (
     <Ariakit.DialogProvider open={open()} setOpen={setOpen}>
       <Ariakit.DialogDisclosure render={Button}>
@@ -149,7 +158,10 @@ function DialogExample({
       </Ariakit.Dialog>
     </Ariakit.DialogProvider>
   );
-  if (!stopOnEscape && !stopOnEscapeCapture) return dialog;
+  if (!stopOnEscape && !stopOnEscapeCapture) {
+    return dialog;
+  }
+
   return (
     <div
       onKeyDown={stopOnEscape ? onKeyDown : undefined}
@@ -172,10 +184,12 @@ function ThirdPartyDialogExample({ capture }: ThirdPartyDialogExampleProps) {
   const nestedName = capture
     ? "Shielded Ariakit dialog"
     : "Nested Ariakit dialog";
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     setOpen(false);
   };
+
   return (
     <Show
       when={open()}
@@ -232,6 +246,7 @@ function HideOnEscapeExample({
 }: HideOnEscapeExampleProps) {
   const [calls, setCalls] = createSignal(0);
   const content = <Button>Callback calls: {calls()}</Button>;
+
   return (
     <Ariakit.DialogProvider>
       <Ariakit.DialogDisclosure render={Button}>
@@ -243,8 +258,13 @@ function HideOnEscapeExample({
         hideOnInteractOutside={portalChild ? false : undefined}
         hideOnEscape={(event) => {
           setCalls((calls) => calls + 1);
-          if (preventDefault) event.preventDefault();
-          if (stop) event.stopPropagation();
+          if (preventDefault) {
+            event.preventDefault();
+          }
+          if (stop) {
+            event.stopPropagation();
+          }
+
           return accept ?? !!stop;
         }}
       >
@@ -305,17 +325,22 @@ function DocumentRootExample({ stopPropagation }: DocumentRootExampleProps) {
   onSettled(() => {
     const document = iframe?.contentDocument;
     if (!document) return;
+
     const capture = stopPropagation === "capture";
+
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();
     };
+
     // Install the earlier listener on Solid's delegation root before render.
     const root = document.body;
     if (stopPropagation) {
       root.addEventListener("keydown", onKeyDown, capture);
     }
+
     let dispose: (() => void) | undefined;
+
     queueMicrotask(() => {
       if (iframe?.isConnected) {
         dispose = render(
@@ -328,6 +353,7 @@ function DocumentRootExample({ stopPropagation }: DocumentRootExampleProps) {
         );
       }
     });
+
     return () => {
       dispose?.();
       root.removeEventListener("keydown", onKeyDown, capture);
@@ -337,6 +363,7 @@ function DocumentRootExample({ stopPropagation }: DocumentRootExampleProps) {
   const title = stopPropagation
     ? `Pre-stopped ${stopPropagation} document root example`
     : "Document root example";
+
   return (
     <iframe
       ref={(node) => {
@@ -351,6 +378,7 @@ export default function Example() {
   const [documentRoot, setDocumentRoot] = createSignal<
     "bubble" | "capture" | "default" | null
   >(null);
+
   return (
     <>
       <DialogExample />

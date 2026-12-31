@@ -13,11 +13,13 @@ export function TabPanel(props: Ariakit.TabPanelProps) {
   const tab = Ariakit.useTabContext();
   const defaultId = createUniqueId();
   const id = () => props.id || defaultId;
+
   const tabId = Ariakit.useStoreState(
     tab?.panels,
     ["items"],
     () => props.tabId ?? tab?.panels.item(id())?.tabId,
   );
+
   const selectedId = Ariakit.useStoreState(tab, "selectedId");
   const selection = createMemo<{
     current?: string | null;
@@ -26,6 +28,7 @@ export function TabPanel(props: Ariakit.TabPanelProps) {
     current: selectedId(),
     previous: previous?.current,
   }));
+
   return (
     <Ariakit.TabPanel
       {...props}

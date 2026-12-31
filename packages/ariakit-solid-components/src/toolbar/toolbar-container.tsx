@@ -24,6 +24,7 @@ export function useToolbarContainer(props: ToolbarContainerProps = {}) {
       },
     }),
   );
+
   return useToolbarItem<TagName>(
     merge(container, {
       get store() {

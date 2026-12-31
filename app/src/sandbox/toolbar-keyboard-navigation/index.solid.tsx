@@ -22,6 +22,7 @@ function BasicToolbar() {
 
 function DisabledActiveItemToolbar() {
   const disabledId = createUniqueId();
+
   return (
     <>
       <button type="button">Before disabled active item</button>
@@ -41,6 +42,7 @@ function DisabledActiveItemToolbar() {
 
 function StaleActiveItemToolbar() {
   const [showItalic, setShowItalic] = createSignal(true);
+
   return (
     <>
       <button type="button">Before stale active item</button>
@@ -58,6 +60,7 @@ function StaleActiveItemToolbar() {
 
 function SelectToolbar() {
   const [value, setValue] = createSignal("Align Left");
+
   return (
     <Ariakit.Toolbar aria-label="Selectable text formatting">
       <Ariakit.ToolbarItem>Bold</Ariakit.ToolbarItem>

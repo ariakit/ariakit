@@ -12,15 +12,18 @@ const popoverStyle = { "max-height": "200px", overflow: "auto" } as const;
 
 function usePreventClose() {
   const [count, setCount] = createSignal(0);
+
   const preventClose = (event: Event) => {
     event.preventDefault();
     setCount((count) => count + 1);
   };
+
   return [count, preventClose] as const;
 }
 
 function FruitSelect() {
   const [count, preventClose] = usePreventClose();
+
   return (
     <Ariakit.ComboboxProvider defaultSelectedValue="Fruit 1">
       <Ariakit.ComboboxSelectLabel>Fruit</Ariakit.ComboboxSelectLabel>
@@ -37,6 +40,7 @@ function FruitSelect() {
 
 function VegetableSelect() {
   const [count, preventClose] = usePreventClose();
+
   return (
     <Ariakit.SelectProvider defaultValue="Vegetable 1">
       <Ariakit.SelectLabel>Vegetable</Ariakit.SelectLabel>
@@ -58,6 +62,7 @@ function BerrySelect() {
     defaultSelectedValue: "Berry 1",
   });
   const [count, preventClose] = usePreventClose();
+
   return (
     <Ariakit.ComboboxProvider store={combobox}>
       <Ariakit.ComboboxSelectLabel>Berry</Ariakit.ComboboxSelectLabel>
@@ -81,11 +86,13 @@ const searchFruits = ["Apple", "Banana", "Cherry", "Grape", "Orange"];
 function useClose() {
   const [count, setCount] = createSignal(0);
   const [keepOpen, setKeepOpen] = createSignal(true);
+
   const onClose = (event: Event) => {
     setCount((count) => count + 1);
     if (!keepOpen()) return;
     event.preventDefault();
   };
+
   return { count, keepOpen, setKeepOpen, onClose };
 }
 
@@ -116,6 +123,7 @@ function SearchFruitItems(props: { search: string }) {
     searchFruits.filter((fruit) =>
       fruit.toLowerCase().includes(props.search.toLowerCase()),
     );
+
   return (
     <For each={matches()}>
       {(fruit) => (
@@ -130,6 +138,7 @@ function SearchFruitItems(props: { search: string }) {
 function MenuFruits() {
   const [search, setSearch] = createSignal("");
   const close = useClose();
+
   return (
     <Ariakit.ComboboxProvider resetValueOnHide setValue={setSearch}>
       <Ariakit.MenuProvider>
@@ -151,6 +160,7 @@ function DialogFruits() {
   const [search, setSearch] = createSignal("");
   const close = useClose();
   const dialog = Ariakit.createDialogStore();
+
   return (
     <>
       <Ariakit.DialogDisclosure store={dialog}>Dialog</Ariakit.DialogDisclosure>

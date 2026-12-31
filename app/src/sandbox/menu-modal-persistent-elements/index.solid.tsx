@@ -10,17 +10,23 @@ interface MenuProps extends Ariakit.MenuProps {
 
 function Menu(props: MenuProps) {
   const store = Ariakit.useMenuContext();
+
   return (
     <Ariakit.Menu
       modal
       getPersistentElements={() => {
         const elements: HTMLElement[] = [];
         const disclosureElement = store?.getState().disclosureElement;
-        if (disclosureElement) elements.push(disclosureElement);
-        if (props.persistentRef) elements.push(props.persistentRef);
+        if (disclosureElement) {
+          elements.push(disclosureElement);
+        }
+        if (props.persistentRef) {
+          elements.push(props.persistentRef);
+        }
         if (props.extraPersistent && props.extraRef) {
           elements.push(props.extraRef);
         }
+
         return elements;
       }}
       // An application that returns different elements over time has to tell
@@ -46,6 +52,7 @@ interface MenuItemsProps {
 
 function MenuItems(props: MenuItemsProps) {
   const store = Ariakit.useMenuContext();
+
   return (
     <>
       <Ariakit.MenuItem>Edit</Ariakit.MenuItem>

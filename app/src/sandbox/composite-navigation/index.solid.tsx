@@ -8,6 +8,7 @@ type GridProps = Ariakit.CompositeProps & { focusShift?: boolean };
 
 function Grid(props: GridProps) {
   const rest = omit(props, "focusShift");
+
   return (
     <Ariakit.CompositeProvider focusShift={props.focusShift}>
       <Ariakit.Composite role="grid" {...rest} />
@@ -65,6 +66,7 @@ function FocusShiftGrid({
 function LegacyFocusOrderComposite() {
   const [includesCompositeElement, setIncludesCompositeElement] =
     createSignal(false);
+
   return (
     <section>
       <label>
@@ -113,10 +115,12 @@ function GridWithToolbar() {
 function ConnectedStoresGrid() {
   const grid = Ariakit.createCompositeStore();
   const cells = Ariakit.createCompositeStore({ store: grid });
+
   // The second row gets another object with the same core store as the cells.
   const extendedCells = { ...cells };
   const [extraSeats, setExtraSeats] = createSignal(false);
   const seatsPerRow = () => (extraSeats() ? 3 : 2);
+
   return (
     <section>
       <Ariakit.Button onClick={() => setExtraSeats(true)}>
@@ -156,6 +160,7 @@ function SkippableComposite() {
       store.setActiveId("step-Payment");
     },
   });
+
   return (
     <section>
       <Ariakit.Button onClick={() => store.setActiveId("step-Coupon")}>
@@ -178,6 +183,7 @@ const tasks = ["Draft", "Review", "Publish"];
 function RefreshableComposite() {
   const [names, setNames] = createSignal(tasks);
   const [updated, setUpdated] = createSignal(false);
+
   const refresh = () => {
     setNames(tasks.slice(0, -1));
     flush();
@@ -185,6 +191,7 @@ function RefreshableComposite() {
     setUpdated(true);
     flush();
   };
+
   return (
     <section>
       <Ariakit.Button onClick={refresh}>Refresh tasks</Ariakit.Button>
@@ -223,6 +230,7 @@ function ColorTools() {
   const [vertical, setVertical] = createSignal(false);
   const [enabled, setEnabled] = createSignal(false);
   const [accessible, setAccessible] = createSignal(false);
+
   return (
     <section>
       <Ariakit.Button {...styles(button)} onClick={() => setVertical(true)}>
@@ -279,6 +287,7 @@ function ColorTools() {
 
 function EditableTitle() {
   const store = Ariakit.createCompositeStore();
+
   return (
     <CompositeContainer
       store={store}

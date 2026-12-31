@@ -8,11 +8,11 @@ export default function Example() {
 
   // Exercise the same symbol lookup a renderer uses when checking for iterable
   // children, before displaying the string-like field name.
-  function fieldName() {
+  const fieldName = () => {
     const name = form.names.email;
     Reflect.get(name, Symbol.iterator);
     return String(name);
-  }
+  };
 
   return (
     <ak.Form store={form}>

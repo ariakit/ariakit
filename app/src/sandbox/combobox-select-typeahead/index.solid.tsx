@@ -77,6 +77,7 @@ function ComboboxLateItemsFixture({ label, renderer }: LateItemsFixtureProps) {
   const [items, setItems] = createSignal<ComboboxStoreItem[]>([]);
   const [value, setValue] = createSignal("Orange");
   let selectRef: HTMLButtonElement | null = null;
+
   const select = Ariakit.createComboboxStore({
     get items() {
       return items();
@@ -87,6 +88,7 @@ function ComboboxLateItemsFixture({ label, renderer }: LateItemsFixtureProps) {
     },
     setSelectedValue: setValue,
   });
+
   const activeId = Ariakit.useStoreState(select, "activeId");
 
   const loadOptions = () => {
@@ -144,6 +146,7 @@ function SelectLateItemsFixture({ label, renderer }: LateItemsFixtureProps) {
   const [items, setItems] = createSignal<SelectStoreItem[]>([]);
   const [value, setValue] = createSignal("Orange");
   let selectRef: HTMLButtonElement | null = null;
+
   const select = Ariakit.createSelectStore({
     get items() {
       return items();
@@ -154,6 +157,7 @@ function SelectLateItemsFixture({ label, renderer }: LateItemsFixtureProps) {
     },
     setValue,
   });
+
   const activeId = Ariakit.useStoreState(select, "activeId");
 
   const loadOptions = () => {

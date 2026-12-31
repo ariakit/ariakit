@@ -67,6 +67,7 @@ export function Menu(props: MenuProps) {
 
       if (!parentWrapper) return;
       let timeout = 0;
+
       const onScroll = () => {
         clearTimeout(timeout);
         timeout = window.setTimeout(() => {
@@ -84,7 +85,9 @@ export function Menu(props: MenuProps) {
           }
         }, 100);
       };
+
       parentWrapper.addEventListener("scroll", onScroll);
+
       return () => {
         clearTimeout(timeout);
         parentWrapper.removeEventListener("scroll", onScroll);
@@ -117,7 +120,9 @@ export function Menu(props: MenuProps) {
   };
 
   const autoFocus = (element: HTMLElement | null) => {
-    if (!isSubmenu || !element) return true;
+    if (!isSubmenu) return true;
+    if (!element) return true;
+
     element.focus({ preventScroll: true });
     element.scrollIntoView({ block: "nearest", inline: "start" });
     return false;
@@ -192,6 +197,7 @@ export interface MenuItemProps extends Ariakit.MenuItemProps<"button"> {
 
 export function MenuItem(props: MenuItemProps) {
   const item = omit(props, "label");
+
   return (
     <Ariakit.MenuItem<"button">
       class="w-full rounded p-2 text-left"

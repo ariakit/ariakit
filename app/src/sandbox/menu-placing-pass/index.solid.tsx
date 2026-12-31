@@ -309,6 +309,7 @@ export default function Example() {
         releaseRef = null;
         failRef = null;
       };
+
       releaseRef = () => {
         settle();
         resolve();
@@ -324,13 +325,17 @@ export default function Example() {
     if (!skipRef) {
       await updatePosition();
     }
+
     const held = holdRef;
     // Once the supplied default is held back, every later pass fails the same
     // way. Resolving here instead would report a finished pass that positioned
     // nothing, which is not a state a real callback sits in, and the popup
     // would count itself as placed on the next `autoUpdate` run.
-    if (!held && skipRef) throw new Error(measureError);
+    if (!held && skipRef) {
+      throw new Error(measureError);
+    }
     if (!held) return;
+
     await held;
     await updatePosition();
   };

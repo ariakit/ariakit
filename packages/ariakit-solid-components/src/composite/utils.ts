@@ -24,8 +24,11 @@ export function getTreeActiveElement(node?: Node | null) {
   const root = node?.getRootNode();
   if (root && "host" in root && "activeElement" in root) {
     const active = (root as ShadowRoot).activeElement;
-    if (active) return active;
+    if (active) {
+      return active;
+    }
   }
+
   return getActiveElement(node);
 }
 
@@ -74,6 +77,7 @@ function withCompositeScrollPreserved(
     callback();
     return;
   }
+
   const savedScrollLeft = compositeElement.scrollLeft;
   const savedScrollTop = compositeElement.scrollTop;
   callback();
@@ -88,6 +92,7 @@ function withCompositeScrollPreserved(
 function getPopupElement(store: CompositeStore) {
   const state = store.getState();
   if (!("contentElement" in state)) return null;
+
   // Narrowing through `in` widens this to `unknown`, but every store that has
   // the key holds an element or null in it.
   return state.contentElement as HTMLElement | null;
@@ -103,6 +108,7 @@ export function ownsFocus(store: CompositeStore) {
   if (!activeElement) return false;
   if (compositeElement?.contains(activeElement)) return true;
   if (isItem(store, activeElement)) return true;
+
   // Items are only recognizable once they register, which is a commit after
   // they mount, and the composite element can sit outside the popup, so neither
   // check above covers an option that has just focused itself.
@@ -173,13 +179,16 @@ function presentItem({
   const compositeAtStart = store.getState().compositeElement;
   const activeAtStart = getTreeActiveElement(compositeAtStart);
   const owner = requireFocus ? focusOwner || activeAtStart : null;
+
   // Only focus that would leave the control itself is this widget's to
   // withhold, and that is decided once rather than per pass.
   // https://github.com/ariakit/ariakit/pull/7098#discussion_r3742291859
   const startedOnComposite = !!compositeAtStart?.contains(activeAtStart);
+
   const stillOwnsFocus = (target: HTMLElement) => {
     if (!owner) return true;
     const activeElement = getTreeActiveElement(owner);
+
     // Whoever asked for this still has focus.
     if (activeElement === owner) return true;
     // Item/container handoffs still belong to the composite; only focus leaving
@@ -188,6 +197,7 @@ function presentItem({
     if (activeElement === target) return true;
     return ownsFocus(store);
   };
+
   // Check state even before the item renders so closed popups cannot leave a
   // pending request behind.
   const abandonedByState = (state: ReturnType<typeof store.getState>) => {
@@ -200,6 +210,7 @@ function presentItem({
         return true;
       }
     }
+
     // `mounted` stays true for the whole exit transition of an animated popup,
     // so it can't see a close on its own.
     if ("open" in state) {
@@ -209,6 +220,7 @@ function presentItem({
         return true;
       }
     }
+
     // The user moved on. Clearing the active item doesn't count: the composite
     // does that itself when its element takes focus, while the item it was
     // showing is still the one worth presenting.
@@ -239,11 +251,14 @@ function presentItem({
   ) => {
     if (!("open" in state)) return false;
     if (state.open) return false;
+
     const popup = getPopupElement(store);
     if (!popup?.contains(target)) return false;
+
     const { compositeElement } = state;
     if (!compositeElement) return false;
     if (popup.contains(compositeElement)) return false;
+
     // Focus only reaches a closed popup that is still on screen. Focusing a
     // hidden one is already a no-op, the same reason the scroll below skips it,
     // so withholding there would only keep a request alive for no gain. This
@@ -257,24 +272,30 @@ function presentItem({
     const targetId = resolvedId ?? (id === undefined ? state.activeId : id);
     const item = getEnabledItem(store, targetId);
     if (!item?.element?.isConnected) return null;
+
     resolvedId = item.id;
     return item.element;
   };
+
   let removeFocusListeners: (() => void) | undefined;
   let cancelScroll: (() => void) | undefined;
   let unsubscribe: (() => void) | undefined;
+
   const cancel = () => {
     done = true;
     removeFocusListeners?.();
     cancelScroll?.();
     unsubscribe?.();
   };
+
   let consumed = false;
+
   const consume = () => {
     if (consumed) return;
     consumed = true;
     onConsume?.();
   };
+
   // `settle` consumes the request; `cancel` hands it on. A presentation the
   // caller already cancelled has handed its request on, so settling it
   // afterwards must not take it back.
@@ -284,11 +305,15 @@ function presentItem({
     consume();
     return cancel();
   };
+
   const present = () => {
     if (done) return;
     const state = store.getState();
     followItemId(state);
-    if (abandonedByState(state)) return settle();
+    if (abandonedByState(state)) {
+      return settle();
+    }
+
     let restoreFocus = false;
     if (!element) {
       // The item may not have rendered yet, so keep waiting for it.
@@ -299,13 +324,17 @@ function presentItem({
         focused &&
         !focusLeftElement &&
         getActiveElement(element) === getDocument(element).body;
+
       // Re-resolve once so a same-id replacement can be presented without
       // keeping a permanently removed item pending. An earlier layout-effect
       // wake may still beat passive item registration.
       // https://github.com/ariakit/ariakit/pull/7030#discussion_r3703432937
       element = resolveElement(state);
-      if (!element) return settle();
+      if (!element) {
+        return settle();
+      }
     }
+
     // Removing the focused node parks focus on `body`; restore only when ref
     // cleanup identified removal. Explicit blur stays latched until this
     // logical item regains focus.
@@ -315,6 +344,7 @@ function presentItem({
     } else if (!stillOwnsFocus(element)) {
       return settle();
     }
+
     // Moving DOM focus during an IME composition commits the composing text.
     // With virtual focus, DOM focus only visits the item to fire its focus
     // events, so the visit is dropped rather than deferred to the end of the
@@ -327,6 +357,7 @@ function presentItem({
     if (focus && !focused && state.virtualFocus && composing) {
       focusDropped = true;
     }
+
     // Only the focus half is withheld: a list that is already on screen still
     // scrolls to the item the user just made active.
     const focusWithheld =
@@ -334,13 +365,16 @@ function presentItem({
       !focusDropped &&
       startedOnComposite &&
       entersClosedPopup(state, element);
+
     // A request parked on positioning keeps presenting the item it resolved,
     // because the popup is open and the wait is short. This one waits for the
     // popup to open at all, so the user has time to pick another item, and the
     // focus it still owes would land on the wrong one.
     if (focusWithheld) {
       const { activeId } = state;
-      if (activeId != null && activeId !== resolvedId) return settle();
+      if (activeId != null && activeId !== resolvedId) {
+        return settle();
+      }
     }
     if (focus && !focused && !focusWithheld && !focusDropped) {
       focused = true;
@@ -348,14 +382,18 @@ function presentItem({
       // store and starts a new request doesn't get this one's consumption.
       consume();
       focusLeftElement = false;
+
       const itemElement = element;
       removeFocusListeners?.();
+
       const onBlur = () => {
         focusLeftElement = !unmountingItems.has(itemElement);
       };
+
       const onFocus = () => {
         focusLeftElement = false;
       };
+
       itemElement.addEventListener("blur", onBlur);
       itemElement.addEventListener("focus", onFocus);
       removeFocusListeners = () => {
@@ -365,10 +403,12 @@ function presentItem({
       withCompositeScrollPreserved(store, () => {
         untrack(() => itemElement.focus({ preventScroll: true }));
       });
+
       // Focus handlers run synchronously and can reach back into the store, so
       // a nested pass may have given up in the meantime.
       if (done) return;
     }
+
     // Focus may move immediately, but scrolling is reserved for an explicit
     // presentation target; hover and stale active ids must not move the page.
     if (markedOnly && !element.hasAttribute("data-autofocus")) {
@@ -377,11 +417,13 @@ function presentItem({
       if (focusWithheld) return;
       return settle();
     }
+
     // The item can't be shown yet: a popup that is still hidden while closed,
     // or one that hasn't been positioned yet, would be scrolled to no visible
     // effect or to the wrong place.
     if (!isVisible(element)) return;
     if ("unstable_placing" in state && state.unstable_placing) return;
+
     // Withheld focus keeps the request alive, so opening the popup still gives
     // the item the focus this pass skipped. Scrolling again while it waits only
     // repeats a nearest-edge scroll, since a closed popup never takes the
@@ -389,6 +431,7 @@ function presentItem({
     if (!focusWithheld) {
       settle();
     }
+
     const scrollTarget = element;
     cancelScroll?.();
     cancelScroll = prepareScrollIntoView({
@@ -405,8 +448,10 @@ function presentItem({
       scrollIntoView(element);
       return;
     }
+
     element.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
+
   // `mounted` and `unstable_placing` live on the merged popup store, which the
   // store type doesn't declare. Naming them keeps the store's keyed listener
   // fast path, which an all-keys subscription would disable for every update
@@ -420,6 +465,7 @@ function presentItem({
   ] as Array<keyof CompositeStoreState>;
   unsubscribe = subscribe(store, keys, present);
   present();
+
   // `settle` rides along so a caller that is retiring this presentation, rather
   // than handing its request on, can say so.
   return Object.assign(cancel, { settle });
@@ -432,17 +478,21 @@ function presentItem({
 export function usePresentItem(source: Accessor<CompositeStore | undefined>) {
   let current: ReturnType<typeof presentItem> | undefined;
   let disposed = false;
+
   createRenderEffect(source, () => () => {
     current?.();
     current = undefined;
   });
+
   onCleanup(() => {
     disposed = true;
   });
+
   return (params: Omit<PresentItemParams, "store">) => {
     if (disposed) return;
     const store = untrack(source);
     if (!store) return;
+
     current?.settle();
     current = presentItem({ store, ...params });
     return current;
@@ -507,6 +557,7 @@ export function isItem(
 ) {
   if (!isElement(element)) return false;
   if (element === exclude) return false;
+
   const item = store.item(element.id);
   if (!item) return false;
   if (exclude && item.element === exclude) return false;
@@ -523,7 +574,9 @@ export function callFocusEvent<T extends HTMLElement>(
   source: FocusEvent,
 ) {
   let event = focusEvents.get(source);
-  if (!handler) return event?.defaultPrevented || source.defaultPrevented;
+  if (!handler) {
+    return event?.defaultPrevented || source.defaultPrevented;
+  }
   if (!event) {
     const { FocusEvent } = getWindow(source.currentTarget as T);
     event = new FocusEvent(source.type === "focusin" ? "focus" : "blur", {
@@ -535,6 +588,7 @@ export function callFocusEvent<T extends HTMLElement>(
     Object.defineProperty(event, "target", { value: source.target });
     focusEvents.set(source, event);
   }
+
   Object.defineProperty(event, "currentTarget", {
     configurable: true,
     value: source.currentTarget,
@@ -543,6 +597,9 @@ export function callFocusEvent<T extends HTMLElement>(
     handler as JSX.EventHandlerUnion<T, FocusEvent>,
     event as Parameters<JSX.EventHandler<T, FocusEvent>>[0],
   );
-  if (event.cancelBubble) source.stopPropagation();
+  if (event.cancelBubble) {
+    source.stopPropagation();
+  }
+
   return event.defaultPrevented || source.defaultPrevented;
 }

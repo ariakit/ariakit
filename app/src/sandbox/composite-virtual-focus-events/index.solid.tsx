@@ -7,6 +7,7 @@ function getEventDescription(event: Event & { currentTarget: Element }) {
     "relatedTarget" in event && event.relatedTarget instanceof Element
       ? event.relatedTarget.id
       : "";
+
   return [
     `event: ${event.type}`,
     `currentTarget: ${event.currentTarget.id}`,
@@ -19,9 +20,11 @@ function getEventDescription(event: Event & { currentTarget: Element }) {
 
 function CancellableList() {
   const [events, setEvents] = createSignal<string[]>([]);
+
   const record = (phase: string) => {
     setEvents((previous) => [...previous, phase]);
   };
+
   return (
     <Ariakit.CompositeProvider virtualFocus>
       <Ariakit.Composite
@@ -61,16 +64,19 @@ function CancellableList() {
 
 export default function Example() {
   const [events, setEvents] = createSignal<string[]>([]);
-  function onEvent(event: Event & { currentTarget: Element }) {
+
+  const onEvent = (event: Event & { currentTarget: Element }) => {
     const description = getEventDescription(event);
     setEvents((currentEvents) => [...currentEvents, description]);
-  }
+  };
+
   const eventProps = {
     onFocus: onEvent,
     onBlur: onEvent,
     onKeyDown: onEvent,
     onKeyUp: onEvent,
   };
+
   return (
     <main>
       <h1>Composite virtual focus events</h1>

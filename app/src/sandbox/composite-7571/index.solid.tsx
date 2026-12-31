@@ -6,6 +6,7 @@ function SharedSelection() {
   const selection = createStore({ activeId: null });
   const first = Ariakit.createCompositeStore({ store: selection });
   const second = Ariakit.createCompositeStore({ store: selection });
+
   return (
     <section>
       <Ariakit.Button onClick={() => first.move(null)}>
@@ -36,6 +37,7 @@ function SharedMoveCount() {
   const moveCount = createStore({ moves: 0 });
   const palette = Ariakit.createCompositeStore({ store: moveCount });
   const moves = Ariakit.useStoreState(moveCount, "moves");
+
   return (
     <section>
       <Ariakit.Button onClick={() => palette.move("green")}>
@@ -58,6 +60,7 @@ export default function Example() {
     activeId: null,
     moves: 0,
   });
+
   // This store supplies move() for the controls. The provider receives
   // sharedState directly to exercise a source without composite methods.
   // https://github.com/ariakit/ariakit/pull/7572#discussion_r4067006099

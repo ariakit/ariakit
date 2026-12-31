@@ -14,6 +14,7 @@ export function SelectValue<T extends SelectStoreValue = SelectStoreValue>(
     ["value"],
     (state) => (state?.value.length ? state.value : props.fallback),
   );
+
   return (
     <>
       {props.children

@@ -22,11 +22,13 @@ export function useFormPush(props: FormPushProps) {
   const { store, name, itemProps } = useFormItem(props, "FormPush", "button");
   const items = useStoreState(store, "items");
   const [index, setIndex] = createSignal<number>();
+
   // Registration is asynchronous, so keep waiting for the new field to mount.
   createEffect(
     () => {
       const target = index();
       if (target == null) return;
+
       return items().find(
         (item) =>
           item.type === "field" &&
@@ -39,19 +41,25 @@ export function useFormPush(props: FormPushProps) {
       setIndex(undefined);
     },
   );
+
   const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
+
     const form = store();
     const length = form.getValue<unknown[]>(name())?.length ?? 0;
     form.pushValue(name(), props.value);
-    if (props.autoFocusOnClick !== false) setIndex(length);
+    if (props.autoFocusOnClick !== false) {
+      setIndex(length);
+    }
   };
+
   const button = useButton<TagName>(
     merge(omit(props, "store", "name", "value", "autoFocusOnClick"), {
       onClick,
     }),
   );
+
   return useCollectionItem<TagName>(merge(button, itemProps));
 }
 

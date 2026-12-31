@@ -24,7 +24,10 @@ export default function Example() {
   const [open, setOpen] = createSignal(true);
   const [searchValue, setSearchValue] = createSignal("");
   const matches = createMemo(() => {
-    if (!searchValue()) return allItems;
+    if (!searchValue()) {
+      return allItems;
+    }
+
     return allItems.filter((item) =>
       item.toLowerCase().includes(searchValue().toLowerCase().trim()),
     );

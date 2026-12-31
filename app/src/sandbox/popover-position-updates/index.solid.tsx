@@ -54,6 +54,7 @@ function DetailsPopover(
 
 function Carousel() {
   const [index, setIndex] = createSignal(0);
+
   return (
     <ak.PopoverProvider placement="bottom">
       <button
@@ -89,6 +90,7 @@ function Carousel() {
 
 function Banner() {
   const [visible, setVisible] = createSignal(false);
+
   return (
     <ak.PopoverProvider placement="bottom">
       <button class="absolute top-20 left-2" onClick={() => setVisible(true)}>
@@ -108,7 +110,9 @@ function Banner() {
 /** A web component that scrolls its children in its shadow tree. */
 function ScrollPanel(props: { children: JSX.Element }) {
   const attach = (element: HTMLElement | null) => {
-    if (!element || element.shadowRoot) return;
+    if (!element) return;
+    if (element.shadowRoot) return;
+
     const shadowRoot = element.attachShadow({ mode: "open" });
     shadowRoot.innerHTML = `
       <div style="height: 300px; overflow-y: auto; scrollbar-width: none">
@@ -116,6 +120,7 @@ function ScrollPanel(props: { children: JSX.Element }) {
       </div>
     `;
   };
+
   return (
     <div
       ref={attach}
@@ -179,6 +184,7 @@ function RightToLeftBoard() {
 
 function AnimatedSection() {
   const [expanded, setExpanded] = createSignal(true);
+
   return (
     <ak.PopoverProvider placement="right">
       <button
@@ -213,6 +219,7 @@ function ScrollAwareToolbar() {
       // Without this, Solid would move the toolbar after the event.
       flush(() => setCompact(window.scrollY > 0));
     };
+
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
   });
@@ -247,6 +254,7 @@ function ScrollAwarePanel() {
       // Without this, Solid would change the panel after the event.
       flush(() => setCompact(window.scrollY > 0));
     };
+
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
   });
@@ -292,6 +300,7 @@ function GrowingPanel() {
   createRenderEffect(open, (isOpen) => {
     if (!isOpen) return;
     if (!ref) return;
+
     let frame = 0;
     const observer = new ResizeObserver(() => {
       observer.disconnect();
@@ -301,6 +310,7 @@ function GrowingPanel() {
       });
     });
     observer.observe(ref);
+
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -366,6 +376,7 @@ function SearchForm() {
 function Bookmarks() {
   const store = ak.createPopoverStore({ placement: "bottom-start" });
   const [removed, setRemoved] = createSignal(false);
+
   return (
     <>
       {removed() ? null : (
@@ -406,6 +417,7 @@ function Bookmarks() {
 function PointerBridge() {
   const store = ak.createPopoverStore({ placement: "bottom" });
   const placement = ak.useStoreState(store, "currentPlacement");
+
   return (
     <>
       <ak.PopoverDisclosure
@@ -465,6 +477,7 @@ function EntryAnimation() {
 function PannedMap() {
   const [x, setX] = createSignal(400);
   const store = ak.createPopoverStore({ placement: "bottom" });
+
   return (
     <>
       <ak.PopoverDisclosure store={store} class="absolute top-20 left-2">
@@ -491,6 +504,7 @@ function PannedMap() {
 
 function ArrowSize() {
   const [size, setSize] = createSignal(20);
+
   return (
     <ak.PopoverProvider placement="bottom">
       <button
@@ -560,6 +574,7 @@ function RoundCorners() {
 
 function ZoomedCanvas() {
   const [zoom, setZoom] = createSignal(1);
+
   return (
     <ak.PopoverProvider placement="bottom">
       <button
@@ -603,8 +618,11 @@ function GrowingList() {
   createRenderEffect(count, () => {
     window.dispatchEvent(new Event("resize"));
   });
+
   createEffect(count, (length) => {
-    if (length < 4) setCount(length + 1);
+    if (length < 4) {
+      setCount(length + 1);
+    }
   });
 
   return (

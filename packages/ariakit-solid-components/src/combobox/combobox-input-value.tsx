@@ -13,6 +13,7 @@ export function ComboboxInputValue(props: ComboboxInputValueProps = {}) {
     "ComboboxInputValue",
     useComboboxContext(),
   );
+
   const value = useStoreState(store, "inputValue");
   return <>{props.children ? props.children(value()) : value()}</>;
 }

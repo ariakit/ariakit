@@ -40,7 +40,8 @@ function Tabs(target: Target, mode: Mode, reset: boolean) {
     : child
       ? (panel) => panel.querySelector(".scroller")
       : undefined;
-  function Panel() {
+
+  const Panel = () => {
     return (
       <Ariakit.TabPanel
         tabId={single ? selectedId() : undefined}
@@ -63,7 +64,8 @@ function Tabs(target: Target, mode: Mode, reset: boolean) {
         )}
       </Ariakit.TabPanel>
     );
-  }
+  };
+
   return (
     <div
       class={cx(
@@ -99,6 +101,7 @@ function CollapsiblePanel() {
     scrollRestoration: true,
     scrollElement: (panel) => panel.parentElement,
   });
+
   return (
     <div>
       <Ariakit.Button
@@ -121,6 +124,7 @@ function CollapsiblePanel() {
 export default function Example() {
   const targets = ["Default", "Child", "Parent"] as const;
   const modes = ["", "Unmount", "Single"] as const;
+
   return (
     <div class="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-2 w-[768px] max-w-full">
       {targets.map((target) =>

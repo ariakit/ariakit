@@ -40,9 +40,11 @@ function focusFirstInvalidField(items: FormStoreState["items"]) {
       item.type === "field" &&
       item.element?.getAttribute("aria-invalid") === "true",
   );
+
   const [field] = sortBasedOnDOMPosition(invalidFields, (item) => item.element);
   const element = field?.element;
   if (!element) return false;
+
   element.focus();
   if (isTextField(element)) {
     element.select();
@@ -60,6 +62,7 @@ function addMountedFieldNames(
     if (!item.element) continue;
     names.add(item.name);
   }
+
   return names;
 }
 
@@ -81,15 +84,22 @@ export function useForm(props: FormProps = {}) {
   createEffect(store, (form) => {
     submitted = false;
     rejection = undefined;
+
     return () => {
-      if (props.resetOnUnmount) form.reset();
+      if (props.resetOnUnmount) {
+        form.reset();
+      }
     };
   });
+
   const initial = untrack(values);
+
   createEffect(
     () => props.validateOnChange !== false && values(),
     (current) => {
-      if (current && current !== initial) void store().validate();
+      if (current && current !== initial) {
+        void store().validate();
+      }
     },
   );
 
@@ -97,15 +107,20 @@ export function useForm(props: FormProps = {}) {
     if (!count) return;
     submitted = false;
     rejection = undefined;
-    if (props.resetOnSubmit !== false) store().reset();
+    if (props.resetOnSubmit !== false) {
+      store().reset();
+    }
   });
+
   createEffect(failed, (count) => {
     if (!count || !submitted) {
       rejection = undefined;
       return;
     }
+
     const { items, errors, submitting } = store().getState();
     const focused = focusFirstInvalidField(items);
+
     // A later overlapping submission can still reject a mounted field.
     submitted = !focused && submitting;
     rejection = focused
@@ -115,6 +130,7 @@ export function useForm(props: FormProps = {}) {
           mountedNames: addMountedFieldNames(new Set(), items),
         };
   });
+
   createEffect(items, (current) => {
     if (!rejection) return;
     // Only a field rejected by this submission and absent at the time can claim
@@ -125,6 +141,7 @@ export function useForm(props: FormProps = {}) {
     );
     addMountedFieldNames(mountedNames, late);
     if (!focusFirstInvalidField(late)) return;
+
     submitted = false;
     rejection = undefined;
   });
@@ -132,31 +149,40 @@ export function useForm(props: FormProps = {}) {
   const onSubmit: JSX.EventHandler<HTMLType, SubmitEvent> = (event) => {
     callEvent(props.onSubmit, event);
     if (event.defaultPrevented) return;
+
     event.preventDefault();
     submitted = props.autoFocusOnSubmit !== false;
     rejection = undefined;
     void store().submit();
   };
+
   const onFocusOut: JSX.FocusEventHandler<HTMLType, FocusEvent> = (event) => {
     callEvent(props.onFocusOut, event);
-    if (callFocusEvent(props.onBlur, event) || props.validateOnBlur === false)
-      return;
+    if (callFocusEvent(props.onBlur, event)) return;
+    if (props.validateOnBlur === false) return;
+
     const form = store();
-    if (isField(event.target, form.getState().items)) void form.validate();
+    if (isField(event.target, form.getState().items)) {
+      void form.validate();
+    }
   };
+
   const onReset: JSX.EventHandler<HTMLType, Event> = (event) => {
     callEvent(props.onReset, event);
     if (event.defaultPrevented) return;
+
     event.preventDefault();
     submitted = false;
     rejection = undefined;
     store().reset();
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <FormScopedContextProvider value={store()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </FormScopedContextProvider>
   );
+
   return merge(
     omit(
       props,

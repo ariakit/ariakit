@@ -15,6 +15,7 @@ export function useSelectItemCheck<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectItemCheck(props: SelectItemCheckProps = {}) {
   const checked = useContext(SelectItemCheckedContext);
+
   return useCheckboxCheck(
     merge(omit(props, "store"), {
       get checked() {

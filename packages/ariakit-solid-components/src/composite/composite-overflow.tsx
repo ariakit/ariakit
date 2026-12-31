@@ -16,23 +16,31 @@ export function useCompositeOverflow<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useCompositeOverflow(props: CompositeOverflowProps) {
   const mounted = useStoreState(() => props.store, "mounted");
+
   const onFocusIn: JSX.FocusEventHandler<HTMLDivElement, FocusEvent> = (
     event,
   ) => {
     callEvent(props.onFocusIn, event);
-    if (!callFocusEvent(props.onFocus, event)) props.store.show();
+    if (!callFocusEvent(props.onFocus, event)) {
+      props.store.show();
+    }
   };
 
   const wrapper = merge(() => props.wrapperProps ?? {}, {
     get style() {
       const style = props.wrapperProps?.style;
       // Keep items focusable while hidden so arrow navigation can reveal them.
-      if (mounted()) return style;
-      if (typeof style === "string")
+      if (mounted()) {
+        return style;
+      }
+      if (typeof style === "string") {
         return `opacity:0;pointer-events:none;${style}`;
+      }
+
       return { opacity: 0, "pointer-events": "none" as const, ...style };
     },
   });
+
   return usePopover<TagName>(
     merge(
       {

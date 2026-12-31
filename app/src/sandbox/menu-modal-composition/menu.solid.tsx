@@ -15,6 +15,7 @@ export const ModalContext = createContext(false);
 
 export function MenuItem(props: Ariakit.MenuItemProps) {
   const store = useContext(MenuContext);
+
   return (
     <Ariakit.MenuItem
       store={store || undefined}
@@ -104,6 +105,7 @@ export function createMenuSlot(bubblesVirtually = false) {
     undefined,
     { ownedWrite: true },
   );
+
   const [target, setTarget] = createSignal<
     | {
         element: HTMLElement;
@@ -112,10 +114,13 @@ export function createMenuSlot(bubblesVirtually = false) {
     | undefined
   >(undefined, { ownedWrite: true });
 
-  function Slot() {
+  const Slot = () => {
     const menu = Ariakit.useMenuContext();
-    if (!bubblesVirtually) return <>{content()?.()}</>;
+    if (!bubblesVirtually) {
+      return <>{content()?.()}</>;
+    }
     onCleanup(() => setTarget(undefined));
+
     return (
       <div
         ref={(element) => {
@@ -123,14 +128,15 @@ export function createMenuSlot(bubblesVirtually = false) {
         }}
       />
     );
-  }
+  };
 
-  function Fill(props: { children?: JSX.Element }) {
+  const Fill = (props: { children?: JSX.Element }) => {
     if (!bubblesVirtually) {
       setContent(() => () => props.children);
       onCleanup(() => setContent(undefined));
       return null;
     }
+
     return (
       <Show when={target()} keyed>
         {(slot) => (
@@ -142,7 +148,7 @@ export function createMenuSlot(bubblesVirtually = false) {
         )}
       </Show>
     );
-  }
+  };
 
   return { Slot, Fill };
 }

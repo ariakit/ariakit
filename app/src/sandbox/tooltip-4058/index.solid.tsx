@@ -26,6 +26,7 @@ if (
     constructor() {
       super();
       const shadow = this.attachShadow({ mode: "open" });
+
       // Safari doesn't focus a clicked button without a tabindex.
       shadow.innerHTML = `
         <style>
@@ -113,6 +114,7 @@ function TooltipButton({
 
 function NativeDialog() {
   let dialogRef: HTMLDialogElement | undefined;
+
   return (
     <>
       <ak.Button
@@ -163,19 +165,22 @@ interface ShadowRootProps {
  */
 function createShadowContainer() {
   const [container, setContainer] = createSignal<HTMLDivElement>();
-  function setHost(host: HTMLDivElement) {
+
+  const setHost = (host: HTMLDivElement) => {
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
     const element = host.ownerDocument.createElement("div");
     element.dataset.shadowContainer = "";
     shadow.replaceChildren(element);
     setContainer(element);
-  }
+  };
+
   return [setHost, container] as const;
 }
 
 /** Renders its children inside an open shadow root. */
 function ShadowRoot(props: ShadowRootProps) {
   const [setHost, container] = createShadowContainer();
+
   return (
     <>
       <div ref={setHost} />
@@ -218,6 +223,7 @@ function ShadowProfile() {
 /** A notification whose dismiss button removes itself on click. */
 function Notification() {
   const [dismissed, setDismissed] = createSignal(false);
+
   return (
     <ak.TooltipProvider>
       {dismissed() ? (
@@ -241,6 +247,7 @@ export default function Example() {
   // An overlay layer inside a shadow root, like one that a design system uses
   // to keep page styles away from its popups.
   const [setOverlayHost, overlay] = createShadowContainer();
+
   return (
     <div class="flex flex-col gap-8 p-4">
       <TooltipButton label="Share" description="Share this page" />

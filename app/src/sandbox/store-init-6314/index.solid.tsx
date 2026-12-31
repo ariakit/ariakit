@@ -12,16 +12,19 @@ export default function Example() {
   const [panelAMounted, setPanelAMounted] = createSignal(true);
 
   onSettled(() => {
-    function dispatchHotkeys(event: KeyboardEvent) {
+    const dispatchHotkeys = (event: KeyboardEvent) => {
       for (const hotkey of hotkeys) {
-        if (hotkey.key === event.key) hotkey.handler();
+        if (hotkey.key === event.key) {
+          hotkey.handler();
+        }
       }
-    }
+    };
+
     document.addEventListener("keydown", dispatchHotkeys);
     return () => document.removeEventListener("keydown", dispatchHotkeys);
   });
 
-  function Panel(props: { name: string }) {
+  const Panel = (props: { name: string }) => {
     const store = createStore({ count: 0 });
     const [active, setActive] = createSignal(true);
     const count = useStoreState(store, "count");
@@ -32,6 +35,7 @@ export default function Example() {
         handler: () => store.setState("count", (count) => count + 1),
       };
       hotkeys.push(hotkey);
+
       return () => {
         hotkeys.splice(hotkeys.indexOf(hotkey), 1);
       };
@@ -62,7 +66,7 @@ export default function Example() {
         )}
       </section>
     );
-  }
+  };
 
   return (
     <>

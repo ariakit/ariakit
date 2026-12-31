@@ -15,6 +15,7 @@ export function useMenuButtonArrow<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useMenuButtonArrow(props: MenuButtonArrowProps = {}) {
   const context = useMenuContext();
+
   return usePopoverDisclosureArrow(
     merge(props, {
       get store() {

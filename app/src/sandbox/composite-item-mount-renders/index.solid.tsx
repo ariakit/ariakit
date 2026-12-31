@@ -13,6 +13,7 @@ const fruits = ["Apple", "Banana", "Orange"];
 /** The popover becomes the list again when the list inside it goes away. */
 function CitySelect() {
   const [recent, setRecent] = createSignal(true);
+
   return (
     <ak.SelectProvider defaultValue="">
       <ak.Select aria-label="City" {...styles(popoverDisclosure)}>
@@ -137,6 +138,7 @@ function FruitDialog() {
  */
 function SeatGrid(props: { children: JSX.Element }) {
   const [isSmall, setIsSmall] = createSignal(false);
+
   onSettled(() => {
     const query = matchMedia("(max-width: 640px)");
     const update = () => setIsSmall(query.matches);
@@ -144,6 +146,7 @@ function SeatGrid(props: { children: JSX.Element }) {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   });
+
   return (
     <ak.CompositeProvider>
       <ak.Composite role="grid" aria-label="Seats" composite={!isSmall()}>

@@ -23,6 +23,7 @@ function isInsideSnapshot(
     if (element[propertyName]) return true;
     element = element.parentElement;
   }
+
   return false;
 }
 
@@ -39,6 +40,7 @@ function getInclusiveAncestors(elements: Elements) {
       element = element.parentElement;
     }
   }
+
   return ancestors;
 }
 
@@ -59,9 +61,11 @@ export function walkTreeOutside(
       if (maybeAncestor === element) return false;
       return maybeAncestor.contains(element);
     });
+
     const doc = getDocument(element);
     const originalElement = element;
     const hasSnapshot = !!doc.body[snapshotName];
+
     const walkChildren = (parent: Element | ShadowRoot) => {
       const parentInSnapshot =
         !hasSnapshot ||
@@ -77,6 +81,7 @@ export function walkTreeOutside(
           callback(child, originalElement);
           continue;
         }
+
         // The dialog was inside a former ancestor when the snapshot was taken,
         // and it isn't there anymore, such as after it moved to a portal. The
         // snapshot has the children of a former ancestor that were in the page
@@ -89,6 +94,7 @@ export function walkTreeOutside(
         walkChildren(child);
       }
     };
+
     // Loops through the parent elements and then through each of their
     // children.
     while (element.parentElement && element !== doc.body) {
@@ -98,6 +104,7 @@ export function walkTreeOutside(
       }
       element = element.parentElement;
     }
+
     // Solid portals insert their children directly in a shadow root, which has
     // children but isn't a parentElement. Include those siblings too.
     const root = element.parentNode;

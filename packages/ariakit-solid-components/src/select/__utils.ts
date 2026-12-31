@@ -17,10 +17,13 @@ export function useSelectRef<T extends HTMLElement>(
     ownedWrite: true,
   });
   const ref = createMergedRef<T>(props, (node) => setElement(() => node));
+
   createRenderEffect(
     () => ({ store: source(), node: element() }),
     ({ store, node }) => {
-      if (!store || !node) return;
+      if (!store) return;
+      if (!node) return;
+
       const set =
         key === "selectElement"
           ? store.setSelectElement
@@ -28,6 +31,7 @@ export function useSelectRef<T extends HTMLElement>(
             ? store.setLabelElement
             : store.setListElement;
       set(node);
+
       // An initially open dialog can capture the previously focused element
       // before Solid attaches the trigger. The real disclosure takes priority.
       if (key === "selectElement") {
@@ -36,15 +40,20 @@ export function useSelectRef<T extends HTMLElement>(
           store.setDisclosureElement(node);
         }
       }
+
       return () => {
-        if (store.getState()[key] === node) set(null);
+        if (store.getState()[key] === node) {
+          set(null);
+        }
       };
     },
   );
+
   const wrapInstance: WrapInstance = (render) => {
     onCleanup(() => setElement(undefined));
     return props.wrapInstance ? props.wrapInstance(render) : render();
   };
+
   return {
     get ref() {
       return ref();

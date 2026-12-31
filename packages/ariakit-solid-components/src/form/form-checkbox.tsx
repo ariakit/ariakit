@@ -27,13 +27,18 @@ export function useFormCheckbox(props: FormCheckboxProps) {
     const value = item();
     return value == null ? unchecked : [value];
   });
+
   // Siblings share an array, but each checkbox only follows its own selection.
   const value = useStoreState(store, ["values"], () => {
     const current = store().getValue<CheckboxStoreValue>(name());
     const key = item();
-    if (key == null || !Array.isArray(current)) return current ?? false;
+    if (key == null || !Array.isArray(current)) {
+      return current ?? false;
+    }
+
     return current.includes(key) ? selected() : unchecked;
   });
+
   const checkbox = createCheckboxStore({
     get value() {
       return value();
@@ -46,6 +51,7 @@ export function useFormCheckbox(props: FormCheckboxProps) {
         form.setValue(name(), next);
         return;
       }
+
       const checked = next.includes(key);
       if (checked === current.includes(key)) return;
       form.setValue(
@@ -54,6 +60,7 @@ export function useFormCheckbox(props: FormCheckboxProps) {
       );
     },
   });
+
   const input = useCheckbox<TagName>(
     merge(omit(props, "store", "name", "defaultChecked"), {
       store: checkbox,
@@ -62,6 +69,7 @@ export function useFormCheckbox(props: FormCheckboxProps) {
       },
     }),
   );
+
   return useFormControl<TagName>(
     merge(input, {
       get store() {

@@ -23,25 +23,31 @@ export function useTab(props: TabProps = {}) {
   const store = useTabStoreSource(props, "Tab");
   const defaultId = createUniqueId();
   const id = () => props.id || defaultId;
+
   const selected = useStoreState(
     store,
     ["selectedId"],
     (state) => state.selectedId === id(),
   );
+
   const panelId = useStoreState(
     () => store().panels,
     ["items"],
     () => store().panel(id())?.id,
   );
+
   const accessible = () => selected() || (props.accessibleWhenDisabled ?? true);
 
   const getItem: NonNullable<TabOptions["getItem"]> = (item) => {
     const next = { ...item, dimmed: disabledFromProps(props) };
     return props.getItem ? props.getItem(next) : next;
   };
+
   const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
-    if (!event.defaultPrevented) store().setSelectedId(id());
+    if (!event.defaultPrevented) {
+      store().setSelectedId(id());
+    }
   };
 
   // A vertical composite containing a horizontal tab list gets a single stop:
@@ -55,6 +61,7 @@ export function useTab(props: TabProps = {}) {
       return state.selectedId === id() && !store().item(state.activeId);
     },
   );
+
   const virtual = useStoreState(
     () => store().combobox ?? store().composite,
     "virtualFocus",
@@ -70,6 +77,7 @@ export function useTab(props: TabProps = {}) {
       return register() && props.shouldRegisterItem;
     },
   };
+
   const renderCombobox: RenderProp<TagName> = (html) => (
     <CompositeItem
       {...html}
@@ -79,6 +87,7 @@ export function useTab(props: TabProps = {}) {
       render={props.render}
     />
   );
+
   const renderComposite: RenderProp<TagName> = (html) => (
     <CompositeItem
       {...html}
@@ -92,6 +101,7 @@ export function useTab(props: TabProps = {}) {
       }
     />
   );
+
   return useCompositeItem<TagName>(
     merge(props, {
       get store() {

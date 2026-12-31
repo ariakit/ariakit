@@ -22,8 +22,13 @@ function nextValue(
   value: string | number,
   checked?: boolean,
 ) {
-  if (checked === undefined) return previous;
-  if (checked) return value;
+  if (checked === undefined) {
+    return previous;
+  }
+  if (checked) {
+    return value;
+  }
+
   return previous === value ? false : previous;
 }
 
@@ -40,19 +45,23 @@ export function useMenuItemRadio(props: MenuItemRadioProps) {
       process.env.NODE_ENV !== "production" &&
         "MenuItemRadio must be wrapped in a MenuList or Menu component.",
     );
+
     return store;
   });
+
   const defaultChecked = untrack(() => props.defaultChecked);
   const field = createMemo(() => ({
     store: store(),
     name: props.name,
     value: props.value,
   }));
+
   createEffect(field, ({ store, name, value }) => {
     store.setValue(name, (prev = false) =>
       nextValue(prev, value, defaultChecked),
     );
   });
+
   createEffect(
     () => ({ ...field(), checked: props.checked }),
     ({ store, name, value, checked }) => {
@@ -60,11 +69,13 @@ export function useMenuItemRadio(props: MenuItemRadioProps) {
       store.setValue(name, (prev) => nextValue(prev, value, checked));
     },
   );
+
   const checked = useStoreState(
     store,
     ["values"],
     ({ values }) => values[props.name] === props.value,
   );
+
   const onChange: JSX.ChangeEventHandler<HTMLInputElement, Event> = (event) => {
     callEvent(props.onChange, event);
     if (event.defaultPrevented) return;
@@ -72,11 +83,13 @@ export function useMenuItemRadio(props: MenuItemRadioProps) {
       nextValue(prev, props.value, props.checked ?? true),
     );
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <MenuItemCheckedContext value={checked}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </MenuItemCheckedContext>
   );
+
   // Only the menu item registers, so a hidden list never contributes a radio.
   const radio = useRadio<TagName>(
     merge(omit(props, "store", "hideOnClick", "defaultChecked"), {
@@ -91,6 +104,7 @@ export function useMenuItemRadio(props: MenuItemRadioProps) {
       wrapInstance,
     }),
   );
+
   return useMenuItem(
     merge(radio, {
       get store() {

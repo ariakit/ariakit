@@ -54,6 +54,7 @@ function countItems(items: readonly Item[]): number[] {
       count[index] = prevCount + 1;
       return count;
     }
+
     const itemsCount = countItems(object.items)[object.items.length - 1] ?? 0;
     count[index] = prevCount + itemsCount;
     return count;
@@ -68,9 +69,14 @@ function findFirst(items: readonly Item[], offset = 1): number {
   ) {
     const item = items[index];
     const object = getItemObject(item);
-    if (object.items && findFirst(object.items, offset) !== -1) return index;
-    if (!object.disabled) return index;
+    if (object.items && findFirst(object.items, offset) !== -1) {
+      return index;
+    }
+    if (!object.disabled) {
+      return index;
+    }
   }
+
   return -1;
 }
 
@@ -86,6 +92,7 @@ function findExactById(
   return items.findIndex((item, index) => {
     const itemId = getCollectionRendererItemId(item, index, baseId);
     if (itemId === id) return true;
+
     const object = getItemObject(item);
     if (object.items?.length) {
       return findExactById(object.items, id, itemId) !== -1;
@@ -125,7 +132,9 @@ function findPrefixById(
 
 function findById(items: readonly Item[], id: string, baseId: string): number {
   const exactIndex = findExactById(items, id, baseId);
-  if (exactIndex !== -1) return exactIndex;
+  if (exactIndex !== -1) {
+    return exactIndex;
+  }
   return findPrefixById(items, id, baseId).index;
 }
 
@@ -137,6 +146,7 @@ export function useCompositeRenderer<T extends Item = any>(
   const store = () => props.store ?? (context as typeof props.store);
   const orientation = useStoreState(store, "orientation");
   const activeId = useStoreState(store, "activeId");
+
   // Select and combobox stores also expose their popup's mounted state.
   type ItemsStore = Store<{ items: CompositeStoreItem[]; mounted?: boolean }>;
   const items = useStoreState(
@@ -147,25 +157,36 @@ export function useCompositeRenderer<T extends Item = any>(
       return props.items ?? (state?.items as T[] | undefined);
     },
   );
+
   const defaultId = createUniqueId();
   const id = () => props.id || defaultId;
+
   // A numeric list has no groups. Its positions need no per-item storage.
   const counts = createMemo(() => {
     const list = items();
     return typeof list === "number" ? list : countItems(list ?? []);
   });
+
   const setSize = createMemo(() => {
     const size = props["aria-setsize"];
-    if (size != null && size !== false) return Number(size);
+    if (size != null && size !== false) {
+      return Number(size);
+    }
+
     const all = counts();
     return typeof all === "number" ? all : (all[all.length - 1] ?? 0);
   });
+
   const edges = createMemo(() => {
     const list = items();
     if (!list) return [];
-    if (typeof list === "number") return [0, list - 1];
+
+    if (typeof list === "number") {
+      return [0, list - 1];
+    }
     return [findFirst(list), findLast(list)];
   });
+
   const persistentIndices = createMemo(() => {
     const list = items();
     const active = activeId();
@@ -175,6 +196,7 @@ export function useCompositeRenderer<T extends Item = any>(
         : -1;
     const [first = -1, last = -1] = edges();
     const indices = [first, index, last].filter((i) => i >= 0);
+
     return props.persistentIndices
       ? [...props.persistentIndices, ...indices]
       : indices;
@@ -184,6 +206,7 @@ export function useCompositeRenderer<T extends Item = any>(
   const children = createMemo(() => {
     const render = props.children;
     if (!render) return;
+
     return (item: CollectionRendererItemProps<T>) =>
       render(
         merge(item, {
@@ -195,6 +218,7 @@ export function useCompositeRenderer<T extends Item = any>(
             const start =
               position == null || position === false ? 1 : Number(position);
             const all = counts();
+
             return (
               start +
               (typeof all === "number"
@@ -205,6 +229,7 @@ export function useCompositeRenderer<T extends Item = any>(
         }) as ItemProps<T>,
       );
   });
+
   return useCollectionRenderer<T>(
     merge(omit(props, "aria-setsize", "aria-posinset", "children"), {
       get id() {

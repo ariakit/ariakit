@@ -25,6 +25,7 @@ export function useTabStoreSource(
 ) {
   const context =
     component === "Tab" ? useTabScopedContext() : useTabProviderContext();
+
   return () => {
     const store = props.store ?? context;
     invariant(
@@ -34,6 +35,7 @@ export function useTabStoreSource(
           ? "Tab must be wrapped in a TabList component."
           : `${component} must receive a \`store\` prop or be wrapped in a TabProvider component.`),
     );
+
     return getCurrentTabStore(store);
   };
 }

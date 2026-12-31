@@ -36,14 +36,21 @@ export function useCompositeOverflowDisclosure(
       });
     },
   );
+
   const onFocus: FocusHandler = (event) => {
     callEvent(props.onFocus, event);
-    if (!event.defaultPrevented) setFocused(true);
+    if (!event.defaultPrevented) {
+      setFocused(true);
+    }
   };
+
   const onBlur: FocusHandler = (event) => {
     callEvent(props.onBlur, event);
-    if (!event.defaultPrevented) setFocused(false);
+    if (!event.defaultPrevented) {
+      setFocused(false);
+    }
   };
+
   // The item belongs to the surrounding composite, while the disclosure
   // controls the overflow popover.
   const item = useCompositeItem<TagName>(
@@ -61,6 +68,7 @@ export function useCompositeOverflowDisclosure(
       onBlur,
     }),
   );
+
   return usePopoverDisclosure<TagName>(
     merge(omit(item, "disabled"), {
       get disabled() {

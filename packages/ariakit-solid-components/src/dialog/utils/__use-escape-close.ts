@@ -14,11 +14,14 @@ export interface UseEscapeCloseParams {
  */
 export function useEscapeClose(props: UseEscapeCloseParams) {
   let pending: ReturnType<typeof setTimeout> | undefined;
+
   const clear = () => {
     clearTimeout(pending);
     pending = undefined;
   };
+
   onCleanup(clear);
+
   return {
     hideOnEscape(event: KeyboardEvent) {
       if (isFalsyBooleanCallback(props.hideOnEscape, event)) return false;
@@ -30,7 +33,9 @@ export function useEscapeClose(props: UseEscapeCloseParams) {
       const escaped = pending !== undefined;
       clear();
       props.onClose?.(event);
-      if (escaped && !event.defaultPrevented) props.onEscapeClose();
+      if (escaped && !event.defaultPrevented) {
+        props.onEscapeClose();
+      }
     },
   };
 }

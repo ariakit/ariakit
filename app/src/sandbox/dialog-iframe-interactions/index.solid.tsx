@@ -4,11 +4,13 @@ import { createSignal, Show } from "solid-js";
 
 function createFrameBody() {
   const [body, setBody] = createSignal<HTMLElement | null>(null);
-  function ref(frame: HTMLIFrameElement) {
+
+  const ref = (frame: HTMLIFrameElement) => {
     queueMicrotask(() => {
       setBody(frame.contentDocument?.body ?? null);
     });
-  }
+  };
+
   return [body, ref] as const;
 }
 
@@ -117,6 +119,7 @@ function OutsideInput(props: { document: Document }) {
   outside.setAttribute("aria-controls", "outside-options");
   outside.setAttribute("aria-expanded", "true");
   outside.setAttribute("role", "combobox");
+
   return (
     <>
       {outside}

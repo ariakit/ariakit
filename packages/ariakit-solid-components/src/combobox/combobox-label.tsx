@@ -23,17 +23,23 @@ export function useComboboxLabel(props: ComboboxLabelProps = {}) {
     "ComboboxLabel",
     useComboboxProviderContext() ?? useComboboxScopedContext(true),
   );
+
   const fallback = createUniqueId();
   const [element, setElement] = createSignal<
     HTMLElementTagNameMap[TagName] | undefined
   >(undefined, { ownedWrite: true });
   const ref = createMergedRef(props, setElement);
   useComboboxElement(store, "labelElement", element);
+
   const wrapInstance: WrapInstance = (render) => {
-    if (!isServer) onCleanup(() => setElement(undefined));
+    if (!isServer) {
+      onCleanup(() => setElement(undefined));
+    }
     return props.wrapInstance ? props.wrapInstance(render) : render();
   };
+
   const inputId = useAttribute(useStoreState(store, "inputElement"), "id");
+
   return merge(omit(props, "store"), {
     get id() {
       return props.id || fallback;

@@ -24,6 +24,7 @@ export function useDisclosureStoreSource(
   component: string,
 ) {
   const context = useDisclosureProviderContext();
+
   return () => {
     const store = props.store ?? context;
     invariant(
@@ -31,6 +32,7 @@ export function useDisclosureStoreSource(
       process.env.NODE_ENV !== "production" &&
         `${component} must receive a \`store\` prop or be wrapped in a DisclosureProvider component.`,
     );
+
     return store;
   };
 }

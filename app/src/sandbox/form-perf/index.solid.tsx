@@ -32,11 +32,13 @@ function ParticipantForm() {
       participants: Array.from({ length: participantCount }, createParticipant),
     },
   });
+
   const count = ak.useStoreState(
     form,
     ["values"],
     (state) => state.values.participants.length,
   );
+
   return (
     <ak.Form store={form} aria-label="Participants">
       <ak.FormPush
@@ -50,6 +52,7 @@ function ParticipantForm() {
         {(index) => {
           const names = form.names.participants[index];
           if (!names) return null;
+
           return (
             <div class="grid grid-cols-2 gap-2">
               <Field name={names.name} label={`Name ${index + 1}`} />
@@ -64,6 +67,7 @@ function ParticipantForm() {
 
 export default function Example() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <div class="grid gap-4">
       <ak.Button onClick={() => setOpen(true)} {...styles(button)}>

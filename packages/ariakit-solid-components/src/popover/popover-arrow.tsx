@@ -56,8 +56,10 @@ function maskParentheses(text: string) {
       masked += char;
       continue;
     }
+
     masked += depth > 0 ? " " : char;
   }
+
   return masked;
 }
 
@@ -68,14 +70,18 @@ const ringLengthsRegex = /(?:^|\s)0px\s+0px\s+0px\s+((?:\d*\.)?\d+)px(?=\s|$)/;
 function getRingFromSegment(segment: string, maskedSegment: string) {
   const match = maskedSegment.match(ringLengthsRegex);
   if (!match) return;
+
   const spread = match[1];
   if (!spread) return;
+
   const width = Number.parseFloat(spread);
   // Zero-spread segments are placeholders (for example, Tailwind v3 rings
   // always output disabled ring offset shadows), not rings.
   if (!width) return;
+
   const lengthsStart = match.index ?? 0;
   const lengthsEnd = lengthsStart + match[0].length;
+
   // Whatever remains of the segment once the length run and the optional inset
   // keyword are removed is the ring color. This works regardless of the color
   // syntax and of whether the browser serializes the color before or after the
@@ -95,8 +101,10 @@ function getRing(style: CSSStyleDeclaration) {
   const boxShadow = style.getPropertyValue("box-shadow");
   if (!boxShadow) return;
   if (boxShadow === "none") return;
+
   const masked = maskParentheses(boxShadow);
   let segmentStart = 0;
+
   // Split on top-level commas only: colors such as rgb(59, 130, 246) contain
   // commas of their own, but those are masked out above.
   for (let index = 0; index <= masked.length; index += 1) {
@@ -105,7 +113,9 @@ function getRing(style: CSSStyleDeclaration) {
       boxShadow.slice(segmentStart, index),
       masked.slice(segmentStart, index),
     );
-    if (ring) return ring;
+    if (ring) {
+      return ring;
+    }
     segmentStart = index + 1;
   }
   return;
@@ -145,6 +155,7 @@ function getArrowStyle({
       isRing: false,
     };
   }
+
   const ring = getRing(style);
   if (ring) {
     // When the popover is outlined by a ring, the arrow stroke must match the
@@ -159,6 +170,7 @@ function getArrowStyle({
       isRing: true,
     };
   }
+
   const parsed = Number.parseFloat(
     style.getPropertyValue(`border-${dir}-width`),
   );
@@ -175,6 +187,7 @@ export function usePopoverArrow<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function usePopoverArrow(props: PopoverArrowProps = {}) {
   const context = usePopoverContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -182,14 +195,17 @@ export function usePopoverArrow(props: PopoverArrowProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "PopoverArrow must be wrapped in a Popover component.",
     );
+
     return store;
   };
+
   const ref = usePopoverRef(props, store, "arrowElement");
   const dir = useStoreState(store, ["currentPlacement"], (state) =>
     getBasePlacement(state.currentPlacement),
   );
   const maskId = createUniqueId();
   const [arrowStyle, setArrowStyle] = createSignal<ArrowStyle>();
+
   const content = useStoreState(
     store,
     ["mounted", "unstable_visibleWhileUnmounted", "contentElement"],
@@ -198,7 +214,9 @@ export function usePopoverArrow(props: PopoverArrowProps = {}) {
       return state.contentElement;
     },
   );
+
   const open = useStoreState(store, "open");
+
   // Re-read the theme on every open, without computing styles for hidden
   // arrows.
   createEffect(
@@ -216,6 +234,7 @@ export function usePopoverArrow(props: PopoverArrowProps = {}) {
   );
 
   const fill = () => arrowStyle()?.fill ?? "none";
+
   return merge(omit(props, "store", "size", "borderWidth"), ref, {
     get "aria-hidden"() {
       return props["aria-hidden"] ?? "true";
@@ -264,6 +283,7 @@ export function usePopoverArrow(props: PopoverArrowProps = {}) {
       if (typeof style === "string") {
         return `position:absolute;font-size:${size}px;width:1em;height:1em;pointer-events:none;fill:${fill()};stroke:${stroke};stroke-width:${strokeWidth};${style}`;
       }
+
       return {
         position: "absolute",
         "font-size": `${size}px`,

@@ -70,8 +70,11 @@ export function useTagRemove(props: TagRemoveProps = {}) {
   const onClick: ClickHandler = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
+
     const tag = value();
-    if (!tag || isFalsyBooleanCallback(props.removeOnClick, event)) return;
+    if (!tag) return;
+    if (isFalsyBooleanCallback(props.removeOnClick, event)) return;
+
     const store = source();
     const { inputElement } = store.getState();
     store.removeValue(tag);
@@ -91,7 +94,10 @@ export function useTagRemove(props: TagRemoveProps = {}) {
       );
     },
     get "aria-label"() {
-      if (props["aria-label"] != null || !tagValue) return props["aria-label"];
+      if (props["aria-label"] != null || !tagValue) {
+        return props["aria-label"];
+      }
+
       return touch()
         ? `Remove ${value()}`
         : "Press Delete or Backspace to remove";

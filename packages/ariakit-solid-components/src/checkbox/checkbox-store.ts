@@ -39,10 +39,12 @@ export function createCheckboxStore(props: CheckboxStoreProps = {}) {
     const store = createStore(Core.createCheckboxStore, props);
     return useCheckboxStoreProps(store, props);
   }
+
   // The core store permanently links the store passed at construction. Keep
   // this instance stable and replace just the link when the prop changes.
   const store = createStore((initial: CheckboxStoreProps) => {
     throwOnConflictingProps(initial, initial.store);
+
     return Core.createCheckboxStore({
       value: initial.value ?? initial.store?.getState().value,
       defaultValue: initial.defaultValue,
@@ -55,11 +57,15 @@ export function createCheckboxStore(props: CheckboxStoreProps = {}) {
       if (!linked) return;
       const dispose = init(linked);
       const unlink = sync(linked, ["value"], ({ value }) => {
-        if (value !== undefined) store.setValue(value);
+        if (value !== undefined) {
+          store.setValue(value);
+        }
       });
+
       const unsubscribe = subscribe(store, ["value"], ({ value }) => {
         linked.setState("value", value);
       });
+
       return () => {
         unsubscribe();
         unlink();
@@ -67,6 +73,7 @@ export function createCheckboxStore(props: CheckboxStoreProps = {}) {
       };
     },
   );
+
   return useCheckboxStoreProps(store, props);
 }
 

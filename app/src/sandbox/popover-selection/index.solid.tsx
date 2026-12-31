@@ -4,6 +4,7 @@ import { onSettled } from "solid-js";
 function hasSelectionWithin(element?: Element | null) {
   const selection = element?.ownerDocument.getSelection();
   if (!selection?.rangeCount) return false;
+
   const range = selection.getRangeAt(0);
   if (range.collapsed) return false;
   return !!element?.contains(range.commonAncestorContainer);
@@ -19,22 +20,28 @@ export default function Example() {
     const paragraph = paragraphRef;
     if (!popoverElement) return;
     if (!paragraph) return;
+
     const document = paragraph.ownerDocument;
+
     const onMouseUp = () => {
       if (!hasSelectionWithin(paragraph)) return;
       popover.render();
       popover.setOpen(true);
     };
+
     const onSelectionChange = () => {
       if (popoverElement.contains(document.activeElement)) return;
       if (hasSelectionWithin(paragraph)) {
         popover.render();
         return;
       }
+
       popover.setOpen(false);
     };
+
     document.addEventListener("mouseup", onMouseUp);
     document.addEventListener("selectionchange", onSelectionChange);
+
     return () => {
       document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("selectionchange", onSelectionChange);

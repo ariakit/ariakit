@@ -13,6 +13,7 @@ function Inbox() {
   const [filtered, setFiltered] = createSignal(false);
   const [compact, setCompact] = createSignal(false);
   const [extra, setExtra] = createSignal(0);
+
   return (
     <ak.CollectionProvider>
       <section class="grid gap-2">
@@ -62,6 +63,7 @@ function Inbox() {
 
 function Pages() {
   const [small, setSmall] = createSignal(false);
+
   return (
     <section class="grid gap-2">
       <ak.Button {...styles(button)} onClick={() => setSmall(!small())}>
@@ -111,6 +113,7 @@ const dayGroups = [
 
 function Calendar() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <section class="grid gap-2">
       <ak.Button {...styles(button)} onClick={() => setOpen(true)}>
@@ -159,6 +162,7 @@ function Drafts() {
     { id: "first", label: "Draft" },
     { id: "second", label: "Reply" },
   ]);
+
   return (
     <section class="grid gap-2">
       <ak.Button

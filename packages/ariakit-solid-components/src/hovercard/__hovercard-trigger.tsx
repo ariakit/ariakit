@@ -57,26 +57,32 @@ export function useHovercardTrigger(
   let unhover: (() => void) | undefined;
   let blocked = false;
 
-  function blockHover() {
-    if (props.blockHoverAfterHide !== false && unhover) blocked = true;
-  }
+  const blockHover = () => {
+    if (props.blockHoverAfterHide !== false && unhover) {
+      blocked = true;
+    }
+  };
 
   // After a click, blur or Escape, don't show again until the pointer leaves. A
   // composed move reaches us from a shadow root. Mouseleave also covers the
   // case when the pointer exits the document or moves into a frame.
-  function hover(element: HTMLElement) {
+  const hover = (element: HTMLElement) => {
     if (unhover) return;
     const removeMove = addGlobalEventListener(
       "mousemove",
       (event) => {
-        if (!event.composedPath().includes(element)) unhover?.();
+        if (!event.composedPath().includes(element)) {
+          unhover?.();
+        }
       },
       true,
     );
-    function leave(event: MouseEvent) {
+
+    const leave = (event: MouseEvent) => {
       if (isMouseStillIn(element, event)) return;
       unhover?.();
-    }
+    };
+
     element.addEventListener("mouseleave", leave);
     unhover = () => {
       removeMove();
@@ -84,7 +90,7 @@ export function useHovercardTrigger(
       unhover = undefined;
       blocked = false;
     };
-  }
+  };
 
   createRenderEffect(
     () => ({
@@ -94,76 +100,96 @@ export function useHovercardTrigger(
     }),
     ({ store, element, anchor }) => {
       if (!element) return;
-      if (anchor && !store.getState().anchorElement?.isConnected)
+      if (anchor && !store.getState().anchorElement?.isConnected) {
         store.setAnchorElement(element);
+      }
+
       const unsubscribe = subscribe(store, ["open"], (state, previous) => {
-        if (!state.open && previous.open) untrack(blockHover);
+        if (!state.open && previous.open) {
+          untrack(blockHover);
+        }
       });
+
       return () => {
         unsubscribe();
         cancelShow?.();
         unhover?.();
-        if (store.getState().disclosureElement === element)
+        if (store.getState().disclosureElement === element) {
           store.setDisclosureElement(null);
-        if (anchor && store.getState().anchorElement === element)
+        }
+        if (anchor && store.getState().anchorElement === element) {
           store.setAnchorElement(null);
+        }
       };
     },
   );
 
   // A render component can resolve disabled below us. Check Focusable's marker
   // again at the end of the delay in case keyboard access changed.
-  function isTrulyDisabled(element: HTMLElement) {
+  const isTrulyDisabled = (element: HTMLElement) => {
     if (props.focusable === false && disabledFromProps(props)) return true;
     return element.getAttribute("data-truly-disabled") === "true";
-  }
+  };
 
-  function scheduleShow(element: HTMLElement, isHovering: () => boolean) {
+  const scheduleShow = (element: HTMLElement, isHovering: () => boolean) => {
     const { store, setAnchorElement } = props;
-    if (setAnchorElement) store.setAnchorElement(element);
+    if (setAnchorElement) {
+      store.setAnchorElement(element);
+    }
     store.setDisclosureElement(element);
+
     const { showTimeout, timeout } = store.getState();
     const delay = showTimeout ?? timeout;
+
     const show = () => {
-      if (
-        !isHovering() ||
-        isTrulyDisabled(element) ||
-        element.closest("[inert]")
-      )
-        return;
-      if (setAnchorElement) store.setAnchorElement(element);
+      if (!isHovering()) return;
+      if (isTrulyDisabled(element)) return;
+      if (element.closest("[inert]")) return;
+
+      if (setAnchorElement) {
+        store.setAnchorElement(element);
+      }
       store.show();
+
       // Dialog can replace a previously captured disclosure while opening.
       queueMicrotask(() => {
         if (
           trigger() === element &&
           props.store === store &&
           element.isConnected
-        )
+        ) {
           store.setDisclosureElement(element);
+        }
       });
     };
-    if (!delay) return show();
+
+    if (!delay) {
+      return show();
+    }
     cancelShow?.();
+
     const timer = window.setTimeout(() => {
       cancelShow?.();
       show();
     }, delay);
+
     // The safe area may stop propagation. Listen in capture while pending.
     const removeLeave = addGlobalEventListener(
       "mouseleave",
       (event) => {
-        if (event.target === element && !isMouseStillIn(element, event))
+        if (event.target === element && !isMouseStillIn(element, event)) {
           cancelShow?.();
+        }
       },
       true,
     );
+
     cancelShow = () => {
       window.clearTimeout(timer);
       removeLeave();
       cancelShow = undefined;
     };
-  }
+  };
 
   const onMouseMove: JSX.EventHandler<HTMLAnchorElement, MouseEvent> = (
     event,
@@ -171,9 +197,13 @@ export function useHovercardTrigger(
     const element = event.currentTarget;
     hover(element);
     callEvent(props.onMouseMove, event);
-    if (event.defaultPrevented || cancelShow || blocked || !isMouseMoving())
-      return;
-    if (isTrulyDisabled(element) || element.closest("[inert]")) return;
+    if (event.defaultPrevented) return;
+    if (cancelShow) return;
+    if (blocked) return;
+    if (!isMouseMoving()) return;
+    if (isTrulyDisabled(element)) return;
+    if (element.closest("[inert]")) return;
+
     if (disabledFromProps(props) || disabledFromElement(element)) {
       if (isFalsyBooleanCallback(props.unstable_showOnHoverWhenDisabled, event))
         return;
@@ -189,7 +219,9 @@ export function useHovercardTrigger(
       element: trigger(),
     }),
     ({ store, enabled, element }) => {
-      if (!enabled || !element) return;
+      if (!enabled) return;
+      if (!element) return;
+
       return addScrollHoverAnchor({
         store,
         getElement: () => element,
@@ -199,16 +231,15 @@ export function useHovercardTrigger(
           hover(element);
           blocked = false;
           cancelShow?.();
-          if (isTrulyDisabled(element) || element.closest("[inert]")) return;
+          if (isTrulyDisabled(element)) return;
+          if (element.closest("[inert]")) return;
+
           // Mouse callbacks don't run for scrolls. Only literal false applies.
           if (disabledFromProps(props) || disabledFromElement(element)) {
             if (props.unstable_showOnHoverWhenDisabled === false) return;
           }
-          if (
-            props.showOnHover === false ||
-            props.showOnScrollHover?.(element) === false
-          )
-            return;
+          if (props.showOnHover === false) return;
+          if (props.showOnScrollHover?.(element) === false) return;
           scheduleShow(element, () => isScrollHovered(element));
         },
       });
@@ -216,27 +247,34 @@ export function useHovercardTrigger(
   );
 
   const onClick: JSX.EventHandler<HTMLAnchorElement, MouseEvent> = (event) => {
-    if (event.detail) hover(event.currentTarget);
+    if (event.detail) {
+      hover(event.currentTarget);
+    }
     callEvent(props.onClick, event);
     cancelShow?.();
-    if (
-      event.defaultPrevented ||
-      isDownloading(event) ||
-      isOpeningInNewTab(event)
-    )
-      return;
+    if (event.defaultPrevented) return;
+    if (isDownloading(event)) return;
+    if (isOpeningInNewTab(event)) return;
     if (isFalsyBooleanCallback(props.hideOnClick ?? false, event)) return;
+
     blockHover();
     props.store.hide();
   };
+
   const onBlur: JSX.EventHandler<HTMLAnchorElement, FocusEvent> = (event) => {
     callEvent(props.onBlur, event);
-    if (!event.defaultPrevented) blockHover();
+    if (!event.defaultPrevented) {
+      blockHover();
+    }
   };
+
   const wrapInstance: WrapInstance = (render) => {
-    if (!isServer) onCleanup(() => setTrigger(undefined));
+    if (!isServer) {
+      onCleanup(() => setTrigger(undefined));
+    }
     return props.wrapInstance ? props.wrapInstance(render) : render();
   };
+
   return useFocusable<"a">(
     merge(
       omit(

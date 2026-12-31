@@ -54,7 +54,9 @@ function isAlwaysFocusVisible(element: HTMLElement) {
   if (element.getAttribute("role") === "combobox" && element.dataset.name)
     return true;
   if (readOnly) return false;
-  if (localName === "textarea" || localName === "select") return true;
+  if (localName === "textarea") return true;
+  if (localName === "select") return true;
+
   return localName === "input" && textInputTypes.has(type);
 }
 
@@ -78,9 +80,11 @@ function installGlobalListeners() {
     (event) => {
       // Modified composite navigation and Option+Tab on Safari also move focus.
       if (!navigationKeys.has(event.key)) {
-        if (event.metaKey || event.ctrlKey) return;
+        if (event.metaKey) return;
+        if (event.ctrlKey) return;
         if (event.altKey && !(isSafari() && event.key === "Tab")) return;
       }
+
       keyboardModality = true;
     },
     true,
@@ -124,27 +128,31 @@ export function useFocusable(
   const [visible, setVisible] = createSignal(false);
   const enabled = () => props.focusable !== false;
   const disabled = () => enabled() && disabledFromProps(props);
+
   const trulyDisabled = () =>
     disabled() &&
     !(props.accessibleWhenDisabled ?? props["data-truly-disabled"] === "false");
+
   const tag = () => element()?.localName ?? defaultTag;
   const autoFocus = () => props.autoFocus ?? props.autofocus;
   const shouldAutoFocus = useContext(FocusableContext);
   let observer: IntersectionObserver | undefined;
   let cancelPending: (() => void) | undefined;
 
-  function hideFocusVisible() {
+  const hideFocusVisible = () => {
     cancelPending?.();
     cancelPending = undefined;
     observer?.disconnect();
     observer = undefined;
     setVisible(false);
-  }
+  };
 
   createEffect(
     () => enabled() && !trulyDisabled(),
     (canFocus) => {
-      if (!canFocus) hideFocusVisible();
+      if (!canFocus) {
+        hideFocusVisible();
+      }
     },
   );
 
@@ -153,23 +161,27 @@ export function useFocusable(
     const node = current;
     installGlobalListeners();
 
-    function disableEvent(event: Event) {
-      if (!disabled() || event.defaultPrevented) return;
+    const disableEvent = (event: Event) => {
+      if (!disabled()) return;
+      if (event.defaultPrevented) return;
       event.stopPropagation();
       event.preventDefault();
-    }
+    };
 
-    function showFocusVisible(event: KeyboardEvent | FocusEvent) {
+    const showFocusVisible = (event: KeyboardEvent | FocusEvent) => {
       cancelPending?.();
       cancelPending = queueBeforeEvent(node, "focusout", () => {
         cancelPending = undefined;
-        if (!enabled() || trulyDisabled()) return;
+        if (!enabled()) return;
+        if (trulyDisabled()) return;
+
         const root = node.getRootNode();
         if (
           !hasFocus(node) &&
           !("activeElement" in root && root.activeElement === node)
         )
           return;
+
         if (props.onFocusVisible) {
           // Dispatch has finished and native focus events cannot be cancelled.
           // Give the callback its own cancellable event in the element's realm.
@@ -191,19 +203,23 @@ export function useFocusable(
           );
           if (focusEvent.defaultPrevented) return;
         }
+
         // Command prevents the native Space action after capture. That should
         // not suppress the keyboard focus indicator.
         setVisible(true);
         // A hidden element can lose focus without firing focusout.
         observer ??= new IntersectionObserver(() => {
-          if (!isFocusable(node)) hideFocusVisible();
+          if (!isFocusable(node)) {
+            hideFocusVisible();
+          }
         });
         observer.observe(node);
       });
-    }
+    };
 
-    function onFocus(event: FocusEvent) {
-      if (!enabled() || event.defaultPrevented) return;
+    const onFocus = (event: FocusEvent) => {
+      if (!enabled()) return;
+      if (event.defaultPrevented) return;
       if (
         isSelfTarget(event) &&
         (keyboardModality || isAlwaysFocusVisible(node))
@@ -212,42 +228,49 @@ export function useFocusable(
       } else {
         hideFocusVisible();
       }
-    }
+    };
 
-    function onKeyDown(event: KeyboardEvent) {
-      if (
-        !enabled() ||
-        event.defaultPrevented ||
-        observer ||
-        !isSelfTarget(event)
-      )
-        return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!enabled()) return;
+      if (event.defaultPrevented) return;
+      if (observer) return;
+      if (!isSelfTarget(event)) return;
       if (
         (event.metaKey || event.altKey || event.ctrlKey) &&
         !navigationKeys.has(event.key)
       )
         return;
       showFocusVisible(event);
-    }
+    };
 
-    function onFocusOut(event: FocusEvent) {
-      if (isFocusEventOutside(event)) hideFocusVisible();
-    }
+    const onFocusOut = (event: FocusEvent) => {
+      if (isFocusEventOutside(event)) {
+        hideFocusVisible();
+      }
+    };
 
     const blocked = ["keypress", "mousedown", "click", "auxclick"];
-    for (const name of blocked) node.addEventListener(name, disableEvent, true);
+    for (const name of blocked) {
+      node.addEventListener(name, disableEvent, true);
+    }
     node.addEventListener("focusin", onFocus, true);
     node.addEventListener("keydown", onKeyDown, true);
     node.addEventListener("focusout", onFocusOut);
+
     queueMicrotask(() => {
-      if (!enabled() || !autoFocus() || !node.isConnected) return;
+      if (!enabled()) return;
+      if (!autoFocus()) return;
+      if (!node.isConnected) return;
       if (!shouldAutoFocus(node)) return;
-      if (!hasFocus(node) && isFocusable(node)) node.focus();
+      if (!hasFocus(node) && isFocusable(node)) {
+        node.focus();
+      }
     });
 
     return () => {
-      for (const name of blocked)
+      for (const name of blocked) {
         node.removeEventListener(name, disableEvent, true);
+      }
       node.removeEventListener("focusin", onFocus, true);
       node.removeEventListener("keydown", onKeyDown, true);
       node.removeEventListener("focusout", onFocusOut);
@@ -263,18 +286,25 @@ export function useFocusable(
     "accessibleWhenDisabled",
     "onFocusVisible",
   );
+
   return merge(rest, {
     get ref() {
       return ref();
     },
     get tabindex() {
-      if (!enabled()) return props.tabindex;
-      if (trulyDisabled())
+      if (!enabled()) {
+        return props.tabindex;
+      }
+      if (trulyDisabled()) {
         return nativeTabbable.has(tag()) && !supportsDisabled.has(tag())
           ? -1
           : undefined;
-      if (props.tabindex != null) return props.tabindex;
+      }
+      if (props.tabindex != null) {
+        return props.tabindex;
+      }
       if (!nativeTabbable.has(tag())) return 0;
+
       const node = element() as HTMLInputElement | undefined;
       if (
         isSafari() &&
@@ -283,6 +313,7 @@ export function useFocusable(
           (tag() === "input" && ["checkbox", "radio"].includes(node.type)))
       )
         return 0;
+
       return undefined;
     },
     get disabled() {
@@ -308,8 +339,13 @@ export function useFocusable(
     },
     get style() {
       const style = props.style;
-      if (!trulyDisabled()) return style;
-      if (typeof style === "string") return `pointer-events:none;${style}`;
+      if (!trulyDisabled()) {
+        return style;
+      }
+      if (typeof style === "string") {
+        return `pointer-events:none;${style}`;
+      }
+
       return { "pointer-events": "none", ...style };
     },
   });

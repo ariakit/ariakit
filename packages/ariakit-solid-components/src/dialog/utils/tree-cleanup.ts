@@ -64,8 +64,11 @@ export function markTreeInside(dialog: Element, elements: Elements) {
   const marker = new WeakSet<Element>();
   insideElements.set(dialog, marker);
   for (const element of elements) {
-    if (element) marker.add(element);
+    if (element) {
+      marker.add(element);
+    }
   }
+
   return () => {
     if (insideElements.get(dialog) !== marker) return;
     insideElements.delete(dialog);
@@ -86,6 +89,7 @@ export function isElementInside(element: Element, dialog: Element) {
 export function isElementMarked(element: Element, id?: string) {
   const ancestorProperty = getPropertyName(id, "ancestor");
   if (element[ancestorProperty]) return true;
+
   const elementProperty = getPropertyName(id);
   do {
     if (element[elementProperty]) return true;
@@ -121,6 +125,7 @@ export interface AddCleanupParams {
 export function addCleanup({ walk, element, kind, setup }: AddCleanupParams) {
   const elementCleanups: ElementCleanups =
     walk.cleanups.get(element) ?? new Map();
+
   // A walk can visit the same ancestor once for each dialog element.
   if (elementCleanups.has(kind)) return;
   walk.cleanups.set(element, elementCleanups);

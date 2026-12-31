@@ -4,6 +4,7 @@ import { createSignal, Show } from "solid-js";
 
 function EmbeddedList({ frameDocument }: { frameDocument: Document }) {
   const composite = Ariakit.createCompositeStore({ orientation: "vertical" });
+
   return (
     <Ariakit.Composite
       store={composite}
@@ -39,7 +40,7 @@ function EmbeddedList({ frameDocument }: { frameDocument: Document }) {
 export default function Example() {
   const [iframeBody, setIframeBody] = createSignal<HTMLElement | null>(null);
 
-  function setIframe(frame: HTMLIFrameElement) {
+  const setIframe = (frame: HTMLIFrameElement) => {
     // Wait for the frame to join the document. Its own viewport scrolls because
     // the list inside it has no separate overflow container.
     queueMicrotask(() => {
@@ -48,7 +49,7 @@ export default function Example() {
       body.style.margin = "0";
       setIframeBody(body);
     });
-  }
+  };
 
   return (
     <>

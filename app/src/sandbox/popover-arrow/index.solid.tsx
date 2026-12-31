@@ -56,6 +56,7 @@ function RingPopover({ label, boxShadow, style }: RingPopoverProps) {
 // 2. Clicking "Show above", which changes the `placement` prop.
 function RtlPlacementPopover() {
   const [placement, setPlacement] = createSignal<"right" | "top">("right");
+
   return (
     <div dir="rtl">
       <div
@@ -120,6 +121,7 @@ const themeStyles = `
 
 function ThemeSwitchPopover() {
   const [dark, setDark] = createSignal(false);
+
   return (
     <div class="theme-switch" data-theme={dark() ? "dark" : "light"}>
       <style>{themeStyles}</style>
@@ -168,6 +170,7 @@ const tooltipShapes: Record<
 function EdgeTooltip() {
   const [shape, setShape] = createSignal<TooltipShape>("pill");
   const [zeroPadding, setZeroPadding] = createSignal(false);
+
   return (
     <div
       // Pin the anchor 4px from the left side of the viewport, like the issue's
@@ -255,6 +258,7 @@ const sidePlacements: Record<SidePlacement, string> = {
 
 function SidePopover() {
   const [placement, setPlacement] = createSignal<SidePlacement>("right");
+
   return (
     <div
       // Pin the anchor 4px from the top-left corner of the viewport, so the
@@ -318,6 +322,7 @@ function SidePopover() {
 function PinnedPopover() {
   const [pinned, setPinned] = createSignal(false);
   const [unhidden, setUnhidden] = createSignal(false);
+
   return (
     <div>
       <label>

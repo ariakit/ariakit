@@ -15,6 +15,7 @@ export function useSelectSeparator<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectSeparator(props: SelectSeparatorProps = {}) {
   const context = useSelectContext();
+
   return useCompositeSeparator<TagName>(
     merge(props, {
       get store() {

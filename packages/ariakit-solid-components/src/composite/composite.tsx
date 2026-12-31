@@ -119,6 +119,7 @@ export function useComposite<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useComposite(props: CompositeProps = {}) {
   const context = useCompositeProviderContext();
+
   const source = () => {
     const store = props.store ?? context;
     invariant(
@@ -126,8 +127,10 @@ export function useComposite(props: CompositeProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "Composite must receive a `store` prop or be wrapped in a CompositeProvider component.",
     );
+
     return store;
   };
+
   const composite = () => props.composite !== false;
   const owner = () => (composite() ? source() : undefined);
   const [element, setElement] = createSignal<HTMLType | undefined>(undefined, {
@@ -145,13 +148,86 @@ export function useComposite(props: CompositeProps = {}) {
     : null;
   let scheduleFocusUpdate: (() => void) | undefined;
 
+  const onFocusCapture = (event: FocusEvent) => {
+    scheduleFocusUpdate?.();
+    if (callFocusEvent(props.onFocusCapture, event)) return;
+    if (!source().getState().virtualFocus) return;
+
+    const silent = silentlyFocused(event.currentTarget as HTMLElement);
+    if (isSelfTarget(event) && silent) {
+      previousElement = event.relatedTarget as HTMLElement | null;
+      event.stopPropagation();
+    }
+  };
+
+  const onBlurCapture = (event: FocusEvent) => {
+    scheduleFocusUpdate?.();
+    if (callFocusEvent(props.onBlurCapture, event)) return;
+
+    const store = source();
+    const { virtualFocus, activeId, compositeElement } = store.getState();
+    if (!virtualFocus) return;
+    if (event.currentTarget !== compositeElement) return;
+
+    const active = getEnabledItem(store, activeId)?.element;
+    const next = event.relatedTarget;
+    const previous = previousElement;
+    previousElement = null;
+    if (isSelfTarget(event) && isItem(store, next)) {
+      // Keyboard moves update the active ID before blur. Pointer moves update
+      // it afterwards, so the current active element is the one losing focus.
+      const blur = next === active ? previous : active || previous;
+      if (blur && blur !== next) {
+        fireBlurEvent(blur, { relatedTarget: next });
+      }
+      event.stopPropagation();
+    } else if (!isItem(store, event.target) && active) {
+      fireBlurEvent(active, { relatedTarget: next });
+    }
+  };
+
+  const proxyKeyboardEvent = (event: KeyboardEvent) => {
+    const handler =
+      event.type === "keydown" ? props.onKeyDownCapture : props.onKeyUpCapture;
+    callEvent(handler, event as KeyEvent);
+    if (event.defaultPrevented) return;
+    if (event.cancelBubble) return;
+    if (event.isComposing) return;
+
+    // Android IMEs may report placeholder keys before composition starts.
+    if (event.key === "Process") return;
+    if (event.key === "Unidentified") return;
+    if (!isSelfTarget(event)) return;
+    if (isModifierKey(event)) return;
+    if (isPrintableKey(event)) return;
+
+    const store = source();
+    const active = getEnabledItem(store, store.getState().activeId)?.element;
+    if (!active) return;
+
+    // Hover can activate an item before it has received a focus event.
+    if (active !== previousElement) {
+      active.focus({ preventScroll: true });
+    }
+    if (!fireProxiedKeyboardEvent(active, event)) {
+      event.preventDefault();
+    }
+
+    // The copy bubbles back through the container for non-portalled items.
+    if ((event.currentTarget as HTMLElement).contains(active)) {
+      event.stopPropagation();
+    }
+  };
+
   const ref = createMergedRef(props, setElement);
+
   createRenderEffect(element, (node) => {
     if (!node) return;
     node.addEventListener("focusin", onFocusCapture, true);
     node.addEventListener("focusout", onBlurCapture, true);
     node.addEventListener("keydown", proxyKeyboardEvent, true);
     node.addEventListener("keyup", proxyKeyboardEvent, true);
+
     return () => {
       node.removeEventListener("focusin", onFocusCapture, true);
       node.removeEventListener("focusout", onBlurCapture, true);
@@ -163,19 +239,28 @@ export function useComposite(props: CompositeProps = {}) {
   createRenderEffect(
     () => ({ store: owner(), node: element() }),
     ({ store, node }) => {
-      if (!store || !node) return;
+      if (!store) return;
+      if (!node) return;
+
       store.setCompositeElement(node);
-      if (pending) pending.pending = false;
+      if (pending) {
+        pending.pending = false;
+      }
+
       let focusElement: HTMLElement | null = null;
       let queued = false;
       let disposed = false;
-      function schedule() {
+
+      const schedule = () => {
         if (queued) return;
         queued = true;
+
         // Read focus after the temporary item-to-container handoff settles.
         queueMicrotask(() => {
           queued = false;
-          if (disposed || !store) return;
+          if (disposed) return;
+          if (!store) return;
+
           const { activeId, compositeElement } = store.getState();
           const target = store.item(activeId)?.element;
           const next =
@@ -186,26 +271,31 @@ export function useComposite(props: CompositeProps = {}) {
               ? target
               : null;
           if (focusElement === next) return;
+
           focusElement?.removeAttribute("data-focus");
           next?.setAttribute("data-focus", "true");
           focusElement = next;
         });
-      }
+      };
+
       scheduleFocusUpdate = schedule;
       const unsubscribe = subscribe(
         store,
         ["activeId", "items", "compositeElement"],
         schedule,
       );
+
       schedule();
+
       return () => {
         disposed = true;
         scheduleFocusUpdate = undefined;
         unsubscribe();
         focusElement?.removeAttribute("data-focus");
         previousElement = null;
-        if (store.getState().compositeElement === node)
+        if (store.getState().compositeElement === node) {
           store.setCompositeElement(null);
+        }
       };
     },
   );
@@ -223,14 +313,18 @@ export function useComposite(props: CompositeProps = {}) {
   createRenderEffect(
     () => (virtualFocus() ? { store: source(), id: activeId() } : undefined),
     (state) => {
-      if (!state || !previousElement) return;
+      if (!state) return;
+      if (!previousElement) return;
+
       const active = getEnabledItem(state.store, state.id)?.element;
       if (active === previousElement) return;
+
       const previous = previousElement;
       previousElement = null;
       const relatedTarget = active || getActiveElement(previous);
-      if (relatedTarget !== previous)
+      if (relatedTarget !== previous) {
         untrack(() => fireBlurEvent(previous, { relatedTarget }));
+      }
     },
   );
 
@@ -242,6 +336,7 @@ export function useComposite(props: CompositeProps = {}) {
   });
   const moves = useStoreState(owner, "moves");
   const compositeElement = useStoreState(owner, "compositeElement");
+
   createEffect(
     () => ({
       current: instance(),
@@ -251,29 +346,43 @@ export function useComposite(props: CompositeProps = {}) {
       scrollIntoView: props.unstable_scrollIntoView,
     }),
     ({ current, count, node, focus, scrollIntoView }) => {
-      if (!current || !count || !node) return;
+      if (!current) return;
+      if (!count) return;
+      if (!node) return;
+
       const { store } = current;
       const request = getMoveRequest(store);
       if (request.consumedBy && request.consumedBy !== current) return;
+
       const { activeId, moves } = store.getState();
-      if (moves !== count || activeId !== request.targetId) return;
+      if (moves !== count) return;
+      if (activeId !== request.targetId) return;
+
       const consume = () => {
-        if (store.getState().moves === count) request.consumedBy = current;
+        if (store.getState().moves === count) {
+          request.consumedBy = current;
+        }
       };
+
       if (activeId === null) {
         consume();
         const previous = previousElement;
         previousElement = null;
-        if (previous)
+        if (previous) {
           untrack(() => fireBlurEvent(previous, { relatedTarget: node }));
+        }
         if (!hasFocus(node)) {
-          if (isFocusable(node))
+          if (isFocusable(node)) {
             node.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }
           node.focus({ preventScroll: true });
         }
+
         return;
       }
-      if (!focus || activeId == null) return;
+      if (!focus) return;
+      if (activeId == null) return;
+
       return present({
         id: activeId,
         requireFocus: ownsFocus(store),
@@ -284,52 +393,22 @@ export function useComposite(props: CompositeProps = {}) {
     },
   );
 
-  function proxyKeyboardEvent(event: KeyboardEvent) {
-    const handler =
-      event.type === "keydown" ? props.onKeyDownCapture : props.onKeyUpCapture;
-    callEvent(handler, event as KeyEvent);
-    if (event.defaultPrevented || event.cancelBubble || event.isComposing)
-      return;
-    // Android IMEs may report placeholder keys before composition starts.
-    if (event.key === "Process" || event.key === "Unidentified") return;
-    if (!isSelfTarget(event) || isModifierKey(event) || isPrintableKey(event))
-      return;
-    const store = source();
-    const active = getEnabledItem(store, store.getState().activeId)?.element;
-    if (!active) return;
-    // Hover can activate an item before it has received a focus event.
-    if (active !== previousElement) active.focus({ preventScroll: true });
-    if (!fireProxiedKeyboardEvent(active, event)) event.preventDefault();
-    // The copy bubbles back through the container for non-portalled items.
-    if ((event.currentTarget as HTMLElement).contains(active))
-      event.stopPropagation();
-  }
-
-  function onCompositionStart(event: Composition) {
+  const onCompositionStart = (event: Composition) => {
     markImeComposition(event.currentTarget, true);
     callEvent(props.onCompositionStart, event);
-  }
+  };
 
-  function onCompositionEnd(event: Composition) {
+  const onCompositionEnd = (event: Composition) => {
     callEvent(props.onCompositionEnd, event);
     markImeComposition(event.currentTarget, false);
-  }
+  };
 
-  function onFocusCapture(event: FocusEvent) {
-    scheduleFocusUpdate?.();
-    if (callFocusEvent(props.onFocusCapture, event)) return;
-    if (!source().getState().virtualFocus) return;
-    const silent = silentlyFocused(event.currentTarget as HTMLElement);
-    if (isSelfTarget(event) && silent) {
-      previousElement = event.relatedTarget as HTMLElement | null;
-      event.stopPropagation();
-    }
-  }
-
-  function onFocusIn(event: Focus) {
+  const onFocusIn = (event: Focus) => {
     callEvent(props.onFocusIn, event);
     if (callFocusEvent(props.onFocus, event)) return;
-    if (!composite() || !isSelfTarget(event)) return;
+    if (!composite()) return;
+    if (!isSelfTarget(event)) return;
+
     const store = source();
     const { virtualFocus, activeId } = store.getState();
     const scrollIntoView = props.unstable_scrollIntoView;
@@ -337,7 +416,8 @@ export function useComposite(props: CompositeProps = {}) {
       if (virtualFocus) {
         // Let registration and focus handlers settle before choosing the item.
         queueMicrotask(() => {
-          if (owner() !== store || !ownsFocus(store)) return;
+          if (owner() !== store) return;
+          if (!ownsFocus(store)) return;
           present({
             focus: true,
             markedOnly: true,
@@ -354,51 +434,36 @@ export function useComposite(props: CompositeProps = {}) {
         });
       }
     }
-    if (!virtualFocus) store.setActiveId(null);
-  }
-
-  function onBlurCapture(event: FocusEvent) {
-    scheduleFocusUpdate?.();
-    if (callFocusEvent(props.onBlurCapture, event)) return;
-    const store = source();
-    const { virtualFocus, activeId, compositeElement } = store.getState();
-    if (!virtualFocus || event.currentTarget !== compositeElement) return;
-    const active = getEnabledItem(store, activeId)?.element;
-    const next = event.relatedTarget;
-    const previous = previousElement;
-    previousElement = null;
-    if (isSelfTarget(event) && isItem(store, next)) {
-      // Keyboard moves update the active ID before blur. Pointer moves update
-      // it afterwards, so the current active element is the one losing focus.
-      const blur = next === active ? previous : active || previous;
-      if (blur && blur !== next) fireBlurEvent(blur, { relatedTarget: next });
-      event.stopPropagation();
-    } else if (!isItem(store, event.target) && active) {
-      fireBlurEvent(active, { relatedTarget: next });
+    if (!virtualFocus) {
+      store.setActiveId(null);
     }
-  }
+  };
 
-  function onFocusOut(event: Focus) {
+  const onFocusOut = (event: Focus) => {
     callEvent(props.onFocusOut, event);
     callFocusEvent(props.onBlur, event);
-  }
+  };
 
-  function onKeyDown(event: KeyEvent) {
+  const onKeyDown = (event: KeyEvent) => {
     callEvent(props.onKeyDown, event);
     const store = source();
+
     // https://github.com/ariakit/ariakit/issues/4388
     if (event.isComposing) return;
     if (event.defaultPrevented) return;
     if (!isSelfTarget(event)) return;
+
     const { orientation, items, renderedItems, activeId, rtl } =
       store.getState();
     const activeItem = getEnabledItem(store, activeId);
     if (activeItem?.element?.isConnected) return;
+
     const elementlessActiveItem = activeItem && activeId != null;
     const movementItems = elementlessActiveItem ? items : renderedItems;
     const isVertical = orientation !== "horizontal";
     const isHorizontal = orientation !== "vertical";
     const grid = isGrid(movementItems);
+
     // If the event is coming from a text field and no item is selected,
     // horizontal keys should perform their default action on the text field
     // instead of moving focus to an item.
@@ -408,6 +473,7 @@ export function useComposite(props: CompositeProps = {}) {
       event.key === "Home" ||
       event.key === "End";
     if (isHorizontalKey && isTextField(event.currentTarget)) return;
+
     const up = () => {
       if (elementlessActiveItem) {
         return store.up({ activeId, renderedItems: movementItems });
@@ -416,26 +482,31 @@ export function useComposite(props: CompositeProps = {}) {
         const item = findFirstEnabledItemInTheLastRow(renderedItems);
         return item?.id;
       }
+
       return store.last();
     };
+
     const right = () => {
       if (elementlessActiveItem) {
         return store.next({ activeId, renderedItems: movementItems });
       }
       return rtl ? store.last() : store.first();
     };
+
     const down = () => {
       if (elementlessActiveItem) {
         return store.down({ activeId, renderedItems: movementItems });
       }
       return store.first();
     };
+
     const left = () => {
       if (elementlessActiveItem) {
         return store.previous({ activeId, renderedItems: movementItems });
       }
       return rtl ? store.first() : store.last();
     };
+
     const keyMap = {
       ArrowUp: (grid || isVertical) && up,
       ArrowRight: (grid || isHorizontal) && right,
@@ -453,20 +524,26 @@ export function useComposite(props: CompositeProps = {}) {
         const move = props.moveOnKeyPress;
         if (!(typeof move === "function" ? move(event) : (move ?? true)))
           return;
+
         event.preventDefault();
         store.move(id);
       }
     }
-  }
+  };
 
   // A moving portal may attach its new node before the old one is disposed.
   let generation = 0;
+
   const wrapInstance: WrapInstance = (render) => {
     const current = ++generation;
-    if (!isServer)
+    if (!isServer) {
       onCleanup(() => {
-        if (current === generation) setElement(undefined);
+        if (current === generation) {
+          setElement(undefined);
+        }
       });
+    }
+
     return (
       <CompositeScopedContextProvider value={source()}>
         <PendingCompositeElementContext value={pending}>
@@ -475,6 +552,7 @@ export function useComposite(props: CompositeProps = {}) {
       </CompositeScopedContextProvider>
     );
   };
+
   const rest = omit(
     props,
     "store",
@@ -489,6 +567,7 @@ export function useComposite(props: CompositeProps = {}) {
     "onFocus",
     "onBlur",
   );
+
   return useFocusable<TagName>(
     merge(rest, {
       get ref() {

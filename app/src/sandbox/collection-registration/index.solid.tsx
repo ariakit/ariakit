@@ -10,6 +10,7 @@ function UncontrolledCollection() {
     collection,
     (state) => state.renderedItems.length,
   );
+
   return (
     <Ariakit.Collection store={collection}>
       <output aria-label="Uncontrolled items">{count()}</output>
@@ -24,12 +25,14 @@ function ControlledCollection() {
   const [items, setItems] = createSignal<Ariakit.CollectionStoreState["items"]>(
     [],
   );
+
   const collection = Ariakit.createCollectionStore({
     get items() {
       return items();
     },
     setItems,
   });
+
   return (
     <Ariakit.Collection store={collection}>
       <output aria-label="Controlled items">{items().length}</output>
@@ -44,6 +47,7 @@ function ControlledProviderCollection() {
   const [items, setItems] = createSignal<Ariakit.CollectionStoreState["items"]>(
     [],
   );
+
   return (
     <Ariakit.CollectionProvider setItems={setItems}>
       <output aria-label="Provider items">{items().length}</output>
@@ -67,6 +71,7 @@ function CustomItemCollection() {
   const getItem = (item: CustomItem) => ({ ...item, custom: true });
   const renderedItems = Ariakit.useStoreState(collection, "renderedItems");
   const customItems = () => renderedItems().filter((item) => item.custom);
+
   return (
     <Ariakit.Collection store={collection}>
       <output aria-label="Custom items">{customItems().length}</output>
@@ -83,6 +88,7 @@ function UnregisteredItemCollection() {
     collection,
     (state) => state.renderedItems.length,
   );
+
   return (
     <Ariakit.Collection store={collection}>
       <output aria-label="Registered items">{count()}</output>
@@ -103,6 +109,7 @@ function ShoppingLists() {
   const [favorite, setFavorite] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
   const [fruit, setFruit] = createSignal("Pear");
+
   return (
     <Ariakit.Collection store={groceries} class="grid gap-2">
       <Ariakit.CollectionItem<"section">
@@ -171,6 +178,7 @@ function ProductDetails() {
     store,
     getItem: (item) => ({ ...item, name: "Gift note" }),
   });
+
   return (
     <Ariakit.Collection store={store} class="grid gap-2">
       <Ariakit.Button

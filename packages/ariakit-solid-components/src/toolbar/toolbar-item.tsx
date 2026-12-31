@@ -15,6 +15,7 @@ export function useToolbarItem<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useToolbarItem(props: ToolbarItemProps = {}) {
   const context = useToolbarContext();
+
   return useCompositeItem<TagName>(
     merge(props, {
       get store() {

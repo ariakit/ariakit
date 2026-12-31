@@ -42,6 +42,7 @@ function SearchableItems(props: SearchableItemsProps) {
 export function LegacyPublicSelectComboboxCase() {
   const [searchValue, setSearchValue] = createSignal("");
   const matches = createMemo(() => getMatches(searchValue()));
+
   return (
     <Ariakit.ComboboxProvider resetValueOnHide setValue={setSearchValue}>
       <Ariakit.SelectProvider defaultValue="Apple">
@@ -68,6 +69,7 @@ export function LegacyPublicSelectComboboxStoreCase() {
   });
   const searchValue = Ariakit.useStoreState(combobox, "value");
   const matches = createMemo(() => getMatches(searchValue()));
+
   return (
     <>
       <Ariakit.SelectLabel store={select}>
@@ -151,17 +153,21 @@ export function LegacyPublicSelectComboboxVirtualizedCase() {
     },
     setValue: setSearchValue,
   });
+
   const select = Ariakit.createSelectStore({
     combobox,
     defaultItems: countryItems,
     defaultValue: "",
   });
+
   const matches = createMemo(() => {
     return countryItems.filter((item) =>
       item.value.toLowerCase().includes(searchValue().toLowerCase()),
     );
   });
+
   const selectValue = Ariakit.useStoreState(select, "value");
+
   return (
     <>
       <Ariakit.SelectLabel store={select}>
@@ -212,6 +218,7 @@ function TabbedSelect({ label, manual }: TabbedSelectProps) {
   const matches = createMemo(() =>
     getMatches(searchValue(), tab() === "branches" ? branches : tags),
   );
+
   return (
     <Ariakit.ComboboxProvider resetValueOnHide setValue={setSearchValue}>
       <Ariakit.SelectProvider virtualFocus defaultValue="main">
@@ -222,7 +229,9 @@ function TabbedSelect({ label, manual }: TabbedSelectProps) {
           <Ariakit.TabProvider
             selectedId={tab()}
             setSelectedId={(id) => {
-              if (id === "branches" || id === "tags") setTab(id);
+              if (id === "branches" || id === "tags") {
+                setTab(id);
+              }
             }}
             selectOnMove={!manual}
           >
@@ -269,6 +278,7 @@ export function LegacyPublicSelectComboboxFocusWithinCase() {
   const searchValue = Ariakit.useStoreState(combobox, "value");
   const matches = createMemo(() => getMatches(searchValue()));
   const showCancel = () => popoverFocused() || searchValue() !== "";
+
   return (
     <div role="group" class={popoverFocused() ? "focus-within" : undefined}>
       <Ariakit.SelectLabel store={select}>

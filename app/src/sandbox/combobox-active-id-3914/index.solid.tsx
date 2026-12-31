@@ -83,6 +83,7 @@ function VirtualizedCombobox() {
     },
     setActiveId,
   });
+
   const selectedValue = Ariakit.useStoreState(combobox, "selectedValue");
 
   const matches = createMemo(() =>

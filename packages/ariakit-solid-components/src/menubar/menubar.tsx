@@ -39,12 +39,15 @@ export function useMenubar(props: MenubarProps = {}) {
       },
     }),
   );
+
   const orientation = useStoreState(store, "orientation");
+
   const wrapInstance: WrapInstance = (render) => (
     <MenubarScopedContextProvider value={store()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </MenubarScopedContextProvider>
   );
+
   const rest = omit(
     props,
     "store",
@@ -53,6 +56,7 @@ export function useMenubar(props: MenubarProps = {}) {
     "focusLoop",
     "rtl",
   );
+
   return useComposite<TagName>(
     merge(rest, {
       get store() {
@@ -65,6 +69,7 @@ export function useMenubar(props: MenubarProps = {}) {
       },
       get "aria-orientation"() {
         const value = orientation();
+
         return (
           props["aria-orientation"] ??
           (props.composite === false || value === "both" ? undefined : value)

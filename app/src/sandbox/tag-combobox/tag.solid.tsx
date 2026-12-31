@@ -13,6 +13,7 @@ export interface TagFieldProps extends Ariakit.TagControlProps {
 
 export function TagField(props: TagFieldProps) {
   const rest = omit(props, "label", "value", "setValue", "values", "setValues");
+
   return (
     <Ariakit.TagProvider
       value={props.value}
@@ -46,6 +47,7 @@ export function Tag(props: Ariakit.TagProps) {
 
 export function TagInput(props: Ariakit.TagInputProps) {
   const rest = omit(props, "children");
+
   return (
     <Ariakit.ComboboxProvider>
       <Ariakit.Combobox
@@ -81,6 +83,7 @@ export interface TagOptionProps extends Ariakit.ComboboxItemProps {
 
 export function TagOption(props: TagOptionProps) {
   const combobox = Ariakit.useComboboxContext()!;
+
   return (
     <Ariakit.ComboboxItem
       focusOnHover
@@ -88,7 +91,9 @@ export function TagOption(props: TagOptionProps) {
       selectValueOnClick={() => {
         // Keep the popover open when deselecting.
         const { selectedValue } = combobox.getState();
-        if (!selectedValue.includes(props.value)) combobox.hide();
+        if (!selectedValue.includes(props.value)) {
+          combobox.hide();
+        }
         return true;
       }}
       {...props}

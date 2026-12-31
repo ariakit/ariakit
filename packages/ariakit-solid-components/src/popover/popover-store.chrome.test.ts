@@ -6,12 +6,14 @@ test("placement stays controlled and the disclosure is a fallback anchor", () =>
   const [placement, setPlacement] = createSignal<"right" | "top">("right");
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
+
     return usePopoverStore({
       get placement() {
         return placement();
       },
     });
   });
+
   flush();
   const trigger = document.createElement("button");
   const next = document.createElement("button");
@@ -36,16 +38,20 @@ test("switching the popover link moves hide requests but keeps local elements", 
     onTestFinished(dispose);
     const first = createPopoverStore({ defaultOpen: true });
     const next = createPopoverStore();
+
     const store = createPopoverStore({
       get popover() {
         return second() ? next : first;
       },
     });
+
     return { first, next, store };
   });
+
   flush();
   const anchor = document.createElement("div");
   store.setAnchorElement(anchor);
+
   const onHide = vi.fn();
   const remove = store.unstable_onHideRequest(onHide);
   expect(store.getState().open).toBe(true);
@@ -73,17 +79,21 @@ test("moving a full store link transfers the registered trigger and content", ()
     onTestFinished(dispose);
     const first = createPopoverStore();
     const next = createPopoverStore();
+
     const store = createPopoverStore({
       get store() {
         return second() ? next : first;
       },
     });
+
     return { first, next, store };
   });
+
   flush();
   const trigger = document.createElement("button");
   const panel = document.createElement("div");
   store.setDisclosureElement(trigger);
+
   // Dialog's underlying linked disclosure writes this through setState.
   store.setState("contentElement", panel);
   expect(first.getState().anchorElement).toBe(trigger);

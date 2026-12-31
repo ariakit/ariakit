@@ -22,8 +22,10 @@ export function ComboboxProvider(props: ComboboxProviderProps) {
     "onTabChange",
     "children",
   );
+
   const [activeId, setActiveId] =
     createSignal<ComboboxProviderProps["activeId"]>(null);
+
   return (
     <Ariakit.ComboboxProvider
       {...rest}
@@ -70,6 +72,7 @@ export function Combobox(props: ComboboxProps) {
             if (item.disabled) return false;
             return item.element?.getAttribute("role") !== "tab";
           });
+
           return firstEnabledNonTabItem?.id;
         }}
       />
@@ -96,6 +99,7 @@ export function ComboboxPopover(props: ComboboxPopoverProps) {
     (state) => state?.activeId === null,
   );
   const mounted = Ariakit.useStoreState(combobox, "mounted");
+
   return (
     <Ariakit.ComboboxPopover
       // By default, the combobox popover is assigned the role of "listbox".
@@ -175,6 +179,7 @@ export function ComboboxTab(props: ComboboxTabProps) {
     tab,
     (state) => state?.selectedId === id(),
   );
+
   return (
     <Ariakit.ComboboxItem
       id={id()}
@@ -213,6 +218,7 @@ export function ComboboxPanel(props: ComboboxPanelProps) {
     tab,
     (state) => props.tabId ?? state?.selectedId,
   );
+
   return (
     <Ariakit.TabPanel
       tabId={tabId()}
@@ -231,6 +237,7 @@ export interface ComboboxItemProps extends Ariakit.ComboboxItemProps<"a"> {}
 
 export function ComboboxItem(props: ComboboxItemProps) {
   const tab = Ariakit.useTabContext();
+
   return (
     <Ariakit.ComboboxItem<"a">
       role="option"
@@ -244,6 +251,7 @@ export function ComboboxItem(props: ComboboxItemProps) {
         callEvent(props.onKeyDown, event);
         if (event.defaultPrevented) return;
         if (!tab) return;
+
         const keyMap = {
           ArrowLeft: tab.previous,
           ArrowRight: tab.next,
@@ -252,6 +260,7 @@ export function ComboboxItem(props: ComboboxItemProps) {
         };
         const action = keyMap[event.key as keyof typeof keyMap];
         if (!action) return;
+
         event.preventDefault();
         // Since we're syncing the activeId state of the tab and combobox, the
         // activeId of the tab will refer to the id of the combobox item, not

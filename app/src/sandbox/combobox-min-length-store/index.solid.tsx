@@ -9,12 +9,15 @@ export default function Example() {
     },
     setOpen,
   });
+
   const value = Ariakit.useStoreState(combobox, "value");
 
   createEffect(
     () => open() && value().length < 1,
     (empty) => {
-      if (empty) setOpen(false);
+      if (empty) {
+        setOpen(false);
+      }
     },
   );
 

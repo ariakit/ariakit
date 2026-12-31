@@ -5,9 +5,10 @@ import { createSignal, Show } from "solid-js";
 export default function Example() {
   const [count, setCount] = createSignal(0);
   const [shadow, setShadow] = createSignal<ShadowRoot>();
-  function setHost(host: HTMLDivElement) {
+
+  const setHost = (host: HTMLDivElement) => {
     setShadow(host.shadowRoot ?? host.attachShadow({ mode: "open" }));
-  }
+  };
 
   return (
     <>

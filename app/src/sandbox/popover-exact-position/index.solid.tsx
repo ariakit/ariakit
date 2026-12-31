@@ -103,6 +103,7 @@ function PlacementSelect(props: PlacementSelectProps) {
 
 function Placements() {
   const [placement, setPlacement] = createSignal<Placement>("bottom");
+
   return (
     <>
       <PlacementSelect value={placement()} onChange={setPlacement} />
@@ -158,11 +159,13 @@ function ContextMenu() {
   const [placement, setPlacement] = createSignal<Placement>("bottom-start");
   const [arrow, setArrow] = createSignal(false);
   const [anchorRect, setAnchorRect] = createSignal({ x: 0, y: 0 });
+
   const menu = ak.createMenuStore({
     get placement() {
       return placement();
     },
   });
+
   return (
     <>
       <PlacementSelect value={placement()} onChange={setPlacement} />
@@ -263,9 +266,9 @@ function ScrolledPage() {
 function Frame() {
   const [frameBody, setFrameBody] = createSignal<HTMLElement | null>(null);
 
-  function setFrame(element: HTMLIFrameElement) {
+  const setFrame = (element: HTMLIFrameElement) => {
     queueMicrotask(() => setFrameBody(element.contentDocument?.body ?? null));
-  }
+  };
 
   // The styles of the page don't reach into the frame.
   const anchorStyle: JSX.CSSProperties = {
@@ -317,6 +320,7 @@ function Frame() {
 
 function GrowingContent() {
   const [messages, setMessages] = createSignal(["Message 1"]);
+
   return (
     <ak.PopoverProvider placement="bottom">
       <ak.PopoverDisclosure
@@ -445,6 +449,7 @@ function LimitedSize() {
 function SelectionDetails() {
   const [fit, setFit] = createSignal(true);
   const selection = { x: 120, y: 100, width: 240, height: 40 };
+
   return (
     <ak.PopoverProvider placement="bottom">
       <div class="fixed top-[100px] left-[120px] h-[40px] w-[240px] border">
@@ -589,7 +594,9 @@ function TextShadow() {
 
 function Containers() {
   const attach = (element: HTMLElement | null) => {
-    if (!element || element.shadowRoot) return;
+    if (!element) return;
+    if (element.shadowRoot) return;
+
     const shadowRoot = element.attachShadow({ mode: "open" });
     shadowRoot.innerHTML = `
       <div style="position: relative; height: 250px; border: 5px solid">
@@ -597,6 +604,7 @@ function Containers() {
       </div>
     `;
   };
+
   return (
     <>
       <div

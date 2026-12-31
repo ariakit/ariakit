@@ -17,6 +17,7 @@ export function SelectProvider<T extends SelectStoreValue = SelectStoreValue>(
       merge(options, { store, combobox, disclosure, popover }),
     );
   });
+
   return (
     <SelectContextProvider value={store()}>
       {props.children}

@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 
 function SingleMenu(props: { pointer: () => string }) {
   const buttonRef = { current: null as HTMLButtonElement | null };
+
   return (
     <Ariakit.MenuProvider showTimeout={0} hideTimeout={300}>
       <Ariakit.MenuButton
@@ -33,6 +34,7 @@ function SingleMenu(props: { pointer: () => string }) {
 function SharedMenu(props: { pointer: () => string }) {
   const buttonRefs = [] as Array<HTMLButtonElement | null>;
   const menu = Ariakit.createMenuStore({ showTimeout: 0, hideTimeout: 300 });
+
   return (
     <div style={{ display: "flex", gap: "8px" }}>
       {["Format", "Arrange"].map((label, index) => (
@@ -61,6 +63,7 @@ function SharedMenu(props: { pointer: () => string }) {
 
 export default function Example() {
   const [pointer, setPointer] = createSignal("none");
+
   return (
     <div
       style={{

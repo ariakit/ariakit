@@ -71,13 +71,16 @@ function getAnchorsByElement() {
   for (const anchor of anchors) {
     const element = anchor.getElement();
     if (!element) continue;
+
     const elementAnchors = anchorsByElement.get(element);
     if (elementAnchors) {
       elementAnchors.push(anchor);
       continue;
     }
+
     anchorsByElement.set(element, [anchor]);
   }
+
   return anchorsByElement;
 }
 
@@ -108,8 +111,10 @@ function onPointerMove(event: PointerEvent) {
     disarm(event);
     return;
   }
+
   const document = getEventDocument(event);
   const mouse = mice.get(document);
+
   // The listener is on the document, so the target is retargeted out of shadow
   // roots, like the element at a point that a scroll reads below.
   const target = isElement(event.target) ? event.target : null;
@@ -120,6 +125,7 @@ function onPointerMove(event: PointerEvent) {
     mouse.armed ||
     mouse.x !== event.clientX ||
     mouse.y !== event.clientY;
+
   // This document doesn't get the mouse moves inside a frame, and the mouse can
   // move from the frame's border into the frame without another event here. So
   // scrolls don't count as hover while the mouse is on a frame.
@@ -146,14 +152,17 @@ function onScroll(event: Event) {
   const document = getEventDocument(event);
   const mouse = mice.get(document);
   if (!mouse?.armed) return;
+
   const anchorsByElement = getAnchorsByElement();
   const previousAnchors = new Set(
     findAnchors(getPath(mouse.target), anchorsByElement),
   );
+
   // A scroll event fires after the browser updates the layout, so the element
   // at the resting mouse position is already the one that scrolled under it.
   mouse.target = document.elementFromPoint(mouse.x, mouse.y);
   const path = getPath(mouse.target);
+
   // Like a mouse move, the scroll reaches every anchor under the mouse, such as
   // a tooltip anchor inside a hovercard anchor, but only the anchors that it
   // moved under the mouse act.
@@ -162,6 +171,7 @@ function onScroll(event: Event) {
     if (!anchor.canHover(event)) continue;
     anchor.hover();
   }
+
   const point = { x: mouse.x, y: mouse.y, document };
   for (const listener of listeners) {
     listener(event, path, point);
@@ -188,11 +198,14 @@ export function addScrollHoverAnchor(anchor: ScrollHoverAnchor) {
       addGlobalEventListener("scroll", onScroll, true),
     );
   }
+
   return () => {
     anchors.delete(anchor);
     if (anchors.size) return;
+
     removeGlobalListeners?.();
     removeGlobalListeners = null;
+
     // Nothing tracks the mouse without listeners, so a later anchor must wait
     // for the next mouse move.
     mice = new WeakMap();
@@ -218,6 +231,7 @@ export function getScrollHoverAnchor(element: Element, store: HovercardStore) {
     if (anchor.getElement() !== element) continue;
     return anchor;
   }
+
   return null;
 }
 

@@ -12,6 +12,7 @@ export function TagProvider(props: TagProviderProps = {}) {
   const store = createMemo(() =>
     createTagStore(merge(options, { store: parent() })),
   );
+
   return (
     <TagContextProvider value={store()}>{props.children}</TagContextProvider>
   );

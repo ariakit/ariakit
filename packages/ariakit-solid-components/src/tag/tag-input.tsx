@@ -43,6 +43,7 @@ export function useTagInput(props: TagInputProps = {}) {
   const draft = useStoreState(source, "value");
   const [element, setElement] = createSignal<HTMLType>();
   const ref = createMergedRef(props, setElement);
+
   createRenderEffect(
     () => ({ store: source(), node: element() }),
     ({ store, node }) => {
@@ -54,37 +55,48 @@ export function useTagInput(props: TagInputProps = {}) {
 
   const onPaste: PasteHandler = (event) => {
     callEvent(props.onPaste, event);
-    if (event.defaultPrevented || !event.clipboardData) return;
+    if (event.defaultPrevented) return;
+    if (!event.clipboardData) return;
+
     const text = event.clipboardData.getData("text");
     const delimiters = getDelimiters(props.delimiter);
     const values = trimValues(splitValueByDelimiter(text.trim(), delimiters));
     const withValues = Object.assign(event, { values });
     if (isFalsyBooleanCallback(props.addValueOnPaste, withValues)) return;
     if (!values.length) return;
+
     event.preventDefault();
     const store = source();
-    for (const tag of values) store.addValue(tag);
+    for (const tag of values) {
+      store.addValue(tag);
+    }
   };
 
   let undoGroup: { store: TagStore; id: number } | undefined;
+
   const onInput: InputHandler = (event) => {
     callEvent(props.onInput, event);
     if (event.defaultPrevented) return;
+
     const store = source();
     const { value: prevValue } = store.getState();
     const inputType = getInputType(event);
-    function getUndoGroup() {
+
+    const getUndoGroup = () => {
       if (inputType === undefined) {
         // Keep inserting a whole tag into an empty input separate from
         // committing it, even when the browser supplies a plain Event.
-        if (!prevValue) return `tag:${nextUndoGroup++}`;
+        if (!prevValue) {
+          return `tag:${nextUndoGroup++}`;
+        }
         return;
       }
       if (undoGroup?.store.getState !== store.getState) {
         undoGroup = { store, id: nextUndoGroup++ };
       }
+
       return `tag:${undoGroup.id}:${inputType}`;
-    }
+    };
 
     const { currentTarget } = event;
     const { start, end } = getTextboxSelection(currentTarget);
@@ -97,32 +109,39 @@ export function useTagInput(props: TagInputProps = {}) {
       }, getUndoGroup());
     }
     if (event.isComposing) return;
+
     // A controlled draft or inline completion may stay the same even though the
     // browser changed the DOM value. Reconcile after Solid processes the edit,
     // leaving the combobox free to select its completed suffix.
     queueMicrotask(() => {
-      if (!currentTarget.isConnected || source() !== store) return;
+      if (!currentTarget.isConnected) return;
+      if (source() !== store) return;
+
       const expected = props.value ?? store.getState().value;
-      if (typeof expected === "string" && currentTarget.value !== expected)
+      if (typeof expected === "string" && currentTarget.value !== expected) {
         currentTarget.value = expected;
-      if (currentTarget.value === value)
+      }
+      if (currentTarget.value === value) {
         setSelectionRange(currentTarget, start, end);
+      }
     });
-    if (start !== end || start !== value.length) return;
+
+    if (start !== end) return;
+    if (start !== value.length) return;
 
     // Only commit complete segments at a trailing caret.
     const parts = splitValueByDelimiter(value, getDelimiters(props.delimiter));
     const trailingValue = parts.pop() || "";
     const values = trimValues(parts);
     const withValues = Object.assign(event, { values });
-    if (
-      !values.length ||
-      isFalsyBooleanCallback(props.addValueOnChange, withValues)
-    )
-      return;
+    if (!values.length) return;
+    if (isFalsyBooleanCallback(props.addValueOnChange, withValues)) return;
+
     event.preventDefault();
     const inputValue = store.getState().value;
-    for (const tag of values) store.addValue(tag);
+    for (const tag of values) {
+      store.addValue(tag);
+    }
 
     if (
       trailingValue === inputValue &&
@@ -134,6 +153,7 @@ export function useTagInput(props: TagInputProps = {}) {
     // unless it was empty or is still present in the input.
     const undoValue =
       !prevValue || trailingValue === prevValue ? inputValue : prevValue;
+
     // Start a new typing group even if the tag was a duplicate.
     undoGroup = undefined;
     void UndoManager.execute(() => {
@@ -144,10 +164,13 @@ export function useTagInput(props: TagInputProps = {}) {
 
   const onKeyDown: KeyHandler = (event) => {
     callEvent(props.onKeyDown, event);
-    if (event.defaultPrevented || event.key !== "Backspace") return;
+    if (event.defaultPrevented) return;
+    if (event.key !== "Backspace") return;
     if (isFalsyBooleanCallback(props.removeOnBackspace, event)) return;
+
     const { start, end } = getTextboxSelection(event.currentTarget);
-    if (start !== 0 || end !== 0) return;
+    if (start !== 0) return;
+    if (end !== 0) return;
     source().setValues((values) =>
       values.length ? values.slice(0, -1) : values,
     );
@@ -161,6 +184,7 @@ export function useTagInput(props: TagInputProps = {}) {
     "setValueOnChange",
     "removeOnBackspace",
   );
+
   return useCompositeItem<TagName>(
     merge(rest, {
       // CompositeItem inherits Command’s button default. Keep a native text

@@ -96,24 +96,30 @@ function useFormCallback<T extends Values>(
   const order = options?.order ?? 0;
   const register = () => store[method]((state) => callback(state));
   const items = useStoreState(store, "items");
+
   createEffect(items, () => {
     const key = store[method];
     const queue = registrations.get(key) ?? [];
     registrations.set(key, queue);
+
     const entry = { order, register, unregister: register() };
     const index = queue.findIndex((other) => other.order > order);
-    if (index < 0) queue.push(entry);
-    else {
+    if (index < 0) {
+      queue.push(entry);
+    } else {
       queue.splice(index, 0, entry);
       for (const other of queue.slice(index + 1)) {
         other.unregister();
         other.unregister = other.register();
       }
     }
+
     return () => {
       entry.unregister();
       queue.splice(queue.indexOf(entry), 1);
-      if (!queue.length) registrations.delete(key);
+      if (!queue.length) {
+        registrations.delete(key);
+      }
     };
   });
 }
@@ -144,6 +150,7 @@ export function useFormStoreProps<S extends Core.FormStore>(
   createStoreProps(store, props, "values", "setValues");
   createStoreProps(store, props, "errors", "setErrors");
   createStoreProps(store, props, "touched", "setTouched");
+
   return {
     ...store,
     useValue: <V = any>(name: StringLike | Accessor<StringLike>) =>

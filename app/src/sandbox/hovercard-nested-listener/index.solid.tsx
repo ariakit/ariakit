@@ -9,6 +9,7 @@ import { createSignal, onSettled } from "solid-js";
 // document. Toggling the nested hovercard must leave the count unchanged.
 function createMouseMoveListenerCounter() {
   const [installs, setInstalls] = createSignal(0);
+
   onSettled(() => {
     // Patching addEventListener is the only way to observe listener installs (a
     // real listener could only observe the events). Keep the original itself so
@@ -25,17 +26,21 @@ function createMouseMoveListenerCounter() {
       if (type === "mousemove" && capture) {
         setInstalls((count) => count + 1);
       }
+
       return originalAddEventListener.call(document, type, listener, options);
     };
+
     return () => {
       document.addEventListener = originalAddEventListener;
     };
   });
+
   return installs;
 }
 
 function NestedHovercard() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <>
       <button type="button" onClick={() => setOpen((value) => !value)}>
@@ -65,6 +70,7 @@ function NestedHovercard() {
 
 export default function Example() {
   const mouseMoveListenerInstalls = createMouseMoveListenerCounter();
+
   return (
     <>
       <p>

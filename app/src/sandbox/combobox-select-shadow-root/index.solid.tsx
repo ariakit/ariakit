@@ -51,11 +51,13 @@ interface ShadowHostProps {
 function ShadowHost(props: ShadowHostProps) {
   let hostRef: HTMLDivElement | null = null;
   const [root, setRoot] = createSignal<ShadowRoot | null>(null);
+
   onSettled(() => {
     const host = hostRef;
     if (!host) return;
     setRoot(host.shadowRoot || host.attachShadow({ mode: "open" }));
   });
+
   return (
     <div
       ref={(node) => {
@@ -168,6 +170,7 @@ interface HeldFruitSelectProps {
  */
 function HeldFruitSelect({ label, searchable }: HeldFruitSelectProps) {
   let releaseRef: (() => void) | null = null;
+
   const updatePosition = async (props: {
     updatePosition: () => Promise<void>;
   }) => {
@@ -176,6 +179,7 @@ function HeldFruitSelect({ label, searchable }: HeldFruitSelectProps) {
     });
     await props.updatePosition();
   };
+
   const renderItems = () =>
     fruits.map((fruit) => (
       <Ariakit.ComboboxItem
@@ -183,6 +187,7 @@ function HeldFruitSelect({ label, searchable }: HeldFruitSelectProps) {
         style={{ display: "block", padding: "4px 8px" }}
       />
     ));
+
   return (
     <Ariakit.ComboboxProvider defaultSelectedValue="Lemon">
       <div style={{ display: "flex", gap: "8px", "margin-block": "8px" }}>

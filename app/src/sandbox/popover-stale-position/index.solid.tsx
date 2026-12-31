@@ -8,18 +8,23 @@ export default function Example() {
     createSignal<Ariakit.PopoverStoreState["placement"]>("bottom");
   const [stalePending, setStalePending] = createSignal(false);
   const [latestPending, setLatestPending] = createSignal(false);
+
   let releaseStaleUpdate = () => {};
+
   let releaseLatestUpdate = () => {};
+
   let delayStaleUpdate = false;
   let delayLatestUpdate = false;
   let latestPositioned = false;
   let latestUpdatePromise: Promise<void> | null = null;
+
   const popover = Ariakit.createPopoverStore({
     open: true,
     get placement() {
       return placement();
     },
   });
+
   const currentPlacement = Ariakit.useStoreState(popover, "currentPlacement");
 
   const updatePosition: UpdatePosition = async ({ updatePosition }) => {
@@ -40,6 +45,7 @@ export default function Example() {
         latestPositioned = true;
         await updatePosition();
       }
+
       latestUpdatePromise ??= new Promise<void>((resolve) => {
         releaseLatestUpdate = () => {
           delayLatestUpdate = false;

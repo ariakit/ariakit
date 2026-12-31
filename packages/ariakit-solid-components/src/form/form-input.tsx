@@ -29,6 +29,7 @@ export function useFormInput(props: FormInputProps) {
   const [element, setElement] = createSignal<HTMLType>();
   const ref = createMergedRef(props, setElement);
   const [changed, invalidate] = createSignal(undefined, { equals: false });
+
   // The browser already changed the DOM, even if the owner rejects the edit and
   // the field signal stays equal to its previous value.
   createRenderEffect(
@@ -37,21 +38,28 @@ export function useFormInput(props: FormInputProps) {
       return { node: element(), current: String(value()) };
     },
     ({ node, current }) => {
-      if (node && node.value !== current) node.value = current;
+      if (node && node.value !== current) {
+        node.value = current;
+      }
     },
   );
+
   const onInput: JSX.InputEventHandler<HTMLType, InputEvent> = (event) => {
     callEvent(props.onInput, event);
-    if (!event.defaultPrevented)
+    if (!event.defaultPrevented) {
       store().setValue(name(), event.currentTarget.value);
+    }
     invalidate(undefined);
   };
+
   const onChange: JSX.ChangeEventHandler<HTMLType, Event> = (event) => {
     callEvent(props.onChange, event);
-    if (!event.defaultPrevented)
+    if (!event.defaultPrevented) {
       store().setValue(name(), event.currentTarget.value);
+    }
     invalidate(undefined);
   };
+
   const input = useFocusable<TagName>(
     merge(omit(props, "store", "name"), {
       get value() {
@@ -65,6 +73,7 @@ export function useFormInput(props: FormInputProps) {
     }),
     TagName,
   );
+
   return useFormControl<TagName>(
     merge(input, {
       get store() {

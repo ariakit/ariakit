@@ -28,6 +28,7 @@ function getValueLength(element: HTMLElement) {
     range.selectNodeContents(element);
     return range.toString().length;
   }
+
   return 0;
 }
 
@@ -43,14 +44,17 @@ export function useCompositeInput(props: CompositeInputProps = {}) {
       );
     });
   }
-  function onKeyDownCapture(event: KeyboardEvent) {
+
+  const onKeyDownCapture = (event: KeyboardEvent) => {
     callEvent(
       props.onKeyDownCapture,
       event as Parameters<JSX.EventHandler<HTMLType, KeyboardEvent>>[0],
     );
     if (event.defaultPrevented) return;
+
     const element = event.currentTarget as HTMLType;
     if (!element.isContentEditable && !isTextField(element)) return;
+
     const selection = getTextboxSelection(element);
 
     const { orientation } = props.store?.getState() || {};
@@ -71,19 +75,24 @@ export function useCompositeInput(props: CompositeInputProps = {}) {
         event.stopPropagation();
       }
     }
-  }
+  };
+
   const onFocusIn: JSX.FocusEventHandler<HTMLType, FocusEvent> = (event) => {
     callEvent(props.onFocusIn, event);
-    if (!callFocusEvent(props.onFocus, event))
+    if (!callFocusEvent(props.onFocus, event)) {
       selectTextField(event.currentTarget);
+    }
   };
+
   const [element, setElement] = createSignal<HTMLType>();
   const ref = createMergedRef(props, setElement);
+
   createRenderEffect(element, (node) => {
     if (!node) return;
     node.addEventListener("keydown", onKeyDownCapture, true);
     return () => node.removeEventListener("keydown", onKeyDownCapture, true);
   });
+
   return merge(omit(props, "store", "onKeyDownCapture", "onFocus"), {
     get ref() {
       return ref();

@@ -25,6 +25,7 @@ function RequiredField(props: NameFieldProps) {
     await Promise.resolve();
     store.setError(name, "Field");
   });
+
   return (
     <div class="field">
       <Ariakit.FormLabel name={name}>{label}</Ariakit.FormLabel>
@@ -75,6 +76,7 @@ function RequiredForm(props: FormProps) {
     },
     { order: 1 },
   );
+
   return <Ariakit.Form store={store} {...rest} />;
 }
 

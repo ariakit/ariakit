@@ -17,6 +17,7 @@ export function useSelectRow<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectRow(props: SelectRowProps = {}) {
   const context = useSelectContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -24,9 +25,12 @@ export function useSelectRow(props: SelectRowProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "SelectRow must be wrapped in a SelectList or SelectPopover component.",
     );
+
     return store;
   };
+
   const role = useSelectListRole(store);
+
   return useCompositeRow(
     merge(props, {
       get store() {

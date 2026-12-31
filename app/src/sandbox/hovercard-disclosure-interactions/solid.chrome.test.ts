@@ -14,6 +14,7 @@ test("dismissing the invitation returns focus to its link", async () => {
   await userEvent.keyboard("{Enter}");
   await expect.element(disclosure).toHaveAttribute("aria-expanded", "true");
   await expect.element(card).toHaveAccessibleDescription("Friday at noon");
+
   const close = card.getByRole("button", { name: "Close" });
   await expect.element(close).toHaveFocus();
   await close.click();
@@ -28,8 +29,10 @@ test("removing the invitation link cancels its pending hovercard", async () => {
   await expect.element(link).toHaveFocus();
   await hoverOver(link);
   await userEvent.keyboard("{Delete}");
+
   const status = page.getByRole("status");
   await expect.element(status).toHaveTextContent("Invitation removed");
+
   // A key press resets hover intent. Move again while the 500ms show timer
   // could still be pending, then cross its deadline before checking absence.
   await status.hover({ position: { x: 2, y: 2 } });

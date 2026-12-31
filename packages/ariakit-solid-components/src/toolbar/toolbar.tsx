@@ -39,12 +39,15 @@ export function useToolbar(props: ToolbarProps = {}) {
       },
     }),
   );
+
   const orientation = useStoreState(store, "orientation");
+
   const wrapInstance: WrapInstance = (render) => (
     <ToolbarScopedContextProvider value={store()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </ToolbarScopedContextProvider>
   );
+
   const rest = omit(
     props,
     "store",
@@ -53,6 +56,7 @@ export function useToolbar(props: ToolbarProps = {}) {
     "focusLoop",
     "rtl",
   );
+
   return useComposite<TagName>(
     merge(rest, {
       get store() {

@@ -21,6 +21,7 @@ export type MenubarProps = Ariakit.MenubarProps;
 
 export function Menubar(props: MenubarProps) {
   const [activeMenu, setActiveMenu] = createSignal<MenuProps>();
+
   return (
     <Ariakit.Menubar
       {...props}
@@ -79,6 +80,7 @@ export function Menu(props: MenuProps) {
   const setActiveMenu = useContext(SetActiveMenu);
   const context = Ariakit.useMenuContext();
   const menu = Ariakit.createMenuStore({ store: context });
+
   // The shared menu belongs to the button that currently anchors it.
   const open = Ariakit.useStoreState(
     menu,
@@ -86,10 +88,12 @@ export function Menu(props: MenuProps) {
   );
 
   createRenderEffect(open, (isOpen) => {
-    if (isOpen) setActiveMenu(props);
+    if (isOpen) {
+      setActiveMenu(props);
+    }
   });
 
-  function item(button: Ariakit.RoleProps<"a">) {
+  const item = (button: Ariakit.RoleProps<"a">) => {
     return (
       <Ariakit.MenuItem<"a">
         store={menu.menubar ?? undefined}
@@ -109,11 +113,13 @@ export function Menu(props: MenuProps) {
         {hasMenu && <Ariakit.MenuButtonArrow class="menubar-arrow" />}
       </Ariakit.MenuItem>
     );
-  }
+  };
 
   // If there are no children, this means that this menu item is a leaf node in
   // the menubar, and we can render it as a simple menu item.
-  if (!hasMenu) return item({});
+  if (!hasMenu) {
+    return item({});
+  }
 
   return (
     // By default, nested menu providers will automatically assign the parent
@@ -159,6 +165,7 @@ export function MenuItem(props: MenuItemProps) {
   const id = createUniqueId();
   const labelId = `${id}-label`;
   const descriptionId = `${id}-description`;
+
   return (
     <Ariakit.MenuItem<"a">
       store={menu}
@@ -190,6 +197,7 @@ export interface MenuGroupProps extends Ariakit.MenuGroupProps {
 
 export function MenuGroup(props: MenuGroupProps) {
   const rest = omit(props, "label", "children");
+
   return (
     <Ariakit.MenuGroup {...rest} class={cx("group flex flex-col", props.class)}>
       <Ariakit.MenuGroupLabel class="group-label">

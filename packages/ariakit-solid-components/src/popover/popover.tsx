@@ -67,7 +67,10 @@ interface OverflowPaddingObject {
 type OverflowPadding = number | OverflowPaddingObject;
 
 function getDOMRect(anchorRect?: AnchorRect | null) {
-  if (!anchorRect) return new DOMRect();
+  if (!anchorRect) {
+    return new DOMRect();
+  }
+
   const { x, y, width, height } = anchorRect;
   return new DOMRect(x, y, width, height);
 }
@@ -77,6 +80,7 @@ function getAnchorElement(
   getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null,
 ): PositionAnchor {
   const contextElement = anchorElement || undefined;
+
   return {
     contextElement,
     getBoundingClientRect: () => {
@@ -85,6 +89,7 @@ function getAnchorElement(
       if (anchorRect || !anchor) {
         return getDOMRect(anchorRect);
       }
+
       return anchor.getBoundingClientRect();
     },
   };
@@ -101,7 +106,9 @@ function roundByDPR(value: number) {
 }
 
 function getOverflowPaddingValue(padding: OverflowPadding) {
-  if (typeof padding === "number") return padding;
+  if (typeof padding === "number") {
+    return padding;
+  }
   return Math.max(padding.left ?? 0, padding.right ?? 0);
 }
 
@@ -110,13 +117,17 @@ function getFallbackPlacements(
   flip: PopoverOptions["flip"],
 ) {
   if (flip === false) return [];
-  if (typeof flip !== "string") return getDefaultFallbacks(placement);
+  if (typeof flip !== "string") {
+    return getDefaultFallbacks(placement);
+  }
+
   const fallbackPlacements = flip.split(" ");
   invariant(
     fallbackPlacements.every(isValidPlacement),
     process.env.NODE_ENV !== "production" &&
       "`flip` expects a spaced-delimited list of placements",
   );
+
   return fallbackPlacements;
 }
 
@@ -181,6 +192,7 @@ function setSizeStyles({
     fitViewport && setStyle(popover, "max-width", width),
     fitViewport && setStyle(popover, "max-height", height),
   ];
+
   return changes.includes(true);
 }
 
@@ -194,7 +206,10 @@ function getRadiusLength(value: string, reference: number) {
   // Values that don't resolve to a single length or percentage, such as a
   // calc() that mixes both, count as square corners.
   if (Number.isNaN(length)) return 0;
-  if (value.endsWith("%")) return (length * reference) / 100;
+
+  if (value.endsWith("%")) {
+    return (length * reference) / 100;
+  }
   return length;
 }
 
@@ -230,6 +245,7 @@ function getCornerArrowPadding(element: HTMLElement, placement: Placement) {
   const topRight = getRadius("border-top-right-radius");
   const bottomRight = getRadius("border-bottom-right-radius");
   const bottomLeft = getRadius("border-bottom-left-radius");
+
   // When the radii on a side add up to more than its length, browsers scale all
   // radii down by the same factor. That's how a 9999px radius draws a pill
   // whose ends span half of its height.
@@ -240,8 +256,10 @@ function getCornerArrowPadding(element: HTMLElement, placement: Placement) {
     getRadiusScale(height, topLeft.y, bottomLeft.y),
     getRadiusScale(height, topRight.y, bottomRight.y),
   );
+
   const getPadding = (radius: number) =>
     Math.max(minArrowPadding, radius * scale);
+
   // The arrow renders on the side that faces the anchor, which is opposite to
   // the placement.
   switch (getBasePlacement(placement)) {
@@ -277,6 +295,7 @@ function getArrowGeometry({
   cornerElement,
 }: GetArrowGeometryParams): ArrowGeometry {
   const container = arrowElement.offsetParent ?? popover;
+
   return {
     ...getSize(arrowElement),
     // Inline elements have no client size.
@@ -288,6 +307,7 @@ function getArrowGeometry({
       if (arrowPadding == null && cornerElement) {
         return getCornerArrowPadding(cornerElement, placement);
       }
+
       const value = arrowPadding ?? minArrowPadding;
       return { top: value, right: value, bottom: value, left: value };
     },
@@ -309,8 +329,10 @@ export function usePopover(props: PopoverProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "Popover must receive a `store` prop or be wrapped in a PopoverProvider component.",
     );
+
     return store;
   });
+
   const modal = () => props.modal ?? false;
   const portal = () => props.portal ?? modal();
   const preserveTabOrder = () => props.preserveTabOrder ?? true;
@@ -330,10 +352,14 @@ export function usePopover(props: PopoverProps = {}) {
   // The initial focus waits for the first positioning pass. Once Dialog has
   // asked for focus, a later re-anchor must not cause another request.
   let requestedElement: HTMLElement | null = null;
+
   const shouldAutoFocusOnShow = (element: HTMLElement | null) => {
     const state = untrack(store).getState();
-    if (state.unstable_placing || !state.popoverElement) return false;
+    if (state.unstable_placing) return false;
+    if (!state.popoverElement) return false;
+
     requestedElement = state.popoverElement;
+
     return untrack(
       () => !isFalsyBooleanCallback(props.autoFocusOnShow, element),
     );
@@ -341,7 +367,8 @@ export function usePopover(props: PopoverProps = {}) {
 
   const autoFocusOnShow = createMemo(() => {
     const wrapper = popoverElement();
-    if (!wrapper || props.autoFocusOnShow === false) return false;
+    if (!wrapper) return false;
+    if (props.autoFocusOnShow === false) return false;
     if (placing() && requestedElement !== wrapper) return false;
     return shouldAutoFocusOnShow;
   });
@@ -355,19 +382,23 @@ export function usePopover(props: PopoverProps = {}) {
     const watchMounted = sync(store, ["mounted"], (state) => {
       store.setState("unstable_placing", state.mounted);
     });
+
     return () => {
       resetFocus();
       watchMounted();
       placingWriters.set(store, (placingWriters.get(store) ?? 1) - 1);
+
       queueMicrotask(() => {
-        if (!placingWriters.get(store))
+        if (!placingWriters.get(store)) {
           store.setState("unstable_placing", false);
+        }
       });
     };
   });
 
   const hiddenWhileUnmounted = () =>
     !mounted() && isHidden(false, props.hidden, props.alwaysVisible);
+
   createRenderEffect(
     () => ({
       store: store(),
@@ -375,7 +406,9 @@ export function usePopover(props: PopoverProps = {}) {
       hidden: hiddenWhileUnmounted(),
     }),
     ({ store, mounted, hidden }) => {
-      if (!mounted) store.setState("unstable_visibleWhileUnmounted", !hidden);
+      if (!mounted) {
+        store.setState("unstable_visibleWhileUnmounted", !hidden);
+      }
     },
   );
 
@@ -385,16 +418,19 @@ export function usePopover(props: PopoverProps = {}) {
     (wrapper) => {
       if (!wrapper) return;
       const { width } = wrapper.style;
+
       return () => {
         wrapper.style.width = width;
       };
     },
   );
+
   createRenderEffect(
     () => props.fitViewport && popoverElement(),
     (wrapper) => {
       if (!wrapper) return;
       const { maxWidth, maxHeight } = wrapper.style;
+
       return () => {
         wrapper.style.maxWidth = maxWidth;
         wrapper.style.maxHeight = maxHeight;
@@ -409,6 +445,7 @@ export function usePopover(props: PopoverProps = {}) {
       const value = props.overflowPadding ?? 8;
       const side = (key: keyof OverflowPaddingObject) =>
         typeof value === "number" ? value : (value[key] ?? 0);
+
       return {
         top: side("top"),
         right: side("right"),
@@ -466,7 +503,9 @@ export function usePopover(props: PopoverProps = {}) {
       updatePositionProp,
       hideWhenAnchorHidden,
     }) => {
-      if (mounted) store.setState("unstable_placing", true);
+      if (mounted) {
+        store.setState("unstable_placing", true);
+      }
       if (!popoverElement?.isConnected) return;
 
       const hasCustomUpdatePosition = !!updatePositionProp;
@@ -494,6 +533,7 @@ export function usePopover(props: PopoverProps = {}) {
       // Whether this effect run has written a position, which is what makes the
       // popover somewhere real rather than at its pre-placement origin.
       let placed = false;
+
       // Whether a position update of this effect run found the anchor visible.
       // Some anchors read as hidden from the start, such as one with `display:
       // contents`, so only a change from visible to hidden closes the popover.
@@ -510,11 +550,13 @@ export function usePopover(props: PopoverProps = {}) {
       const hasFocusInside = () => {
         if (hasFocusWithin(popoverElement)) return true;
         const contentElement = store.getState().contentElement;
+
         const isInside = (element: Element) => {
           if (contains(popoverElement, element)) return true;
           if (!contentElement) return false;
           return isElementInside(element, contentElement);
         };
+
         // With focus inside a same-origin frame, the frame element is the
         // active element of the popover's document, while the element with
         // focus is in the frame's document.
@@ -524,6 +566,7 @@ export function usePopover(props: PopoverProps = {}) {
         if (documentActiveElement && isInside(documentActiveElement)) {
           return true;
         }
+
         // A tree sees focus inside a shadow root as focus on its host. So the
         // check starts in the tree of the popover and goes down through each
         // open shadow root that has focus, such as the one of a web component,
@@ -536,6 +579,7 @@ export function usePopover(props: PopoverProps = {}) {
           if (isInside(activeElement)) return true;
           activeElement = activeElement.shadowRoot?.activeElement ?? null;
         }
+
         return false;
       };
 
@@ -545,11 +589,13 @@ export function usePopover(props: PopoverProps = {}) {
           return;
         }
         if (!anchorWasVisible) return;
+
         // An anchor that left the DOM has an empty rect, so it reads as hidden,
         // but nothing clipped it. The popover stays open as before.
         if (anchorElement && !anchorElement.isConnected) return;
         if (!store.getState().open) return;
         if (hasFocusInside()) return;
+
         // A controlled open state may ignore the request. Ask again only after
         // the anchor shows and hides again.
         anchorWasVisible = false;
@@ -559,6 +605,7 @@ export function usePopover(props: PopoverProps = {}) {
       const setPosition = (layout: Layout, arrowSize: Size) => {
         const anchorWidth = Math.round(layout.anchor.width);
         let popoverSize = layout.popover;
+
         // Without an arrow, the arrow offset only places the transform origin,
         // so this geometry must not move the popover.
         const noArrow: ArrowGeometry = {
@@ -597,6 +644,7 @@ export function usePopover(props: PopoverProps = {}) {
                 arrowOffset,
               }),
             );
+
             const resized = setSizeStyles({
               popover: popoverElement,
               anchorWidth,
@@ -604,12 +652,14 @@ export function usePopover(props: PopoverProps = {}) {
               sameWidth,
               fitViewport,
             });
+
             if (resized) {
               popoverSize = getSize(popoverElement);
             }
             return popoverSize;
           },
         });
+
         store.setState("currentPlacement", next.placement);
 
         const x = roundByDPR(next.x);
@@ -633,6 +683,7 @@ export function usePopover(props: PopoverProps = {}) {
       const updatePosition = () => {
         if (shouldCancelUpdate()) return;
         if (!mounted) return;
+
         // The transform moves the popover from the start of its containing
         // block.
         setStyle(popoverElement, "top", "0px");
@@ -642,10 +693,12 @@ export function usePopover(props: PopoverProps = {}) {
           popover: popoverElement,
           padding: positioningPadding,
         });
+
         const arrowSize = {
           width: arrowElement?.clientWidth ?? 0,
           height: arrowElement?.clientHeight ?? 0,
         };
+
         // Read this before the styles change, so the browser computes the
         // layout once.
         const anchorHidden =
@@ -664,6 +717,7 @@ export function usePopover(props: PopoverProps = {}) {
         // Solid finish their effects before allowing focus or scrolling.
         await Promise.resolve();
         if (shouldCancelUpdate()) return;
+
         flush();
         if (shouldCancelUpdate()) return;
         store.setState("unstable_placing", false);
@@ -698,6 +752,7 @@ export function usePopover(props: PopoverProps = {}) {
           void updateCustomPosition();
           return;
         }
+
         updatePosition();
         void releaseWaiters();
       };
@@ -738,11 +793,16 @@ export function usePopover(props: PopoverProps = {}) {
       content: contentElement(),
     }),
     ({ mounted, wrapper, content }) => {
-      if (!mounted || !wrapper?.isConnected || !content?.isConnected) return;
+      if (!mounted) return;
+      if (!wrapper?.isConnected) return;
+      if (!content?.isConnected) return;
+
       const win = getWindow(content);
+
       const applyZIndex = () => {
         wrapper.style.zIndex = win.getComputedStyle(content).zIndex;
       };
+
       applyZIndex();
       let frame = win.requestAnimationFrame(() => {
         frame = win.requestAnimationFrame(applyZIndex);
@@ -757,17 +817,22 @@ export function usePopover(props: PopoverProps = {}) {
     if (typeof style === "string") {
       return `position:${position};top:0;left:0;width:max-content;${style}`;
     }
+
     return { position, top: 0, left: 0, width: "max-content", ...style };
   };
-  function Wrapper(wrapper: { children: JSX.Element }) {
+
+  const Wrapper = (wrapper: { children: JSX.Element }) => {
     // The scoped provider keys this component by store. Dispose only the node
     // that this instance registered, even during a portal move.
     const owner = untrack(store);
     let element: HTMLDivElement | undefined;
+
     onCleanup(() => {
-      if (owner.getState().popoverElement === element)
+      if (owner.getState().popoverElement === element) {
         owner.setPopoverElement(null);
+      }
     });
+
     return (
       <div
         {...props.wrapperProps}
@@ -780,7 +845,8 @@ export function usePopover(props: PopoverProps = {}) {
         {wrapper.children}
       </div>
     );
-  }
+  };
+
   const wrapInstance: WrapInstance = (render) => (
     <PopoverScopedContextProvider value={store()}>
       <Wrapper>
@@ -840,7 +906,9 @@ export function usePopover(props: PopoverProps = {}) {
         },
         get style(): PopoverProps["style"] {
           const style = props.style;
-          if (typeof style === "string") return `position:relative;${style}`;
+          if (typeof style === "string") {
+            return `position:relative;${style}`;
+          }
           return { position: "relative", ...style };
         },
         wrapInstance,

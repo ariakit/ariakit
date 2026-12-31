@@ -12,6 +12,7 @@ export function RadioProvider(props: RadioProviderProps = {}) {
   const store = createMemo(() =>
     createRadioStore(merge(options, { store: parent() })),
   );
+
   return (
     <RadioContextProvider value={store()}>
       {props.children}

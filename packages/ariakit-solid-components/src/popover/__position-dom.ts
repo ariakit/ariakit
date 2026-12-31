@@ -39,8 +39,13 @@ function isRoot(element: Element) {
 
 /** Returns the parent in the rendered tree, across slots and shadow roots. */
 function getParent(element: Element): Element | null {
-  if (element.assignedSlot) return element.assignedSlot;
-  if (element.parentElement) return element.parentElement;
+  if (element.assignedSlot) {
+    return element.assignedSlot;
+  }
+  if (element.parentElement) {
+    return element.parentElement;
+  }
+
   // Without a parent element, the parent is a shadow root or has no host.
   return (element.parentNode as ShadowRoot | null)?.host ?? null;
 }
@@ -62,10 +67,12 @@ function isTopLayer(element: Element) {
 function isContainingBlock(element: Element, style: CSSStyleDeclaration) {
   if (style.display === "contents") return false;
   const isInline = style.display === "inline";
+
   // Only some filters contain elements in an inline element there.
   if (isInline && isWebKit()) return false;
   const { willChange, contain } = style;
   const isSet = (value?: string) => !!value && value !== "none";
+
   // Filters work on inline elements, but the ones of the root element contain
   // nothing.
   if (element.tagName !== "HTML") {
@@ -74,12 +81,14 @@ function isContainingBlock(element: Element, style: CSSStyleDeclaration) {
       return true;
     }
   }
+
   // The other properties have no effect on inline elements.
   if (isInline) return false;
   if (/transform|translate|scale|rotate|perspective/.test(willChange)) {
     return true;
   }
   if (/paint|layout|strict|content/.test(contain)) return true;
+
   const { transform, translate, scale, rotate, perspective } = style;
   return [transform, translate, scale, rotate, perspective].some(isSet);
 }
@@ -87,6 +96,7 @@ function isContainingBlock(element: Element, style: CSSStyleDeclaration) {
 function clipsContent(style: CSSStyleDeclaration) {
   if (style.display === "inline") return false;
   if (style.display === "contents") return false;
+
   return /auto|scroll|overlay|hidden|clip/.test(
     style.overflow + style.overflowX + style.overflowY,
   );
@@ -100,7 +110,9 @@ function getClippingAncestors(element: Element) {
   let current: Element | null = element;
   while (current && !isTopLayer(current)) {
     current = getParent(current);
-    if (!current || isRoot(current)) break;
+    if (!current) break;
+    if (isRoot(current)) break;
+
     const style = win.getComputedStyle(current);
     // An absolute element escapes the static ancestors up to its containing
     // block, and a fixed element escapes all of them.
@@ -108,11 +120,13 @@ function getClippingAncestors(element: Element) {
       position === "fixed" ||
       (position === "absolute" && style.position === "static");
     if (escapes && !isContainingBlock(current, style)) continue;
+
     position = style.position;
     if (clipsContent(style)) {
       ancestors.push(current);
     }
   }
+
   return ancestors;
 }
 
@@ -125,13 +139,18 @@ function getScale(
   tolerance = 1,
 ): Point {
   const zoom = element.currentCSSZoom ?? 1;
+
   const getAxisScale = (clientLength: number, length: number) => {
     // A ratio of small lengths is imprecise. Prefer the exact zoom when it
     // explains the client length.
-    if (Math.abs(length * zoom - clientLength) < tolerance) return zoom;
+    if (Math.abs(length * zoom - clientLength) < tolerance) {
+      return zoom;
+    }
+
     const scale = clientLength / length;
     return scale && Number.isFinite(scale) ? scale : zoom;
   };
+
   return {
     x: getAxisScale(rect.width, size.width),
     y: getAxisScale(rect.height, size.height),
@@ -144,10 +163,14 @@ export function getSize(element: HTMLElement): Size {
   const style = getWindow(element).getComputedStyle(element);
   const width = Number.parseFloat(style.width) || 0;
   const height = Number.parseFloat(style.height) || 0;
+
   // The computed size leaves out the padding and the borders of a content box.
   const isBorderBox =
     Math.round(width) === offsetWidth && Math.round(height) === offsetHeight;
-  if (isBorderBox) return { width, height };
+  if (isBorderBox) {
+    return { width, height };
+  }
+
   return { width: offsetWidth, height: offsetHeight };
 }
 
@@ -155,14 +178,19 @@ export function getSize(element: HTMLElement): Size {
 function getExactScale(element: Element, rect: Rect): Point {
   const { offsetWidth, offsetHeight } = element as HTMLElement;
   const style = getWindow(element).getComputedStyle(element);
+
   const getLength = (...properties: string[]) => {
     const lengths = properties.map(
       (property) => Number.parseFloat(style.getPropertyValue(property)) || 0,
     );
+
     // The first length already has the other ones in a border box.
-    if (style.boxSizing === "border-box") return lengths[0] ?? 0;
+    if (style.boxSizing === "border-box") {
+      return lengths[0] ?? 0;
+    }
     return lengths.reduce((sum, length) => sum + length, 0);
   };
+
   const width = getLength(
     "width",
     "padding-left",
@@ -170,6 +198,7 @@ function getExactScale(element: Element, rect: Rect): Point {
     "border-left-width",
     "border-right-width",
   );
+
   const height = getLength(
     "height",
     "padding-top",
@@ -177,14 +206,19 @@ function getExactScale(element: Element, rect: Rect): Point {
     "border-top-width",
     "border-bottom-width",
   );
+
   // Inline elements, scrollbars, and collapsed borders have other lengths.
   const isExact =
     Math.abs(width - offsetWidth) < 0.51 &&
     Math.abs(height - offsetHeight) < 0.51;
+
   // In a zoomed element, WebKit returns another border width than it draws.
   const isZoomed = (element.currentCSSZoom ?? 1) !== 1;
   const tolerance = isWebKit() && isZoomed ? 1 : 0.05;
-  if (isExact) return getScale(element, rect, { width, height }, tolerance);
+  if (isExact) {
+    return getScale(element, rect, { width, height }, tolerance);
+  }
+
   return getScale(element, rect, { width: offsetWidth, height: offsetHeight });
 }
 
@@ -198,11 +232,13 @@ function getViewport(element: Element): Rect {
     width: viewport?.width ?? html.clientWidth,
     height: viewport?.height ?? html.clientHeight,
   };
+
   // WebKit measures client rects from the visual viewport.
   if (viewport && !isWebKit()) {
     rect.x = viewport.offsetLeft;
     rect.y = viewport.offsetTop;
   }
+
   // The visual viewport includes the space that `scrollbar-gutter` reserves. A
   // larger difference isn't a scrollbar.
   const gutterWidth = html.clientWidth - html.offsetWidth;
@@ -214,6 +250,7 @@ function getViewport(element: Element): Rect {
       rect.width -= gutterWidth;
     }
   }
+
   return rect;
 }
 
@@ -223,6 +260,7 @@ function getDocumentRect(element: Element): Rect {
   const { documentElement: html, body } = getDocument(element);
   const width = Math.max(html.scrollWidth, body.scrollWidth);
   const height = Math.max(html.scrollHeight, body.scrollHeight);
+
   // Right-to-left content overflows the left edge.
   const rtl = win.getComputedStyle(body).direction === "rtl";
   const x = rtl ? html.clientWidth - width : 0;
@@ -237,6 +275,7 @@ function getInnerRect(element: Element): Rect {
     width: offsetWidth,
     height: offsetHeight,
   });
+
   return {
     x: rect.x + element.clientLeft * scale.x,
     y: rect.y + element.clientTop * scale.y,
@@ -248,6 +287,7 @@ function getInnerRect(element: Element): Rect {
 function intersect(a: Rect, b: Rect): Rect {
   const x = Math.max(a.x, b.x);
   const y = Math.max(a.y, b.y);
+
   return {
     x,
     y,
@@ -291,6 +331,7 @@ function fromFrames(rect: Rect, element: Element, popover: Element) {
       height: rect.height * scale.y,
     };
   }
+
   return rect;
 }
 
@@ -300,13 +341,18 @@ function getPageOrigin(element: Element, fixed: boolean): Point {
   const html = getDocument(element).documentElement;
   const rect = html.getBoundingClientRect();
   const style = win.getComputedStyle(html);
+
   // The page starts before the margin of its root element.
   const x = rect.x - (Number.parseFloat(style.marginLeft) || 0);
   const y = rect.y - (Number.parseFloat(style.marginTop) || 0);
-  if (!fixed) return { x, y };
+  if (!fixed) {
+    return { x, y };
+  }
+
   // WebKit measures client rects from the visual viewport, which moves on the
   // page of a fixed element.
   const viewport = isWebKit() ? win.visualViewport : null;
+
   // Without the scroll, only a scrollbar on the left is before the page.
   return {
     x: x + win.scrollX - (viewport?.offsetLeft ?? 0),
@@ -325,11 +371,18 @@ function getContainer(popover: HTMLElement, fixed: boolean) {
   while (current && !isTopLayer(current)) {
     current = getParent(current);
     if (!current) return null;
+
     const style = win.getComputedStyle(current);
-    if (isContainingBlock(current, style)) return current;
+    if (isContainingBlock(current, style)) {
+      return current;
+    }
+
     const isPositioned =
       style.position !== "static" && style.display !== "contents";
-    if (isPositioned && !fixed) return current;
+    if (isPositioned && !fixed) {
+      return current;
+    }
+
     // The browser knows more reasons to contain the popover, but it also
     // returns table elements, the body, and the first element with another
     // zoom.
@@ -338,6 +391,7 @@ function getContainer(popover: HTMLElement, fixed: boolean) {
     if (current.currentCSSZoom !== popover.currentCSSZoom) continue;
     return current;
   }
+
   return null;
 }
 
@@ -348,12 +402,14 @@ function getOrigin(popover: HTMLElement, fixed: boolean) {
   if (!container) {
     return { ...getPageOrigin(popover, fixed), scale: { x: zoom, y: zoom } };
   }
+
   const rect = container.getBoundingClientRect();
   const scale = getExactScale(container, rect);
   const isPage = container === getDocument(container).scrollingElement;
   const scrollLeft = isPage ? 0 : container.scrollLeft;
   const scrollTop = isPage ? 0 : container.scrollTop;
   const ownZoom = zoom / (container.currentCSSZoom ?? 1);
+
   return {
     x: rect.x + (container.clientLeft - scrollLeft) * scale.x,
     y: rect.y + (container.clientTop - scrollTop) * scale.y,
@@ -383,20 +439,24 @@ export function readLayout({
   const size = getSize(popover);
   const origin = getOrigin(popover, fixed);
   const { scale } = origin;
+
   const toLocal = (rect: Rect): Rect => ({
     x: (rect.x - origin.x) / scale.x,
     y: (rect.y - origin.y) / scale.y,
     width: rect.width / scale.x,
     height: rect.height / scale.y,
   });
+
   const clip = getClippingAncestors(popover)
     .map(getInnerRect)
     .reduce(intersect, getViewport(popover));
+
   const anchorRect = fromFrames(
     anchor.getBoundingClientRect(),
     anchor.contextElement ?? popover,
     popover,
   );
+
   return {
     anchor: toLocal(anchorRect),
     clip: toLocal(clip),
@@ -418,6 +478,7 @@ function isInside(container: Node, element: Element) {
     if (current === container) return true;
     current = getParent(current) ?? getWindow(current).frameElement;
   }
+
   return false;
 }
 
@@ -432,6 +493,7 @@ function getTrees(elements: Element[]) {
       current = getParent(current) ?? getWindow(current).frameElement;
     }
   }
+
   return trees;
 }
 
@@ -456,7 +518,9 @@ function watchMove(element: Element, onMove: () => void) {
   const observe = (threshold = 1) => {
     disconnect();
     const rect = element.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!rect.width) return;
+    if (!rect.height) return;
+
     const { clientWidth, clientHeight } = root.documentElement;
     const insets = [
       rect.top,
@@ -464,19 +528,23 @@ function watchMove(element: Element, onMove: () => void) {
       clientHeight - rect.bottom,
       rect.left,
     ];
+
     const hasMoved = () => {
       const nextRect = element.getBoundingClientRect();
       if (nextRect.x !== rect.x) return true;
       if (nextRect.y !== rect.y) return true;
       if (nextRect.width !== rect.width) return true;
       if (nextRect.height !== rect.height) return true;
+
       return false;
     };
+
     // Observe first, because `onMove` can stop this watcher.
     const restart = (nextThreshold?: number) => {
       observe(nextThreshold);
       onMove();
     };
+
     let first = true;
     observer = new win.IntersectionObserver(
       ([entry], currentObserver) => {
@@ -486,12 +554,21 @@ function watchMove(element: Element, onMove: () => void) {
         const ratio = entry?.intersectionRatio ?? threshold;
         const isFirst = first;
         first = false;
-        if (hasMoved()) return restart();
+        if (hasMoved()) {
+          return restart();
+        }
         if (ratio === threshold) return;
-        if (!isFirst) return restart();
+
+        if (!isFirst) {
+          return restart();
+        }
+
         // An ancestor clips a part of the element. That can be new, such as in
         // a panel that closes with an animation, so report it.
-        if (ratio) return restart(ratio);
+        if (ratio) {
+          return restart(ratio);
+        }
+
         // It clips all of the element, so wait for any visible part. The next
         // observer can report the same again, so don't start it at once.
         timeout = win.setTimeout(() => restart(1e-7), 1000);
@@ -551,6 +628,7 @@ export function watchLayout({ anchor, popover, onChange }: WatchLayoutParams) {
       (element) => element !== target && isInside(target, element),
     );
     if (!moves) return;
+
     // The page can also change the layout in its scroll listeners. A listener
     // that is added now runs after them, in the same event.
     target.addEventListener("scroll", onChange, { once: true, signal });
@@ -575,6 +653,7 @@ export function watchLayout({ anchor, popover, onChange }: WatchLayoutParams) {
     visualViewport?.addEventListener("resize", onChange, { signal });
     visualViewport?.addEventListener("scroll", onChange, { signal });
   }
+
   const stopWatchingMove = anchorElement && watchMove(anchorElement, onChange);
 
   let popoverSize: Size | undefined;
@@ -588,6 +667,7 @@ export function watchLayout({ anchor, popover, onChange }: WatchLayoutParams) {
       size?.width !== popoverSize?.width ||
       size?.height !== popoverSize?.height;
     if (!anchorResized && !popoverResized) return;
+
     // Other changes can follow the ones of the anchor, such as what clips it.
     // Forget the size to report once more in the next frame.
     popoverSize = anchorResized ? undefined : size;

@@ -42,6 +42,7 @@ export function useRadio(props: RadioProps) {
   const id = () => props.id || defaultId;
   const [element, setElement] = createSignal<HTMLType>();
   const ref = createMergedRef(props, setElement);
+
   const native = () =>
     (element()?.localName ?? TagName) === "input" &&
     (!props.type || props.type === "radio");
@@ -51,6 +52,7 @@ export function useRadio(props: RadioProps) {
     ["value"],
     (state) => props.checked ?? (state && state.value === props.value),
   );
+
   // Give each group a distinct native name, even inside the same form.
   const storeId = useStoreState(store, "id");
   const name = () => props.name ?? storeId();
@@ -58,19 +60,23 @@ export function useRadio(props: RadioProps) {
   createEffect(
     () => checked() && { store: store(), id: id() },
     (active) => {
-      if (!active || !active.store) return;
-      if (active.store.getState().activeId !== active.id)
+      if (!active) return;
+      if (!active.store) return;
+      if (active.store.getState().activeId !== active.id) {
         active.store.setActiveId(active.id);
+      }
     },
   );
 
   const groupChanges = useContext(RadioGroupChangeContext);
   const [changed, invalidate] = createSignal(undefined, { equals: false });
+
   // Run after the native-only attributes have been removed from custom renders.
   createEffect(
     () => {
       changed();
       groupChanges?.read();
+
       return {
         node: element(),
         input: native(),
@@ -81,45 +87,67 @@ export function useRadio(props: RadioProps) {
     },
     ({ node, input, selected, field, value }) => {
       if (!node) return;
-      if (selected !== undefined) node.checked = selected;
+      if (selected !== undefined) {
+        node.checked = selected;
+      }
       if (input) return;
-      if (field !== undefined) node.name = field;
+
+      if (field !== undefined) {
+        node.name = field;
+      }
       node.value = String(value);
     },
   );
 
-  function onChange(
+  const onChange = (
     event: ChangeEvent | Parameters<JSX.EventHandler<HTMLType, MouseEvent>>[0],
-  ) {
-    if (groupChanges && native()) groupChanges.notify();
-    else invalidate(undefined);
+  ) => {
+    if (groupChanges && native()) {
+      groupChanges.notify();
+    } else {
+      invalidate(undefined);
+    }
     if (disabled()) {
       event.preventDefault();
       event.stopPropagation();
       return;
     }
+
     // Explicit checked=false wins over a stale store after a controlled reset.
     if (store()?.getState().value === props.value && props.checked !== false)
       return;
-    if (!native()) event.currentTarget.checked = true;
+
+    if (!native()) {
+      event.currentTarget.checked = true;
+    }
     callEvent(props.onChange, event as ChangeEvent);
-    if (!event.defaultPrevented) store()?.setValue(props.value);
-  }
+    if (!event.defaultPrevented) {
+      store()?.setValue(props.value);
+    }
+  };
 
   const onClick: JSX.EventHandler<HTMLType, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
-    if (event.defaultPrevented || native()) return;
+    if (event.defaultPrevented) return;
+    if (native()) return;
     onChange(event);
   };
 
   const onFocus: JSX.FocusEventHandler<HTMLType, FocusEvent> = (event) => {
     callEvent(props.onFocus, event);
-    if (event.defaultPrevented || !native() || disabled()) return;
+    if (event.defaultPrevented) return;
+    if (!native()) return;
+    if (disabled()) return;
+
     const state = store()?.getState();
-    if (!state?.moves || state.activeId !== id()) return;
+    if (!state?.moves) return;
+    if (state.activeId !== id()) return;
+
     // Composite prevents native arrow-key selection. A click delivers a real
     // change event with checked already set, including to form listeners.
-    if (!event.currentTarget.checked) event.currentTarget.click();
+    if (!event.currentTarget.checked) {
+      event.currentTarget.click();
+    }
   };
 
   return useCompositeItem<TagName>(
@@ -156,6 +184,7 @@ export function useRadio(props: RadioProps) {
       },
       get "aria-checked"() {
         const value = checked();
+
         return (
           props["aria-checked"] ??
           (value === undefined ? undefined : value ? "true" : "false")

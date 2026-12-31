@@ -35,5 +35,6 @@ export function createInstance<T extends ValidComponent>(
     },
     { static: staticWrapper },
   );
+
   return <Element />;
 }

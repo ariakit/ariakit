@@ -15,6 +15,7 @@ interface PopupProps {
 
 function DeliveryPopover(props: PopupProps) {
   const [open, setOpen] = createSignal(true);
+
   return (
     <ak.PopoverProvider>
       <ak.PopoverDisclosure {...styles(button)}>Delivery</ak.PopoverDisclosure>
@@ -35,6 +36,7 @@ function DeliveryPopover(props: PopupProps) {
 
 function CustomerHovercard(props: PopupProps) {
   const [open, setOpen] = createSignal(true);
+
   return (
     <ak.HovercardProvider>
       <ak.HovercardAnchor href="#customer">Customer</ak.HovercardAnchor>
@@ -53,6 +55,7 @@ function CustomerHovercard(props: PopupProps) {
 
 function TotalTooltip(props: PopupProps) {
   const [open, setOpen] = createSignal(true);
+
   return (
     <ak.TooltipProvider>
       <ak.TooltipAnchor<typeof ak.Button<"button">>
@@ -88,9 +91,11 @@ function RefundPopover(props: PopupProps) {
 // A preference from local storage becomes available after hydration.
 function NotesPopover(props: PopupProps) {
   const [pinned, setPinned] = createSignal(false);
+
   onSettled(() => {
     setPinned(true);
   });
+
   return (
     <ak.PopoverProvider>
       <div>
@@ -130,6 +135,7 @@ export default function Example({ Time = UpdateTime }: ExampleProps) {
       </Loading>
     </p>
   );
+
   return (
     <div class="flex gap-24 p-20">
       <DeliveryPopover>

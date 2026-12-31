@@ -25,15 +25,21 @@ export function useButton<T extends ValidComponent = TagName>(
 export function useButton(props: ButtonProps = {}) {
   const [element, setElement] = createSignal<HTMLButtonElement>();
   const ref = createMergedRef(props, setElement);
+
   return useCommand(
     merge(props, {
       get ref() {
         return ref();
       },
       get role() {
-        if (props.role != null) return props.role;
+        if (props.role != null) {
+          return props.role;
+        }
+
         const node = element();
-        if (!node || isButton(node) || node.localName === "a") return undefined;
+        if (!node) return undefined;
+        if (isButton(node)) return undefined;
+        if (node.localName === "a") return undefined;
         return "button" as const;
       },
     }),

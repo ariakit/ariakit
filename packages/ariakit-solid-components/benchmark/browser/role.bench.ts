@@ -32,6 +32,7 @@ function check(
   ) {
     throw new Error(`Incomplete commit at version ${version}`);
   }
+
   buttons.forEach((button, index) => {
     if (
       (previous && previous[index] !== button) ||
@@ -49,6 +50,7 @@ function check(
       );
     }
   });
+
   return buttons;
 }
 
@@ -64,39 +66,41 @@ function measure(
   let version = 0;
   let buttons: NodeListOf<HTMLButtonElement> | undefined;
 
-  function setup() {
+  const setup = () => {
     host = document.body.appendChild(document.createElement("div"));
     version = 0;
     buttons = undefined;
-  }
+  };
 
-  function render() {
+  const render = () => {
     tree = mount(host, rows);
-  }
+  };
 
-  function cleanup() {
+  const cleanup = () => {
     tree.dispose();
-  }
+  };
 
-  function remove() {
-    if (host.hasChildNodes()) throw new Error("Unmount left nodes behind");
+  const remove = () => {
+    if (host.hasChildNodes()) {
+      throw new Error("Unmount left nodes behind");
+    }
     host.remove();
-  }
+  };
 
-  function verify() {
+  const verify = () => {
     buttons = check(host, version, wrapped, buttons);
-  }
+  };
 
-  function mountAndVerify() {
+  const mountAndVerify = () => {
     setup();
     render();
     verify();
-  }
+  };
 
-  function dispose() {
+  const dispose = () => {
     cleanup();
     remove();
-  }
+  };
 
   // Only the last argument to bench() is timed. Reuse one tree for all updates.
   if (phase === "update") {
@@ -106,6 +110,7 @@ function measure(
       afterEach: verify,
       afterAll: dispose,
     };
+
     return bench(name, hooks, () => tree.update(++version));
   }
 
@@ -115,6 +120,7 @@ function measure(
       beforeEach: mountAndVerify,
       afterEach: remove,
     };
+
     return bench(name, hooks, cleanup);
   }
 
@@ -126,6 +132,7 @@ function measure(
       dispose();
     },
   };
+
   return bench(name, hooks, render);
 }
 

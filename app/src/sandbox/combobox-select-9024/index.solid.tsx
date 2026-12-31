@@ -24,6 +24,7 @@ interface FormProps {
 
 function OrderForm({ component }: FormProps) {
   const [message, setMessage] = createSignal("");
+
   return (
     <form
       aria-label={`${component} order`}
@@ -64,6 +65,7 @@ function OrderForm({ component }: FormProps) {
 function ShippingForm({ component }: FormProps) {
   const [country, setCountry] = createSignal("Brazil");
   const [message, setMessage] = createSignal("");
+
   return (
     <form
       aria-label={`${component} shipping`}
@@ -100,6 +102,7 @@ function SignUpForm({ component }: FormProps) {
   const id = createUniqueId();
   const [username, setUsername] = createSignal("");
   const [message, setMessage] = createSignal("");
+
   return (
     <form
       aria-label={`${component} sign-up`}
@@ -116,6 +119,7 @@ function SignUpForm({ component }: FormProps) {
             ? "This username is taken"
             : `Created ${username} in ${getText(data, "country")}`,
         );
+
         // Commit the action result before the native form reset.
         flush();
         form.reset();
@@ -152,6 +156,7 @@ function DeliveryForm({ component }: FormProps) {
   const [deliveries, setDeliveries] = createSignal<string[]>([]);
   const [loaded, setLoaded] = createSignal(false);
   const [included, setIncluded] = createSignal(true);
+
   return (
     <section aria-label={`${component} delivery`} class="grid gap-4">
       <form
@@ -215,6 +220,7 @@ function DeliveryForm({ component }: FormProps) {
 function NewsletterForm({ component }: FormProps) {
   const [subscribed, setSubscribed] = createSignal(false);
   const [message, setMessage] = createSignal("");
+
   return (
     <form
       aria-label={`${component} newsletter`}
@@ -229,6 +235,7 @@ function NewsletterForm({ component }: FormProps) {
             ? `Frequency: ${getText(data, "frequency")}`
             : "Confirm the frequency",
         );
+
         // Commit the action result before the native form reset.
         flush();
         form.reset();

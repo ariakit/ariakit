@@ -23,6 +23,7 @@ interface ReportGroupProps {
 
 export function ReportGroup(props: ReportGroupProps) {
   const Actions = props.Actions ?? ReportActions;
+
   return (
     <ak.MenuGroup aria-label="This report">
       <Loading fallback="Loading">
@@ -41,6 +42,7 @@ interface ReportMenuProps {
 
 export function ReportMenu(props: ReportMenuProps) {
   const [open, setOpen] = createSignal(props.openOnLoad);
+
   return (
     <ak.MenuProvider>
       <ak.MenuButton {...styles(popoverDisclosure)}>

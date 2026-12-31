@@ -34,18 +34,23 @@ function createLinkedStore(props: CollectionStoreProps): Core.CollectionStore {
     item: Core.CollectionStoreItem;
     remove: () => void;
   }>();
-  function register(
+
+  const register = (
     method: "registerItem" | "renderItem",
     item: Core.CollectionStoreItem,
-  ) {
+  ) => {
     const entry = { method, item, remove: current[method](item) };
     registrations.add(entry);
+
     return () => {
-      if (registrations.delete(entry)) entry.remove();
+      if (registrations.delete(entry)) {
+        entry.remove();
+      }
     };
-  }
+  };
 
   let initial = true;
+
   createRenderEffect(
     () => props.store,
     (parent) => {
@@ -55,12 +60,14 @@ function createLinkedStore(props: CollectionStoreProps): Core.CollectionStore {
           entry.remove = current[entry.method](entry.item);
         }
       }
+
       initial = false;
       const dispose = init(current);
       const stop = sync(current, null, ({ items, renderedItems }) => {
         state.setState("items", items);
         state.setState("renderedItems", renderedItems);
       });
+
       return () => {
         stop();
         for (const entry of Array.from(registrations).reverse()) {
@@ -71,6 +78,7 @@ function createLinkedStore(props: CollectionStoreProps): Core.CollectionStore {
       };
     },
   );
+
   return {
     ...state,
     setState: (key, value) => current.setState(key, value),

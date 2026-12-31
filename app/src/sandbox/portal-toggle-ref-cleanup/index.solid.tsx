@@ -44,7 +44,9 @@ export default function Example() {
                 setInlineAttachConnected(element.isConnected);
               }
             : (element) => {
-                if (element) setInlineAttachConnected(element.isConnected);
+                if (element) {
+                  setInlineAttachConnected(element.isConnected);
+                }
               }
         }
       >

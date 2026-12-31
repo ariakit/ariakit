@@ -16,6 +16,7 @@ export function useHovercardArrow<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useHovercardArrow(props: HovercardArrowProps = {}) {
   const context = useHovercardContext();
+
   return usePopoverArrow(
     merge(props, {
       get store() {

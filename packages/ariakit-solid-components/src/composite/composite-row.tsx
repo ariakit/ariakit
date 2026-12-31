@@ -19,6 +19,7 @@ export function useCompositeRow<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useCompositeRow(props: CompositeRowProps = {}) {
   const context = useCompositeScopedContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -26,10 +27,13 @@ export function useCompositeRow(props: CompositeRowProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "CompositeRow must be wrapped in a Composite component.",
     );
+
     return store;
   };
+
   const defaultId = createUniqueId();
   const pending = useContext(PendingCompositeElementContext);
+
   // Recheck the pending element once items register, even if the composite
   // turned off before publishing its element.
   const hasCompositeElement = useStoreState(
@@ -39,6 +43,7 @@ export function useCompositeRow(props: CompositeRowProps = {}) {
       !!state.compositeElement ||
       (!!pending?.pending && isSameStore(store(), pending.store)),
   );
+
   const value = {
     get id() {
       return props.id || defaultId;
@@ -60,11 +65,13 @@ export function useCompositeRow(props: CompositeRowProps = {}) {
         : Number(position);
     },
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <CompositeRowContext value={value}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </CompositeRowContext>
   );
+
   return merge(omit(props, "store", "aria-setsize", "aria-posinset"), {
     get id() {
       return value.id;

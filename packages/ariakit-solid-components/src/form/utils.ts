@@ -14,7 +14,10 @@ export function isArrayFieldName(fieldName: string, name: string) {
  */
 export function getArrayFieldIndex(fieldName: string, name: string) {
   const prefix = `${name}.`;
-  if (!fieldName.startsWith(prefix)) return Number.NaN;
+  if (!fieldName.startsWith(prefix)) {
+    return Number.NaN;
+  }
+
   const index = fieldName.slice(prefix.length).match(/^\d+/)?.[0];
   return index ? Number.parseInt(index, 10) : Number.NaN;
 }

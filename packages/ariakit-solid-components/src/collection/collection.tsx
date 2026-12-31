@@ -17,11 +17,13 @@ export function useCollection<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useCollection(props: CollectionProps = {}) {
   const context = useCollectionProviderContext();
+
   const wrapInstance: WrapInstance = (element) => (
     <CollectionScopedContextProvider value={props.store ?? context}>
       {props.wrapInstance ? props.wrapInstance(element) : element()}
     </CollectionScopedContextProvider>
   );
+
   return merge(omit(props, "store"), { wrapInstance });
 }
 

@@ -31,6 +31,7 @@ export function getVisuallyHiddenStyle(
       .join("");
     return defaults + style;
   }
+
   return { ...hiddenStyle, ...style };
 }
 

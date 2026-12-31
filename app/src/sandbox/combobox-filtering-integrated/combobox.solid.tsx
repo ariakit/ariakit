@@ -40,10 +40,12 @@ export function Combobox(props: ComboboxProps) {
       return props.onChange;
     },
   });
+
   const searchValue = Ariakit.useStoreState(combobox, "value");
   const deferredValue = createDeferred(searchValue);
   const matches = createMemo(() => matchSorter(list(), deferredValue()));
   const contextValue = { matches, setList };
+
   return (
     <>
       <Ariakit.Combobox
@@ -69,17 +71,22 @@ export interface ComboboxItemProps extends Ariakit.ComboboxItemProps {}
 
 export function ComboboxItem(props: ComboboxItemProps) {
   const context = useContext(ComboboxContext);
+
   createRenderEffect(
     () => props.value,
     (value) => {
-      if (!context || value == null) return;
+      if (!context) return;
+      if (value == null) return;
+
       context.setList((list) => [...list, value]);
       return () =>
         context.setList((list) => list.filter((item) => item !== value));
     },
   );
+
   const match = () =>
     props.value != null && context?.matches().includes(props.value);
+
   return (
     <Show when={match()}>
       <Ariakit.ComboboxItem
@@ -96,6 +103,7 @@ export interface ComboboxEmptyProps extends Ariakit.RoleProps {}
 
 export function ComboboxEmpty(props: ComboboxEmptyProps) {
   const context = useContext(ComboboxContext);
+
   return (
     <Show when={!context?.matches().length}>
       <Ariakit.Role {...props} class={cx("no-results", props.class)} />

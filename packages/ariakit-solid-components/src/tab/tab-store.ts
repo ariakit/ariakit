@@ -38,8 +38,10 @@ export function useTabStoreProps<T extends Core.TabStore>(
   useCompositeStoreProps(store, props);
   createStoreProps(store, props, "selectedId", "setSelectedId");
   createStoreProps(store, props, "selectOnMove");
+
   // Panel registrations live in a separate collection with its own lifecycle.
   onCleanup(init(store.panels));
+
   return Object.assign(store, {
     composite: props.composite,
     combobox: props.combobox,
@@ -59,21 +61,25 @@ export function getCurrentTabStore(store: TabStore) {
 export function createTabStore(props: TabStoreProps = {}): TabStore {
   const combobox = useComboboxContext();
   const composite = useSelectContext() ?? combobox;
-  function create() {
+
+  const create = () => {
     const parent = props.store;
     const links = {
       store: parent && (linkedStores.get(parent)?.() ?? parent),
       composite: props.composite === undefined ? composite : props.composite,
       combobox: props.combobox === undefined ? combobox : props.combobox,
     };
+
     const options = useCompositeStoreOptions(
       merge(props, links),
       links.composite,
       links.combobox,
     );
+
     const store = createStore(Core.createTabStore, options);
     return useTabStoreProps(store, options);
-  }
+  };
+
   const fixed = untrack(
     () =>
       isStatic(props, "store") &&
@@ -81,7 +87,11 @@ export function createTabStore(props: TabStoreProps = {}): TabStore {
       isStatic(props, "combobox") &&
       (!props.store || !linkedStores.has(props.store)),
   );
-  if (fixed) return untrack(create);
+
+  if (fixed) {
+    return untrack(create);
+  }
+
   const current = createMemo(create);
   const store = merge(current, { panels: merge(() => current().panels) });
   linkedStores.set(store, current);

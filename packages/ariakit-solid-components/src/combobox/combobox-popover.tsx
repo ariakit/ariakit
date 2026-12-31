@@ -39,8 +39,10 @@ function isController(
       .map((id) => `[aria-controls~="${id}"]`)
       .join(", ");
     if (!selector) return false;
+
     return target.matches(selector);
   }
+
   return false;
 }
 
@@ -53,10 +55,15 @@ export function useComboboxPopover(props: ComboboxPopoverProps = {}) {
     "ComboboxPopover",
     useComboboxProviderContext(),
   );
-  if (untrack(() => isStatic(props, "store"))) return useContent(props, source);
+
+  if (untrack(() => isStatic(props, "store"))) {
+    return useContent(props, source);
+  }
+
   // A prop hook can outlive a keyed provider that spreads its result. Give each
   // replacement store its own dialog refs and dismissal subscriptions.
   const current = createMemo(source);
+
   return merge(
     createMemo(() => {
       const store = current();
@@ -80,15 +87,20 @@ function useContent(
   let beforeClose = false;
   let rollback: boolean | undefined;
   let baseline: ComboboxStoreSelectedValue = "";
+
   // Preserve the opening selection until the first move inside the popup.
   createRenderEffect(source, (store) => {
     const initial = store.getState();
     capture = initial.open;
     baseline = initial.selectedValue;
+
     let openingMoves = initial.moves;
+
     return sync(store, ["open", "moves", "selectedValue"], (state, prev) => {
       if (!state.open) {
-        if (prev.open) beforeClose = capture;
+        if (prev.open) {
+          beforeClose = capture;
+        }
         capture = false;
         return;
       }
@@ -97,11 +109,16 @@ function useContent(
         rollback = undefined;
         openingMoves = state.moves;
       }
-      if (state.moves !== openingMoves) capture = false;
-      if (capture) baseline = state.selectedValue;
+      if (state.moves !== openingMoves) {
+        capture = false;
+      }
+      if (capture) {
+        baseline = state.selectedValue;
+      }
     });
   });
-  function hideOnEscape(event: KeyboardEvent) {
+
+  const hideOnEscape = (event: KeyboardEvent) => {
     if (isFalsyBooleanCallback(props.hideOnEscape, event)) return false;
     const marker = {
       event,
@@ -109,16 +126,22 @@ function useContent(
       cancelBubble: event.cancelBubble,
     };
     pendingEscape = marker;
+
     // Browsers may flush microtasks between the capture and bubble listeners.
     setTimeout(() => {
-      if (pendingEscape === marker) pendingEscape = undefined;
+      if (pendingEscape === marker) {
+        pendingEscape = undefined;
+      }
     });
+
     return true;
-  }
-  function onClose(event: Event) {
+  };
+
+  const onClose = (event: Event) => {
     const accepted = pendingEscape;
     pendingEscape = undefined;
     props.onClose?.(event);
+
     const store = source();
     const state = store.getState();
     if (event.defaultPrevented) {
@@ -128,9 +151,11 @@ function useContent(
           rollback = undefined;
         });
       }
+
       return;
     }
-    if (!accepted || Array.isArray(state.selectedValue)) return;
+    if (!accepted) return;
+    if (Array.isArray(state.selectedValue)) return;
     if (accepted.event.defaultPrevented && !accepted.defaultPrevented) return;
     if (accepted.event.cancelBubble && !accepted.cancelBubble) return;
     if (
@@ -141,13 +166,14 @@ function useContent(
     )
       return;
     store.setSelectedValue(baseline);
-  }
+  };
 
   const tagKey = useStoreState(
     () => source().tag,
     ["renderedItems"],
     (state) => state?.renderedItems.length,
   );
+
   const snapshot = createMemo(() => [props.unstable_treeSnapshotKey, tagKey()]);
   const list = useComboboxList<TagName>(
     merge(
@@ -166,6 +192,7 @@ function useContent(
       },
     ),
   );
+
   const typeahead = useCompositeTypeahead<TagName>(
     merge(list, {
       get store() {
@@ -179,6 +206,7 @@ function useContent(
       },
     }),
   );
+
   return usePopover<TagName>(
     merge(typeahead, {
       get store() {
@@ -215,7 +243,10 @@ function useContent(
       onClose,
       getPersistentElements() {
         const elements = props.getPersistentElements?.() || [];
-        if (!props.modal) return elements;
+        if (!props.modal) {
+          return elements;
+        }
+
         const store = source();
         const {
           compositeElement,
@@ -223,11 +254,16 @@ function useContent(
           inputElement,
           selectElement,
         } = store.getState();
+
         const controls = [compositeElement, inputElement, selectElement];
         const persistentElement =
           selectElement || inputElement || compositeElement;
-        if (!persistentElement) return elements;
+        if (!persistentElement) {
+          return elements;
+        }
+
         const persistentElements = new Set(elements);
+
         // Elements inside the popup are already part of the modal context.
         // Passing them along would make the popup an ancestor of one of its own
         // persistent elements, which the dialog reads as a nested dialog and
@@ -237,6 +273,7 @@ function useContent(
           if (contentElement?.contains(element)) return;
           persistentElements.add(element);
         };
+
         controls.forEach(addPersistentElement);
         const doc = getDocument(persistentElement);
         const selectors = new Set<string>();
@@ -244,7 +281,10 @@ function useContent(
           if (!element?.id) continue;
           selectors.add(`[aria-controls~="${element.id}"]`);
         }
-        if (!selectors.size) return [...persistentElements];
+        if (!selectors.size) {
+          return [...persistentElements];
+        }
+
         const selector = [...selectors].join(",");
         const controlElements = doc.querySelectorAll<HTMLElement>(selector);
         controlElements.forEach(addPersistentElement);
@@ -255,6 +295,7 @@ function useContent(
         if (isFalsyBooleanCallback(props.autoFocusOnHide, element))
           return false;
         if (!hiddenByClickOutside) return true;
+
         hiddenByClickOutside = false;
         return false;
       },
@@ -270,6 +311,7 @@ function useContent(
           return false;
         if (isFalsyBooleanCallback(props.hideOnInteractOutside, event))
           return false;
+
         hiddenByClickOutside = event.type === "click";
         return true;
       },

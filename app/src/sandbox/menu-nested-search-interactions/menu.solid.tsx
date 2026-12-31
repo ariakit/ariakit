@@ -24,6 +24,7 @@ export function Menu(props: MenuProps) {
   const parent = Ariakit.useMenuContext();
   const searchable =
     props.searchValue != null || !!props.onSearch || !!props.combobox;
+
   const button = omit(
     props,
     "label",
@@ -35,8 +36,9 @@ export function Menu(props: MenuProps) {
     "combobox",
     "trigger",
   );
+
   // Create the menu inside the combobox provider so the stores share focus.
-  function Content() {
+  const Content = () => {
     return (
       <Ariakit.MenuProvider
         showTimeout={100}
@@ -87,7 +89,7 @@ export function Menu(props: MenuProps) {
         </Ariakit.Menu>
       </Ariakit.MenuProvider>
     );
-  }
+  };
 
   if (searchable) {
     return (
@@ -145,6 +147,7 @@ export function MenuItem(props: MenuItemProps) {
     menu,
     (state) => !!name && state?.values[name] === value,
   );
+
   const itemProps = merge(
     { focusOnHover: true, blurOnHoverEnd: false },
     omit(props, "name", "value", "children"),
@@ -170,6 +173,7 @@ export function MenuItem(props: MenuItemProps) {
       },
     },
   );
+
   if (!searchable) {
     if (name != null && value != null) {
       return (
@@ -181,15 +185,19 @@ export function MenuItem(props: MenuItemProps) {
         />
       );
     }
+
     return <Ariakit.MenuItem {...itemProps} />;
   }
+
   return (
     <Ariakit.ComboboxItem
       {...itemProps}
       setValueOnClick={false}
       value={checkable() ? value : undefined}
       selectValueOnClick={() => {
-        if (name == null || value == null) return false;
+        if (name == null) return false;
+        if (value == null) return false;
+
         // By default, clicking on a ComboboxItem will update the selectedValue
         // state of the combobox. However, since we're sharing state between
         // combobox and menu, we also need to update the menu's values state.
@@ -201,6 +209,7 @@ export function MenuItem(props: MenuItemProps) {
         // menu/dialog does not close the menu.
         const expandable = event.currentTarget.hasAttribute("aria-expanded");
         if (expandable) return false;
+
         // By default, clicking on a ComboboxItem only closes its own popover.
         // However, since we're in a menu context, we also close all parent
         // menus.

@@ -17,6 +17,7 @@ export function useFormSubmit<T extends ValidComponent = TagName>(
 export function useFormSubmit(props: FormSubmitProps = {}) {
   const store = useFormSource(props, "FormSubmit");
   const submitting = useStoreState(store, "submitting");
+
   return useButton<TagName>(
     merge(omit(props, "store"), {
       get type() {

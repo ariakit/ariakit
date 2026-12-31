@@ -145,6 +145,7 @@ function HeldMenu({
           const isLastAction = action === lastAction;
           const removable = removableLastAction && isLastAction;
           const renamed = () => lastActionRenamed() && isLastAction;
+
           return (
             <Show when={!removable || lastActionMounted()}>
               <Ariakit.MenuItem

@@ -7,6 +7,7 @@ import type { DisclosureStoreProps } from "./disclosure-store.ts";
 /** Shares a store between a disclosure button and its content. */
 export function DisclosureProvider(props: DisclosureProviderProps = {}) {
   const store = createDisclosureStore(omit(props, "children"));
+
   return (
     <DisclosureContextProvider value={store}>
       {props.children}

@@ -33,9 +33,16 @@ function getScrollElement(
   panel: HTMLElement,
   target: TabPanelOptions["scrollElement"],
 ) {
-  if (!target) return panel;
-  if (typeof target === "function") return target(panel);
-  if ("current" in target) return target.current;
+  if (!target) {
+    return panel;
+  }
+  if (typeof target === "function") {
+    return target(panel);
+  }
+  if ("current" in target) {
+    return target.current;
+  }
+
   return target;
 }
 
@@ -52,25 +59,30 @@ export function useTabPanel(props: TabPanelProps = {}) {
   const ref = createMergedRef(props, setElement);
   const defaultId = createUniqueId();
   const id = () => props.id || defaultId;
+
   const tabId = useStoreState(
     () => (props.tabId ? undefined : store().panels),
     ["items"],
     () => props.tabId || store().panels.item(id())?.tabId,
   );
+
   const open = useStoreState(
     store,
     ["selectedId"],
     (state) => !!tabId() && state.selectedId === tabId(),
   );
+
   const disclosure = createDisclosureStore({
     get open() {
       return open();
     },
   });
+
   const mounted = useStoreState(disclosure, "mounted");
 
   // A single mounted panel may show many tabs, each with its own scroll offset.
   let positions: Map<string, [number, number]> | undefined;
+
   createEffect(
     () => ({
       panel: mounted() ? element() : undefined,
@@ -79,17 +91,22 @@ export function useTabPanel(props: TabPanelProps = {}) {
       target: props.scrollElement,
     }),
     ({ panel, key, restore, target }) => {
-      if (!panel || !restore) return;
+      if (!panel) return;
+      if (!restore) return;
+
       const node = untrack(() => getScrollElement(panel, target));
       if (!node) return;
+
       if (restore === "reset") {
         node.scroll(0, 0);
         return;
       }
       if (!key) return;
+
       positions ??= new Map();
       const [x, y] = positions.get(key) ?? [0, 0];
       node.scroll(x, y);
+
       const save = () => positions?.set(key, [node.scrollLeft, node.scrollTop]);
       node.addEventListener("scroll", save);
       return () => node.removeEventListener("scroll", save);
@@ -98,10 +115,13 @@ export function useTabPanel(props: TabPanelProps = {}) {
 
   // Check after the new children render, including when one panel is reused.
   const [hasTabbable, setHasTabbable] = createSignal(false);
+
   createEffect(
     () => ({ node: mounted() ? element() : undefined, tabId: tabId() }),
     ({ node }) => {
-      if (node) setHasTabbable(!!getFirstTabbableIn(node));
+      if (node) {
+        setHasTabbable(!!getFirstTabbableIn(node));
+      }
     },
   );
 
@@ -109,12 +129,15 @@ export function useTabPanel(props: TabPanelProps = {}) {
     const next = { ...item, id: id(), tabId: props.tabId };
     return props.getItem ? props.getItem(next) : next;
   };
+
   const onKeyDown: JSX.EventHandler<HTMLDivElement, KeyboardEvent> = (
     event,
   ) => {
     callEvent(props.onKeyDown, event);
     const tab = store();
-    if (event.defaultPrevented || !tab.composite) return;
+    if (event.defaultPrevented) return;
+    if (!tab.composite) return;
+
     const keyMap = {
       ArrowLeft: tab.previous,
       ArrowRight: tab.next,
@@ -123,20 +146,25 @@ export function useTabPanel(props: TabPanelProps = {}) {
     };
     const action = keyMap[event.key as keyof typeof keyMap];
     if (!action) return;
+
     const next = action({ activeId: tab.getState().selectedId });
     if (!next) return;
+
     event.preventDefault();
     tab.move(next);
   };
+
   const wrapInstance: WrapInstance = (render) => {
     // A Role consuming the hook can unmount while its scroll target survives.
     onCleanup(() => setElement(undefined));
+
     return (
       <TabScopedContextProvider value={store()}>
         {props.wrapInstance ? props.wrapInstance(render) : render()}
       </TabScopedContextProvider>
     );
   };
+
   const rest = omit(
     props,
     "store",
@@ -149,6 +177,7 @@ export function useTabPanel(props: TabPanelProps = {}) {
     "alwaysVisible",
     "unstable_otherElement",
   );
+
   const focusable = useFocusable<TagName>(
     merge(rest, {
       get id() {
@@ -176,6 +205,7 @@ export function useTabPanel(props: TabPanelProps = {}) {
       wrapInstance,
     }),
   );
+
   const content = useDisclosureContent<TagName>(
     merge(focusable, {
       store: disclosure,
@@ -187,6 +217,7 @@ export function useTabPanel(props: TabPanelProps = {}) {
       },
     }),
   );
+
   return useCollectionItem<TagName>(
     merge(content, {
       get store() {

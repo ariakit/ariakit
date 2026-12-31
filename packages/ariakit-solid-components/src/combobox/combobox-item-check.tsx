@@ -14,6 +14,7 @@ export function useComboboxItemCheck<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useComboboxItemCheck(props: ComboboxItemCheckProps = {}) {
   const checked = useContext(ComboboxItemCheckedContext);
+
   return useCheckboxCheck<TagName>(
     merge(omit(props, "store"), {
       get checked() {

@@ -50,6 +50,7 @@ export function useComboboxStoreSource(
       process.env.NODE_ENV !== "production" &&
         `${component} must receive a \`store\` prop or be wrapped in a ComboboxProvider component.`,
     );
+
     return store;
   };
 }

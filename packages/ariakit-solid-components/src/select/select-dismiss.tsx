@@ -15,6 +15,7 @@ export function useSelectDismiss<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectDismiss(props: SelectDismissProps = {}) {
   const context = useSelectScopedContext();
+
   return usePopoverDismiss<TagName>(
     merge(props, {
       get store() {

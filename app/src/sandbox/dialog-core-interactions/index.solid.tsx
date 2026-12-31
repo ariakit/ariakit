@@ -89,6 +89,7 @@ function DraftDialog() {
   const store = Ariakit.createDialogStore();
   const [dirty, setDirty] = createSignal(false);
   const [requests, setRequests] = createSignal(0);
+
   return (
     <>
       <Ariakit.DialogDisclosure store={store} {...styles(button)}>
@@ -103,8 +104,10 @@ function DraftDialog() {
             setRequests(0);
             return;
           }
+
           event.preventDefault();
           setRequests((count) => count + 1);
+
           // A linked owner can also request a close while handling this one.
           store.hide();
         }}

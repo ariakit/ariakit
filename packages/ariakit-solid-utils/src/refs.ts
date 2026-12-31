@@ -15,5 +15,6 @@ export function createMergedRef<T>(
     const refs = untrack(read);
     return () => refs;
   }
+
   return createMemo(read, { equals: (a, b) => a[1] === b[1] });
 }

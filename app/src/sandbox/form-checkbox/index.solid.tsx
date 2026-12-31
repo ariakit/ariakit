@@ -10,6 +10,7 @@ function PizzaForm() {
   let toppingsRef: HTMLDivElement | undefined;
   const form = ak.createFormStore({ defaultValues: { toppings: ["Basil"] } });
   const values = ak.useStoreState(form, "values");
+
   return (
     <ak.Form store={form} aria-label="Pizza" class="grid gap-2">
       <ak.FormGroup
@@ -77,6 +78,7 @@ function SidesForm() {
       setValues(nextValues);
     },
   });
+
   return (
     <ak.Form store={form} aria-label="Sides" class="grid gap-2">
       <ak.FormGroup>

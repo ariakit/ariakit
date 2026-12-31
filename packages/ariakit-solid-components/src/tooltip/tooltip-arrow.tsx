@@ -17,6 +17,7 @@ export function useTooltipArrow<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useTooltipArrow(props: TooltipArrowProps = {}) {
   const context = useTooltipContext();
+
   return usePopoverArrow(
     merge(props, {
       get store() {
@@ -26,6 +27,7 @@ export function useTooltipArrow(props: TooltipArrowProps = {}) {
           process.env.NODE_ENV !== "production" &&
             "TooltipArrow must be wrapped in a Tooltip component.",
         );
+
         return store;
       },
       get size() {

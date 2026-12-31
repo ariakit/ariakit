@@ -15,14 +15,17 @@ export function useNestedDialogs(content: () => HTMLElement | null) {
   const [dialogs, setDialogs] = createSignal<HTMLElement[]>([], {
     ownedWrite: true,
   });
+
   const register: Register = (node) => {
     setDialogs((nodes) => [...nodes, node]);
     return chain(parent?.(node), () => {
       setDialogs((nodes) => nodes.filter((element) => element !== node));
     });
   };
+
   createRenderEffect(content, (node) => {
     return node ? parent?.(node) : undefined;
   });
+
   return { dialogs, register };
 }

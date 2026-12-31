@@ -12,6 +12,7 @@ export function MenubarProvider(props: MenubarProviderProps = {}) {
   const store = createMemo(() =>
     createMenubarStore(merge(options, { store: parent() })),
   );
+
   return (
     <MenubarContextProvider value={store()}>
       {props.children}

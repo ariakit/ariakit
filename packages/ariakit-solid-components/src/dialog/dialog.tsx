@@ -52,14 +52,18 @@ type TagName = typeof TagName;
 function createContentStore(props: DialogProps) {
   const context = useDialogProviderContext();
   let handlingHide = false;
-  function dispatchClose() {
+
+  const dispatchClose = () => {
     const dialog = store.getState().contentElement;
     if (!dialog) return true;
+
     const event = new (getWindow(dialog).Event)("close", { cancelable: true });
-    if (props.onClose)
+    if (props.onClose) {
       dialog.addEventListener("close", props.onClose, { once: true });
+    }
     return dialog.dispatchEvent(event);
-  }
+  };
+
   const store = createDialogStore({
     get store() {
       return props.store ?? context;
@@ -70,29 +74,37 @@ function createContentStore(props: DialogProps) {
     setOpen(open) {
       // A direct state change skips the request handler. Revert a canceled
       // change without dispatching another event on controlled prop updates.
-      if (open || handlingHide || dispatchClose()) return;
+      if (open) return;
+      if (handlingHide) return;
+      if (dispatchClose()) return;
       store.setOpen(true);
     },
   });
+
   onCleanup(
     store.unstable_onHideRequest((hide) => {
       // A request is cancelable before any store in the chain changes.
       if (handlingHide) return;
       handlingHide = true;
       try {
-        if (dispatchClose()) hide();
+        if (dispatchClose()) {
+          hide();
+        }
       } finally {
         handlingHide = false;
       }
     }),
   );
+
   return store;
 }
 
 function useHiddenDismiss(content: () => HTMLElement | null) {
   const [needed, setNeeded] = createSignal(false, { ownedWrite: true });
+
   createRenderEffect(content, (dialog) => {
     if (!dialog) return;
+
     const update = () => {
       // A nested popup's dismiss button closes a different dialog.
       const buttons = dialog.querySelectorAll("[data-dialog-dismiss]");
@@ -102,14 +114,17 @@ function useHiddenDismiss(content: () => HTMLElement | null) {
         ),
       );
     };
+
     update();
     const observer = new (getWindow(dialog).MutationObserver)(update);
     observer.observe(dialog, { childList: true, subtree: true });
+
     return () => {
       observer.disconnect();
       setNeeded(false);
     };
   });
+
   return needed;
 }
 
@@ -147,12 +162,15 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
   const preserveTabOrder = () =>
     !!props.preserveTabOrder && !modal() && mounted();
   const element = useStoreState(store, "contentElement");
+
   const content = createMemo(() => {
     const node = element();
-    if (!node || node.hasAttribute("data-portal-placeholder")) return null;
+    if (!node) return null;
+    if (node.hasAttribute("data-portal-placeholder")) return null;
     if (portal() && !portalNode()?.contains(node)) return null;
     return node;
   });
+
   const active = createMemo(() => (open() ? content() : null));
   const needsDismiss = useHiddenDismiss(() => (modal() ? active() : null));
   const nested = useNestedDialogs(active);
@@ -167,6 +185,7 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
     setAutoFocus,
   );
   useHideOnInteractOutside(store, active, props, interaction);
+
   const ref = useDialogTree({
     store,
     props,
@@ -180,6 +199,7 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
     hiddenDismiss: dismissNode,
     nested: nested.dialogs,
   });
+
   const onKeyDown = useDialogEscape(store, ref, props);
   usePreventBodyScroll(() => {
     if (!(props.preventBodyScroll ?? modal())) return null;
@@ -193,10 +213,12 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
       if (!node) return;
       const win = getWindow(node);
       const viewport = win.visualViewport ?? win;
+
       const update = () => {
         const height = win.visualViewport?.height ?? win.innerHeight;
         node.style.setProperty("--dialog-viewport-height", `${height}px`);
       };
+
       update();
       viewport.addEventListener("resize", update);
       return () => viewport.removeEventListener("resize", update);
@@ -215,6 +237,7 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
               backdrop={backdrop()}
               onElementChange={(node) => {
                 setBackdropNode(node);
+
                 return () =>
                   setBackdropNode((current) =>
                     current === node ? null : current,
@@ -227,11 +250,13 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
           <Show when={needsDismiss()}>
             {(_) => {
               let button: HTMLButtonElement;
+
               onCleanup(() =>
                 setDismissNode((current) =>
                   current === button ? null : current,
                 ),
               );
+
               return (
                 <button
                   ref={(node) => {
@@ -277,6 +302,7 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
     "unstable_treeSnapshotKey",
     "unstable_wrapperElement",
   );
+
   const container = useFocusableContainer(
     merge(rest, {
       get id() {
@@ -310,6 +336,7 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
       wrapInstance,
     }),
   );
+
   const focusable = useFocusable(container);
   const portalled = usePortal(
     merge(focusable, {
@@ -321,26 +348,34 @@ function useDialogContent(props: DialogProps, store: DialogStore) {
       },
       get portalRef() {
         const ref = props.portalRef;
+
         return (node: HTMLElement | null) => {
           setPortalNode(node);
           if (typeof ref === "function") {
             const cleanup = ref(node);
-            if (typeof cleanup === "function")
+            if (typeof cleanup === "function") {
               return () => {
                 setPortalNode(null);
                 cleanup();
               };
-          } else if (ref) ref.current = node;
+            }
+          } else if (ref) {
+            ref.current = node;
+          }
+
           return undefined;
         };
       },
       unstable_getContextElement() {
         const requested = props.unstable_getContextElement?.();
-        if (requested?.isConnected) return requested;
+        if (requested?.isConnected) {
+          return requested;
+        }
         return store.getState().disclosureElement;
       },
     }),
   );
+
   // Keep the disclosure's ref cleanup outside the portal. When the dialog
   // moves, the old portal can dispose after the new node has been attached.
   return useDisclosureContent(
@@ -360,15 +395,18 @@ export function createDialogComponent<T extends DialogOptions>(
   Component: (props: T) => JSX.Element,
   useProviderContext = useDialogProviderContext,
 ) {
-  return function DialogComponent(props: T) {
+  const DialogComponent = (props: T) => {
     const context = useProviderContext();
     const mounted = useStoreState(() => props.store ?? context, "mounted");
+
     return (
       <Show when={!props.unmountOnHide || mounted() || props.open}>
         <Component {...props} />
       </Show>
     );
   };
+
+  return DialogComponent;
 }
 
 function DialogContent(props: { options: DialogProps; store: DialogStore }) {
@@ -386,6 +424,7 @@ export function Dialog<T extends ValidComponent = TagName>(
   // finish its exit transition even after the open prop becomes false.
   const store = createContentStore(options);
   const mounted = useStoreState(store, "mounted");
+
   return (
     <Show when={!options.unmountOnHide || mounted()}>
       <DialogContent options={options} store={store} />

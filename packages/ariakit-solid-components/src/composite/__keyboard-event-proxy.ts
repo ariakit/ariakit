@@ -36,6 +36,7 @@ export function fireProxiedKeyboardEvent(
   };
   const event = new KeyboardEvent(source.type, init);
   sourceEvents.set(event, getKeyboardEventSource(source));
+
   return element.dispatchEvent(event);
 }
 

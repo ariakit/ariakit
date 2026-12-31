@@ -54,7 +54,8 @@ function Fixture({ label, lateItems }: FixtureProps) {
   const [showLateItems, setShowLateItems] = createSignal(false);
 
   createEffect(open, (isOpen) => {
-    if (!lateItems || !isOpen) return;
+    if (!lateItems) return;
+    if (!isOpen) return;
     const timeout = window.setTimeout(() => setShowLateItems(true), 750);
     return () => window.clearTimeout(timeout);
   });
@@ -113,8 +114,10 @@ function SearchableSelect() {
     },
     setValue: setSearchValue,
   });
+
   const matches = createMemo(() => {
     const query = searchValue().toLowerCase();
+
     return foodItems
       .filter((item) => item.value.toLowerCase().includes(query))
       .sort((firstItem, secondItem) => {
@@ -125,6 +128,7 @@ function SearchableSelect() {
           .toLowerCase()
           .startsWith(query);
         if (firstStartsWithQuery === secondStartsWithQuery) return 0;
+
         return firstStartsWithQuery ? -1 : 1;
       });
   });

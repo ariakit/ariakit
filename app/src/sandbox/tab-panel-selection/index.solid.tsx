@@ -5,6 +5,7 @@ import { styles } from "../styles.solid.ts";
 
 export default function Example() {
   const [enabled, setEnabled] = createSignal(false);
+
   return (
     <div class="grid gap-2">
       <label>
@@ -24,7 +25,9 @@ export default function Example() {
           <ak.Tab
             {...styles(tab)}
             onClick={(event) => {
-              if (!enabled()) event.preventDefault();
+              if (!enabled()) {
+                event.preventDefault();
+              }
             }}
           >
             Publish

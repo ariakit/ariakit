@@ -47,6 +47,7 @@ interface ChangeRadiosProps {
 function ChangeRadios({ custom = false }: ChangeRadiosProps) {
   const [changes, setChanges] = createSignal(0);
   const kind = custom ? "Custom" : "Native";
+
   return (
     <Ariakit.RadioProvider>
       <Ariakit.RadioGroup aria-label={`${kind} changes`}>
@@ -78,6 +79,7 @@ function ChangeRadios({ custom = false }: ChangeRadiosProps) {
 function ControlledRadios() {
   const [channel, setChannel] = createSignal("email");
   const [savedChannel, setSavedChannel] = createSignal("");
+
   return (
     <form
       aria-label="Contact preferences"
@@ -122,6 +124,7 @@ function ControlledRadios() {
 function ControlledCustomRadios() {
   const [fruit, setFruit] = createSignal("apple");
   const [changes, setChanges] = createSignal(0);
+
   return (
     <Ariakit.RadioProvider>
       <Ariakit.RadioGroup aria-label="Controlled custom radios">

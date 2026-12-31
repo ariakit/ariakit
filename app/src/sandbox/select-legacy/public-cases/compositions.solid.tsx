@@ -4,6 +4,7 @@ import { fruits } from "./shared.solid.tsx";
 
 export function LegacyPublicSelectMenuDefaultOpenCase() {
   const [showFilter, setShowFilter] = createSignal(false);
+
   return (
     <>
       <Ariakit.MenuProvider>
@@ -40,6 +41,7 @@ const alignments = ["Align Left", "Align Center", "Align Right"] as const;
 
 export function LegacyPublicToolbarSelectCase() {
   const [value, setValue] = createSignal<string>("Align Left");
+
   return (
     <Ariakit.Toolbar>
       <Ariakit.ToolbarItem>Bold</Ariakit.ToolbarItem>
@@ -75,7 +77,10 @@ interface LegacyFormSelectProps {
 
 function LegacyFormSelect({ name }: LegacyFormSelectProps) {
   const form = Ariakit.useFormContext();
-  if (!form) throw new Error("LegacyFormSelect must be used within a Form");
+  if (!form) {
+    throw new Error("LegacyFormSelect must be used within a Form");
+  }
+
   const value = Ariakit.useFormValue<string>(form, name);
   const select = Ariakit.createSelectStore({
     get value() {
@@ -83,7 +88,9 @@ function LegacyFormSelect({ name }: LegacyFormSelectProps) {
     },
     setValue: (nextValue) => form.setValue(name, nextValue),
   });
+
   const selectValue = Ariakit.useStoreState(select, "value");
+
   return (
     <>
       <Ariakit.Role.button
@@ -121,6 +128,7 @@ export function LegacyPublicFormSelectCase() {
   Ariakit.useFormSubmit(form, () => {
     window.alert(JSON.stringify(form.getState().values));
   });
+
   return (
     <Ariakit.Form store={form}>
       <Ariakit.FormLabel name={form.names.name}>Legacy name</Ariakit.FormLabel>
@@ -171,6 +179,7 @@ export function LegacyPublicComboboxMultipleSelectCase() {
       fruit.toLowerCase().includes(searchValue().toLowerCase()),
     ),
   );
+
   return (
     <Ariakit.ComboboxProvider
       value={searchValue()}
@@ -201,11 +210,13 @@ export function LegacyPublicComboboxMultipleStoreCase() {
     defaultValue: ["Apple"],
   });
   const searchValue = Ariakit.useStoreState(combobox, "value");
+
   const matches = createMemo(() =>
     fruits.filter((fruit) =>
       fruit.toLowerCase().includes(searchValue().toLowerCase()),
     ),
   );
+
   return (
     <>
       <Ariakit.ComboboxLabel store={combobox}>

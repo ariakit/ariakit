@@ -47,19 +47,24 @@ export function useFieldState<T>(
     () => {
       const form = source();
       const name = key();
-      if (options && !options.enabled()) return options.fallback;
+      if (options && !options.enabled()) {
+        return options.fallback;
+      }
       if (!isServer) {
         onCleanup(
           subscription.subscribe(form, name, () => {
             setValue(() => read(form, name));
           }),
         );
+
         subscription.track(form, name);
       }
+
       return read(form, name);
     },
     { ownedWrite: true },
   );
+
   return value;
 }
 
@@ -73,6 +78,7 @@ export function useFieldError(
     touchedSubscription,
     (form, key) => form.getFieldTouched(key),
   );
+
   return useFieldState(
     source,
     name,

@@ -32,9 +32,12 @@ export function Menu(props: MenuProps) {
       return props.setOpen;
     },
     setMounted(mounted) {
-      if (!mounted) props.onUnmount?.();
+      if (!mounted) {
+        props.onUnmount?.();
+      }
     },
   });
+
   return (
     <>
       <Ariakit.MenuButton store={menu} class="button">

@@ -7,5 +7,6 @@ export function isHiddenDismiss(
   if (dismiss == null) return false;
   if (dismiss === "") return true;
   if (!ids.length) return true;
+
   return ids.some((id) => dismiss === id);
 }

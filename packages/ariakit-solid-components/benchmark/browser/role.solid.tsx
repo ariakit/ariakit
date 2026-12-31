@@ -1,16 +1,18 @@
 /** @jsxImportSource @solidjs/web */
+import type { HTMLProps } from "@ariakit/solid-utils";
 import { render } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import { createSignal, flush, merge, omit } from "solid-js";
-import { Role } from "../../src/role/role.tsx";
 import type { RoleProps } from "../../src/role/role.tsx";
+import { Role } from "../../src/role/role.tsx";
 
-const renderButton: RoleProps<"button">["render"] = (props) => (
-  <button {...props} data-render="" />
-);
-const wrap: RoleProps<"button">["wrapInstance"] = (element) => (
-  <span>{element()}</span>
-);
+function renderButton(props: HTMLProps<"button">) {
+  return <button {...props} data-render="" />;
+}
+
+function wrap(element: () => JSX.Element) {
+  return <span>{element()}</span>;
+}
 
 function mount(button: (index: number, version: () => number) => JSX.Element) {
   return (host: HTMLElement, rows: number[]) => {
@@ -20,6 +22,7 @@ function mount(button: (index: number, version: () => number) => JSX.Element) {
       host,
     );
     flush();
+
     return {
       update(next: number) {
         setVersion(next);
@@ -46,6 +49,7 @@ export function solidRole(wrapped: boolean) {
       </Role.button>
     ));
   }
+
   return mount((index, version) => (
     <Role.button
       type="button"
@@ -68,10 +72,11 @@ interface Input {
 }
 
 function compose(project: (props: Input) => RoleProps<"button">) {
-  function Button(props: Input) {
+  const Button = (props: Input) => {
     const result = project(props);
     return <Role.button {...result} />;
-  }
+  };
+
   return mount((index, version) => (
     <Button
       data-index={index}
@@ -102,6 +107,7 @@ export const chained = compose((props) => {
       return props.title ?? "Select";
     },
   });
+
   return merge(omit(titled, "pressed"), {
     type: "button" as const,
     get "aria-pressed"(): "true" | "false" {

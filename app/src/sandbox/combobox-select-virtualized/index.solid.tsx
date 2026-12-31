@@ -85,6 +85,7 @@ function groupItems(items: ReturnType<typeof getItem>[]) {
     group.push(item);
     groups.set(label, group);
   }
+
   return Array.from(groups, ([label, groupedItems]) => ({
     id: `group-${label.toLowerCase()}`,
     label,
@@ -107,6 +108,7 @@ export default function Example() {
     },
     setValue: setSearchValue,
   });
+
   const selectedValue = Ariakit.useStoreState(combobox, "selectedValue");
 
   const matches = createMemo(() => {

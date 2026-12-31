@@ -10,11 +10,13 @@ export default function Example() {
 
   // The whole-store logger must observe the very dispatch that attached it.
   const unsubscribeCount = sync(likes, ["count"], (state) => {
-    if (unsubscribeLogger || !state.count) return;
+    if (unsubscribeLogger) return;
+    if (!state.count) return;
     unsubscribeLogger = subscribe(likes, null, (state, prevState) => {
       setLog((entries) => [...entries, `${prevState.count} -> ${state.count}`]);
     });
   });
+
   onCleanup(() => {
     unsubscribeCount();
     unsubscribeLogger?.();

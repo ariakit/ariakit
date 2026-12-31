@@ -29,6 +29,7 @@ export function useSelectPopover(props: SelectPopoverProps = {}) {
     },
   };
   const list = useSelectList<TagName>(merge(props, options));
+
   return usePopover<TagName>(merge(omit(list, "onClose"), options));
 }
 

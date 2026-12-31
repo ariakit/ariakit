@@ -44,6 +44,7 @@ export function createMenuStore(props: MenuStoreProps = {}) {
   const parent = useMenuContext();
   const menubar = useMenubarContext();
   const combobox = useComboboxProviderContext();
+
   const linked = merge(props, {
     get parent() {
       return props.parent === undefined ? parent : props.parent;
@@ -55,11 +56,13 @@ export function createMenuStore(props: MenuStoreProps = {}) {
       return props.combobox === undefined ? combobox : props.combobox;
     },
   });
+
   const options = useCompositeStoreOptions(
     linked,
     untrack(() => linked.combobox),
   );
   const store = createStore(Core.createMenuStore, options);
+
   return useMenuStoreProps(store, props);
 }
 

@@ -18,6 +18,7 @@ export function useFormError<T extends ValidComponent = TagName>(
 export function useFormError(props: FormErrorProps) {
   const { store, name, itemProps } = useFormItem(props, "FormError", "error");
   const error = useFieldError(store, name);
+
   return useCollectionItem<TagName>(
     merge(omit(props, "store", "name"), itemProps, {
       get role() {

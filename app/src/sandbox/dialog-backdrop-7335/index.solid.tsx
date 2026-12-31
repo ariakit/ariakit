@@ -52,6 +52,7 @@ export default function Example() {
 function ComposeDialog() {
   const [dimmed, setDimmed] = createSignal(true);
   const [highContrast, setHighContrast] = createSignal(false);
+
   return (
     <Ariakit.DialogProvider>
       <Ariakit.DialogDisclosure>Compose</Ariakit.DialogDisclosure>
@@ -94,6 +95,7 @@ function ComposeDialog() {
 
 function QuickNoteDialog() {
   const [dimmed, setDimmed] = createSignal(true);
+
   return (
     <Ariakit.DialogProvider>
       <Ariakit.DialogDisclosure>Quick note</Ariakit.DialogDisclosure>
@@ -141,6 +143,7 @@ function DimBackground(props: DimBackgroundProps) {
 // dialog's subtree is preserved rather than recreated.
 function Attachments() {
   const [count, setCount] = createSignal(0);
+
   return (
     <div>
       <button type="button" onClick={() => setCount((value) => value + 1)}>

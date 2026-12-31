@@ -18,11 +18,13 @@ export function useTabList<T extends ValidComponent = TagName>(
 export function useTabList(props: TabListProps = {}) {
   const store = useTabStoreSource(props, "TabList");
   const orientation = useStoreState(store, "orientation");
+
   const wrapInstance: WrapInstance = (render) => (
     <TabScopedContextProvider value={store()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </TabScopedContextProvider>
   );
+
   return useComposite<TagName>(
     merge(props, {
       get store() {

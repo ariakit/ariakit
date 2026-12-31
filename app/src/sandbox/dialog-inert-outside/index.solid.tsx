@@ -11,6 +11,7 @@ const tasks = Array.from({ length: 40 }, (_, index) => `Task ${index + 1}`);
 function SettingsDialogs() {
   const settings = ak.createDialogStore();
   const saved = ak.createDialogStore();
+
   return (
     <>
       <ak.DialogDisclosure store={settings} {...styles(button)}>
@@ -76,6 +77,7 @@ function FiltersDialog() {
 // again.
 function ProfileDialog() {
   const [editing, setEditing] = createSignal(false);
+
   return (
     <ak.DialogProvider>
       <ak.DialogDisclosure {...styles(button)}>
@@ -116,6 +118,7 @@ function ProfileDialog() {
 
 export default function Example() {
   const [completed, setCompleted] = createSignal(0);
+
   return (
     <div class="flex flex-col items-start gap-3">
       <div class="flex gap-2">

@@ -13,6 +13,7 @@ function HookMenuButton() {
     accessibleWhenDisabled: true,
     unstable_showOnHoverWhenDisabled: undefined,
   });
+
   return (
     <>
       <Ariakit.Role.button {...props}>Hover hook undefined</Ariakit.Role.button>

@@ -18,9 +18,11 @@ export function Menu(props: MenuProps) {
     setOpen: props.setOpen,
     animated: 550,
   });
+
   const currentPlacement = Ariakit.useStoreState(menu, "currentPlacement");
   const mounted = Ariakit.useStoreState(menu, "mounted");
   const [element, setElement] = createSignal<HTMLDivElement | null>(null);
+
   createEffect(
     () => ({ node: element(), open: props.open }),
     ({ node, open }) => {
@@ -28,6 +30,7 @@ export function Menu(props: MenuProps) {
       const reduced = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
       ).matches;
+
       const popup = animate(
         node,
         { scale: reduced || open ? 1 : 0 },
@@ -35,6 +38,7 @@ export function Menu(props: MenuProps) {
           ? { type: "spring", duration: reduced ? 0 : 0.4 }
           : { duration: reduced ? 0 : 0.25, delay: reduced ? 0 : 0.15 },
       );
+
       const items = animate(
         node.querySelectorAll<HTMLElement>(".menu-item"),
         { x: reduced || open ? 0 : -16, opacity: open ? 1 : 0 },
@@ -43,10 +47,14 @@ export function Menu(props: MenuProps) {
           delay: open && !reduced ? stagger(0.05, { startDelay: 0.2 }) : 0,
         },
       );
+
       let cancelled = false;
       void Promise.all([popup, items]).then(() => {
-        if (!cancelled) menu.stopAnimation();
+        if (!cancelled) {
+          menu.stopAnimation();
+        }
       });
+
       return () => {
         cancelled = true;
         popup.stop();

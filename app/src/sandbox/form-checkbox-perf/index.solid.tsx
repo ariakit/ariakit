@@ -11,10 +11,12 @@ function RoleForm() {
   const form = ak.createFormStore({
     defaultValues: { permissions: [] as string[] },
   });
+
   return (
     <ak.Form store={form} aria-label="Role" class="grid gap-2">
       {Array.from({ length: resourceCount }, (_, index) => {
         const resource = `resource ${index + 1}`;
+
         return (
           <ak.FormGroup class="flex gap-4">
             <ak.FormGroupLabel>{resource}</ak.FormGroupLabel>
@@ -38,6 +40,7 @@ function RoleForm() {
 
 export default function Example() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <div class="grid gap-4">
       <ak.Button onClick={() => setOpen(true)} {...styles(button)}>

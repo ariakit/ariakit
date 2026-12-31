@@ -33,13 +33,36 @@ function createLinkedStore(props: PopoverStoreProps): Core.PopoverStore {
   const state = createStore(createState, current.getState());
   const keys = getKeys(state.getState());
   type ElementKey = Extract<keyof Core.PopoverStoreState, `${string}Element`>;
+
   const local = new Map<ElementKey, HTMLElement>();
   const registrations = new Set<{
     handler: Parameters<Core.PopoverStore["unstable_onHideRequest"]>[0];
     remove: () => void;
   }>();
 
+  const setElement = (
+    key: ElementKey,
+    value: Parameters<Core.PopoverStore["setAnchorElement"]>[0],
+  ) => {
+    if (key === "anchorElement") {
+      current.setAnchorElement(value);
+    } else {
+      current.setState(key, value);
+    }
+
+    const node = current.getState()[key];
+    if (
+      node &&
+      (key !== "anchorElement" || current.unstable_anchorPin.isActive())
+    ) {
+      local.set(key, node);
+    } else {
+      local.delete(key);
+    }
+  };
+
   let initial = true;
+
   createRenderEffect(
     () => ({
       store: props.store,
@@ -55,19 +78,28 @@ function createLinkedStore(props: PopoverStoreProps): Core.PopoverStore {
           entry.remove = current.unstable_onHideRequest(entry.handler);
         }
       }
+
       initial = false;
       const dispose = init(current);
       for (const [key, node] of local) {
-        if (key === "anchorElement") current.setAnchorElement(node);
-        else current.setState(key, node);
+        if (key === "anchorElement") {
+          current.setAnchorElement(node);
+        } else {
+          current.setState(key, node);
+        }
       }
+
       const read = sync(current, null, () => {
-        for (const key of keys) state.setState(key, current.getState()[key]);
+        for (const key of keys) {
+          state.setState(key, current.getState()[key]);
+        }
       });
+
       const write = subscribe(state, null, (next, prev) => {
         for (const key of keys) {
-          if (next[key] === prev[key] || next[key] === current.getState()[key])
-            continue;
+          if (next[key] === prev[key]) continue;
+          if (next[key] === current.getState()[key]) continue;
+
           // A linked dialog writes its elements through the generic setter.
           if (key === "contentElement" || key === "disclosureElement") {
             setElement(key, next[key]);
@@ -76,10 +108,14 @@ function createLinkedStore(props: PopoverStoreProps): Core.PopoverStore {
           }
         }
       });
+
       return () => {
         read();
         write();
-        for (const entry of registrations) entry.remove();
+        for (const entry of registrations) {
+          entry.remove();
+        }
+
         // A shared parent may already have replaced an element of ours.
         for (const [key, node] of local) {
           if (current.getState()[key] !== node) {
@@ -95,24 +131,9 @@ function createLinkedStore(props: PopoverStoreProps): Core.PopoverStore {
     },
   );
 
-  function setElement(
-    key: ElementKey,
-    value: Parameters<Core.PopoverStore["setAnchorElement"]>[0],
-  ) {
-    if (key === "anchorElement") current.setAnchorElement(value);
-    else current.setState(key, value);
-    const node = current.getState()[key];
-    if (
-      node &&
-      (key !== "anchorElement" || current.unstable_anchorPin.isActive())
-    ) {
-      local.set(key, node);
-    } else {
-      local.delete(key);
-    }
-  }
   const requestHide: Core.PopoverStore["unstable_requestHide"] = (hide) =>
     current.unstable_requestHide(hide);
+
   return {
     ...state,
     get disclosure() {
@@ -134,14 +155,20 @@ function createLinkedStore(props: PopoverStoreProps): Core.PopoverStore {
     setDisclosureElement: (node) => setElement("disclosureElement", node),
     unstable_requestHide: requestHide,
     unstable_onHideRequest: (handler) => {
-      if (handler === requestHide) return () => {};
+      if (handler === requestHide) {
+        return () => {};
+      }
+
       const entry = {
         handler,
         remove: current.unstable_onHideRequest(handler),
       };
       registrations.add(entry);
+
       return () => {
-        if (registrations.delete(entry)) entry.remove();
+        if (registrations.delete(entry)) {
+          entry.remove();
+        }
       };
     },
   };
@@ -159,6 +186,7 @@ export function createPopoverStore(props: PopoverStoreProps = {}) {
   )
     ? createStore(Core.createPopoverStore, props)
     : createLinkedStore(props);
+
   return usePopoverStoreProps(store, props);
 }
 

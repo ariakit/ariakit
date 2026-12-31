@@ -59,15 +59,18 @@ function onFirstInput(element: Element, callback: () => void) {
     [element, "pointerover"],
     [element, "pointermove"],
   ] as const;
+
   const removeListeners = () => {
     for (const [target, type] of listeners) {
       target.removeEventListener(type, listener, true);
     }
   };
+
   const listener = () => {
     removeListeners();
     callback();
   };
+
   for (const [target, type] of listeners) {
     target.addEventListener(type, listener, true);
   }
@@ -78,6 +81,7 @@ function parseCSSTime(time: string | undefined) {
   const value = time?.trim() || "0s";
   const multiplier = value.endsWith("ms") ? 1 : 1000;
   const parsed = Number.parseFloat(value) * multiplier;
+
   // Non-numeric values such as `animation-duration: auto` parse to `NaN`; treat
   // them as 0 so they don't poison the `Math.max` that combines end times.
   return Number.isNaN(parsed) ? 0 : parsed;
@@ -99,6 +103,7 @@ function getEndTime(names: string, delays: string, durations: string) {
     const duration = parseCSSTime(durationList[index % durationList.length]);
     endTime = Math.max(endTime, delay + duration);
   }
+
   return endTime;
 }
 
@@ -112,6 +117,7 @@ function getElementEndTime(element: Element) {
     animationDuration,
     animationDelay,
   } = getComputedStyle(element);
+
   return Math.max(
     getEndTime(transitionProperty, transitionDelay, transitionDuration),
     getEndTime(animationName, animationDelay, animationDuration),
@@ -143,11 +149,13 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
   const open = useStoreState(store, "open");
   const mounted = useStoreState(store, "mounted");
   const animated = useStoreState(store, "animated");
+
   const otherElement = useStoreState(
     () => store().disclosure,
     ["mounted", "contentElement"],
     (state) => (state?.mounted ? state.contentElement : null),
   );
+
   const hidden = () => isHidden(mounted(), props.hidden, props.alwaysVisible);
 
   createRenderEffect(
@@ -156,6 +164,7 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
       if (!node) return;
       disclosureContentIds.set(node, id);
       store.setContentElement(node);
+
       return () => {
         disclosureContentIds.delete(node);
         if (store.getState().contentElement === node) {
@@ -169,7 +178,9 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
   // precedence over CSS, even for content mounted only while open.
   createRenderEffect(store, (store) => {
     const previous = store.getState().animated;
-    if (typeof previous !== "number") store.setState("animated", true);
+    if (typeof previous !== "number") {
+      store.setState("animated", true);
+    }
     return () => store.setState("animated", previous);
   });
 
@@ -187,6 +198,7 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
         return;
       }
       if (!node?.isConnected) return;
+
       // Let the initial styles paint before triggering the transition.
       return afterPaint(() => setTransition(open ? "enter" : "leave"));
     },
@@ -200,13 +212,19 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
       leaving: transition() === "leave",
     }),
     ({ node, leaving }) => {
-      if (!node || !supportsInert()) return;
+      if (!node) return;
+      if (!supportsInert()) return;
+
       const makeInert = () => setProperty(node, "inert", true);
-      if (leaving || !node.firstElementChild) return makeInert();
+      if (leaving || !node.firstElementChild) {
+        return makeInert();
+      }
+
       let restore: (() => void) | undefined;
       const removeListeners = onFirstInput(node, () => {
         restore = makeInert();
       });
+
       return () => {
         removeListeners();
         restore?.();
@@ -227,19 +245,30 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
       phase: transition(),
     }),
     ({ store, node, other, related, open, animated, phase }) => {
-      if (!node || !animated || !phase || (phase === "enter") !== open) return;
+      if (!node) return;
+      if (!animated) return;
+      if (!phase) return;
+      if ((phase === "enter") !== open) return;
+
       const stop = () => store.setState("animating", false);
-      if (typeof animated === "number") return afterTimeout(animated, stop);
+      if (typeof animated === "number") {
+        return afterTimeout(animated, stop);
+      }
+
       const timeout = Math.max(
         getElementEndTime(node),
         other ? getElementEndTime(other) : 0,
         related ? getElementEndTime(related) : 0,
       );
+
       if (!timeout) {
-        if (open) store.setState("animated", false);
+        if (open) {
+          store.setState("animated", false);
+        }
         stop();
         return;
       }
+
       // Account for a frame's delay in firing the timeout.
       return afterTimeout(Math.max(timeout - 1000 / 60, 0), stop);
     },
@@ -247,7 +276,10 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
 
   const wrapInstance: WrapInstance = (element) => {
     // The rendered panel may unmount while the prop hook is still alive.
-    if (!isServer) onCleanup(() => setElement(undefined));
+    if (!isServer) {
+      onCleanup(() => setElement(undefined));
+    }
+
     return (
       <DisclosureScopedContextProvider value={store()}>
         {props.wrapInstance ? props.wrapInstance(element) : element()}
@@ -262,6 +294,7 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
     "unmountOnHide",
     "unstable_otherElement",
   );
+
   return merge(rest, {
     get id() {
       return id();
@@ -284,18 +317,25 @@ export function useDisclosureContent(props: DisclosureContentProps = {}) {
     },
     get style(): DisclosureContentProps["style"] {
       const style = props.style;
-      if (!hidden()) return style;
+      if (!hidden()) {
+        return style;
+      }
+
       // A discrete display transition would keep the content visible for
       // another duration after the exit animation already finished.
       if (typeof style === "string") {
         const behavior = animated() ? ";transition-behavior:normal" : "";
         return `${style};display:none${behavior}`;
       }
+
       const hiddenStyle = { ...style, display: "none" } as const;
-      if (!animated()) return hiddenStyle;
+      if (!animated()) {
+        return hiddenStyle;
+      }
       if (!style || !hasOwnProperty(style, "transition")) {
         return { ...hiddenStyle, "transition-behavior": "normal" };
       }
+
       // Solid diffs style keys individually. Removing a longhand on reopen
       // would reset part of an unchanged shorthand. Preserve mixed styles.
       if (TRANSITION_LONGHANDS.some((key) => hasOwnProperty(style, key))) {
@@ -322,6 +362,7 @@ export function DisclosureContent<T extends ValidComponent = TagName>(
 ) {
   const store = useDisclosureStoreSource(props, "DisclosureContent");
   const mounted = useStoreState(store, "mounted");
+
   return (
     <Show when={!props.unmountOnHide || mounted()}>
       <DisclosureContentImpl {...(props as DisclosureContentProps)} />

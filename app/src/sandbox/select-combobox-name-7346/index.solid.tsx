@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 
 function Notes() {
   const [attachments, setAttachments] = createSignal(0);
+
   return (
     <>
       <label>
@@ -42,6 +43,7 @@ function Field({ combobox = false, initiallyNamed = false }: FieldProps) {
     onClick: (event: MouseEvent) => event.stopPropagation(),
     style: { background: "white", padding: "16px", border: "1px solid" },
   };
+
   return (
     <form
       aria-label={label}

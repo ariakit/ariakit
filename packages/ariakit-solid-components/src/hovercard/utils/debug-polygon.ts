@@ -7,6 +7,7 @@ function getPolygon() {
   if (existingPolygon) {
     return existingPolygon;
   }
+
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.style.top = "0";
   svg.style.left = "0";
@@ -17,6 +18,7 @@ function getPolygon() {
   svg.style.position = "fixed";
   svg.style.pointerEvents = "none";
   svg.style.zIndex = "999999";
+
   const polygon = document.createElementNS(
     "http://www.w3.org/2000/svg",
     "polygon",
@@ -25,6 +27,7 @@ function getPolygon() {
   polygon.setAttribute("points", "0,0 0,0");
   svg.appendChild(polygon);
   document.body.appendChild(svg);
+
   return polygon;
 }
 
@@ -32,6 +35,7 @@ export function debugPolygon(polygon: Polygon) {
   const polygonElement = getPolygon();
   const points = polygon.map((point) => point.join(",")).join(" ");
   polygonElement.setAttribute("points", points);
+
   // Return SVG element
   return polygonElement.parentElement;
 }

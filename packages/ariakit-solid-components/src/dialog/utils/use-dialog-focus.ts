@@ -29,6 +29,7 @@ function isAlreadyFocusingAnotherElement(dialog?: HTMLElement | null) {
   const activeElement = getActiveElement(dialog);
   if (!activeElement) return false;
   if (dialog && contains(dialog, activeElement)) return false;
+
   // The hidden dismiss button renders next to the dialog, so activating it
   // would otherwise read as focus having moved somewhere else entirely, and the
   // dialog would skip restoring focus to its disclosure.
@@ -44,6 +45,7 @@ function getDeepestActiveElement(element: Element) {
     if (!isElement(nextElement)) break;
     activeElement = nextElement;
   }
+
   return activeElement;
 }
 
@@ -59,7 +61,9 @@ function isElementInDialog(
 
 function resolveFocus(prop: DialogOptions["initialFocus"]) {
   if (!prop) return null;
-  if (typeof prop === "function") return prop();
+  if (typeof prop === "function") {
+    return prop();
+  }
   return "current" in prop ? prop.current : prop;
 }
 
@@ -73,19 +77,22 @@ export function useDialogFocus(
   enableAutoFocus: (value: boolean) => void,
 ) {
   let lastMouseDown: Element | null = null;
+
   // The effect consumes a hydration ID on every platform. Only its native
   // listener is Safari-specific.
   createRenderEffect(content, (node) => {
     if (!isSafari()) return;
     const doc = getDocument(node);
+
     const capture = (event: MouseEvent) => {
       lastMouseDown = isElement(event.target) ? event.target : null;
     };
+
     doc.addEventListener("mousedown", capture, true);
     return () => doc.removeEventListener("mousedown", capture, true);
   });
 
-  function captureOpener(dialog: HTMLElement | null) {
+  const captureOpener = (dialog: HTMLElement | null) => {
     const { disclosureElement } = store.getState();
     if (
       disclosureElement?.isConnected &&
@@ -93,29 +100,31 @@ export function useDialogFocus(
       !(dialog && contains(dialog, disclosureElement))
     )
       return;
+
     let active = getActiveElement(dialog, { activeDescendant: true });
     if (!active) return;
+
     if (active.tagName === "BODY") {
       const previous = lastMouseDown;
       lastMouseDown = null;
-      if (!previous?.isConnected || !isFocusable(previous)) return;
+      if (!previous?.isConnected) return;
+      if (!isFocusable(previous)) return;
       active = previous as HTMLElement;
     }
     if (dialog && contains(dialog, active)) return;
+
     captureDisclosure(active);
     store.setDisclosureElement(active);
-  }
+  };
 
-  function restoreFocus(
+  const restoreFocus = (
     dialog: HTMLElement | null,
     target?: HTMLElement | null,
     retry = true,
-  ) {
-    if (
-      interaction.interactedOutside ||
-      isAlreadyFocusingAnotherElement(dialog)
-    )
-      return;
+  ) => {
+    if (interaction.interactedOutside) return;
+    if (isAlreadyFocusingAnotherElement(dialog)) return;
+
     let element = target;
     if (element?.id) {
       const selector = `[aria-activedescendant="${CSS.escape(element.id)}"]`;
@@ -130,61 +139,84 @@ export function useDialogFocus(
           getDocument(parent).querySelector<HTMLElement>(selector) ?? element;
       }
     }
-    if (element && !isFocusable(element)) element = null;
+    if (element && !isFocusable(element)) {
+      element = null;
+    }
     if (!element && retry) {
       requestAnimationFrame(() => {
-        if (!store.getState().open || !dialog?.isConnected)
+        if (!store.getState().open || !dialog?.isConnected) {
           restoreFocus(dialog, target, false);
+        }
       });
+
       return;
     }
+
     const autoFocusOnHide = untrack(() => props.autoFocusOnHide);
     if (isFalsyBooleanCallback(autoFocusOnHide, element ?? null)) return;
     if (!element) return;
+
     restoringFocus.add(element);
     try {
       element.focus();
     } finally {
       restoringFocus.delete(element);
     }
-  }
+  };
 
   // Restore once per open cycle, including when the whole owner unmounts. Wait
   // for the outside tree to be enabled before trying to focus the opener.
   let generation = 0;
   let lastContent: HTMLElement | null = null;
+
   // Swapping two open stores starts a new focus cycle even though the connected
   // dialog node and its open flag stay the same.
   createRenderEffect(
     () => open() && (props.store ?? store),
     (currentStore) => {
-      if (isServer || !currentStore) return;
+      if (isServer) return;
+      if (!currentStore) return;
+
       const current = ++generation;
       interaction.interactedOutside = false;
       interaction.focused = false;
       lastContent = untrack(content);
+
       // A newly mounted portal may be in a different window. Until its content
       // attaches, the active element in the main document could belong to an
       // unrelated interaction.
-      if (lastContent) captureOpener(lastContent);
+      if (lastContent) {
+        captureOpener(lastContent);
+      }
+
       const opener = store.getState().disclosureElement;
+
       return () => {
         enableAutoFocus(false);
         if (untrack(() => props.autoFocusOnHide) === false) return;
+
         const dialog = lastContent;
         const target =
           untrack(() => resolveFocus(props.finalFocus)) ??
           store.getState().disclosureElement ??
           opener;
+
         queueMicrotask(() => {
-          if (current === generation) restoreFocus(dialog, target);
+          if (current === generation) {
+            restoreFocus(dialog, target);
+          }
         });
       };
     },
   );
+
   createRenderEffect(content, (node) => {
-    if (!node || !store.getState().open) return;
-    if (!lastContent && !interaction.focused) captureOpener(node);
+    if (!node) return;
+    if (!store.getState().open) return;
+
+    if (!lastContent && !interaction.focused) {
+      captureOpener(node);
+    }
     lastContent = node;
   });
 
@@ -198,9 +230,13 @@ export function useDialogFocus(
     ({ dialog, initial, preserve }) => {
       if (!dialog?.isConnected) return;
       let canceled = false;
+
       queueMicrotask(() => {
         const { open, disclosureElement } = store.getState();
-        if (canceled || !open || !dialog.isConnected) return;
+        if (canceled) return;
+        if (!open) return;
+        if (!dialog.isConnected) return;
+
         // The parent's tree walk may have just released the portal from inert.
         // Resolve the first tabbable after those effects have run.
         const requested = resolveFocus(initial);
@@ -217,13 +253,17 @@ export function useDialogFocus(
           )
         )
           return;
+
         enableAutoFocus(true);
+
         // WebKit may still have a pending autofocus task for a newly attached
         // input. Give it a chance to run first. Its focus handler may have
         // already redirected focus outside the dialog.
         const focus = () => {
-          if (canceled || !dialog?.isConnected || !store.getState().open)
-            return;
+          if (canceled) return;
+          if (!dialog?.isConnected) return;
+          if (!store.getState().open) return;
+
           const active = getActiveElement(dialog, { frame: false });
           const deepest = active && getDeepestActiveElement(active);
           if (
@@ -235,16 +275,20 @@ export function useDialogFocus(
             !isElementInDialog(deepest, dialog, disclosureElement)
           )
             return;
-          if (isFocusable(element))
+
+          if (isFocusable(element)) {
             element.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }
           element.focus({ preventScroll: true });
         };
+
         if (isSafari() && element.hasAttribute("autofocus")) {
           requestAnimationFrame(focus);
         } else {
           focus();
         }
       });
+
       return () => {
         canceled = true;
       };

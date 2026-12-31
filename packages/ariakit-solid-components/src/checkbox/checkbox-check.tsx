@@ -34,6 +34,7 @@ export function useCheckboxCheck(
   props: CheckboxCheckProps = {},
 ): Props<TagName> {
   const context = useContext(CheckboxCheckedContext);
+
   return merge(omit(props, "store", "checked", "children"), {
     get "aria-hidden"() {
       return props["aria-hidden"] ?? "true";
@@ -47,6 +48,7 @@ export function useCheckboxCheck(
       if (typeof style === "string") {
         return `width:1em;height:1em;pointer-events:none;${style}`;
       }
+
       return {
         width: "1em",
         height: "1em",

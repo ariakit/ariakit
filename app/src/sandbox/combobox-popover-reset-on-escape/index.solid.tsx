@@ -56,6 +56,7 @@ function Counted({
   const hasOneShotVeto = !!(vetoOnce || vetoBeforeMove || vetoWithSelection);
   const [vetoReady, setVetoReady] = createSignal(!hasOneShotVeto);
   const [open, setOpen] = createSignal(false);
+
   const store = Ariakit.createComboboxStore({
     get open() {
       return controlled ? open() : undefined;
@@ -70,6 +71,7 @@ function Counted({
     defaultSelectedValue: "Apple",
     selectOnMove: true,
   });
+
   let vetoPending = hasOneShotVeto;
   const label = vetoWithSelection
     ? "Vetoed with selection"
@@ -81,6 +83,7 @@ function Counted({
           ? "Vetoed"
           : "Counted";
   const ariaLabel = controlled ? "Controlled counted" : label;
+
   return (
     <Ariakit.ComboboxProvider store={store}>
       <Ariakit.ComboboxSelect aria-label={ariaLabel}>
@@ -212,6 +215,7 @@ function ControlledOpen() {
 
 function SelectBananaInPopup() {
   const store = Ariakit.useComboboxContext();
+
   return (
     <button
       type="button"
@@ -320,6 +324,7 @@ function StoreReplacement() {
     selectOnMove: true,
   });
   const [store, setStore] = createSignal(firstStore);
+
   const props = useComboboxPopover({
     get store() {
       return store();

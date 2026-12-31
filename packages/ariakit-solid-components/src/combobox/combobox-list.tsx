@@ -52,6 +52,7 @@ export function useComboboxList(props: ComboboxListProps = {}) {
     "ComboboxList",
     useComboboxContext(),
   );
+
   const fallback = createUniqueId();
   const [element, setElement] = createSignal<HTMLDivElement | undefined>(
     undefined,
@@ -71,6 +72,7 @@ export function useComboboxList(props: ComboboxListProps = {}) {
   );
   const hidden = () => isHidden(mounted(), props.hidden, props.alwaysVisible);
   const [nested, setNested] = createSignal(false);
+
   createRenderEffect(
     () => mounted() && element() === content() && element(),
     (node) => {
@@ -80,6 +82,7 @@ export function useComboboxList(props: ComboboxListProps = {}) {
       const observer = new (getWindow(node).MutationObserver)(update);
       observer.observe(node, { subtree: true, childList: true });
       update();
+
       return () => observer.disconnect();
     },
   );
@@ -98,20 +101,27 @@ export function useComboboxList(props: ComboboxListProps = {}) {
     },
   };
   const heading = useContext(ComboboxHeadingContext) ?? createDialogLabel();
+
   const label = useStoreState(
     store,
     ["selectLabelElement", "labelElement"],
     (state) => state.selectLabelElement ?? state.labelElement,
   );
+
   const labelId = useAttribute(label, "id");
   let instance: object | undefined;
+
   const wrapInstance: WrapInstance = (render) => {
     const token = {};
     instance = token;
-    if (!isServer)
+    if (!isServer) {
       onCleanup(() => {
-        if (instance === token) setElement(undefined);
+        if (instance === token) {
+          setElement(undefined);
+        }
       });
+    }
+
     return (
       <ComboboxScopedContextProvider value={store()}>
         <ComboboxHeadingContext value={heading}>
@@ -129,14 +139,22 @@ export function useComboboxList(props: ComboboxListProps = {}) {
     event,
   ) => {
     callEvent(props.onFocus, event);
-    if (event.defaultPrevented || !isSelfTarget(event)) return;
+    if (event.defaultPrevented) return;
+    if (!isSelfTarget(event)) return;
+
     const composite = store().getState().compositeElement;
-    if (!composite || !isFocusable(composite)) return;
+    if (!composite) return;
+    if (!isFocusable(composite)) return;
+
     const node = event.currentTarget;
+
     queueMicrotask(() => {
-      if (getTreeActiveElement(node) === node) composite.focus();
+      if (getTreeActiveElement(node) === node) {
+        composite.focus();
+      }
     });
   };
+
   return merge(omit(props, "store", "alwaysVisible"), {
     get id() {
       return props.id || fallback;
@@ -167,7 +185,10 @@ export function useComboboxList(props: ComboboxListProps = {}) {
     },
     get style() {
       const style = props.style;
-      if (!hidden()) return style;
+      if (!hidden()) {
+        return style;
+      }
+
       return typeof style === "string"
         ? style + ";display:none"
         : { ...style, display: "none" };

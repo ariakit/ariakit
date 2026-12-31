@@ -3,15 +3,18 @@ import { createSignal, onSettled, createEffect } from "solid-js";
 
 function useMedia(query: string) {
   const [matches, setMatches] = createSignal(true);
+
   onSettled(() => {
     const mediaQuery = window.matchMedia(query);
     const update = () => setMatches(mediaQuery.matches);
     update();
     mediaQuery.addEventListener("change", update);
+
     return () => {
       mediaQuery.removeEventListener("change", update);
     };
   });
+
   return matches;
 }
 

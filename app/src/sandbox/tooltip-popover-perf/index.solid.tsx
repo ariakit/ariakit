@@ -64,6 +64,7 @@ function OrderRow({ order }: OrderRowProps) {
 function ActionTooltip() {
   const store = ak.useTooltipContext();
   const anchorElement = ak.useStoreState(store, "anchorElement");
+
   return (
     <ak.Tooltip {...styles(tooltip)}>
       {anchorElement()?.dataset.tooltip}
@@ -96,6 +97,7 @@ function Orders() {
 
 export default function Example() {
   const [showOrders, setShowOrders] = createSignal(false);
+
   return (
     <div class="flex w-3xl flex-col gap-4 p-4">
       <ak.Button {...styles(button)} onClick={() => setShowOrders(true)}>

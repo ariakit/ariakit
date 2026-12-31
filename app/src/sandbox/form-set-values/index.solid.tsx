@@ -29,6 +29,7 @@ function CodeForm() {
       form.setValue(form.names.code, "ABC");
     },
   });
+
   return (
     <ak.Form store={form} aria-label="Code" class="grid gap-2">
       <ak.FormLabel name={form.names.code}>Code</ak.FormLabel>
@@ -51,12 +52,14 @@ function NameForm() {
   const [values, setValues] = createSignal(initialValues);
   const [proposal, setProposal] = createSignal(initialValues);
   const [name, setName] = createSignal("user.first");
+
   const form = ak.createFormStore({
     get values() {
       return values();
     },
     setValues: setProposal,
   });
+
   const current = ak.useFormValue<string>(form, name);
   const first = form.useValue<string>(form.names.user.first);
 
@@ -93,6 +96,7 @@ function BookingForm() {
         setNotice("Add a guest to reserve two seats");
         return;
       }
+
       setNotice("");
       setValues(next);
     },

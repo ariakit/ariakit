@@ -20,6 +20,7 @@ export function usePopoverDisclosure<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function usePopoverDisclosure(props: PopoverDisclosureProps = {}) {
   const context = usePopoverProviderContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -27,13 +28,16 @@ export function usePopoverDisclosure(props: PopoverDisclosureProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "PopoverDisclosure must receive a `store` prop or be wrapped in a PopoverProvider component.",
     );
+
     return store;
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <PopoverScopedContextProvider value={store()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </PopoverScopedContextProvider>
   );
+
   return useDialogDisclosure(
     merge(props, {
       get store() {

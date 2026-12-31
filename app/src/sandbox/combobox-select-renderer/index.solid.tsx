@@ -265,6 +265,7 @@ const mixedSizeGroups = Array.from(
   (_, index) => {
     const start = index * mixedSizeGroupLength;
     const end = start + mixedSizeGroupLength;
+
     return {
       id: `grouped-country-group-${index + 1}`,
       label: `Countries ${start + 1} to ${end}`,
@@ -412,6 +413,7 @@ function GroupedRenderer() {
             const children = untrack(() => item.items);
             if (children) {
               const groupProps = omit(item, "label");
+
               return (
                 <ComboboxRenderer<FruitItem>
                   {...groupProps}
@@ -429,6 +431,7 @@ function GroupedRenderer() {
                 </ComboboxRenderer>
               );
             }
+
             return <Ariakit.ComboboxItem {...item} />;
           }}
         </ComboboxRenderer>
@@ -462,6 +465,7 @@ function SelectGroupedRenderer() {
             const children = untrack(() => item.items);
             if (children) {
               const groupProps = omit(item, "label");
+
               return (
                 <SelectRenderer<FruitItem>
                   {...groupProps}
@@ -479,6 +483,7 @@ function SelectGroupedRenderer() {
                 </SelectRenderer>
               );
             }
+
             return <Ariakit.SelectItem {...item} />;
           }}
         </SelectRenderer>
@@ -604,6 +609,7 @@ function MixedSizeRenderer({
                 ...item.style,
                 height: `${item.height}px`,
               });
+
               if (!onItemRender) {
                 return (
                   <Ariakit.ComboboxItem
@@ -613,6 +619,7 @@ function MixedSizeRenderer({
                   />
                 );
               }
+
               return (
                 <Ariakit.ComboboxItem
                   {...omit(item, "value", "height")}
@@ -649,6 +656,7 @@ function SelectMixedSizeRenderer({
                 ...item.style,
                 height: `${item.height}px`,
               });
+
               if (!onItemRender) {
                 return (
                   <Ariakit.SelectItem
@@ -658,6 +666,7 @@ function SelectMixedSizeRenderer({
                   />
                 );
               }
+
               return (
                 <Ariakit.SelectItem
                   {...omit(item, "value", "height")}
@@ -683,12 +692,14 @@ function FractionalRenderer() {
   const selectRenderer = useContext(RendererModeContext);
   let statusRef: HTMLParagraphElement | null = null;
   let countRef = 0;
+
   const recordItemRender = () => {
     countRef += 1;
     const status = statusRef;
     if (!status) return;
     status.textContent = `${countRef}`;
   };
+
   const Renderer = selectRenderer ? SelectMixedSizeRenderer : MixedSizeRenderer;
 
   return (
@@ -787,7 +798,9 @@ function SelectGroupedMixedSizeRenderer({
   const updatePosition = () => {
     const wrapper = popoverRef?.parentElement;
     const rect = selectRef?.getBoundingClientRect();
-    if (!wrapper || !rect) return;
+    if (!wrapper) return;
+    if (!rect) return;
+
     const x = rect.left + window.scrollX;
     const y = rect.bottom + window.scrollY + 4;
     wrapper.style.transform = `translate3d(${x}px,${y}px,0)`;
@@ -944,6 +957,7 @@ function MeasuredGridRenderer() {
 // the rows when their renderer measures them.
 function ShelvesRenderer({ measured = false }) {
   const [horizontal, setHorizontal] = createSignal(false);
+
   return (
     <section>
       {measured && (
@@ -1073,6 +1087,7 @@ function ScaledListRenderer({
               {(item) => {
                 const tall = () =>
                   expanded() && item.id === `${idPrefix}-row-1`;
+
                 return (
                   <Ariakit.CompositeItem
                     {...omit(item, "label")}
@@ -1099,6 +1114,7 @@ function SelectedRowRenderer() {
     { value: "Pear" },
     { value: "Orange" },
   ];
+
   return (
     <section aria-label="Saved fruit">
       <Ariakit.Select
@@ -1311,6 +1327,7 @@ function DirectElementRenderer() {
     null,
   );
   const [enabled, setEnabled] = createSignal(false);
+
   const setScrollerRef = (element: HTMLDivElement | null) => {
     if (!element) return;
     Object.defineProperty(element, "current", {
@@ -1364,6 +1381,7 @@ function ControllerLifetimeRenderer() {
   onSettled(() => {
     const element = document.createElement("div");
     scrollElementRef = new WeakRef(element);
+
     // The client-only element must be created after the document exists.
     setScrollElement(() => () => {
       if (element.isConnected) {
@@ -1470,6 +1488,7 @@ interface TrackedOptionProps extends Omit<JSX.IntrinsicElements["div"], "ref"> {
 
 function TrackedOption(props: TrackedOptionProps) {
   onSettled(() => props.onMount(props.value));
+
   return (
     <div
       ref={props.elementRef}
@@ -1500,6 +1519,7 @@ function InheritedTargetOwner({
   resolveScroller,
 }: InheritedTargetOwnerProps) {
   const child = useContext(InheritedTargetChildContext);
+
   return (
     <CollectionRenderer
       items={inheritedTargetItems}
@@ -1546,9 +1566,12 @@ function InheritedTargetRenderer() {
   };
   const resolveScroller = () =>
     useInnerScroller() ? innerScrollerRef : outerScrollerRef;
+
   const recordMount = (value: string) => {
     setMountedItems((items) => {
-      if (items.includes(value)) return items;
+      if (items.includes(value)) {
+        return items;
+      }
       return [...items, value];
     });
   };

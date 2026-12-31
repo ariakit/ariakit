@@ -24,7 +24,10 @@ export function useDialogHeading(props: DialogHeadingProps = {}) {
   const register = useContext(DialogHeadingContext);
   const fallback = createUniqueId();
   const id = () => props.id || fallback;
-  if (register) createRenderEffect(id, register);
+  if (register) {
+    createRenderEffect(id, register);
+  }
+
   return useHeading(
     merge(omit(props, "store"), {
       get id() {

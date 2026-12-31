@@ -26,6 +26,7 @@ export function prepareScrollIntoView(request: ScrollRequest) {
     }
     ancestor = ancestor.parentElement;
   }
+
   return () => {
     for (const cleanup of cleanups) {
       cleanup();

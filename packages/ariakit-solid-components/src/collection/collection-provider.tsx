@@ -12,6 +12,7 @@ export function CollectionProvider<
   T extends CollectionStoreItem = CollectionStoreItem,
 >(props: CollectionProviderProps<T> = {}) {
   const store = createCollectionStore(omit(props, "children"));
+
   return (
     <CollectionContextProvider value={store}>
       {props.children}

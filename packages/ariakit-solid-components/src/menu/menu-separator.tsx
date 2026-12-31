@@ -15,6 +15,7 @@ export function useMenuSeparator<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useMenuSeparator(props: MenuSeparatorProps = {}) {
   const context = useMenuContext();
+
   return useCompositeSeparator(
     merge(props, {
       get store() {

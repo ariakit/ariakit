@@ -23,11 +23,13 @@ export function useTagList(props: TagListProps = {}) {
   const labelId = useElementId(useStoreState(source, "labelElement"));
   const orientation = useStoreState(source, "orientation");
   const touch = useTouchDevice();
+
   const wrapInstance: WrapInstance = (render) => (
     <TagScopedContextProvider value={source()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </TagScopedContextProvider>
   );
+
   return useComposite<TagName>(
     merge(
       {

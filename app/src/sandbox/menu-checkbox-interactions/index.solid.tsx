@@ -12,6 +12,7 @@ import { Menu, MenuItemCheckbox } from "./menu.solid.tsx";
 
 function WatchMenu() {
   const [values, setValues] = createSignal({ watching: ["issues"] });
+
   return (
     <Menu
       label={values().watching.length ? "Unwatch" : "Watch"}
@@ -45,6 +46,7 @@ const defaultValues: Ariakit.MenuStoreProps["defaultValues"] = { channels: [] };
 // button removes the group from the values, so the items have no value to read.
 function ChannelsMenu() {
   const menu = Ariakit.createMenuStore({ defaultValues });
+
   return (
     <>
       <Ariakit.MenuButton store={menu} class="button">
@@ -77,6 +79,7 @@ function ChannelsMenu() {
 function ViewMenu() {
   const [boardChanges, setBoardChanges] = createSignal(0);
   const menu = Ariakit.createMenuStore({ defaultValues: { view: "Board" } });
+
   return (
     <>
       <Ariakit.MenuButton store={menu} class="button">
@@ -117,6 +120,7 @@ function ColumnsMenu() {
     defaultValues: { columns: ["Title"] },
   });
   const values = Ariakit.useStoreState(menu, "values");
+
   return (
     <>
       <Ariakit.MenuButton store={menu} class="button">
@@ -149,6 +153,7 @@ function ColumnsMenu() {
 function AlertsMenu() {
   const menu = Ariakit.createMenuStore();
   const [warning, setWarning] = createSignal("");
+
   return (
     <>
       <Ariakit.MenuButton store={menu} {...styles(button)}>

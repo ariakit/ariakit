@@ -67,6 +67,7 @@ export function getEarlierOpenDialogElements(dialogRef: DialogRef) {
       elements.push(element);
     }
   }
+
   return elements;
 }
 
@@ -99,6 +100,7 @@ export function hasDialogAbove(dialogRef: DialogRef) {
   const dialog = dialogRef.current;
   if (!dialog) return false;
   if (!isElementMarked(dialog)) return false;
+
   const cleanups = openDialogs.get(dialogRef)?.getOutsideCleanups?.();
   let openedAfterDialog = false;
   let isAboveEarlierDialog = false;
@@ -107,15 +109,18 @@ export function hasDialogAbove(dialogRef: DialogRef) {
       openedAfterDialog = true;
       continue;
     }
+
     const openDialog = openDialogRef.current;
     if (!openDialog) continue;
     if (!isElementMarkedBy(dialog, options.getOutsideCleanups?.())) continue;
     if (openedAfterDialog) return true;
+
     // A dialog that opened before is above too, unless the dialogs mark each
     // other.
     if (!isElementMarkedBy(openDialog, cleanups)) return true;
     isAboveEarlierDialog = true;
   }
+
   // The remaining marks count unless they come from the dialogs below the given
   // one. A mark can also come from outside the open dialogs, such as from
   // another copy of this module.

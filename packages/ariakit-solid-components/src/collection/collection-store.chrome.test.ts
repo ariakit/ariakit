@@ -7,6 +7,7 @@ test("controlled items can decline a registration without echoing prop changes",
   const requests: string[][] = [];
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
+
     return createCollectionStore({
       get items() {
         return items();
@@ -16,6 +17,7 @@ test("controlled items can decline a registration without echoing prop changes",
       },
     });
   });
+
   flush();
   onTestFinished(store.registerItem({ id: "extra", text: "Extra" }));
   await expect.poll(() => requests).toEqual([["initial", "extra"]]);
@@ -34,16 +36,20 @@ test("relinking a collection moves only its own registrations", () => {
     onTestFinished(dispose);
     const first = createCollectionStore();
     const second = createCollectionStore();
+
     const child = createCollectionStore({
       get store() {
         return other() ? second : first;
       },
     });
+
     return { first, second, child };
   });
+
   flush();
   onTestFinished(first.registerItem({ id: "sibling" }));
   onTestFinished(second.registerItem({ id: "other" }));
+
   const unregister = child.registerItem({ id: "local" });
   expect(first.item("local")).toBeTruthy();
   expect(child.item("sibling")).toBeTruthy();

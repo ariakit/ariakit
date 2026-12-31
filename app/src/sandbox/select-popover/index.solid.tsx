@@ -56,10 +56,12 @@ function PositionGrid() {
 
 function FilteredFruit() {
   const [query, setQuery] = createSignal("");
+
   const matches = () =>
     ["Pear", "Plum"].filter((value) =>
       value.toLowerCase().startsWith(query().toLowerCase()),
     );
+
   return (
     <ak.ComboboxProvider setInputValue={setQuery} resetValueOnHide={false}>
       <ak.SelectProvider defaultValue="Pear">
@@ -85,6 +87,7 @@ function FilteredFruit() {
 
 function Toppings() {
   const [order, setOrder] = createSignal("");
+
   return (
     <form
       onSubmit={(event) => {

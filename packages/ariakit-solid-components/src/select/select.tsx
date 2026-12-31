@@ -47,7 +47,10 @@ function nextWithValue(store: SelectStore, next: SelectStore["next"]) {
   while (id && !visited.has(id)) {
     const item = store.item(id);
     if (!item) return;
-    if (item.value != null) return id;
+
+    if (item.value != null) {
+      return id;
+    }
     visited.add(id);
     id = next({ activeId: id });
   }
@@ -69,8 +72,10 @@ function NativeSelect(props: {
     const missing = [...selected()].filter((value) => !values.has(value));
     return [...missing, ...values];
   });
+
   const [element, setElement] = createSignal<HTMLSelectElement>();
   const [changed, invalidate] = createSignal(undefined, { equals: false });
+
   // A native form reset should restore the current value. Reconcile selected
   // options as well when a controlled owner declines an autofill request.
   createRenderEffect(
@@ -88,7 +93,9 @@ function NativeSelect(props: {
       }
     },
   );
+
   const options = props.options;
+
   return (
     <select
       ref={setElement}
@@ -133,6 +140,7 @@ export function useSelect<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelect(props: SelectProps = {}) {
   const context = useSelectProviderContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -140,8 +148,10 @@ export function useSelect(props: SelectProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "Select must receive a `store` prop or be wrapped in a SelectProvider component.",
     );
+
     return store;
   };
+
   const value = useStoreState(store, "value");
   const content = useStoreState(store, "contentElement");
   const contentRole = useAttribute(content, "role");
@@ -151,6 +161,7 @@ export function useSelect(props: SelectProps = {}) {
   const onKeyDown: KeyHandler = (event) => {
     callEvent(props.onKeyDown, event);
     if (event.defaultPrevented) return;
+
     const select = store();
     const { orientation, items, activeId, placement } = select.getState();
     const grid = !!items.find((item) => !item.disabled && item.value != null)
@@ -168,6 +179,7 @@ export function useSelect(props: SelectProps = {}) {
       event.preventDefault();
       select.move(nextWithValue(select, next));
     }
+
     const dir = getBasePlacement(placement);
     const show = {
       ArrowUp: dir === "top" || dir === "bottom",
@@ -189,9 +201,11 @@ export function useSelect(props: SelectProps = {}) {
   const [autofilled, setAutofilled] = createSignal<
     SelectStoreValue | undefined
   >(undefined, { ownedWrite: true });
+
   createRenderEffect(value, (next) => {
     setAutofilled((current) => (current === next ? current : undefined));
   });
+
   // Keep the trigger in a stable wrapper when the form name changes.
   const wrapInstance: WrapInstance = (render) => (
     <SelectScopedContextProvider value={store()}>
@@ -210,6 +224,7 @@ export function useSelect(props: SelectProps = {}) {
       {ref.wrapInstance(render)}
     </SelectScopedContextProvider>
   );
+
   const rest = omit(
     props,
     "name",
@@ -221,6 +236,7 @@ export function useSelect(props: SelectProps = {}) {
     "typeahead",
     "onKeyDownCapture",
   );
+
   const disclosure = usePopoverDisclosure<TagName>(
     merge(rest, ref, {
       get store() {
@@ -241,6 +257,7 @@ export function useSelect(props: SelectProps = {}) {
       get "aria-haspopup"() {
         contentRole();
         const role = getPopupRole(content());
+
         return (
           props["aria-haspopup"] ??
           (typeof role === "string" ? role : "listbox")
@@ -272,6 +289,7 @@ export function useSelect(props: SelectProps = {}) {
       wrapInstance,
     }),
   );
+
   return useCompositeTypeahead<TagName>(
     merge(disclosure, {
       get store() {

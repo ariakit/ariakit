@@ -18,6 +18,7 @@ export function useFormRadioGroup(props: FormRadioGroupProps = {}) {
   // whole group when the owner declines the new value.
   const [read, notify] = createSignal<void>(undefined, { equals: false });
   const changes = { read, notify };
+
   const wrapInstance: WrapInstance = (render) => (
     <CompositeScopedContextProvider value={undefined}>
       <RadioGroupChangeContext value={changes}>
@@ -25,6 +26,7 @@ export function useFormRadioGroup(props: FormRadioGroupProps = {}) {
       </RadioGroupChangeContext>
     </CompositeScopedContextProvider>
   );
+
   return useFormGroup<TagName>(
     merge(props, {
       get role() {

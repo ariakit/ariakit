@@ -11,7 +11,9 @@ export default function Example() {
   const [parentValue, setParentValue] = createSignal("Orange");
 
   const isChecked = (currentValue: string | string[], value: string) => {
-    if (Array.isArray(currentValue)) return currentValue.includes(value);
+    if (Array.isArray(currentValue)) {
+      return currentValue.includes(value);
+    }
     return currentValue === value;
   };
 
@@ -21,7 +23,9 @@ export default function Example() {
     if (!value) return;
     if (value === "Apple") return;
     setValue((prev) => {
-      if (checked) return value;
+      if (checked) {
+        return value;
+      }
       return prev === value ? "" : prev;
     });
   };
@@ -32,10 +36,12 @@ export default function Example() {
       const { value, checked } = element;
       if (!value) return;
       if (value === "Apple") return;
+
       if (checked) {
         setValue((prev) => [...prev, value]);
         return;
       }
+
       setValue((prev) => prev.filter((v) => v !== value));
     };
 

@@ -41,20 +41,27 @@ export function useComboboxDisclosure(props: ComboboxDisclosureProps = {}) {
     "ComboboxDisclosure",
     useComboboxProviderContext(),
   );
+
   const composite = useStoreState(store, "compositeElement");
+
   const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
     store().setDisclosureElement(store().getState().compositeElement);
   };
+
   const open = useStoreState(store, "open");
   const disclosure = useStoreState(store, "disclosureElement");
+
   createRenderEffect(
     () => ({ current: store(), node: composite(), trigger: disclosure() }),
     ({ current, node, trigger }) => {
-      if (node || !trigger?.isConnected) current.setDisclosureElement(node);
+      if (node || !trigger?.isConnected) {
+        current.setDisclosureElement(node);
+      }
     },
   );
+
   const onMouseDown: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (
     event,
   ) => {
@@ -63,6 +70,7 @@ export function useComboboxDisclosure(props: ComboboxDisclosureProps = {}) {
     event.preventDefault();
     store().move(null);
   };
+
   return usePopoverDisclosure(
     merge(props, {
       get store() {

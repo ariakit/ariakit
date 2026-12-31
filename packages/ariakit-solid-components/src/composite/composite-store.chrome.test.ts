@@ -6,8 +6,10 @@ test("controlled active item changes can be declined without echoing prop writes
   const [active, setActive] = createSignal("first");
   const [include, setInclude] = createSignal(false);
   const requests: (string | null | undefined)[] = [];
+
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
+
     return createCompositeStore({
       get activeId() {
         return active();
@@ -20,6 +22,7 @@ test("controlled active item changes can be declined without echoing prop writes
       },
     });
   });
+
   flush();
   expect(store.getState().activeId).toBe("first");
   store.setActiveId("second");
@@ -40,6 +43,7 @@ test("a linked store inherits its source ID and shares moves", () => {
     const source = createCompositeStore({ id: "grid", defaultActiveId: null });
     return { source, linked: useCompositeStore({ store: source }) };
   });
+
   flush();
   expect(linked.getState().id).toBe("grid");
   source.move("next");

@@ -7,6 +7,7 @@ import { createTabStore, getCurrentTabStore } from "./tab-store.ts";
 /** Shares tab selection and panel registrations with descendants. */
 export function TabProvider(props: TabProviderProps = {}) {
   const store = createTabStore(omit(props, "children"));
+
   return (
     <TabContextProvider value={getCurrentTabStore(store)}>
       {props.children}

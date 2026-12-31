@@ -30,7 +30,10 @@ export function getMoveRequest(
   // oxlint-disable-next-line typescript/unbound-method -- identity key, never called
   const key = store.getState;
   const cached = moveRequests.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
+
   const sourceState = source?.getState();
   // Share request history only when the source tracks both moves and activeId.
   // Otherwise, track requests locally without resetting inherited move counts.
@@ -47,11 +50,13 @@ export function getMoveRequest(
     moveRequests.set(key, request);
     return request;
   }
+
   const request: MoveRequest = {
     consumedBy: null,
     targetId: store.getState().activeId,
   };
   moveRequests.set(key, request);
+
   sync(store, ["moves", "activeId"], (state, prevState) => {
     if (state.moves !== prevState.moves) {
       request.consumedBy = null;
@@ -64,5 +69,6 @@ export function getMoveRequest(
       request.targetId = cancelled;
     }
   });
+
   return request;
 }

@@ -80,6 +80,7 @@ export function ComboboxPopover(props: ComboboxPopoverProps) {
     (state) => state?.activeId === null,
   );
   const mounted = Ariakit.useStoreState(combobox, "mounted");
+
   return (
     <Ariakit.ComboboxPopover
       // By rendering the combobox as a modal, we prevent users from
@@ -162,6 +163,7 @@ export function ComboboxPanel(props: ComboboxPanelProps) {
     tab,
     (state) => props.tabId ?? state?.selectedId,
   );
+
   return (
     <Ariakit.TabPanel
       tabId={tabId()}

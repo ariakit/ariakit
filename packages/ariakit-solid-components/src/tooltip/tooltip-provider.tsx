@@ -18,6 +18,7 @@ import { createTooltipStore } from "./tooltip-store.ts";
  */
 export function TooltipProvider(props: TooltipProviderProps = {}) {
   const store = createTooltipStore(omit(props, "children"));
+
   return (
     <TooltipContextProvider value={store}>
       {props.children}

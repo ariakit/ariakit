@@ -61,6 +61,7 @@ function EscapedFocusDialog() {
   const dialog = Ariakit.createDialogStore();
   let helpRef: HTMLButtonElement | undefined;
   const [focusHistory, setFocusHistory] = createSignal<string[]>([]);
+
   const recordFocus = (name: string) => {
     setFocusHistory((history) => [...history, name]);
   };

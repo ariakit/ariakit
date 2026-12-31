@@ -68,6 +68,7 @@ export function SelectField<T extends string | string[]>(
       </div>
     );
   }
+
   return (
     <div {...styles(comboboxField)}>
       <ak.ComboboxProvider<T>

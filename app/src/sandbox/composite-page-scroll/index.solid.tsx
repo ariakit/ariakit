@@ -18,6 +18,7 @@ const itemStyle = { display: "block", padding: "12px 8px" } as const;
  */
 function UnfocusableComposite() {
   const store = Ariakit.createCompositeStore();
+
   return (
     <Ariakit.CompositeProvider store={store}>
       <button type="button" tabindex={0} onClick={() => store.move(null)}>

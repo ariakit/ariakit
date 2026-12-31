@@ -126,6 +126,7 @@ function BookmarksMenu({
 }: BookmarksMenuProps) {
   const menu = Ariakit.createMenuStore();
   const open = Ariakit.useStoreState(menu, "open");
+
   // The bookmarks are `null` while the request is pending.
   const [bookmarks, setBookmarks] = createSignal<string[] | null>(null);
   const [filter, setFilter] = createSignal("");
@@ -145,6 +146,7 @@ function BookmarksMenu({
         () => setBookmarks(["Ariakit", "React"]),
         1000,
       );
+
       return () => clearTimeout(timeout);
     },
   );

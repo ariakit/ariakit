@@ -99,6 +99,7 @@ function Inbox() {
  */
 function Upload() {
   const [uploading, setUploading] = createSignal(true);
+
   return (
     <section class="grid content-start gap-2">
       <ak.Button
@@ -144,6 +145,7 @@ function Upload() {
  */
 function Photo() {
   const [height, setHeight] = createSignal(160);
+
   return (
     <section class="grid content-start gap-2">
       <label class="grid">
@@ -203,6 +205,7 @@ function Photo() {
 function Places() {
   const [height, setHeight] = createSignal(104);
   const [allRendered, setAllRendered] = createSignal(false);
+
   return (
     <section class="grid content-start gap-2">
       <ak.Button
@@ -266,6 +269,7 @@ function Places() {
 function Log() {
   const [live, setLive] = createSignal(false);
   const [noticeVisible, setNoticeVisible] = createSignal(true);
+
   return (
     <section class="grid content-start gap-2">
       <label>
@@ -318,6 +322,7 @@ function Log() {
 /** The right edge of the list stays in place when it gets wider. */
 function Tags() {
   const [expanded, setExpanded] = createSignal(false);
+
   return (
     <section class="grid gap-2" dir="rtl">
       <ak.Button
@@ -347,6 +352,7 @@ function Tags() {
 /** The popup moves when its list gets wider. */
 function Sizes() {
   const [expanded, setExpanded] = createSignal(false);
+
   return (
     <section dir="rtl">
       <ak.ComboboxProvider defaultSelectedValue="XS" orientation="horizontal">

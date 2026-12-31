@@ -15,6 +15,7 @@ function describeEvent(event: Event & { currentTarget: Element }) {
     ownerWindow && event instanceof ownerWindow.Event
       ? "own window"
       : "other window";
+
   return `${event.constructor.name}, ${realm}`;
 }
 
@@ -32,6 +33,7 @@ function EmbeddedToolbar({
   // itself. Without it neither synthetic event exists and no item listener
   // runs.
   const composite = Ariakit.createCompositeStore({ virtualFocus: true });
+
   return (
     <Ariakit.Composite store={composite} role="toolbar" aria-label="Formatting">
       {tools.map((tool) => (
@@ -58,9 +60,9 @@ export default function Example() {
   const [blurEvents, setBlurEvents] = createSignal<string[]>([]);
   const [frameBody, setFrameBody] = createSignal<HTMLElement | null>(null);
 
-  function setFrame(frame: HTMLIFrameElement) {
+  const setFrame = (frame: HTMLIFrameElement) => {
     queueMicrotask(() => setFrameBody(frame.contentDocument?.body ?? null));
-  }
+  };
 
   return (
     <main>

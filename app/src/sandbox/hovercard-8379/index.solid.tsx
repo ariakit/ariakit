@@ -26,9 +26,11 @@ function PreviewFrame(
   props: ComponentProps<"iframe"> & { button: string; children?: JSX.Element },
 ) {
   const [body, setBody] = createSignal<HTMLElement>();
-  function syncBody(element: HTMLIFrameElement) {
+
+  const syncBody = (element: HTMLIFrameElement) => {
     queueMicrotask(() => setBody(element.contentDocument?.body));
-  }
+  };
+
   return (
     <>
       <iframe
@@ -44,6 +46,7 @@ function PreviewFrame(
           button.type = "button";
           button.tabIndex = 0;
           button.textContent = props.button;
+
           return (
             <Portal mount={mount}>
               {button}

@@ -35,10 +35,13 @@ export function usePopoverDisclosureArrow(
       process.env.NODE_ENV !== "production" &&
         "PopoverDisclosureArrow must be wrapped in a PopoverDisclosure component.",
     );
+
     return store;
   }, "placement");
+
   const points = () =>
     pointsMap[getBasePlacement(props.placement ?? placement())];
+
   return merge(omit(props, "store", "placement"), {
     get "aria-hidden"() {
       return props["aria-hidden"] ?? "true";
@@ -67,6 +70,7 @@ export function usePopoverDisclosureArrow(
       if (typeof style === "string") {
         return `width:1em;height:1em;pointer-events:none;${style}`;
       }
+
       return {
         width: "1em",
         height: "1em",

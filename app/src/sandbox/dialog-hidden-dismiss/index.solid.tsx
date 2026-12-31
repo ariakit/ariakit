@@ -150,6 +150,7 @@ export default function Example() {
 // https://github.com/ariakit/ariakit/issues/7321
 function ActivityBody() {
   const [loaded, setLoaded] = createSignal(false);
+
   // The wrapper outlives the state change, so the dismiss control appears below
   // the dialog's own children rather than among them.
   return (
@@ -171,6 +172,7 @@ function ActivityBody() {
 // children, so the two cover both depths.
 function RemovePhotoBody() {
   const [removing, setRemoving] = createSignal(false);
+
   return (
     <Show
       when={!removing()}
@@ -192,6 +194,7 @@ function CheckoutDialog() {
   const [open, setOpen] = createSignal(false);
   const [noteOpen, setNoteOpen] = createSignal(false);
   const [note, setNote] = createSignal("");
+
   return (
     <>
       <Ariakit.Button onClick={() => setOpen(true)}>Checkout</Ariakit.Button>
@@ -254,6 +257,7 @@ function RefundDialog() {
   const [open, setOpen] = createSignal(false);
   const [reasonOpen, setReasonOpen] = createSignal(false);
   const [reason, setReason] = createSignal("");
+
   return (
     <>
       <Ariakit.Button onClick={() => setOpen(true)}>Refund</Ariakit.Button>

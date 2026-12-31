@@ -6,8 +6,10 @@ test("controlled input and selection requests can be declined without echoing pr
   const [value, setValue] = createSignal("one");
   const requested = vi.fn();
   const selection = vi.fn();
+
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
+
     return useComboboxStore({
       get value() {
         return value();
@@ -17,6 +19,7 @@ test("controlled input and selection requests can be declined without echoing pr
       setSelectedValue: selection,
     });
   });
+
   flush();
   store.setInputValue("two");
   store.setSelectedValue("b");

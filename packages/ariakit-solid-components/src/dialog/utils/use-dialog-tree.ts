@@ -36,15 +36,20 @@ function getLaterOpenModalPortals(dialog: HTMLElement) {
       continue;
     }
     if (!foundDialog) continue;
+
     const portalId = currentDialog.getAttribute("data-dialog-portal");
     if (!portalId) continue;
+
     const portal = root.getElementById(portalId);
-    if (!portal || !contains(portal, currentDialog)) continue;
+    if (!portal) continue;
+    if (!contains(portal, currentDialog)) continue;
+
     // Active portals belong to an established stack. DOM order is only used to
     // break ties between dialogs opening in the same layout pass.
     if (openModalPortals.has(portal)) continue;
     portals.push(portal);
   }
+
   return portals;
 }
 
@@ -79,9 +84,12 @@ export function useDialogTree(options: TreeOptions) {
 
   createRenderEffect(options.open, (open) => {
     if (!open) return;
+
     return () => {
       removeOpenDialog(ref);
-      if (portalNode) openModalPortals.delete(portalNode);
+      if (portalNode) {
+        openModalPortals.delete(portalNode);
+      }
       portalNode = null;
       peers = [];
     };
@@ -121,7 +129,9 @@ export function useDialogTree(options: TreeOptions) {
       restoreSnapshot?.();
       root = undefined;
       restoreSnapshot = undefined;
-      if (outside) restoreCleanups(outside);
+      if (outside) {
+        restoreCleanups(outside);
+      }
       outside = undefined;
     },
   );
@@ -138,22 +148,30 @@ export function useDialogTree(options: TreeOptions) {
     }),
     ({ node, id, modal, nested, defaultPortal }) => {
       if (!node?.isConnected || !id) {
-        if (outside) restoreCleanups(outside);
+        if (outside) {
+          restoreCleanups(outside);
+        }
         outside = undefined;
         return;
       }
       if (defaultPortal !== portalNode) {
-        if (portalNode) openModalPortals.delete(portalNode);
+        if (portalNode) {
+          openModalPortals.delete(portalNode);
+        }
         portalNode = defaultPortal;
         peers = portalNode ? getLaterOpenModalPortals(node) : [];
-        if (portalNode) openModalPortals.add(portalNode);
+        if (portalNode) {
+          openModalPortals.add(portalNode);
+        }
       }
+
       const moved = !!root && root !== node.getRootNode();
       if (!root || moved) {
         restoreSnapshot?.();
         root = node.getRootNode();
         restoreSnapshot = createWalkTreeSnapshot(id, [node]);
       }
+
       const restoreEarlier = addToWalkTreeSnapshot(
         id,
         untrack(() => getEarlierOpenDialogElements(ref)),
@@ -172,6 +190,7 @@ export function useDialogTree(options: TreeOptions) {
             [store.getState().disclosureElement, ...elements],
             outside,
           );
+
       return () => {
         restoreEarlier();
         restoreInside();

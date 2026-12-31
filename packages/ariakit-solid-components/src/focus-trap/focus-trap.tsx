@@ -30,6 +30,7 @@ export function useFocusTrap(props: FocusTrapProps = {}) {
         if (typeof style === "string") {
           return `position:fixed;top:0;left:0;${style}`;
         }
+
         return {
           position: "fixed" as const,
           top: "0px",

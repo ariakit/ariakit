@@ -4,12 +4,15 @@ import list from "./list.ts";
 
 function renderValue(value: string[]) {
   if (value.length === 0) return "No food selected";
-  if (value.length === 1) return value[0];
+  if (value.length === 1) {
+    return value[0];
+  }
   return `${value.length} food selected`;
 }
 
 export default function Example() {
   const [value, setValue] = createSignal(["Apple", "Cake"]);
+
   return (
     <Ariakit.ComboboxProvider
       selectedValue={value()}

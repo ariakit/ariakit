@@ -18,6 +18,7 @@ export function useDialogDisclosure<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useDialogDisclosure(props: DialogDisclosureProps = {}) {
   const context = useDialogProviderContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -25,9 +26,12 @@ export function useDialogDisclosure(props: DialogDisclosureProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "DialogDisclosure must receive a `store` prop or be wrapped in a DialogProvider component.",
     );
+
     return store;
   };
+
   const content = useStoreState(store, "contentElement");
+
   return useDisclosure(
     merge(props, {
       get store() {

@@ -11,6 +11,7 @@ export default function Example() {
   );
   const [value, setValue] = createSignal("");
   const [searchTerm, setSearchTerm] = createSignal("");
+
   // Defer filtering until the input and keyboard interaction have settled. A
   // synchronous createDeferred would publish the next list immediately.
   createEffect(value, (text) => {
@@ -18,7 +19,7 @@ export default function Example() {
     return () => cancelAnimationFrame(frame);
   });
 
-  function addEmails(emails: string[]) {
+  const addEmails = (emails: string[]) => {
     setUsers((users) => {
       const currentEmails = new Set(users.map((user) => user.email));
       const newUsers = emails
@@ -26,16 +27,16 @@ export default function Example() {
         .map((email) => ({ name: email, email }));
       return newUsers.length ? [...newUsers, ...users] : users;
     });
-  }
+  };
 
-  function isCustomEmail(email: string) {
+  const isCustomEmail = (email: string) => {
     if (users().some((user) => user.email === email)) return false;
     return /^\S+@\S+$/.test(email);
-  }
+  };
 
-  function getUserName(email: string) {
+  const getUserName = (email: string) => {
     return users().find((user) => user.email === email)?.name ?? email;
-  }
+  };
 
   const matches = createMemo(() => {
     const results = matchSorter(users(), searchTerm(), {

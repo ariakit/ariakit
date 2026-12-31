@@ -15,6 +15,7 @@ export function useToolbarSeparator<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useToolbarSeparator(props: ToolbarSeparatorProps = {}) {
   const context = useToolbarContext();
+
   return useCompositeSeparator<TagName>(
     merge(props, {
       get store() {

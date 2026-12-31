@@ -33,6 +33,7 @@ function Benchmark({ count, mode, searchable }: BenchmarkProps) {
     const query = search().toLowerCase();
     return items.filter((item) => item.value.toLowerCase().includes(query));
   });
+
   const groups = createMemo(() => {
     if (mode !== "grouped") return [];
     const result = [];
@@ -42,8 +43,10 @@ function Benchmark({ count, mode, searchable }: BenchmarkProps) {
         items: matches().slice(index, index + 50),
       });
     }
+
     return result;
   });
+
   const fixed = mode === "fixed";
 
   return (
@@ -115,6 +118,7 @@ export default function Example() {
   const [count, setCount] = createSignal(1000);
   const [mode, setMode] = createSignal("measured");
   const [searchable, setSearchable] = createSignal(false);
+
   return (
     <main class="combobox-renderer-benchmark">
       <h1>Combobox renderer</h1>

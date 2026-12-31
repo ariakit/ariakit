@@ -21,8 +21,10 @@ export function ComboboxSelectedValue<T extends Value = Value>(
     "ComboboxSelectedValue",
     useComboboxContext(),
   );
+
   const selected = useStoreState(store, "selectedValue");
   const value = () => (selected().length ? selected() : props.fallback);
+
   return (
     <>
       {props.children

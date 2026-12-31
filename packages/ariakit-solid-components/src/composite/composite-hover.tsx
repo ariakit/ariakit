@@ -33,6 +33,7 @@ function movingToAnotherItem(event: MouseEvent) {
     if (items.has(next)) return true;
     next = next.parentElement;
   }
+
   return false;
 }
 
@@ -48,8 +49,10 @@ export function useCompositeHover(props: CompositeHoverProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "CompositeHover must be wrapped in a Composite component.",
     );
+
     return store;
   });
+
   const ref = createMergedRef(props, (node) => {
     items.add(node);
   });
@@ -57,18 +60,25 @@ export function useCompositeHover(props: CompositeHoverProps = {}) {
 
   const onMouseMove: MouseHandler = (event) => {
     callEvent(props.onMouseMove, event);
-    if (event.defaultPrevented || !isMouseMoving()) return;
+    if (event.defaultPrevented) return;
+    if (!isMouseMoving()) return;
     if (isFalsyBooleanCallback(props.focusOnHover, event)) return;
+
     // Focusing the composite may reset activeId, so do it before activating.
     if (!hasFocusWithin(event.currentTarget)) {
       const element = store().getState().compositeElement;
-      if (element && !hasFocus(element)) element.focus({ preventScroll: true });
+      if (element && !hasFocus(element)) {
+        element.focus({ preventScroll: true });
+      }
     }
+
     store().setActiveId(event.currentTarget.id);
   };
+
   const onMouseLeave: MouseHandler = (event) => {
     callEvent(props.onMouseLeave, event);
-    if (event.defaultPrevented || !isMouseMoving()) return;
+    if (event.defaultPrevented) return;
+    if (!isMouseMoving()) return;
     if (
       isElement(event.relatedTarget) &&
       contains(event.currentTarget, event.relatedTarget)
@@ -77,9 +87,11 @@ export function useCompositeHover(props: CompositeHoverProps = {}) {
     if (movingToAnotherItem(event)) return;
     if (isFalsyBooleanCallback(props.focusOnHover, event)) return;
     if (isFalsyBooleanCallback(props.blurOnHoverEnd, event)) return;
+
     store().setActiveId(null);
     store().getState().compositeElement?.focus({ preventScroll: true });
   };
+
   return merge(omit(props, "store", "focusOnHover", "blurOnHoverEnd"), {
     get ref() {
       return ref();

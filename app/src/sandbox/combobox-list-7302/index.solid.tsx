@@ -22,6 +22,7 @@ const fruits = ["Apple", "Banana", "Cherry"];
 
 function GoToFile() {
   const [value, setValue] = createSignal("");
+
   const matches = () =>
     files.filter((file) =>
       file.label.toLowerCase().includes(value().toLowerCase()),

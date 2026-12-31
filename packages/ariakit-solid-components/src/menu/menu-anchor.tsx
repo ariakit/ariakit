@@ -15,6 +15,7 @@ export function useMenuAnchor<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useMenuAnchor(props: MenuAnchorProps = {}) {
   const context = useMenuProviderContext();
+
   return usePopoverAnchor(
     merge(props, {
       get store() {

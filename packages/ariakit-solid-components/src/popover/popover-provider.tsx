@@ -18,6 +18,7 @@ import { createPopoverStore } from "./popover-store.ts";
  */
 export function PopoverProvider(props: PopoverProviderProps = {}) {
   const store = createPopoverStore(omit(props, "children"));
+
   return (
     <PopoverContextProvider value={store}>
       {props.children}

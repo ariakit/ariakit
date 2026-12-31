@@ -23,6 +23,7 @@ export default function Example() {
     defaultSelectedValue: "Triangle",
     focusLoop: true,
   });
+
   return (
     <>
       <div>

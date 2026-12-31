@@ -21,6 +21,7 @@ export function Select(props: SelectProps) {
     "children",
     "onWidgetBlur",
   );
+
   const select = Ariakit.createComboboxStore({
     get selectedValue() {
       return props.value;
@@ -32,10 +33,11 @@ export function Select(props: SelectProps) {
       return props.defaultValue;
     },
   });
+
   let portal: HTMLElement | null = null;
 
   // Only mark the field touched when focus leaves the whole widget.
-  function onBlur(event: FocusEvent) {
+  const onBlur = (event: FocusEvent) => {
     const next = event.relatedTarget;
     const { selectElement, popoverElement } = select.getState();
     if (
@@ -46,7 +48,7 @@ export function Select(props: SelectProps) {
     )
       return;
     props.onWidgetBlur?.();
-  }
+  };
 
   return (
     <>

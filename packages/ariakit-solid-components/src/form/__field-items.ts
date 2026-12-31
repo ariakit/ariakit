@@ -19,9 +19,11 @@ export function getFieldItems(items: FormStoreState["items"], name: string) {
         fieldItems = {};
         fields.set(item.name, fieldItems);
       }
+
       fieldItems[item.type] ??= item;
     }
     cache.set(items, fields);
   }
+
   return fields.get(name);
 }

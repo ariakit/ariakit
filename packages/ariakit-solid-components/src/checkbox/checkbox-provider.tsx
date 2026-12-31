@@ -12,6 +12,7 @@ export function CheckboxProvider<
   T extends CheckboxStoreValue = CheckboxStoreValue,
 >(props: CheckboxProviderProps<T> = {}) {
   const store = createCheckboxStore(omit(props, "children"));
+
   return (
     <CheckboxContextProvider value={store}>
       {props.children}

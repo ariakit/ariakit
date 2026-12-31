@@ -19,20 +19,24 @@ export default function Example() {
 
   // The visible state follows the `submit()` promise so it reflects when the
   // submission actually settles — the exact thing that stalls while hidden.
-  function save() {
+  const save = () => {
     setSaveState("Saving");
     form.submit().then(
       (success) => setSaveState(success ? "Saved" : "Idle"),
       () => setSaveState("Idle"),
     );
-  }
+  };
 
   // Auto-save the draft when the user switches away from the tab.
   onSettled(() => {
-    function onVisibilityChange() {
-      if (document.hidden) save();
-    }
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        save();
+      }
+    };
+
     document.addEventListener("visibilitychange", onVisibilityChange);
+
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };

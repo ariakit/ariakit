@@ -7,5 +7,6 @@ export function isFocusTrap(
   if (attr == null) return false;
   if (!ids.length) return true;
   if (attr === "") return false;
+
   return ids.some((id) => attr === id);
 }

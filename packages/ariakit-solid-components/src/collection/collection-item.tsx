@@ -33,13 +33,17 @@ export function useCollectionItem(
   // spreading its props. Register after rendering so outer items compose last.
   const wrapInstance: WrapInstance = (render) => {
     const content = props.wrapInstance ? props.wrapInstance(render) : render();
+
     createEffect(
       () => {
         const store = props.store ?? context;
         const node = element() ?? props.element;
         const id = props.id || defaultId;
-        if (!store || !node || !id || props.shouldRegisterItem === false)
-          return;
+        if (!store) return;
+        if (!node) return;
+        if (!id) return;
+        if (props.shouldRegisterItem === false) return;
+
         const item = { id, element: node };
         return { store, item: props.getItem ? props.getItem(item) : item };
       },
@@ -48,6 +52,7 @@ export function useCollectionItem(
         return registration.store.renderItem(registration.item);
       },
     );
+
     return content;
   };
 

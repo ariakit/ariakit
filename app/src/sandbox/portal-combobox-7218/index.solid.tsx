@@ -5,13 +5,20 @@ const formName = "preferences";
 export default function Example() {
   let form: HTMLFormElement | undefined;
   let host: HTMLDivElement | undefined;
+
   // Reproduce the named document property only during native browser work.
   const setLegacyFormName = () => {
-    if (form) form.name = "defaultView";
+    if (form) {
+      form.name = "defaultView";
+    }
   };
+
   const restoreFormName = () => {
-    if (form) form.name = formName;
+    if (form) {
+      form.name = formName;
+    }
   };
+
   const enterFullscreen = () => {
     if (!host) return;
     setLegacyFormName();
@@ -20,6 +27,7 @@ export default function Example() {
     });
     void host.requestFullscreen().catch(restoreFormName);
   };
+
   return (
     <main>
       <h1>Preferences</h1>

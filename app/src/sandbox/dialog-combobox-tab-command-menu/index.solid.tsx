@@ -42,7 +42,9 @@ function Simple() {
   const [searchValue, setSearchValue] = createSignal("");
 
   const currentPages = createMemo(() => {
-    if (!searchValue()) return flatPages;
+    if (!searchValue()) {
+      return flatPages;
+    }
     return matchSorter(flatPages, searchValue(), { keys: ["label", "path"] });
   });
 
@@ -84,11 +86,13 @@ function WithTabs({ cols = 1 }: { cols?: number }) {
   const [open, setOpen] = createSignal(false);
   const [searchValue, setSearchValue] = createSignal("");
   const [tabId, setTabId] = createSignal(allId);
+
   const allMatches = createMemo(() =>
     searchValue()
       ? matchSorter(flatPages, searchValue(), { keys: ["label", "path"] })
       : flatPages,
   );
+
   const groupMatches = createMemo(() => groupBy(allMatches(), "category"));
   const selectedPages = () =>
     groupMatches()[getCategoryLabel(tabId(), prefix)] ?? [];
@@ -129,6 +133,7 @@ function WithTabs({ cols = 1 }: { cols?: number }) {
                 label === allLabel
                   ? allMatches().length
                   : (groupMatches()[label]?.length ?? 0);
+
               return (
                 <CommandMenuTab
                   id={getCategoryId(label, prefix)}

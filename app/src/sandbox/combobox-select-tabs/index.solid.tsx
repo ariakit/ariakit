@@ -22,11 +22,13 @@ function TabbedSelect({ label, manual, searchable }: TabbedSelectProps) {
   const [selectedValue, setSelectedValue] = createSignal("main");
   const [tab, setTab] = createSignal<"branches" | "tags">("branches");
   const values = createMemo(() => data()[tab()]);
+
   const matches = createMemo(() =>
     values().filter((value) =>
       value.toLowerCase().includes(searchValue().toLowerCase()),
     ),
   );
+
   const canCreateBranch = createMemo(
     () =>
       searchable &&
@@ -34,6 +36,7 @@ function TabbedSelect({ label, manual, searchable }: TabbedSelectProps) {
       !!searchValue() &&
       !matches().includes(searchValue()),
   );
+
   return (
     <Ariakit.ComboboxProvider
       resetValueOnHide={searchable}

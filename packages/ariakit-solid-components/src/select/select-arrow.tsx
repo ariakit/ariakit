@@ -15,6 +15,7 @@ export function useSelectArrow<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectArrow(props: SelectArrowProps = {}) {
   const context = useSelectContext();
+
   return usePopoverDisclosureArrow<TagName>(
     merge(props, {
       get store() {

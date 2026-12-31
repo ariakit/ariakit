@@ -27,6 +27,7 @@ function UsernameForm() {
         finish: () => resolve(true),
       };
     });
+
     // A newer check replaced this one.
     if (!finished) return;
     pendingCheck = null;

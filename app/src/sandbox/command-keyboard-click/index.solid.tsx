@@ -25,6 +25,7 @@ function describeClickEvent(event: MouseEvent, element: Element) {
   const pointer = isPointerEvent(event)
     ? `pointerId ${event.pointerId}, pointerType "${event.pointerType}"`
     : "no pointer members";
+
   return `${event.constructor.name}, ${realm}, ${pointer}`;
 }
 
@@ -36,6 +37,7 @@ function describeClickMetadata(event: MouseEvent, element: Element) {
       : event.view
         ? "other window"
         : "null";
+
   return `view ${view}, composed ${event.composed}`;
 }
 
@@ -62,22 +64,24 @@ export default function Example() {
   const [shadowRoot, setShadowRoot] = createSignal<ShadowRoot | null>(null);
   const [outerShadowClicks, setOuterShadowClicks] = createSignal(0);
 
-  function setFrame(frame: HTMLIFrameElement) {
+  const setFrame = (frame: HTMLIFrameElement) => {
     // Solid refs run before the iframe has joined the document.
     queueMicrotask(() => setFrameBody(frame.contentDocument?.body ?? null));
-  }
+  };
 
-  function setShadowHost(host: HTMLDivElement) {
+  const setShadowHost = (host: HTMLDivElement) => {
     setShadowRoot(host.attachShadow({ mode: "open" }));
-  }
+  };
 
   createEffect(shadowRoot, (root) => {
     if (!root) return;
     const host = root.host;
+
     const onClick = (event: Event) => {
       if (!event.composedPath().includes(host)) return;
       setOuterShadowClicks((count) => count + 1);
     };
+
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   });

@@ -27,6 +27,7 @@ if (typeof ResizeObserver === "function") {
         this.items.add(target);
         observedItems.add(target);
       }
+
       super.observe(target, options);
     }
     override unobserve(target: Element) {
@@ -51,6 +52,7 @@ function countDetachedObservedItems() {
     if (element.isConnected) continue;
     count += 1;
   }
+
   return count;
 }
 
@@ -65,11 +67,13 @@ export default function Example() {
   const [detached, setDetached] = createSignal(0);
 
   onSettled(() => {
-    let raf = requestAnimationFrame(function tick() {
+    const tick = () => {
       setDetached(countDetachedObservedItems());
-      raf = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(raf);
+      frame = requestAnimationFrame(tick);
+    };
+
+    let frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
   });
 
   return (

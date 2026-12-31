@@ -6,10 +6,12 @@ test("controlled timeout, placement and visibility follow a new parent store", (
   const [second, setSecond] = createSignal(false);
   const [timeout, setTimeoutProp] = createSignal(80);
   const changes: boolean[] = [];
+
   const { first, next, store } = createRoot((dispose) => {
     onTestFinished(dispose);
     const first = createHovercardStore({ showTimeout: 10 });
     const next = createHovercardStore({ showTimeout: 30, placement: "right" });
+
     const store = useHovercardStore({
       get store() {
         return second() ? next : first;
@@ -21,8 +23,10 @@ test("controlled timeout, placement and visibility follow a new parent store", (
         changes.push(open);
       },
     });
+
     return { first, next, store };
   });
+
   flush();
   expect(store.getState().showTimeout).toBe(10);
   setSecond(true);

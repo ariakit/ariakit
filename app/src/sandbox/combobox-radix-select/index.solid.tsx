@@ -33,7 +33,9 @@ const SelectContent = forwardRef<
     ...props,
     ref,
     onKeyDown(event) {
-      if (event.key === "Tab") onKeyDown?.(event);
+      if (event.key === "Tab") {
+        onKeyDown?.(event);
+      }
     },
   });
 });
@@ -50,15 +52,23 @@ export default function Example() {
   });
   const selected = () =>
     languages.find((language) => language.value === value());
+
   const matches = createMemo(() => {
-    if (!search()) return languages;
+    if (!search()) {
+      return languages;
+    }
+
     const result = matchSorter(languages, search(), {
       keys: ["label", "value"],
     });
     const current = selected();
-    if (current && !result.includes(current)) result.push(current);
+    if (current && !result.includes(current)) {
+      result.push(current);
+    }
+
     return result;
   });
+
   const combobox = createComboboxStore({
     get open() {
       return open();
@@ -71,32 +81,39 @@ export default function Example() {
 
   // Radix Select is React-only. Let Radix manage the trigger, focus scope,
   // dismissal and positioning. Solid owns the search field and options.
-  function attachContent(node: HTMLDivElement | null) {
+  const attachContent = (node: HTMLDivElement | null) => {
     setContent(node);
-  }
-  function attachIcon(node: HTMLSpanElement | null) {
+  };
+
+  const attachIcon = (node: HTMLSpanElement | null) => {
     setIcon(node);
-  }
+  };
+
   let host!: HTMLDivElement;
   let root: ReturnType<typeof createRoot> | undefined;
   onCleanup(() => root?.unmount());
+
   let resizing = false;
   let resetTimer = 0;
+
   // Keep the popup open when the mobile keyboard resizes the viewport.
-  function onResize() {
+  const onResize = () => {
     resizing = true;
     window.clearTimeout(resetTimer);
     resetTimer = window.setTimeout(() => {
       resizing = false;
     }, 0);
-  }
+  };
+
   onSettled(() => {
     window.addEventListener("resize", onResize, true);
+
     return () => {
       window.removeEventListener("resize", onResize, true);
       window.clearTimeout(resetTimer);
     };
   });
+
   createEffect(
     () => [open(), value(), selected()?.label] as const,
     ([open, value, label]) => {
@@ -148,8 +165,9 @@ export default function Example() {
                 alignOffset: -16,
                 ref: attachContent,
                 onFocus: (event) => {
-                  if (event.target === event.currentTarget)
+                  if (event.target === event.currentTarget) {
                     combobox.getState().inputElement?.focus();
+                  }
                 },
               }),
           ),
@@ -161,6 +179,7 @@ export default function Example() {
   // Match Radix's initial option focus while keeping DOM focus in the field.
   createEffect(content, (node) => {
     if (!node) return;
+
     queueMicrotask(() => {
       if (!node.isConnected) return;
       combobox.getState().inputElement?.focus();

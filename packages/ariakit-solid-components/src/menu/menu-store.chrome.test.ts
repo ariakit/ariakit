@@ -9,6 +9,7 @@ test("controlled menu values revert declined changes without echoing prop update
   const change = vi.fn();
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
+
     return createMenuStore({
       get values() {
         return values();
@@ -16,6 +17,7 @@ test("controlled menu values revert declined changes without echoing prop update
       setValues: change,
     });
   });
+
   flush();
   store.setValue("view", "grid");
   flush();
@@ -35,6 +37,7 @@ test("menus share values and close ancestors without sharing placement", () => {
     const child = createMenuStore({ parent, menubar, defaultOpen: true });
     return { parent, child };
   });
+
   flush();
   expect(parent.getState()).toMatchObject({
     timeout: 0,
@@ -58,6 +61,7 @@ test("a linked combobox shares navigation and hide requests with its menu", () =
     const menu = createMenuStore({ combobox });
     return { combobox, menu };
   });
+
   flush();
   expect(menu.getState()).toMatchObject({
     id: "search",
@@ -66,6 +70,7 @@ test("a linked combobox shares navigation and hide requests with its menu", () =
   menu.show();
   combobox.move("a");
   expect(menu.getState().activeId).toBe("a");
+
   const prevent = vi.fn();
   const remove = menu.unstable_onHideRequest(prevent);
   combobox.hide();

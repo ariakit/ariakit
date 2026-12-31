@@ -47,16 +47,20 @@ type TagName = typeof TagName;
 function useButtonLabel(props: MenuListProps, store: () => MenuStore) {
   const disclosure = useStoreState(store, "disclosureElement");
   const content = useStoreState(store, "contentElement");
+
   // Inspect the rendered label once per disclosure or content change. A render
   // function can derive aria-label from aria-labelledby, so subsequent changes
   // to the disclosure id must only read the id.
   const button = createMemo(() => {
     const menu = content();
     const trigger = disclosure();
-    if (!menu || props["aria-label"] != null || menu.hasAttribute("aria-label"))
-      return;
+    if (!menu) return;
+    if (props["aria-label"] != null) return;
+    if (menu.hasAttribute("aria-label")) return;
+
     return trigger;
   });
+
   return useAttribute(button, "id");
 }
 
@@ -76,25 +80,31 @@ export function useMenuList(props: MenuListProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "MenuList must receive a `store` prop or be wrapped in a MenuProvider component.",
     );
+
     return store;
   });
+
   const fallback = createUniqueId();
   const [element, setElement] = createSignal<HTMLDivElement | undefined>(
     undefined,
     { ownedWrite: true },
   );
   const ref = createMergedRef(props, setElement);
+
   createRenderEffect(
     () => ({ store: store(), node: element() }),
     ({ store, node }) => {
       if (!node) return;
       store.setContentElement(node);
+
       return () => {
-        if (store.getState().contentElement === node)
+        if (store.getState().contentElement === node) {
           store.setContentElement(null);
+        }
       };
     },
   );
+
   const label = useButtonLabel(props, store);
   const mounted = useStoreState(store, "mounted");
   const hidden = createMemo(() =>
@@ -102,14 +112,18 @@ export function useMenuList(props: MenuListProps = {}) {
   );
   const orientation = useStoreState(store, "orientation");
   const composite = () => props.composite ?? !store().combobox;
+
   const onKeyDown: JSX.EventHandler<HTMLDivElement, KeyboardEvent> = (
     event,
   ) => {
     callEvent(props.onKeyDown, event);
-    if (event.defaultPrevented || event.isComposing) return;
+    if (event.defaultPrevented) return;
+    if (event.isComposing) return;
+
     const menu = store();
     const target = event.target as HTMLElement;
     if (!isSelfTarget(event) && !isItem(menu, target)) return;
+
     // Let the caret move within an editable item before leaving its menu.
     const key = event.key;
     if (isTextbox(target)) {
@@ -121,6 +135,7 @@ export function useMenuList(props: MenuListProps = {}) {
       )
         return;
     }
+
     const { parent, menubar } = menu;
     const horizontal = orientation() !== "vertical";
     if (parent || (menubar && !horizontal)) {
@@ -138,6 +153,7 @@ export function useMenuList(props: MenuListProps = {}) {
       }
     }
     if (!menubar) return;
+
     const vertical = menubar.getState().orientation === "vertical";
     const actions = {
       ArrowRight: !vertical && menubar.next,
@@ -147,8 +163,10 @@ export function useMenuList(props: MenuListProps = {}) {
     };
     const action = actions[key as keyof typeof actions];
     if (!action) return;
+
     const id = action();
     if (id === undefined) return;
+
     event.stopPropagation();
     event.preventDefault();
     menubar.move(id);
@@ -165,19 +183,26 @@ export function useMenuList(props: MenuListProps = {}) {
       return attribute() ?? (props.role || undefined);
     },
   };
+
   // A native radio can uncheck another item before a canceled change.
   const [read, notify] = createSignal<void>(undefined, { equals: false });
   const radioChanges = { read, notify };
+
   // Sharing actual visibility keeps alwaysVisible lists registered while
   // closed.
   let generation = 0;
+
   const wrapInstance: WrapInstance = (render) => {
     // A portal may attach the new list before it cleans up the previous one.
     const current = ++generation;
-    if (!isServer)
+    if (!isServer) {
       onCleanup(() => {
-        if (current === generation) setElement(undefined);
+        if (current === generation) {
+          setElement(undefined);
+        }
       });
+    }
+
     return (
       <MenuListHiddenContext value={hidden}>
         <MenuScopedContextProvider value={store()}>
@@ -190,6 +215,7 @@ export function useMenuList(props: MenuListProps = {}) {
       </MenuListHiddenContext>
     );
   };
+
   const list = useComposite(
     merge(omit(props, "alwaysVisible", "typeahead"), {
       get store() {
@@ -209,6 +235,7 @@ export function useMenuList(props: MenuListProps = {}) {
       },
       get "aria-orientation"() {
         const value = orientation();
+
         return (
           props["aria-orientation"] ??
           (composite() && value !== "both" ? value : undefined)
@@ -222,14 +249,20 @@ export function useMenuList(props: MenuListProps = {}) {
       },
       get style(): MenuListProps["style"] {
         const style = props.style;
-        if (!hidden()) return style;
-        if (typeof style === "string") return `${style};display:none`;
+        if (!hidden()) {
+          return style;
+        }
+        if (typeof style === "string") {
+          return `${style};display:none`;
+        }
+
         return { ...style, display: "none" };
       },
       onKeyDown,
       wrapInstance,
     }),
   );
+
   return useCompositeTypeahead(
     merge(list, {
       get store() {

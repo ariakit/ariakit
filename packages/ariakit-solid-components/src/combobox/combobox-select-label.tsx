@@ -25,21 +25,27 @@ export function useComboboxSelectLabel(props: ComboboxSelectLabelProps = {}) {
     "ComboboxSelectLabel",
     useComboboxProviderContext(),
   );
+
   const fallback = createUniqueId();
   const [element, setElement] = createSignal<
     HTMLElementTagNameMap[TagName] | undefined
   >(undefined, { ownedWrite: true });
   const ref = createMergedRef(props, setElement);
   useComboboxElement(store, "selectLabelElement", element);
+
   const wrapInstance: WrapInstance = (render) => {
-    if (!isServer) onCleanup(() => setElement(undefined));
+    if (!isServer) {
+      onCleanup(() => setElement(undefined));
+    }
     return props.wrapInstance ? props.wrapInstance(render) : render();
   };
+
   const onClick: JSX.EventHandler<HTMLDivElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
     queueMicrotask(() => store().getState().selectElement?.focus());
   };
+
   return merge(omit(props, "store"), {
     get id() {
       return props.id || fallback;

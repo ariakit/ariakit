@@ -44,17 +44,21 @@ export function useTooltip(props: TooltipProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "Tooltip must receive a `store` prop or be wrapped in a TooltipProvider component.",
     );
+
     return store;
   });
+
   const wrapInstance: WrapInstance = (render) => (
     <TooltipScopedContextProvider value={store()}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </TooltipScopedContextProvider>
   );
+
   const type = useStoreState(store, "type");
   const instant = useStoreState(globalStore, ["instantVersion"], () =>
     isInstant(store()),
   );
+
   // A replaced tooltip keeps its mark during the exit animation. A tooltip
   // dismissed normally should use its normal exit transition.
   createRenderEffect(store, (store) =>
@@ -97,7 +101,9 @@ export function useTooltip(props: TooltipProps = {}) {
       hideOnInteractOutside(event: Event) {
         if (isFalsyBooleanCallback(props.hideOnInteractOutside, event))
           return false;
+
         const anchor = store().getState().anchorElement;
+
         return (
           !anchor || !isNode(event.target) || !contains(anchor, event.target)
         );
@@ -130,8 +136,10 @@ export function Tooltip<T extends ValidComponent = TagName>(
       !!options.alwaysVisible ||
       options.hidden === false,
   );
+
   // Once created, keep the subtree unless unmountOnHide requests otherwise.
   const render = createMemo<boolean>((previous) => previous || visible());
+
   return (
     <Show when={render()}>
       <TooltipContent {...options} />

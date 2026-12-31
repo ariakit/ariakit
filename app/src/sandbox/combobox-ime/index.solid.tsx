@@ -14,8 +14,13 @@ const syllablesPerInitial = 588;
 
 function getInitial(text: string) {
   const code = text.charCodeAt(0) - firstSyllable;
-  if (code < 0) return text.charAt(0);
-  if (code >= initials.length * syllablesPerInitial) return text.charAt(0);
+  if (code < 0) {
+    return text.charAt(0);
+  }
+  if (code >= initials.length * syllablesPerInitial) {
+    return text.charAt(0);
+  }
+
   return initials.charAt(Math.floor(code / syllablesPerInitial));
 }
 
@@ -64,7 +69,9 @@ function HighlightedMatchCombobox() {
       const match = items.find((item) =>
         matches(item.element?.textContent ?? "", keyword),
       );
-      if (match) combobox.setActiveId(match.id);
+      if (match) {
+        combobox.setActiveId(match.id);
+      }
     },
   );
 

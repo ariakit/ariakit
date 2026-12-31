@@ -6,15 +6,18 @@ export default function Example() {
   const [revision, setRevision] = createSignal(0);
   const [rightPadding, setRightPadding] = createSignal(32);
   const [positionUpdates, setPositionUpdates] = createSignal(0);
+
   const updatePosition: NonNullable<
     Ariakit.PopoverOptions["updatePosition"]
   > = async ({ updatePosition }) => {
     setPositionUpdates((count) => count + 1);
     await updatePosition();
   };
+
   // Recreate the padding object on unrelated updates, keeping all values equal.
   const padding = createMemo(() => {
     revision();
+
     return {
       top: 48,
       right: rightPadding(),

@@ -142,8 +142,12 @@ export function getDefaultFallbacks(placement: Placement): Placement[] {
   const side = getBasePlacement(placement);
   const oppositeSide = opposites[side];
   const alignment = getAlignment(placement);
-  if (!alignment) return [oppositeSide];
+  if (!alignment) {
+    return [oppositeSide];
+  }
+
   const oppositeAlignment = alignment === "start" ? "end" : "start";
+
   return [
     withAlignment(side, oppositeAlignment),
     withAlignment(oppositeSide, alignment),
@@ -182,6 +186,7 @@ export function getPosition({
   const placements = [placement, ...fallbacks];
   let placementIndex = 0;
   let attempts: Attempt[] = [];
+
   // How far the popover moved so that the arrow reaches the anchor. The
   // placement is final once the popover moved.
   let arrowShift = 0;
@@ -194,6 +199,7 @@ export function getPosition({
     const alignment = getAlignment(placement);
     const direction = alignAxis === "x" && rtl ? -1 : 1;
     const centerOffset = (anchor[alignLength] - popover[alignLength]) / 2;
+
     // The shift moves away from the aligned edge.
     let alignOffset = shift;
     if (alignment === "start") {
@@ -201,12 +207,14 @@ export function getPosition({
     } else if (alignment === "end") {
       alignOffset = centerOffset - shift;
     }
+
     const coords = { x: 0, y: 0 };
     coords[sideAxis] = isBeforeAnchor(placement)
       ? anchor[sideAxis] - popover[sideLength] - gutter
       : anchor[sideAxis] + anchor[sideLength] + gutter;
     coords[alignAxis] =
       anchor[alignAxis] + centerOffset + alignOffset * direction + arrowShift;
+
     return coords;
   };
 
@@ -223,6 +231,7 @@ export function getPosition({
     const alignAxis = getAlignAxis(placement);
     const alignLength = getLength(alignAxis);
     const minAlignment = alignAxis === "x" && rtl ? "end" : "start";
+
     // The side that another alignment can free: the one opposite to the aligned
     // edge, or the aligned edge itself when the anchor is the larger one.
     let mainSide: BasePlacement =
@@ -232,6 +241,7 @@ export function getPosition({
     if (anchor[alignLength] > popover[alignLength]) {
       mainSide = opposites[mainSide];
     }
+
     return {
       placement,
       overflows: [
@@ -248,6 +258,7 @@ export function getPosition({
   const tryNextPlacement = (coords: Point) => {
     const attempt = getAttempt(coords);
     if (attempt.overflows.every((value) => value <= 0)) return false;
+
     const candidates = [...attempts, attempt];
     const nextPlacement = placements[placementIndex + 1];
     if (nextPlacement) {
@@ -256,6 +267,7 @@ export function getPosition({
       placement = nextPlacement;
       return true;
     }
+
     // No placement fits. Prefer the ones that fit on their side, then the one
     // that overflows the least.
     const getMainOverflow = ({ overflows }: Attempt) => overflows[1];
@@ -267,16 +279,21 @@ export function getPosition({
       : candidates.sort((a, b) => getTotalOverflow(a) - getTotalOverflow(b));
     if (!best) return false;
     if (best.placement === placement) return false;
+
     placement = best.placement;
     return true;
   };
 
   /** Moves the popover into the visible area while it touches the anchor. */
   const keepInView = (coords: Point): Point => {
-    if (!slide && !overlap) return coords;
+    if (!slide && !overlap) {
+      return coords;
+    }
+
     const overflow = getOverflow(coords);
     const sideAxis = getSideAxis(placement);
     const before = isBeforeAnchor(placement);
+
     const moveAxis = (axis: Axis) => {
       const enabled = axis === sideAxis ? overlap : slide;
       const value = enabled
@@ -288,12 +305,14 @@ export function getPosition({
         : coords[axis];
       const length = getLength(axis);
       const axisGutter = axis === sideAxis ? gutter : 0;
+
       return clamp(
         anchor[axis] - popover[length] - (before ? axisGutter : 0),
         value,
         anchor[axis] + anchor[length] + (before ? 0 : axisGutter),
       );
     };
+
     return { x: moveAxis("x"), y: moveAxis("y") };
   };
 
@@ -303,6 +322,7 @@ export function getPosition({
     const arrowPadding = arrow.padding(placement);
     const containerLength = arrow.container()[length];
     const center = (containerLength - arrow[length]) / 2;
+
     // The padding can't push the arrow off the center of the popover.
     const maxPadding = center - 1;
     const minSidePadding = Math.min(
@@ -318,13 +338,16 @@ export function getPosition({
       anchor[axis] -
       coords[axis] +
       (anchor[length] - popover[length]) / 2;
+
     const offset = clamp(
       minSidePadding,
       anchorCenter,
       containerLength - arrow[length] - maxSidePadding,
     );
+
     const usedPadding =
       anchorCenter < minSidePadding ? minSidePadding : maxSidePadding;
+
     // The arrow can't reach a small anchor next to an aligned popover, so the
     // popover must move.
     const outOfReach =
@@ -340,6 +363,7 @@ export function getPosition({
     const sideLength = getLength(sideAxis);
     const alignLength = getLength(alignAxis);
     const alignment = getAlignment(placement);
+
     const getMaximum = (axis: Axis) =>
       popover[getLength(axis)] -
       overflow[getMinSide(axis)] -
@@ -349,6 +373,7 @@ export function getPosition({
       width: getMaximum("x"),
       height: getMaximum("y"),
     };
+
     // The anchor limits an axis on which the popover can't move.
     if (!overlap) {
       available[sideLength] = Math.min(
@@ -356,7 +381,9 @@ export function getPosition({
         available[sideLength],
       );
     }
-    if (slide) return available;
+    if (slide) {
+      return available;
+    }
     if (!overlap && !alignment) {
       // A centered popover grows on both sides.
       const largestOverflow = Math.max(
@@ -364,8 +391,10 @@ export function getPosition({
         overflow[getMaxSide(alignAxis)],
       );
       available[alignLength] = popover[alignLength] - 2 * largestOverflow;
+
       return available;
     }
+
     const maxAlignment = alignAxis === "x" && rtl ? "start" : "end";
     const growSide =
       alignment === maxAlignment
@@ -375,6 +404,7 @@ export function getPosition({
       popover[alignLength] - overflow[growSide],
       available[alignLength],
     );
+
     return available;
   };
 
@@ -391,6 +421,7 @@ export function getPosition({
         coords = getBaseCoords();
       }
     }
+
     coords = keepInView(coords);
     let nextArrow = getArrow(coords);
     if (!arrowShift && nextArrow.missing) {
@@ -399,12 +430,14 @@ export function getPosition({
       coords = keepInView(coords);
       nextArrow = getArrow(coords);
     }
+
     arrowOffset = { [nextArrow.axis]: nextArrow.offset };
     const nextPopover = resize(
       getAvailableSize(coords),
       placement,
       arrowOffset,
     );
+
     const sameSize =
       nextPopover.width === popover.width &&
       nextPopover.height === popover.height;

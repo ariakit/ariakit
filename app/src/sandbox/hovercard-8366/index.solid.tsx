@@ -31,7 +31,8 @@ function ShadowHost(props: ShadowHostProps) {
     content: HTMLDivElement;
     portal: HTMLDivElement;
   }>();
-  function setHost(host: HTMLDivElement) {
+
+  const setHost = (host: HTMLDivElement) => {
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
     const content = host.ownerDocument.createElement("div");
     const portal = host.ownerDocument.createElement("div");
@@ -39,7 +40,8 @@ function ShadowHost(props: ShadowHostProps) {
     portal.dataset.shadowPortal = "";
     shadow.replaceChildren(content, portal);
     setContainers({ content, portal });
-  }
+  };
+
   return (
     <div ref={setHost} data-shadow-host={props.name}>
       <Show when={containers()} keyed>
@@ -69,6 +71,7 @@ function ProfileHovercard() {
 
 function TeamHovercard() {
   const portalElement = useContext(ShadowPortalContext);
+
   return (
     <ak.HovercardProvider placement="bottom-start">
       <ak.HovercardAnchor href="#team">Team</ak.HovercardAnchor>

@@ -10,7 +10,10 @@ interface NestedHeadingLevelsProps {
 }
 
 function NestedHeadingLevels(props: NestedHeadingLevelsProps) {
-  if (!props.count) return props.children;
+  if (!props.count) {
+    return props.children;
+  }
+
   return (
     <Ariakit.HeadingLevel>
       <NestedHeadingLevels count={props.count - 1}>
@@ -25,6 +28,7 @@ function Outline() {
   const [render, setRender] = createSignal<Ariakit.HeadingProps["render"]>(
     () => (props) => <div {...props} />,
   );
+
   return (
     <Ariakit.HeadingLevel level={level()}>
       <Ariakit.HeadingLevel>

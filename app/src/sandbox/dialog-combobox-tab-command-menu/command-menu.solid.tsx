@@ -40,6 +40,7 @@ export function CommandMenu(props: CommandMenuProps) {
     "onSearch",
     "children",
   );
+
   const dialog = Ariakit.createDialogStore({
     get open() {
       return props.open;
@@ -48,6 +49,7 @@ export function CommandMenu(props: CommandMenuProps) {
       return props.setOpen;
     },
   });
+
   return (
     <Ariakit.Dialog
       unmountOnHide
@@ -89,6 +91,7 @@ export interface CommandMenuInputProps extends Ariakit.ComboboxProps {}
 
 export function CommandMenuInput(props: CommandMenuInputProps) {
   const tab = Ariakit.useTabContext();
+
   return (
     <div class="ak-popup-cover grid flex-none grid-cols-[auto_max-content] items-center border-[--border] border-b p-0 pe-[7px] sm:pe-[11px]">
       <Ariakit.Combobox
@@ -100,10 +103,14 @@ export function CommandMenuInput(props: CommandMenuInputProps) {
         )}
         onKeyDown={(event) => {
           const handler = props.onKeyDown;
-          if (typeof handler === "function") handler(event);
-          else if (handler) handler[0](handler[1], event);
+          if (typeof handler === "function") {
+            handler(event);
+          } else if (handler) {
+            handler[0](handler[1], event);
+          }
           if (event.defaultPrevented) return;
           if (event.key !== "Tab") return;
+
           const activeId = tab?.getState().selectedId;
           // Ensure the selected tab is recognized as the active (focused) tab
           // before switching to the next or previous tab. This is because the
@@ -117,6 +124,7 @@ export function CommandMenuInput(props: CommandMenuInputProps) {
             ? tab?.previous(options)
             : tab?.next(options);
           if (!nextId) return;
+
           event.preventDefault();
           tab?.select(nextId);
         }}
@@ -173,6 +181,7 @@ export function CommandMenuTabPanel(props: CommandMenuTabPanelProps) {
     tab,
     (state) => props.tabId ?? state?.selectedId,
   );
+
   return (
     <Show when={tabId()} keyed>
       {(id) => (
@@ -225,6 +234,7 @@ export function CommandMenuGroup(props: CommandMenuGroupProps) {
   const rest = omit(props, "label");
   const defaultId = createUniqueId();
   const id = props.id || defaultId;
+
   return (
     <Ariakit.ComboboxGroup id={id} {...rest} class={cx("group", props.class)}>
       {props.label && (
@@ -245,6 +255,7 @@ export interface CommandMenuGridProps extends ComponentProps<"div"> {
 
 export function CommandMenuGrid(props: CommandMenuGridProps) {
   const rest = omit(props, "cols");
+
   return (
     <CommandMenuGridColsContext value={props.cols ?? 2}>
       <div
@@ -296,6 +307,7 @@ export function CommandMenuFooter(props: CommandMenuFooterProps) {
     state?.items.find((item) => !!item.rowId),
   );
   const hasTabs = Ariakit.useStoreState(tab, (state) => !!state?.selectedId);
+
   return (
     <footer
       {...props}

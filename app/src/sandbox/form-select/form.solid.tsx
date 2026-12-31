@@ -18,6 +18,7 @@ export interface FormFieldProps extends ComponentProps<"div"> {
 
 export function FormField(props: FormFieldProps) {
   const rest = omit(props, "name", "label", "children");
+
   return (
     <div {...rest} class={cx("field", props.class)}>
       <Ariakit.FormLabel name={props.name}>{props.label}</Ariakit.FormLabel>
@@ -46,9 +47,13 @@ export interface FormSelectProps extends Omit<
 
 export function FormSelect(props: FormSelectProps) {
   const form = Ariakit.useFormContext();
-  if (!form) throw new Error("FormSelect must be used within a Form");
+  if (!form) {
+    throw new Error("FormSelect must be used within a Form");
+  }
+
   const value = Ariakit.useFormValue<string>(form, () => props.name);
   const rest = omit(props, "name");
+
   return (
     <Ariakit.FormControl<"button">
       name={props.name}

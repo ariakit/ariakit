@@ -18,7 +18,9 @@ export function getFrameChain(element: Element) {
     } catch {
       return chain;
     }
-    if (!isElement(frameElement)) return chain;
+    if (!isElement(frameElement)) {
+      return chain;
+    }
     chain.push(frameElement);
     element = frameElement;
   }
@@ -37,6 +39,7 @@ export function getEventTargets(
   if (!elements.length && isElement(event.target)) {
     elements.push(event.target);
   }
+
   const composedTarget = elements[0];
   if (composedTarget) {
     for (const frameElement of getFrameChain(composedTarget).slice(1)) {
@@ -45,7 +48,9 @@ export function getEventTargets(
       }
     }
   }
+
   const root = referenceElement?.getRootNode();
+
   return {
     elements,
     rootTarget: root

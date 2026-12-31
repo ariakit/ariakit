@@ -32,6 +32,7 @@ export function useSelectItem<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectItem(props: SelectItemProps = {}) {
   const context = useSelectScopedContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -39,47 +40,58 @@ export function useSelectItem(props: SelectItemProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "SelectItem must be wrapped in a SelectList or SelectPopover component.",
     );
+
     return store;
   };
+
   const fallback = createUniqueId();
   const id = () => props.id || fallback;
   const role = useSelectListRole(store);
+
   const selected = useStoreState(store, ["value"], ({ value }) => {
     if (props.value == null) return;
     return Array.isArray(value)
       ? value.includes(props.value)
       : value === props.value;
   });
+
   const checked = () => selected() ?? false;
   const autoFocus = useStoreState(
     store,
     ["value", "activeId", "items"],
     ({ value, activeId }) => {
-      if (props.autoFocus != null) return props.autoFocus;
-      if (props.autofocus != null) return props.autofocus !== false;
+      if (props.autoFocus != null) {
+        return props.autoFocus;
+      }
+      if (props.autofocus != null) {
+        return props.autofocus !== false;
+      }
       if (props.value == null) return false;
       if (activeId !== id() && store().item(activeId)) return false;
+
       return Array.isArray(value)
         ? value[value.length - 1] === props.value
         : value === props.value;
     },
   );
+
   const virtualFocus = useStoreState(() => store().combobox, "virtualFocus");
+
   const getItem: NonNullable<CompositeItemOptions["getItem"]> = (item) => {
     const next = {
       ...item,
       value: disabledFromProps(props) ? undefined : props.value,
     };
+
     return props.getItem ? props.getItem(next) : next;
   };
+
   const onClick: ClickHandler = (event) => {
     callEvent(props.onClick, event);
-    if (
-      event.defaultPrevented ||
-      isDownloading(event) ||
-      isOpeningInNewTab(event)
-    )
-      return;
+    if (event.defaultPrevented) return;
+    if (isDownloading(event)) return;
+    if (isOpeningInNewTab(event)) return;
+
     const select = store();
     const value = props.value;
     const hide =
@@ -90,19 +102,27 @@ export function useSelectItem(props: SelectItemProps = {}) {
       value != null
     ) {
       select.setValue((previous) => {
-        if (!Array.isArray(previous)) return value;
-        if (previous.includes(value))
+        if (!Array.isArray(previous)) {
+          return value;
+        }
+        if (previous.includes(value)) {
           return previous.filter((v) => v !== value);
+        }
+
         return [...previous, value];
       });
     }
-    if (!isFalsyBooleanCallback(hide, event)) select.hide();
+    if (!isFalsyBooleanCallback(hide, event)) {
+      select.hide();
+    }
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <SelectItemCheckedContext value={checked}>
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </SelectItemCheckedContext>
   );
+
   const rest = omit(
     props,
     "value",
@@ -111,9 +131,11 @@ export function useSelectItem(props: SelectItemProps = {}) {
     "focusOnHover",
     "blurOnHoverEnd",
   );
+
   const itemRole = createMemo(
     () => getItemRoleByPopupRole(role()) as SelectItemProps["role"],
   );
+
   const item = useCompositeItem<TagName>(
     merge(rest, {
       get store() {
@@ -150,6 +172,7 @@ export function useSelectItem(props: SelectItemProps = {}) {
       wrapInstance,
     }),
   );
+
   return useCompositeHover<TagName>(
     merge(item, {
       get store() {

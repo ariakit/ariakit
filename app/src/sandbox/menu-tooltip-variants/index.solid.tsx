@@ -14,6 +14,7 @@ export default function Example() {
   const [unmountPortal, setUnmountPortal] = createSignal(false);
   const [unmountModal, setUnmountModal] = createSignal(false);
   const [timeout, setTimeout] = createSignal(0);
+
   return (
     <>
       <label>

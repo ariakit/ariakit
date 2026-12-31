@@ -56,6 +56,7 @@ function getTabbableMode(store: CompositeStore): TabbableMode {
   if (state.virtualFocus) return "none";
   if (!state.renderedItems.length) return "pending";
   if (state.activeId === null) return "roving";
+
   // If activeId refers to an item that's disabled or not connected to the DOM,
   // we make all items tabbable so users can tab into the composite widget. Once
   // the activeId is valid, we restore the roving tabindex. See
@@ -90,9 +91,11 @@ function getPendingItemMode({
   // if the composite element around them is the tab stop. It may be somewhere
   // else, such as the input of a combobox list.
   if (!isSameStore(store, pendingElement?.store)) return "all";
+
   const { virtualFocus, activeId } = store.getState();
   if (virtualFocus) return "none";
   if (activeId === null) return "roving";
+
   // One of the items is going to be the tab stop, but it isn't known which one.
   return "all";
 }
@@ -140,11 +143,15 @@ export function useItemState(
   const [flags, setFlags] = createSignal(
     () => {
       const store = source();
-      if (!store) return tabbableFlag;
+      if (!store) {
+        return tabbableFlag;
+      }
+
       const key = id();
       const tabbable = props.tabbable;
       const shouldRegisterItem = props.shouldRegisterItem !== false;
-      function read(current: CompositeStore) {
+
+      const read = (current: CompositeStore) => {
         const active = current.getState().activeId === key;
         let mode = getTabbableMode(current);
         if (mode === "pending") {
@@ -154,25 +161,33 @@ export function useItemState(
             shouldRegisterItem,
           });
         }
+
         const inOrder =
           mode === "all" || (mode === "roving" && (tabbable || active));
         return (active ? activeFlag : 0) | (inOrder ? tabbableFlag : 0);
-      }
+      };
+
       const update = () => {
         setFlags(untrack(() => read(store)));
       };
+
       if (!isServer) {
         onCleanup(itemSubscription.subscribe(store, key, update));
         itemSubscription.track(store, key);
       }
+
       // Hydrate with the server's tab order, even when the store is already
       // live.
-      if (isHydrating()) onSettled(update);
+      if (isHydrating()) {
+        onSettled(update);
+      }
+
       const value = read(store);
       return isServer || isHydrating() ? value | tabbableFlag : value;
     },
     { ownedWrite: true },
   );
+
   return {
     isActiveItem: () => !!(flags() & activeFlag),
     isTabbable: () => !!(flags() & tabbableFlag),
@@ -184,7 +199,10 @@ const rowPositionsByItems = new WeakMap<CompositeStoreItem[], RowPositions>();
 
 function getRowPositions(store: CompositeStore, items: CompositeStoreItem[]) {
   const cached = rowPositionsByItems.get(items);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
+
   const rowPositions: RowPositions = new Map();
   for (const item of items) {
     // The list can still have items that unregistered through another connected
@@ -195,9 +213,11 @@ function getRowPositions(store: CompositeStore, items: CompositeStoreItem[]) {
       positions = new Map();
       rowPositions.set(item.rowId, positions);
     }
+
     positions.set(item.id, positions.size);
   }
   rowPositionsByItems.set(items, rowPositions);
+
   return rowPositions;
 }
 
@@ -207,7 +227,10 @@ function getRowPositions(store: CompositeStore, items: CompositeStoreItem[]) {
  * positions are computed once for each list.
  */
 function getItemIndexInRow(store: CompositeStore, id?: string, rowId?: string) {
-  if (!id) return -1;
+  if (!id) {
+    return -1;
+  }
+
   const { renderedItems } = store.getState();
   return getRowPositions(store, renderedItems).get(rowId)?.get(id) ?? -1;
 }
@@ -221,12 +244,14 @@ export function useRowState(
   props: ItemProps,
 ) {
   const row = useContext(CompositeRowContext);
-  if (!row)
+  if (!row) {
     return {
       rowId: () => props.rowId,
       setSize: () => props["aria-setsize"],
       posInSet: () => props["aria-posinset"],
     };
+  }
+
   const sameStore = () => isSameStore(source(), row.store);
   const element = useStoreState(
     () => (sameStore() ? undefined : source()),
@@ -236,38 +261,53 @@ export function useRowState(
     () => (sameStore() ? undefined : row.store),
     "compositeElement",
   );
+
   const inRow = createMemo(() =>
     sameStore()
       ? row.hasCompositeElement
       : !!element() && element() === rowElement(),
   );
+
   const rowId = () => props.rowId || (inRow() ? row.id : undefined);
   const index = useStoreState(
     () => {
       if (!inRow()) return;
-      if (props["aria-setsize"] == null && row.ariaSetSize) return source();
-      if (props["aria-posinset"] == null && row.ariaPosInSet) return source();
+      if (props["aria-setsize"] == null && row.ariaSetSize) {
+        return source();
+      }
+      if (props["aria-posinset"] == null && row.ariaPosInSet) {
+        return source();
+      }
       return;
     },
     ["renderedItems", "compositeElement"],
     (state) => {
       const store = source();
-      if (!store || !state) return;
+      if (!store) return;
+      if (!state) return;
+
       const ready =
         props.shouldRegisterItem === false
           ? state.compositeElement
           : state.renderedItems.length;
+
       return ready ? getItemIndexInRow(store, id(), rowId()) : undefined;
     },
   );
+
   return {
     rowId,
     setSize: () =>
       props["aria-setsize"] ?? (index() != null ? row.ariaSetSize : undefined),
     posInSet: () => {
-      if (props["aria-posinset"] != null) return props["aria-posinset"];
+      if (props["aria-posinset"] != null) {
+        return props["aria-posinset"];
+      }
+
       const offset = index();
-      if (offset != null && row.ariaPosInSet) return row.ariaPosInSet + offset;
+      if (offset != null && row.ariaPosInSet) {
+        return row.ariaPosInSet + offset;
+      }
       return;
     },
   };

@@ -48,21 +48,27 @@ export function usePreventBodyScroll(
   useLockEffect(
     () => ({ element: content(), id: id() }),
     ({ element, id }) => {
-      if (!element || !id) return;
+      if (!element) return;
+      if (!id) return;
+
       const { body } = getDocument(element);
       const attribute = "data-dialog-prevent-body-scroll";
+
       // Only the first modal in this document changes the style. If it
       // disappears before a nested dialog, the next dialog takes ownership.
       let restore: (() => void) | undefined;
+
       const acquire = () => {
         if (body.hasAttribute(attribute)) return;
         observer.disconnect();
         body.setAttribute(attribute, id);
         restore = lockScroll(element);
       };
+
       const observer = new MutationObserver(acquire);
       observer.observe(body, { attributeFilter: [attribute] });
       acquire();
+
       return () => {
         observer.disconnect();
         if (!restore) return;
@@ -95,6 +101,7 @@ function lockScroll(contentElement: HTMLElement) {
     // https://github.com/ariakit/ariakit/pull/6634
     const scrollbarGutter = computedStyle.getPropertyValue("scrollbar-gutter");
     const hasGutter = scrollbarGutter.includes("stable");
+
     // When the html overflow isn't visible, the page scrolls through the html
     // element itself and the body overflow doesn't propagate to the viewport,
     // so hiding the body overflow alone wouldn't lock the page scroll. See
@@ -103,19 +110,25 @@ function lockScroll(contentElement: HTMLElement) {
       // Firefox returns an empty string in a frame with `display: none`.
       // https://bugzilla.mozilla.org/show_bug.cgi?id=1471231
       !value || value === "visible";
+
     const htmlScrolls =
       !isOverflowVisible(computedStyle.getPropertyValue("overflow-x")) ||
       !isOverflowVisible(computedStyle.getPropertyValue("overflow-y"));
+
     const withHiddenHtmlOverflow = (restoreStyle: () => void) => {
-      if (!htmlScrolls) return restoreStyle;
+      if (!htmlScrolls) {
+        return restoreStyle;
+      }
       return chain(restoreStyle, hideOverflow(documentElement));
     };
+
     // Without a space-consuming scrollbar (overlay scrollbars, page that
     // doesn't overflow), hiding the overflow can't shift the layout, so no
     // compensation is needed.
     if (!hasGutter && !scrollbarWidth) {
       return withHiddenHtmlOverflow(hideOverflow(body));
     }
+
     // Reserve viewport scrollbar space on `html` so in-flow and fixed content
     // do not shift. Mutate only owned properties so unrelated styles survive.
     if (hasGutter || supportsScrollbarGutter(win)) {
@@ -128,12 +141,14 @@ function lockScroll(contentElement: HTMLElement) {
         hideOverflow(documentElement),
       );
     }
+
     // Fallback for browsers without scrollbar-gutter support (Safari < 18.2):
     // compensate the removed scrollbar with body padding and expose
     // --scrollbar-width so userland position: fixed elements can compensate
     // too. Read the scrollbar side before hiding the body overflow, which can
     // remove a left scrollbar and shift the html element.
     const paddingProperty = getPaddingProperty(documentElement);
+
     return withHiddenHtmlOverflow(
       chain(
         setCSSProperty(
@@ -154,6 +169,7 @@ function lockScroll(contentElement: HTMLElement) {
     // iOS 12 does not support `visuaViewport`.
     const offsetLeft = visualViewport?.offsetLeft ?? 0;
     const offsetTop = visualViewport?.offsetTop ?? 0;
+
     // Read the scrollbar side before the lock changes the body layout.
     const paddingProperty = getPaddingProperty(documentElement);
 
@@ -172,7 +188,9 @@ function lockScroll(contentElement: HTMLElement) {
     };
   };
 
-  if (isIOS) return setIOSStyle();
+  if (isIOS) {
+    return setIOSStyle();
+  }
 
   const restore = setStyle();
 

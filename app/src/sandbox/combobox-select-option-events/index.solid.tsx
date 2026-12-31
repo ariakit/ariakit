@@ -10,6 +10,7 @@ import { styles } from "../styles.solid.ts";
 
 export default function Example() {
   const [message, setMessage] = createSignal("");
+
   return (
     <div class="flex flex-col gap-2">
       <input {...styles(input)} aria-label="Name" />
@@ -22,7 +23,8 @@ export default function Example() {
               {...styles(comboboxItem)}
               value={value}
               onKeyDown={(event) => {
-                if (!event.shiftKey || event.key !== "Tab") return;
+                if (!event.shiftKey) return;
+                if (event.key !== "Tab") return;
                 event.preventDefault();
                 setMessage(`Press Enter to choose ${value}`);
               }}

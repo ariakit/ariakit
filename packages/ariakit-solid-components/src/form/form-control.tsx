@@ -29,9 +29,13 @@ type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
 
 function getNamedElement(element: HTMLType, name: string) {
-  if (element.name === name) return element;
-  if (element.form)
+  if (element.name === name) {
+    return element;
+  }
+  if (element.form) {
     return element.form.elements.namedItem(name) as HTMLType | null;
+  }
+
   return getDocument(element).getElementsByName(name)[0] as
     | HTMLType
     | undefined;
@@ -46,6 +50,7 @@ export function useFormControl(props: FormControlProps) {
   const [element, setElement] = createSignal<HTMLType>();
   const ref = createMergedRef(props, setElement);
   const items = useStoreState(store, "items");
+
   // Appending a field rebuilds the index, but doesn't change the label or
   // description elements of the existing fields.
   const field = createMemo(() => getFieldItems(items(), name()), {
@@ -59,20 +64,25 @@ export function useFormControl(props: FormControlProps) {
       () => ({ form: store(), node: element(), key: name() }),
       ({ form, node, key }) => {
         if (!node) return;
+
         return form.onValidate(async () => {
           // Let the browser update validity after the latest input event.
           await Promise.resolve();
           const input = getNamedElement(node, key);
-          if (input?.validity && !input.validity.valid)
+          if (input?.validity && !input.validity.valid) {
             form.setError(key, input.validationMessage);
+          }
         });
       },
     );
+
     return props.wrapInstance ? props.wrapInstance(render) : render();
   };
+
   const onFocusOut: JSX.FocusEventHandler<HTMLType, FocusEvent> = (event) => {
     callEvent(props.onFocusOut, event);
     if (callFocusEvent(props.onBlur, event)) return;
+
     const touch = props.touchOnBlur;
     if (typeof touch === "function" ? !touch(event) : touch === false) return;
     store().setFieldTouched(name(), true);
@@ -84,8 +94,9 @@ export function useFormControl(props: FormControlProps) {
         return name();
       },
       get "aria-labelledby"() {
-        if ("aria-labelledby" in props || props["aria-label"] != null)
+        if ("aria-labelledby" in props || props["aria-label"] != null) {
           return props["aria-labelledby"];
+        }
         return field()?.label?.id;
       },
       get "aria-describedby"() {

@@ -76,11 +76,13 @@ export function useSelectRenderer<T extends Item = any>(
     if (state && !state.mounted) return 0;
     return props.items ?? (state?.items as T[] | undefined);
   });
+
   const value = useStoreState(
     store,
     ["value"],
     (state) => props.value ?? state?.value,
   );
+
   const persistentIndices = createMemo(() => {
     const list = items();
     const selected = value();
@@ -88,10 +90,12 @@ export function useSelectRenderer<T extends Item = any>(
       list && typeof list !== "number" && selected != null
         ? findIndicesByValue(list, selected)
         : [];
+
     return props.persistentIndices
       ? [...props.persistentIndices, ...indices]
       : indices;
   });
+
   return useCompositeRenderer<T>(
     merge(omit(props, "value", "store"), {
       get store() {

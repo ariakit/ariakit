@@ -45,33 +45,41 @@ export function useHovercard(props: HovercardProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "Hovercard must receive a `store` prop or be wrapped in a HovercardProvider component.",
     );
+
     return store;
   });
+
   const mounted = useStoreState(store, "mounted");
   const element = useStoreState(store, "contentElement");
   const content = createMemo(() => {
     const node = mounted() && element();
-    if (!node || node.hasAttribute("data-portal-placeholder")) return null;
+    if (!node) return null;
+    if (node.hasAttribute("data-portal-placeholder")) return null;
     return node;
   });
+
   const nested: HTMLElement[] = [];
   const clearHideTimeout = useHoverIntent(props, store, content, nested);
   const parent = useContext(NestedHovercardContext);
+
   // Non-portal descendants are already in the event's composed path.
   createRenderEffect(
     () => (!props.modal && props.portal ? content() : null),
     (node) => (node ? parent?.(node) : undefined),
   );
+
   const register: Register = (node) => {
     clearHideTimeout();
     nested.push(node);
     const unregister = parent?.(node);
+
     return () => {
       clearHideTimeout();
       nested.splice(nested.indexOf(node), 1);
       unregister?.();
     };
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <HovercardScopedContextProvider value={store()}>
       <NestedHovercardContext value={register}>
@@ -84,12 +92,19 @@ export function useHovercard(props: HovercardProps = {}) {
   // keyboard or another trigger starts a new interaction.
   createRenderEffect(store, (store) => {
     const reset = () => {
-      if (!store.getState().open) store.setAutoFocusOnShow(false);
+      if (!store.getState().open) {
+        store.setAutoFocusOnShow(false);
+      }
     };
+
     const stop = sync(store, ["open"], ({ open }) => {
-      if (open) clearHideTimeout();
-      else reset();
+      if (open) {
+        clearHideTimeout();
+      } else {
+        reset();
+      }
     });
+
     return () => {
       stop();
       reset();
@@ -100,13 +115,20 @@ export function useHovercard(props: HovercardProps = {}) {
   // Restore focus only if the user entered the card. Dialog reads this again in
   // a microtask after closing, so reset it on the next mount.
   let focused = false;
+
   createEffect(mounted, (mounted) => {
-    if (mounted) focused = false;
+    if (mounted) {
+      focused = false;
+    }
   });
+
   const onFocusIn: JSX.EventHandler<HTMLDivElement, FocusEvent> = (event) => {
     callEvent(props.onFocusIn, event);
-    if (!event.defaultPrevented) focused = true;
+    if (!event.defaultPrevented) {
+      focused = true;
+    }
   };
+
   const escape = useEscapeClose({
     get hideOnEscape() {
       return props.hideOnEscape ?? true;
@@ -117,13 +139,17 @@ export function useHovercard(props: HovercardProps = {}) {
     onEscapeClose() {
       // Returning focus to an anchor can show the card again on the next frame.
       const current = untrack(store);
+
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          if (current.getState().open) current.hide();
+          if (current.getState().open) {
+            current.hide();
+          }
         });
       });
     },
   });
+
   return usePopover(
     merge(omit(props, "hideOnHoverOutside", "disablePointerEventsOnApproach"), {
       get store() {

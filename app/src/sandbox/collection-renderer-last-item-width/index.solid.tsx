@@ -25,6 +25,7 @@ interface EpisodesProps {
  */
 function Episodes(props: EpisodesProps) {
   const [open, setOpen] = createSignal(false);
+
   return (
     <section aria-label={props.title} class="grid gap-4">
       <h2>{props.title}</h2>
@@ -71,6 +72,7 @@ function Episodes(props: EpisodesProps) {
  */
 function Playlist() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <section aria-label="Playlist" class="grid gap-4">
       <h2>Playlist</h2>

@@ -17,6 +17,7 @@ export function isPointInPolygon(point: Point, polygon: Polygon) {
     if (currentPoint == null) return false;
     if (previousPoint == null) return false;
     if (vertexPoint == null) return false;
+
     const [xi, yi] = currentPoint;
     const [xj, yj] = previousPoint;
     const [, vy] = vertexPoint;
@@ -56,6 +57,7 @@ export function isPointInPolygon(point: Point, polygon: Polygon) {
       return true;
     }
   }
+
   return inside;
 }
 
@@ -92,5 +94,6 @@ export function getElementPolygon(element: Element, enterPoint: Point) {
     polygon.push([right, top]);
     polygon.push([right, bottom]);
   }
+
   return polygon;
 }

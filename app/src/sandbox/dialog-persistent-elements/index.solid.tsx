@@ -46,7 +46,8 @@ export default function Example() {
   let notificationsRef: HTMLDivElement | undefined;
   let persistentFormRef: HTMLFormElement | undefined;
   let shadowPersistentRef: HTMLDivElement | undefined;
-  function setShadowHost(host: HTMLDivElement) {
+
+  const setShadowHost = (host: HTMLDivElement) => {
     const shadowRoot = host.shadowRoot || host.attachShadow({ mode: "open" });
     let persistentRegion = shadowRoot.querySelector<HTMLDivElement>(
       "[data-persistent-shadow-region]",
@@ -105,6 +106,7 @@ export default function Example() {
         dialogPortal,
       );
     }
+
     shadowPersistentRef = persistentRegion;
 
     const dialogPortal = shadowRoot.querySelector<HTMLElement>(
@@ -116,17 +118,21 @@ export default function Example() {
       "[data-disconnected-shadow-field]",
     );
     if (!disconnectedInput) return;
+
     // A template clone can still belong to its inert document in the ref.
     const doc = document;
+
     const disconnectFocusedElement = (event: FocusEvent) => {
       if (event.composedPath()[0] !== disconnectedInput) return;
       disconnectedInput.remove();
     };
+
     doc.addEventListener("focusin", disconnectFocusedElement, true);
+
     return () => {
       doc.removeEventListener("focusin", disconnectFocusedElement, true);
     };
-  }
+  };
 
   return (
     <div class="flex flex-col items-start gap-3">
@@ -151,11 +157,19 @@ export default function Example() {
         getPersistentElements={() => {
           const persistentElements: Element[] = [];
           const notifications = notificationsRef;
-          if (notifications) persistentElements.push(notifications);
+          if (notifications) {
+            persistentElements.push(notifications);
+          }
+
           const form = persistentFormRef;
-          if (form) persistentElements.push(form);
+          if (form) {
+            persistentElements.push(form);
+          }
+
           const shadowPersistent = shadowPersistentRef;
-          if (shadowPersistent) persistentElements.push(shadowPersistent);
+          if (shadowPersistent) {
+            persistentElements.push(shadowPersistent);
+          }
           return persistentElements;
         }}
         class="flex w-72 flex-col items-start gap-3 rounded-lg border border-gray-300 bg-white p-4 shadow-lg"

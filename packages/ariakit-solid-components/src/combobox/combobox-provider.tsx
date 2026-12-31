@@ -22,6 +22,7 @@ export function ComboboxProvider<T extends Value = Value>(
       merge(options, { store, tag, popover, disclosure }),
     );
   });
+
   return (
     <ComboboxContextProvider value={store()}>
       {props.children}

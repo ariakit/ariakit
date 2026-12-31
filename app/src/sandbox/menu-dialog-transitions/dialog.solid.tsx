@@ -23,12 +23,17 @@ export function Dialog(props: DialogProps) {
       return props.open;
     },
     setOpen(open) {
-      if (!open) props.onClose?.();
+      if (!open) {
+        props.onClose?.();
+      }
     },
     setMounted(mounted) {
-      if (!mounted) props.onUnmount?.();
+      if (!mounted) {
+        props.onUnmount?.();
+      }
     },
   });
+
   return (
     <Ariakit.Dialog
       store={dialog}

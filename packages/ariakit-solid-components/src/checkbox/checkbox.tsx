@@ -37,31 +37,41 @@ export function useCheckbox(props: CheckboxProps = {}) {
   const [local, setLocal] = createSignal(
     untrack(() => props.defaultChecked ?? false),
   );
+
   const checked = useStoreState(store, ["value"], (state) => {
-    if (props.checked !== undefined) return props.checked;
-    if (state?.value === undefined) return local();
+    if (props.checked !== undefined) {
+      return props.checked;
+    }
+    if (state?.value === undefined) {
+      return local();
+    }
     if (props.value != null) {
       if (Array.isArray(state.value)) {
         return state.value.includes(getPrimitiveValue(props.value));
       }
       return state.value === props.value;
     }
+
     return state.value === true;
   });
 
   const [element, setElement] = createSignal<HTMLType>();
   const ref = createMergedRef(props, setElement);
+
   const native = () =>
     (element()?.localName ?? TagName) === "input" &&
     (!props.type || props.type === "checkbox");
+
   const isChecked = () => checked() === true;
 
   // A click can mutate the DOM without changing any signal, for example if the
   // owner declines a controlled change. Reconcile after the handler.
   const [changed, invalidate] = createSignal(undefined, { equals: false });
+
   createRenderEffect(
     () => {
       changed();
+
       return {
         node: element(),
         state: checked(),
@@ -75,44 +85,69 @@ export function useCheckbox(props: CheckboxProps = {}) {
       node.indeterminate = state === "mixed";
       node.checked = state === true;
       if (input) return;
-      if (name !== undefined) node.name = name;
-      if (value !== undefined) node.value = String(value);
+
+      if (name !== undefined) {
+        node.name = name;
+      }
+      if (value !== undefined) {
+        node.value = String(value);
+      }
     },
   );
 
-  function onChange(
+  const onChange = (
     event: ChangeEvent | Parameters<JSX.EventHandler<HTMLType, MouseEvent>>[0],
-  ) {
+  ) => {
     invalidate(undefined);
     if (disabledFromProps(props)) {
       event.stopPropagation();
       event.preventDefault();
       return;
     }
+
     const node = event.currentTarget;
     node.indeterminate = checked() === "mixed";
-    if (!native()) node.checked = !node.checked;
+    if (!native()) {
+      node.checked = !node.checked;
+    }
+
     const handler = props.onChange;
-    if (typeof handler === "function") handler(event as ChangeEvent);
-    else if (handler) handler[0](handler[1], event as ChangeEvent);
+    if (typeof handler === "function") {
+      handler(event as ChangeEvent);
+    } else if (handler) {
+      handler[0](handler[1], event as ChangeEvent);
+    }
     if (event.defaultPrevented) return;
 
     const next = node.checked;
     setLocal(next);
     store()?.setValue((previous) => {
-      if (props.value == null) return next;
+      if (props.value == null) {
+        return next;
+      }
+
       const value = getPrimitiveValue(props.value);
-      if (!Array.isArray(previous)) return previous === value ? false : value;
-      if (!next) return previous.filter((item) => item !== value);
+      if (!Array.isArray(previous)) {
+        return previous === value ? false : value;
+      }
+      if (!next) {
+        return previous.filter((item) => item !== value);
+      }
+
       return previous.includes(value) ? previous : [...previous, value];
     });
-  }
+  };
 
   const onClick: JSX.EventHandler<HTMLType, MouseEvent> = (event) => {
     const handler = props.onClick;
-    if (typeof handler === "function") handler(event);
-    else if (handler) handler[0](handler[1], event);
-    if (event.defaultPrevented || native()) return;
+    if (typeof handler === "function") {
+      handler(event);
+    } else if (handler) {
+      handler[0](handler[1], event);
+    }
+    if (event.defaultPrevented) return;
+    if (native()) return;
+
     // A custom checkbox has no native change event.
     onChange(event);
   };
@@ -131,12 +166,14 @@ export function useCheckbox(props: CheckboxProps = {}) {
     "checked",
     "defaultChecked",
   );
+
   // An omitted value must retain the browser's default checkbox value ("on").
   const field = {
     get name() {
       return native() ? props.name : undefined;
     },
   };
+
   return useCommand<TagName>(
     merge(
       rest,

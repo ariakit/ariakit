@@ -9,7 +9,10 @@ interface Props {
 
 export function SolidPreviewContent(props: Props) {
   const Component = solidExamples[props.path];
-  if (!Component) throw new Error(`Component not found: ${props.path}`);
+  if (!Component) {
+    throw new Error(`Component not found: ${props.path}`);
+  }
+
   return (
     <>
       <Loading fallback={<div>Loading...</div>}>

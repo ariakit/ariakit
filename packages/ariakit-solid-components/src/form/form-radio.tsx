@@ -20,10 +20,14 @@ export function useFormRadio(props: FormRadioProps) {
   const value = useFieldState(store, name, valueSubscription, (form, key) =>
     form.getValue<unknown>(key),
   );
+
   const onChange: JSX.ChangeEventHandler<HTMLInputElement, Event> = (event) => {
     callEvent(props.onChange, event);
-    if (!event.defaultPrevented) store().setValue(name(), props.value);
+    if (!event.defaultPrevented) {
+      store().setValue(name(), props.value);
+    }
   };
+
   const radio = useRadio<TagName>(
     merge(omit(props, "store", "name", "getItem", "shouldRegisterItem"), {
       get name() {
@@ -36,6 +40,7 @@ export function useFormRadio(props: FormRadioProps) {
       onChange,
     }),
   );
+
   return useFormControl<TagName>(
     merge(radio, {
       get store() {

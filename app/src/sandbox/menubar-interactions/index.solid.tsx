@@ -21,6 +21,7 @@ export default function Example() {
 
 function VerticalMenus() {
   const [horizontal, setHorizontal] = createSignal(false);
+
   return (
     <div class="menu-controls" dir="rtl">
       <label>
@@ -231,6 +232,7 @@ function ToolsMenu(props: Ariakit.MenuProviderProps) {
 function MenuControls() {
   const [vertical, setVertical] = createSignal(false);
   const placement = () => (vertical() ? "right-start" : "bottom-start");
+
   return (
     <div class="menu-controls">
       <label>

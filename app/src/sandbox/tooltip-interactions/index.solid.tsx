@@ -8,11 +8,13 @@ function DownloadHint() {
   const [muted, setMuted] = createSignal(false);
   const [compact, setCompact] = createSignal(false);
   const [file, setFile] = createSignal(1);
+
   const suppressHint = (event: Event) => {
     if (muted()) {
       event.preventDefault();
     }
   };
+
   return (
     <div class="flex flex-wrap items-center gap-4">
       <label>

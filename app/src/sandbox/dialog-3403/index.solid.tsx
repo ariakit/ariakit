@@ -4,6 +4,7 @@ import "./style.css";
 
 function DialogWithStore() {
   const dialog = Ariakit.createDialogStore();
+
   return (
     <div>
       <Ariakit.Button class="button" onClick={dialog.show}>
@@ -27,6 +28,7 @@ function DialogWithStore() {
 
 function DialogWithoutStore() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <div>
       <Ariakit.Button class="button" onClick={() => setOpen(true)}>
@@ -53,6 +55,7 @@ function DialogWithoutStore() {
 
 function RouteDialogWithoutUnmountOnHide() {
   const [route, setRoute] = createSignal("/");
+
   return (
     <div>
       <Ariakit.Button class="button" onClick={() => setRoute("/plus")}>

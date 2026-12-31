@@ -12,6 +12,7 @@ export function ToolbarProvider(props: ToolbarProviderProps = {}) {
   const store = createMemo(() =>
     createToolbarStore(merge(options, { store: parent() })),
   );
+
   return (
     <ToolbarContextProvider value={store()}>
       {props.children}

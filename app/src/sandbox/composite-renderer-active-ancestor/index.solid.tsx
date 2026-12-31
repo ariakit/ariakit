@@ -61,6 +61,7 @@ function Folders() {
   const [expanded, setExpanded] = createSignal(false);
   const [archive, setArchive] = createSignal(false);
   const files = ["Photos", "Music", "Videos", "Books"].map((id) => ({ id }));
+
   const folders = () => [
     { id: "Trash", disabled: true },
     { id: "Inbox" },
@@ -69,6 +70,7 @@ function Folders() {
     { id: "Home", items: expanded() ? files : files.slice(0, 2) },
     { id: "Sent" },
   ];
+
   return (
     <section class="grid gap-2">
       <Button

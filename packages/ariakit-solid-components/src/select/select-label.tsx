@@ -15,6 +15,7 @@ export function useSelectLabel<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectLabel(props: SelectLabelProps = {}) {
   const context = useSelectProviderContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -22,23 +23,29 @@ export function useSelectLabel(props: SelectLabelProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "SelectLabel must receive a `store` prop or be wrapped in a SelectProvider component.",
     );
+
     return store;
   };
+
   const fallback = createUniqueId();
   const ref = useSelectRef(props, store, "labelElement");
+
   const onClick: JSX.EventHandler<HTMLDivElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
     if (event.defaultPrevented) return;
     // Allow the current click to finish before moving focus.
     queueMicrotask(() => store().getState().selectElement?.focus());
   };
+
   return merge(omit(props, "store"), ref, {
     get id() {
       return props.id || fallback;
     },
     get style(): SelectLabelProps["style"] {
       const style = props.style;
-      if (typeof style === "string") return `cursor:default;${style}`;
+      if (typeof style === "string") {
+        return `cursor:default;${style}`;
+      }
       return { cursor: "default", ...style };
     },
     onClick,

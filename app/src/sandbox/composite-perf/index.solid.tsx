@@ -112,6 +112,7 @@ function ControlledCompositeFixture() {
             // The key is stable for this row. Reading it reactively would
             // register the item again when registration updates the array.
             const id = untrack(() => item().id);
+
             return (
               <Ariakit.CompositeItem id={id} class="item">
                 {item().label}

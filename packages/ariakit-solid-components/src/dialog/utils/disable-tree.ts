@@ -31,7 +31,9 @@ export function disableTree(
   element: Element | HTMLElement,
   ignoredElements?: Elements,
 ) {
-  if (!("style" in element)) return noop;
+  if (!("style" in element)) {
+    return noop;
+  }
 
   if (supportsInert()) {
     return setProperty(element, "inert", true);
@@ -39,14 +41,19 @@ export function disableTree(
 
   const tabbableElements = getAllTabbableIn(element, true);
   const enableElements = tabbableElements.map((element) => {
-    if (ignoredElements?.some((el) => el && contains(el, element))) return noop;
+    if (ignoredElements?.some((el) => el && contains(el, element))) {
+      return noop;
+    }
+
     const restoreFocusMethod = orchestrate(element, "focus", () => {
       element.focus = noop;
+
       return () => {
         // @ts-expect-error Delete focus method to restore original behavior
         delete element.focus;
       };
     });
+
     return chain(setAttribute(element, "tabindex", "-1"), restoreFocusMethod);
   });
 
@@ -80,8 +87,10 @@ function hasOtherDisablingWalk(previousCleanups?: Cleanups) {
       continue;
     }
     if (cleanups === previousCleanups) continue;
+
     return true;
   }
+
   return false;
 }
 
@@ -147,6 +156,7 @@ function canDeferDisable(id: string, previousCleanups?: Cleanups) {
   // The next walks of the dialog change only parts of the page once it's
   // disabled, which is cheap.
   if (previousCleanups?.size && !pendingDisables.size) return false;
+
   // A dialog that enabled elements in this frame and walks again with the same
   // id, such as when its element or snapshot key changes, disables them again
   // at once, so the page doesn't lose `inert` while the dialog stays open. A
@@ -170,14 +180,17 @@ function disableTreeOutside({
   defer,
 }: DisableTreeOutsideParams) {
   let restore: (() => void) | undefined;
+
   const disable = () => {
     restore = disableTree(element, elements);
   };
+
   if (defer) {
     addPendingDisable(disable);
   } else {
     disable();
   }
+
   return () => {
     if (pendingDisables.delete(disable)) {
       if (!pendingDisables.size) {
@@ -186,6 +199,7 @@ function disableTreeOutside({
       return;
     }
     if (!restore) return;
+
     restore();
     addDialogEnabledInThisFrame(id);
   };
@@ -212,6 +226,7 @@ function addDisabledElementCleanup({
   // Ignore focus trap elements connected to any of the dialog elements. See
   // dialog-menu "move back to menu button with Shift+Tab" test.
   if (isFocusTrap(element, ...ids)) return;
+
   // The hidden dismiss button renders next to the dialog, so it has to stay
   // operable for the assistive technology users it exists for. A dialog reaches
   // its own button here when the button is in its tree snapshot. The snapshot
@@ -269,12 +284,14 @@ export function markAndDisableTreeOutside(
   if (previousCleanups && !supportsInert()) {
     restoreCleanups(previousCleanups);
   }
+
   // A modal moving between a shadow tree and the document is already
   // interactive, so disable its new surroundings immediately.
   const defer = !movedBetweenRoots && canDeferDisable(id, previousCleanups);
   if (!defer) {
     flushPendingDisables();
   }
+
   const walk = startCleanupWalk(previousCleanups);
   const ids = elements.map((el) => el?.id);
   let hasBackdrop = false;
@@ -302,6 +319,7 @@ export function markAndDisableTreeOutside(
     disablingWalks.delete(previousCleanups);
   }
   disablingWalks.add(cleanups);
+
   // Until the paint, the backdrop keeps the pointer away from the page below
   // it, frames included. Without a backdrop, a click could reach them, so the
   // elements are disabled at once.
@@ -314,5 +332,6 @@ export function markAndDisableTreeOutside(
       listenToInput(getDocument(element));
     }
   }
+
   return cleanups;
 }

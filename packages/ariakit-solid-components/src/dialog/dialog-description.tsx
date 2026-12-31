@@ -22,7 +22,10 @@ export function useDialogDescription(props: DialogDescriptionProps = {}) {
   const register = useContext(DialogDescriptionContext);
   const fallback = createUniqueId();
   const id = () => props.id || fallback;
-  if (register) createRenderEffect(id, register);
+  if (register) {
+    createRenderEffect(id, register);
+  }
+
   return merge(omit(props, "store"), {
     get id() {
       return id();

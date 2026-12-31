@@ -7,8 +7,10 @@ test("controlled drafts and values can decline changes without echoing external 
   const [values, setValues] = createSignal(["one"]);
   const onValue = vi.fn();
   const onValues = vi.fn();
+
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
+
     return useTagStore({
       get value() {
         return value();
@@ -20,6 +22,7 @@ test("controlled drafts and values can decline changes without echoing external 
       setValues: onValues,
     });
   });
+
   flush();
   store.setValue("rejected");
   store.addValue("two");

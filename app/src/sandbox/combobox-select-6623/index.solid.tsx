@@ -12,9 +12,11 @@ import { onSettled, createSignal } from "solid-js";
 // option and does reproduce a page jump from it.
 function RecommendedSelectItem(props: Ariakit.ComboboxItemProps) {
   let ref: HTMLDivElement | null = null;
+
   onSettled(() => {
     ref?.focus();
   });
+
   return (
     <Ariakit.ComboboxItem
       {...props}
@@ -32,9 +34,11 @@ function RecommendedSelectItem(props: Ariakit.ComboboxItemProps) {
 // must be discarded once the option loses focus.
 function AutoFocusSearchInput() {
   let ref: HTMLInputElement | null = null;
+
   onSettled(() => {
     ref?.focus();
   });
+
   return (
     <Ariakit.ComboboxInput
       ref={(node) => {
@@ -48,6 +52,7 @@ function AutoFocusSearchInput() {
 
 export default function Example() {
   const [showSearch, setShowSearch] = createSignal(false);
+
   return (
     <>
       <label>

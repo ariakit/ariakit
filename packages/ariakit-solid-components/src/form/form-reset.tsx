@@ -17,6 +17,7 @@ export function useFormReset<T extends ValidComponent = TagName>(
 export function useFormReset(props: FormResetProps = {}) {
   const store = useFormSource(props, "FormReset");
   const submitting = useStoreState(store, "submitting");
+
   return useButton<TagName>(
     merge(omit(props, "store"), {
       get type() {

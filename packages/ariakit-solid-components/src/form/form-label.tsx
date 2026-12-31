@@ -36,19 +36,28 @@ export function useFormLabel(props: FormLabelProps) {
     ["items"],
     ({ items }) => getFieldItems(items, name())?.field,
   );
+
   const native = () => nativeTags.has(field()?.element?.localName ?? "input");
+
   const onClick: JSX.EventHandler<HTMLLabelElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
-    if (event.defaultPrevented || native()) return;
+    if (event.defaultPrevented) return;
+    if (native()) return;
+
     const node = field()?.element;
     if (!node) return;
+
     queueMicrotask(() => {
       const target = getFirstTabbableIn(node, true, true);
       target?.focus();
+
       // Clicking a combobox would also open its popup.
-      if (target?.getAttribute("role") !== "combobox") target?.click();
+      if (target?.getAttribute("role") !== "combobox") {
+        target?.click();
+      }
     });
   };
+
   return useCollectionItem<TagName>(
     merge(omit(props, "store", "name"), itemProps, {
       get render() {
@@ -59,8 +68,13 @@ export function useFormLabel(props: FormLabelProps) {
       },
       get style() {
         const style = props.style;
-        if (native()) return style;
-        if (typeof style === "string") return `cursor:default;${style}`;
+        if (native()) {
+          return style;
+        }
+        if (typeof style === "string") {
+          return `cursor:default;${style}`;
+        }
+
         return { cursor: "default", ...style };
       },
       onClick,

@@ -41,5 +41,6 @@ export function setInstant(store: TooltipStore, instant: boolean) {
   } else {
     instantStores.delete(store);
   }
+
   globalStore.setState("instantVersion", (version) => version + 1);
 }

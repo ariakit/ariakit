@@ -54,6 +54,7 @@ export default function Example() {
         <ComboboxTabList aria-label="Categories">
           {categories.map((category) => {
             const count = () => matches()[category]?.length || 0;
+
             return (
               <ComboboxTab id={getTabId(category, prefix)} disabled={!count()}>
                 {category} <span class="count">{count()}</span>

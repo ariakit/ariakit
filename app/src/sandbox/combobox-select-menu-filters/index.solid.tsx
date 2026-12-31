@@ -42,6 +42,7 @@ function FilterSelect(props: FilterSelectProps) {
   const defaultValue = untrack(() => props.value);
   let hasValue = !!defaultValue;
   let wrapperRef: HTMLDivElement | null = null;
+
   const select = Ariakit.createComboboxStore({
     defaultSelectedValue: defaultValue ?? "",
     defaultOpen: !defaultValue,
@@ -50,25 +51,32 @@ function FilterSelect(props: FilterSelectProps) {
       props.onChange(nextValue);
     },
   });
+
   const storeValue = Ariakit.useStoreState(select, "selectedValue");
   const selectedValue = createMemo(() => props.value || storeValue());
+
   onSettled(() => {
     const onPointerDown = (event: PointerEvent) => {
       if (!select.getState().open) return;
       if (hasValue) return;
+
       const wrapper = wrapperRef;
       if (!wrapper) return;
       if (!(event.target instanceof Node)) return;
       if (wrapper.contains(event.target)) return;
+
       const popover = select.getState().popoverElement;
       if (popover?.contains(event.target)) return;
       props.onRemove();
     };
+
     document.addEventListener("pointerdown", onPointerDown, true);
+
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
     };
   });
+
   return (
     <div
       ref={(node) => {
@@ -136,6 +144,7 @@ function Filters({ mode }: FiltersProps) {
   >({});
   const visibleFilters = createMemo(() => Object.keys(filters()));
   const menuValues = createMemo(() => ({ visibleFilters: visibleFilters() }));
+
   const updateVisibleFilters: Ariakit.MenuStoreProps["setValues"] = (
     values,
   ) => {
@@ -147,6 +156,7 @@ function Filters({ mode }: FiltersProps) {
       ),
     );
   };
+
   return (
     <fieldset class="flex flex-wrap items-end gap-2">
       <legend>
@@ -156,6 +166,7 @@ function Filters({ mode }: FiltersProps) {
         {(label) => {
           const filter = allFilters.find((item) => item.label === label);
           if (!filter) return null;
+
           return (
             <FilterSelect
               label={label}

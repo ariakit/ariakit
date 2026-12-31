@@ -143,6 +143,7 @@ function LimitedSelectionExample() {
   let requested: readonly string[] = [];
   const [toppings, setToppings] = createSignal(requested);
   const atLimit = () => requested.length >= maxToppings;
+
   return (
     <Ariakit.ComboboxProvider
       selectedValue={toppings()}

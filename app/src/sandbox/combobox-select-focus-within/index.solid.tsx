@@ -42,11 +42,13 @@ export default function Example() {
   const searchValue = Ariakit.useStoreState(store, "value");
   const mounted = Ariakit.useStoreState(store, "mounted");
   const [popoverFocused, setPopoverFocused] = createSignal(false);
+
   const matches = createMemo(() =>
     foods.filter((value) =>
       value.toLowerCase().includes(searchValue().toLowerCase()),
     ),
   );
+
   const showCancel = createMemo(() => popoverFocused() || searchValue() !== "");
 
   return (

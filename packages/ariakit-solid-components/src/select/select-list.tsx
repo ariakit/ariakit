@@ -48,6 +48,7 @@ export function useSelectList<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useSelectList(props: SelectListProps = {}) {
   const context = useSelectContext();
+
   const store = () => {
     const store = props.store ?? context;
     invariant(
@@ -55,23 +56,31 @@ export function useSelectList(props: SelectListProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "SelectList must receive a `store` prop or be wrapped in a SelectProvider component.",
     );
+
     return store;
   };
+
   const fallback = createUniqueId();
   const value = useStoreState(store, "value");
   const multiple = () => Array.isArray(value());
   const mounted = useStoreState(store, "mounted");
+
   // Keep the value from before the user started navigating this popup.
   let initialValue = untrack(value);
+
   createRenderEffect(
     () => (mounted() ? undefined : value()),
     (next) => {
-      if (next !== undefined) initialValue = next;
+      if (next !== undefined) {
+        initialValue = next;
+      }
     },
   );
+
   const onKeyDown: KeyHandler = (event) => {
     callEvent(props.onKeyDown, event);
     if (event.defaultPrevented) return;
+
     if (
       event.key === "Escape" &&
       !multiple() &&
@@ -95,6 +104,7 @@ export function useSelectList(props: SelectListProps = {}) {
     ownedWrite: true,
   });
   const setParent = useContext(SelectListContext);
+
   createRenderEffect(store, (store) => {
     if (!setParent) return;
     setParent(store);
@@ -109,6 +119,7 @@ export function useSelectList(props: SelectListProps = {}) {
     () => (composite() ? store() : undefined),
     "listElement",
   );
+
   const listRole = useAttribute(useStoreState(store, "listElement"), "role");
   const role = {
     get store() {
@@ -116,12 +127,14 @@ export function useSelectList(props: SelectListProps = {}) {
     },
     get role() {
       if (!(props.composite ?? !store().combobox)) return;
+
       return (
         listRole() ??
         (props.role === false ? undefined : (props.role ?? "listbox"))
       );
     },
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <SelectScopedContextProvider value={store()}>
       <SelectListContext value={setChild}>
@@ -133,6 +146,7 @@ export function useSelectList(props: SelectListProps = {}) {
       </SelectListContext>
     </SelectScopedContextProvider>
   );
+
   const hidden = () => isHidden(mounted(), props.hidden, props.alwaysVisible);
   const rest = omit(
     props,
@@ -141,6 +155,7 @@ export function useSelectList(props: SelectListProps = {}) {
     "alwaysVisible",
     "typeahead",
   );
+
   const list = useComposite<TagName>(
     merge(rest, ref, {
       get store() {
@@ -172,14 +187,20 @@ export function useSelectList(props: SelectListProps = {}) {
       },
       get style(): SelectListProps["style"] {
         const style = props.style;
-        if (!hidden()) return style;
-        if (typeof style === "string") return `${style};display:none`;
+        if (!hidden()) {
+          return style;
+        }
+        if (typeof style === "string") {
+          return `${style};display:none`;
+        }
+
         return { ...style, display: "none" };
       },
       onKeyDown,
       wrapInstance,
     }),
   );
+
   return useCompositeTypeahead<TagName>(
     merge(list, {
       get store() {

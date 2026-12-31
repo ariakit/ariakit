@@ -135,6 +135,7 @@ test("flip the alignment before the side", () => {
     anchor: { ...anchor, x: 940, width: 20 },
   } as const;
   expect(place(params)).toMatchObject({ placement: "bottom-end", x: 900 });
+
   // In right-to-left text, the start is already the right edge.
   expect(place({ ...params, rtl: true })).toMatchObject({
     placement: "bottom-start",
@@ -148,6 +149,7 @@ test("try the custom fallbacks in order", () => {
     clip: { ...clip, height: 260 },
   } satisfies Partial<GetPositionParams>;
   expect(place(params)).toMatchObject({ placement: "left", x: 132, y: 190 });
+
   // The left side needs 60 + 8 + 8 pixels.
   expect(place({ ...params, anchor: { ...anchor, x: 75 } })).toMatchObject({
     placement: "right",
@@ -174,6 +176,7 @@ test("use the placement that overflows the least when none fits", () => {
     popover: { width: 60, height: 300 },
     clip: { ...clip, height: 400 },
   } as const;
+
   // Below, 86 pixels don't fit. Above, 166 pixels don't fit.
   const anchorAbove = { ...anchor, y: 150 };
   // Below, 186 pixels don't fit. Above, 66 pixels don't fit.
@@ -203,10 +206,12 @@ test("prefer a placement that fits on its side when none fits", () => {
 
 test("prefer the alignment that overflows the least when both fit on the side", () => {
   const params = { popover: { width: 1200, height: 40 } };
+
   const flipFrom = (placement: Placement) => ({
     placement,
     fallbacks: getDefaultFallbacks(placement),
   });
+
   // From the left edge of the anchor, 408 pixels don't fit. From its right
   // edge, 908 pixels don't fit.
   expect(place({ ...params, ...flipFrom("bottom-end") })).toMatchObject({
@@ -216,6 +221,7 @@ test("prefer the alignment that overflows the least when both fit on the side", 
   expect(
     place({ ...params, ...flipFrom("bottom-start"), rtl: true }),
   ).toMatchObject({ placement: "bottom-end", x: 200 });
+
   // An anchor that is wider than the popover overflows on its aligned edge: 28
   // pixels on the left, and 188 pixels on the right.
   expect(
@@ -235,6 +241,7 @@ test("slide into view while the popover touches the anchor", () => {
   const params = { anchor: { ...anchor, x: 0, width: 20 } };
   expect(place(params)).toMatchObject({ x: -20, y: 228 });
   expect(place({ ...params, slide: true })).toMatchObject({ x: 8, y: 228 });
+
   // The anchor ends at -80, and the popover stops there.
   expect(
     place({ slide: true, anchor: { ...anchor, x: -100, width: 20 } }),
@@ -363,6 +370,7 @@ test("place the arrow in a container that is smaller than the popover", () => {
     container: () => ({ width: 40, height: 20 }),
   };
   expect(place({ arrow }).arrowOffset).toEqual({ x: 15 });
+
   // The container ends at 40, and the padding takes 4 pixels.
   expect(place({ arrow, placement: "bottom-start" }).arrowOffset).toEqual({
     x: 26,
@@ -379,6 +387,7 @@ test("apply the arrow padding of each corner", () => {
     x: 240,
     arrowOffset: { x: 5 },
   });
+
   // Only the right corner is too large for the arrow to reach this anchor.
   const smallAnchor = { ...anchor, width: 20 };
   expect(
@@ -394,6 +403,7 @@ test("keep the arrow off the corners", () => {
     arrow: getArrow(10, getInsets(8)),
     placement: "bottom-start",
   } as const;
+
   // The arrow still points at the anchor, so the popover doesn't move.
   expect(place(params)).toMatchObject({ x: 200, arrowOffset: { x: 42 } });
   // The padding of a small popover can't push the arrow past the center.
@@ -413,6 +423,7 @@ test("move the popover when the arrow can't reach a small anchor", () => {
     anchor: { x: 300, y: 200, width: 0, height: 0 },
     arrow: getArrow(10),
   };
+
   // The arrow center must be at 300, and it's 9 pixels from the edge.
   expect(place({ ...params, placement: "bottom-start" })).toMatchObject({
     x: 291,
@@ -429,6 +440,7 @@ test("move the popover when the arrow can't reach a small anchor", () => {
     y: 208,
     arrowOffset: { x: 25 },
   });
+
   // Only an aligned popover moves, even if a shift puts the arrow out of reach.
   expect(place({ ...params, placement: "bottom", shift: 40 })).toMatchObject({
     x: 310,
@@ -473,6 +485,7 @@ test("keep the placement after the popover moves for the arrow", () => {
     x: 300,
     y: 92,
   });
+
   // Another placement could need the popover to move the other way.
   expect(
     place({ ...params, anchor: point, arrow: getArrow(10) }),

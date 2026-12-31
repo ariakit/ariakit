@@ -7,6 +7,7 @@ import { createDialogStore } from "./dialog-store.ts";
 /** Provides a shared store to a dialog and its triggers. */
 export function DialogProvider(props: DialogProviderProps = {}) {
   const store = createDialogStore(omit(props, "children"));
+
   return (
     <DialogContextProvider value={store}>
       {props.children}

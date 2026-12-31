@@ -11,10 +11,10 @@ export default function Example() {
   const [postOpen, setPostOpen] = createSignal(false);
   const [warningOpen, setWarningOpen] = createSignal(false);
 
-  function closePost() {
+  const closePost = () => {
     setPostOpen(false);
     setValue("");
-  }
+  };
 
   return (
     <>

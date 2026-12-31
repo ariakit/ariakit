@@ -12,8 +12,12 @@ function InfiniteCombobox() {
   const [searchValue, setSearchValue] = createSignal("");
   const [selectedValues, setSelectedValues] = createSignal<string[]>([]);
   const [visibleCount, setVisibleCount] = createSignal(PAGE_SIZE);
+
   const matches = createMemo(() => {
-    if (!searchValue()) return allItems;
+    if (!searchValue()) {
+      return allItems;
+    }
+
     return allItems.filter((item) =>
       item.toLowerCase().includes(searchValue().toLowerCase()),
     );
@@ -22,13 +26,14 @@ function InfiniteCombobox() {
   const visibleItems = createMemo(() => matches().slice(0, visibleCount()));
 
   const hasMore = () => visibleCount() < matches().length;
-  function handleScroll(event: Event & { currentTarget: HTMLElement }) {
+
+  const handleScroll = (event: Event & { currentTarget: HTMLElement }) => {
     if (!hasMore()) return;
     const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
     if (scrollHeight - scrollTop - clientHeight < 100) {
       setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, matches().length));
     }
-  }
+  };
 
   return (
     <Ariakit.ComboboxProvider
@@ -76,13 +81,17 @@ function SortableCombobox() {
     descending() ? loadedItems().slice().reverse() : loadedItems(),
   );
   const renderedItems = Ariakit.useStoreState(combobox, "renderedItems");
+
   const loadedId = createMemo(() => {
     if (!loaded()) return;
     const lastValue = loadedItems().at(-1);
     return renderedItems().find((item) => item.value === lastValue)?.id;
   });
+
   createEffect(loadedId, (id) => {
-    if (id) combobox.move(id);
+    if (id) {
+      combobox.move(id);
+    }
   });
 
   return (
@@ -92,6 +101,7 @@ function SortableCombobox() {
         onKeyDown={(event) => {
           if (event.key !== "ArrowUp") return;
           if (combobox.getState().open) return;
+
           event.preventDefault();
           combobox.show();
           combobox.move(combobox.last());

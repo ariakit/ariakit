@@ -72,10 +72,12 @@ function isFirstItemAutoSelected(
 function hasCompletionString(value?: string, activeValue?: string) {
   if (!activeValue) return false;
   if (value == null) return false;
+
   const normalizedValue = normalizeString(value);
   const normalizedActiveValue = normalizeString(activeValue);
   if (normalizedValue.length !== value.length) return false;
   if (normalizedActiveValue.length !== activeValue.length) return false;
+
   return (
     normalizedActiveValue.length > normalizedValue.length &&
     normalizedActiveValue
@@ -100,6 +102,7 @@ function getDefaultAutoSelectId(items: ComboboxStoreState["items"]) {
     // the first item that's not a tab instead.
     return item.element?.getAttribute("role") !== "tab";
   });
+
   return item?.id;
 }
 
@@ -128,11 +131,13 @@ export function useCombobox(props: ComboboxProps = {}) {
     "Combobox",
     useComboboxProviderContext() ?? useComboboxScopedContext(true),
   );
+
   const fallback = createUniqueId();
   const [element, setElement] = createSignal<HTMLInputElement | undefined>(
     undefined,
     { ownedWrite: true },
   );
+
   const ref = createMergedRef<HTMLInputElement>(props, (node) => {
     const previous = untrack(element);
     if (
@@ -145,18 +150,22 @@ export function useCombobox(props: ComboboxProps = {}) {
       queueMicrotask(() => {
         if (!node.isConnected) return;
         const active = getTreeActiveElement(node);
-        if (active === previous || active === node.ownerDocument.body)
+        if (active === previous || active === node.ownerDocument.body) {
           node.focus({ preventScroll: true });
+        }
       });
     }
+
     setElement(node);
   });
+
   useComboboxElement(source, "inputElement", element);
   useComboboxElement(
     () => (props.composite === false ? source() : undefined),
     "compositeElement",
     element,
   );
+
   const open = useStoreState(source, "open");
   const content = useStoreState(source, "contentElement");
   const contentId = useAttribute(content, "id");
@@ -165,11 +174,13 @@ export function useCombobox(props: ComboboxProps = {}) {
   const items = useStoreState(source, "renderedItems");
   const text = useStoreState(source, "inputValue");
   const virtual = useStoreState(source, "virtualFocus");
+
   const active = useStoreState(
     source,
     ["activeId"],
     (state) => state.activeId === null,
   );
+
   const reset = useStoreState(source, "resetValueOnSelect");
   const autoSelect = () => virtual() && props.autoSelect;
   const complete = () => props.autoComplete ?? "list";
@@ -183,23 +194,35 @@ export function useCombobox(props: ComboboxProps = {}) {
   let composing = false;
   let canAutoSelect = false;
   let compositionFrame: number | undefined;
-  function cancelComposition() {
-    if (compositionFrame != null) cancelAnimationFrame(compositionFrame);
+
+  const cancelComposition = () => {
+    if (compositionFrame != null) {
+      cancelAnimationFrame(compositionFrame);
+    }
     compositionFrame = undefined;
-  }
+  };
+
   onCleanup(cancelComposition);
+
   createRenderEffect(deselected, ({ store, values }) => {
     return sync(store, ["moves", "selectedValue"], (state, prev) => {
-      if (state.moves !== prev.moves) values.clear();
-      else if (Array.isArray(prev.selectedValue))
-        for (const value of prev.selectedValue) values.add(value);
+      if (state.moves !== prev.moves) {
+        values.clear();
+      } else if (Array.isArray(prev.selectedValue)) {
+        for (const value of prev.selectedValue) {
+          values.add(value);
+        }
+      }
     });
   });
+
   const suggestion = useStoreState(
     source,
     ["activeValue", "selectedValue", "moves"],
     (state) => {
-      if (!inline() || !canInline()) return;
+      if (!inline()) return;
+      if (!canInline()) return;
+
       const value = state.activeValue;
       if (
         value &&
@@ -207,21 +230,30 @@ export function useCombobox(props: ComboboxProps = {}) {
         (state.selectedValue.includes(value) || deselected().values.has(value))
       )
         return;
+
       return value;
     },
   );
+
   const first = createMemo(() =>
     isFirstItemAutoSelected(items(), suggestion(), autoSelect()),
   );
+
   const inputValue = createMemo(() => {
     const value = text();
     const next = suggestion();
-    if (!next) return value;
-    if (!first()) return next;
+    if (!next) {
+      return value;
+    }
+    if (!first()) {
+      return next;
+    }
+
     return hasCompletionString(value, next)
       ? value + next.slice(value.length)
       : value;
   });
+
   createRenderEffect(element, (node) => {
     if (!node) return;
     const move = () => setCanInline(true);
@@ -237,8 +269,9 @@ export function useCombobox(props: ComboboxProps = {}) {
       const node = element(),
         value = text(),
         next = suggestion();
-      if (node && next && first() && hasCompletionString(value, next))
+      if (node && next && first() && hasCompletionString(value, next)) {
         return { node, start: value.length, end: next.length };
+      }
       return;
     },
     (range) => {
@@ -246,17 +279,22 @@ export function useCombobox(props: ComboboxProps = {}) {
       const { node, start, end } = range;
       let disposed = false;
       let previous: ReturnType<typeof getTextboxSelection> | undefined;
+
       queueMicrotask(() => {
         if (disposed) return;
         previous = getTextboxSelection(node);
         setSelectionRange(node, start, end);
       });
+
       return () => {
         disposed = true;
-        if (!previous || !hasFocus(node)) return;
+        if (!previous) return;
+        if (!hasFocus(node)) return;
+
         const selection = getTextboxSelection(node);
-        if (selection.start === start && selection.end === end)
+        if (selection.start === start && selection.end === end) {
           setSelectionRange(node, previous.start, previous.end);
+        }
       };
     },
   );
@@ -265,26 +303,35 @@ export function useCombobox(props: ComboboxProps = {}) {
   let moved: { id: string | null; value?: string } | undefined;
   let userScrolled = false;
   let isAutoScrolling: (() => boolean) | undefined;
+
   createEffect(
     () => open() && content(),
     (node) => {
       if (!node) return;
       const scrolling = getScrollingElement(node);
       if (!scrolling) return;
+
       const onUserScroll = () => {
         canAutoSelect = false;
         userScrolled = true;
       };
+
       const onScroll = () => {
-        if (!isAutoScrolling?.()) userScrolled = true;
+        if (!isAutoScrolling?.()) {
+          userScrolled = true;
+        }
+
         const { activeId } = source().getState();
-        if (activeId !== null && activeId !== autoSelectId)
+        if (activeId !== null && activeId !== autoSelectId) {
           canAutoSelect = false;
+        }
       };
+
       const options = { passive: true, capture: true };
       scrolling.addEventListener("wheel", onUserScroll, options);
       scrolling.addEventListener("touchmove", onUserScroll, options);
       scrolling.addEventListener("scroll", onScroll, options);
+
       return () => {
         scrolling.removeEventListener("wheel", onUserScroll, true);
         scrolling.removeEventListener("touchmove", onUserScroll, true);
@@ -292,20 +339,30 @@ export function useCombobox(props: ComboboxProps = {}) {
       };
     },
   );
+
   createRenderEffect(text, (value) => {
     userScrolled = false;
-    if (value && !composing) canAutoSelect = true;
+    if (value && !composing) {
+      canAutoSelect = true;
+    }
   });
+
   createRenderEffect(
     () => ({ always: autoSelect() === "always", open: open() }),
     (state) => {
-      if (!state.open || state.always) canAutoSelect = state.open;
-      if (!state.open) moved = undefined;
+      if (!state.open || state.always) {
+        canAutoSelect = state.open;
+      }
+      if (!state.open) {
+        moved = undefined;
+      }
     },
   );
+
   createEffect(
     () => {
       revision();
+
       return {
         store: source(),
         open: open(),
@@ -317,13 +374,11 @@ export function useCombobox(props: ComboboxProps = {}) {
       };
     },
     ({ store, open, placing, value, auto, reset, items }) => {
-      if (
-        !open ||
-        composing ||
-        placing ||
-        (!canAutoSelect && (!reset || userScrolled))
-      )
-        return;
+      if (!open) return;
+      if (composing) return;
+      if (placing) return;
+      if (!canAutoSelect && (!reset || userScrolled)) return;
+
       const state = store.getState();
       const { compositeElement, activeId, selectElement, selectedValue } =
         state;
@@ -334,12 +389,14 @@ export function useCombobox(props: ComboboxProps = {}) {
       )
         return;
       if (state.unstable_placing) return;
+
       const active = store.item(activeId)?.value;
       const selected =
         active != null &&
         (Array.isArray(selectedValue)
           ? selectedValue.includes(active)
           : selectedValue === active);
+
       // The select already presents its current value on open. An additional
       // reset scroll here would race the input's initial focus handler.
       if (selectElement && !value && selected) return;
@@ -349,16 +406,22 @@ export function useCombobox(props: ComboboxProps = {}) {
           requested !== undefined
             ? requested
             : (getDefaultAutoSelectId(items) ?? store.first());
+
         const id = autoSelectId ?? null;
         const value = store.item(id)?.value;
         if (id !== activeId || moved?.id !== id || moved.value !== value) {
           moved = { id, value };
           store.move(id);
-        } else store.setState("activeValue", value);
+        } else {
+          store.setState("activeValue", value);
+        }
+
         return;
       }
+
       const item = store.item(activeId || store.first())?.element;
       if (!item) return;
+
       item.scrollIntoView({ block: "nearest", inline: "nearest" });
       const scroller = getScrollingElement(item);
       const top = scroller?.scrollTop,
@@ -366,29 +429,38 @@ export function useCombobox(props: ComboboxProps = {}) {
       isAutoScrolling = () =>
         store.getState().moves !== state.moves ||
         (scroller?.scrollTop === top && scroller?.scrollLeft === left);
+
       const frame = requestAnimationFrame(() => {
         isAutoScrolling = undefined;
       });
+
       return () => {
         cancelAnimationFrame(frame);
         isAutoScrolling = undefined;
       };
     },
   );
+
   createRenderEffect(
     () => inline() && { node: element(), popup: content(), store: source() },
     (targets) => {
-      if (!targets || !targets.node) return;
+      if (!targets) return;
+      if (!targets.node) return;
+
       const { node, popup, store } = targets;
+
       const blur = (event: FocusEvent) => {
         if (
           isFocusEventOutside(event, node) &&
           (!popup || isFocusEventOutside(event, popup))
-        )
+        ) {
           store.setInputValue(inputValue());
+        }
       };
+
       node.addEventListener("focusout", blur);
       popup?.addEventListener("focusout", blur);
+
       return () => {
         node.removeEventListener("focusout", blur);
         popup?.removeEventListener("focusout", blur);
@@ -398,11 +470,13 @@ export function useCombobox(props: ComboboxProps = {}) {
 
   const canShow = (node: HTMLInputElement) =>
     node.value.length >= (props.showMinLength ?? 0);
+
   const onInput: JSX.InputEventHandler<HTMLInputElement, InputEvent> = (
     event,
   ) => {
     callEvent(props.onInput, event);
     if (event.defaultPrevented) return;
+
     const store = source();
     const node = event.currentTarget;
     const { value, selectionStart, selectionEnd } = node;
@@ -412,29 +486,39 @@ export function useCombobox(props: ComboboxProps = {}) {
         canAutoSelect = false;
         composing = true;
       }
-      if (inline())
+      if (inline()) {
         setCanInline(
           (event.inputType === "insertText" ||
             event.inputType === "insertCompositionText") &&
             selectionStart === value.length,
         );
+      }
     }
     if (!isFalsyBooleanCallback(props.setValueOnChange ?? !store.tag, event)) {
       const same = store.getState().inputValue === value;
       store.setInputValue(value);
+
       queueMicrotask(() => {
         if (!node.isConnected) return;
         const expected = props.value ?? inputValue();
-        if (typeof expected === "string" && node.value !== expected)
+        if (typeof expected === "string" && node.value !== expected) {
           node.value = expected;
+        }
         setSelectionRange(node, selectionStart, selectionEnd);
       });
-      if (inline() && autoSelect() && same) refresh((n) => n + 1);
+
+      if (inline() && autoSelect() && same) {
+        refresh((n) => n + 1);
+      }
     }
-    if (!isFalsyBooleanCallback(props.showOnChange ?? canShow(node), event))
+    if (!isFalsyBooleanCallback(props.showOnChange ?? canShow(node), event)) {
       store.show();
-    if (!autoSelect() || !canAutoSelect) store.setActiveId(null);
+    }
+    if (!autoSelect() || !canAutoSelect) {
+      store.setActiveId(null);
+    }
   };
+
   const onCompositionStart: JSX.EventHandler<
     HTMLInputElement,
     CompositionEvent
@@ -444,6 +528,7 @@ export function useCombobox(props: ComboboxProps = {}) {
     composing = true;
     callEvent(props.onCompositionStart, event);
   };
+
   const onCompositionEnd: JSX.EventHandler<
     HTMLInputElement,
     CompositionEvent
@@ -451,18 +536,26 @@ export function useCombobox(props: ComboboxProps = {}) {
     canAutoSelect = true;
     composing = false;
     callEvent(props.onCompositionEnd, event);
-    if (event.defaultPrevented || !autoSelect()) return;
+    if (event.defaultPrevented) return;
+    if (!autoSelect()) return;
+
     cancelComposition();
     compositionFrame = requestAnimationFrame(() => {
       compositionFrame = undefined;
-      if (!composing) refresh((n) => n + 1);
+      if (!composing) {
+        refresh((n) => n + 1);
+      }
     });
   };
+
   const onMouseDown: JSX.EventHandler<HTMLInputElement, MouseEvent> = (
     event,
   ) => {
     callEvent(props.onMouseDown, event);
-    if (event.defaultPrevented || event.button || event.ctrlKey) return;
+    if (event.defaultPrevented) return;
+    if (event.button) return;
+    if (event.ctrlKey) return;
+
     const store = source();
     if (
       !isFalsyBooleanCallback(
@@ -470,10 +563,12 @@ export function useCombobox(props: ComboboxProps = {}) {
           store.getState().compositeElementInFocusOrder,
         event,
       )
-    )
+    ) {
       store.setActiveId(null);
-    if (!isFalsyBooleanCallback(props.setValueOnClick, event))
+    }
+    if (!isFalsyBooleanCallback(props.setValueOnClick, event)) {
       store.setInputValue(inputValue());
+    }
     if (
       !isFalsyBooleanCallback(
         props.showOnClick ??
@@ -481,28 +576,41 @@ export function useCombobox(props: ComboboxProps = {}) {
           canShow(event.currentTarget),
         event,
       )
-    )
+    ) {
       queueBeforeEvent(event.currentTarget, "mouseup", store.show);
+    }
   };
+
   const onKeyDownCapture: JSX.EventHandler<HTMLElement, KeyboardEvent> = (
     event,
   ) => {
-    if (!event.repeat && event.key !== "Enter") canAutoSelect = false;
+    if (!event.repeat && event.key !== "Enter") {
+      canAutoSelect = false;
+    }
     callEvent(props.onKeyDownCapture, event);
   };
+
   const onKeyDown: JSX.EventHandler<HTMLInputElement, KeyboardEvent> = (
     event,
   ) => {
     callEvent(props.onKeyDown, event);
-    if (!event.repeat) canAutoSelect = false;
-    if (event.defaultPrevented || event.isComposing) return;
+    if (!event.repeat) {
+      canAutoSelect = false;
+    }
+    if (event.defaultPrevented) return;
+    if (event.isComposing) return;
+
     const store = source();
     if (store.getState().open) {
-      if (event.key === "Enter") event.preventDefault();
+      if (event.key === "Enter") {
+        event.preventDefault();
+      }
       return;
     }
-    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey)
-      return;
+    if (event.ctrlKey) return;
+    if (event.altKey) return;
+    if (event.shiftKey) return;
+    if (event.metaKey) return;
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     if (
       isFalsyBooleanCallback(
@@ -513,9 +621,11 @@ export function useCombobox(props: ComboboxProps = {}) {
       )
     )
       return;
+
     event.preventDefault();
     store.show();
   };
+
   const onBlur: JSX.FocusEventHandler<HTMLInputElement, FocusEvent> = (
     event,
   ) => {
@@ -528,17 +638,23 @@ export function useCombobox(props: ComboboxProps = {}) {
       ? state.selectedValue
       : undefined,
   );
+
   const composite = useStoreState(source, "compositeElement");
   // A linked store change replaces the scoped provider. Solid can attach the
   // new input before releasing the previous provider's children.
   let instance: object | undefined;
+
   const wrapInstance: WrapInstance = (render) => {
     const token = {};
     instance = token;
-    if (!isServer)
+    if (!isServer) {
       onCleanup(() => {
-        if (instance === token) setElement(undefined);
+        if (instance === token) {
+          setElement(undefined);
+        }
       });
+    }
+
     return (
       <>
         {props.wrapInstance ? props.wrapInstance(render) : render()}
@@ -560,6 +676,7 @@ export function useCombobox(props: ComboboxProps = {}) {
       </>
     );
   };
+
   const rest = omit(
     props,
     "autoSelect",
@@ -575,6 +692,7 @@ export function useCombobox(props: ComboboxProps = {}) {
     "setValueOnClick",
     "autoComplete",
   );
+
   return useComposite<TagName>(
     merge(rest, {
       get store() {
@@ -591,6 +709,7 @@ export function useCombobox(props: ComboboxProps = {}) {
       },
       get "aria-autocomplete"() {
         const value = complete();
+
         return (
           props["aria-autocomplete"] ??
           (isAriaAutoCompleteValue(value) ? value : undefined)
@@ -599,6 +718,7 @@ export function useCombobox(props: ComboboxProps = {}) {
       get "aria-haspopup"() {
         contentRole();
         const popup = getPopupRole(content());
+
         return (
           props["aria-haspopup"] ??
           (typeof popup === "string" ? popup : "listbox")
@@ -633,7 +753,9 @@ export function useCombobox(props: ComboboxProps = {}) {
       },
       moveOnKeyPress(event: KeyboardEvent & { currentTarget: HTMLElement }) {
         if (isFalsyBooleanCallback(props.moveOnKeyPress, event)) return false;
-        if (inline()) setCanInline(true);
+        if (inline()) {
+          setCanInline(true);
+        }
         return true;
       },
       onInput,

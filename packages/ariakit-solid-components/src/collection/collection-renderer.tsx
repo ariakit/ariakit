@@ -126,6 +126,7 @@ const CollectionRendererContext =
 
 function createTask() {
   let raf = 0;
+
   const run = (cb: () => void) => {
     if (raf) return;
     raf = requestAnimationFrame(() => {
@@ -133,10 +134,12 @@ function createTask() {
       cb();
     });
   };
+
   const cancel = () => {
     cancelAnimationFrame(raf);
     raf = 0;
   };
+
   return { run, cancel };
 }
 
@@ -150,11 +153,18 @@ function findNearestIndex<T extends Item = any>(
   while (left <= right) {
     const index = ((left + right) / 2) | 0;
     const value = getValue(index);
-    if (value === target) return index;
-    else if (value < target) left = index + 1;
-    else right = index - 1;
+    if (value === target) {
+      return index;
+    } else if (value < target) {
+      left = index + 1;
+    } else {
+      right = index - 1;
+    }
   }
-  if (left > 0) return left - 1;
+  if (left > 0) {
+    return left - 1;
+  }
+
   return 0;
 }
 
@@ -173,8 +183,11 @@ function getItemId(item: Item, index: number, baseId?: string) {
   invariant(baseId, "CollectionRenderer must be given an `id` prop.");
   if (item && typeof item === "object") {
     const itemObject = getItemObject(item);
-    if (itemObject.id != null) return itemObject.id;
+    if (itemObject.id != null) {
+      return itemObject.id;
+    }
   }
+
   return `${baseId}/${index}`;
 }
 
@@ -186,9 +199,13 @@ function getItem<T extends Item = any>(
     if (index >= items) return null;
     return {} as RawItemProps<T>;
   }
+
   const item = items[index];
   if (!item) return null;
-  if (typeof item === "object") return item as RawItemProps<T>;
+
+  if (typeof item === "object") {
+    return item as RawItemProps<T>;
+  }
   return { value: item } as unknown as RawItemProps<T>;
 }
 
@@ -210,8 +227,10 @@ function getElementSize(element: HTMLElement, horizontal: boolean) {
   if (style.boxSizing === "border-box") {
     return size;
   }
+
   const start = horizontal ? "Left" : "Top";
   const end = horizontal ? "Right" : "Bottom";
+
   return (
     size +
     Number.parseFloat(style[`padding${start}`]) +
@@ -231,17 +250,23 @@ function getItemSize(
   const style = itemObject.style;
   if (style) {
     const size = style[prop];
-    if (typeof size === "number") return size;
+    if (typeof size === "number") {
+      return size;
+    }
     if (typeof size === "string" && size.endsWith("px")) {
       const pixels = Number(size.slice(0, -2));
-      if (Number.isFinite(pixels)) return pixels;
+      if (Number.isFinite(pixels)) {
+        return pixels;
+      }
     }
   }
+
   const items = itemObject.items;
   const hasSameOrientation =
     !itemObject.orientation ||
     (horizontal && itemObject.orientation === "horizontal") ||
     (!horizontal && itemObject.orientation === "vertical");
+
   // When the nested items run along the axis being measured, the item's size is
   // the sum of its children's sizes. When they run along the cross axis (e.g. a
   // horizontal group inside a vertical list), summing would measure the wrong
@@ -255,17 +280,22 @@ function getItemSize(
     if (itemObject.itemSize) {
       return initialSize + itemObject.itemSize * items.length;
     }
+
     const totalSize = items.reduce<number>(
       (sum, item) => sum + getItemSize(item, horizontal),
       initialSize,
     );
-    if (totalSize !== initialSize) return totalSize;
+    if (totalSize !== initialSize) {
+      return totalSize;
+    }
   }
+
   const element =
     fallbackElement !== false ? itemObject.element || fallbackElement : null;
   if (element?.isConnected) {
     return getElementSize(element, horizontal);
   }
+
   // The nested items run along the cross axis, so the item's extent along the
   // measured axis is the largest child extent rather than the sum.
   if (items?.length && !hasSameOrientation) {
@@ -273,8 +303,11 @@ function getItemSize(
       (max, item) => Math.max(max, getItemSize(item, horizontal)),
       0,
     );
-    if (maxSize) return maxSize;
+    if (maxSize) {
+      return maxSize;
+    }
   }
+
   return 0;
 }
 
@@ -287,7 +320,9 @@ function getScrollOffset(scroller: Element | Window, horizontal: boolean) {
 
 function getViewport(scroller: Element) {
   const { defaultView, documentElement } = scroller.ownerDocument;
-  if (scroller === documentElement) return defaultView;
+  if (scroller === documentElement) {
+    return defaultView;
+  }
   return scroller;
 }
 
@@ -301,6 +336,7 @@ function getScrollElement(
   if (typeof scrollElement === "function") {
     return scrollElement(renderer);
   }
+
   const element = scrollElement as HTMLElement | null | undefined;
   if (isElement(element)) {
     return element;
@@ -308,6 +344,7 @@ function getScrollElement(
   if (scrollElement && "current" in scrollElement) {
     return scrollElement.current;
   }
+
   return scrollElement;
 }
 
@@ -328,6 +365,7 @@ function getElementOffset(
     const scrollOffset = getScrollOffset(win, horizontal);
     return scrollOffset + elementOffset;
   }
+
   const scrollOffset = getScrollOffset(scroller, horizontal);
   const view = getScrollerView(scroller, horizontal);
   return (elementOffset - view.start) / view.scale + scrollOffset;
@@ -352,6 +390,7 @@ function getOffsets(
   const scrollSize = horizontal ? scroller.clientWidth : scroller.clientHeight;
   const start = scrollOffset - position;
   const end = start + scrollSize;
+
   return { start, end, position };
 }
 
@@ -412,6 +451,7 @@ function observeShiftedView({
     },
   );
   observer.observe(renderer);
+
   return () => observer.disconnect();
 }
 
@@ -441,12 +481,14 @@ function getScrollerView(scroller: Element, horizontal: boolean) {
   if (getViewport(scroller) !== scroller) {
     return { start: 0, scale: 1 };
   }
+
   const rect = scroller.getBoundingClientRect();
   const rectSize = horizontal ? rect.width : rect.height;
   let layoutSize = 0;
   if (hasOffsetSize(scroller)) {
     layoutSize = getElementSize(scroller, horizontal);
   }
+
   // offsetHeight and offsetWidth round fractional layout sizes, which makes
   // their ratio drift from the scale of a transformed scroll element.
   const scale = layoutSize ? rectSize / layoutSize || 1 : 1;
@@ -472,6 +514,7 @@ function getAnchorPosition(
   const viewport = getViewport(scroller) ?? scroller;
   const scrollOffset = getScrollOffset(viewport, horizontal);
   const start = scrollOffset + (rectStart - view.start) / view.scale;
+
   return { start, end: start + rectSize / view.scale };
 }
 
@@ -498,12 +541,14 @@ function getRevealDistance(
   const clientSize = horizontal ? scroller.clientWidth : scroller.clientHeight;
   const view = getScrollerView(scroller, horizontal);
   const viewEnd = view.start + clientSize * view.scale;
+
   // Compare the edges and their tolerance in scroll-position units, including
   // when a CSS transform scales the rectangles.
   const startDistance = (start - view.start) / view.scale;
   const endDistance = (end - viewEnd) / view.scale;
   const tolerance = getScrollTolerance(scroller);
   if (startDistance >= -tolerance && endDistance <= tolerance) return 0;
+
   // An anchor that is larger than the view stops where it fills the view.
   if (startDistance < 0 && endDistance < 0) {
     return Math.max(startDistance, endDistance);
@@ -511,6 +556,7 @@ function getRevealDistance(
   if (startDistance > 0 && endDistance > 0) {
     return Math.min(startDistance, endDistance);
   }
+
   return 0;
 }
 
@@ -536,25 +582,40 @@ function getItemsEnd<T extends Item>(props: {
 }) {
   const length = getItemsLength(props.items);
   const totalPadding = props.paddingStart + props.paddingEnd;
-  if (!length) return totalPadding;
+  if (!length) {
+    return totalPadding;
+  }
+
   const lastIndex = length - 1;
   const totalGap = lastIndex * props.gap;
   if (props.itemSize != null) {
     return length * props.itemSize + totalGap + totalPadding;
   }
+
   const defaultEnd = length * props.estimatedItemSize + totalGap + totalPadding;
-  if (!props.baseId) return defaultEnd;
+  if (!props.baseId) {
+    return defaultEnd;
+  }
+
   const lastItem = getItem(props.items, lastIndex);
   const lastItemId = getItemId(lastItem, lastIndex, props.baseId);
   const index = props.data.indices.get(lastItemId);
   const lastEnd = index != null && props.data.end[index];
-  if (lastEnd) return lastEnd + props.paddingEnd;
-  if (!Array.isArray(props.items)) return defaultEnd;
+  if (lastEnd) {
+    return lastEnd + props.paddingEnd;
+  }
+  if (!Array.isArray(props.items)) {
+    return defaultEnd;
+  }
+
   const end = props.items.reduce<number>(
     (sum, item) => sum + getItemSize(item, props.horizontal, false),
     0,
   );
-  if (!end) return defaultEnd;
+  if (!end) {
+    return defaultEnd;
+  }
+
   return end + totalGap + totalPadding;
 }
 
@@ -580,9 +641,10 @@ function getData<T extends Item>(props: {
 
   // Only mounted rows and items with their own size information can change the
   // layout. Reading the size of an element is expensive, so read it once.
-  function measure(itemId: string) {
+  const measure = (itemId: string) => {
     const index = indices.get(itemId);
     if (index == null) return;
+
     const item = getItem(props.items, index);
     const previous = data.sizes.get(itemId);
     let size = getItemSize(item, props.horizontal, props.elements.get(itemId));
@@ -599,17 +661,25 @@ function getData<T extends Item>(props: {
         size = prevSize;
       }
     }
+
     // Keep measured sizes by id across reorders and filtering. Reconstructing
     // them from the offsets introduces rounding errors on subsequent passes.
     // https://github.com/ariakit/ariakit/issues/7792
     if (size && size !== previous) {
-      if (sizes === data.sizes) sizes = new Map(sizes);
+      if (sizes === data.sizes) {
+        sizes = new Map(sizes);
+      }
       sizes.set(itemId, size);
     }
+  };
+
+  for (const id of props.sizedItems) {
+    measure(id);
   }
-  for (const id of props.sizedItems) measure(id);
   for (const id of props.elements.keys()) {
-    if (!props.sizedItems.has(id)) measure(id);
+    if (!props.sizedItems.has(id)) {
+      measure(id);
+    }
   }
 
   if (
@@ -627,7 +697,9 @@ function getData<T extends Item>(props: {
   const end = new Float64Array(length);
   for (const [id, size] of sizes) {
     const index = indices.get(id);
-    if (index != null) end[index] = size;
+    if (index != null) {
+      end[index] = size;
+    }
   }
 
   // Compute the average in list order, independent of the order in which items
@@ -639,6 +711,7 @@ function getData<T extends Item>(props: {
     averageSize = (averageSize * sizesCount + size) / (sizesCount + 1);
     sizesCount += 1;
   }
+
   let offset = paddingStart;
   for (let index = 0; index < length; index += 1) {
     start[index] = offset;
@@ -646,6 +719,7 @@ function getData<T extends Item>(props: {
     end[index] = offset;
     offset += gap;
   }
+
   return {
     indices,
     sizes,
@@ -671,6 +745,7 @@ export function useCollectionRenderer<T extends Item = any>(
       process.env.NODE_ENV !== "production" &&
         "CollectionRenderer must be either wrapped in a Collection component or be given an `items` prop.",
     );
+
     return items;
   });
 
@@ -692,10 +767,12 @@ export function useCollectionRenderer<T extends Item = any>(
     { ownedWrite: true },
   );
   const ref = createMergedRef(props, setElement);
+
   // A Solid ref can run before insertion. A popup can also mount an empty
   // renderer while hidden. Resolve its scroller after the items reach the DOM,
   // before the popup presents the selected item.
   const [renderer, setRenderer] = createSignal<HTMLDivElement>();
+
   createEffect(
     () => (getItemsLength(items()) ? element() : undefined),
     (node) => {
@@ -703,8 +780,11 @@ export function useCollectionRenderer<T extends Item = any>(
       // single nested list can be much taller than the estimate for a row.
       if (node && elements.size && untrack(() => itemIndices().hasGroups)) {
         const next = untrack(() => computeData(data()));
-        if (next) setData(next);
+        if (next) {
+          setData(next);
+        }
       }
+
       setRenderer(node);
     },
   );
@@ -713,16 +793,24 @@ export function useCollectionRenderer<T extends Item = any>(
   // different for each nested list. A resolver can itself read signals.
   const explicitScroller = createMemo(() => {
     const target = props.scrollElement;
-    if (target === undefined) return parent()?.scroller;
+    if (target === undefined) {
+      return parent()?.scroller;
+    }
+
     const node = renderer();
     return node ? getScrollElement(node, target) : null;
   });
+
   const [scroller, setScroller] = createSignal(() => {
     const target = explicitScroller();
-    if (target !== undefined) return target;
+    if (target !== undefined) {
+      return target;
+    }
+
     const node = renderer();
     return node ? getScrollingElement(node) : null;
   });
+
   // A nearer ancestor can gain or lose overflow as the list or its available
   // space changes. Switching scrollers can resize the observed boxes again, so
   // wait for a new frame.
@@ -732,7 +820,9 @@ export function useCollectionRenderer<T extends Item = any>(
       target: explicitScroller() === undefined && scroller(),
     }),
     ({ node, target }) => {
-      if (!node || !target) return;
+      if (!node) return;
+      if (!target) return;
+
       const task = createTask();
       const observer = new ResizeObserver(() => {
         task.run(() => setScroller(getScrollingElement(node)));
@@ -741,6 +831,7 @@ export function useCollectionRenderer<T extends Item = any>(
         observer.observe(box);
         if (box === target) break;
       }
+
       return () => {
         task.cancel();
         observer.disconnect();
@@ -751,7 +842,9 @@ export function useCollectionRenderer<T extends Item = any>(
   const view = createMemo(() => {
     const node = renderer();
     const target = scroller();
-    if (!node || !target) return;
+    if (!node) return;
+    if (!target) return;
+
     const axis = horizontal();
     // A nested list can change overscan and inherit a new scroller in the same
     // update. Never render that range with the old scroller's offsets.
@@ -760,6 +853,7 @@ export function useCollectionRenderer<T extends Item = any>(
       equals: shallowEqual,
     });
     const update = (next = read()) => setOffsets(next);
+
     return {
       renderer: node,
       scroller: target,
@@ -775,6 +869,7 @@ export function useCollectionRenderer<T extends Item = any>(
     ownedWrite: true,
   });
   let observer: ResizeObserver | undefined;
+
   createEffect(
     () => props.itemSize == null,
     (measure) => {
@@ -788,6 +883,7 @@ export function useCollectionRenderer<T extends Item = any>(
       for (const element of elements.values()) {
         observer.observe(element, elementObserverOptions);
       }
+
       return () => {
         task.cancel();
         observer?.disconnect();
@@ -800,7 +896,10 @@ export function useCollectionRenderer<T extends Item = any>(
     const indices = new Map<string, number>();
     const sizedItems = new Set<string>();
     let hasGroups = false;
-    if (props.itemSize != null) return { indices, sizedItems, hasGroups };
+    if (props.itemSize != null) {
+      return { indices, sizedItems, hasGroups };
+    }
+
     const list = items();
     const id = baseId();
     const length = getItemsLength(list);
@@ -808,13 +907,19 @@ export function useCollectionRenderer<T extends Item = any>(
       const item = getItem(list, index);
       const itemId = getItemId(item, index, id);
       indices.set(itemId, index);
+
       const object = getItemObject(item);
-      if (object.items?.length) hasGroups = true;
-      if (object.style || object.items || object.element)
+      if (object.items?.length) {
+        hasGroups = true;
+      }
+      if (object.style || object.items || object.element) {
         sizedItems.add(itemId);
+      }
     }
+
     return { indices, sizedItems, hasGroups };
   });
+
   const computeData = (data: Data) =>
     getData({
       ...itemIndices(),
@@ -826,6 +931,7 @@ export function useCollectionRenderer<T extends Item = any>(
       paddingStart: paddingStart(),
       estimatedItemSize: estimatedItemSize(),
     });
+
   const initialData = untrack(() => {
     const cached: Data = parent()?.childrenData.get(baseId()) ?? {
       indices: new Map(),
@@ -837,9 +943,13 @@ export function useCollectionRenderer<T extends Item = any>(
       start: new Float64Array(),
       end: new Float64Array(),
     };
-    if (props.itemSize != null) return cached;
+    if (props.itemSize != null) {
+      return cached;
+    }
+
     return computeData(cached) ?? cached;
   });
+
   const [data, setData] = createSignal<Data>(initialData);
   const totalSize = createMemo(() =>
     getItemsEnd({
@@ -868,18 +978,23 @@ export function useCollectionRenderer<T extends Item = any>(
   // estimates with measured sizes. There is no previous position to preserve
   // until those passes finish or a scroll is requested.
   let initialLayout = true;
+
   createEffect(renderer, (node) => {
     initialLayout = true;
     if (!node) return;
+
     queueMicrotask(() => {
       initialLayout = false;
     });
   });
+
   let anchorReleased = false;
+
   const getAnchorElement = () => {
     if (anchorReleased) return null;
     const anchor = store()?.item(props.unstable_anchorId)?.element;
     if (!anchor) return null;
+
     for (const [id, element] of elements) {
       if (!element.contains(anchor)) continue;
       if (!data().indices.has(id)) {
@@ -889,8 +1004,10 @@ export function useCollectionRenderer<T extends Item = any>(
         anchorFirstLayouts.set(anchor, firstLayouts + 1);
         return null;
       }
+
       return anchor;
     }
+
     return null;
   };
 
@@ -903,6 +1020,7 @@ export function useCollectionRenderer<T extends Item = any>(
       if (!current) return;
       const { renderer, scroller, horizontal, update } = current;
       let cancelScroll: (() => void) | undefined;
+
       const unsubscribe = subscribeScrollIntoView(
         renderer,
         ({ element, isCurrent }) => {
@@ -911,16 +1029,21 @@ export function useCollectionRenderer<T extends Item = any>(
           const view = getWindow(scroller);
           const style = view.getComputedStyle(scroller);
           if (style.scrollBehavior !== "smooth") return;
+
           const distance = getRevealDistance(element, scroller, horizontal);
           if (!distance) return;
+
           const nearest = getScrollingElement(element.parentElement, {
             axis: horizontal ? "x" : "y",
             stopAt: scroller,
           });
           if (nearest !== scroller) return;
+
           const viewport = getViewport(scroller);
           if (!viewport) return;
+
           let idleTimeout = 0;
+
           const onScroll = () => {
             view.clearTimeout(idleTimeout);
             // Older engines have no scrollend event. Allow a 100 ms gap in
@@ -928,23 +1051,28 @@ export function useCollectionRenderer<T extends Item = any>(
             // https://github.com/ariakit/ariakit/pull/7837#discussion_r4240176150
             idleTimeout = view.setTimeout(onScrollEnd, 100);
           };
+
           const cancel = () => {
             view.clearTimeout(idleTimeout);
             viewport.removeEventListener("scroll", onScroll);
             viewport.removeEventListener("scrollend", onScrollEnd);
             viewport.removeEventListener("pointerdown", cancel);
           };
+
           const onScrollEnd = () => {
             cancel();
             if (!isCurrent()) return;
             if (getAnchorElement() !== element) return;
+
             const nearest = getScrollingElement(element.parentElement, {
               axis: horizontal ? "x" : "y",
               stopAt: scroller,
             });
             if (nearest !== scroller) return;
+
             const distance = getRevealDistance(element, scroller, horizontal);
             if (!distance) return;
+
             scroller.scrollTo({
               [horizontal ? "left" : "top"]:
                 getScrollOffset(scroller, horizontal) + distance,
@@ -952,6 +1080,7 @@ export function useCollectionRenderer<T extends Item = any>(
             });
             update();
           };
+
           // A new move renews the anchor even when its active id is unchanged.
           // https://github.com/ariakit/ariakit/pull/7837#discussion_r4239950657
           anchorReleased = false;
@@ -960,11 +1089,13 @@ export function useCollectionRenderer<T extends Item = any>(
           } else {
             viewport.addEventListener("scroll", onScroll, { passive: true });
           }
+
           viewport.addEventListener("pointerdown", cancel, { passive: true });
           cancelScroll = cancel;
           return cancel;
         },
       );
+
       return () => {
         cancelScroll?.();
         unsubscribe();
@@ -985,14 +1116,19 @@ export function useCollectionRenderer<T extends Item = any>(
       if (itemSize != null) return;
       if (anchorId == null) return;
       if (!scroller) return;
+
       const viewport = getViewport(scroller);
       if (!viewport) return;
+
       anchorReleased = false;
+
       const release = () => {
         anchorReleased = true;
       };
+
       viewport.addEventListener("wheel", release, { passive: true });
       viewport.addEventListener("touchmove", release, { passive: true });
+
       return () => {
         viewport.removeEventListener("wheel", release);
         viewport.removeEventListener("touchmove", release);
@@ -1022,6 +1158,7 @@ export function useCollectionRenderer<T extends Item = any>(
           firstLayouts: anchorFirstLayouts.get(anchor) ?? 0,
         });
       }
+
       setData(nextData);
     },
   );
@@ -1031,25 +1168,32 @@ export function useCollectionRenderer<T extends Item = any>(
   createEffect(data, (data) => {
     const anchor = untrack(pendingAnchor);
     if (anchor?.data !== data) return;
+
     setPendingAnchor(undefined);
     const current = untrack(view);
-    if (!current || current.scroller !== anchor.scroller) return;
+    if (!current) return;
+    if (current.scroller !== anchor.scroller) return;
+
     const { horizontal } = current;
     const { element, scroller: anchorScroller, position: previous } = anchor;
     if (!element.isConnected) return;
+
     const firstLayouts = anchorFirstLayouts.get(element) ?? 0;
     if (firstLayouts !== anchor.firstLayouts) return;
+
     const scrollStart = getScrollOffset(anchorScroller, horizontal);
     const scrollSize = horizontal
       ? anchorScroller.clientWidth
       : anchorScroller.clientHeight;
     const tolerance = getScrollTolerance(anchorScroller);
+
     const wasInViewAt = (scrollOffset: number) => {
       return (
         previous.start >= scrollOffset - tolerance &&
         previous.end <= scrollOffset + scrollSize + tolerance
       );
     };
+
     // Only an anchor that was fully in view stays in view. A scroll to an
     // anchor that was out of view, or that the user left partly in view, would
     // move the items that the user is looking at. The scroll position from the
@@ -1082,6 +1226,7 @@ export function useCollectionRenderer<T extends Item = any>(
         });
       }
     }
+
     // The scroll event arrives on a later frame. Until then, the visible items
     // would be calculated from the new sizes and the previous scroll position.
     const scrollOffset = getScrollOffset(anchorScroller, horizontal);
@@ -1095,6 +1240,7 @@ export function useCollectionRenderer<T extends Item = any>(
       const start = itemSize * index + gap() * index + paddingStart();
       return prop === "start" ? start : start + itemSize;
     }
+
     const item = getItem(items(), index);
     const itemId = getItemId(item, index, baseId());
     const layout = data();
@@ -1106,27 +1252,39 @@ export function useCollectionRenderer<T extends Item = any>(
     (previous) => {
       // Apply the measured sizes to the current rows first. Measuring a new
       // window at the old scroll offset would include rows the user never sees.
-      if (previous && pendingAnchor()) return previous;
+      if (previous && pendingAnchor()) {
+        return previous;
+      }
+
       const current = view()?.offsets();
       const list = items();
       const length = getItemsLength(list);
       if (!current?.end || (!data().indices.size && props.itemSize == null)) {
-        if (previous) return previous;
+        if (previous) {
+          return previous;
+        }
+
         const count = props.initialItems ?? 0;
+
         return Array.from(
           { length: Math.min(length, Math.abs(count)) },
           (_, index) => (count < 0 ? length - index - 1 : index),
         );
       }
+
       // After filtering, the old layout has no offsets for restored rows.
       // Searching it would treat every missing offset as zero and mount
       // offscreen rows until the measurement effect publishes the new layout.
       if (props.itemSize == null && data().indices !== itemIndices().indices) {
         return previous ?? [];
       }
+
       const first = findNearestIndex(list, current.start, getItemOffset);
       let last = first;
-      while (last < length && getItemOffset(last) < current.end) last++;
+      while (last < length && getItemOffset(last) < current.end) {
+        last++;
+      }
+
       const extra = last > first ? overscan() : 0;
       const start = Math.max(first - extra, 0);
       const end = Math.min(last + extra, length);
@@ -1138,11 +1296,17 @@ export function useCollectionRenderer<T extends Item = any>(
   const visibleIndices = createMemo(
     () => {
       const indices = defaultVisibleIndices();
-      if (!props.persistentIndices) return indices;
+      if (!props.persistentIndices) {
+        return indices;
+      }
+
       const all = new Set(indices);
       for (const index of props.persistentIndices) {
-        if (index >= 0) all.add(index);
+        if (index >= 0) {
+          all.add(index);
+        }
       }
+
       return Array.from(all).sort((a, b) => a - b);
     },
     { equals: shallowEqual },
@@ -1170,6 +1334,7 @@ export function useCollectionRenderer<T extends Item = any>(
           )
             return;
         }
+
         current.update(next);
       },
       {
@@ -1177,6 +1342,7 @@ export function useCollectionRenderer<T extends Item = any>(
       },
     );
     observer.observe(renderer);
+
     return () => observer.disconnect();
   });
 
@@ -1186,14 +1352,18 @@ export function useCollectionRenderer<T extends Item = any>(
       if (!current) return;
       const viewport = getViewport(current.scroller);
       if (!viewport) return;
+
       const task = createTask();
+
       const onScroll = (event: Event) => {
         task.run(() => {
           if (isFalsyBooleanCallback(renderOnScroll(), event)) return;
           current.update();
         });
       };
+
       viewport.addEventListener("scroll", onScroll, { passive: true });
+
       return () => {
         task.cancel();
         viewport.removeEventListener("scroll", onScroll);
@@ -1208,26 +1378,34 @@ export function useCollectionRenderer<T extends Item = any>(
       const { scroller, update } = current;
       const viewport = getViewport(scroller);
       if (!viewport) return;
+
       const task = createTask();
+
       const onResize = () => {
         task.run(() => {
           if (isFalsyBooleanCallback(renderOnResize(), scroller)) return;
           update();
         });
       };
+
       if (viewport === scroller) {
         let firstRun = true;
         const observer = new ResizeObserver(() => {
-          if (!firstRun) onResize();
+          if (!firstRun) {
+            onResize();
+          }
           firstRun = false;
         });
         observer.observe(scroller);
+
         return () => {
           task.cancel();
           observer.disconnect();
         };
       }
+
       viewport.addEventListener("resize", onResize, { passive: true });
+
       return () => {
         task.cancel();
         viewport.removeEventListener("resize", onResize);
@@ -1250,6 +1428,7 @@ export function useCollectionRenderer<T extends Item = any>(
       const end = (indices[indices.length - 1] ?? -1) + 1;
       const previous = Math.min(start - 1 + extra, length - 1);
       const next = Math.max(end - extra, 0);
+
       return {
         canSkipRender,
         previousEnd: start > 0 ? getItemOffset(previous, "end") : null,
@@ -1260,17 +1439,20 @@ export function useCollectionRenderer<T extends Item = any>(
     },
     { equals: shallowEqual },
   );
+
   createEffect(
     boundaries,
     ({ current, previousEnd, nextStart, totalSize, canSkipRender }) => {
       if (!current) return;
       const { renderer, scroller, horizontal } = current;
+
       const onEnter = () => {
         const next = getOffsets(renderer, scroller, horizontal);
         if (canSkipRender && !hasMoved(next, current.offsets(), scroller))
           return;
         current.update(next);
       };
+
       const params = { renderer, scroller, horizontal, onEnter };
       const cleanups: Array<() => void> = [];
       if (previousEnd != null) {
@@ -1287,6 +1469,7 @@ export function useCollectionRenderer<T extends Item = any>(
           observeShiftedView({ ...params, direction: -1, distance }),
         );
       }
+
       return () => {
         for (const cleanup of cleanups) {
           cleanup();
@@ -1307,32 +1490,42 @@ export function useCollectionRenderer<T extends Item = any>(
     for (const index of visibleIndices()) {
       const item = getItem(items(), index);
       if (!item) continue;
+
       const id = getItemId(item, index, baseId());
       const prev = byIndex.get(index);
       rows.push(
         prev?.item === item && prev.id === id ? prev : { id, item, index },
       );
     }
+
     return rows;
   });
 
-  function createItemProps(row: () => Row) {
+  const createItemProps = (row: () => Row) => {
     // The key owns the DOM registration. Reading the id from the node here
     // would depend on Solid's attribute/ref order.
     const id = untrack(row).id;
     let element: HTMLElement | undefined;
+
     const ref = (node: HTMLElement) => {
       if (element === node) return;
-      if (element) observer?.unobserve(element);
+      if (element) {
+        observer?.unobserve(element);
+      }
       element = node;
       elements.set(id, node);
       observer?.observe(node, elementObserverOptions);
-      if (observer) updateElements(undefined);
+      if (observer) {
+        updateElements(undefined);
+      }
     };
+
     onCleanup(() => {
       if (!element) return;
       observer?.unobserve(element);
-      if (elements.get(id) === element) elements.delete(id);
+      if (elements.get(id) === element) {
+        elements.delete(id);
+      }
     });
 
     // The row can move or receive new data without remounting its children.
@@ -1354,17 +1547,22 @@ export function useCollectionRenderer<T extends Item = any>(
           left: horizontal() ? offset : "0px",
           top: horizontal() ? "0px" : offset,
         };
-        if (width != null)
+        if (width != null) {
           result.width = typeof width === "number" ? `${width}px` : width;
-        if (height != null)
+        }
+        if (height != null) {
           result.height = typeof height === "number" ? `${height}px` : height;
-        if (size != null)
+        }
+        if (size != null) {
           result[horizontal() ? "width" : "height"] = `${size}px`;
+        }
+
         return result;
       },
     });
+
     return itemProps as ItemProps<T>;
-  }
+  };
 
   const providerValue: CollectionRendererContextValue = {
     get store() {
@@ -1381,8 +1579,12 @@ export function useCollectionRenderer<T extends Item = any>(
     },
     childrenData: new Map(),
   };
+
   const wrapInstance: WrapInstance = (render) => {
-    if (!isServer) onCleanup(() => setElement(undefined));
+    if (!isServer) {
+      onCleanup(() => setElement(undefined));
+    }
+
     return (
       <CollectionRendererContext value={providerValue}>
         {props.wrapInstance ? props.wrapInstance(render) : render()}
@@ -1410,6 +1612,7 @@ export function useCollectionRenderer<T extends Item = any>(
     "unstable_anchorId",
     "children",
   );
+
   return merge(rest, {
     get id() {
       return baseId();
@@ -1424,6 +1627,7 @@ export function useCollectionRenderer<T extends Item = any>(
       if (typeof style === "string") {
         return `flex:none;position:relative;${property}:${size};${style}`;
       }
+
       return { flex: "none", position: "relative", [property]: size, ...style };
     },
     wrapInstance,

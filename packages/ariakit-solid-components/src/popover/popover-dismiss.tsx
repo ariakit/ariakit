@@ -16,6 +16,7 @@ export function usePopoverDismiss<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function usePopoverDismiss(props: PopoverDismissProps = {}) {
   const context = usePopoverScopedContext();
+
   return useDialogDismiss(
     merge(props, {
       get store() {

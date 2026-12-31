@@ -46,10 +46,12 @@ function isBackdropEvent(event: Event) {
 // closes.
 function createCloseRequests() {
   const [count, setCount] = createSignal(0);
+
   const onClose = (event: Event) => {
     event.preventDefault();
     setCount((count) => count + 1);
   };
+
   return [count, onClose] as const;
 }
 
@@ -64,6 +66,7 @@ function CloseRequests(props: CloseRequestsProps) {
 
 function ActionsMenu() {
   const [count, onClose] = createCloseRequests();
+
   return (
     <section>
       <CloseRequests label="Actions" count={count()} />
@@ -80,6 +83,7 @@ function ActionsMenu() {
 
 function ProfileHovercard() {
   const [count, onClose] = createCloseRequests();
+
   return (
     <section>
       <CloseRequests label="Profile" count={count()} />
@@ -98,6 +102,7 @@ function ProfileHovercard() {
 
 function BoldTooltip() {
   const [count, onClose] = createCloseRequests();
+
   return (
     <section>
       <CloseRequests label="Bold" count={count()} />
@@ -119,6 +124,7 @@ function BoldTooltip() {
 
 function FruitComboboxSelect() {
   const [count, onClose] = createCloseRequests();
+
   return (
     <section>
       <CloseRequests label="Fruit" count={count()} />
@@ -137,6 +143,7 @@ function FruitComboboxSelect() {
 
 function FruitSelect() {
   const [count, onClose] = createCloseRequests();
+
   return (
     <section>
       <CloseRequests label="Dessert" count={count()} />
@@ -155,6 +162,7 @@ function FruitSelect() {
 
 function FruitCombobox() {
   const [count, onClose] = createCloseRequests();
+
   return (
     <section>
       <CloseRequests label="Snack" count={count()} />
@@ -173,6 +181,7 @@ function FruitCombobox() {
 
 function SearchableFruitComboboxSelect() {
   const [count, onClose] = createCloseRequests();
+
   return (
     <section>
       <CloseRequests label="Smoothie" count={count()} />
@@ -194,6 +203,7 @@ function SearchableFruitComboboxSelect() {
 
 function BlockMenuCombobox() {
   const [count, onClose] = createCloseRequests();
+
   return (
     <section>
       <CloseRequests label="Add block" count={count()} />
@@ -254,6 +264,7 @@ function OrderDialog() {
 // last.
 function NoticeDialog() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <section>
       <Ariakit.Button onClick={() => setOpen(true)}>Open notice</Ariakit.Button>
@@ -311,6 +322,7 @@ function GarnishTooltipCombobox() {
 // first. One Escape must still close only the popover.
 function WelcomeDialog() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <section>
       <Ariakit.Button onClick={() => setOpen(true)}>
@@ -342,10 +354,12 @@ function WelcomeDialog() {
 function ReminderDialog() {
   const [open, setOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   const matches = () =>
     fruits.filter((fruit) =>
       fruit.toLowerCase().includes(value().toLowerCase()),
     );
+
   return (
     <section>
       <Ariakit.Button onClick={() => setOpen(true)}>
@@ -386,6 +400,7 @@ function ReminderDialog() {
 function OfferDialog() {
   const [open, setOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section>
       <Ariakit.Button onClick={() => setOpen(true)}>Open offer</Ariakit.Button>
@@ -420,6 +435,7 @@ function OfferDialog() {
 function RecipeDialog() {
   const [open, setOpen] = createSignal(false);
   const [comment, setComment] = createSignal("");
+
   return (
     <section>
       <Ariakit.Button onClick={() => setOpen(true)}>Open recipe</Ariakit.Button>
@@ -461,6 +477,7 @@ function BannerDialog() {
   const [filledRegion, setFilledRegion] = createSignal<HTMLElement | null>(
     null,
   );
+
   return (
     <section>
       <Ariakit.Button onClick={() => setOpen(true)}>Open banner</Ariakit.Button>
@@ -499,6 +516,7 @@ function BannerDialog() {
 function CouponDialog() {
   const [open, setOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Jam counter">
       <Ariakit.Button onClick={() => setOpen(true)}>Open coupon</Ariakit.Button>
@@ -535,6 +553,7 @@ function VoucherDialog() {
   const [open, setOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
   const [slot, setSlot] = createSignal<HTMLElement | null>(null);
+
   return (
     <section aria-label="Syrup counter">
       <Ariakit.Button onClick={() => setOpen(true)}>
@@ -574,6 +593,7 @@ function TicketDialog() {
   const [open, setOpen] = createSignal(false);
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Honey counter">
       <Ariakit.Button onClick={() => setOpen(true)}>Open ticket</Ariakit.Button>
@@ -616,6 +636,7 @@ function TicketDialog() {
 // listbox.
 function TipPopover() {
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Tea counter">
       <Ariakit.PopoverProvider>
@@ -648,6 +669,7 @@ function TipPopover() {
 // wrapper, so one Escape must still close only the listbox.
 function ExtrasMenu() {
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Juice counter">
       <Ariakit.MenuProvider>
@@ -682,6 +704,7 @@ function ExtrasMenu() {
 function ReceiptPopover() {
   const [preferencesOpen, setPreferencesOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Cider counter">
       <Ariakit.PopoverProvider>
@@ -725,6 +748,7 @@ function ReceiptPopover() {
 function FlyerDialog() {
   const [open, setOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Milk counter">
       <Ariakit.Button onClick={() => setOpen(true)}>Open flyer</Ariakit.Button>
@@ -760,6 +784,7 @@ function FlyerDialog() {
 // click on it must close both popups.
 function LeafletPopover() {
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Butter counter">
       <Ariakit.PopoverProvider>
@@ -797,6 +822,7 @@ function PosterDialog() {
   const [open, setOpen] = createSignal(false);
   const [optionsOpen, setOptionsOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Cream counter">
       <Ariakit.Button onClick={() => setOpen(true)}>Open poster</Ariakit.Button>
@@ -842,6 +868,7 @@ function PosterDialog() {
 function SignDialog() {
   const [open, setOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Yogurt counter">
       <Ariakit.Button onClick={() => setOpen(true)}>Open sign</Ariakit.Button>
@@ -875,6 +902,7 @@ function SignDialog() {
 // must mark the new backdrop too, so a click on it must close both popups.
 function BadgePopover() {
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Kefir counter">
       <Ariakit.PopoverProvider>
@@ -911,6 +939,7 @@ function PlacardDialog() {
   const [open, setOpen] = createSignal(false);
   const [choicesOpen, setChoicesOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Custard counter">
       <Ariakit.Button onClick={() => setOpen(true)}>
@@ -966,6 +995,7 @@ const raisedPopupStyle = {
 // backdrop in the counter that has a color.
 function DimBackdrop(props: JSX.IntrinsicElements["div"]) {
   const style = () => (typeof props.style === "object" ? props.style : {});
+
   return (
     <section
       {...(props as JSX.IntrinsicElements["section"])}
@@ -983,6 +1013,7 @@ function DimBackdrop(props: JSX.IntrinsicElements["div"]) {
 function PennantDialog() {
   const [open, setOpen] = createSignal(false);
   const [value, setValue] = createSignal("");
+
   return (
     <section aria-label="Ghee counter">
       <Ariakit.Button onClick={() => setOpen(true)}>
@@ -1050,6 +1081,7 @@ function InvoiceDialog({
   const moved = () => !!value();
   const portal = () =>
     move === "toPortalNode" || (move === "toPortal" ? moved() : !moved());
+
   const Note = () => (
     <Show when={noteOpen()}>
       <Ariakit.Dialog
@@ -1074,6 +1106,7 @@ function InvoiceDialog({
       </Ariakit.Dialog>
     </Show>
   );
+
   return (
     <section aria-label={`${field} counter`}>
       <Ariakit.Button onClick={() => setOpen(true)}>
@@ -1110,6 +1143,7 @@ function InvoiceDialog({
 function ShadowLabelDialog() {
   const [open, setOpen] = createSignal(false);
   const [portal, setPortal] = createSignal(false);
+
   return (
     <section aria-label="Rice counter">
       <ShadowRoot name="label">
@@ -1141,9 +1175,11 @@ interface ShadowRootProps {
 // mounts, so the children render after that.
 function ShadowRoot(props: ShadowRootProps) {
   const [root, setRoot] = createSignal<ShadowRoot | null>(null);
-  function setHost(host: HTMLDivElement) {
+
+  const setHost = (host: HTMLDivElement) => {
     setRoot(host.attachShadow({ mode: "open" }));
-  }
+  };
+
   return (
     <>
       <div ref={setHost} data-shadow-host={props.name} />
@@ -1160,6 +1196,7 @@ function ShadowRoot(props: ShadowRootProps) {
 // the next one must close only the dialog in the document.
 function MemoDialog() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <section>
       <Ariakit.Button onClick={() => setOpen(true)}>Open memo</Ariakit.Button>

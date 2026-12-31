@@ -14,10 +14,12 @@ function InvitationForm(props: { onClose: () => void }) {
   if (!form) {
     throw new Error("Missing invitation form");
   }
+
   const submitting = ak.useStoreState(form, "submitting");
   const [locked, setLocked] = createSignal(false);
   const [pending, setPending] = createSignal<Invitation>();
   const [sent, setSent] = createSignal("");
+
   const protectDraft = (event: Event) => {
     if (locked()) {
       event.preventDefault();
@@ -83,6 +85,7 @@ function InvitationForm(props: { onClose: () => void }) {
 
 export default function Example() {
   const [open, setOpen] = createSignal(true);
+
   return (
     <ak.FormProvider defaultValues={{ user: { email: "" } }}>
       {open() ? (

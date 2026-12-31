@@ -14,6 +14,7 @@ interface ShadowHostProps {
 // hosts a Solid app does.
 function ShadowHost(props: ShadowHostProps) {
   const [root, setRoot] = createSignal<ShadowRoot>();
+
   return (
     <div
       ref={(host) => {

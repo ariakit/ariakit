@@ -31,8 +31,10 @@ export function splitValueByDelimiter(value: string, delimiters: Delimiter[]) {
       match = matchDelimiter(value, delimiter);
     }
     if (!match) continue;
+
     return value.split(delimiter);
   }
+
   return [];
 }
 
@@ -47,6 +49,7 @@ function matchDelimiter(
     if (index === -1) return null;
     return { index, length: delimiter.length };
   }
+
   const match = value.match(delimiter);
   if (!match) return null;
   return { index: match.index, length: match[0].length };
@@ -54,9 +57,11 @@ function matchDelimiter(
 
 export function useTouchDevice() {
   const [touch, setTouch] = createSignal(false);
+
   onSettled(() => {
     setTouch(isTouchDevice());
   });
+
   return touch;
 }
 
@@ -72,6 +77,7 @@ export function useTagSource(
       process.env.NODE_ENV !== "production" &&
         `${component} must receive a \`store\` prop or be wrapped in a TagProvider component.`,
     );
+
     return store;
   };
 }
@@ -81,12 +87,15 @@ export function useElementId(element: () => HTMLElement | null) {
   const [id, setId] = createSignal(() => {
     const node = element();
     if (!node) return;
+
     const observer = new (getWindow(node).MutationObserver)(() =>
       setId(node.id),
     );
     observer.observe(node, { attributeFilter: ["id"] });
     onCleanup(() => observer.disconnect());
+
     return node.id;
   });
+
   return id;
 }

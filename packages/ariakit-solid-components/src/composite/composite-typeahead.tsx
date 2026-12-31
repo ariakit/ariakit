@@ -39,6 +39,7 @@ function getTypeaheadState(store: CompositeStore) {
     typeaheadState = { chars: "", cleanupTimeout: 0 };
     typeaheadStates.set(store, typeaheadState);
   }
+
   return typeaheadState;
 }
 
@@ -52,9 +53,11 @@ function isValidTypeaheadEvent(
 ) {
   const target = event.target as HTMLElement | null;
   if (target && isTextField(target)) return false;
+
   // If the spacebar is pressed, we'll only consider it a valid typeahead event
   // if there were already other characters typed.
   if (event.key === " " && typeaheadState.chars.length) return true;
+
   return (
     event.key.length === 1 &&
     !event.ctrlKey &&
@@ -68,6 +71,7 @@ function isSelfTargetOrItem(event: KeyboardEvent, items: CompositeStoreItem[]) {
   if (isSelfTarget(event)) return true;
   const target = event.target as HTMLElement | null;
   if (!target) return false;
+
   const isItem = items.some((item) => item.element === target);
   return isItem;
 }
@@ -87,6 +91,7 @@ function itemTextStartsWith(item: CompositeStoreItem, text: string) {
       // value property as a fallback for the typeahead text content.
       ("value" in item && (item.value as string | undefined)));
   if (!itemText) return false;
+
   return normalizeString(itemText)
     .trim()
     .toLowerCase()
@@ -106,15 +111,26 @@ function getSameInitialItems({
   items,
   typeaheadState,
 }: GetSameInitialItemsParams) {
-  if (!activeId) return items;
+  if (!activeId) {
+    return items;
+  }
+
   const activeItem = items.find((item) => item.id === activeId);
-  if (!activeItem) return items;
-  if (!itemTextStartsWith(activeItem, char)) return items;
+  if (!activeItem) {
+    return items;
+  }
+  if (!itemTextStartsWith(activeItem, char)) {
+    return items;
+  }
+
   const { chars } = typeaheadState;
   // Keep a matching multi-character query; otherwise repeated initials cycle by
   // collapsing "oo" to "o" and rotating earlier matches after the active item.
-  if (chars !== char && itemTextStartsWith(activeItem, chars)) return items;
+  if (chars !== char && itemTextStartsWith(activeItem, chars)) {
+    return items;
+  }
   typeaheadState.chars = char;
+
   return flipItems(
     items.filter((item) => itemTextStartsWith(item, char)),
     activeId,
@@ -133,24 +149,28 @@ export function useCompositeTypeahead(props: CompositeTypeaheadProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "CompositeTypeahead must be wrapped in a Composite component.",
     );
+
     return store;
   });
+
   // We have to listen to the event in the capture phase because the event might
   // be handled by a child component. For example, the space key may trigger a
   // click event on a child component. We need to prevent this behavior if the
   // character is a valid typeahead key.
-  function onKeyDownCapture(event: KeyboardEvent) {
+  const onKeyDownCapture = (event: KeyboardEvent) => {
     callEvent(
       props.onKeyDownCapture,
       event as Parameters<JSX.EventHandler<HTMLType, KeyboardEvent>>[0],
     );
     if (event.defaultPrevented) return;
     if (props.typeahead === false) return;
+
     const composite = store();
     const typeaheadState = getTypeaheadState(composite);
     if (!isValidTypeaheadEvent(event, typeaheadState)) {
       return clearChars(typeaheadState);
     }
+
     const { renderedItems, items, activeId } = composite.getState();
     // We typically want to use the rendered items, as they're already sorted.
     // However, the composite list might be unmounted or virtualized, in which
@@ -162,11 +182,13 @@ export function useCompositeTypeahead(props: CompositeTypeaheadProps = {}) {
       return clearChars(typeaheadState);
     }
     event.preventDefault();
+
     // Restart the 500ms window so consecutive keys form one search.
     window.clearTimeout(typeaheadState.cleanupTimeout);
     typeaheadState.cleanupTimeout = window.setTimeout(() => {
       clearChars(typeaheadState);
     }, 500);
+
     const char = event.key.toLowerCase();
     typeaheadState.chars += char;
     enabledItems = getSameInitialItems({
@@ -175,6 +197,7 @@ export function useCompositeTypeahead(props: CompositeTypeaheadProps = {}) {
       items: enabledItems,
       typeaheadState,
     });
+
     const item = enabledItems.find((item) =>
       itemTextStartsWith(item, typeaheadState.chars),
     );
@@ -183,14 +206,17 @@ export function useCompositeTypeahead(props: CompositeTypeaheadProps = {}) {
     } else {
       clearChars(typeaheadState);
     }
-  }
+  };
+
   const [element, setElement] = createSignal<HTMLType>();
   const ref = createMergedRef(props, setElement);
+
   createRenderEffect(element, (node) => {
     if (!node) return;
     node.addEventListener("keydown", onKeyDownCapture, true);
     return () => node.removeEventListener("keydown", onKeyDownCapture, true);
   });
+
   return merge(omit(props, "store", "onKeyDownCapture", "typeahead"), {
     get ref() {
       return ref();

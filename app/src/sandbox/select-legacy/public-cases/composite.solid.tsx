@@ -32,6 +32,7 @@ export function LegacyPublicSelectAnimatedCase() {
 export function LegacyPublicSelectAnimatedStoreCase() {
   const select = Ariakit.createSelectStore({ defaultValue: "Apple" });
   const mounted = Ariakit.useStoreState(select, "mounted");
+
   return (
     <>
       <Ariakit.SelectLabel store={select}>
@@ -97,6 +98,7 @@ interface PositionSelectProps {
 
 function PositionSelect({ label, select }: PositionSelectProps) {
   const value = Ariakit.useStoreState(select, "value");
+
   return (
     <>
       <Ariakit.SelectLabel store={select}>{label}</Ariakit.SelectLabel>
@@ -121,6 +123,7 @@ export function LegacyPublicSelectGridCase() {
     placement: "bottom",
     setValueOnMove: true,
   });
+
   return (
     <Ariakit.SelectProvider store={select}>
       <PositionSelect label="Controlled grid position" select={select} />
@@ -134,6 +137,7 @@ export function LegacyPublicSelectGridStoreCase() {
     placement: "bottom",
     setValueOnMove: true,
   });
+
   return <PositionSelect label="Store grid position" select={select} />;
 }
 
@@ -181,6 +185,7 @@ export function LegacyPublicSelectItemCustomCase() {
   const selected = createMemo(
     () => accounts.find(([email]) => email === value()) ?? accounts[0],
   );
+
   return (
     <Ariakit.SelectProvider setValueOnMove value={value()} setValue={setValue}>
       <Ariakit.SelectLabel>Legacy account</Ariakit.SelectLabel>
@@ -205,6 +210,7 @@ export function LegacyPublicSelectItemCustomCase() {
 // https://github.com/ariakit/ariakit/issues/7120
 export function LegacyPublicSelectCollapsedHoverCase() {
   const select = Ariakit.createSelectStore({ defaultValue: "Apple" });
+
   return (
     <>
       {/* Safari needs an explicit tabindex to focus the clicked button. */}
@@ -237,6 +243,7 @@ export function LegacyPublicSelectCollapsedHoverCase() {
 // https://github.com/ariakit/ariakit/pull/7121#discussion_r3780074062
 export function LegacyPublicSelectHideOnHoverCase() {
   const select = Ariakit.createSelectStore({ defaultValue: "Apple" });
+
   return (
     <Ariakit.SelectProvider store={select}>
       <Ariakit.SelectLabel>Hide-on-hover fruit</Ariakit.SelectLabel>
@@ -259,6 +266,7 @@ export function LegacyPublicSelectHideOnHoverCase() {
 
 export function LegacyPublicSelectListboxCase() {
   const select = Ariakit.createSelectStore({ open: true });
+
   return (
     <Ariakit.SelectList store={select}>
       <Ariakit.SelectItem

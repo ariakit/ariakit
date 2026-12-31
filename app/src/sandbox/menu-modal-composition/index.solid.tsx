@@ -17,6 +17,7 @@ export default function Example() {
 
   const renderModal = (open: boolean, setOpen: (open: boolean) => void) => {
     if (!open) return null;
+
     return (
       <Modal title="Modal" onRequestClose={() => setOpen(false)}>
         <Tooltip text="Menu">

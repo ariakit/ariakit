@@ -146,6 +146,7 @@ function PositioningSelect({
   const name = label.toLowerCase();
   const renderItems = () =>
     vegetables.map((value) => <Ariakit.ComboboxItem value={value} />);
+
   return (
     <Ariakit.ComboboxProvider<string | string[]> store={combobox}>
       <Ariakit.ComboboxSelectLabel>{label}</Ariakit.ComboboxSelectLabel>
@@ -260,6 +261,7 @@ function VirtualPositioningSelect() {
     defaultItems: countries,
     defaultSelectedValue: "Argentina",
   });
+
   return (
     <Ariakit.ComboboxProvider<string | string[]> store={combobox}>
       <Ariakit.ComboboxSelectLabel>Virtual country</Ariakit.ComboboxSelectLabel>

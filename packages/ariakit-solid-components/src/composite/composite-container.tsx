@@ -40,16 +40,20 @@ export function useCompositeContainer(props: CompositeContainerProps = {}) {
   const [element, setElement] = createSignal<HTMLType>();
   const ref = createMergedRef(props, setElement);
   let opened = false;
+
   const open = (collapseToEnd = false) => {
     const container = element();
     if (!container) return;
+
     restoreFocusIn(container);
     const tabbable = getFirstTabbableIn(container);
     if (!tabbable) {
       disableFocusIn(container);
       return;
     }
+
     opened = true;
+
     queueMicrotask(() => {
       tabbable.focus();
       if (isTextField(tabbable) || tabbable.isContentEditable) {
@@ -66,18 +70,22 @@ export function useCompositeContainer(props: CompositeContainerProps = {}) {
   };
 
   const renderedItems = useStoreState(store, "renderedItems");
+
   // Nested composites may not finish disabling their own items until after
   // registration. Wait for the collection to be populated.
   createEffect(
     () => ({ node: element(), items: renderedItems() }),
     ({ node, items }) => {
-      if (node && !opened && items?.length) disableFocusIn(node);
+      if (node && !opened && items?.length) {
+        disableFocusIn(node);
+      }
     },
   );
 
   const onFocusIn: JSX.FocusEventHandler<HTMLType, FocusEvent> = (event) => {
     callEvent(props.onFocusIn, event);
     if (callFocusEvent(props.onFocus, event)) return;
+
     const composite = store();
     if (!composite) return;
     if (isSelfTarget(event)) {
@@ -101,6 +109,7 @@ export function useCompositeContainer(props: CompositeContainerProps = {}) {
       // been opened.
       opened = true;
       restoreFocusIn(event.currentTarget);
+
       // Resets the moves in the store so the composite item will not be focused
       // right after the focusable element inside the container gets focus.
       composite.setState("moves", 0);
@@ -119,6 +128,7 @@ export function useCompositeContainer(props: CompositeContainerProps = {}) {
     callEvent(props.onKeyDown, event);
     // https://github.com/ariakit/ariakit/issues/6579
     if (event.isComposing) return;
+
     // Safari may send the confirming Enter after compositionend.
     if (event.keyCode === 229) return;
     if (event.defaultPrevented) return;
@@ -126,6 +136,7 @@ export function useCompositeContainer(props: CompositeContainerProps = {}) {
     if (event.ctrlKey) return;
     if (event.metaKey) return;
     if (event.shiftKey) return;
+
     const container = event.currentTarget;
     // Non-space printable and deletion keys enter the editable descendant.
     // Escape returns from any descendant; Enter returns from editable targets.
@@ -142,6 +153,7 @@ export function useCompositeContainer(props: CompositeContainerProps = {}) {
         if (!tabbable) return;
         if (isTextField(tabbable) || tabbable.isContentEditable) {
           open();
+
           // Move focus back only when this delete/backspace changes the
           // editable element. If it's already empty, no input event fires;
           // leaving the listener armed would let the next input event steal
@@ -155,10 +167,12 @@ export function useCompositeContainer(props: CompositeContainerProps = {}) {
             container.removeEventListener("input", onInput);
             container.removeEventListener("keyup", cleanup);
           };
+
           const onInput = () => {
             cleanup();
             queueMicrotask(() => container.focus());
           };
+
           container.addEventListener("input", onInput, { once: true });
           container.addEventListener("keyup", cleanup, { once: true });
           setTimeout(cleanup, 0);

@@ -18,6 +18,7 @@ import { createHovercardStore } from "./hovercard-store.ts";
  */
 export function HovercardProvider(props: HovercardProviderProps = {}) {
   const store = createHovercardStore(omit(props, "children"));
+
   return (
     <HovercardContextProvider value={store}>
       {props.children}

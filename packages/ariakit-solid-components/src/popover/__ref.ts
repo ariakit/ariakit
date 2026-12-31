@@ -15,25 +15,35 @@ export function usePopoverRef(
     { ownedWrite: true },
   );
   const ref = createMergedRef(props, setElement);
+
   createRenderEffect(
     () => ({ store: store(), node: element() }),
     ({ store, node }) => {
-      if (!store || !node) return;
+      if (!store) return;
+      if (!node) return;
+
       const set =
         key === "anchorElement"
           ? store.setAnchorElement
           : store.setArrowElement;
       set(node);
+
       return () => {
-        if (store.getState()[key] === node) set(null);
+        if (store.getState()[key] === node) {
+          set(null);
+        }
       };
     },
   );
+
   // A prop hook can outlive the component that spreads its result.
   const wrapInstance: WrapInstance = (render) => {
-    if (!isServer) onCleanup(() => setElement(undefined));
+    if (!isServer) {
+      onCleanup(() => setElement(undefined));
+    }
     return props.wrapInstance ? props.wrapInstance(render) : render();
   };
+
   return {
     get ref() {
       return ref();

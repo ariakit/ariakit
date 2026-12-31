@@ -37,6 +37,7 @@ const TRANSIT_REST_DELAY = 50;
 function isFrameWindowInside(element: Element, view: Window) {
   const elementWindow = getWindow(element);
   if (view === elementWindow) return false;
+
   // The window of the frame in the element's document that holds the view.
   let frameWindow = view;
   let parent = frameWindow.parent;
@@ -44,12 +45,14 @@ function isFrameWindowInside(element: Element, view: Window) {
     // A removed frame's window has no parent, and the top window is its own.
     if (!parent) return false;
     if (parent === frameWindow) return false;
+
     frameWindow = parent;
     parent = frameWindow.parent;
   }
   for (const frame of element.querySelectorAll("iframe")) {
     if (frame.contentWindow === frameWindow) return true;
   }
+
   return false;
 }
 
@@ -60,6 +63,7 @@ function hasFocusInHovercard(card: HTMLElement) {
   if (hasFocusWithin(card)) return true;
   const activeElement = getActiveElement(card, { frame: false });
   if (activeElement && contains(card, activeElement)) return true;
+
   // A document sees focus inside a shadow root as focus on its host, so a
   // hovercard in a shadow root reads the focused element of its own tree.
   // https://github.com/ariakit/ariakit/issues/8366
@@ -101,12 +105,14 @@ function isMovingOnHovercard({
   if (hasFocusInHovercard(card)) return true;
   // The mouse is moving on an element inside the hovercard.
   if (isOnHovercard(card, target)) return true;
+
   // The mouse is moving on an element inside an anchor or disclosure element.
   if (
     hoverElements.some((element) => element && target.path.includes(element))
   ) {
     return true;
   }
+
   // The mouse is moving on an element inside a nested hovercard.
   if (
     nested?.some(
@@ -115,6 +121,7 @@ function isMovingOnHovercard({
   ) {
     return true;
   }
+
   return false;
 }
 
@@ -131,10 +138,14 @@ export function useHoverIntent(
 ) {
   const isMouseMoving = useIsMouseMoving();
   let hideTimer = 0;
+
   const clearHideTimeout = () => {
-    if (hideTimer) window.clearTimeout(hideTimer);
+    if (hideTimer) {
+      window.clearTimeout(hideTimer);
+    }
     hideTimer = 0;
   };
+
   const disableEvents = () =>
     props.disablePointerEventsOnApproach ?? props.hideOnHoverOutside !== false;
   const hideOnHoverOutsideProp = (event: MouseEvent) =>
@@ -150,8 +161,11 @@ export function useHoverIntent(
       mayDisablePointerEvents: !!disableEvents(),
     }),
     ({ store, element, mayHide, mayDisablePointerEvents }) => {
-      if (!element || (!mayHide && !mayDisablePointerEvents)) return;
+      if (!element) return;
+      if (!mayHide && !mayDisablePointerEvents) return;
+
       let enterPoint: Point | null = null;
+
       // Guard the path from the last anchor position to the card. Only moves
       // advance the starting point. Other mouse events can transfer focus to
       // elements in the gap, so block them there too.
@@ -160,29 +174,38 @@ export function useHoverIntent(
         const currentPoint = getEventPoint(event);
         const polygon = getElementPolygon(element, enterPoint);
         if (!isPointInPolygon(currentPoint, polygon)) return null;
-        if (moving) enterPoint = currentPoint;
+
+        if (moving) {
+          enterPoint = currentPoint;
+        }
         if (!disablePointerEventsProp(event)) return "passed";
+
         event.preventDefault();
         event.stopPropagation();
         return "blocked";
       };
+
       let lastPath: EventTarget[] = [];
       let pressedOnHovercard = false;
+
       const onPointerDown = (event: PointerEvent) => {
         const target = { path: event.composedPath(), view: event.view };
         const cards = [element, ...nested];
         pressedOnHovercard = cards.some((card) => isOnHovercard(card, target));
       };
+
       const cardWindow = getWindow(element);
       let restFrame = 0;
       let lastTransitTime = 0;
       let lastTransitEvent: MouseEvent | null = null;
       let lastTransitPath: EventTarget[] = [];
       let lastTransitBlocked = false;
+
       const stopRestCheck = () => {
         cardWindow.cancelAnimationFrame(restFrame);
         restFrame = 0;
       };
+
       // Hides the hovercard after a short delay (hideTimeout). A pending hide
       // ends the transit, so later moves don't count as a stop in it.
       const scheduleHide = () => {
@@ -199,6 +222,7 @@ export function useHoverIntent(
           const { anchorElement, disclosureElement } = store.getState();
           if (anchorElement && lastPath.includes(anchorElement)) return;
           if (disclosureElement && lastPath.includes(disclosureElement)) return;
+
           // The hide was scheduled while focus was outside the hovercard. If
           // focus entered it or a nested hovercard since then, it stays open,
           // and a mouse move outside after focus leaves schedules a new hide.
@@ -208,6 +232,7 @@ export function useHoverIntent(
           store.hide();
         }, hideTimeout ?? timeout);
       };
+
       // Dispatches the mouse move again at the same position.
       const replayMove = (event: MouseEvent, target: Element) => {
         const view = getWindow(target);
@@ -227,8 +252,10 @@ export function useHoverIntent(
           shiftKey: event.shiftKey,
         });
         target.dispatchEvent(move);
+
         return move;
       };
+
       // When the mouse stops on its way to the hovercard, the safe area ends,
       // and the hovercard hides as when the mouse leaves the safe area: after
       // the hide timeout, unless the mouse reaches it or its anchor first. The
@@ -243,6 +270,7 @@ export function useHoverIntent(
           restFrame = cardWindow.requestAnimationFrame(checkTransitRest);
           return;
         }
+
         restFrame = 0;
         enterPoint = null;
         const event = lastTransitEvent;
@@ -250,6 +278,7 @@ export function useHoverIntent(
         lastTransitEvent = null;
         lastTransitPath = [];
         if (!event) return;
+
         // The safe area stopped the last move from reaching the elements under
         // the mouse, such as another anchor on the way to the hovercard. They
         // get it now as an ordinary move, which also runs the hide check in
@@ -259,10 +288,12 @@ export function useHoverIntent(
         if (lastTransitBlocked && isElement(target) && target.isConnected) {
           move = replayMove(event, target);
         }
+
         // onMouseMove ignores moves while the mouse doesn't count as moving,
         // such as after a key press, so the hide check runs here then.
         if (move && isMouseMoving()) return;
         if (hideTimer) return;
+
         const { anchorElement, disclosureElement } = store.getState();
         if (
           isMovingOnHovercard({
@@ -277,6 +308,7 @@ export function useHoverIntent(
         if (!hideOnHoverOutsideProp(move ?? event)) return;
         scheduleHide();
       };
+
       const trackTransit = (
         event: MouseEvent,
         path: EventTarget[],
@@ -289,10 +321,12 @@ export function useHoverIntent(
         if (restFrame) return;
         restFrame = cardWindow.requestAnimationFrame(checkTransitRest);
       };
+
       const onMouseMove = (event: MouseEvent) => {
         const path = event.composedPath();
         lastPath = path;
         if (!isMouseMoving()) return;
+
         // A press on the hovercard keeps it open until the release, even if the
         // press doesn't move focus, such as a drag on a resize grip that goes
         // past the hovercard's edge.
@@ -301,11 +335,13 @@ export function useHoverIntent(
           clearHideTimeout();
           return;
         }
+
         const { anchorElement, disclosureElement } = store.getState();
         const hoverElements = [anchorElement, disclosureElement];
         const hoveredElement = hoverElements.find(
           (element) => element && path.includes(element),
         );
+
         // Checks whether the hovercard element has focus or the mouse is moving
         // through valid hovercard elements.
         if (
@@ -324,6 +360,7 @@ export function useHoverIntent(
           clearHideTimeout();
           return;
         }
+
         // If there's already a scheduled timeout to hide the hovercard, we do
         // nothing.
         if (hideTimer) return;
@@ -335,10 +372,12 @@ export function useHoverIntent(
           trackTransit(event, path, transit === "blocked");
           return;
         }
+
         stopRestCheck();
         if (!hideOnHoverOutsideProp(event)) return;
         scheduleHide();
       };
+
       // A scroll that counts as hover for the current anchor runs the same
       // check as a mouse move, at the resting mouse position. The pointer isn't
       // moving toward the hovercard, so there's no transit check. A press stops
@@ -347,8 +386,10 @@ export function useHoverIntent(
       const onScrollHover: ScrollHoverListener = (event, path, point) => {
         const { anchorElement, disclosureElement } = store.getState();
         if (!anchorElement) return;
+
         const anchor = getScrollHoverAnchor(anchorElement, store);
         if (!anchor?.canHover(event)) return;
+
         const hoverElements = [anchorElement, disclosureElement];
         // The path starts from the element at the mouse position, which is the
         // shadow host for anything in a shadow root. So it can't tell if the
@@ -358,6 +399,7 @@ export function useHoverIntent(
           if (!isInDocumentTree(hoverElement)) return;
         }
         lastPath = path;
+
         const view = getWindow(point.document);
         const target = { path, view };
         if (
@@ -372,6 +414,7 @@ export function useHoverIntent(
           return;
         }
         if (hideTimer) return;
+
         // The callback takes a mouse event, so it gets one at the resting mouse
         // position. It's never dispatched.
         const mouseEvent = new view.MouseEvent("mousemove", {
@@ -381,9 +424,11 @@ export function useHoverIntent(
         if (!hideOnHoverOutsideProp(mouseEvent)) return;
         scheduleHide();
       };
+
       const disableEvent = (event: MouseEvent) => {
         transitState(event);
       };
+
       return chain(
         mayDisablePointerEvents
           ? chain(
@@ -401,5 +446,6 @@ export function useHoverIntent(
       );
     },
   );
+
   return clearHideTimeout;
 }

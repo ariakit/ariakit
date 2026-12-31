@@ -5,6 +5,7 @@ import { styles } from "../styles.solid.ts";
 
 function CloseMessage() {
   const store = ak.useDisclosureContext();
+
   return (
     <ak.Button {...styles(button)} onClick={store?.hide}>
       Close message
@@ -18,11 +19,13 @@ function Messages() {
   const [next, setNext] = createSignal(false);
   const [pinned, setPinned] = createSignal(false);
   const selected = () => (next() ? second : first);
+
   const summary = ak.createDisclosureStore({
     get disclosure() {
       return selected();
     },
   });
+
   const child = ak.createDisclosureStore({
     get store() {
       return summary;
@@ -61,6 +64,7 @@ function Folder(props: { name: string; linked?: boolean }) {
   const archive = ak.createDisclosureStore({ defaultOpen: true });
   const [archived, setArchived] = createSignal(false);
   const folder = () => (archived() ? archive : inbox);
+
   return (
     <section aria-label={props.name}>
       <ak.Button {...styles(button)} onClick={() => setArchived(!archived())}>

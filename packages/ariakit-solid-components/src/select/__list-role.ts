@@ -19,6 +19,7 @@ export function useSelectListRole(store: () => SelectStore) {
     () => (isSameStore(store(), list?.store) ? undefined : store()),
     "listElement",
   );
+
   return () =>
     isSameStore(store(), list?.store)
       ? list?.role

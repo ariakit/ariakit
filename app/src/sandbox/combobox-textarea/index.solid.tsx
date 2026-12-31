@@ -36,9 +36,13 @@ export default function Example() {
 
   const hasMatches = createMemo(() => !!matches().length);
   createRenderEffect(hasMatches, (show) => combobox.setOpen(show));
+
   createRenderEffect(caretOffset, (offset) => {
-    if (offset != null) ref?.setSelectionRange(offset, offset);
+    if (offset != null) {
+      ref?.setSelectionRange(offset, offset);
+    }
   });
+
   // Reposition after editing the text preceding the caret.
   createEffect(value, () => {
     combobox.render();
@@ -55,6 +59,7 @@ export default function Example() {
   ) => {
     const trigger = getTrigger(event.currentTarget);
     const searchValue = getSearchValue(event.currentTarget);
+
     // If there's a trigger character, we'll show the combobox popover. This can
     // be true both when the trigger character has just been typed and when
     // content has been deleted (e.g., with backspace) and the character right
@@ -69,6 +74,7 @@ export default function Example() {
       setTrigger(null);
       combobox.hide();
     }
+
     setValue(event.currentTarget.value);
     combobox.setValue(searchValue);
   };
@@ -76,9 +82,11 @@ export default function Example() {
   const onItemClick = (value: string) => () => {
     const textarea = ref;
     if (!textarea) return;
+
     const offset = getTriggerOffset(textarea);
     const displayValue = getValue(value, trigger());
     if (!displayValue) return;
+
     setTrigger(null);
     setValue(replaceValue(offset, searchValue(), displayValue));
     const nextCaretOffset = offset + displayValue.length + 1;

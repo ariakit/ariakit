@@ -7,6 +7,7 @@ test("fills the inbox after rows shrink and after clearing a filter", async () =
   const filter = page.getByRole("button", { name: "Toggle unread only" });
   await expect.element(rows).toHaveLength(3);
   await expect.element(inbox.getByRole("list")).toHaveStyle("height: 40000px");
+
   const first = rows.first().element();
   await page.getByRole("button", { name: "Compact rows" }).click();
   await expect.element(rows).toHaveLength(6);
@@ -16,6 +17,7 @@ test("fills the inbox after rows shrink and after clearing a filter", async () =
   await filter.click();
   await expect.element(rows).toHaveLength(1);
   await expect.element(rows.first()).toHaveTextContent("Message 1000");
+
   // The final list can hide a brief mount of all 1,000 rows.
   const restored = new Set<string>();
   const observer = new MutationObserver((records) => {
@@ -45,6 +47,7 @@ test("keeps the current message in view until the reader scrolls", async () => {
   await expect.element(inbox).toHaveProperty("scrollTop", 40);
   await inbox.wheel({ delta: { y: 10 } });
   await expect.poll(() => inbox.element().scrollTop).toBeGreaterThan(40);
+
   const offset = inbox.element().scrollTop;
   await expand.click();
   await expect.element(current).toHaveStyle("top: 160px");
@@ -58,6 +61,7 @@ test("keeps the last page mounted as the nearest scroll box changes", async () =
   const resize = page.getByRole("button", { name: "Resize pages" });
   await expect.element(rows).toHaveLength(5);
   await expect.element(rows.last()).toHaveTextContent("Page 10");
+
   const last = rows.last().element();
   await resize.click();
   await expect.element(rows).toHaveLength(3);
@@ -87,6 +91,7 @@ test("keeps a draft through a reorder and a switch to measured rows", async () =
   const row = page.getByRole("listitem").filter({ has: draft });
   await draft.fill("Buy milk");
   await expect.element(row).toHaveStyle("top: 5px");
+
   const original = draft.element();
   await page.getByRole("button", { name: "Reorder drafts" }).click();
   const renamed = page.getByRole("textbox", { name: "Follow-up" });

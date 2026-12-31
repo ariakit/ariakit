@@ -29,13 +29,18 @@ export function createDialogLabel() {
     ownedWrite: true,
   });
   let current: object | undefined;
+
   const register: RegisterId = (value) => {
     const token = {};
     current = token;
     setId(value);
+
     return () => {
-      if (current === token) setId(undefined);
+      if (current === token) {
+        setId(undefined);
+      }
     };
   };
+
   return [id, register] as const;
 }

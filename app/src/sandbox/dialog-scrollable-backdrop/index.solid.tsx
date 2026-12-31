@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 
 export default function Example() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <>
       <Ariakit.Button onClick={() => setOpen(true)} class="button">

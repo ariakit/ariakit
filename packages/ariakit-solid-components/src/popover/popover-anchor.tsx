@@ -20,6 +20,7 @@ export function usePopoverAnchor(props: PopoverAnchorProps = {}) {
     () => props.store ?? context,
     "anchorElement",
   );
+
   return merge(omit(props, "store"), ref);
 }
 

@@ -92,6 +92,7 @@ function SearchableSelect(props: SearchableSelectProps) {
 function ProviderSelect() {
   const [searchValue, setSearchValue] = createSignal("");
   const matches = createMemo(() => getMatches(searchValue()));
+
   return (
     <Ariakit.ComboboxProvider
       defaultSelectedValue="Apple"
@@ -115,6 +116,7 @@ function StoreSelect() {
   const value = Ariakit.useStoreState(store, "value");
   const deferredValue = createDeferred(value);
   const matches = createMemo(() => getMatches(deferredValue()));
+
   return (
     <SearchableSelect
       label="Store favorite fruit"

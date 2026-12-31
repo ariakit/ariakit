@@ -49,7 +49,7 @@ export default function Example() {
     filterActions(actions.turnIntoPageIn.items, pageSearchValue()),
   );
 
-  function DefaultItems() {
+  const DefaultItems = () => {
     return (
       <>
         <MenuItem>{actions.askAi.label}</MenuItem>
@@ -83,7 +83,7 @@ export default function Example() {
         </Menu>
       </>
     );
-  }
+  };
 
   const trigger = (props: JSX.IntrinsicElements["button"]) => (
     <button {...props} class="menu-button secondary" aria-label="Actions">

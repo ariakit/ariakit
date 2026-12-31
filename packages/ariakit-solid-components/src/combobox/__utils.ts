@@ -25,6 +25,7 @@ function getSingleVerticalScrollport(element: HTMLElement, popup: HTMLElement) {
   if (!view.getComputedStyle(popup).writingMode.startsWith("horizontal")) {
     return null;
   }
+
   let scrollport: HTMLElement | null = null;
   let inlineScrollport: HTMLElement | null = null;
   let current = element.parentElement;
@@ -36,6 +37,7 @@ function getSingleVerticalScrollport(element: HTMLElement, popup: HTMLElement) {
       if (scrollport) return null;
       scrollport = current;
     }
+
     const scrollsInline =
       style.overflowX !== "visible" && style.overflowX !== "clip";
     if (scrollsInline && current.scrollWidth > current.clientWidth) {
@@ -45,6 +47,7 @@ function getSingleVerticalScrollport(element: HTMLElement, popup: HTMLElement) {
     if (current === popup) break;
     current = current.parentElement;
   }
+
   // Centering one element cannot keep an item visible through a different
   // inline scrollport. Native nearest scrolling handles every ancestor.
   if (inlineScrollport && inlineScrollport !== scrollport) return null;
@@ -60,6 +63,7 @@ function centerItemInScrollport(element: HTMLElement, scrollport: HTMLElement) {
   const scrollportWidth = scrollport.clientWidth * scaleX;
   const elementLeftOutside = elementRect.left < scrollportLeft;
   const elementRightOutside = elementRect.right > scrollportRight;
+
   // Mirror CSSOM View's inline `nearest` rules with physical edges so the
   // start/end behavior remains correct for oversized RTL items.
   const alignLeft =
@@ -76,6 +80,7 @@ function centerItemInScrollport(element: HTMLElement, scrollport: HTMLElement) {
     (elementRightOutside &&
       !elementLeftOutside &&
       elementRect.width < scrollportWidth);
+
   // Preserve native inline-nearest behavior without scrolling ancestors outside
   // the popup.
   let left = 0;
@@ -107,11 +112,13 @@ export function useTrackComboboxSelectPresentation(
     // baseline is keyed by the select element that all of them share.
     // https://github.com/ariakit/ariakit/issues/7617
     let openingMoves: number | null = null;
+
     return sync(store, ["open", "selectElement"], (state) => {
       if (!state.open) {
         openingMoves = null;
         return;
       }
+
       // Arrow keys move while the popup is still closed. Capture that movement
       // at each open so the opening presentation still centers; only movement
       // after this point should switch back to nearest-edge scrolling. A select
@@ -121,7 +128,9 @@ export function useTrackComboboxSelectPresentation(
       openingMoves ??= store.getState().moves;
       const { selectElement } = store.getState();
       if (!selectElement) return;
+
       openingMovesBySelect.set(selectElement, openingMoves);
+
       // Runs when the popup closes, the select element changes, or the select
       // unmounts, and removes the entry recorded for this element.
       return () => {
@@ -136,33 +145,48 @@ export function useTrackComboboxSelectPresentation(
  * when called, so every item can share one stable callback per store.
  */
 export function getScrollItemIntoView(store?: ComboboxStore) {
-  if (!store) return scrollIntoViewNearest;
+  if (!store) {
+    return scrollIntoViewNearest;
+  }
+
   const cached = scrollItemIntoViewByStore.get(store);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
+
   const scrollItemIntoView = (element: HTMLElement) => {
     const { contentElement, moves, selectElement, inputElement } =
       store.getState();
-    if (!selectElement) return scrollIntoViewNearest(element);
+    if (!selectElement) {
+      return scrollIntoViewNearest(element);
+    }
     if (moves !== openingMovesBySelect.get(selectElement)) {
       return scrollIntoViewNearest(element);
     }
     if (!contentElement?.contains(element)) {
       return scrollIntoViewNearest(element);
     }
+
     const scrollport = getSingleVerticalScrollport(element, contentElement);
-    if (scrollport) return centerItemInScrollport(element, scrollport);
-    if (!inputElement || getTreeActiveElement(inputElement) !== inputElement)
+    if (scrollport) {
+      return centerItemInScrollport(element, scrollport);
+    }
+    if (!inputElement || getTreeActiveElement(inputElement) !== inputElement) {
       return scrollIntoViewNearest(element);
+    }
+
     // Placement can finish during the option-to-input focus handoff. Let the
     // input's focus handler redirect focus before scrolling the whole page.
     queueMicrotask(() => {
       const state = store.getState();
-      if (!state.open || state.moves !== moves) return;
+      if (!state.open) return;
+      if (state.moves !== moves) return;
       if (getTreeActiveElement(inputElement) !== inputElement) return;
       if (store.item(state.activeId)?.element !== element) return;
       scrollIntoViewNearest(element);
     });
   };
+
   scrollItemIntoViewByStore.set(store, scrollItemIntoView);
   return scrollItemIntoView;
 }
@@ -183,19 +207,24 @@ export function getSelectInitialFocusRef(store: ComboboxStore) {
   if (cached) {
     return cached;
   }
+
   const ref: { readonly current: HTMLElement | null } = {
     get current() {
       const { activeId, contentElement, moves, selectElement } =
         store.getState();
       if (!selectElement) return null;
+
       // The baseline includes the arrow key that opened the popup, so only a
       // move made in the open popup counts.
       const openingMoves = openingMovesBySelect.get(selectElement);
       const moved = openingMoves != null && moves !== openingMoves;
       const activeItem = store.item(activeId)?.element;
-      if (moved && activeItem) return activeItem;
+      if (moved && activeItem) {
+        return activeItem;
+      }
       if (!contentElement) return null;
       if (contentElement.querySelector(autoFocusSelector)) return null;
+
       // The dialog would otherwise focus the first tabbable element, which may
       // be outside the list, like a dismiss button. The popup sends focus to
       // the select, which clears the active item with real focus.
@@ -204,6 +233,7 @@ export function getSelectInitialFocusRef(store: ComboboxStore) {
     },
   };
   selectInitialFocusRefByStore.set(store, ref);
+
   return ref;
 }
 
@@ -218,14 +248,17 @@ export function useAttribute(
   const [attribute, setAttribute] = createSignal(() => {
     const element = node();
     if (!element) return;
+
     const read = () => element.getAttribute(name) ?? undefined;
     const observer = new (getWindow(element).MutationObserver)(() =>
       setAttribute(read()),
     );
     observer.observe(element, { attributeFilter: [name] });
     onCleanup(() => observer.disconnect());
+
     return read();
   });
+
   return attribute;
 }
 
@@ -245,10 +278,15 @@ export function useComboboxElement<T extends HTMLElement>(
   createRenderEffect(
     () => ({ store: source(), node: element() }),
     ({ store, node }) => {
-      if (!store || !node) return;
+      if (!store) return;
+      if (!node) return;
+
       store.setState(key, node);
+
       return () => {
-        if (store.getState()[key] === node) store.setState(key, null);
+        if (store.getState()[key] === node) {
+          store.setState(key, null);
+        }
       };
     },
   );

@@ -38,6 +38,7 @@ function isSelected(
 ) {
   if (itemValue == null) return;
   if (storeValue == null) return false;
+
   if (Array.isArray(storeValue)) {
     return storeValue.includes(itemValue);
   }
@@ -53,6 +54,7 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
     "ComboboxItem",
     useComboboxScopedContext(),
   );
+
   const list = useContext(ComboboxListRoleContext);
   const value = () => props.value;
   const selected = useStoreState(store, ["selectedValue"], (state) =>
@@ -62,24 +64,29 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
   const multiple = useStoreState(store, ["selectedValue"], (state) =>
     Array.isArray(state.selectedValue),
   );
+
   const selectMode = useStoreState(
     store,
     ["selectElement"],
     (state) => !!state.selectElement,
   );
+
   const autoFocus = useStoreState(
     store,
     ["selectedValue", "selectElement"],
     (state) => {
-      if (!state.selectElement || value() == null) return false;
+      if (!state.selectElement) return false;
+      if (value() == null) return false;
       const selected = state.selectedValue;
       return (Array.isArray(selected) ? selected.at(-1) : selected) === value();
     },
   );
+
   const content = useStoreState(
     () => (list?.store === store() ? undefined : store()),
     "contentElement",
   );
+
   const role = createMemo(() =>
     list?.store === store()
       ? (getItemRoleByPopupRole(list.role) ?? "option")
@@ -88,12 +95,10 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
 
   const onClick: JSX.EventHandler<HTMLDivElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
-    if (
-      event.defaultPrevented ||
-      isDownloading(event) ||
-      isOpeningInNewTab(event)
-    )
-      return;
+    if (event.defaultPrevented) return;
+    if (isDownloading(event)) return;
+    if (isOpeningInNewTab(event)) return;
+
     const current = store();
     const value = props.value;
     const multi = Array.isArray(current.getState().selectedValue);
@@ -106,25 +111,32 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
             props.resetValueOnSelect ?? current.getState().resetValueOnSelect,
             event,
           )
-        )
+        ) {
           current.resetInputValue();
+        }
+
         current.setSelectedValue((previous) => {
-          if (!Array.isArray(previous)) return value;
+          if (!Array.isArray(previous)) {
+            return value;
+          }
+
           return previous.includes(value)
             ? previous.filter((v) => v !== value)
             : [...previous, value];
         });
       }
-      if (!isFalsyBooleanCallback(setValue, event))
+      if (!isFalsyBooleanCallback(setValue, event)) {
         current.setInputValue(value);
+      }
     }
     if (
       !isFalsyBooleanCallback(
         props.hideOnClick ?? (value != null && !multi),
         event,
       )
-    )
+    ) {
       current.hide();
+    }
   };
 
   const onKeyDown: JSX.EventHandler<HTMLDivElement, KeyboardEvent> = (
@@ -132,14 +144,13 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
   ) => {
     callEvent(props.onKeyDown, event);
     if (event.defaultPrevented) return;
+
     const current = store();
     const { compositeElement, selectElement } = current.getState();
-    if (
-      !compositeElement ||
-      compositeElement === selectElement ||
-      hasFocus(compositeElement)
-    )
-      return;
+    if (!compositeElement) return;
+    if (compositeElement === selectElement) return;
+    if (hasFocus(compositeElement)) return;
+
     const printable =
       event.key.length === 1 && !event.ctrlKey && !event.metaKey;
     const paste =
@@ -160,10 +171,12 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
       if (
         "value" in compositeElement &&
         typeof compositeElement.value === "string"
-      )
+      ) {
         current.setInputValue(compositeElement.value);
+      }
     }
   };
+
   const wrapInstance: WrapInstance = (render) => (
     <ComboboxItemValueContext value={value}>
       <ComboboxItemCheckedContext value={checked}>
@@ -182,6 +195,7 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
     "focusOnHover",
     "blurOnHoverEnd",
   );
+
   const item = useCompositeItem<TagName>(
     merge(rest, {
       get store() {
@@ -224,15 +238,18 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
           ...item,
           value: selectMode() && disabledFromProps(props) ? undefined : value(),
         };
+
         return props.getItem ? props.getItem(next) : next;
       },
       moveOnKeyPress(event: KeyboardEvent & { currentTarget: HTMLElement }) {
         if (isFalsyBooleanCallback(props.moveOnKeyPress, event)) return false;
         const element = store().getState().compositeElement;
-        if (element)
+        if (element) {
           element.dispatchEvent(
             new (getWindow(element).Event)("combobox-item-move"),
           );
+        }
+
         return true;
       },
       onClick,
@@ -240,6 +257,7 @@ export function useComboboxItem(props: ComboboxItemProps = {}) {
       wrapInstance,
     }),
   );
+
   return useCompositeHover(
     merge(item, {
       get store() {

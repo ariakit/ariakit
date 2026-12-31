@@ -22,10 +22,16 @@ export function useCompositeStoreOptions<
   T extends Core.CompositeStoreOptions & { store?: IdStore },
 >(props: T, ...syncStores: Array<IdStore | null | undefined>) {
   const id = createUniqueId();
+
   return untrack(() => {
-    if (props.id !== undefined) return props;
+    if (props.id !== undefined) {
+      return props;
+    }
+
     const stores = [props.store, ...syncStores];
-    if (stores.some((store) => store?.getState().id != null)) return props;
+    if (stores.some((store) => store?.getState().id != null)) {
+      return props;
+    }
     return merge(props, { id });
   });
 }
@@ -37,6 +43,7 @@ export function useCompositeStoreProps<T extends Core.CompositeStore>(
   useCollectionStoreProps(store, props);
   untrack(() => getMoveRequest(store, props.store));
   createStoreProps(store, props, "activeId", "setActiveId");
+
   const focusOrderProps = {
     get compositeElementInFocusOrder() {
       return props.compositeElementInFocusOrder ?? props.includesBaseElement;
@@ -49,6 +56,7 @@ export function useCompositeStoreProps<T extends Core.CompositeStore>(
   createStoreProps(store, props, "focusLoop");
   createStoreProps(store, props, "focusWrap");
   createStoreProps(store, props, "focusShift");
+
   return store;
 }
 

@@ -49,7 +49,9 @@ function ControlledTags() {
       return values();
     },
     setValues(next) {
-      if (next.length > values().length) store.setValue("");
+      if (next.length > values().length) {
+        store.setValue("");
+      }
       setValues(next);
     },
   });
@@ -85,6 +87,7 @@ function Topics() {
   const [showRemove, setShowRemove] = createSignal(true);
   const [typed, setTyped] = createSignal("");
   const [pasted, setPasted] = createSignal("");
+
   return (
     <TagProvider
       store={editingWork() ? work : personal}
@@ -106,7 +109,9 @@ function Topics() {
                     <Show when={showRemove()}>
                       <TagRemove
                         onClick={(event) => {
-                          if (value() === "News") event.preventDefault();
+                          if (value() === "News") {
+                            event.preventDefault();
+                          }
                         }}
                       >
                         Remove

@@ -83,7 +83,8 @@ function ShadowDialogs() {
   const [portalElement, setPortalElement] = createSignal<HTMLElement | null>(
     null,
   );
-  function setHost(host: HTMLDivElement) {
+
+  const setHost = (host: HTMLDivElement) => {
     const shadowRoot = host.shadowRoot || host.attachShadow({ mode: "open" });
     const existingPortal = shadowRoot.querySelector<HTMLElement>(
       "[data-dialog-shadow-portal]",
@@ -92,11 +93,12 @@ function ShadowDialogs() {
       setPortalElement(existingPortal);
       return;
     }
+
     const portalElement = host.ownerDocument.createElement("div");
     portalElement.dataset.dialogShadowPortal = "";
     shadowRoot.append(portalElement);
     setPortalElement(portalElement);
-  }
+  };
 
   return (
     <>

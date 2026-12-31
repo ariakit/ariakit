@@ -23,6 +23,7 @@ export function useComboboxStoreOptions<T extends Core.ComboboxStoreOptions>(
   props: T,
 ) {
   const tag = useTagContext();
+
   return useCompositeStoreOptions(
     merge(props, {
       get tag() {
@@ -54,29 +55,42 @@ export function useComboboxStoreProps<T extends Core.ComboboxStore>(
   createStoreProps(store, props, "resetValueOnHide");
   createStoreProps(store, props, "resetValueOnSelect");
   usePopoverStoreProps(store, props);
+
   // A controlled ID can reach the store before Solid patches the matching DOM
   // attribute. Core can recognize a rename once registration catches up.
   createRenderEffect(
     () => props.activeId,
     (id) => {
       const { activeId, activeValue, moves } = store.getState();
-      if (id == null || id === activeId || activeValue == null) return;
+      if (id == null) return;
+      if (id === activeId) return;
+      if (activeValue == null) return;
+
       const node = store.item(activeId)?.element;
       if (!node) return;
+
       let disposed = false;
+
       queueMicrotask(() => {
-        if (disposed || node.id !== id) return;
+        if (disposed) return;
+        if (node.id !== id) return;
+
         const current = store.getState();
-        if (current.activeId !== id || current.moves !== moves) return;
+        if (current.activeId !== id) return;
+        if (current.moves !== moves) return;
+
         const item = store.item(id);
-        if (item?.element !== node || item.value !== activeValue) return;
+        if (item?.element !== node) return;
+        if (item.value !== activeValue) return;
         store.setState("activeValue", activeValue);
       });
+
       return () => {
         disposed = true;
       };
     },
   );
+
   return useCompositeStoreProps(store, props);
 }
 

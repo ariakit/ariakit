@@ -7,10 +7,14 @@ import { Menu } from "./menu.solid.tsx";
 function createDisclosure(defaultOpen = false) {
   const [open, setVisible] = createSignal(defaultOpen);
   const [mounted, setMounted] = createSignal(defaultOpen);
+
   const setOpen = (next: boolean) => {
-    if (next) setMounted(true);
+    if (next) {
+      setMounted(true);
+    }
     setVisible(next);
   };
+
   const show = () => setOpen(true);
   const hide = () => setOpen(false);
   const unmount = () => setMounted(false);
@@ -49,6 +53,7 @@ export default function Example() {
       ...prevValues,
       selectedLists: [...prevValues.selectedLists, state.values.list],
     }));
+
     // When the form is successfully submitted, we hide the create dialog, show
     // the menu and set the initial focus on the menu to be the newly added
     // item.

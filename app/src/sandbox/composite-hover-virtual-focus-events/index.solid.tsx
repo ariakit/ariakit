@@ -16,6 +16,7 @@ function getEventDescription(event: Event & { currentTarget: Element }) {
     "relatedTarget" in event && event.relatedTarget instanceof Element
       ? event.relatedTarget.id
       : "";
+
   return [
     `event: ${event.type}`,
     `currentTarget: ${event.currentTarget.id}`,
@@ -28,10 +29,12 @@ function getEventDescription(event: Event & { currentTarget: Element }) {
 
 export default function Example() {
   const [events, setEvents] = createSignal<string[]>([]);
-  function onEvent(event: Event & { currentTarget: Element }) {
+
+  const onEvent = (event: Event & { currentTarget: Element }) => {
     const description = getEventDescription(event);
     setEvents((currentEvents) => [...currentEvents, description]);
-  }
+  };
+
   const eventProps = {
     onMouseEnter: onEvent,
     onFocus: onEvent,
@@ -39,6 +42,7 @@ export default function Example() {
     onKeyDown: onEvent,
     onKeyUp: onEvent,
   };
+
   return (
     <main>
       <h1>Composite hover virtual focus events</h1>

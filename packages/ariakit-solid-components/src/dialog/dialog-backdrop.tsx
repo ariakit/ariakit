@@ -26,21 +26,26 @@ export function DialogBackdrop(props: DialogBackdropProps) {
   const [element, setElement] = createSignal<HTMLDivElement | null>(null, {
     ownedWrite: true,
   });
+
   createRenderEffect(
     () => ({ dialog: props.dialog, node: element(), id: props.dialogId }),
     ({ dialog, node, id }) => {
       if (!node) return;
-      if (dialog)
+      if (dialog) {
         node.style.setProperty(
           "z-index",
           getWindow(dialog).getComputedStyle(dialog).zIndex,
         );
+      }
+
       return markAncestor(node, id);
     },
   );
+
   createRenderEffect(element, (node) =>
     node ? props.onElementChange(node) : undefined,
   );
+
   const htmlProps = useDisclosureContent({
     store,
     role: "presentation",
@@ -60,5 +65,6 @@ export function DialogBackdrop(props: DialogBackdropProps) {
     },
     style: { position: "fixed", top: 0, right: 0, bottom: 0, left: 0 },
   });
+
   return createInstance("div", htmlProps);
 }

@@ -44,11 +44,17 @@ function bindHideRequests(
     unregister: () => void;
   }>();
   store.unstable_onHideRequest = (handler) => {
-    if (handler === store.unstable_requestHide) return () => {};
+    if (handler === store.unstable_requestHide) {
+      return () => {};
+    }
+
     const entry = { handler, unregister: register(handler) };
     registrations.add(entry);
+
     return () => {
-      if (registrations.delete(entry)) entry.unregister();
+      if (registrations.delete(entry)) {
+        entry.unregister();
+      }
     };
   };
 
@@ -56,22 +62,27 @@ function bindHideRequests(
     () => props.store,
     (parent: Parent | undefined) => {
       const { unstable_onHideRequest, unstable_requestHide } = parent ?? {};
-      if (!unstable_onHideRequest || !unstable_requestHide) return;
-      function move(next: OnHideRequest) {
+      if (!unstable_onHideRequest) return;
+      if (!unstable_requestHide) return;
+
+      const move = (next: OnHideRequest) => {
         register = next;
         for (const entry of registrations) {
           entry.unregister();
           entry.unregister = register(entry.handler);
         }
-      }
+      };
+
       move(unstable_onHideRequest);
       const unlink = local(unstable_requestHide);
+
       return () => {
         unlink();
         move(local);
       };
     },
   );
+
   createRenderEffect(
     () => props.disclosure,
     (linked) => {
@@ -86,11 +97,13 @@ function createLinkedStore(props: DisclosureStoreProps) {
     const parent = initial.disclosure ?? initial.store;
     throwOnConflictingProps(initial, parent);
     const state = parent?.getState();
+
     const disclosure = Core.createDisclosureStore({
       open: initial.open ?? state?.open,
       animated: initial.animated ?? state?.animated,
       defaultOpen: initial.defaultOpen,
     });
+
     return {
       ...disclosure,
       get disclosure() {
@@ -98,38 +111,52 @@ function createLinkedStore(props: DisclosureStoreProps) {
       },
     };
   }, props);
+
   bindHideRequests(store, props);
 
   // The disclosure option shares visibility, but only a full store link shares
   // the trigger and panel. Move locally assigned elements with us.
-  function link(parent: NonNullable<DisclosureStoreProps["store"]>) {
+  const link = (parent: NonNullable<DisclosureStoreProps["store"]>) => {
     const dispose = init(parent);
     const cleanups = getKeys(store.getState()).map((key) => {
       const element = key === "contentElement" || key === "disclosureElement";
       if (!(key in parent.getState())) return;
+
       let owned = element && !!store.getState()[key];
-      if (owned) parent.setState(key, store.getState()[key]);
+      if (owned) {
+        parent.setState(key, store.getState()[key]);
+      }
+
       const read = sync(parent, [key], (state) => {
         const value = state[key];
-        if (value === undefined || value === store.getState()[key]) return;
+        if (value === undefined) return;
+        if (value === store.getState()[key]) return;
+
         owned = false;
         store.setState(key, value);
       });
+
       const write = subscribe(store, [key], (state) => {
         if (state[key] === parent.getState()[key]) return;
         owned = element;
         parent.setState(key, state[key]);
       });
+
       return () => {
         write();
         read();
         if (!element) return;
-        if (owned) parent.setState(key, null);
-        else store.setState(key, null);
+        if (owned) {
+          parent.setState(key, null);
+        } else {
+          store.setState(key, null);
+        }
       };
     });
+
     return chain(...cleanups, dispose);
-  }
+  };
+
   // Replace both links together so the new source can't write to an old one.
   createRenderEffect(
     () => ({ parent: props.store, disclosure: props.disclosure }),
@@ -139,12 +166,14 @@ function createLinkedStore(props: DisclosureStoreProps) {
         "contentElement",
         "disclosureElement",
       ]);
+
       // mergeStore copies the parent's getters. Only the two sources above
       // determine the link, not the parent's own disclosure prop.
       const source = untrack(() => mergeStore(parent, visibility));
       return link(source);
     },
   );
+
   return store;
 }
 
@@ -155,6 +184,7 @@ export function createDisclosureStore(props: DisclosureStoreProps = {}) {
   )
     ? createStore(Core.createDisclosureStore, props)
     : createLinkedStore(props);
+
   return useDisclosureStoreProps(store, props);
 }
 

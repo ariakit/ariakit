@@ -15,10 +15,15 @@ interface ModalProps {
 export function Modal(props: ModalProps) {
   // WordPress returns focus to the opener even after a backdrop click.
   const opener = globalThis.document?.activeElement;
+
   onCleanup(() => {
-    if (opener instanceof HTMLElement) queueMicrotask(() => opener.focus());
+    if (opener instanceof HTMLElement) {
+      queueMicrotask(() => opener.focus());
+    }
   });
+
   const [dialog, setDialog] = createSignal<HTMLDivElement | null>(null);
+
   // Like WordPress, hide existing body siblings from assistive technology. New
   // portals, such as the menu inside this modal, stay accessible.
   createEffect(dialog, (node) => {
@@ -30,11 +35,18 @@ export function Modal(props: ModalProps) {
           'script, [hidden], [aria-hidden], [aria-live], [role="alert"], [role="status"], [role="log"], [role="marquee"], [role="timer"]',
         ),
     );
-    for (const sibling of siblings) sibling.setAttribute("aria-hidden", "true");
+
+    for (const sibling of siblings) {
+      sibling.setAttribute("aria-hidden", "true");
+    }
+
     return () => {
-      for (const sibling of siblings) sibling.removeAttribute("aria-hidden");
+      for (const sibling of siblings) {
+        sibling.removeAttribute("aria-hidden");
+      }
     };
   });
+
   return (
     <Ariakit.PortalContext value={globalThis.document?.body}>
       <Ariakit.Dialog

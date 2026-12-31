@@ -7,6 +7,9 @@ export function callEvent<E extends Event>(
   handler: Handler<E> | undefined,
   event: E,
 ) {
-  if (typeof handler === "function") handler(event);
-  else if (handler) handler[0](handler[1], event);
+  if (typeof handler === "function") {
+    handler(event);
+  } else if (handler) {
+    handler[0](handler[1], event);
+  }
 }

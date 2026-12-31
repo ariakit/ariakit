@@ -10,6 +10,7 @@ import { styles } from "../styles.solid.ts";
 // buttons and the menus stay in the page.
 function TaskMenus() {
   const [task, setTask] = createSignal(1);
+
   return (
     <div class="flex gap-2">
       <ak.MenuProvider>
@@ -73,6 +74,7 @@ function TaskMenus() {
 
 function InvoiceMenuButton() {
   const [saved, setSaved] = createSignal(false);
+
   return (
     <>
       <ak.MenuButton
@@ -109,6 +111,7 @@ function InvoiceMenu() {
 function ReplacedButtonMenu() {
   const menu = ak.createMenuStore();
   const disclosureElement = ak.useStoreState(menu, "disclosureElement");
+
   return (
     <div class="flex gap-2">
       <ak.MenuButton
@@ -145,6 +148,7 @@ function FolderMenu() {
   const archive = ak.createMenuStore({ defaultOpen: true });
   const [archived, setArchived] = createSignal(false);
   const [inline, setInline] = createSignal(false);
+
   return (
     <section aria-label="Folders" class="flex gap-4">
       <label>

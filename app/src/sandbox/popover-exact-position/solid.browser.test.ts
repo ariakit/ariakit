@@ -6,6 +6,7 @@ test("turning off selection sizing restores the original popover constraints", a
   await page
     .getByRole("combobox", { name: "Layout" })
     .selectOptions("Selection details");
+
   const button = page.getByRole("button", { name: "Selected event" });
   const dialog = page.getByRole("dialog", { name: "Design review" });
   const close = dialog.getByRole("button", { name: "Close" });
@@ -19,7 +20,10 @@ test("turning off selection sizing restores the original popover constraints", a
   await expect.element(button).toHaveAttribute("aria-expanded", "true");
 
   const wrapper = dialog.element().parentElement;
-  if (!wrapper) throw new Error("Missing popover wrapper");
+  if (!wrapper) {
+    throw new Error("Missing popover wrapper");
+  }
+
   // The selection ends at 140px. The arrow takes 10px and the gutter 4px.
   await expect.poll(() => wrapper.getBoundingClientRect().top).toBe(154);
   const style = wrapper.style;

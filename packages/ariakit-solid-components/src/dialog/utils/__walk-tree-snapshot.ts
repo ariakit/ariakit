@@ -37,6 +37,7 @@ function setSnapshotProperty(propertyName: keyof Element, elements: Element[]) {
   for (const element of elements) {
     cleanups.push(setProperty(element, propertyName, true));
   }
+
   // The list can have more items than the engines accept as call arguments, so
   // the cleanups can't go through `chain(...cleanups)`.
   return () => {

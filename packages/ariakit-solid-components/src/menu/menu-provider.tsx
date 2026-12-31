@@ -17,6 +17,7 @@ export function MenuProvider<T extends MenuStoreValues = MenuStoreValues>(
       merge(options, { store, parent, menubar, combobox, popover, disclosure }),
     );
   });
+
   return (
     <MenuContextProvider value={store()}>{props.children}</MenuContextProvider>
   );

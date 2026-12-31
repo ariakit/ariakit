@@ -6,8 +6,10 @@ test("controlled selection can be declined without echoing external updates", ()
   const [id, setId] = createSignal("first");
   const [automatic, setAutomatic] = createSignal(false);
   const request = vi.fn();
+
   const tab = createRoot((dispose) => {
     onTestFinished(dispose);
+
     return useTabStore({
       get selectedId() {
         return id();
@@ -18,6 +20,7 @@ test("controlled selection can be declined without echoing external updates", ()
       setSelectedId: request,
     });
   });
+
   flush();
   tab.setSelectedId("second");
   flush();

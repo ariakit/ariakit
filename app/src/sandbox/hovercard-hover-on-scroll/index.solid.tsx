@@ -46,12 +46,14 @@ interface SharedHovercardProps {
 function SharedHovercard(props: SharedHovercardProps) {
   const store = ak.useHovercardContext();
   const anchor = ak.useStoreState(store, "anchorElement");
+
   // Page styles don't reach into a shadow root, so a hovercard there sets the
   // styles it needs inline.
   const styleProps = () =>
     props.portalElement
       ? { style: { background: "white", border: "1px solid", padding: "8px" } }
       : styles(popover);
+
   return (
     <ak.Hovercard portal portalElement={props.portalElement} {...styleProps()}>
       <ak.HovercardHeading>{anchor()?.textContent}</ak.HovercardHeading>
@@ -111,6 +113,7 @@ function MessagePreview() {
   const store = ak.useHovercardContext();
   const anchor = ak.useStoreState(store, "anchorElement");
   const subject = () => anchor()?.getAttribute("data-subject");
+
   return (
     <ak.Hovercard portal {...styles(popover)}>
       <ak.HovercardHeading>{subject()}</ak.HovercardHeading>
@@ -193,6 +196,7 @@ function AuthorList() {
   const hovercard = ak.createHovercardStore({ placement: "right" });
   const anchor = ak.useStoreState(hovercard, "anchorElement");
   let listRef: HTMLDivElement | undefined;
+
   return (
     <>
       <div
@@ -261,6 +265,7 @@ function AuthorList() {
 /** Counts only the scrolls of its own list, not page scrolls. */
 function ListOnlyNav() {
   let ref: HTMLElement | undefined;
+
   return (
     <ComponentNav
       label="List scrolls"
@@ -282,19 +287,22 @@ interface ShadowRootProps {
  */
 function createShadowContainer() {
   const [container, setContainer] = createSignal<HTMLDivElement>();
-  function setHost(host: HTMLDivElement) {
+
+  const setHost = (host: HTMLDivElement) => {
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
     const element = host.ownerDocument.createElement("div");
     element.dataset.shadowContainer = "";
     shadow.replaceChildren(element);
     setContainer(element);
-  }
+  };
+
   return [setHost, container] as const;
 }
 
 /** Renders its children inside an open shadow root. */
 function ShadowRoot(props: ShadowRootProps) {
   const [setHost, container] = createShadowContainer();
+
   return (
     <>
       <div ref={setHost} />
@@ -311,6 +319,7 @@ function ShadowRoot(props: ShadowRootProps) {
  */
 function ShadowOverlayNav() {
   const [setOverlayHost, overlay] = createShadowContainer();
+
   return (
     <>
       <ComponentNav label="Overlay" hoverOnScroll portalElement={overlay()} />
@@ -324,9 +333,11 @@ function EmbeddedFrame(
   props: ComponentProps<"iframe"> & { children: JSX.Element },
 ) {
   const [body, setBody] = createSignal<HTMLElement>();
-  function syncBody(element: HTMLIFrameElement) {
+
+  const syncBody = (element: HTMLIFrameElement) => {
     queueMicrotask(() => setBody(element.contentDocument?.body));
-  }
+  };
+
   return (
     <>
       <iframe

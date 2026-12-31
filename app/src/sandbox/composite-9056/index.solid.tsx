@@ -39,6 +39,7 @@ function createId(id: string) {
 /** A menu where an upload receives its file ID when it finishes. */
 function UploadsMenu() {
   const [uploads, setUploads] = createSignal(initialUploads);
+
   const updateUpload = (key: string, changes: Partial<Upload>) => {
     setUploads((uploads) =>
       uploads.map((upload) =>
@@ -46,11 +47,13 @@ function UploadsMenu() {
       ),
     );
   };
+
   const retry = async (key: string) => {
     updateUpload(key, { status: "Uploading" });
     const fileId = await createId("file-103");
     updateUpload(key, { status: "Uploaded", fileId });
   };
+
   return (
     <ak.MenuProvider>
       <ak.MenuButton
@@ -99,20 +102,24 @@ function LabelsCombobox() {
   const [inputValue, setInputValue] = createSignal("");
   const [selectedNames, setSelectedNames] = createSignal<string[]>([]);
   const [creating, setCreating] = createSignal(false);
+
   const options = createMemo(() => {
     const name = inputValue();
     const matches = labels().filter((label) => label.name.includes(name));
     if (name && !matches.some((label) => label.name === name)) {
       matches.push({ id: newLabelId, name });
     }
+
     return matches;
   });
+
   const createLabel = async (name: string) => {
     setCreating(true);
     const id = await createId(`label-${labels().length + 1}`);
     setLabels((labels) => [...labels, { id, name }]);
     setCreating(false);
   };
+
   return (
     <section class="grid gap-2">
       <p>Selected labels: {selectedNames().join(", ") || "none"}</p>
@@ -143,6 +150,7 @@ function LabelsCombobox() {
                     event.preventDefault();
                     return;
                   }
+
                   void createLabel(label().name);
                 }}
                 {...styles(comboboxItem)}
@@ -163,6 +171,7 @@ function LabelsCombobox() {
 /** A toolbar where the ID of a button follows the action of the button. */
 function PlayerToolbar() {
   const [playing, setPlaying] = createSignal(false);
+
   return (
     <section class="flex gap-6">
       <ak.Toolbar aria-label="Player" class="flex gap-2">
@@ -205,6 +214,7 @@ function Inbox({
   const [readMessages, setReadMessages] = createSignal<string[]>([]);
   const getId = (message: string, read: boolean) =>
     `${label}-${message}-${read ? "read" : "unread"}`.replaceAll(" ", "-");
+
   return (
     <ak.CompositeProvider
       orientation="vertical"
@@ -224,6 +234,7 @@ function Inbox({
       >
         {messages.map((message) => {
           const read = () => readMessages().includes(message);
+
           return (
             <ak.CompositeItem
               role="option"
@@ -245,6 +256,7 @@ const steps = ["Cart", "Shipping", "Payment"];
 function StepItem({ step }: { step: string }) {
   const store = ak.useToolbarContext();
   const active = ak.useStoreState(store, (state) => state?.activeId === step);
+
   return (
     <ak.ToolbarItem id={active() ? "active-step" : step} {...styles(button)}>
       {step}
@@ -277,6 +289,7 @@ function FileList() {
       return { id, hasDetails, style: { height: hasDetails ? 160 : 40 } };
     }),
   );
+
   return (
     <ak.CompositeProvider orientation="vertical">
       <ak.Composite
@@ -311,6 +324,7 @@ function FileList() {
 export default function Example() {
   const [stepsVisible, setStepsVisible] = createSignal(false);
   const [filesVisible, setFilesVisible] = createSignal(false);
+
   return (
     <main class="grid gap-6 p-8">
       <UploadsMenu />

@@ -57,6 +57,7 @@ function Messages() {
           {(item) => {
             const id = untrack(() => item.id);
             onCleanup(() => elements.delete(id));
+
             return (
               <div
                 id={item.id}
@@ -93,6 +94,7 @@ function NotificationList(props: NotificationListProps) {
     children: (item) => {
       const id = untrack(() => item.id);
       onCleanup(() => props.onElementChange(id, null));
+
       return (
         <div
           id={item.id}
@@ -110,6 +112,7 @@ function NotificationList(props: NotificationListProps) {
       );
     },
   });
+
   return createInstance("div", htmlProps);
 }
 
@@ -223,6 +226,7 @@ function TaskListWithHook(props: TaskListProps) {
       />
     ),
   });
+
   return createInstance("div", htmlProps);
 }
 

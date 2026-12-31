@@ -9,11 +9,13 @@ export default function Example() {
   let output: HTMLOutputElement | undefined;
 
   // Count new renders of the option list without triggering an update.
-  function Options() {
+  const Options = () => {
     renders++;
-    if (output) output.textContent = String(renders - 1);
+    if (output) {
+      output.textContent = String(renders - 1);
+    }
     return options.map((option) => <Ariakit.Button>{option}</Ariakit.Button>);
-  }
+  };
 
   return (
     <div class="p-4">

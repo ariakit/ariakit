@@ -28,6 +28,7 @@ export function useSelectStoreOptions<T extends Core.SelectStoreOptions>(
       return props.combobox === undefined ? context : props.combobox;
     },
   });
+
   return useCompositeStoreOptions(
     options,
     untrack(() => options.combobox),

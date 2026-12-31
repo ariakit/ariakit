@@ -33,15 +33,22 @@ export function useHovercardDisclosure(props: HovercardDisclosureProps = {}) {
       process.env.NODE_ENV !== "production" &&
         "HovercardDisclosure must receive a `store` prop or be wrapped in a HovercardProvider component.",
     );
+
     return store;
   });
+
   const [visible, setVisible] = createSignal(false, { ownedWrite: true });
   const anchor = useStoreState(store, "anchorElement");
+
   createRenderEffect(anchor, (anchor) => {
     if (!anchor) return;
+
     const show = () => {
-      if (anchor.hasAttribute("data-focus-visible")) setVisible(true);
+      if (anchor.hasAttribute("data-focus-visible")) {
+        setVisible(true);
+      }
     };
+
     show();
     const observer = new (getWindow(anchor).MutationObserver)(show);
     observer.observe(anchor, { attributeFilter: ["data-focus-visible"] });
@@ -53,6 +60,7 @@ export function useHovercardDisclosure(props: HovercardDisclosureProps = {}) {
     () => visible() && store(),
     (current) => {
       if (!current) return;
+
       return addGlobalEventListener(
         "focusout",
         (event) => {
@@ -65,6 +73,7 @@ export function useHovercardDisclosure(props: HovercardDisclosureProps = {}) {
             if (disclosureElement && contains(disclosureElement, next)) return;
             if (isElement(next) && next.hasAttribute("data-focus-trap")) return;
           }
+
           setVisible(false);
         },
         true,
@@ -74,12 +83,18 @@ export function useHovercardDisclosure(props: HovercardDisclosureProps = {}) {
 
   const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
     callEvent(props.onClick, event);
-    if (!event.defaultPrevented) store().setAutoFocusOnShow(true);
+    if (!event.defaultPrevented) {
+      store().setAutoFocusOnShow(true);
+    }
   };
+
   const onFocus: JSX.EventHandler<HTMLButtonElement, FocusEvent> = (event) => {
     callEvent(props.onFocus, event);
-    if (!event.defaultPrevented) setVisible(true);
+    if (!event.defaultPrevented) {
+      setVisible(true);
+    }
   };
+
   return useDialogDisclosure(
     merge(props, {
       get store() {

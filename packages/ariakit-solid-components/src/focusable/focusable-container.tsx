@@ -16,18 +16,22 @@ export function useFocusableContainer<T extends ValidComponent = TagName>(
 export function useFocusableContainer(props: FocusableContainerProps = {}) {
   let serverElements: WeakSet<Element> | undefined;
   const ref = createMergedRef(props, (element: HTMLDivElement) => {
-    if (!isHydrating() || props.autoFocusOnShow !== false) return;
+    if (!isHydrating()) return;
+    if (props.autoFocusOnShow !== false) return;
     serverElements = new WeakSet(element.querySelectorAll("[data-autofocus]"));
   });
+
   const shouldAutoFocus = (node: Element) => {
     if (serverElements?.delete(node)) return false;
     return props.autoFocusOnShow !== false;
   };
+
   const wrapInstance: WrapInstance = (element) => (
     <FocusableContext value={shouldAutoFocus}>
       {props.wrapInstance ? props.wrapInstance(element) : element()}
     </FocusableContext>
   );
+
   return merge(omit(props, "autoFocusOnShow"), {
     get ref() {
       return ref();

@@ -25,6 +25,7 @@ export function useTagLabel(props: TagLabelProps = {}) {
   const inputId = useElementId(useStoreState(source, "inputElement"));
   const [element, setElement] = createSignal<HTMLLabelElement>();
   const ref = createMergedRef(props, setElement);
+
   createRenderEffect(
     () => ({ store: source(), node: element() }),
     ({ store, node }) => {
@@ -33,6 +34,7 @@ export function useTagLabel(props: TagLabelProps = {}) {
       return () => store.setLabelElement(null);
     },
   );
+
   return merge(omit(props, "store"), {
     get id() {
       return props.id || defaultId;

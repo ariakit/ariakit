@@ -134,6 +134,7 @@ function RefreshListButton({
   onRefresh,
 }: RefreshListButtonProps) {
   const combobox = Ariakit.useComboboxContext();
+
   return (
     // Refuses the focus a click would take, because moving focus out of the
     // composite abandons the request this exists to exercise.
@@ -221,19 +222,24 @@ function Fixture({
 }: FixtureProps) {
   let focusTargetRef: HTMLElement | null = null;
   const [focusHistory, setFocusHistory] = createSignal<string[]>([]);
+
   const recordFocus = (target: string) => {
     if (!showFocusHistory) return;
     setFocusHistory((history) => [...history, target]);
   };
+
   const setFocusTarget = (element: HTMLElement | null) => {
     focusTargetRef = element;
   };
+
   let releaseRef: (() => void) | null = null;
   const [generation, setGeneration] = createSignal(0);
+
   const updatePosition = () =>
     new Promise<void>((resolve) => {
       releaseRef = resolve;
     });
+
   const renderItems = () => (
     <>
       {focusTarget && !outsideFocusTarget && (
@@ -257,6 +263,7 @@ function Fixture({
       </Ariakit.ComboboxItem>
     </>
   );
+
   return (
     <Ariakit.ComboboxProvider<string | string[]>
       defaultSelectedValue={defaultSelectedValue}
@@ -309,6 +316,7 @@ function Fixture({
             onFocus={() => {
               recordFocus("input");
               if (!moveFocusOnOpen) return;
+
               queueMicrotask(() => {
                 // An in-popup target is meant to be scrolled into its popup by
                 // this focus. A page-level one is not: letting the browser
@@ -377,12 +385,15 @@ function RenderCountedComboboxItem() {
     children: "Apple",
     style: { display: "block", padding: "4px 8px" },
   });
+
   // Count committed changes to the rendered item props.
   const rendered = createMemo(() => ({ ...props }), { equals: shallowEqual });
   const [renderCount, setRenderCount] = createSignal(0);
+
   createEffect(rendered, () => {
     setRenderCount((count) => count + 1);
   });
+
   return <Ariakit.Role {...props} data-render-count={renderCount()} />;
 }
 
@@ -407,6 +418,7 @@ function VirtualizedSelectFixture() {
     defaultSelectedValue: "Apple",
     selectOnMove: true,
   });
+
   return (
     <>
       <Ariakit.ComboboxSelectLabel store={combobox}>
@@ -451,6 +463,7 @@ function ProgrammaticOpenAfterMoveFixture() {
   const combobox = Ariakit.createComboboxStore({
     defaultSelectedValue: "Mango",
   });
+
   return (
     <>
       <Ariakit.ComboboxSelectLabel store={combobox}>
@@ -488,6 +501,7 @@ function TwoAxisOverflowFixture() {
   const combobox = Ariakit.createComboboxStore({
     defaultSelectedValue: "Mango",
   });
+
   return (
     <>
       <Ariakit.ComboboxSelectLabel store={combobox}>
@@ -526,6 +540,7 @@ function NestedInlineScrollportFixture() {
   const combobox = Ariakit.createComboboxStore({
     defaultSelectedValue: "Mango",
   });
+
   return (
     <>
       <Ariakit.ComboboxSelectLabel store={combobox}>
@@ -575,6 +590,7 @@ function OversizedInlineOverflowFixture({
     defaultSelectedValue: "Mango",
   });
   const label = `Oversized ${direction.toUpperCase()} fruit`;
+
   return (
     <>
       <Ariakit.ComboboxSelectLabel store={combobox}>
@@ -627,6 +643,7 @@ function ProviderStoreFixture({
   const combobox = Ariakit.createComboboxStore({
     defaultSelectedValue: "Mango",
   });
+
   return (
     <Ariakit.ComboboxProvider<string | string[]> store={combobox}>
       <Ariakit.ComboboxSelectLabel>{label}</Ariakit.ComboboxSelectLabel>
@@ -654,6 +671,7 @@ function SelectElementSwapFixture() {
     defaultSelectedValue: "Mango",
   });
   const open = Ariakit.useStoreState(combobox, "open");
+
   return (
     <Ariakit.ComboboxProvider<string | string[]> store={combobox}>
       <Ariakit.ComboboxSelectLabel>Swapping fruit</Ariakit.ComboboxSelectLabel>
@@ -684,30 +702,37 @@ function NativeAutoFocusFixture() {
   let shadowHostRef: HTMLDivElement | null = null;
   let focusTargetRef: HTMLInputElement | null = null;
   const [focusHistory, setFocusHistory] = createSignal<string[]>([]);
+
   const recordFocus = (target: string) => {
     setFocusHistory((history) => [...history, target]);
   };
+
   onSettled(() => {
     const host = shadowHostRef;
     if (!host) return;
+
     const root = host.shadowRoot || host.attachShadow({ mode: "open" });
     const nestedHost = host.ownerDocument.createElement("div");
     const nestedRoot = nestedHost.attachShadow({ mode: "open" });
     const input = host.ownerDocument.createElement("input");
     input.setAttribute("aria-label", "Native auto-focus shadow target");
+
     const onFocus = () => {
       setFocusHistory((history) => [...history, "shadow target"]);
     };
+
     input.addEventListener("focus", onFocus);
     nestedRoot.append(input);
     root.append(nestedHost);
     focusTargetRef = input;
+
     return () => {
       focusTargetRef = null;
       input.removeEventListener("focus", onFocus);
       nestedHost.remove();
     };
   });
+
   return (
     <>
       <Ariakit.DialogDisclosure store={dialog}>
@@ -753,18 +778,22 @@ function ShadowRootDialogFixture() {
     null,
   );
   const [focusHistory, setFocusHistory] = createSignal<string[]>([]);
+
   const recordFocus = (target: string) => {
     setFocusHistory((history) => [...history, target]);
   };
+
   onSettled(() => {
     const host = shadowHostRef;
     if (!host) return;
+
     const root = host.shadowRoot || host.attachShadow({ mode: "open" });
     const portal = host.ownerDocument.createElement("div");
     root.append(portal);
     setPortalElement(portal);
     return () => portal.remove();
   });
+
   return (
     <>
       <button
@@ -831,13 +860,16 @@ function IframeDialogFixture() {
   let iframeFocusRef: HTMLInputElement | null = null;
   const [frameBody, setFrameBody] = createSignal<HTMLElement | null>(null);
   const [focusHistory, setFocusHistory] = createSignal<string[]>([]);
+
   const setFrame = (element: HTMLIFrameElement | null) => {
     frameRef = element;
     queueMicrotask(() => setFrameBody(element?.contentDocument?.body ?? null));
   };
+
   const recordFocus = (target: string) => {
     setFocusHistory((history) => [...history, target]);
   };
+
   return (
     <>
       <Ariakit.DialogDisclosure
@@ -881,6 +913,7 @@ function IframeDialogFixture() {
             input.setAttribute("aria-label", "Iframe app focus field");
             input.addEventListener("focus", () => recordFocus("iframe focus"));
             iframeFocusRef = input;
+
             return (
               <Ariakit.Portal portalElement={body}>{input}</Ariakit.Portal>
             );
@@ -912,14 +945,17 @@ function StoreSwapFixture() {
   const [dialogName, setDialogName] = createSignal("A");
   const [focusHistory, setFocusHistory] = createSignal<string[]>([]);
   let initialFocusRef: HTMLInputElement | null = null;
+
   const recordFocus = (target: string) => {
     setFocusHistory((history) => [...history, target]);
   };
+
   const showDialog = (name: string, nextDialog: typeof dialogA) => {
     setDialogName(name);
     setDialog(nextDialog);
     nextDialog.show();
   };
+
   return (
     <>
       <button
@@ -970,9 +1006,11 @@ function DisclosureSwapFixture() {
   let replacementDisclosureRef: HTMLButtonElement | null = null;
   let initialFocusRef: HTMLInputElement | null = null;
   const [focusHistory, setFocusHistory] = createSignal<string[]>([]);
+
   const recordFocus = (target: string) => {
     setFocusHistory((history) => [...history, target]);
   };
+
   return (
     <>
       <button
@@ -1012,6 +1050,7 @@ function DisclosureSwapFixture() {
             dialog.setDisclosureElement(replacementDisclosureRef);
             previousDisclosureRef?.focus();
           });
+
           return true;
         }}
         hideOnInteractOutside={false}

@@ -24,6 +24,7 @@ export function CommandMenu(props: CommandMenuProps) {
       return props.onOpenChange;
     },
   });
+
   return (
     <Ariakit.Dialog
       unmountOnHide
@@ -95,6 +96,7 @@ export interface CommandMenuGroupProps extends Ariakit.ComboboxGroupProps {
 
 export function CommandMenuGroup(props: CommandMenuGroupProps) {
   const rest = omit(props, "label");
+
   return (
     <Ariakit.ComboboxGroup {...rest} class={cx("group", props.class)}>
       {props.label && (

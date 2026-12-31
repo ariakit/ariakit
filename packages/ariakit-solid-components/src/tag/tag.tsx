@@ -25,6 +25,7 @@ export function useTag(props: TagProps) {
   const source = useTagSource(props, useTagContext(), "Tag");
   const touch = useTouchDevice();
   const [removeId, setRemoveId] = createSignal<string>();
+
   const getItem: NonNullable<CompositeItemOptions["getItem"]> = (item) => {
     const next = { ...item, value: props.value };
     return props.getItem ? props.getItem(next) : next;
@@ -33,6 +34,7 @@ export function useTag(props: TagProps) {
   const onKeyDown: KeyHandler = (event) => {
     callEvent(props.onKeyDown, event);
     if (event.defaultPrevented) return;
+
     const store = source();
     const backspace = event.key === "Backspace";
     if (
@@ -49,7 +51,9 @@ export function useTag(props: TagProps) {
       !event.ctrlKey && !event.metaKey && event.key.length === 1;
     const mod = isApple() ? event.metaKey : event.ctrlKey;
     const paste = mod && (event.key === "v" || event.key === "V");
-    if (printable || paste) store.getState().inputElement?.focus();
+    if (printable || paste) {
+      store.getState().inputElement?.focus();
+    }
   };
 
   const wrapInstance: WrapInstance = (render) => (

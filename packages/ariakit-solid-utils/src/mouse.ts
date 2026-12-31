@@ -11,20 +11,25 @@ function trackMovement() {
   if (!subscribers++) {
     let x = 0;
     let y = 0;
+
     const move = (event: MouseEvent) => {
       if (
         event.movementX ||
         event.movementY ||
         x !== event.screenX ||
         y !== event.screenY
-      )
+      ) {
         moving = true;
+      }
+
       x = event.screenX;
       y = event.screenY;
     };
+
     const reset = () => {
       moving = false;
     };
+
     remove = chain(
       addGlobalEventListener("mousemove", move, true),
       addGlobalEventListener("mousedown", reset, true),
@@ -33,6 +38,7 @@ function trackMovement() {
       addGlobalEventListener("scroll", reset, true),
     );
   }
+
   return () => {
     if (--subscribers) return;
     moving = false;

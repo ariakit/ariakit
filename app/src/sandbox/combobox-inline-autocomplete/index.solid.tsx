@@ -50,6 +50,7 @@ const tagGroups = [
  */
 function TagPicker() {
   const [selectedTags, setSelectedTags] = createSignal(["Apple"]);
+
   return (
     <Ariakit.ComboboxProvider
       selectedValue={selectedTags()}
@@ -71,6 +72,7 @@ function TagPicker() {
             {tags.map((tag) => {
               const status = () =>
                 selectedTags().includes(tag) ? "selected" : "unselected";
+
               return (
                 <Ariakit.ComboboxItem
                   id={`${label.replace(" ", "-")}-${tag}-${status()}`}
@@ -94,6 +96,7 @@ function ListItems() {
   });
   const [isHome, setIsHome] = createSignal(true);
   const store = () => (isHome() ? home : work);
+
   return (
     <div>
       <button
@@ -157,6 +160,7 @@ function RecordSuggestions() {
       setStatus("record");
       setActiveId(activeId.replace("local", "record"));
     }, 100);
+
     return () => window.clearTimeout(timeout);
   });
 
@@ -175,6 +179,7 @@ function RecordSuggestions() {
 
 export default function Example() {
   const combobox = Ariakit.createComboboxStore();
+
   return (
     <>
       <Ariakit.ComboboxLabel store={combobox} class="label">

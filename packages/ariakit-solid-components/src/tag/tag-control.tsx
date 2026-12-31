@@ -27,9 +27,11 @@ export function useTagControl(props: TagControlProps = {}) {
   const onMouseDown: JSX.EventHandler<HTMLType, MouseEvent> = (event) => {
     callEvent(props.onMouseDown, event);
     if (event.defaultPrevented) return;
+
     const { currentTarget } = event;
     const target = getClosestFocusable(event.target as HTMLElement);
     if (target !== currentTarget && currentTarget.contains(target)) return;
+
     // Wait for the browser to finish its own mousedown focus change.
     const { inputElement } = source().getState();
     queueBeforeEvent(currentTarget, "mouseup", () => inputElement?.focus());
@@ -40,8 +42,10 @@ export function useTagControl(props: TagControlProps = {}) {
   const onKeyDown: JSX.EventHandler<HTMLType, KeyboardEvent> = (event) => {
     callEvent(props.onKeyDown, event);
     if (event.defaultPrevented) return;
+
     const pc = !isApple();
     if (!(pc ? event.ctrlKey : event.metaKey)) return;
+
     const z = event.key === "z" || event.key === "Z";
     if ((event.shiftKey && z) || (pc && event.key === "y")) {
       event.preventDefault();
@@ -57,6 +61,7 @@ export function useTagControl(props: TagControlProps = {}) {
       {props.wrapInstance ? props.wrapInstance(render) : render()}
     </TagContextProvider>
   );
+
   return merge(omit(props, "store"), {
     get role() {
       return props.role ?? "group";

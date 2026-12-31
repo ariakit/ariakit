@@ -2,6 +2,7 @@ import { createUniqueId } from "solid-js";
 
 export function AppStoreIcon() {
   const id = createUniqueId();
+
   return (
     <svg viewBox="0 0 120 120" width={16} height={16}>
       <defs>
@@ -48,6 +49,7 @@ export function AppStoreIcon() {
 
 export function BooksIcon() {
   const id = createUniqueId();
+
   return (
     <svg viewBox="0 0 120 120" width={16} height={16}>
       <defs>
@@ -79,6 +81,7 @@ export function BooksIcon() {
 
 export function CalculatorIcon() {
   const id = createUniqueId();
+
   return (
     <svg viewBox="0 0 120 120" width={16} height={16}>
       <defs>
@@ -128,6 +131,7 @@ export function CalendarIcon() {
 
 export function ContactsIcon() {
   const id = createUniqueId();
+
   return (
     <svg viewBox="0 0 120 120" width={16} height={16}>
       <defs>
@@ -221,6 +225,7 @@ export function ContactsIcon() {
 
 export function FaceTimeIcon() {
   const id = createUniqueId();
+
   return (
     <svg viewBox="0 0 120 120" width={16} height={16}>
       <defs>
@@ -246,6 +251,7 @@ export function FaceTimeIcon() {
 
 export function MailIcon() {
   const id = createUniqueId();
+
   return (
     <svg viewBox="0 0 120 120" width={16} height={16}>
       <defs>
@@ -278,6 +284,7 @@ export function MailIcon() {
 
 export function PodcastsIcon() {
   const id = createUniqueId();
+
   return (
     <svg viewBox="0 0 120 120" width={16} height={16}>
       <defs>
@@ -314,6 +321,7 @@ export function PodcastsIcon() {
 
 export function ColorPickerIcon() {
   const id = createUniqueId();
+
   return (
     <svg width="512" height="512" viewBox="0 0 512 512" fill="none">
       <rect
@@ -367,6 +375,7 @@ export function ColorPickerIcon() {
 
 export function DeveloperIcon() {
   const id = createUniqueId();
+
   return (
     <svg
       width="512"
@@ -437,6 +446,7 @@ export function DeveloperIcon() {
 
 export function AIIcon() {
   const id = createUniqueId();
+
   return (
     <svg
       width="512"

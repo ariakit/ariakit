@@ -16,6 +16,7 @@ export function useHovercardDismiss<T extends ValidComponent = TagName>(
 ): Props<T>;
 export function useHovercardDismiss(props: HovercardDismissProps = {}) {
   const context = useHovercardScopedContext();
+
   return usePopoverDismiss(
     merge(props, {
       get store() {

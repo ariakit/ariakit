@@ -8,6 +8,7 @@ import { styles } from "../styles.solid.ts";
 // render for this to work, even though it was never open before.
 function ControlledTooltip() {
   const [open, setOpen] = createSignal(false);
+
   return (
     <ak.TooltipProvider>
       <ak.TooltipAnchor<typeof ak.Button<"button">>
@@ -31,6 +32,7 @@ function ControlledTooltip() {
 // The label type logs a deprecation warning, so it renders on demand.
 function LabelTooltip() {
   const [show, setShow] = createSignal(false);
+
   return (
     <Show
       when={show()}

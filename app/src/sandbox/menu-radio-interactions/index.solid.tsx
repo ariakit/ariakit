@@ -45,6 +45,7 @@ function FilesMenu() {
   const menuOrder = Ariakit.useStoreState(menu, (state) => state.values.order);
   const sortedFiles = () =>
     order() === "Size" ? [...files].sort((a, b) => a.size - b.size) : files;
+
   return (
     <>
       <Ariakit.MenuButton store={menu} class="button">
@@ -73,10 +74,13 @@ function FilesMenu() {
         <For each={sortedFiles()}>
           {(file) => {
             const selected = file.name === "Budget";
+
             return (
               <li
                 ref={(element) => {
-                  if (selected) selectedRef = element;
+                  if (selected) {
+                    selectedRef = element;
+                  }
                 }}
                 aria-current={selected ? "true" : undefined}
               >
@@ -96,6 +100,7 @@ const layouts = ["List", "Board"];
 // before the menu gets the new value.
 function LayoutMenu() {
   const [layout, setLayout] = createSignal("List");
+
   return (
     <Ariakit.MenuProvider defaultValues={{ layout: "List" }}>
       <Ariakit.MenuButton class="button">Layout: {layout()}</Ariakit.MenuButton>

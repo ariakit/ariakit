@@ -29,6 +29,7 @@ function getOffsets(string: string, values: Iterable<string>) {
       index = string.indexOf(value, pos);
     }
   }
+
   return offsets;
 }
 
@@ -69,6 +70,7 @@ function getNormalizedIndexes(itemValue: string) {
   }
   starts.push(itemValue.length);
   ends.push(itemValue.length);
+
   // Round positions inside a character up to the start of the next character
   // that produced normalized entries, skipping characters removed by
   // normalization so a highlight never begins at a detached combining mark.
@@ -82,6 +84,7 @@ function getNormalizedIndexes(itemValue: string) {
       nextBoundary = start;
     }
   }
+
   return { starts, ends };
 }
 
@@ -89,25 +92,36 @@ function toOriginalOffsets(
   itemValue: string,
   normalizedOffsets: Array<[number, number]>,
 ) {
-  if (!normalizedOffsets.length) return normalizedOffsets;
+  if (!normalizedOffsets.length) {
+    return normalizedOffsets;
+  }
+
   const { starts, ends } = getNormalizedIndexes(itemValue);
   const offsets: Array<[number, number]> = [];
   for (const [normalizedOffset, normalizedLength] of normalizedOffsets) {
     const start = starts[normalizedOffset];
     const end = ends[normalizedOffset + normalizedLength];
-    if (start == null || end == null) continue;
+    if (start == null) continue;
+    if (end == null) continue;
+
     // Matches confined to a fragment of a single character (for example, part
     // of a decomposed Hangul syllable while composing with an IME) collapse to
     // an empty range and produce no highlight.
     if (end <= start) continue;
     offsets.push([start, end - start]);
   }
+
   return offsets;
 }
 
 function splitValue(itemValue?: string | null, userValue?: string | string[]) {
-  if (!itemValue) return itemValue;
-  if (!userValue) return itemValue;
+  if (!itemValue) {
+    return itemValue;
+  }
+  if (!userValue) {
+    return itemValue;
+  }
+
   const userValues = toArray(userValue).map(normalizeValue);
   const parts: JSX.Element[] = [];
 
@@ -188,6 +202,7 @@ export function useComboboxItemValue(props: ComboboxItemValueProps = {}) {
   const context = useComboboxScopedContext();
   const value = useContext(ComboboxItemValueContext);
   const inputValue = useStoreState(() => props.store ?? context, "inputValue");
+
   return merge(omit(props, "store", "value", "userValue"), {
     get children() {
       return (

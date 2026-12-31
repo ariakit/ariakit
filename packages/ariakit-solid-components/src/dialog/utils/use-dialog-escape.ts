@@ -28,20 +28,25 @@ export function useDialogEscape(
   const accepted = new WeakMap<KeyboardEvent, boolean>();
   const decisions = new WeakMap<Event, boolean>();
 
-  function hide(event: KeyboardEvent) {
+  const hide = (event: KeyboardEvent) => {
     const prevented = accepted.get(event);
     const source = getKeyboardEventSource(event);
-    if (prevented == null || handled.has(source)) return;
+    if (prevented == null) return;
+    if (handled.has(source)) return;
+
     accepted.delete(event);
     if (event.defaultPrevented && !prevented) return;
+
     handled.add(source);
     store.hide();
     event.stopPropagation();
-  }
+  };
 
-  function accept(event: KeyboardEvent) {
-    if (event.key !== "Escape" || !event.bubbles || event.defaultPrevented)
-      return;
+  const accept = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    if (!event.bubbles) return;
+    if (event.defaultPrevented) return;
+
     const source = getKeyboardEventSource(event);
     if (!decisions.has(source)) {
       decisions.set(
@@ -51,8 +56,10 @@ export function useDialogEscape(
           !isFalsyBooleanCallback(props.hideOnEscape, event),
       );
     }
-    if (decisions.get(source)) accepted.set(event, event.defaultPrevented);
-  }
+    if (decisions.get(source)) {
+      accepted.set(event, event.defaultPrevented);
+    }
+  };
 
   // Evaluate the option in capture, but let handlers within the dialog prevent
   // dismissal before committing the hide during bubbling.
@@ -61,25 +68,23 @@ export function useDialogEscape(
     (node) => {
       if (!node) return;
       const win = getWindow(node);
+
       const capture = (event: KeyboardEvent) => {
-        if (
-          event.key !== "Escape" ||
-          !event.bubbles ||
-          event.cancelBubble ||
-          event.defaultPrevented
-        )
-          return;
+        if (event.key !== "Escape") return;
+        if (!event.bubbles) return;
+        if (event.cancelBubble) return;
+        if (event.defaultPrevented) return;
+
         const { disclosureElement, open } = store.getState();
         if (!open) return;
+
         const valid = [event.target, event.composedPath()[0]].some((target) => {
           if (!isNode(target)) return false;
-          if (
-            !disclosureElement ||
-            contains(node, target) ||
-            contains(disclosureElement, target)
-          )
-            return true;
+          if (!disclosureElement) return true;
+          if (contains(node, target)) return true;
+          if (contains(disclosureElement, target)) return true;
           if (!isElement(target)) return false;
+
           return (
             target.tagName === "BODY" ||
             isElementMarked(target, node.id) ||
@@ -87,8 +92,12 @@ export function useDialogEscape(
           );
         });
         if (!valid) return;
+
         accept(event);
-        if (event.cancelBubble) return hide(event);
+        if (event.cancelBubble) {
+          return hide(event);
+        }
+
         // A renderer can replace its ref (and its capture listener) after
         // mounting. Observe this key press after those listeners.
         if (accepted.has(event)) {
@@ -96,18 +105,24 @@ export function useDialogEscape(
           node.addEventListener("keydown", onCapture, true);
         }
       };
+
       // A capture listener on the dialog itself may stop propagation. Child or
       // ancestor listeners that do so still own their events.
       const onCapture = (event: KeyboardEvent) => {
-        if (event.cancelBubble) hide(event);
+        if (event.cancelBubble) {
+          hide(event);
+        }
       };
+
       return chain(
         () => node.removeEventListener("keydown", onCapture, true),
         addGlobalEventListener("keydown", capture, true, win),
         addGlobalEventListener(
           "keydown",
           (event) => {
-            if (!event.cancelBubble) hide(event);
+            if (!event.cancelBubble) {
+              hide(event);
+            }
           },
           false,
           win,
@@ -115,15 +130,18 @@ export function useDialogEscape(
       );
     },
   );
+
   const onKeyDown: JSX.EventHandler<HTMLDivElement, KeyboardEvent> = (
     event,
   ) => {
     // Solid delegates bubbling through a portal's logical parent. Its DOM
     // target may have been outside the document capture listener's scope.
-    if (!accepted.has(event) && ref.current && !event.cancelBubble)
+    if (!accepted.has(event) && ref.current && !event.cancelBubble) {
       accept(event);
+    }
     callEvent(props.onKeyDown, event);
     hide(event);
   };
+
   return onKeyDown;
 }

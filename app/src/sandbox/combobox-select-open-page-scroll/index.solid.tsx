@@ -49,6 +49,7 @@ function BranchSelect() {
       branch.toLowerCase().includes(searchValue().toLowerCase()),
     ),
   );
+
   return (
     <Ariakit.ComboboxProvider
       virtualFocus
@@ -96,9 +97,11 @@ function BranchSelect() {
  */
 function RecommendedItem(props: Ariakit.ComboboxItemProps) {
   let ref: HTMLDivElement | null = null;
+
   onSettled(() => {
     ref?.focus({ preventScroll: true });
   });
+
   // The explicit tabindex makes the option focusable on its first render, which
   // the mount-time focus above depends on. autoFocus marks it as the widget's
   // presentation target; it doesn't focus it, because the popup below opts out
@@ -154,6 +157,7 @@ function SelfFocusingBranchSelect({
   const combobox = Ariakit.createComboboxStore({ virtualFocus: true });
   const setAnchorElement = (element: HTMLElement | null) =>
     combobox.setAnchorElement(element);
+
   return (
     <Ariakit.ComboboxProvider<string | readonly string[]>
       store={combobox}

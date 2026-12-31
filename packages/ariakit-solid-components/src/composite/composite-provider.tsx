@@ -12,9 +12,11 @@ function createProviderStore(options: CompositeStoreProps) {
     const store = createCompositeStore(options);
     return () => store;
   }
+
   // The core store captures the parent's item registry and move requests.
   // Recreate the link only when the provider receives a different parent.
   const parent = createMemo(() => options.store);
+
   return createMemo(() =>
     createCompositeStore(merge(options, { store: parent() })),
   );
@@ -25,6 +27,7 @@ export function CompositeProvider<
   T extends CompositeStoreItem = CompositeStoreItem,
 >(props: CompositeProviderProps<T> = {}) {
   const store = createProviderStore(omit(props, "children"));
+
   return (
     <CompositeContextProvider value={store()}>
       {props.children}

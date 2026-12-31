@@ -106,6 +106,7 @@ function UsernameForm() {
     // Registers the password before its input mounts.
     defaultItems: [{ id: "password", type: "field", name: "password" }],
   });
+
   const failedCount = ak.useStoreState(form, "submitFailed");
   const requests: Array<() => void> = [];
   const [requestCount, setRequestCount] = createSignal(0);
@@ -248,6 +249,7 @@ function CompanyForm() {
       { id: "company", type: "field", name: "company" },
     ],
   });
+
   const failedCount = ak.useStoreState(form, "submitFailed");
   const [showFields, setShowFields] = createSignal(false);
 

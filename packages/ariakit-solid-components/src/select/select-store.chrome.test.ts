@@ -7,6 +7,7 @@ test("controlled values reconcile declined requests and follow new props", () =>
   const change = vi.fn();
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
+
     return useSelectStore({
       get value() {
         return value();
@@ -14,6 +15,7 @@ test("controlled values reconcile declined requests and follow new props", () =>
       setValue: change,
     });
   });
+
   flush();
   store.setValue("B");
   flush();

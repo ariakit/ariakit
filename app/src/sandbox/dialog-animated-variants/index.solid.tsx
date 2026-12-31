@@ -73,6 +73,7 @@ function TransitionBackdropSwap() {
 function TransitionStyleMixed() {
   const dialog = Ariakit.createDialogStore();
   const open = Ariakit.useStoreState(dialog, "open");
+
   return (
     <>
       <Ariakit.Button onClick={dialog.show} class="button">
@@ -116,6 +117,7 @@ export default function Example() {
   const [animationNoModal, setAnimationNoModal] = createSignal(false);
   const [animationLeave, setAnimationLeave] = createSignal(false);
   const [animationUnmountLeave, setAnimationUnmountLeave] = createSignal(false);
+
   return (
     <div class="wrapper">
       <Ariakit.Button onClick={() => setTransition(true)} class="button">

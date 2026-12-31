@@ -22,19 +22,24 @@ export function withPreviewHydration<P extends object>(
   Preview: Component<P>,
   id: string,
 ) {
-  return function PreviewHydration(props: P) {
+  const PreviewHydration = (props: P) => {
     const [reloadCount, setReloadCount] = createSignal(0);
+
     onSettled(() => {
       markPreviewHydrated();
       return subscribePreviewReload(id, () => {
         setReloadCount((count) => count + 1);
       });
     });
+
     // Each reload creates the example again, which resets its state.
     const preview = createMemo(() => {
       reloadCount();
       return <Preview {...props} />;
     });
+
     return <>{preview()}</>;
   };
+
+  return PreviewHydration;
 }

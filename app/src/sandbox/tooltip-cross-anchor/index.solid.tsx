@@ -80,6 +80,7 @@ function TransitionTooltip({ tool }: TransitionTooltipProps) {
 // or the remove button unmounts it.
 function RemovableAnchorTooltip() {
   const [anchorShown, setAnchorShown] = createSignal(true);
+
   return (
     <>
       <Ariakit.TooltipProvider>

@@ -15,12 +15,15 @@ export function LegacyPublicSelectCase() {
 
 function renderFoodValue(value: string[]) {
   if (!value.length) return "No food selected";
-  if (value.length === 1) return value[0];
+  if (value.length === 1) {
+    return value[0];
+  }
   return `${value.length} food selected`;
 }
 
 export function LegacyPublicSelectMultipleCase() {
   const [value, setValue] = createSignal(["Apple", "Cake"]);
+
   return (
     <Ariakit.SelectProvider value={value()} setValue={setValue}>
       <Ariakit.SelectLabel>Multiple favorite food</Ariakit.SelectLabel>
@@ -46,6 +49,7 @@ export function LegacyPublicSelectFormCase() {
     const data = new FormData(event.currentTarget);
     window.alert(data.get("legacy-public-fruit"));
   };
+
   return (
     <form onSubmit={onSubmit}>
       <Ariakit.SelectProvider defaultValue="Apple">
@@ -82,6 +86,7 @@ export function LegacyPublicSelectFormDisabledCase() {
     const data = new FormData(event.currentTarget);
     window.alert(data.get("legacy-public-disabled-fruit"));
   };
+
   return (
     <form onSubmit={onSubmit}>
       <Ariakit.SelectProvider defaultValue="Apple">
@@ -105,6 +110,7 @@ export function LegacyPublicSelectItemsUnmountCase() {
     { id: "legacy-public-grape", value: "Grape", disabled: true },
     { id: "legacy-public-orange", value: "Orange" },
   ] satisfies Ariakit.SelectItemProps[];
+
   return (
     <Ariakit.SelectProvider defaultItems={items} defaultValue="Apple">
       <Ariakit.SelectLabel>Unmounting favorite fruit</Ariakit.SelectLabel>
@@ -120,6 +126,7 @@ export function LegacyPublicSelectItemsUnmountCase() {
 
 export function LegacyPublicSelectDefaultOpenCase() {
   const [open, setOpen] = createSignal(true);
+
   return (
     <Ariakit.SelectProvider
       open={open()}
@@ -143,6 +150,7 @@ export function LegacyPublicSelectValuelessItemsCase() {
     defaultValue: "Triangle",
     focusLoop: true,
   });
+
   return (
     <>
       <div>

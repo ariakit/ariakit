@@ -91,16 +91,21 @@ export function useComboboxRenderer<T extends Item = any>(
     return props.items ?? (state?.items as T[] | undefined);
   });
   const selected = useStoreState(store, "selectedValue");
+
   const indices = createMemo(() => {
     const list = items();
     const value = props.selectedValue ?? selected();
-    if (!list || typeof list === "number" || value == null)
+    if (!list || typeof list === "number" || value == null) {
       return props.persistentIndices;
+    }
+
     const matches = findIndicesByValue(list, value);
+
     return props.persistentIndices
       ? [...props.persistentIndices, ...matches]
       : matches;
   });
+
   return useCompositeRenderer<T>(
     merge(omit(props, "store", "selectedValue"), {
       get store() {

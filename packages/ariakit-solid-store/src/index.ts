@@ -54,10 +54,12 @@ export function createStoreProps<
     equals: false,
     ownedWrite: true,
   });
+
   createRenderEffect(
     () => {
       changed();
       const value: S[K] | undefined = props[key];
+
       return {
         store: read(source),
         value,
@@ -66,13 +68,17 @@ export function createStoreProps<
     },
     ({ store, value, setValue }) => {
       if (!store) return;
-      if (value !== undefined) store.setState(key, () => value);
-      else if (!setValue) return;
+      if (value !== undefined) {
+        store.setState(key, () => value);
+      } else if (!setValue) return;
 
       // Subscribe after applying the prop so it never echoes to the setter.
       return subscribe(store, [key], (state) => {
-        if (value !== undefined) invalidate(undefined);
+        if (value !== undefined) {
+          invalidate(undefined);
+        }
         if (!setValue) return;
+
         // A linked key can follow a prop before its own binding reruns. Only
         // skip that echo. Two requests within one turn can otherwise cancel
         // each other before Solid has committed the first one.
@@ -139,6 +145,7 @@ export function useStoreState(
     () => {
       const store = read(source);
       if (!store) return;
+
       // Server rendering takes a snapshot. No later store write can update
       // markup that has already been emitted.
       if (typeof window !== "undefined" && keys?.length !== 0) {
@@ -148,23 +155,28 @@ export function useStoreState(
           }),
         );
       }
+
       return store.getState();
     },
     { ownedWrite: true },
   );
 
-  if (keyOrSelector === undefined) return snapshot;
+  if (keyOrSelector === undefined) {
+    return snapshot;
+  }
+
   const select = typeof keyOrSelector === "function" ? keyOrSelector : selector;
+
   return createMemo(
     () => {
       const state = snapshot();
-      if (select) return select(state);
-      if (
-        !state ||
-        key === undefined ||
-        !Object.prototype.hasOwnProperty.call(state, key)
-      )
-        return;
+      if (select) {
+        return select(state);
+      }
+      if (!state) return;
+      if (key === undefined) return;
+      if (!Object.prototype.hasOwnProperty.call(state, key)) return;
+
       return state[key];
     },
     { equals: Object.is, transparent: true },

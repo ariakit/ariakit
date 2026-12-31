@@ -18,12 +18,15 @@ test("initializes a core store once and releases it with its last owner", () => 
   const cleanup = vi.fn();
   const start = vi.fn(() => cleanup);
   setup(store, start);
+
   const factory = () => store;
+
   const mount = () =>
     createRoot((dispose) => {
       expect(createStore(factory, {})).toBe(store);
       return dispose;
     });
+
   const first = mount();
   const second = mount();
   expect(start).toHaveBeenCalledTimes(1);
@@ -39,12 +42,14 @@ test("batches writes and only notifies readers whose selection changed", () => {
   const key = vi.fn();
   const even = vi.fn();
   const select = vi.fn((state: { count: number }) => state.count % 2 === 0);
+
   const dispose = createRoot((dispose) => {
     createEffect(useStoreState(store), whole);
     createEffect(useStoreState(store, "count"), key);
     createEffect(useStoreState(store, ["count"], select), even);
     return dispose;
   });
+
   flush();
   store.setState("name", "b");
   flush();
@@ -68,6 +73,7 @@ test("follows a nullable source and signals read by the selector", () => {
   const a = createCoreStore({ value: "a" });
   const b = createCoreStore({ value: "b" });
   const select = vi.fn();
+
   const { dispose, setSource, setSuffix, value, label, state } = createRoot(
     (dispose) => {
       const [source, setSource] = createSignal<typeof a | null | undefined>(a);
@@ -78,9 +84,11 @@ test("follows a nullable source and signals read by the selector", () => {
         select();
         return (state?.value ?? "empty") + suffix();
       });
+
       return { dispose, setSource, setSuffix, value, label, state };
     },
   );
+
   expectTypeOf(value()).toEqualTypeOf<string | undefined>();
   expectTypeOf(state()).toEqualTypeOf<{ value: string } | undefined>();
   expectTypeOf(label()).toEqualTypeOf<string>();
@@ -148,8 +156,10 @@ test("accepts changes and applies new props without echoing them", () => {
       "count",
       "onChange",
     );
+
     return { dispose, count, setCount, onChange };
   });
+
   expect(store.getState().count).toBe(1);
   store.setState("count", 2);
   store.setState("count", 1);
@@ -170,11 +180,13 @@ test("moves the controlled binding and releases it when the source disappears", 
   const first = createCoreStore({ open: true });
   const second = createCoreStore({ open: true });
   const setOpen = vi.fn();
+
   const { dispose, setStore } = createRoot((dispose) => {
     const [store, setStore] = createSignal<typeof first | undefined>(first);
     createStoreProps(store, { open: false, setOpen }, "open", "setOpen");
     return { dispose, setStore };
   });
+
   expect(first.getState().open).toBe(false);
   setStore(second);
   flush();
@@ -199,6 +211,7 @@ test("treats null as controlled and undefined as uncontrolled, with the latest c
   const store = createCoreStore<{ value: string | null }>({ value: "start" });
   const first = vi.fn();
   const second = vi.fn();
+
   const { dispose, setControlled } = createRoot((dispose) => {
     const [controlled, setControlled] = createSignal(true);
     createStoreProps(
@@ -214,8 +227,10 @@ test("treats null as controlled and undefined as uncontrolled, with the latest c
       "value",
       "onChange",
     );
+
     return { dispose, setControlled };
   });
+
   expect(store.getState().value).toBeNull();
   store.setState("value", "a");
   flush();
@@ -238,6 +253,7 @@ test("keeps function values intact and supports non-string keys", () => {
   const initial = vi.fn();
   const next = vi.fn();
   const store = createCoreStore({ [id]: 1, 0: "a", handler: initial });
+
   const { dispose, handler, number, symbol } = createRoot((dispose) => {
     const handler = useStoreState(store, "handler");
     const symbol = useStoreState(store, id);
@@ -245,6 +261,7 @@ test("keeps function values intact and supports non-string keys", () => {
     createStoreProps(store, { handler: next }, "handler");
     return { dispose, handler, number, symbol };
   });
+
   store.setState(id, 2);
   store.setState(0, "b");
   flush();
@@ -263,11 +280,13 @@ test("an empty key list tracks the source but ignores its updates", () => {
   const first = createCoreStore({ count: 0 });
   const second = createCoreStore({ count: 1 });
   const selector = vi.fn(() => "value");
+
   const { dispose, result, setStore } = createRoot((dispose) => {
     const [store, setStore] = createSignal(first);
     const result = useStoreState(store, [], selector);
     return { dispose, result, setStore };
   });
+
   expect(result()).toBe("value");
   first.setState("count", 1);
   flush();
@@ -286,6 +305,7 @@ test("detaches store subscriptions on disposal before the next flush", () => {
     createStoreProps(store, { count: 0 }, "count");
     return dispose;
   });
+
   store.setState("count", 1);
   dispose();
   flush();
@@ -311,11 +331,13 @@ test("keeps the original store when reactive props change and batches outside ex
         props,
       );
       createStoreProps(store, props, "count", "setCount");
+
       const value = useStoreState(store, "count");
       const even = useStoreState(store, (state) => state.count % 2 === 0);
       return { store, dispose, count, setCount, value, even };
     },
   );
+
   expectTypeOf(value()).toEqualTypeOf<number>();
   expectTypeOf(even()).toEqualTypeOf<boolean>();
   store.setState("count", 1);
@@ -347,13 +369,16 @@ test("a linked key following a controlled prop doesn't notify its setter", () =>
       },
       setMounted,
     };
+
     onCleanup(
       subscribe(store, ["open"], ({ open }) => store.setState("mounted", open)),
     );
+
     createStoreProps(store, props, "open");
     createStoreProps(store, props, "mounted", "setMounted");
     return { dispose, setOpen };
   });
+
   setOpen(true);
   flush();
   expect(store.getState().mounted).toBe(true);
