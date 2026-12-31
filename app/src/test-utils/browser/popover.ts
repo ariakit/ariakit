@@ -121,27 +121,42 @@ export function trackOpeningFocusMotion() {
  * result.
  */
 export function trackFirstFrameProgress() {
-  return new Promise<number>((resolve) => {
-    const onTransitionRun = (event: TransitionEvent) => {
-      const popup = event.target;
-      if (event.propertyName !== "opacity") return;
-      if (!(popup instanceof HTMLElement)) return;
-      if (!popup.matches("[role='dialog']")) return;
-      const transition = popup
-        .getAnimations()
-        .find(
-          (animation) =>
-            animation instanceof CSSTransition &&
-            animation.transitionProperty === "opacity",
-        );
-      if (!transition) return;
-      document.removeEventListener("transitionrun", onTransitionRun);
-      transition.currentTime = 0;
-      const start = Number(getComputedStyle(popup).opacity);
-      transition.currentTime = 1000 / 60;
-      const end = Number(getComputedStyle(popup).opacity);
-      resolve(Math.abs(end - start));
+  // The action, such as a locator click, can take long on a slow runner. The
+  // limit stays under the timeout of a test, so that the error shows.
+  const timeout = 15_000;
+  return new Promise<number>((resolve, reject) => {
+    const measure = () => {
+      for (const popup of document.querySelectorAll("[role='dialog']")) {
+        const transition = popup
+          .getAnimations()
+          .find(
+            (animation) =>
+              animation instanceof CSSTransition &&
+              animation.transitionProperty === "opacity",
+          );
+        if (!transition) continue;
+        observer.disconnect();
+        clearTimeout(timeoutId);
+        transition.currentTime = 0;
+        const start = Number(getComputedStyle(popup).opacity);
+        transition.currentTime = 1000 / 60;
+        const end = Number(getComputedStyle(popup).opacity);
+        resolve(Math.abs(end - start));
+        return;
+      }
     };
-    document.addEventListener("transitionrun", onTransitionRun);
+    // Runs right after the change that starts the transition. An event of the
+    // transition waits for a frame, and on a busy runner, the transition can
+    // end before that frame.
+    const observer = new MutationObserver(measure);
+    observer.observe(document, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+    const timeoutId = setTimeout(() => {
+      observer.disconnect();
+      reject(new Error("The popup did not start to open or close"));
+    }, timeout);
   });
 }
