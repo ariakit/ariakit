@@ -106,10 +106,15 @@ test("an issue stays in view on a phone when it moves", async ({ page }) => {
   ).toHaveCount(1);
   const menu = scene.getByRole("combobox", { name: "Commands for ORB-41" });
   const issue = scene.getByRole("button", { name: /^ORB-41/ });
-  for (const command of ["progress", "done", "to do"]) {
+  for (const [command, column] of [
+    ["progress", /^In progress/],
+    ["done", /^Done/],
+    ["to do", /^To do/],
+  ] as const) {
     await menu.fill(command);
     await menu.press("Enter");
-    await expect(menu).toHaveValue("");
+    // The parent of an issue is its column, and its text starts with its name.
+    await expect(issue.locator("..")).toHaveText(column);
     await expect(issue).toBeVisible();
   }
 });
