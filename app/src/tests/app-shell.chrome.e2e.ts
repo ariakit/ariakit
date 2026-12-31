@@ -1157,6 +1157,32 @@ test("pointing at the lines wipes the gallery off the table of contents", async 
   await expect.poll(() => isUncovered(link)).toBe(true);
 });
 
+test("the way down to a card doesn't open the table of contents", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await waitForIslands(toc);
+  const button = page.getByRole("button", { name: "Copy prompt" }).first();
+  const buttonBox = await button.boundingBox();
+  const columnBox = await toc.boundingBox();
+  if (!buttonBox) throw new Error("The button has no box");
+  if (!columnBox) throw new Error("The table of contents has no box");
+  // The end of the button is over the column of the table of contents.
+  const x = buttonBox.x + buttonBox.width - 20;
+  expect(x).toBeGreaterThan(columnBox.x);
+  // Each step is a pixel, so the pointer skips no thin part of the column.
+  const top = columnBox.y - 20;
+  const bottom = buttonBox.y + buttonBox.height / 2;
+  await page.mouse.move(x, top);
+  await page.mouse.move(x, bottom, { steps: Math.ceil(bottom - top) });
+  await expect(toc.locator("xpath=..")).not.toHaveAttribute(
+    "data-app-toc-open",
+  );
+  expect(await isUncovered(button)).toBe(true);
+});
+
 test("the link to Ariakit Plus covers no row of a long table of contents", async ({
   page,
 }) => {
