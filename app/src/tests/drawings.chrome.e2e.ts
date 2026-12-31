@@ -461,9 +461,18 @@ test("the strip drawing says why each corner is square or round", async ({
   await expect(result).toContainText("leaves room after the last tab");
   await expect(corners).toHaveText(["corner 12", "corner 12"]);
   const max = Number(await scroll.getAttribute("max"));
-  await scroll.fill(String(max - 13));
-  await expect(corners).toHaveText(["corner 12", "corner 0"]);
-  await expect(result).toContainText("it’s square until the fade hides");
+  // The corner is on its way to square, square, and on its way back.
+  for (const [distance, size] of [
+    [6, /^corner [5-7](\.\d)?$/],
+    [13, "corner 0"],
+    [24, /^corner [5-7](\.\d)?$/],
+  ] as const) {
+    await scroll.fill(String(max - distance));
+    await expect(corners).toHaveText(["corner 12", size]);
+    await expect(result).toContainText(
+      "turns square for it, and round again as the fade hides the tab",
+    );
+  }
   await scroll.fill(String(max - 60));
   await expect(corners).toHaveText(["corner 12", "corner 12"]);
   await expect(result).toContainText("round again");

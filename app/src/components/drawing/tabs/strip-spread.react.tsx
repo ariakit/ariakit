@@ -268,7 +268,7 @@ function getResult({ place, scroll, max, start, end, follows }: ResultParams) {
       return "The strip leaves room after the last tab, so the corner is round.";
     }
     if (end < RADIUS) {
-      return "The last tab passes over the corner, so it’s square until the fade hides the tab.";
+      return "The last tab passes over the corner. The corner turns square for it, and round again as the fade hides the tab.";
     }
     return "The fade hides this end of the strip, so the corner is round again.";
   }
