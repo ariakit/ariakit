@@ -1,0 +1,79 @@
+---
+title: Slider
+category: forms
+icon: sliders-horizontal
+---
+
+## Overview
+
+These examples build sliders with the Ariakit UI `Slider` components. A slider sets a number by feel, where the place in a range matters more than the exact number. When the exact number matters too, add an input for it, as in the Editable Value example. When people only need the exact number, use a text field.
+
+The gallery starts with a slider with a label and a value. Then it shows the looks of the thumb: a hole, a tall pin, a gap around the thumb, and a pin in the color of the fill. The next examples change the track: a thin line, a thick track with the thumb inside it, dots for a few named steps, a ruler with small and large marks, and a track that rises for a volume. Then the gallery shows a range with two thumbs, a value that people can type, a value with minus and plus buttons, and text inside the track. The last examples show half steps with a unit and a slider that people cannot change now.
+
+## Components
+
+`Slider` draws a track, a fill, and a thumb under a native range input. It takes the props of the input, such as `min`, `max`, `step`, `value`, `defaultValue`, `name`, and `onChange`. `className`, `style`, and `dir` go to the element around it. A slider without a `SliderField` needs a name, so set `aria-label` or `aria-labelledby`, as in the Rising Volume Track example.
+
+`SliderField` puts a slider together with its label and its value. It has the value and the limits, so set `min`, `max`, `step`, `defaultValue`, and `disabled` on the field, and not on the slider in it. To control the value, set `value` and `setValue`. A form reset brings back the `defaultValue`.
+
+`SliderLabel` names the slider, and a click on it moves focus to the slider. `SliderValue` shows the value at the other end of the row. Set `format` on the field to write it with a unit. It takes the options of [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/NumberFormat#options), or a function that returns the text, as in the Dots in the Track example. When a server renders the page, also set `locales`, so the server and the browser write the same text. To change only the text that people see, give `SliderValue` a function, which gets the values in an array. Screen readers do not read this text, so use `format` for text that adds a meaning, such as a name for each step:
+
+```jsx
+<SliderValue>{([from, to]) => `${from} to ${to} dollars`}</SliderValue>
+```
+
+`SliderDescription` is a hint under the slider, and it is the accessible description of the slider.
+
+`SliderRange` is a slider with two thumbs. In a field, `defaultValue` or `value` must be an array of two numbers. The `start` and `end` props go to the two native inputs, such as the `name` and the `aria-label` of each one. The limits and `disabled` are the same for both inputs, so set them on the field, or on `SliderRange` without a field. A thumb stops when it reaches the other, and both can have the same value. Without a field, `start` and `end` also take a `value` or a `defaultValue`.
+
+`SliderValueInput` goes in the place of `SliderValue` and lets people type the number. It grows with its number. The slider follows each number that it can have. When people leave the input or press Enter, any other number becomes the nearest one. For a unit or buttons, put it in an `InputGroup`, as in the Editable Value and Step Buttons examples. In a range, set `thumb` to `start` or `end` to choose the number that the input changes.
+
+### Thumb and track
+
+Set `$thumbKind="pin"` on the slider for a tall and slim thumb. The `thumb` prop takes the props of the thumb: `$hole` draws a hole in the color of the fill, and `$split` puts a gap around the thumb. The gap has the color of the surface behind the slider, so do not use it over a picture or a gradient.
+
+`$filled` paints the thumb in the color of the fill, as in the Pin in the Fill Color example. Use it with `$split`, and set `$contrast` on both parts. No white thumb shows the value then, and with the same `$contrast`, both parts keep the same color, which has a contrast of 3:1 or more with the surface behind the slider:
+
+```jsx
+<Slider
+  $thumbKind="pin"
+  fill={{ $contrast: true }}
+  thumb={{ $split: true, $filled: true, $contrast: true }}
+/>
+```
+
+Without a `$filled` thumb, leave `$contrast` off the fill, because a hole and the text inside the track keep the plain color of `$fill`.
+
+`$thumbSize` on the slider and `$thickness` on the track set their sizes. The thumb of the native input gets the same size, so the thumb is always under the pointer. When the track is thicker than the thumb, the thumb moves inside it, as in the Thumb in the Track example:
+
+```jsx
+<Slider $thumbSize={4.5} track={{ $thickness: 6 }} />
+```
+
+`$fill` on the slider sets the color of the fill and of the parts that match it: the hole, a filled thumb, the dots, and the focus ring. Set `$shape="wedge"` on the track for a track that gets higher toward the maximum, as in the Rising Volume Track example.
+
+### Marks
+
+The `marks` prop draws a mark for each step. Set its `step` to draw fewer marks than the slider has steps. By default, the marks are the lines of a ruler. `majorStep` makes the lines at this distance longer and writes their value under them, and the line halfway between two of them is a little longer than the others. `label` changes the text, such as `20°` in the Half Steps with a Unit example. Leave enough room for the lines: a hundred of them need a slider of about 25 rem.
+
+With `$kind="dots"`, the marks are dots in the track. Use them for a few steps, in a track that is thicker than a dot.
+
+### Text inside the track
+
+Set `$inside` on the field to put the label and the value in the track. The text takes a color that is readable on the fill, and the color changes where the fill ends. To change the color of the fill, set `$fill` on the field, and not on the slider, because the text needs it too. Keep the label short, because it shares the track with the value. A `SliderValueInput` has no place inside the track, so use a `SliderValue` there.
+
+## Accessibility
+
+The slider is a native range input, so it works with a keyboard, a screen reader, and touch, and it goes in the data of a form. Arrow keys change the value by one step, Page Up and Page Down by a larger amount, and Home and End go to the limits. This is the [slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) of the ARIA Authoring Practices Guide.
+
+With a `format`, the input has the formatted text in `aria-valuetext`, such as "20.5°C" or "High", so a screen reader reads more than a number. `SliderValue` is hidden from screen readers, because the slider already has the formatted value. The marks are hidden for the same reason.
+
+Two thumbs are two inputs, and each one is a Tab stop with its own name ([multi-thumb slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/)). The field is a group with the name of the `SliderLabel`. The names of the inputs are "Minimum" and "Maximum" by default. Give them names that fit the values, such as "Lowest price", and translate them.
+
+Dragging needs a steady hand. A click on the track also moves the thumb, so nobody has to drag ([Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)). When the exact number matters, let people type it, as in the Editable Value example.
+
+The thumb shows the value, so it needs enough contrast ([Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)). It is white by default, and it has a gray edge on a light surface. A `$filled` thumb has the color of the fill and no edge, so it needs `$contrast`, and the fill needs it too. With text inside the track, no thumb shows the value at rest. The fill does, so its track is closer to the color of the page than the track of the other examples.
+
+The focus ring goes around the thumb that has the focus. With text inside the track, the ring goes around the track, and a white handle shows next to the value that has the focus. In forced colors mode, such as a Windows contrast theme, a slider shows the native control, and a range draws its parts with the colors of the theme.
+
+A disabled slider is not a Tab stop. In the Disabled with a Reason example, a hint tells why people cannot change the value. The buttons in the Step Buttons example keep the focus at a limit, so people who use a keyboard do not lose their place.

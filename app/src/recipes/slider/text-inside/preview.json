@@ -1,0 +1,4 @@
+{
+  "title": "Text in the Track",
+  "description": "Sets $inside on each SliderField to put the label and the value inside a high track, where the text changes its color at the end of the fill. The handle at the end of the fill shows only on hover, press, and focus. Use it for a stack of settings with little room, such as photo adjustments, rather than the main Slider, which puts the text above the track."
+}

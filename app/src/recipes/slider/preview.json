@@ -1,4 +1,5 @@
 {
   "title": "Slider",
-  "componentDescription": "Use it when people choose a number from a range by dragging, such as a volume or an opacity."
+  "description": "A SliderField with a SliderLabel at the start, a SliderValue at the end, and a native range input under them. The field has the value, the limits, and a percent format, so the text on the screen is the same text that screen readers read. Use it as the starting point for any number that people set by feel, such as an opacity, before adding marks, a second thumb, or an input for the exact number.",
+  "componentDescription": "Use it when people choose a number or a range of numbers by dragging, such as a volume, an opacity, or a price range."
 }

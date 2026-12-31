@@ -8,7 +8,12 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { Slider } from "@ariakit/ui/components/slider.ariakit.react";
+import {
+  Slider,
+  SliderField,
+  SliderLabel,
+  SliderValue,
+} from "@ariakit/ui/components/slider.ariakit.react";
 import { invariant } from "@ariakit/utils";
 import { cx } from "clava";
 import {
@@ -257,27 +262,20 @@ export function FigureSlider({
   format = String,
   onChange,
 }: FigureSliderProps) {
-  const labelId = useId();
   return (
-    <div className="grid min-w-40 flex-1 gap-1">
-      <div className="flex justify-between gap-2 text-sm">
-        <span id={labelId}>{label}</span>
-        {/* The slider has the text as its value, so the readout is only
-            for the eyes, and it doesn't announce each change. */}
-        <span aria-hidden className="ak-ink-70 font-mono">
-          {format(value)}
-        </span>
-      </div>
-      <Slider
-        aria-labelledby={labelId}
-        min={min}
-        max={max}
-        step={step}
-        disabled={disabled}
-        value={value}
-        aria-valuetext={format(value)}
-        onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
-      />
-    </div>
+    <SliderField
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      value={value}
+      setValue={onChange}
+      format={format}
+      className="min-w-40 flex-1"
+    >
+      <SliderLabel>{label}</SliderLabel>
+      <SliderValue className="font-mono" />
+      <Slider />
+    </SliderField>
   );
 }

@@ -1,0 +1,153 @@
+/** The range of a slider, with the names of the native range input. */
+export interface SliderLimits {
+  min: number;
+  max: number;
+  /** The distance between two values. `any` takes every value. */
+  step: number | "any";
+}
+
+/** Formats a value of a slider, such as with a unit. */
+export type SliderFormat =
+  | Intl.NumberFormatOptions
+  | ((value: number) => string);
+
+/** A mark of a slider scale. */
+export interface SliderMarkValue {
+  value: number;
+  /** The place of the mark, from `0` at the minimum to `1` at the maximum. */
+  ratio: number;
+  size: "small" | "medium" | "large";
+}
+
+/** Returns the number of decimals of a number, such as `2` for `0.25`. */
+function getDecimals(value: number) {
+  const [digits = "", exponent = "0"] = `${value}`.split("e");
+  const decimals = digits.split(".")[1]?.length ?? 0;
+  return Math.max(0, decimals - Number(exponent));
+}
+
+/** Hides the small errors of float division, as in `0.3 / 0.1`. */
+function roundError(value: number) {
+  return Number(value.toFixed(9));
+}
+
+function toNumber(value: number | string | undefined, defaultValue: number) {
+  if (value == null) return defaultValue;
+  if (value === "") return defaultValue;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : defaultValue;
+}
+
+/**
+ * Turns native range props into numbers, with the defaults of a native range
+ * input for the ones that are missing or not valid.
+ */
+export function getSliderLimits(props: {
+  min?: number | string;
+  max?: number | string;
+  step?: number | string;
+}): SliderLimits {
+  const min = toNumber(props.min, 0);
+  const max = toNumber(props.max, 100);
+  if (props.step === "any") return { min, max, step: "any" };
+  const step = toNumber(props.step, 1);
+  return { min, max, step: step > 0 ? step : 1 };
+}
+
+/** Returns the position of a value from `0` to `1`. */
+export function getSliderRatio(value: number, { min, max }: SliderLimits) {
+  if (!(max > min)) return 0;
+  const ratio = (value - min) / (max - min);
+  if (!Number.isFinite(ratio)) return 0;
+  return Math.min(1, Math.max(0, ratio));
+}
+
+/**
+ * Returns the value that a native range input keeps for a number: the nearest
+ * step in the range, and the higher one of two steps that are equally near.
+ */
+export function getNearestSliderValue(
+  value: number,
+  { min, max, step }: SliderLimits,
+) {
+  if (!(max > min)) return min;
+  const inRange = Math.min(max, Math.max(min, value));
+  if (step === "any") return inRange;
+  const lastStep = Math.floor(roundError((max - min) / step));
+  const nearestStep = Math.round(roundError((inRange - min) / step));
+  const result = min + Math.min(lastStep, nearestStep) * step;
+  return Number(result.toFixed(Math.max(getDecimals(min), getDecimals(step))));
+}
+
+/** Returns a point in the range, such as `0.5` for the middle. */
+export function getSliderValueAt(ratio: number, limits: SliderLimits) {
+  const { min, max } = limits;
+  return getNearestSliderValue(min + ratio * (max - min), limits);
+}
+
+interface NumberRangeFormat {
+  formatRange(start: number, end: number): string;
+}
+
+/** The types of a project with a target before ES2023 lack `formatRange`. */
+function hasFormatRange(format: object): format is NumberRangeFormat {
+  return "formatRange" in format;
+}
+
+/**
+ * Writes one value, or two values as a range, such as `$120 – $480`. Two values
+ * with the same text are written once.
+ */
+export function formatSliderValues(
+  values: readonly number[],
+  format?: SliderFormat,
+  locales?: Intl.LocalesArgument,
+) {
+  const [start, end] = values;
+  if (start == null) return "";
+  const numberFormat =
+    typeof format === "function"
+      ? { format }
+      : new Intl.NumberFormat(locales, format);
+  const startText = numberFormat.format(start);
+  if (end == null) return startText;
+  const endText = numberFormat.format(end);
+  // For two numbers with the same text, formatRange adds a sign for "about".
+  if (startText === endText) return startText;
+  if (hasFormatRange(numberFormat)) {
+    return numberFormat.formatRange(start, end);
+  }
+  return `${startText} – ${endText}`;
+}
+
+/**
+ * Returns the marks of a scale from the minimum to the maximum. The marks at
+ * `majorStep` are large, and the ones in the middle between them are medium.
+ */
+export function getSliderMarks(
+  { min, max }: SliderLimits,
+  step: number,
+  majorStep?: number,
+) {
+  const marks: SliderMarkValue[] = [];
+  if (!(max > min)) return marks;
+  if (!(step > 0)) return marks;
+  const isAt = (distance: number, interval?: number) => {
+    if (!interval) return false;
+    return Number.isInteger(roundError(distance / interval));
+  };
+  const decimals = Math.max(getDecimals(min), getDecimals(step));
+  const count = Math.floor(roundError((max - min) / step));
+  for (let i = 0; i <= count; i++) {
+    const value = Number((min + i * step).toFixed(decimals));
+    const distance = value - min;
+    let size: SliderMarkValue["size"] = "small";
+    if (isAt(distance, majorStep)) {
+      size = "large";
+    } else if (majorStep && isAt(distance, majorStep / 2)) {
+      size = "medium";
+    }
+    marks.push({ value, ratio: distance / (max - min), size });
+  }
+  return marks;
+}

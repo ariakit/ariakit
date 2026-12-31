@@ -4,7 +4,7 @@ import {
   expectFocusVisible,
   tabTo,
 } from "#app/test-utils/browser/ariakit-ui.ts";
-import { getCenterX, getThumb } from "./slider.test-helper.ts";
+import { getCenterX, getThumb, getTrack } from "./slider.test-helper.ts";
 
 // Each engine maps the pointer to a value over the width of the input less the
 // width of its own thumb. When the drawn thumb has another size or position, a
@@ -67,4 +67,157 @@ test("shows no focus ring on the thumb when a field before it has focus", async 
   await tabTo(field);
   await expectFocusVisible(field);
   await expect.element(thumb).toHaveStyle("outline-style: none");
+});
+
+// Two inputs share the track, and each one takes the pointer on its side of the
+// middle between the thumbs. Engines hit-test and draw the clipped inputs
+// themselves.
+test("moves the thumb of a range that is nearer to the pointer", async () => {
+  for (const { box, names, isRTL } of [
+    { box: "Range stop", names: ["Opens", "Closes"], isRTL: false },
+    {
+      box: "Range right to left",
+      names: ["First day", "Last day"],
+      isRTL: true,
+    },
+    {
+      box: "Left to right in RTL",
+      names: ["Clip start", "Clip end"],
+      isRTL: false,
+    },
+  ]) {
+    const scope = page.getByRole("article", { name: box });
+    const [start, end] = names.map((name) =>
+      scope.getByRole("slider", { name }),
+    );
+    if (!start) throw new Error("Missing start slider");
+    if (!end) throw new Error("Missing end slider");
+    const root = start.element().parentElement;
+    if (!root) throw new Error("Missing slider");
+    const { width, height } = start.element().getBoundingClientRect();
+    const click = async (ratio: number) => {
+      const x = width * (isRTL ? 1 - ratio : ratio);
+      await page.elementLocator(root).click({ position: { x, y: height / 2 } });
+      return start.element().getBoundingClientRect().x + x;
+    };
+    const endBefore = getCenterX(getThumb(end));
+    const startX = await click(0.25);
+    await expect
+      .poll(() => Math.abs(getCenterX(getThumb(start)) - startX))
+      .toBeLessThan(width / 24);
+    expect(getCenterX(getThumb(end))).toBeCloseTo(endBefore, 0);
+    const startBefore = getCenterX(getThumb(start));
+    const endX = await click(0.9);
+    await expect
+      .poll(() => Math.abs(getCenterX(getThumb(end)) - endX))
+      .toBeLessThan(width / 24);
+    expect(getCenterX(getThumb(start))).toBeCloseTo(startBefore, 0);
+  }
+});
+
+test("separates two thumbs with the same value in both directions", async () => {
+  const scope = page.getByRole("article", { name: "Range stop" });
+  const start = scope.getByRole("slider", { name: "Opens" });
+  const end = scope.getByRole("slider", { name: "Closes" });
+  const root = start.element().parentElement;
+  if (!root) throw new Error("Missing slider");
+  const { x, width, height } = start.element().getBoundingClientRect();
+  for (const direction of [-1, 1]) {
+    start.element().focus();
+    await userEvent.keyboard("{End}");
+    await expect.element(end).toHaveValue("17");
+    await expect.element(start).toHaveValue("17");
+    const position = getCenterX(getThumb(start)) - x + direction * (width / 8);
+    await page
+      .elementLocator(root)
+      .click({ position: { x: position, y: height / 2 } });
+    if (direction < 0) {
+      await expect.element(start).toHaveValue("14");
+      await expect.element(end).toHaveValue("17");
+    } else {
+      await expect.element(start).toHaveValue("17");
+      await expect.element(end).toHaveValue("20");
+    }
+  }
+});
+
+test("shows the focus ring only on the thumb of the focused input", async () => {
+  const scope = page.getByRole("article", { name: "Range stop" });
+  const start = scope.getByRole("slider", { name: "Opens" });
+  const end = scope.getByRole("slider", { name: "Closes" });
+  await tabTo(start);
+  await expect.element(getThumb(start)).toHaveStyle("outline-style: solid");
+  await expect.element(getThumb(end)).toHaveStyle("outline-style: none");
+  await tabTo(end);
+  await expect.element(getThumb(start)).toHaveStyle("outline-style: none");
+  await expect.element(getThumb(end)).toHaveStyle("outline-style: solid");
+});
+
+test("shows which thumb has focus when the text is inside the track", async () => {
+  const scope = page.getByRole("article", { name: "Text inside" });
+  const group = scope.getByRole("group", { name: "Between" });
+  const start = group.getByRole("slider", { name: "Minimum" });
+  const end = group.getByRole("slider", { name: "Maximum" });
+  await tabTo(start);
+  await expectFocusVisible(start);
+  await expect.element(getThumb(start)).toHaveStyle("opacity: 1");
+  await expect.element(getThumb(end)).not.toHaveStyle("opacity: 1");
+  await tabTo(end);
+  await expectFocusVisible(end);
+  await expect.element(getThumb(end)).toHaveStyle("opacity: 1");
+  await expect.element(getThumb(start)).not.toHaveStyle("opacity: 1");
+});
+
+// The focus ring goes around the track, so only the place of the handle shows
+// which value has focus.
+test("keeps the handles of a range apart and in the track", async () => {
+  const scope = page.getByRole("article", { name: "Text inside" });
+  const group = scope.getByRole("group", { name: "Between" });
+  const start = group.getByRole("slider", { name: "Minimum" });
+  const end = group.getByRole("slider", { name: "Maximum" });
+  const expectApart = () => {
+    const track = getTrack(start).getBoundingClientRect();
+    const startBox = getThumb(start).getBoundingClientRect();
+    const endBox = getThumb(end).getBoundingClientRect();
+    expect(startBox.left).toBeGreaterThan(track.left);
+    expect(endBox.left - startBox.right).toBeGreaterThan(4);
+    expect(endBox.right).toBeLessThan(track.right);
+  };
+  start.element().focus();
+  await userEvent.keyboard("{Home}");
+  end.element().focus();
+  await userEvent.keyboard("{Home}");
+  await expect.element(end).toHaveValue("0");
+  expectApart();
+  for (const value of ["1", "2", "3"]) {
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(end).toHaveValue(value);
+    expectApart();
+  }
+  await userEvent.keyboard("{End}");
+  start.element().focus();
+  await userEvent.keyboard("{End}");
+  await expect.element(start).toHaveValue("100");
+  expectApart();
+});
+
+test("follows a typed number and corrects it on blur", async () => {
+  const scope = page.getByRole("article", { name: "Value input" });
+  const field = scope.getByRole("spinbutton", { name: "Width" });
+  const slider = scope.getByRole("slider", { name: "Width" });
+  await field.fill("205");
+  await expect.element(slider).toHaveValue("205");
+  // The slider stays at the last number that it can have.
+  await field.fill("203");
+  await expect.element(field).toHaveValue(203);
+  await expect.element(slider).toHaveValue("205");
+  await userEvent.tab();
+  await expect.element(field).toHaveValue(205);
+  await field.fill("9000");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(field).toHaveValue(400);
+  await expect.element(slider).toHaveValue("400");
+  await field.fill("");
+  await userEvent.tab();
+  await expect.element(field).toHaveValue(400);
 });

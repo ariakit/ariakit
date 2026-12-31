@@ -1,10 +1,22 @@
 import type { Locator } from "vitest/browser";
 
-// The drawn thumb is the last part in the track, which follows the input.
+// The drawn thumbs are the last parts of the slider. In a range, the first
+// input moves the first one.
 export function getThumb(slider: Locator) {
-  const thumb = slider.element().nextElementSibling?.lastElementChild;
+  const input = slider.element();
+  const parts = [...(input.parentElement?.children ?? [])];
+  const inputs: Element[] = parts.filter((part) => part.matches("input"));
+  const thumb = parts.slice(-inputs.length)[inputs.indexOf(input)];
   if (!(thumb instanceof HTMLElement)) throw new Error("Missing slider thumb");
   return thumb;
+}
+
+// The track follows the inputs.
+export function getTrack(slider: Locator) {
+  const parts = slider.element().parentElement?.children ?? [];
+  const track = [...parts].find((part) => !part.matches("input"));
+  if (!(track instanceof HTMLElement)) throw new Error("Missing slider track");
+  return track;
 }
 
 export function getCenterX(element: Element) {

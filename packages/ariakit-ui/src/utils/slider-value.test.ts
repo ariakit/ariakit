@@ -1,0 +1,81 @@
+import { expect, test } from "vitest";
+import {
+  formatSliderValues,
+  getNearestSliderValue,
+  getSliderLimits,
+  getSliderMarks,
+  getSliderRatio,
+  getSliderValueAt,
+} from "./slider-value.ts";
+
+const percent = { min: 0, max: 100, step: 1 } as const;
+
+test("getSliderLimits falls back to the defaults of a native range input", () => {
+  expect(getSliderLimits({})).toEqual(percent);
+  expect(getSliderLimits({ min: "x", max: "", step: 0 })).toEqual(percent);
+  expect(getSliderLimits({ min: "-5", max: 5, step: "any" })).toEqual({
+    min: -5,
+    max: 5,
+    step: "any",
+  });
+});
+
+test("getNearestSliderValue rounds like a native range input", () => {
+  const nearest = (value: number, min: number, max: number, step: number) =>
+    getNearestSliderValue(value, { min, max, step });
+  expect(nearest(250, 0, 100, 1)).toBe(100);
+  expect(nearest(-3, 0, 100, 1)).toBe(0);
+  expect(nearest(43, 0, 100, 5)).toBe(45);
+  expect(nearest(42.5, 0, 100, 5)).toBe(45);
+  expect(nearest(0.15, 0, 1, 0.1)).toBe(0.2);
+  expect(nearest(0.3, 0, 1, 0.1)).toBe(0.3);
+  expect(nearest(10, 0, 10, 4)).toBe(8);
+  expect(nearest(4, 1, 10, 4)).toBe(5);
+  expect(nearest(5, 10, 0, 1)).toBe(10);
+  expect(nearest(0.0000002, 0, 1, 1e-7)).toBe(2e-7);
+  expect(getNearestSliderValue(1.234, { min: 0, max: 10, step: "any" })).toBe(
+    1.234,
+  );
+});
+
+test("getSliderRatio stays between 0 and 1", () => {
+  expect(getSliderRatio(25, percent)).toBe(0.25);
+  expect(getSliderRatio(-1, percent)).toBe(0);
+  expect(getSliderRatio(400, percent)).toBe(1);
+  expect(getSliderRatio(Number.NaN, percent)).toBe(0);
+  expect(getSliderRatio(5, { min: 5, max: 5, step: 1 })).toBe(0);
+  expect(getSliderValueAt(0.5, { min: 0, max: 5, step: 1 })).toBe(3);
+});
+
+test("formatSliderValues writes one value or a range", () => {
+  const usd = {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  } as const;
+  expect(formatSliderValues([], usd, "en-US")).toBe("");
+  expect(formatSliderValues([120], usd, "en-US")).toBe("$120");
+  expect(formatSliderValues([120, 480], usd, "en-US")).toBe("$120 – $480");
+  expect(formatSliderValues([120, 120], usd, "en-US")).toBe("$120");
+  expect(formatSliderValues([120.1, 120.2], usd, "en-US")).toBe("$120");
+  const pixels = (value: number) => `${value}px`;
+  expect(formatSliderValues([4], pixels)).toBe("4px");
+  expect(formatSliderValues([4, 8], pixels)).toBe("4px – 8px");
+  expect(formatSliderValues([4, 4], pixels)).toBe("4px");
+});
+
+test("getSliderMarks makes a scale with small, medium, and large marks", () => {
+  const marks = getSliderMarks({ min: 0, max: 2, step: 0.1 }, 0.1, 1);
+  expect(marks).toHaveLength(21);
+  expect(marks[3]).toEqual({ value: 0.3, ratio: 0.15, size: "small" });
+  const values = (size: string) =>
+    marks.filter((mark) => mark.size === size).map((mark) => mark.value);
+  expect(values("medium")).toEqual([0.5, 1.5]);
+  expect(values("large")).toEqual([0, 1, 2]);
+  expect(getSliderMarks(percent, 0)).toEqual([]);
+  expect(getSliderMarks({ min: 3, max: 3, step: 1 }, 1)).toEqual([]);
+  // The last mark stays in the range when the step does not reach the end.
+  expect(
+    getSliderMarks({ min: 16, max: 21, step: 1 }, 2).map(({ value }) => value),
+  ).toEqual([16, 18, 20]);
+});
