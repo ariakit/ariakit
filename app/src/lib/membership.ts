@@ -32,6 +32,11 @@ export interface Membership {
   seat?: boolean;
   /** The other people. Only the owner sees them. */
   people?: Person[];
+  /**
+   * When the person paid or got the license, in milliseconds. A seat in the
+   * team of another person has none.
+   */
+  since?: number;
   /** The payment waits for a bank, so the license did not start yet. */
   pending?: boolean;
 }

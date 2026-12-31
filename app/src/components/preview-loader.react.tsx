@@ -29,7 +29,7 @@ export function usePreviewLoading(loading: boolean) {
  */
 export function PreviewLoader() {
   return (
-    <span className="ak-text ak-text-primary relative size-10 motion-reduce:animate-pulse">
+    <span className="ak-text ak-text-brand relative size-10 motion-reduce:animate-pulse">
       <svg viewBox="0 0 40 40" className="size-full fill-current">
         <path
           fillRule="evenodd"

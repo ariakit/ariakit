@@ -7,74 +7,75 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
-/* The size of a box, and the way between its states. Each one is a number or a
-   length, so it can change step by step. */
-@property --box-w {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
+/* The page is in the middle between the top bar and the end of the window. A
+   page that is taller starts at its top. The footer comes after the window. */
+[data-plus-page] {
+  --plus-window-height: calc(
+    100svh - var(--app-corner-height) - 2 * var(--app-intro-space)
+  );
+  /* Each step of a purchase has this height, which has room for the payment. So
+     the license stays at its place from the first step to the end. */
+  --plus-step-height: clamp(36rem, var(--plus-window-height), 54rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: safe center;
+  min-height: var(--plus-window-height);
 }
 
-@property --box-h {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
+/* The account has a title, which stays at the same place for everybody. */
+[data-plus-page="home"] {
+  align-items: start;
 }
 
-/* The height of a box before the script reads the one of its content. */
-.plus-page-box {
-  --first-h: var(--first-small);
-
-  @media (width >= 40rem) {
-    --first-h: var(--first-wide);
+/* The license is above the steps on a narrow screen. In the middle of the page,
+   it would move with the height of each step. */
+@media (width < 64rem) {
+  [data-plus-page="path"] {
+    align-items: start;
   }
 }
 
-/* 1 while a box can go to the header. */
-@property --in {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
-/* 0 while a box is only its icon. */
-@property --open {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 1;
-}
-
-/* 1 when only the license of the buyer is left. */
-@property --one {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
-/* The way to the header, from the scroll. */
-@property --p {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
-/* A payment that waits for a bank goes on along the thread. */
-@keyframes plus-page-flow {
-  to {
-    translate: 0 1.25rem;
+/* A part gets the focus only from a script, after the control that had it is
+   gone, and a person can do nothing with it. In forced colors, the outline is
+   also the line around the part. */
+@media not (forced-colors: active) {
+  [data-part]:focus-visible {
+    outline: none;
   }
 }
 
-@keyframes plus-page-in {
-  from {
-    opacity: 0;
-  }
-}
+/* A box of a code. The borders also show in forced colors. */
+[data-code-box] {
+  border: 1px solid color-mix(in oklab, var(--ak-text) 26%, transparent);
+  background-color: color-mix(in oklab, var(--ak-text) 2%, transparent);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    outline-color 150ms;
 
-@keyframes plus-page-rise {
-  from {
-    opacity: 0;
-    translate: 0 0.5rem;
+  &[data-filled] {
+    border-color: color-mix(in oklab, var(--ak-text) 45%, transparent);
+    background-color: color-mix(in oklab, var(--ak-text) 4%, transparent);
+  }
+
+  &[data-invalid] {
+    border-color: var(--color-danger);
+  }
+
+  &[data-current] {
+    outline-color: var(--color-brand);
+    background-color: color-mix(in oklab, var(--color-brand) 6%, transparent);
+  }
+
+  /* The system makes a transparent outline visible. */
+  @media (forced-colors: active) {
+    outline-style: none;
+
+    &[data-current] {
+      outline-style: solid;
+    }
   }
 }
 
@@ -100,32 +101,5 @@
 @keyframes plus-page-caret {
   50% {
     opacity: 0;
-  }
-}
-
-/* The page changes at once, and only the license and the account move. */
-::view-transition-group(license),
-::view-transition-group(account) {
-  animation-duration: 450ms;
-  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
-}
-
-/* A person who arrives in the middle of a checkout starts at the open step. The
-   script scrolls to it, so the page shows only after that, or from its top when
-   the script takes longer than a second. */
-[data-late]:not([data-placed]) {
-  opacity: 0;
-  animation: plus-page-late 1ms 1s forwards;
-}
-
-@keyframes plus-page-late {
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-late] {
-    transition: opacity 200ms ease-out;
   }
 }

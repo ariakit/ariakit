@@ -13,7 +13,7 @@ import {
   getOpenPlace,
   getPlaceHref,
   getPlacePath,
-  getSitePath,
+  isFromSite,
   readPlace,
   readPlaceParams,
 } from "./plus-place.ts";
@@ -211,13 +211,11 @@ test("an address keeps only what its page needs", () => {
   expect(getPlaceHref({ view: "account" })).toBe("/plus/");
 });
 
-test("the way back to the site skips the pages with the same shell", () => {
+test("the steps and the account are not pages of the site", () => {
   const origin = "https://ariakit.com";
-  const get = (referrer: string | null, signedIn = true) =>
-    getSitePath(referrer, origin, signedIn);
-  expect(get(`${origin}/react/recipes/dialog/?a=b#c`)).toBe(
-    "/react/recipes/dialog/?a=b",
-  );
+  for (const path of ["/", "/react/recipes/dialog/?a=b#c", "/plus/license/"]) {
+    expect(isFromSite(`${origin}${path}`, origin)).toBe(true);
+  }
   for (const referrer of [
     null,
     "",
@@ -227,13 +225,7 @@ test("the way back to the site skips the pages with the same shell", () => {
     `${origin}/plus/checkout/team/`,
     `${origin}/sign-in/code/`,
     `${origin}/device/`,
-    `${origin}//example.com/`,
   ]) {
-    expect(get(referrer)).toBe(null);
+    expect(isFromSite(referrer, origin)).toBe(false);
   }
-  // A visitor sees a page of the site there.
-  expect(get(`${origin}/plus/?code=LAUNCH25`, false)).toBe(
-    "/plus/?code=LAUNCH25",
-  );
-  expect(get(`${origin}/plus/checkout/`, false)).toBe(null);
 });

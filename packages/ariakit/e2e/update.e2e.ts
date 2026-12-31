@@ -1,6 +1,7 @@
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../../ariakit-scripts/src/cli-version-test/run.ts";
+import { projectConfigSchema } from "../src/protocol.ts";
 import type { Plan } from "../src/protocol.ts";
 import { checkDialog, viteApp } from "./utils/dialog.ts";
 import {
@@ -53,15 +54,49 @@ function format(path: string) {
   return run("pnpm", ["exec", "prettier", "--write", "src"], path);
 }
 
+/** The end of the imports of a stylesheet. Our theme comes after them. */
+function getImportsEnd(css: string) {
+  const last = [...css.matchAll(/^@import [^;]+;$/gm)].at(-1);
+  if (!last) throw new Error("The stylesheet has no import");
+  return last.index + last[0].length;
+}
+
+interface CheckSameFilesParams {
+  path: string;
+  newPath: string;
+  /** The files of the updated project before the update. */
+  files: Record<string, string>;
+}
+
 /**
  * Checks that an updated project is the same as a new one, byte for byte, when
- * both have the same edits. Only the new one has always had this version.
+ * both have the same edits, except for the theme. Only the new one has always
+ * had this version.
  */
-async function checkSameFiles(path: string, newPath: string) {
+async function checkSameFiles({ path, newPath, files }: CheckSameFilesParams) {
   const name = "ariakit.json";
-  expect(readJson(path, name)).toEqual(readJson(newPath, name));
-  const files = { ...readFolder(newPath), [name]: expect.any(String) };
-  expect(readFolder(path)).toEqual(files);
+  const config = readJson(path, name);
+  expect(config).toEqual(readJson(newPath, name));
+  const { css: cssPath } = projectConfigSchema.parse(config);
+  const newFiles = readFolder(newPath);
+  const newCss = newFiles[cssPath];
+  const oldCss = files[cssPath];
+  if (newCss == null) throw new Error("The new project has no stylesheet");
+  if (oldCss == null) throw new Error("The project had no stylesheet");
+  // The theme belongs to the person after the first `add`, so an update leaves
+  // it as it was, also when our theme changed.
+  const css =
+    newCss.slice(0, getImportsEnd(newCss)) +
+    oldCss.slice(getImportsEnd(oldCss));
+  expect(readFolder(path)).toEqual({
+    ...newFiles,
+    [name]: expect.any(String),
+    [cssPath]: css,
+  });
+  // So a component must not need a new variable of our theme.
+  const variables = newCss.match(/--[\w-]+(?=:)/g) ?? [];
+  expect(variables).toContain("--color-brand");
+  expect(variables.filter((name) => !oldCss.includes(`${name}:`))).toEqual([]);
 }
 
 test("an update keeps five edits", async ({ page, folder, machine }) => {
@@ -83,7 +118,7 @@ test("an update keeps five edits", async ({ page, folder, machine }) => {
   const { kept } = getValue(await update());
   const editPaths = edits.map((edit) => edit.path);
   expect(kept.sort()).toEqual(editPaths.sort());
-  await checkSameFiles(path, newPath);
+  await checkSameFiles({ path, newPath, files });
 
   writeFile(path, "src/App.tsx", viteApp);
   using server = await serveProject(project);
@@ -122,7 +157,7 @@ test("a person chooses a side for a conflict", async ({
   const copyPath = join(folder, "My second project");
   cpSync(path, copyPath, { recursive: true, verbatimSymlinks: true });
   getValue(await machine.runJson(copyPath, "update", "--new", file));
-  await checkSameFiles(copyPath, newPath);
+  await checkSameFiles({ path: copyPath, newPath, files });
 
   getValue(await machine.runJson(path, "update", "--mine", file));
   // With our lines in place of theirs, the file is ours again. One more line
@@ -134,7 +169,7 @@ test("a person chooses a side for a conflict", async ({
   const text = otherParts.join(part.new && `${part.new}\n`);
   writeFile(path, file, text.slice(0, -1));
   await format(path);
-  await checkSameFiles(path, newPath);
+  await checkSameFiles({ path, newPath, files });
 });
 
 test("an edit stays after an update and a later add", async ({

@@ -14,16 +14,17 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 import { getBotCheckToken } from "#app/components/bot-check.react.tsx";
 import { authClient } from "#app/lib/auth-client.react.ts";
 import { BOT_CHECK_FAILED, getAuthErrorText } from "#app/lib/auth-errors.ts";
 import { BOT_CHECK_FIELD } from "#app/lib/bot-check.ts";
 import type { License } from "#app/lib/license.ts";
+import { licenses } from "#app/lib/license.ts";
 import type { Membership, PlusAccount } from "#app/lib/membership.ts";
 import type { Offer } from "#app/lib/offer.ts";
 import { ACCOUNT_PATH, SIGN_IN_PATH } from "#app/lib/paths.ts";
@@ -46,7 +47,9 @@ import {
   hasSignInForm,
 } from "#app/lib/plus-place.ts";
 import type { TeamAction } from "#app/lib/teams.ts";
-import { scrollPage, updateSticks } from "./stick.react.tsx";
+import type { CornerState } from "./corner-state.ts";
+import { setCorner } from "./corner-state.ts";
+import { findPart, focusPart, hasFocus, restoreFocus } from "./focus.ts";
 
 /** A step of the checkout. The account has more than one address. */
 export type Step = "license" | "account" | "payment";
@@ -60,7 +63,7 @@ export type Result = "paid" | "processing" | "joined";
  */
 export type Mode = "path" | "home" | "signIn" | "device";
 
-export type Offers = Partial<Record<License, Offer>>;
+type Offers = Partial<Record<License, Offer>>;
 
 /** The form of the sign-in that waits for an answer. */
 export type Busy = "github" | "google" | "form" | null;
@@ -75,18 +78,20 @@ export interface FlowValue {
   step: Step;
   /**
    * The person had a license before this path, or got a seat in place of one.
-   * The path has no choice of a license and no sign-in.
+   * The path has no choice of a license and no sign-in, and leads back to the
+   * account.
    */
   short: boolean;
 
   offers: Offers;
   /** The checkout knows the price of a buyer better than the page. */
   setOffer: (offer: Offer) => void;
-  /** Why the page shows no promotion. */
+  /** What there is to say about the prices, such as that a code has ended. */
   notice: string | null;
   license: License | null;
-  /** The license that the person did not pay for yet. */
-  buying: License | null;
+  /** The license that the switch shows, before the person chooses it. */
+  shownLicense: License;
+  setShownLicense: (license: License) => void;
   /**
    * The address of a license, or of the choice. A person who signs in with
    * another account goes on with that.
@@ -104,7 +109,8 @@ export interface FlowValue {
   /** The one that the page shows. */
   membership: Membership | null;
   getMembershipHref: (id?: string) => string;
-  openHome: () => void;
+  /** Goes to the account, and there to the field for the next person. */
+  openInvite: () => void;
   /** Runs an action of a team, and returns the text of an error. */
   runAction: (action: TeamAction) => Promise<string | null>;
   /** Accepts an invitation, and returns the text of an error. */
@@ -132,105 +138,27 @@ export interface FlowValue {
   submitSignIn: (form: HTMLFormElement, data: FormData) => void;
 
   result: Result | null;
+  /**
+   * What the person just paid. After the return from a bank, the prices are the
+   * ones of the next purchase already, and nobody knows the amount here.
+   */
+  paidOffer: Offer | null;
   finish: (checkout: CompletedCheckout) => void;
   /** Loads the page again, such as after a change in another tab. */
   refresh: () => void;
-
   /**
-   * The box that the person went to on a path. Without one, the open step of
-   * the path is the current one.
+   * The person went on, and what reads this only fades out. See `Stage`. A late
+   * answer must not bring the person back.
    */
-  active: string | null;
-  setActive: (step: string | null) => void;
+  left: boolean;
 }
 
-const FlowContext = createContext<FlowValue | null>(null);
+export const FlowContext = createContext<FlowValue | null>(null);
 
 export function useFlow() {
   const flow = useContext(FlowContext);
   if (!flow) throw new Error("useFlow needs a FlowProvider");
   return flow;
-}
-
-/**
- * The step of the page or box that has a name in `data-step` or `data-seat`.
- */
-function findStep(name: "seat" | "step", step: string) {
-  return document.querySelector<HTMLElement>(`[data-${name}="${step}"]`);
-}
-
-/** Where the page has to be, so that a step starts right below the header. */
-function getStepTop(step: string) {
-  if (step === "license") return 0;
-  const seat = findStep("seat", step);
-  if (!seat) return null;
-  const margin = Number.parseFloat(getComputedStyle(seat).scrollMarginTop);
-  return seat.getBoundingClientRect().top + window.scrollY - margin;
-}
-
-/** Scrolls to a box of the page, also while the boxes change their size. */
-export function goToBox(step: string, onEnd?: () => void) {
-  scrollPage(() => getStepTop(step), onEnd);
-}
-
-/** Focuses a part of the page that is no control. */
-function focusPart(element: HTMLElement) {
-  element.tabIndex = -1;
-  element.style.outline = "none";
-  element.focus({ preventScroll: true });
-}
-
-/**
- * Gives the focus to a box after an action of the person that took its own
- * control away. Without a step, or when that box is gone too, the first box of
- * the page gets it.
- */
-export function restoreFocus(step?: string) {
-  // The page renders first, and a dialog that closes can give the focus back
-  // itself.
-  setTimeout(() => {
-    if (document.activeElement !== document.body) return;
-    const box = step && findStep("step", step)?.querySelector("section");
-    const part = box || document.querySelector<HTMLElement>("main section");
-    if (!part) return;
-    focusPart(part);
-  }, 200);
-}
-
-function focusStep(step: string) {
-  // A phone would open its keyboard over the step.
-  if (!matchMedia("(pointer: fine)").matches) return;
-  const element = findStep("step", step);
-  if (!element) return;
-  // The step can focus its own field.
-  if (element.contains(document.activeElement)) return;
-  // Stripe's fields are in a frame, and the page cannot look into it. The box
-  // takes the focus, so the next Tab goes to the first field.
-  if (step === "payment") {
-    focusPart(element.querySelector<HTMLElement>("section") ?? element);
-    return;
-  }
-  const field = element.querySelector<HTMLElement>("input, a[href]");
-  field?.focus({ preventScroll: true });
-}
-
-/**
- * Changes the page, and moves the license and the account to their new place in
- * the browsers that can.
- */
-function morph(update: () => void) {
-  const change = () => {
-    flushSync(update);
-    window.scrollTo({ top: 0, behavior: "instant" });
-    updateSticks();
-  };
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced || !document.startViewTransition) {
-    // React cannot render right away inside of its own effect.
-    queueMicrotask(change);
-    return;
-  }
-  document.startViewTransition(change);
 }
 
 /** What depends on the person of a page. */
@@ -267,14 +195,21 @@ function getNewest(current: PlusAccount | null, next: PlusAccount | null) {
   return { ...next, methods: { ...next.methods, password } };
 }
 
+type HomeProblem = Extract<
+  PageProblem,
+  "invitation" | "payment" | "unconfirmed"
+>;
+
 /** The home shows these above everything else. */
 const homeProblems = new Set<PageProblem | null>([
   "invitation",
   "payment",
   "unconfirmed",
-]);
+] satisfies HomeProblem[]);
 
-export function isHomeProblem(problem: PageProblem | null) {
+export function isHomeProblem(
+  problem: PageProblem | null,
+): problem is HomeProblem {
   return homeProblems.has(problem);
 }
 
@@ -296,6 +231,85 @@ function isShortPath({ account, flash, place, params }: ServedPage) {
 
 function toOffers(offers: Offer[]): Offers {
   return Object.fromEntries(offers.map((offer) => [offer.license, offer]));
+}
+
+function isChangingAccount({ place, params }: ServedPage) {
+  return !!params.changesAccount && hasSignInForm(place);
+}
+
+/**
+ * The one with the id of the address or the new one, and else the first one.
+ */
+function findMembership({ page, account, boughtId }: PageState) {
+  const memberships = account?.memberships ?? [];
+  const id = boughtId ?? page.params.membershipId;
+  return memberships.find((item) => item.id === id) ?? memberships[0] ?? null;
+}
+
+/** The address of the account, which shows one of the licenses. */
+function getAccountHref({ page, result }: PageState, membershipId?: string) {
+  // The payment used the code.
+  const code = result && result !== "joined" ? null : page.params.code;
+  return getPlaceHref({ view: "account" }, { membershipId, code });
+}
+
+/** What the corner of the top bar shows on a page. */
+function getCornerState(state: PageState): CornerState {
+  const { page, result, short } = state;
+  const { place, params } = page;
+  const mode = getMode(state);
+  const user = isChangingAccount(page) ? null : page.user;
+  const getSignInHref = (changesAccount: boolean) => {
+    if (place.view === "account") return null;
+    const target = { ...place, step: "email" } as const;
+    return getPlaceHref(target, { ...params, changesAccount });
+  };
+  // A buyer can still pay with another account.
+  const canChange = !!user && mode === "path" && !short && !result;
+  const isChoice = place.view === "checkout" && place.step === "license";
+  return {
+    email: user?.email ?? null,
+    accountHref:
+      mode === "home" ? null : getAccountHref(state, findMembership(state)?.id),
+    changeHref: canChange ? getSignInHref(true) : null,
+    signInHref: !page.user && isChoice ? getSignInHref(false) : null,
+  };
+}
+
+export interface ServedFrame {
+  corner: CornerState;
+  /** The license that the page is about. */
+  license: License | null;
+}
+
+/** What the layout around a page shows before the script of the page runs. */
+export function getServedFrame(served: ServedPage): ServedFrame {
+  const state = getPageState(served);
+  const { place } = served;
+  const mode = getMode(state);
+  const getLicense = () => {
+    if (mode === "device" || mode === "signIn") return null;
+    const firstLicense = getFirstLicense(toOffers(served.offers));
+    if (place.view !== "checkout") {
+      return findMembership(state)?.license ?? firstLicense;
+    }
+    // A person can also sign in before the choice.
+    return place.license ?? (getSignInStep(place) ? null : firstLicense);
+  };
+  return { corner: getCornerState(state), license: getLicense() };
+}
+
+/** Whether one promotion is for both licenses. */
+export function isPromotionShared({ personal, team }: Offers) {
+  if (!personal?.promotion) return false;
+  return personal.promotion.id === team?.promotion?.id;
+}
+
+/**
+ * The license that the choice shows first. Some countries can have only one.
+ */
+function getFirstLicense(offers: Offers) {
+  return licenses.find((license) => offers[license]) ?? "personal";
 }
 
 const emptyAccount: PlusAccount = {
@@ -328,115 +342,79 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
   const [preview, setPreview] = useState<{ license: License | null }>();
   const [saleEnded, setSaleEnded] = useState(false);
   const [deleted, setDeleted] = useState(false);
-  const [active, setActive] = useState<string | null>(null);
-  const { page, result, boughtId, problem, short } = state;
+  const { page, result, problem, short } = state;
   const account = state.account ?? emptyAccount;
   const mode = deleted ? "signIn" : getMode(state);
 
-  const applyPage = (next: ServedPage) => {
+  // The client router keeps this page and gives it what the next address has.
+  const [lastServed, setLastServed] = useState(served);
+  if (served !== lastServed) {
+    setLastServed(served);
     setState(({ page, account }) => {
-      const state = getPageState(next);
-      if (page.user?.id !== next.user?.id) return state;
-      return { ...state, account: getNewest(account, next.account) };
+      const state = getPageState(served);
+      if (page.user?.id !== served.user?.id) return state;
+      return { ...state, account: getNewest(account, served.account) };
     });
-    setOffers(toOffers(next.offers));
-    setDuplicate(next.flash.duplicate ?? null);
-    setSignInError(next.signIn.error);
+    setOffers(toOffers(served.offers));
+    setDuplicate(served.flash.duplicate ?? null);
+    setSignInError(served.signIn.error);
     setBusy(null);
     setPreview(undefined);
     setDeleted(false);
-  };
-
-  // The client router keeps this page and gives it what the next address has.
-  const [lastServed, setLastServed] = useState(served);
-  const [nextPage, setNextPage] = useState<ServedPage | null>(null);
-  if (served !== lastServed) {
-    setLastServed(served);
-    if (getMode(getPageState(served)) === mode) {
-      applyPage(served);
-    } else {
-      setNextPage(served);
-    }
   }
-  // Another kind of page has other boxes, so the ones of both move over.
-  const showNextPage = useRef<() => void>(null);
-  useEffect(() => {
-    showNextPage.current = () => {
-      if (!nextPage) return;
-      applyPage(nextPage);
-      setNextPage(null);
-    };
-  });
-  useEffect(() => {
-    if (!nextPage) return;
-    morph(() => showNextPage.current?.());
-  }, [nextPage]);
+
+  // The router keeps the place of the scroll for the steps of one task. Another
+  // kind of page starts at its top.
+  const lastMode = useRef(mode);
+  const invites = useRef(false);
+  useLayoutEffect(() => {
+    if (mode === lastMode.current) return;
+    lastMode.current = mode;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (invites.current) {
+      invites.current = false;
+      const field = findPart("team")?.querySelector<HTMLElement>("input");
+      field?.focus({ preventScroll: true });
+    }
+    if (mode !== "path") return;
+    // The link that led here went away with the account. `useStepFocus` is only
+    // about the steps after the first one.
+    const frame = requestAnimationFrame(() => {
+      const step = findPart("step");
+      if (step && !hasFocus()) focusPart(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [mode]);
 
   const { place, params } = page;
   const signInStep = getSignInStep(place);
-  const isChanging = !!params.changesAccount && hasSignInForm(place);
+  const isChanging = isChangingAccount(page);
   // Both are the same person until another one signs in.
   const user = isChanging || deleted ? null : page.user;
   const previousUser = isChanging ? page.user : null;
 
   const { memberships } = account;
-  const membershipId = boughtId ?? params.membershipId;
-  const membership =
-    memberships.find(({ id }) => id === membershipId) ?? memberships[0] ?? null;
+  const membership = findMembership(state);
 
   const getLicense = () => {
     if (preview) return preview.license;
     if (place.view === "checkout" && place.license) return place.license;
-    // The buyer comes back from a bank.
-    return result && result !== "joined" ? (membership?.license ?? null) : null;
+    // The buyer comes back from a bank, or the person joined a team.
+    return result ? (membership?.license ?? null) : null;
   };
   const license = getLicense();
+  const [switchLicense, setSwitchLicense] = useState<License | null>(null);
+  if (license && license !== switchLicense) {
+    // A person who goes back to the choice sees the license that they had.
+    setSwitchLicense(license);
+  }
+  const shownLicense = license ?? switchLicense ?? getFirstLicense(offers);
   const getStep = (): Step => {
     // A person can also sign in before the choice of a license.
     if (!license) return signInStep && !preview ? "account" : "license";
     return user ? "payment" : "account";
   };
   const step = getStep();
-
-  // The next step is the current one, wherever the person was before. A license
-  // is progress too, for a person who opened the sign-in before the choice. The
-  // choice of a license stays the current one when "Continue as" ends the
-  // change of the account.
-  const stepKey = `${license}:${step}:${!!user}`;
-  const [lastStepKey, setLastStepKey] = useState(stepKey);
-  if (stepKey !== lastStepKey) {
-    setLastStepKey(stepKey);
-    setActive(null);
-  }
-
-  // The page follows the person to the next step, and focuses it.
-  const scrolledStepKey = useRef(stepKey);
-  const isLongPath = mode === "path" && !short;
-  useEffect(() => {
-    if (stepKey === scrolledStepKey.current) return;
-    scrolledStepKey.current = stepKey;
-    if (!isLongPath) return;
-    goToBox(step, () => focusStep(step));
-  }, [stepKey, step, isLongPath]);
-
-  // A person who arrives with finished steps starts at the open one, without a
-  // scroll.
-  const firstStep = useRef(isLongPath ? step : null);
-  useLayoutEffect(() => {
-    if (!firstStep.current) return;
-    const { current: name } = firstStep;
-    const jump = () => {
-      window.scrollTo({ top: getStepTop(name) ?? 0, behavior: "instant" });
-    };
-    jump();
-    const frame = requestAnimationFrame(() => {
-      jump();
-      const late = document.querySelector<HTMLElement>("[data-late]");
-      if (!late) return;
-      late.dataset.placed = "";
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
 
   // The page can come back from the cache of the browser after a person left
   // for the sign-in of another site.
@@ -546,17 +524,18 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
 
   const getNotice = () => {
     const { code } = params;
+    if (!Object.keys(offers).length) {
+      return "Ariakit Plus is not on sale here yet";
+    }
+    // A promotion for both licenses is a better answer than the code.
+    if (isPromotionShared(offers)) return null;
     const shown = Object.values(offers).some(({ promotion }) => promotion);
     if (page.codeProblem === "ended") return `${code} has ended`;
     if (page.codeProblem === "unknown") return `${code} does not work`;
     return saleEnded && !shown ? "The sale has ended" : null;
   };
 
-  const getMembershipHref = (id = membership?.id) => {
-    // The payment used the code.
-    const code = result && result !== "joined" ? null : params.code;
-    return getPlaceHref({ view: "account" }, { membershipId: id, code });
-  };
+  const getMembershipHref = (id = membership?.id) => getAccountHref(state, id);
 
   const getLicenseHref = (
     next: License | null,
@@ -591,6 +570,39 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
   };
   const formStep = signInStep ?? "email";
 
+  const signOut = async (everywhere: boolean) => {
+    const { error } = everywhere
+      ? await authClient.revokeSessions()
+      : await authClient.signOut();
+    if (error) return getAuthErrorText(error, UNKNOWN_ERROR_TEXT);
+    await navigate(SIGN_IN_PATH, { history: "replace" });
+    return null;
+  };
+
+  // The top bar is another island, and the whole page has the color of the
+  // license, with the top bar and the menus.
+  const latestSignOut = useEffectEvent(signOut);
+  useEffect(() => {
+    const cornerState = getCornerState(state);
+    const signOutHere = () => latestSignOut(false);
+    setCorner({
+      ...cornerState,
+      email: deleted ? null : cornerState.email,
+      signOut: signOutHere,
+    });
+  }, [state, deleted]);
+  useEffect(() => () => setCorner(null), []);
+  const getPageLicense = () => {
+    if (mode === "path") {
+      return license || step === "license" ? shownLicense : null;
+    }
+    return mode === "home" ? (membership?.license ?? shownLicense) : null;
+  };
+  const pageLicense = getPageLicense();
+  useLayoutEffect(() => {
+    document.body.dataset.license = pageLicense ?? "none";
+  }, [pageLicense]);
+
   const value: FlowValue = {
     page,
     getNow,
@@ -601,10 +613,11 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
     setOffer,
     notice: getNotice(),
     license,
-    buying: result ? null : license,
+    shownLicense,
+    setShownLicense: setSwitchLicense,
     getLicenseHref,
     openLicense: (next) => {
-      if (isLongPath) {
+      if (mode === "path" && !short) {
         setPreview({ license: next });
       }
       void navigate(getLicenseHref(next));
@@ -615,7 +628,10 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
     memberships,
     membership,
     getMembershipHref,
-    openHome: () => void navigate(getMembershipHref()),
+    openInvite: () => {
+      invites.current = true;
+      void navigate(getMembershipHref());
+    },
     runAction,
     joinTeam: async (invitationId) => {
       const invitation = account.invitations.find(
@@ -669,19 +685,12 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       });
       void reload();
     },
-    signOut: async (everywhere) => {
-      const { error } = everywhere
-        ? await authClient.revokeSessions()
-        : await authClient.signOut();
-      if (error) return getAuthErrorText(error, UNKNOWN_ERROR_TEXT);
-      await navigate(SIGN_IN_PATH, { history: "replace" });
-      return null;
-    },
+    signOut,
     deleted,
     onDelete: () => {
       const signIn = getPlaceHref({ view: "signIn", step: "email" });
       window.history.replaceState(window.history.state, "", signIn);
-      morph(() => setDeleted(true));
+      setDeleted(true);
     },
     duplicate,
     dismissDuplicate: () => {
@@ -724,6 +733,10 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       clearTimeout(timer);
     },
     result,
+    paidOffer:
+      result === "paid" && license && place.view === "checkout"
+        ? (offers[license] ?? null)
+        : null,
     finish: ({ result, membershipId, account }) => {
       showAccount(account);
       updateState(() => ({ result, boughtId: membershipId }));
@@ -732,9 +745,8 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
       window.history.replaceState(window.history.state, "", home);
     },
     refresh,
-    active,
-    setActive,
+    left: false,
   };
 
-  return <FlowContext.Provider value={value}>{children}</FlowContext.Provider>;
+  return <FlowContext value={value}>{children}</FlowContext>;
 }

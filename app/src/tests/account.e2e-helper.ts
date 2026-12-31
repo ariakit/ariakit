@@ -112,11 +112,31 @@ export async function createVisitor(
 
 /** Waits until the scripts of the page run. Its content shows before that. */
 export async function waitForScripts(page: Page) {
-  // Astro removes the attribute of the island once it hydrates.
+  // Astro removes the attribute of the island once it hydrates. The top bar has
+  // islands too.
   await page
+    .getByRole("main")
     .locator("astro-island:not([ssr])")
     .first()
     .waitFor({ state: "attached" });
+}
+
+/** Opens the menu of the person in the corner of the top bar. */
+export async function openPersonMenu(page: Page) {
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /, your account$/ })
+    .click();
+}
+
+/** Opens the menu with what people do rarely with their account. */
+export async function openMoreActions(page: Page) {
+  await page.getByRole("button", { name: "More actions" }).click();
+}
+
+export async function deleteAccount(page: Page) {
+  await openMoreActions(page);
+  await clickMenuItem(page, "Delete account…");
 }
 
 /** The button that only the account page has. */

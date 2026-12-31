@@ -36,10 +36,7 @@ import { countsTowardActiveTeam } from "./plus.ts";
 
 type AnyDatabase = BaseSQLiteDatabase<"async", unknown>;
 
-export async function hasPersonalLicense(
-  database: AnyDatabase,
-  userId: string,
-) {
+async function hasPersonalLicense(database: AnyDatabase, userId: string) {
   const row = await database
     .select({ id: purchase.id })
     .from(purchase)

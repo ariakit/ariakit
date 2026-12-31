@@ -1,0 +1,33 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { ShellFull } from "@ariakit/ui/components/shell.ariakit.react";
+import { LicenseAgreement } from "#app/components/license-agreement.react.tsx";
+import Meta from "#app/components/meta.astro";
+import Layout from "../_layout.astro";
+
+const title = "License agreement";
+---
+
+{/* What a person agrees to with the payment of a license. */}
+<Layout {title}>
+  <Meta
+    slot="meta"
+    {title}
+    description="What you can do with Ariakit Plus, who can use it, and how refunds work."
+  />
+  <ShellFull
+    data-tile-band
+    className="pt-(--app-intro-space) pb-(--app-end-space)"
+  >
+    <LicenseAgreement />
+  </ShellFull>
+</Layout>
