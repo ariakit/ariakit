@@ -5,34 +5,68 @@ icon: grid-3x3
 plus: true
 ---
 
-## Overview
+## The color comes from the surface
 
-These examples paint decorative patterns behind content with the Ariakit UI `Pattern` components. The gallery includes a hero with content snapped to a fading grid, a page header with framed cells on fading dots, every kind and fade side by side, hatched slots in a schedule, a spotlight that follows the pointer, a hole behind text over a gradient, a custom SVG tile, a danger zone with stripes in the danger color, cells and a row of stats over a gradient, and noise that smooths a gradient.
+`Pattern` paints dots, lines, or squares behind its children, in the text color of the surface at a low opacity. So the same pattern is dark on a light card, light on a dark one, and fits a card in the brand color. Small dots cover less than long lines, so each `$kind` has its own quiet opacity. `$opacity` changes it, and `$color` tints the pattern, as the stripes of the Danger Zone with Tinted Stripes example show.
 
-## Components
+`Pattern` has no background of its own. It keeps the one of the element that it renders, such as a `Frame` with `$layer`. With layer variants on the `Pattern` itself, it paints that layer, and the pattern takes its text color.
 
-`Pattern` renders an element that paints a pattern behind its children. Set `$kind` to `dots` (the default), `grid`, `lines`, `stripes`, `checkerboard`, `crosses`, `graph`, or `noise`, or pass an image to `$image` to use it as the tile. `$size` sets the size of the tile in spacing steps and rounds it to a multiple of 4px, so 1px lines stay sharp at common zoom levels. `$thickness` sets the line width in pixels, or the dot diameter. The tiles start at the start corner, so the pattern does not move when the element changes size. Set `$center` to start them at the center.
+You can also draw your own tile and pass it to `$image`, as the Custom SVG Tile example does. Only its opaque pixels count, and not their colors. The image needs an aspect ratio, such as an SVG with a `width` and a `height`. Without one, such as with a gradient, its tile fills the height of the element. Use a data URL, a root-relative path, or an absolute URL, because other paths start at the style sheet and not at the page.
 
-The pattern takes the text color of the surface at a low opacity, so it follows light, dark, and colored layers, as the Custom SVG Tile example shows. Layer variants on `Pattern` paint its background, and the pattern follows that layer too. Without them, `Pattern` adds no layer of its own, so a `Frame` that it renders keeps its `$layer`. Each kind has a quiet default opacity. Set `$opacity` from `0` to `100` to change it, and `$color` to a named color, such as `danger`, or any CSS color to tint the pattern, as the Danger Zone with Tinted Stripes example does. A higher contrast setting makes text stronger but leaves the pattern as it is, so the pattern doesn't compete with the text. With `$image`, only the opaque pixels of the image matter, not its colors. The tile height follows the aspect ratio of the image, so use an image that has one, such as an SVG with `width` and `height`. A gradient has none, so its tile would fill the height of the element instead of repeating. Use a data URL, a root-relative path, or an absolute URL, because a path-relative URL loads from the style sheet, not from the page.
+## The tiles keep their place
 
-A gradient over a large area can show bands of color, because a screen has few steps between two close colors. Dark gradients show them most. A `noise` pattern at a low opacity breaks up the bands, as the Noise That Smooths a Gradient example shows. `$surface` paints the gradient under the pattern. It takes a value of the CSS `background` property, and it paints over the layer color, so a relative color can start the gradient from the layer and keep the contrast of its text.
+The first tile starts at the start corner, so the pattern stays in place when the element changes its size. `$center` starts the tiles at the center, so both sides end with an equal part of a tile. A `$size` in spacing steps rounds to a multiple of 4px, which keeps thin lines sharp at common zoom levels.
 
-`$fade` fades the pattern out toward the edges (`edges`, `x`, `y`, `top`, `bottom`, `start`, or `end`), toward the two edges at a corner (`top-start`, `top-end`, `bottom-start`, or `bottom-end`), away from a point (`radial`), or toward a point (`hole`). `$fadeSize` sets how far a ramp reaches from each faded edge, or the size of a radial or hole fade. `$fadeAt` sets the center of a radial or hole fade. Pass a `var()` to either one to change it from CSS, such as from a pointer handler.
+The pattern covers the box of its element. When that element scrolls, the pattern covers only the part that’s visible at first, and scrolls away with the content. So put the `Pattern` inside the scroll container, around all of the content.
 
-The pattern covers the box of the element. In a scroll container, it stays in the visible box and scrolls away with the content, so put `Pattern` inside the scroll container, around the content.
+## The pattern fades out
 
-Set `cells` on `Pattern` to lay out its children on a grid of modules, where `$size` is the module. Put each block in a `PatternCell`, which rounds its width and height up to whole modules, so the lines of the pattern run between the blocks at any width, as the first example and the Pointer Spotlight on a Grid example show. The grid is centered in the pattern. Set `$center` to `false` to start it at the start edge, so cells at the start keep their place as the pattern resizes. Their text sits one `$px` from that edge, so to line it up with text outside the pattern, start the pattern that much earlier, such as with a negative margin. The tiles start one gutter before the cells, and the gutter is the line thickness, or 1px for a kind with no lines. A cell centers its content. `$align` moves the content toward the top or the bottom of the cell, `$justify` moves the cell and its content to the start or the end of its row, or stretches the cell to fill its row, and `$columns` gives the cell a fixed width, such as for cards. `$space` leaves empty modules before a cell, and `$px` and `$py` set the room around its content. Put related content, such as a heading and its description, in cells next to each other, or in one cell. `PatternRow` puts cells side by side, one gutter apart, and centers them, as the Cell Rows over a Gradient Surface example shows. On a narrow grid, it wraps them onto lines that start at its start. Cells with `$columns` start at the start of the grid, so put cards in a `PatternRow` to center them. They keep their width there, so when their modules add up to an odd number, one empty module stays after the last card. A child that isn't a cell takes a whole row at its own size, and the lines run behind it. The cells after it leave the modules unless its height is whole modules minus one gutter, as the height of a cell is, so wrap content in a cell. `cells` also takes an element or `PatternCells` props, such as `cells={<PatternCells render={<ul />} />}` for a list of cells.
+A pattern that stops at a hard edge looks cut off. `$fade` lets it end softly: toward one edge or more, toward a corner, or away from a point with `radial`. A `hole` does the opposite and clears the pattern around a point. `$fadeSize` sets how far the fade reaches, and `$fadeAt` moves the point. Both take a CSS variable, so the Pointer Spotlight on a Grid example moves its light with a pointer handler.
 
-Set `$corners` on a `PatternCell` to draw a bounding box around it, like the one around a selected object in a design tool: a thin outline in the gutter around the cell, with a small square on each corner, as the Framed Cells on Fading Dots example shows. It works with any kind, such as dots, which have no lines of their own. Cells one gutter apart share the line between them, and each square covers the lines under it. The edge variants of the cell, such as `$edge` and `$edgeRaw`, color its bounding box, and one with an edge color paints over the ones around it, so `<PatternCell $corners $edge="brand" $edgeRaw>` keeps a whole brand outline beside neutral ones. The cell renders a `BoundingBox`, which can outline any box. Place it over the box, as in `<BoundingBox $corners className="absolute inset-0" />` in a positioned parent. A selected `BoundingBox`, such as one with `data-selected="true"`, takes the brand edge and draws its outline even with `$outline` set to `false`.
+## Text gets a clear place
 
-Each cell repaints the surface of the pattern over the lines: the `$surface` of the pattern, or else its layer color. So paint a gradient or a photo behind cells with `$surface`, not with a background class, and the cells repaint it lined up with the pattern. A cell copies the surface from the pattern, so don't position a cell, a row, or an element between them and the pattern. The grid takes its width from the pattern, so give the pattern a width that doesn't come from its content, such as a `w-*` class, when a flex or grid parent would size it to its content. Cells round their size with `calc-size()`. In a browser without it, such as Firefox or Safari, the cells hug their content, with a quarter of a module above and below it, and the lines run between them off the modules.
+Lines that cross the letters make a text hard to read. On a flat surface, put the text in a `PatternHalo`, which paints a soft patch of the surface color behind it. Over a gradient or a photo, people would see that patch. There, set `$fade="hole"` on the `Pattern`, as the Hole Fade Over a Gradient example does.
 
-`PatternHalo` paints a soft patch of the surface color behind text inside a `Pattern`, so the pattern does not cross the letters. The patch needs a flat surface. Over a gradient or a photo, use a hole fade instead.
+## Blocks fit into the grid
 
-To give the pattern element a border, corners, or padding, render a `Frame` with `Pattern`, as in `<Pattern render={<Frame $border $rounded="xl" $p={4} />}>`. The Danger Zone with Tinted Stripes example does this. The frame gives the border the edge color of its layer. Without a frame or layer variants, a `border` or `ring` class on `Pattern` takes the text color, because the element has no layer. To paint a pattern on a control, such as a disabled button, render the control with `Pattern`, as in `<Pattern render={<Button disabled />}>`. The control keeps its padding, and the pattern stays behind its content, as the Hatched Unavailable Slots example shows. The pattern doesn't change the border of the frame or the control. The pattern paints on the `::before` pseudo-element of the element, so wrap a replaced element, such as `<input>` or `<img>`, instead of rendering it with `Pattern`. In a control group, such as a `ButtonGroup`, and in a navigation, each control or row uses its `::before` to take the pointer in the gap before it and outside its round corners. With a pattern, that space belongs to the group or the navigation, which doesn't matter for a disabled control.
+A block over a grid usually cuts through the squares at its edges. With `cells`, the `Pattern` places its children on the grid, and `$size` is one square. A `PatternCell` rounds its width and its height up to whole squares, so the lines run around the block at any width of the page. `PatternRow` puts cells side by side, such as stats or cards.
 
-To make a pattern component with frame variants of its own, pass a style recipe that extends `pattern` and `frameBase` to the `recipe` prop of `Pattern`, as in `cv({ extend: [pattern, frameBase], defaultVariants: { $layer: "transparent" } })`. The `$layer` default gives a border the edge colors of a layer on the element. Extend `frameBase`, not `frame`: `pattern` has the layer variants already, and the `$fade` of `frame` is a layer fade.
+`$corners` on a cell draws a thin outline around it, with a small square on each corner, like the box around a selected object in a design tool. It also works on dots, which have no lines, as the Framed Cells on Fading Dots example shows.
+
+For the cells to stay on the grid:
+
+- **Put all content in cells.** Another child takes a row of its own, with the lines behind it, and usually moves the cells after it off the grid.
+- **Paint a gradient or a photo with `$surface`** on the `Pattern`, and not with a background class. Each cell covers the lines with a copy of that surface. A positioned element between the cell and the pattern breaks the copy, so don’t position a cell or a row.
+- **Set a width**, such as with a `w-*` class, when the `Pattern` is in a flex or grid parent that sizes it to its content.
+- **Line up the text.** `$center={false}` starts the grid at the start edge. The text of a cell starts one `$px` later, so move the pattern back by as much, such as with a negative margin, to line it up with the text outside.
+- **Check it in Firefox and Safari.** The cells round their size with `calc-size()`. In a browser without it, they’re as large as their content, and the lines don’t run around them exactly.
+
+Cards with `$columns` have a fixed number of squares. When a row of them has an odd number, one empty square stays after the last card.
+
+## Noise hides the steps of a gradient
+
+A screen has few steps between two close colors. So a large gradient can show bands, and a dark one shows them most. A `noise` pattern at a low opacity breaks up the bands, as the Noise That Smooths a Gradient example shows. `$surface` paints the gradient below the noise. It covers the color of the layer, so check that the text still has enough contrast.
+
+## A card or a button can have a pattern
+
+`Pattern` has no border, corners, or padding. Render it as the element that has them, such as `<Pattern render={<Frame $border $rounded="xl" $p={4} />}>` or `<Pattern render={<Button disabled />}>`. Without a frame or a layer, a `border` class on it takes the text color.
+
+The pattern uses the `::before` of that element, and this has two limits:
+
+- An `<input>` or an `<img>` has no `::before`, so put it in a `Pattern` instead.
+- In a `ButtonGroup` or a navigation, a control uses its `::before` to take clicks in the gap before it. With a pattern, that gap belongs to the group. This doesn’t matter for a disabled control.
+
+For a component of your own with variants of a frame, pass a style recipe that extends `pattern` and `frameBase` to `recipe`. Extend `frameBase` and not `frame`, because the `$fade` of `frame` fades the layer, and set `$layer` to `"transparent"` so that a border gets the edge color of a layer:
+
+```ts
+cv({
+  extend: [pattern, frameBase],
+  defaultVariants: { $layer: "transparent" },
+});
+```
 
 ## Accessibility
 
-The pattern is decoration. It is not in the accessibility tree, it takes no pointer events, and forced colors hide it. The bounding boxes of `$corners` are decoration too: they are hidden from assistive technologies, take no pointer events, and print and forced colors hide them. When a pattern has a meaning, such as transparent pixels or a booked time slot, say it in text, as the Hatched Unavailable Slots example does. Text over a pattern must keep enough contrast against the strongest color of the pattern. The quiet default opacities and `PatternHalo` help.
+- **Meaning:** a pattern is only decoration. Screen readers skip it, and forced colors hide it. When it says something, such as that a time is booked, also say it in text, as the Hatched Unavailable Slots example does.
+- **Contrast:** check the text against the strongest color of the pattern, and not only against the surface. When people ask for more contrast, the text gets stronger and the pattern stays as it is.
+- **Pointer:** the pattern and the outlines of `$corners` take no clicks, so they never cover a control.
