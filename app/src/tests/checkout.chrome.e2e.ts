@@ -371,6 +371,35 @@ test("nothing jumps when the next step comes", async ({ page }) => {
   expect(breaks).toEqual([]);
 });
 
+test("a step shows again when the buyer comes back to it at once", async ({
+  page,
+}) => {
+  await createPricedVisitor(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/plus/checkout/");
+  await waitForScripts(page);
+  // In the page, because a step is gone after 120 milliseconds.
+  await page.evaluate(async () => {
+    const press = async (name: string) => {
+      const link = [...document.querySelectorAll("a")].find(
+        (link) => !link.closest("[inert]") && link.textContent.includes(name),
+      );
+      if (!link) throw new Error(`There is no link "${name}"`);
+      link.click();
+      await new Promise(requestAnimationFrame);
+    };
+    await press("Get Personal");
+    await press("Change");
+  });
+  await expect(page.locator("[data-leaving]")).toHaveCount(0);
+  const step = page.locator("[data-stage] > div");
+  await expect(step.getByRole("link", { name: "Get Personal" })).toBeVisible();
+  await expect(step).toHaveCSS("opacity", "1");
+  // The fade ends after this, and then the opacity stays.
+  await page.waitForTimeout(500);
+  await expect(step).toHaveCSS("opacity", "1");
+});
+
 test("a long code moves nothing on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await createPricedVisitor(page);

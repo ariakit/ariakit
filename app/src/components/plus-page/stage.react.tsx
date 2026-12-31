@@ -29,7 +29,7 @@ function prefersReducedMotion() {
 }
 
 interface LeavingStep {
-  id: string;
+  key: number;
   children: ReactNode;
   flow: FlowValue;
   /** The height of the step in pixels, before the next one came. */
@@ -51,11 +51,14 @@ export function Stage({ id, children }: StageProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const leavingRef = useRef<HTMLDivElement>(null);
   const stepRef = useRef<HTMLDivElement>(null);
-  const latest = useRef<LeavingStep>({ id, children, flow, height: 0 });
-  const [shownId, setShownId] = useState(id);
+  // Counts the steps, because a person can go back to a step before it is gone.
+  // With its id as the key, the page would show the element that faded out.
+  const [shown, setShown] = useState({ id, key: 0 });
+  const { key } = shown;
+  const latest = useRef<LeavingStep>({ key, children, flow, height: 0 });
   const [leaving, setLeaving] = useState<LeavingStep | null>(null);
-  if (shownId !== id) {
-    setShownId(id);
+  if (shown.id !== id) {
+    setShown({ id, key: key + 1 });
     // The step before this render, which the parent does not have anymore.
     // oxlint-disable-next-line react/refs
     setLeaving(prefersReducedMotion() ? null : { ...latest.current });
@@ -63,7 +66,7 @@ export function Stage({ id, children }: StageProps) {
 
   useLayoutEffect(() => {
     const { height } = latest.current;
-    latest.current = { id, children, flow, height };
+    latest.current = { key, children, flow, height };
   });
   // Each step is a new element, which the page keeps while it leaves.
   const setStep = useCallback((step: HTMLDivElement | null) => {
@@ -95,8 +98,9 @@ export function Stage({ id, children }: StageProps) {
         { duration: GROW_TIME, easing: growEasing },
       );
     }
+    // It can still fade in.
     old.animate(
-      { opacity: [1, 0] },
+      { opacity: [getComputedStyle(old).opacity, 0] },
       { duration: FADE_OUT_TIME, fill: "forwards" },
     );
     step.animate(
@@ -119,9 +123,9 @@ export function Stage({ id, children }: StageProps) {
       // The margin leaves room for the focus rings at the edges.
       className="relative flex min-w-0 flex-1 flex-col overflow-clip [overflow-clip-margin:0.5rem]"
     >
-      {leaving && leaving.id !== id && (
+      {leaving && (
         <div
-          key={leaving.id}
+          key={leaving.key}
           ref={leavingRef}
           inert
           data-leaving
@@ -136,7 +140,7 @@ export function Stage({ id, children }: StageProps) {
           </FlowContext>
         </div>
       )}
-      <div key={shownId} ref={setStep} className="flex flex-1 flex-col">
+      <div key={key} ref={setStep} className="flex flex-1 flex-col">
         <FlowContext value={flow}>{children}</FlowContext>
       </div>
     </div>
