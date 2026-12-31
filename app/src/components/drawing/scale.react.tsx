@@ -8,6 +8,9 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { cx } from "clava";
+import { useRef } from "react";
+import { useDrawing } from "./drawing.react.tsx";
+import { useEntrance } from "./entrance.react.ts";
 import { backgrounds, Ink } from "./marks.react.tsx";
 import type { Tone } from "./marks.react.tsx";
 
@@ -50,12 +53,21 @@ export function Scale({
   rows,
   format = (value) => String(Math.round(value)),
 }: ScaleProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  // The guide has its value before the rows, but they show together.
+  const { seen } = useDrawing();
+  const shown = seen && rows.some(({ value }) => value != null);
+  const hidden = !shown && "opacity-0";
+  useEntrance(ref, shown);
   const at = (value: number) =>
     `${100 * Math.min(1, Math.max(0, position(value)))}%`;
   return (
     // Each grid has a column that can get narrower than a long name, so that the
     // name gives way, and not the value.
-    <div className="relative isolate grid grid-cols-[minmax(0,1fr)] gap-3 pt-9 text-xs">
+    <div
+      ref={ref}
+      className="relative isolate grid grid-cols-[minmax(0,1fr)] gap-3 pt-9 text-xs"
+    >
       <ul aria-label={label} className="grid grid-cols-[minmax(0,1fr)] gap-3">
         {rows.map(({ name, value, from, tone = "space" }) => {
           const start = from ?? min;
@@ -70,7 +82,11 @@ export function Scale({
                   {name}
                 </span>
                 <span className="z-1 bg-(--ak-layer) ps-1 font-medium tabular-nums">
-                  <Ink tone={tone}>{value == null ? "" : format(value)}</Ink>
+                  {value != null && (
+                    <span data-mark="text" className={cx(hidden)}>
+                      <Ink tone={tone}>{format(value)}</Ink>
+                    </span>
+                  )}
                 </span>
               </span>
               <span aria-hidden className="relative h-2">
@@ -78,19 +94,25 @@ export function Scale({
                 {value != null && (
                   <>
                     <span
+                      data-mark="bar"
                       className={cx(
                         "absolute top-1/2 h-0.5 -translate-y-1/2",
                         backgrounds[tone],
+                        hidden,
                       )}
                       style={{
                         left: at(low),
                         width: `calc(${at(high)} - ${at(low)})`,
+                        // The bar goes from its start to its value.
+                        transformOrigin: value < start ? "right" : "left",
                       }}
                     />
                     <span
+                      data-mark="text"
                       className={cx(
                         "absolute top-1/2 size-2 -translate-1/2 rounded-full",
                         backgrounds[tone],
+                        hidden,
                       )}
                       style={{ left: at(value) }}
                     />
@@ -126,7 +148,8 @@ export function Scale({
         )}
         {guide?.value != null && (
           <span
-            className="absolute inset-y-0 w-px"
+            data-mark="text"
+            className={cx("absolute inset-y-0 w-px", hidden)}
             style={{ left: at(guide.value) }}
           >
             <span className="absolute inset-x-0 top-6 bottom-0 bg-brand" />

@@ -7,10 +7,12 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { cx } from "clava";
 import { useCallback, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useInactiveScroll } from "#app/lib/inactive-scroll.react.ts";
 import { useDrawing } from "./drawing.react.tsx";
+import { useEntrance } from "./entrance.react.ts";
 
 /** Whether something in the element scrolls up and down. */
 function hasVerticalScroll(element: HTMLElement | null) {
@@ -39,8 +41,10 @@ export interface StageProps {
  * the page.
  */
 export function Stage({ ref, overlay, children }: StageProps) {
-  const { setActive } = useDrawing();
+  const { setActive, seen } = useDrawing();
   const subjectRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useEntrance(overlayRef, seen);
   const onActiveChange = useCallback(
     (active: boolean) => {
       setActive(active && hasVerticalScroll(subjectRef.current));
@@ -61,8 +65,12 @@ export function Stage({ ref, overlay, children }: StageProps) {
       </div>
       {/* The tags read the width of the stage from this container. */}
       <div
+        ref={overlayRef}
         aria-hidden
-        className="pointer-events-none absolute inset-0 @container"
+        className={cx(
+          "pointer-events-none absolute inset-0 @container",
+          !seen && "opacity-0",
+        )}
       >
         {overlay}
       </div>

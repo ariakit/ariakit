@@ -164,6 +164,16 @@ export function Hatch({ box, tone = "space" }: OutlineProps) {
   );
 }
 
+/** The place of a part that something clips, such as the end of a row. */
+export function Hidden({ box }: Pick<OutlineProps, "box">) {
+  return (
+    <>
+      <Hatch box={box} tone="quiet" />
+      <Outline box={box} tone="quiet" dashed />
+    </>
+  );
+}
+
 export interface SectionCutProps {
   /** The line at the top of the cut, from its start to its end. */
   points: { x: number; y: number }[];
@@ -288,6 +298,7 @@ export function Tag({
   };
   return (
     <span
+      data-mark="text"
       className="absolute w-max rounded-xs bg-(--ak-layer) px-1 font-mono text-[0.6875rem] leading-4 font-medium tabular-nums"
       style={{ left: x, top: y, translate: `${shifts[anchor]} -50%` }}
     >

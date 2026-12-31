@@ -11,6 +11,7 @@ import { cx } from "clava";
 import type { CSSProperties, ReactNode } from "react";
 import { createContext, useContext, useRef, useState } from "react";
 import { CrosshairBox } from "#app/components/crosshair.react.tsx";
+import { useSeen } from "./entrance.react.ts";
 import { getBand, usePageTracks } from "./page-tracks.react.ts";
 
 interface DrawingContextValue {
@@ -19,6 +20,8 @@ interface DrawingContextValue {
   active: boolean;
   /** Tells the drawing that its stage scrolls instead of the page. */
   setActive: (active: boolean) => void;
+  /** Whether a person saw enough of the drawing for its marks to show. */
+  seen: boolean;
 }
 
 const DrawingContext = createContext<DrawingContextValue>({
@@ -26,6 +29,7 @@ const DrawingContext = createContext<DrawingContextValue>({
   bleed: false,
   active: false,
   setActive: () => {},
+  seen: true,
 });
 
 export function useDrawing() {
@@ -64,13 +68,14 @@ export function Drawing({
   const ref = useRef<HTMLElement>(null);
   const tracks = usePageTracks(ref, full);
   const [active, setActive] = useState(false);
+  const seen = useSeen(ref);
   const column = getBand(tracks, "content");
   const style: CSSProperties & Record<`--${string}`, string> = {
     "--drawing-column-start": `${column.from}px`,
     "--drawing-column-width": `${column.width}px`,
   };
   return (
-    <DrawingContext value={{ full, bleed, active, setActive }}>
+    <DrawingContext value={{ full, bleed, active, setActive, seen }}>
       <figure
         ref={ref}
         aria-label={label}
