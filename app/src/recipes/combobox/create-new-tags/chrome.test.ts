@@ -89,3 +89,15 @@ test("doesn't publish the post with a text that is no keyword", async () => {
   expect(onSubmit).not.toHaveBeenCalled();
   expect(getKeywords()).toEqual(["travel", "coast"]);
 });
+
+testClipboard(
+  "splits a pasted text at commas and lines",
+  async ({ clipboard }) => {
+    await clipboard.writeText("trains,\nslow food\npacking");
+    await input.click();
+    await userEvent.paste();
+    await expect
+      .poll(getKeywords)
+      .toEqual(["travel", "coast", "trains", "slow food", "packing"]);
+  },
+);

@@ -156,8 +156,9 @@ export default function Example() {
                     event.preventDefault();
                   }
                 }}
-                // A keyword can have spaces, so only a comma ends it.
-                render={<TagInput delimiter={[",", "\n"]} />}
+                // A keyword can have spaces, so only a comma or a new line ends
+                // it.
+                render={<TagInput delimiter={/[,\n]/} />}
               />
             </TagControl>
             <InputDescription id={hintId} role="status">
