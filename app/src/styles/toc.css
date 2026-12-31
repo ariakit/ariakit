@@ -33,6 +33,10 @@
   /* The label above the rows, with the space below it. The rows and not the
      whole list are beside the lines. */
   --app-toc-label-height: 1.390625rem;
+  /* How far above the gallery the column of the table of contents starts. The
+     gallery covers this space too. Otherwise, a pointer on its way to a card
+     would touch the column there and open the table of contents. */
+  --app-toc-gallery-offset: 0.875rem;
   /* How thick a line is. On a screen without fractions of a pixel, a thicker
      one would take one or two pixels, by its place. */
   --app-toc-line-height: 1px;
@@ -330,12 +334,12 @@
       max-height: none;
       justify-content: center;
       /* The box is higher than most lists, so it goes past the column at both
-         ends. The column starts 0.875rem above the gallery. In a low window,
-         the box starts and ends with the column, so a long list is on the
-         screen as long as it can be. */
+         ends. In a low window, the box starts and ends with the column, so a
+         long list is on the screen as long as it can be. */
       margin-block: min(
           0px,
-          0.875rem + var(--app-toc-middle) - var(--app-toc-room) / 2
+          var(--app-toc-gallery-offset) + var(--app-toc-middle) -
+            var(--app-toc-room) / 2
         )
         min(0px, var(--app-toc-middle) - var(--app-toc-room) / 2);
 
@@ -343,7 +347,9 @@
         flex: none;
         max-height: calc(100dvh - var(--app-corner-height));
         /* As much as there is above the rows. */
-        margin-block-end: calc(0.875rem + var(--app-toc-label-height));
+        margin-block-end: calc(
+          var(--app-toc-gallery-offset) + var(--app-toc-label-height)
+        );
       }
     }
   }
@@ -406,8 +412,8 @@
      mask cuts off what is past this part, so it has room for the line at the
      top of the examples and its crosshairs. */
   [data-app-toc] > .ui-shell-main > .ui-shell-main-body > [data-tile-band] {
-    margin-block-start: -0.5rem;
-    padding-block-start: 0.5rem;
+    margin-block-start: calc(var(--app-toc-gallery-offset) * -1);
+    padding-block-start: var(--app-toc-gallery-offset);
     /* The room for the lines. */
     padding-inline-end: 3.5rem;
     background-size:
@@ -520,7 +526,7 @@
          window, so the lines are on the screen. The title and the text above
          the gallery take about 22rem. */
       margin-block-start: calc(
-        0.5rem +
+        var(--app-toc-gallery-offset) +
           clamp(
             var(--app-toc-rail-half),
             100dvh - 22rem - var(--app-toc-rail-half),
