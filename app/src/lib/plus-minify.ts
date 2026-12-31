@@ -28,7 +28,8 @@ export function minifyPlusPlugin(): Plugin {
       const result = await minify(fileName, code, { module: true });
       const [error] = result.errors;
       if (error) throw new Error(`Cannot minify ${fileName}: ${error.message}`);
-      return { code: result.code };
+      // A map would have the names of the source.
+      return { code: result.code, map: null };
     },
   };
 }

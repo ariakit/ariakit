@@ -140,16 +140,34 @@ function getPieces(name: string, code: string) {
   });
 }
 
+/** Returns the names that a private file declares. */
+function getOwnNames(name: string, code: string) {
+  const names = new Set<string>();
+  if (!/\.tsx?$/.test(name)) return names;
+  const visit = (node: ts.Node) => {
+    const isDeclaration =
+      ts.isFunctionDeclaration(node) ||
+      ts.isVariableDeclaration(node) ||
+      ts.isClassDeclaration(node);
+    if (isDeclaration && node.name && ts.isIdentifier(node.name)) {
+      names.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parseCode(name, code));
+  return names;
+}
+
 /**
- * Returns the names that some code declares, without the number that a bundler
- * adds to a name that two files have.
+ * Returns the names that public code or a file of a build declares, without the
+ * number that a bundler adds to a name that two files have. It also returns
+ * words from comments, such as in "let the", because a parser would take long
+ * for a whole build, and these words are no names of a private file.
  */
 function getDeclaredNames(code: string) {
-  // A comment can have words such as "let the".
-  const text = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
   const declaration = /\b(?:function|const|let|var|class)\s+([A-Za-z_]\w*)/g;
   return new Set(
-    Array.from(text.matchAll(declaration), ([, name = ""]) => name),
+    Array.from(code.matchAll(declaration), ([, name = ""]) => name),
   );
 }
 
@@ -291,8 +309,8 @@ export async function findPlusCode({
 
   const namesByFile = new Map<PlusFile, Set<string>>();
   for (const { preview, name, texts } of ownFiles) {
-    if (!/\.tsx?$/.test(name)) continue;
-    namesByFile.set({ preview, name }, getDeclaredNames(texts.join("\n")));
+    const names = texts.flatMap((text) => [...getOwnNames(name, text)]);
+    namesByFile.set({ preview, name }, new Set(names));
   }
 
   // Many examples start with the same lines, and a page can show a free one.

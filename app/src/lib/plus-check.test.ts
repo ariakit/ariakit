@@ -285,8 +285,10 @@ export function MeterTrack({ value }: { value: number }) {
   const app = createApp({
     // A bundler takes out the types, the comments, and what nothing uses, and
     // it adds a number to a second name.
-    "server/meter.mjs":
-      "const meterSteps = 4;\nfunction getMeterStep$1(value) {}\nfunction MeterTrack({ value }) {}\n",
+    "server/meter.mjs": `const url = "https://example.com"; const meterSteps = 4;
+function getMeterStep$1(value) {}
+function MeterTrack({ value }) {}
+`,
     "server/minified.mjs":
       "const e=4;function t(t){return Math.round(t*e)}function n({value:e}){return t(e)}",
   });
