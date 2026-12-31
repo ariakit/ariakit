@@ -543,3 +543,19 @@ test("keeps the description of a field next to another one", async () => {
     .element(page.getByRole("group", { name: "Length" }))
     .toHaveAccessibleDescription("In seconds. A long clip loads slowly.");
 });
+
+test("resets a field when a second reset in the same task is canceled", async () => {
+  const scope = page.getByRole("article", { name: "Range", exact: true });
+  const start = scope.getByRole("slider", { name: "Minimum" });
+  start.element().focus();
+  await userEvent.keyboard("{Home}");
+  await expect.element(scope.getByText("$0 – $480")).toBeVisible();
+  const form = start.element().closest("form");
+  form?.reset();
+  form?.addEventListener("reset", (event) => event.preventDefault(), {
+    once: true,
+  });
+  form?.reset();
+  await expect.element(scope.getByText("$120 – $480")).toBeVisible();
+  await expect.element(start).toHaveValue("120");
+});

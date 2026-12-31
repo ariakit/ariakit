@@ -143,7 +143,6 @@ function useFormReset(
       ? rootNode
       : input.ownerDocument;
     const win = getWindow(input);
-    let timeout = 0;
     const onReset = (event: Event) => {
       const input = inputRef.current;
       if (!input) return;
@@ -155,8 +154,11 @@ function useFormReset(
       if (nextValue != null) {
         input.defaultValue = `${nextValue}`;
       }
-      win.clearTimeout(timeout);
-      timeout = win.setTimeout(() => {
+      // Each reset has its own timeout, because a listener can cancel only one
+      // of them.
+      win.setTimeout(() => {
+        // The component can unmount first.
+        if (!inputRef.current) return;
         const { value } = input;
         if (event.defaultPrevented) {
           if (nextValue != null) {
@@ -174,10 +176,7 @@ function useFormReset(
       });
     };
     root.addEventListener("reset", onReset, true);
-    return () => {
-      root.removeEventListener("reset", onReset, true);
-      win.clearTimeout(timeout);
-    };
+    return () => root.removeEventListener("reset", onReset, true);
   }, [inputRef, getResetValue, handleReset]);
 }
 
