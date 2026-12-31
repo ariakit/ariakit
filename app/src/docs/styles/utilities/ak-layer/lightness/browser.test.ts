@@ -46,3 +46,19 @@ test("keeps the surfaces apart when a person asks for more contrast", async () =
   expect(raised?.value).toBeGreaterThan(getPage());
   expect(recessed?.value).toBeLessThan(getPage());
 });
+
+// Safari measured the content with the place that the thumb had on the wide
+// page, so the drawing stayed too wide.
+test("fits its content again after the page was wide", async () => {
+  const getWidth = () => {
+    return page.getByRole("figure").element().getBoundingClientRect().width;
+  };
+  await page.viewport(390, 844);
+  await setSlider("Lightness of the page", 0);
+  const width = getWidth();
+  await setSlider("Lightness of the page", 100);
+  await page.viewport(1280, 720);
+  await expect.poll(getWidth).toBeGreaterThan(width + 50);
+  await page.viewport(390, 844);
+  await expect.poll(getWidth).toBeCloseTo(width, 0);
+});

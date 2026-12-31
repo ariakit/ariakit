@@ -220,8 +220,10 @@
   --slider-thumb-value: var(--slider-value, 0);
   --slider-thumb-center: calc(var(--slider-thumb-box) / 2 + var(--slider-thumb-value) * (100% - var(--slider-thumb-box)));
   /* Percentages use the width of the grid cell, which matches the input. The
-     logical side puts the minimum on the right in RTL. */
-  margin-inline-start: calc(var(--slider-thumb-center) - var(--slider-thumb-width) / 2);
+     logical side puts the minimum on the right in RTL. With a margin, a parent
+     that fits its content would stay too wide in Safari when the page gets
+     narrow. */
+  inset-inline-start: calc(var(--slider-thumb-center) - var(--slider-thumb-width) / 2);
 
   &:where(.ui-slider-thumb--thumb-start) {
     --slider-thumb-value: var(--slider-start, 0);
@@ -314,18 +316,18 @@
     opacity: 0;
     scale: 1;
     /* Keep the handle on the fill, before its end. */
-    margin-inline-start: max(5px, var(--slider-thumb-center) - 7px);
+    inset-inline-start: max(5px, var(--slider-thumb-center) - 7px);
 
     /* The end handle of a range always comes after the start handle, with room
        for a focus ring between them, also when both values are the same. */
     .ui-slider--range > & {
       --_gap: 13px;
-      margin-inline-start: max(5px + var(--_gap), var(--slider-thumb-center) - 7px);
+      inset-inline-start: max(5px + var(--_gap), var(--slider-thumb-center) - 7px);
     }
 
     .ui-slider--range > &:where(.ui-slider-thumb--thumb-start) {
       --_end-center: calc(var(--slider-thumb-box) / 2 + var(--slider-value, 0) * (100% - var(--slider-thumb-box)));
-      margin-inline-start: max(5px, min(var(--slider-thumb-center) + 4px, var(--_end-center) - 7px - var(--_gap)));
+      inset-inline-start: max(5px, min(var(--slider-thumb-center) + 4px, var(--_end-center) - 7px - var(--_gap)));
     }
 
     .ui-slider:has(> input:enabled:hover) > & {
