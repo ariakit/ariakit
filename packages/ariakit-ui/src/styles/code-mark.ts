@@ -9,7 +9,8 @@ import { edge } from "./edge.ts";
  * A marked line in a `codeBlockScroller`, which `highlight` applies to the
  * lines it marks. The line is a layer, so the tokens on it adapt to its
  * background. A bar at the start marks it without color alone. Its brand edge
- * keeps 3:1 against the code, or 4.5:1 and a wider bar in high contrast mode.
+ * keeps 3:1 against the code, or 4.5:1 and a wider bar in high contrast mode,
+ * where dotted edges also mark the top and the bottom of each run of lines.
  */
 export const codeBlockMarkedLine = cv({
   extend: [edge],

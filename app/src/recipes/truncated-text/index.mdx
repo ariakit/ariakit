@@ -5,44 +5,45 @@ icon: ellipsis
 plus: true
 ---
 
-## Overview
+## Only cut-off text gets a tooltip
 
-These examples build text that can be cut off with the Ariakit UI `TruncatedText` component. A tooltip around the text shows the full text, but only while the text is cut off. When the text has room again, the tooltip goes away.
+A tooltip with the words that people already see is only in the way. Put a `TruncatedText` in the anchor of a `Tooltip`, and the tooltip shows only while the text is cut off. Drag the corner of a panel in the gallery to see it come and go.
 
-The gallery starts with links in a panel that you can resize. Then it shows labels inside buttons, titles clamped to two lines, and buttons with a label and a description. The last two examples fade the end of the text instead of an ellipsis, and move the text to show its end instead of a tooltip. Drag the corner of a panel to see a tooltip come and go.
+`TruncatedText` measures the text, but it doesn’t cut it off. The element that it renders does that, such as a `ButtonLabel`, or a link with a class such as `truncate` or `line-clamp-2`:
 
-## Components
+```tsx
+<Tooltip text="Budget for the spring conference">
+  <Button className="max-w-40">
+    <TruncatedText render={<ButtonLabel />}>
+      Budget for the spring conference
+    </TruncatedText>
+  </Button>
+</Tooltip>
+```
 
-`TruncatedText` measures its element and tells the `Tooltip` around it whether the text is cut off. While no text is cut off, the tooltip is off, as if it had no `text`. The anchor stays mounted when the tooltip turns on or off, so it keeps its state. It also keeps focus if it's focusable without a tooltip, such as a link or a button.
+The `text` of the tooltip is separate, so it can hold more, such as a label and a description. With both in one button, the tooltip shows while either of them is cut off.
 
-`TruncatedText` doesn't cut the text off itself. The element that it renders must cut the text off, so set the clipping styles on that element, such as `truncate`, `line-clamp-2`, or a `$truncate` variant. Pass the element in `render`, as in `<TruncatedText render={<ButtonLabel />}>`.
+`TruncatedText` measures again when its text, its size, or its own attributes change. It doesn’t notice a style on an element around it, such as a bold font on the selected item of a list.
 
-`TruncatedText` can be the anchor itself or text inside the anchor. A link that cuts its own text off is both, as in the first example. A button cuts off the text of its label, so the label renders through `TruncatedText`, and the `Tooltip` wraps the button. Put the tooltip on the element that gets focus, such as the button or the link, so that keyboard focus shows it too.
+This tooltip shows the rest of a text on the page, not a label. So it has the colors of a popover, not the inverted colors of other tooltips.
 
-The text counts as cut off when it is wider than its element, or when it is taller than its element by more than half a line, such as when a line clamp hides a line. Glyphs that are taller than a short line don't count. The measure runs again when the element resizes, when its text or attributes change, and when a font loads. This includes text that a child component renders and a class that makes the text larger. A style that changes on an element around it, such as a bolder font on a selected item, doesn't trigger a new measure unless the element also resizes.
+## A fade keeps the last letters
 
-An anchor can hold more than one `TruncatedText`. The tooltip then shows while any of them is cut off, as in the Label and Description example. A `TruncatedText` with `display: none`, such as a label hidden at narrow widths, counts as if it weren't there, so the tooltip then works as it would without it. Text with `visibility: hidden` still counts, because its visibility can change through an element around it or a state such as hover, which doesn't trigger a new measure. Use `display: none` to take a text out. A `TruncatedText` outside a tooltip anchor measures nothing, unless it fades or moves its text.
+An ellipsis takes the place of letters that would still fit. With `$fade`, the end of the line fades out. The fade is about two letters wide, and never wider than the part that’s cut off. So it shrinks to nothing as the text gets its room back.
 
-While the text is cut off, the tooltip shows the rest of the text on the page, not a label, so it doesn't invert the page colors. It uses the popover surface with an edge, as with `$invert={false}`. Set `$invert` or another style prop on the `Tooltip` to change it.
+Use it for text on one line. The fade covers everything that the element paints, so set it on the text in a control, such as a `ButtonLabel`. On the control itself, it would also fade the background and the focus ring.
 
-The `text` of the tooltip is separate from the text that is cut off, so it can hold more, such as the label and the description together. The Breadcrumb recipe uses `TruncatedText` for the labels of the steps that clip.
+## Text can move to show its end
 
-## Fade and marquee
+With `marquee`, the text moves in place of the tooltip. It stops when its end shows, and stays there. It moves once, while the tooltip would show, and goes back when the tooltip would hide. So it still needs a `Tooltip` around it.
 
-Set `$fade` to fade the end of the line instead of an ellipsis, as in the Fade Instead of Ellipsis example. The fade shows only while the element cuts the text off, so text that fits keeps its last letters. It is about two letters wide, and never wider than the part that is cut off, so it shrinks to nothing as the text comes to fit. Use it for text on one line, such as with `truncate` or a `$truncate` variant. The fade masks all that the element paints, such as its background and its focus ring, so render `TruncatedText` on the text inside a control, such as `ButtonLabel`, not on the control.
-
-Set `marquee` to move the text in place of the tooltip popup, as in the Marquee on Hover and Focus example. While the tooltip would show, the text moves toward its start once, until its end shows, and stays there. When the tooltip would hide, the text goes back to its start. So the text moves with the same rules as the tooltip: after its delay on hover, at once on keyboard focus or when another tooltip just showed, and it stops on Escape.
-
-The text moves at a steady 75 pixels each second. All the `TruncatedText` elements of one anchor move at the same speed, so a text with less to show stops first. When the tooltip delay and the longest move would take more than 5 seconds, they all move faster to end within 5 seconds. The faster speed still gives the longest move at least a second, so after a tooltip delay longer than 4 seconds, the move can end later. With `$fade`, the start fades too while it is hidden, and the end fade goes away as the end arrives. Text that a line clamp cuts off doesn't move.
-
-Text that moves needs a `Tooltip` around it. Outside a tooltip anchor, the text doesn't move. The tooltip shows its popup only while a text in the anchor is cut off and can't move, such as with reduced motion.
+All the texts of one button move at the same speed, so the one with less to show stops first. When a text needs more than five seconds, they all move faster. A text with several lines can’t move, so it shows the tooltip.
 
 ## Accessibility
 
-A cut-off text stays in the DOM, so screen readers read all of it, and it still names its link or button. The tooltip is for people who see the screen. Touch screens don't show tooltips, so don't cut off text that people need to read on a touch screen, or give them another way to see it, such as a details page.
+First see if you need to cut off the text at all. It can wrap, or get more room, or a less important text can go elsewhere.
 
-Text that moves stays in the DOM in the same order, so screen readers read it as they would without the marquee. It moves only when people point to its anchor or focus it, it moves once and for at most 5 seconds, and it goes back when they leave or press Escape. With reduced motion, it doesn't move, and the tooltip shows the full text.
-
-Put the tooltip on an element that gets keyboard focus, such as a link or a button. When the anchor is static text, such as a cell of a table, the tooltip gives it a tab stop while the text is cut off, so a keyboard user can show the tooltip. The tab stop goes away when the text shows in full, so static text that has focus then loses it.
-
-Avoid cutting off text when you can. Let the text wrap, give the container more room, or show less important text elsewhere.
+- **Screen readers:** they read all of the text, and it still names its link or button. The tooltip is for people who see the screen.
+- **Touch screens:** they don’t show tooltips. Don’t cut off a text that people need there, or give them another way to read it, such as a page with the details.
+- **Keyboard:** put the tooltip on the element that takes the focus, such as the link or the button. On static text, such as the cell of a table, the tooltip adds a Tab stop while the text is cut off. When the text fits again, the Tab stop goes away, and the focus with it.
+- **Motion:** the text moves only when people point at it or focus it, and Escape stops it. With reduced motion, it doesn’t move, and the tooltip shows.

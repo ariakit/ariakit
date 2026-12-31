@@ -75,7 +75,11 @@ export interface CopyButtonProps extends Omit<ButtonProps, "recipe" | "value"> {
  * A button that copies text to the clipboard and reports the result with its
  * icon, its tooltip or label, and its accessible name. Without children, it's
  * an icon button named by `label`. Children become a visible label after the
- * icon, and they name the button. The `Button` variants work.
+ * icon, and they name the button. An `aria-label` stays the name after a copy,
+ * so screen readers don't get the result from it. The `Button` variants work.
+ *
+ * To copy from another control, such as the list of a split button, focus and
+ * click the copy button with its `ref`, so the result shows in one place.
  * @example
  * <CopyButton value="https://ariakit.com" label="Copy link" />
  * @example
@@ -194,9 +198,10 @@ export interface CopyButtonLabelProps extends Omit<
 
 /**
  * The text of a `CopyButton` that the feedback replaces after a copy. The
- * longer text sets the width, so the button keeps its size. `CopyButton` puts
- * its children in it. To use it beside other elements, set `parts={false}` on
- * the button.
+ * longer text sets the width, so the button keeps its size. Only a failed copy
+ * can change it, because `failedLabel` takes the place of `copiedLabel` until
+ * the next copy. `CopyButton` puts its children in it. To use it beside other
+ * elements, set `parts={false}` on the button.
  * @example
  * <CopyButton value="7F3K-2PLQ" parts={false}>
  *   <ButtonContent>
