@@ -15,7 +15,8 @@ export interface BlockquoteProps
  * Put paragraphs inside, or text for a short quote. To name the person or the
  * source, wrap it in a `BlockquoteFigure` with a `BlockquoteCaption`, so the
  * name stays outside the quoted words. Markdown renderers can map the
- * `blockquote` element to it.
+ * `blockquote` element to it. For a pull quote, which repeats words of the same
+ * article, render it as an `aside` inside the `article`.
  * @example
  * <Blockquote>
  *   <p>Make the accessible choice the easy one.</p>
