@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { FrameLocator, Locator } from "@playwright/test";
-import { expect } from "@playwright/test";
+import { expect as baseExpect } from "@playwright/test";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { countAnimations } from "#app/test-utils/ariakit-ui.ts";
 import { test } from "#app/test-utils/fixtures.ts";
@@ -23,15 +23,12 @@ import { largestStyleRecalculation } from "#app/test-utils/style.ts";
 
 const recipePath = "/react/recipes/app-shell/";
 
-// Each load of the recipe page loads several App Shell previews and hydrates
-// the preview cards near the viewport, which keeps a slow runner busy for
-// seconds. A test that loads the page twice and changes the mode of the site
-// and its previews can take the whole default budget on CI, so it gets twice
-// the budget.
+// These pages load several other pages in frames. On a slow runner, a page can
+// need more than the default 5 seconds until it is ready, or until the next one
+// takes its place, and a test can take the whole default 30 seconds.
 // https://github.com/ariakit/ariakit/issues/8009
-function allowTwoPageLoads() {
-  test.setTimeout(test.info().timeout * 2);
-}
+const expect = baseExpect.configure({ timeout: 20_000 });
+test.describe.configure({ timeout: 60_000 });
 
 /**
  * Adds an output to the preview page in the frame that counts how often its
@@ -560,7 +557,6 @@ test("site navigations without script render no scroll buttons", async ({
 test("theme panel applies a mode to the site and its previews", async ({
   page,
 }) => {
-  allowTwoPageLoads();
   await gotoAndSettle(page, recipePath);
   const root = page.locator("html");
   const preview = page
@@ -618,15 +614,17 @@ for (const pagePath of ["/react/recipes/carousel/", "/react/recipes/tabs/"]) {
   test(`theme panel opens on ${pagePath} without stalling the layout`, async ({
     page,
   }) => {
+    // Only the time limits show a stall, so this test keeps the default ones.
+    test.setTimeout(30_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoAndSettle(page, pagePath);
     await page.getByRole("button", { name: "Theme" }).click();
     // The panel column reaches its width, and the table of contents leaves the
     // accessibility tree, when the folds end.
-    await expect(
+    await baseExpect(
       page.getByRole("complementary", { name: "Theme" }).locator(".."),
     ).toHaveCSS("width", "320px");
-    await expect(
+    await baseExpect(
       page.getByRole("navigation", { name: "On this page" }),
     ).toBeHidden();
   });
@@ -671,7 +669,6 @@ test("theme panel follows choices from another tab", async ({
   context,
   page,
 }) => {
-  allowTwoPageLoads();
   await gotoAndSettle(page, recipePath);
   await page.getByRole("button", { name: "Theme" }).click();
   await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
@@ -834,7 +831,6 @@ test("theme panel follows another tab after a failed write", async ({
   context,
   page,
 }) => {
-  allowTwoPageLoads();
   await page.addInitScript(() => {
     // oxlint-disable-next-line typescript/unbound-method -- called with the storage as the receiver
     const setItem = Storage.prototype.setItem;
@@ -1134,11 +1130,9 @@ test("table of contents keeps the page content in place while the page loads", a
   });
   // The page content shifts during the download, so the test needs no more.
   await page.goto("/react/recipes/text-field/", { waitUntil: "commit" });
-  // The table comes after the site navigation in a document of more than 1 MB.
-  // A busy runner can take over the default 5 seconds to download and parse it.
   await expect(
     page.getByRole("navigation", { name: "On this page" }),
-  ).toBeVisible({ timeout: 20_000 });
+  ).toBeVisible();
   // A table of contents that arrives after the content narrows it in the frame
   // that renders the table, which the counter records on the next frame.
   await flushFrames(page);
