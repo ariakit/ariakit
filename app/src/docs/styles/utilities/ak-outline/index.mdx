@@ -1,53 +1,44 @@
 ---
 title: ak-outline
-description: Outline colors that follow the current layer.
+description: A focus outline that people see on any surface.
 order: 7
 ---
 
-`ak-outline` sets an `outline-color` that pushes away from the parent layer's lightness. Pair it with Tailwind's `outline-<width>` and `outline-offset-*` utilities for focus styles.
+An outline is around the element, so its color has to stand out from the surface behind the element, not from the element itself. `ak-outline` does that. Tailwind sets the width and the space, such as `outline-2` and `outline-offset-2`. Go to the button with the Tab key to see it:
 
 ```html preview
 <button
-  class="ak-layer ak-frame ak-frame-xl/2 ak-outline ak-outline-primary focus-visible:outline-2"
+  class="ak-layer ak-layer-6 ak-frame ak-frame-xl/2 ak-outline ak-outline-primary outline-offset-2 focus-visible:outline-2 px-4"
 >
-  Outlined button
+  Save
 </button>
 ```
 
-## Setting the outline color
+## All utilities
 
-| Utility                    | Description                                                                                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-outline`               | Required base class.                                                                                                                                          |
-| `ak-outline-<color>`       | Applies a specific outline color.                                                                                                                             |
-| `ak-outline-color-<color>` | Explicit color-only alias. Useful for custom properties (`ak-outline-color-(--outline-color)`).                                                               |
-| `ak-outline-<number>`      | Pushes outline lightness away from the parent layer (`0`–`100`).                                                                                              |
-| `ak-outline-push-<value>`  | Explicit lightness-push alias for `ak-outline-<number>`. Useful for custom properties (`ak-outline-push-(--push)`). Arbitrary/custom-property values are raw. |
-| `ak-outline-<chroma>`      | Sets chroma from a named preset.                                                                                                                              |
-| `ak-outline-<hue>`         | Sets hue from a named preset.                                                                                                                                 |
+`<color>`, `<chroma>`, and `<hue>` are names of your [theme](/tailwind/styles/theming/). `<number>` goes from 0 to 100, or from 0 to 40 for chroma. Each one also takes [your own values](/tailwind/styles/theming/#your-own-values).
 
-## Adjustments
+The outline never gets too close to the surface, so an adjustment can have no effect.
 
-| Utility                          | Description                     |
-| -------------------------------- | ------------------------------- |
-| `ak-outline-lighten-<number>`    | Lightens the outline.           |
-| `ak-outline-darken-<number>`     | Darkens the outline.            |
-| `ak-outline-saturate-<number>`   | Increases chroma.               |
-| `ak-outline-desaturate-<number>` | Decreases chroma.               |
-| `ak-outline-warm-<number>`       | Shifts hue toward `--hue-warm`. |
-| `ak-outline-cool-<number>`       | Shifts hue toward `--hue-cool`. |
+| Color                 | What it does                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `ak-outline`          | Makes the outline adapt to the surface. The other utilities need it.                                                                |
+| `ak-outline-<color>`  | Sets a color. `ak-outline-color-(--x)` takes it from a custom property.                                                             |
+| `ak-outline-<chroma>` | Sets how strong the color is, such as `vivid`.                                                                                      |
+| `ak-outline-<hue>`    | Sets the hue, such as `blue`. On a gray, also add a chroma, such as `vivid`.                                                        |
+| `ak-outline-<number>` | Moves the outline at least this far from the surface. Without it, that’s about 50. `ak-outline-push-(--x)` takes a custom property. |
 
-## Channels and bounds
-
-| Utility                        | Description                                                                                                           |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `ak-outline-l-<value>`         | Absolute lightness (`0`–`100` for bare numbers, raw `0`–`1` for arbitrary/custom-property values).                    |
-| `ak-outline-c-<value>`         | Absolute chroma (`0`–`40` for bare numbers, raw OKLCH chroma for arbitrary/custom-property values) or a named preset. |
-| `ak-outline-h-<value>`         | Absolute hue. Accepts named hues or degrees, including custom properties.                                             |
-| `ak-outline-h-rotate-<number>` | Rotates hue by degrees.                                                                                               |
-| `ak-outline-max-<value>`       | Caps lightness or chroma.                                                                                             |
-| `ak-outline-min-<value>`       | Floors lightness or chroma.                                                                                           |
-| `ak-outline-max-l-<value>`     | Caps lightness specifically. Arbitrary/custom-property values are raw.                                                |
-| `ak-outline-min-l-<value>`     | Floors lightness specifically. Arbitrary/custom-property values are raw.                                              |
-| `ak-outline-max-c-<value>`     | Caps chroma specifically. Arbitrary/custom-property values are raw.                                                   |
-| `ak-outline-min-c-<value>`     | Floors chroma specifically. Arbitrary/custom-property values are raw.                                                 |
+| Adjustments                      | What it does                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `ak-outline-lighten-<number>`    | Gets lighter.                                                                                     |
+| `ak-outline-darken-<number>`     | Gets darker.                                                                                      |
+| `ak-outline-saturate-<number>`   | Makes the color stronger.                                                                         |
+| `ak-outline-desaturate-<number>` | Makes the color calmer.                                                                           |
+| `ak-outline-warm-<number>`       | Turns the hue toward the warm one of your theme.                                                  |
+| `ak-outline-cool-<number>`       | Turns the hue toward the cool one.                                                                |
+| `ak-outline-l-<number>`          | Sets the lightness.                                                                               |
+| `ak-outline-c-<value>`           | Sets the chroma.                                                                                  |
+| `ak-outline-h-<value>`           | Sets the hue in degrees, or with a name.                                                          |
+| `ak-outline-h-rotate-<number>`   | Turns the hue by degrees.                                                                         |
+| `ak-outline-min-<value>`         | Sets the lowest lightness, or chroma. `ak-outline-min-l-*` and `ak-outline-min-c-*` set only one. |
+| `ak-outline-max-<value>`         | Sets the highest one, in the same way.                                                            |

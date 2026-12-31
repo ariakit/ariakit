@@ -484,7 +484,7 @@ These axis values are not folded into the concentric radius math, and that is ex
 
 Bare numeric modifiers use Ariakit's documented authoring scales. For example, lightness and alpha values use `0`–`100`, chroma values use `0`–`40`, and mix amounts use `0`–`100`.
 
-Arbitrary values and custom properties are raw CSS values. Percent-style modifiers use normalized `0`–`1` values in arbitrary or custom-property form, even when their bare numeric forms use Ariakit's `0`–`100` or `0`–`40` authoring scales. Use normalized OKLCH channel values like `ak-layer-l-[0.8]`, normalized percent-style values like `ak-layer-warm-[0.4]` or `ak-text-saturate-[0.25]`, raw deltas like `ak-layer-[calc(l+0.1)]`, percentages where CSS expects them like `ak-layer-mix-amount-[35%]`, and custom properties that already contain those raw values.
+Arbitrary values and custom properties are raw CSS values. Percent-style modifiers use normalized `0`–`1` values in arbitrary or custom-property form, even when their bare numeric forms use Ariakit's `0`–`100` or `0`–`40` authoring scales. Use normalized OKLCH channel values like `ak-layer-l-[0.8]`, normalized percent-style values like `ak-layer-warm-[0.4]` or `ak-text-saturate-[0.25]`, raw deltas like `ak-layer-[0.1]`, percentages where CSS expects them like `ak-layer-mix-amount-[35%]`, and custom properties that already contain those raw values.
 
 When its custom property is unset, a color modifier uses its default value. For most modifiers, this means no change: `ak-state-(--depth)` keeps the color of the layer when neither the element nor an ancestor sets `--depth`. Some modifiers can still change the layer. For example, `ak-layer-fade-(--fade)` fades it by 50%, and `ak-layer-push-(--push)` works like `ak-layer-push-0`, which can still move the lightness. To use another value, write a fallback, such as `ak-state-(--depth,0.1)`. An invalid value, such as `10px`, doesn't count as unset, and the modifier can then give a wrong color.
 
@@ -565,7 +565,7 @@ Custom backgrounds can read the resolved `--ak-layer` color and `var(--ak-layer-
 | `ak-layer-<color>`        | Sets the layer to a specific color. Accepts any theme color (e.g. `ak-layer-primary`, `ak-layer-blue-500`) or arbitrary value (`ak-layer-[#131418]`). Use an opaque color. The layer always paints opaque, but a mix, such as `ak-layer-mix`, reads the alpha of a translucent color and gives a different result than for the opaque color.                        |
 | `ak-layer-color-<color>`  | Explicit color-only alias. Useful for custom properties without a typed arbitrary value hint (`ak-layer-color-(--surface)`).                                                                                                                                                                                                                                        |
 | `ak-layer-transparent`    | Paints only while another `ak-layer-*` or `ak-state-*` utility applies, including under a variant. Longhands that need a partner utility, such as `ak-layer-mix-color-*` and `ak-layer-contrast-*`, do not count on their own. At rest the element keeps its color context for descendants without painting a background, so whatever sits behind it stays visible. |
-| `ak-layer-<number>`       | Applies an appearance-aware lightness offset relative to the selected source, which defaults to the parent layer (`0`–`100`). This provides separation rather than fixed elevation. Bare `ak-layer` doesn't shift lightness on its own. Arbitrary values are raw, e.g. `ak-layer-[calc(l+0.1)]`.                                                                    |
+| `ak-layer-<number>`       | Applies an appearance-aware lightness offset relative to the selected source, which defaults to the parent layer (`0`–`100`). This provides separation rather than fixed elevation. Bare `ak-layer` doesn't shift lightness on its own. Arbitrary values are raw, e.g. `ak-layer-[0.1]`.                                                                            |
 | `ak-layer-offset-<value>` | Explicit lightness-offset alias for `ak-layer-<number>`. Useful for custom properties without a typed arbitrary value hint (`ak-layer-offset-(--depth)`). Arbitrary/custom-property values are raw. An unset property adds no offset.                                                                                                                               |
 | `ak-layer-<chroma>`       | Sets chroma from a named preset, e.g. `ak-layer-vivid`, `ak-layer-muted`. See `--chroma-*` tokens.                                                                                                                                                                                                                                                                  |
 | `ak-layer-<hue>`          | Sets hue from a named preset, e.g. `ak-layer-red`, `ak-layer-blue`. See `--hue-*` tokens.                                                                                                                                                                                                                                                                           |
@@ -774,8 +774,8 @@ The static `ak-layer` class sets the edge color, so it must be applied to the sa
 
 ```html
 <div class="ak-layer ak-frame ak-frame-border ak-edge-10">10% edge opacity</div>
-<div class="ak-layer ak-frame ak-frame-border ak-edge-primary ak-edge-40">
-  Primary border at 40%
+<div class="ak-layer ak-frame ak-frame-border ak-edge-primary ak-edge-raw">
+  Primary border
 </div>
 ```
 

@@ -71,7 +71,7 @@ export function Range({
           {stops.map((stop) => (
             <span
               key={stop}
-              className="ak-ink-60 absolute top-0 grid w-0 justify-items-center font-mono text-[0.6875rem] leading-4"
+              className="ak-ink-60 absolute top-0 grid w-0 justify-center justify-items-center font-mono text-[0.6875rem] leading-4"
               style={{
                 left: `calc(${THUMB} / 2 + (100% - ${THUMB}) * ${(stop - min) / (max - min)})`,
               }}

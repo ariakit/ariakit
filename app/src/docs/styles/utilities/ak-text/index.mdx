@@ -1,56 +1,56 @@
 ---
 title: ak-text
-description: Colored text with automatic contrast against the current layer.
+description: Colored text that stays easy to read on any surface.
 order: 5
 ---
 
-`ak-text` colors inline text with automatic contrast against the parent layer.
+import TextContrastFigure from "./contrast/index.react.tsx";
 
-> **Apply `ak-text` to a descendant, not to the layer element itself.** It forces `background-color: transparent` to let the layer show through, which would erase the surface if placed on the `ak-layer` element. For styling the layer's own text color, use [`ak-ink`](/tailwind/styles/ak-ink/) instead.
+Text on a [layer](/tailwind/styles/ak-layer/) already has a color that people can read. Use `ak-text` for text that needs a color of its own, such as a link or an error. It keeps the hue, and moves the lightness as far as the surface needs.
 
-Normal text should inherit the layer's text color without an extra utility. Use `ak-ink-*` for secondary or translucent text. Use `ak-text` on a descendant when the text needs its own adaptive color or additional contrast, and add `ak-text-<color>` when it needs a specific hue.
-
-```html preview
-<div class="ak-layer ak-layer-canvas">
-  <span class="ak-text ak-text-primary">Primary text</span>
-  <span class="ak-text ak-text-blue ak-text-vivid">Vivid blue text</span>
-</div>
+```html
+<p>
+  Read the
+  <a class="ak-text ak-text-primary" href="/guide">guide</a>
+</p>
 ```
 
-## Setting the text color
+## One color, every page
 
-| Utility                 | Description                                                                                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-text`               | Required base class for colored text.                                                                                                                   |
-| `ak-text-<color>`       | Applies a color with automatic contrast, e.g. `ak-text-primary`, `ak-text-[#c33]`.                                                                      |
-| `ak-text-color-<color>` | Explicit color-only alias. Useful for custom properties (`ak-text-color-(--text-color)`).                                                               |
-| `ak-text-<number>`      | Pushes lightness away from the parent layer beyond the automatic readable floor.                                                                        |
-| `ak-text-push-<value>`  | Explicit lightness-push alias for `ak-text-<number>`. Useful for custom properties (`ak-text-push-(--push)`). Arbitrary/custom-property values are raw. |
-| `ak-text-<chroma>`      | Sets chroma from a named preset (`ak-text-vivid`).                                                                                                      |
-| `ak-text-<hue>`         | Sets hue from a named preset (`ak-text-blue`).                                                                                                          |
+A fixed color works only on the page that you picked it for. Choose a color, and drag the page from white to black: the text with `ak-text` stays at 4.5:1 or more, which WCAG asks for text.
 
-## Adjustments
+<TextContrastFigure client:visible />
 
-| Utility                       | Description                     |
-| ----------------------------- | ------------------------------- |
-| `ak-text-lighten-<number>`    | Lightens the text color.        |
-| `ak-text-darken-<number>`     | Darkens the text color.         |
-| `ak-text-saturate-<number>`   | Increases chroma.               |
-| `ak-text-desaturate-<number>` | Decreases chroma.               |
-| `ak-text-warm-<number>`       | Shifts hue toward `--hue-warm`. |
-| `ak-text-cool-<number>`       | Shifts hue toward `--hue-cool`. |
+For more contrast than that, add a number, such as `ak-text-20`. For a quiet text without a color, use [`ak-ink`](/tailwind/styles/ak-ink/).
 
-## Channels and bounds
+> [!WARNING]
+> Add `ak-text` to a part inside the layer, and not to the layer itself. It makes its own background transparent, so the surface would be gone.
 
-| Utility                     | Description                                                                                                                                                                 |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-text-l-<value>`         | Sets the candidate absolute lightness (`0`–`100` for bare numbers, raw `0`–`1` for arbitrary/custom-property values). Automatic contrast may adjust the rendered lightness. |
-| `ak-text-c-<value>`         | Absolute chroma (`0`–`40` for bare numbers, raw OKLCH chroma for arbitrary/custom-property values) or a named preset.                                                       |
-| `ak-text-h-<value>`         | Absolute hue. Accepts named hues or degrees, including custom properties.                                                                                                   |
-| `ak-text-h-rotate-<number>` | Rotates hue by degrees.                                                                                                                                                     |
-| `ak-text-max-<value>`       | Caps lightness, or caps chroma when given a named chroma preset.                                                                                                            |
-| `ak-text-min-<value>`       | Floors lightness or chroma, same form.                                                                                                                                      |
-| `ak-text-max-l-<value>`     | Caps lightness specifically. Arbitrary/custom-property values are raw.                                                                                                      |
-| `ak-text-min-l-<value>`     | Floors lightness specifically. Arbitrary/custom-property values are raw.                                                                                                    |
-| `ak-text-max-c-<value>`     | Caps chroma specifically. Arbitrary/custom-property values are raw.                                                                                                         |
-| `ak-text-min-c-<value>`     | Floors chroma specifically. Arbitrary/custom-property values are raw.                                                                                                       |
+## All utilities
+
+`<color>`, `<chroma>`, and `<hue>` are names of your [theme](/tailwind/styles/theming/). `<number>` goes from 0 to 100, or from 0 to 40 for chroma. Each one also takes [your own values](/tailwind/styles/theming/#your-own-values).
+
+The text never gets too close to its surface, so an adjustment can have no effect.
+
+| Color              | What it does                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `ak-text`          | Makes the text adapt to its surface. The other utilities need it.                      |
+| `ak-text-<color>`  | Sets a color. `ak-text-color-(--x)` takes it from a custom property.                   |
+| `ak-text-<chroma>` | Sets how strong the color is, such as `vivid`.                                         |
+| `ak-text-<hue>`    | Sets the hue, such as `blue`. On a gray, also add a chroma, such as `vivid`.           |
+| `ak-text-<number>` | Moves the text further from the surface. `ak-text-push-(--x)` takes a custom property. |
+
+| Adjustments                   | What it does                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `ak-text-lighten-<number>`    | Gets lighter.                                                                               |
+| `ak-text-darken-<number>`     | Gets darker.                                                                                |
+| `ak-text-saturate-<number>`   | Makes the color stronger.                                                                   |
+| `ak-text-desaturate-<number>` | Makes the color calmer.                                                                     |
+| `ak-text-warm-<number>`       | Turns the hue toward the warm one of your theme.                                            |
+| `ak-text-cool-<number>`       | Turns the hue toward the cool one.                                                          |
+| `ak-text-l-<number>`          | Sets the lightness.                                                                         |
+| `ak-text-c-<value>`           | Sets the chroma.                                                                            |
+| `ak-text-h-<value>`           | Sets the hue in degrees, or with a name.                                                    |
+| `ak-text-h-rotate-<number>`   | Turns the hue by degrees.                                                                   |
+| `ak-text-min-<value>`         | Sets the lowest lightness, or chroma. `ak-text-min-l-*` and `ak-text-min-c-*` set only one. |
+| `ak-text-max-<value>`         | Sets the highest one, in the same way.                                                      |
