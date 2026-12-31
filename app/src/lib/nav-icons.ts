@@ -7,6 +7,34 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import {
+  AppWindowFilled,
+  CircleDotFilled,
+  CircleUserFilled,
+  CompassFilled,
+  ContrastFilled,
+  CopyFilled,
+  DropletFilled,
+  FolderClosedFilled,
+  GalleryHorizontalFilled,
+  Grid3x3Filled,
+  InfoFilled,
+  LayersFilled,
+  LightbulbFilled,
+  MessageSquareTextFilled,
+  MousePointerClickFilled,
+  PaintbrushFilled,
+  PaletteFilled,
+  PanelsTopLeftFilled,
+  ReplaceFilled,
+  RocketFilled,
+  SquareCheckFilled,
+  SquareFilled,
+  TableFilled,
+  TagFilled,
+  TextCursorInputFilled,
+  ToggleRightFilled,
+} from "lucide-extended-react";
 import type { LucideIcon } from "lucide-react";
 import {
   AppWindow,
@@ -107,3 +135,36 @@ export const navIcons = {
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof navIcons;
+
+/**
+ * The filled versions of `navIcons`, which the site navigation shows in the
+ * link of the current page. Some icons, such as `list`, have none.
+ */
+export const filledNavIcons: Partial<Record<NavIcon, LucideIcon>> = {
+  "app-window": AppWindowFilled,
+  "circle-dot": CircleDotFilled,
+  "circle-user": CircleUserFilled,
+  compass: CompassFilled,
+  contrast: ContrastFilled,
+  copy: CopyFilled,
+  droplet: DropletFilled,
+  "folder-closed": FolderClosedFilled,
+  "gallery-horizontal": GalleryHorizontalFilled,
+  "grid-3x3": Grid3x3Filled,
+  info: InfoFilled,
+  layers: LayersFilled,
+  lightbulb: LightbulbFilled,
+  "message-square-text": MessageSquareTextFilled,
+  "mouse-pointer-click": MousePointerClickFilled,
+  paintbrush: PaintbrushFilled,
+  palette: PaletteFilled,
+  "panels-top-left": PanelsTopLeftFilled,
+  replace: ReplaceFilled,
+  rocket: RocketFilled,
+  square: SquareFilled,
+  "square-check": SquareCheckFilled,
+  table: TableFilled,
+  tag: TagFilled,
+  "text-cursor-input": TextCursorInputFilled,
+  "toggle-right": ToggleRightFilled,
+};

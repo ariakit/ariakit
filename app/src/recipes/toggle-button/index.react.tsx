@@ -5,9 +5,8 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Slider } from "@ariakit/ui/components/slider.ariakit.react";
+import { PauseFilled, PlayFilled } from "lucide-extended-react";
 import {
-  PauseIcon,
-  PlayIcon,
   RepeatIcon,
   ShuffleIcon,
   SkipBackIcon,
@@ -151,8 +150,8 @@ export default function Example() {
           $p={3}
         >
           <ButtonSlot $stack>
-            <PlayIcon fill="currentColor" data-show={!playing} />
-            <PauseIcon fill="currentColor" data-show={playing} />
+            <PlayFilled data-show={!playing} />
+            <PauseFilled data-show={playing} />
           </ButtonSlot>
         </Button>
         <Button

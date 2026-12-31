@@ -11,6 +11,7 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import type { ButtonProps } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { BookmarkFilled, HeartFilled } from "lucide-extended-react";
 import type { LucideIcon } from "lucide-react";
 import { BookmarkIcon, HeartIcon, Repeat2Icon } from "lucide-react";
 import { useState } from "react";
@@ -19,10 +20,10 @@ import { getPhoto } from "../../photos.ts";
 interface PostActionProps {
   label: string;
   icon: LucideIcon;
+  /** The icon of the pressed button, such as a filled version of `icon`. */
+  pressedIcon?: LucideIcon;
   /** The color of the pressed button. */
   color: ButtonProps["$selectedLayer"];
-  /** Fills the icon of the pressed button. The icon needs a closed shape. */
-  filled?: boolean;
   /** How many other people did the same. */
   count?: number;
   defaultPressed?: boolean;
@@ -31,14 +32,15 @@ interface PostActionProps {
 
 function PostAction({
   label,
-  icon: Icon,
+  icon,
+  pressedIcon = icon,
   color,
-  filled = false,
   count,
   defaultPressed = false,
   className,
 }: PostActionProps) {
   const [pressed, setPressed] = useState(defaultPressed);
+  const Icon = pressed ? pressedIcon : icon;
   const total = count == null ? undefined : count + Number(pressed);
   return (
     // The name stays the same, and the description tells the count, which
@@ -53,7 +55,7 @@ function PostAction({
       className={className}
     >
       <ButtonSlot>
-        <Icon fill={filled && pressed ? "currentColor" : "none"} />
+        <Icon />
       </ButtonSlot>
       {total != null && (
         <ButtonLabel className="tabular-nums">{total}</ButtonLabel>
@@ -106,8 +108,8 @@ export default function Example() {
         <PostAction
           label="Like"
           icon={HeartIcon}
+          pressedIcon={HeartFilled}
           color="danger"
-          filled
           count={128}
           defaultPressed
         />
@@ -120,8 +122,8 @@ export default function Example() {
         <PostAction
           label="Save"
           icon={BookmarkIcon}
+          pressedIcon={BookmarkFilled}
           color="brand"
-          filled
           defaultPressed
           className="ms-auto"
         />

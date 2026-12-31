@@ -30,6 +30,7 @@ import {
   ShellMainHeader,
   ShellMainIntro,
 } from "@ariakit/ui/components/shell.ariakit.react";
+import { StarFilled } from "lucide-extended-react";
 import {
   Archive,
   CircleUser,
@@ -299,7 +300,7 @@ export default function Example() {
                         {message.sender}
                       </NavLinkLabel>
                       {message.starred && (
-                        <Star className="size-3.5 shrink-0 fill-current" />
+                        <StarFilled className="size-3.5 shrink-0" />
                       )}
                     </span>
                     <time className="ak-ink-70 shrink-0 text-xs">

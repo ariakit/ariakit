@@ -510,6 +510,9 @@ importers:
       lodash-es:
         specifier: 4.18.1
         version: 4.18.1
+      lucide-extended-react:
+        specifier: 0.19.0
+        version: 0.19.0(react@19.3.1)
       lucide-react:
         specifier: 1.96.0
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
@@ -8560,6 +8563,11 @@ packages:
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
+
+  lucide-extended-react@0.19.0:
+    resolution: {integrity: sha512-wJB2wy/HTBq7tiB7udbkIJeRuI0qjOR49qM9aB1ujeDFiSVpXpLawsguBNI8p5PSQE+LbuWIcSUr13oFm/szRg==}
+    peerDependencies:
+      react: '>=18'
 
   lucide-react@1.96.0:
     resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
@@ -18402,6 +18410,10 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
+
+  lucide-extended-react@0.19.0(react@19.3.1):
+    dependencies:
+      react: 19.3.1
 
   lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:

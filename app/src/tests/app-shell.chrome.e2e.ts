@@ -160,6 +160,25 @@ test("site navigation shows an icon before each label", async ({ page }) => {
   expect(icon?.x).toBeLessThan(label?.x ?? Number.NaN);
 });
 
+test("site navigation fills the icon of the current page", async ({ page }) => {
+  await gotoAndSettle(page, recipePath);
+  const navigation = getSiteNavigation(page);
+  const getIcon = (name: string) =>
+    navigation.getByRole("link", { name, exact: true }).locator("svg");
+  // Only the outline icons have a stroke.
+  await expect(getIcon("App Shell")).not.toHaveAttribute("stroke");
+  await expect(getIcon("Avatar")).toHaveAttribute("stroke", "currentColor");
+  // The icons follow the page without a page load too.
+  await navigation.getByRole("link", { name: "Avatar" }).click();
+  await expect(getIcon("Avatar")).not.toHaveAttribute("stroke");
+  await expect(getIcon("App Shell")).toHaveAttribute("stroke", "currentColor");
+  // An icon without a filled version keeps its outline.
+  const breadcrumb = navigation.getByRole("link", { name: "Breadcrumb" });
+  await breadcrumb.click();
+  await expect(breadcrumb).toHaveAttribute("aria-current", "page");
+  await expect(getIcon("Breadcrumb")).toHaveAttribute("stroke", "currentColor");
+});
+
 test("site navigation shows the link of the page when the page loads", async ({
   page,
 }) => {

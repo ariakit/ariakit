@@ -30,7 +30,7 @@ import type {
   AppNavigationSection,
 } from "#app/lib/app.ts";
 import { isCurrentLink } from "#app/lib/app.ts";
-import { navIcons } from "#app/lib/nav-icons.ts";
+import { filledNavIcons, navIcons } from "#app/lib/nav-icons.ts";
 import { CHECKOUT_PATH, newDocumentProps } from "#app/lib/paths.ts";
 import { recipeCategories } from "#app/lib/recipe-categories.ts";
 import type { RecipeCategory } from "#app/lib/recipe-categories.ts";
@@ -360,7 +360,8 @@ interface AppNavigationLinkProps {
 
 function AppNavigationLink({ link }: AppNavigationLinkProps) {
   const endId = useId();
-  const Icon = link.icon && navIcons[link.icon];
+  const FilledIcon = link.current && link.icon && filledNavIcons[link.icon];
+  const Icon = FilledIcon || (link.icon && navIcons[link.icon]);
   return (
     <NavLink
       href={link.href}
