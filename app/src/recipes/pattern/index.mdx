@@ -15,7 +15,7 @@ You can also draw your own tile and pass it to `$image`, as the Custom SVG Tile 
 
 ## The tiles keep their place
 
-The first tile starts at the start corner, so the pattern stays in place when the element changes its size. `$center` starts the tiles at the center, so both sides end with an equal part of a tile. A `$size` in spacing steps rounds to a multiple of 4px, which keeps thin lines sharp at common zoom levels.
+The first tile starts at the start corner, so the pattern stays in place when the element changes its size. `$center` starts the tiles at the center, so both sides end with an equal part of a tile. It’s the default with `cells`, which places blocks on the grid. A `$size` in spacing steps rounds to a multiple of 4px, which keeps thin lines sharp at common zoom levels.
 
 The pattern covers the box of its element. When that element scrolls, the pattern covers only the part that’s visible at first, and scrolls away with the content. So put the `Pattern` inside the scroll container, around all of the content.
 
@@ -29,7 +29,7 @@ Lines that cross the letters make a text hard to read. On a flat surface, put th
 
 ## Blocks fit into the grid
 
-A block over a grid usually cuts through the squares at its edges. With `cells`, the `Pattern` places its children on the grid, and `$size` is one square. A `PatternCell` rounds its width and its height up to whole squares, so the lines run around the block at any width of the page. `PatternRow` puts cells side by side, such as stats or cards.
+A block over a grid usually cuts through the squares at its edges. With `cells`, the `Pattern` places its children on the grid, and `$size` is one square. A `PatternCell` rounds its width and its height up to whole squares, so the lines run around the block at any width of the page. The grid is in the center of the `Pattern`, so it moves when the width changes. `PatternRow` puts cells side by side, such as stats or cards.
 
 `$corners` on a cell draws a thin outline around it, with a small square on each corner, like the box around a selected object in a design tool. It also works on dots, which have no lines, as the Framed Cells on Fading Dots example shows.
 
@@ -38,7 +38,7 @@ For the cells to stay on the grid:
 - **Put all content in cells.** Another child takes a row of its own, with the lines behind it, and usually moves the cells after it off the grid.
 - **Paint a gradient or a photo with `$surface`** on the `Pattern`, and not with a background class. Each cell covers the lines with a copy of that surface. A positioned element between the cell and the pattern breaks the copy, so don’t position a cell or a row.
 - **Set a width**, such as with a `w-*` class, when the `Pattern` is in a flex or grid parent that sizes it to its content.
-- **Line up the text.** `$center={false}` starts the grid at the start edge. The text of a cell starts one `$px` later, so move the pattern back by as much, such as with a negative margin, to line it up with the text outside.
+- **Line up the text.** With `$center={false}` on the `Pattern` and `$justify="start"` on a cell, the cell stays at the start edge at any width. A `PatternRow` around the cell needs `$justify="start"` too. The text of the cell starts one `$px` later, so move the pattern back by as much, such as with a negative margin, to line it up with the text outside.
 - **Check it in Firefox and Safari.** The cells round their size with `calc-size()`. In a browser without it, they’re as large as their content, and the lines don’t run around them exactly.
 
 Cards with `$columns` have a fixed number of squares. When a row of them has an odd number, one empty square stays after the last card.
