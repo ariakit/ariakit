@@ -15,9 +15,10 @@ import {
   addPaymentResult,
   addPurchase,
   addTeam,
-  changeAccount,
+  clickMenuItem,
   createVisitor,
   getSignOut,
+  openAccount,
   password,
   readCode,
   readEmail,
@@ -210,7 +211,7 @@ test("a page deletes only the account that it shows", async ({ page }) => {
   ).toBeVisible();
   // This throws for an account that is gone.
   for (const address of [email, otherEmail]) {
-    changeAccount(address, () => {});
+    await openAccount(address);
   }
 });
 
@@ -302,7 +303,7 @@ test("a person joins a team with the invitation of its owner", async ({
   await using context = await browser.newContext();
   const memberPage = await context.newPage();
   const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
-  const teamId = addTeam("The first team", [ownerEmail]);
+  const teamId = await addTeam("The first team", [ownerEmail]);
   await page.reload();
   await expect(page.getByText("1 of 10 seats")).toBeVisible();
 
@@ -354,7 +355,7 @@ test("a person joins a team with the invitation of its owner", async ({
   await oldPage
     .getByRole("button", { name: `Actions for ${memberEmail}` })
     .click();
-  await oldPage.getByRole("menuitem", { name: "Send again" }).click();
+  await clickMenuItem(oldPage, "Send again");
   await expect(
     oldPage.getByText("This person already has a seat."),
   ).toBeVisible();
@@ -362,7 +363,7 @@ test("a person joins a team with the invitation of its owner", async ({
   await page
     .getByRole("button", { name: `Actions for ${memberEmail}` })
     .click();
-  await page.getByRole("menuitem", { name: "Cancel the invitation" }).click();
+  await clickMenuItem(page, "Cancel the invitation");
   await expect(
     page.getByText("This invitation is not open anymore."),
   ).toBeVisible();
@@ -377,10 +378,10 @@ test("a person tells apart two teams with the same name", async ({
   await using context = await browser.newContext();
   const memberPage = await context.newPage();
   const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
-  addTeam("My own", [memberEmail]);
+  await addTeam("My own", [memberEmail]);
   const references: string[] = [];
   for (const _ of [1, 2]) {
-    const id = addTeam("Design", [ownerEmail]);
+    const id = await addTeam("Design", [ownerEmail]);
     const data = { action: "invite", teamId: id, email: memberEmail };
     const headers = { origin: new URL(page.url()).origin };
     await page.request.post("/api/plus/team", { data, headers });
@@ -392,7 +393,7 @@ test("a person tells apart two teams with the same name", async ({
   await memberPage
     .getByRole("button", { name: "Actions for your seat" })
     .click();
-  await memberPage.getByRole("menuitem", { name: "Free your seat" }).click();
+  await clickMenuItem(memberPage, "Free your seat");
   await expect(
     memberPage.getByRole("region", { name: "Team", exact: true }),
   ).toBeFocused();
@@ -434,7 +435,7 @@ test("an invitation shows in the account that is open", async ({
     Date.now = () => now() - 5 * 60_000;
   });
   const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
-  const teamId = addTeam("Design", [ownerEmail]);
+  const teamId = await addTeam("Design", [ownerEmail]);
   const invite = async () => {
     const data = { action: "invite", teamId, email: memberEmail };
     const headers = { origin: new URL(page.url()).origin };
@@ -470,7 +471,7 @@ test("an invitation shows in the account that is open", async ({
   await expect(memberPage).toHaveURL(`/plus/?id=${teamId}&code=LATER`);
 
   // A seat is not a team of the person, who can still buy a license.
-  addPurchase(memberEmail, "personal");
+  await addPurchase(memberEmail, "personal");
   await addPaymentResult(memberPage, {
     buyer: memberEmail,
     membershipId: "personal",
@@ -486,7 +487,7 @@ test("a late answer about the account does not replace a newer one", async ({
 }) => {
   const email = await createVisitor(page);
   await signUp(page, email);
-  addInvitation(email, "Design");
+  await addInvitation(email, "Design");
   await page.reload();
   const accept = page.getByRole("button", { name: /^Accept/ });
   await accept.click({ trial: true });
@@ -521,15 +522,14 @@ test("a late answer about one person does not show to the next one", async ({
   test.slow();
   const email = await createVisitor(page);
   await signUp(page, email);
-  addPurchase(email, "personal");
-  addInvitation(email, "Design");
+  await addPurchase(email, "personal");
+  await addInvitation(email, "Design");
   await page.reload();
   const accept = page.getByRole("button", { name: /^Accept/ });
   await expect(accept).toBeVisible();
   // The owner cancels the invitation, so the page has a message about it too.
-  changeAccount(email, (client) => {
-    client.prepare("delete from invitation where email = ?").run(email);
-  });
+  const { query } = await openAccount(email);
+  await query("delete from invitation where email = ?", email);
   const read = Promise.withResolvers<void>();
   const changed = Promise.withResolvers<void>();
   const held = page.waitForRequest("**/api/plus/account");
@@ -582,7 +582,7 @@ test("a late page does not bring back a canceled invitation", async ({
 }) => {
   const email = await createVisitor(page);
   await signUp(page, email);
-  const teamId = addTeam("Design", [email]);
+  const teamId = await addTeam("Design", [email]);
   await page.reload();
   await page
     .getByRole("textbox", { name: /person to invite$/ })
@@ -601,10 +601,10 @@ test("a late page does not bring back a canceled invitation", async ({
     await route.fulfill({ response });
   });
   await page.getByRole("button", { name: /your licenses/ }).click();
-  await page.getByRole("menuitem", { name: "Design" }).click();
+  await clickMenuItem(page, "Design");
   await read.promise;
   await actions.click();
-  await page.getByRole("menuitem", { name: "Cancel the invitation" }).click();
+  await clickMenuItem(page, "Cancel the invitation");
   await expect(actions).toBeHidden();
   canceled.resolve();
   await expect(page).toHaveURL(`/plus/?id=${teamId}`);
@@ -618,21 +618,17 @@ test("an owner sees that the email for the last seat did not go out", async ({
 }) => {
   const email = await createVisitor(page);
   await signUp(page, email);
-  const teamId = addTeam("The first team", [email]);
-  changeAccount(email, (client) => {
-    for (const index of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      client
-        .prepare(
-          "insert into invitation (id, team_id, email, expires_at) values (?, ?, ?, ?)",
-        )
-        .run(
-          crypto.randomUUID(),
-          teamId,
-          `${index}@example.com`,
-          Date.now() + 60 * 60 * 1000,
-        );
-    }
-  });
+  const teamId = await addTeam("The first team", [email]);
+  const { query } = await openAccount(email);
+  for (const index of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    await query(
+      "insert into invitation (id, team_id, email, expires_at) values (?, ?, ?, ?)",
+      crypto.randomUUID(),
+      teamId,
+      `${index}@example.com`,
+      Date.now() + 60 * 60 * 1000,
+    );
+  }
   await page.reload();
   await expect(page.getByText("9 of 10 seats")).toBeVisible();
   await page.route(
@@ -653,7 +649,7 @@ test("an owner sees that the email for the last seat did not go out", async ({
   await page
     .getByRole("button", { name: "Actions for grace@example.com" })
     .click();
-  await page.getByRole("menuitem", { name: "Send again" }).click();
+  await clickMenuItem(page, "Send again");
   await expect(error).toBeHidden();
 });
 
@@ -666,7 +662,7 @@ test("an invitation that ends does not surprise either person", async ({
   await using context = await browser.newContext();
   const memberPage = await context.newPage();
   const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
-  const teamId = addTeam("Design", [ownerEmail]);
+  const teamId = await addTeam("Design", [ownerEmail]);
   const send = async (data: object) => {
     const headers = { origin: new URL(page.url()).origin };
     const url = "/api/plus/team";
@@ -689,13 +685,12 @@ test("an invitation that ends does not surprise either person", async ({
   ).toBeVisible();
   await expect(accept).toBeVisible();
 
-  let invitationId = "";
-  changeAccount(ownerEmail, (client) => {
-    const row = client
-      .prepare("select id from invitation where team_id = ?")
-      .get(teamId);
-    invitationId = String(row?.id);
-  });
+  const { query } = await openAccount(ownerEmail);
+  const [row] = await query(
+    "select id from invitation where team_id = ?",
+    teamId,
+  );
+  const invitationId = row?.id;
   await send({ action: "cancel", teamId, invitationId });
   await accept.click();
   await expect(
@@ -721,7 +716,7 @@ test("the owner of a team renames it, passes it on, and leaves", async ({
   await using context = await browser.newContext();
   const memberPage = await context.newPage();
   const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
-  addTeam("The first team", [ownerEmail, memberEmail]);
+  await addTeam("The first team", [ownerEmail, memberEmail]);
   expect(await readAccess(page)).toEqual({ access: "plus" });
   await page.reload();
   await page.getByRole("button", { name: "Rename the team" }).click();
@@ -736,7 +731,7 @@ test("the owner of a team renames it, passes it on, and leaves", async ({
   // Each button is gone after its action, so the box has the focus.
   const team = page.getByRole("region", { name: "Team", exact: true });
   await page.getByRole("button", { name: "Actions for your seat" }).click();
-  await page.getByRole("menuitem", { name: "Free your seat" }).click();
+  await clickMenuItem(page, "Free your seat");
   await expect(page.getByText("You, without a seat")).toBeVisible();
   await page.getByRole("button", { name: "Take a seat" }).click();
   await expect(page.getByText("You, without a seat")).toBeHidden();
@@ -759,7 +754,7 @@ test("the owner of a team renames it, passes it on, and leaves", async ({
     await page
       .getByRole("button", { name: `Actions for ${memberEmail}` })
       .click();
-    await page.getByRole("menuitem", { name: "Make owner…" }).click();
+    await clickMenuItem(page, "Make owner…");
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Make owner" }).click();
   };
@@ -791,7 +786,7 @@ test("a page of a person who signed out in another tab asks for a sign-in", asyn
   await page.goto("/sign-in/");
   await signIn(page, email);
   await expect(getSignOut(page)).toBeVisible();
-  addTeam("The first team", [email]);
+  await addTeam("The first team", [email]);
   await page.reload();
   const otherTab = await page.context().newPage();
   await otherTab.goto("/plus/");
@@ -931,7 +926,7 @@ test("a button of the account waits for the scripts of the page", async ({
 }) => {
   const email = await createVisitor(page);
   await signUp(page, email);
-  addPurchase(email, "personal");
+  await addPurchase(email, "personal");
   await using context = await browser.newContext({
     javaScriptEnabled: false,
     storageState: await page.context().storageState(),

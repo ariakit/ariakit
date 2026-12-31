@@ -136,13 +136,13 @@ test("the MCP server also needs a license", async ({ page, request }) => {
     await getButtons(page).allow.click();
   };
   // A payment that waits for a bank gives nothing yet.
-  addPendingCheckout(email, "team");
+  await addPendingCheckout(email, "team");
   await allowAnother();
   await expect(getHeading(page, "One more thing")).toBeFocused();
   await page.getByRole("link", { name: "Go to your account" }).click();
   await expect(page.getByText("Payment on its way")).toBeVisible();
 
-  addPurchase(email, "personal");
+  await addPurchase(email, "personal");
   await allowAnother();
   await expect(getHeading(page, allowed)).toBeFocused();
 });
