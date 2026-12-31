@@ -133,30 +133,25 @@ for (const width of [1600, 700]) {
 }
 
 for (const framework of ["react", "solid"]) {
-  test(`${framework} separator page uses its framework preview`, async ({
+  test(`${framework} separator page shows only its example and the elements`, async ({
     page,
   }) => {
     test.skip(...withoutPlus);
     await gotoAndSettle(page, `/${framework}/components/separator/`);
-    // The site navigation also links to the Separator page, so the preview link
-    // is queried within the preview card region.
-    const card = page.getByRole("region", { name: "Separator" });
-    // The card's resize handle is also a separator, so the example's separator
-    // is queried within the viewport that the handle controls.
-    const handle = card.getByRole("separator", {
-      name: "Resize preview",
-      includeHidden: true,
-    });
-    const viewportId = await handle.getAttribute("aria-controls");
-    await expect(
-      page.locator(`[id="${viewportId}"]`).getByRole("separator"),
-    ).toBeVisible();
-    await expect(
-      card.getByRole("link", { name: "Open preview in a new tab" }),
-    ).toHaveAttribute("href", `/${framework}/previews/components/separator/`);
-    // The code of the component is below its preview.
-    await expect(card.getByRole("region", { name: "index.tsx" })).toContainText(
-      `@ariakit/${framework}`,
+    const example = page.locator("[data-example-card]").first();
+    // The example renders in the page itself.
+    await expect(example.getByRole("separator")).toBeVisible();
+    await expect(example.locator("iframe")).toHaveCount(0);
+    const code = example.getByRole("region", { name: "TSX code" });
+    await expect(code).toHaveText(
+      /^<div>\s*Item\s*<Separator orientation="horizontal" \/>\s*Item\s*<\/div>$/,
     );
+    // The box has none of the controls of a preview card.
+    await expect(example.getByRole("heading")).toHaveCount(0);
+    await expect(example.getByRole("link")).toHaveCount(0);
+    await expect(example.getByRole("button")).toHaveCount(1);
+    await expect(example.getByRole("button", { name: "Copy" })).toBeVisible();
+    // The API reference has pages of its own.
+    await expect(page.getByText("Optional Props")).toHaveCount(0);
   });
 }

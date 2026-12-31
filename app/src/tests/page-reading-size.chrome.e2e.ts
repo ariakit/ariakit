@@ -86,7 +86,10 @@ test("reading pages use base text and a gutter of 1rem on a phone", async ({
 
 for (const { name, path } of [
   { name: "guide code", path: "/react/components/styling/" },
-  { name: "API reference types", path: "/react/components/separator/" },
+  {
+    name: "API reference types",
+    path: "/react/components/separator/separator/",
+  },
 ]) {
   test(`${name} stays inside the body`, async ({ page }) => {
     await gotoAndSettle(page, path);

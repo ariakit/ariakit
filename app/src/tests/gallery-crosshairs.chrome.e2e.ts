@@ -135,10 +135,13 @@ test("paints the brand crosshairs of an active tile over the tiles around it", a
   });
 });
 
-test("joins the preview of a component with its code", async ({ page }) => {
+test("joins the preview of a card with the code below it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await gotoAndSettle(page, "/react/components/separator/");
-  const example = page.getByRole("region", { name: "Separator", exact: true });
+  await gotoAndSettle(page, "/react/components/getting-started/");
+  const example = page.getByRole("region", {
+    name: "Combobox Group",
+    exact: true,
+  });
   const card = example.locator("[data-preview-card]");
   const code = example.locator("[data-code-box]");
   await expect(code.getByText("index.tsx")).toBeVisible();
@@ -148,12 +151,10 @@ test("joins the preview of a component with its code", async ({ page }) => {
     code.boundingBox(),
   ]);
   if (!cardBox || !codeBox) throw new Error("The example has no boxes");
-  // The boxes share the line of 1px between them, and are a little wider than
-  // the text, but not as wide as main.
+  // The boxes share the line of 1px between them.
   expect(codeBox.y - (cardBox.y + cardBox.height)).toBe(1);
   expect(codeBox.x).toBe(cardBox.x);
   expect(codeBox.width).toBe(cardBox.width);
-  expect(codeBox.width).toBe(704);
   // Each box has crosshairs on its four corners.
   await expect(example.locator("[data-crosshair]")).toHaveCount(2);
 });

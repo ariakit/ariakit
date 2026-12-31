@@ -43,9 +43,6 @@ export const getStaticPaths = (async () => {
       const componentReferences = references.filter((reference) =>
         reference.id.startsWith(prefix),
       );
-      const reference = componentReferences.find((reference) => {
-        return reference.data.kind === "component";
-      });
       const props = {
         framework,
         entry,
@@ -53,13 +50,11 @@ export const getStaticPaths = (async () => {
         description,
         recipes: componentRecipes,
         references: componentReferences,
-        reference,
-        main: true,
       } as const;
       const component = `${framework}/components/${entry.id}`;
       const main = {
         params: { component: component },
-        props,
+        props: { ...props, reference: undefined },
       };
       return [
         main,
@@ -67,7 +62,7 @@ export const getStaticPaths = (async () => {
           const slug = reference.id.replace(prefix, "");
           return {
             params: { component: `${component}/${slug}` },
-            props: { ...props, reference, main: false },
+            props: { ...props, reference },
           };
         }),
       ];
@@ -83,8 +78,9 @@ const {
   recipes,
   references,
   reference,
-  main,
 } = Astro.props;
+// The page of the component, and not of one of its API references.
+const main = !reference;
 const { Content, headings } = await render(entry);
 const { Content: Gallery, remarkPluginFrontmatter } =
   main && gallery ? await render(gallery) : {};
@@ -96,7 +92,7 @@ const descriptionText = await descriptionToText(description?.body, framework);
 const trail: AppTrail = getCollectionTrail("components", title);
 // An API reference page sits one level under the page of its component. The
 // reference of the main component has the same name as the page.
-if (!main && reference) {
+if (reference) {
   trail.steps.push({
     label: title,
     href: `/${framework}/components/${entry.id}/`,
@@ -122,21 +118,25 @@ if (!main && reference) {
     )}
   </PageIntro>
   {Gallery && <Gallery slot="gallery" {framework} />}
-  <nav aria-label="API reference">
-    <ul>
-      {references.map((item) => (
-        <li>
-          <a
-            href={getReferencePath({ reference: item })}
-            aria-current={item.id === reference?.id ? "page" : undefined}
-          >
-            {item.data.name}
-          </a>
-        </li>
-      ))}
-    </ul>
-  </nav>
-  {reference && <ApiReference {reference} />}
+  {reference && (
+    <>
+      <nav aria-label="API reference">
+        <ul>
+          {references.map((item) => (
+            <li>
+              <a
+                href={getReferencePath({ reference: item })}
+                aria-current={item.id === reference.id ? "page" : undefined}
+              >
+                {item.data.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <ApiReference {reference} />
+    </>
+  )}
   {main && recipes.length > 0 && (
     <section>
       <h2 id="recipes">Recipes</h2>

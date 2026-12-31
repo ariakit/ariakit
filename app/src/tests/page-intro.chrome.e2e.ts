@@ -14,7 +14,7 @@ async function getTitleOffset(page: Page) {
     });
   const title = await getTextLeft(page.getByRole("heading", { level: 1 }));
   const body = await getTextLeft(
-    page.locator("#api").getByRole("heading", { level: 2 }),
+    page.getByRole("heading", { name: "Orientation", level: 2 }),
   );
   return title - body;
 }
