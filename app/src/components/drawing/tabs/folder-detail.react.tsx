@@ -59,14 +59,21 @@ export default function FolderDetail() {
     const tab = stage.querySelector("[role=tab][aria-selected=true]");
     const panels = stage.querySelector(".ui-tab-panels");
     if (!first || !tab || !panels) return null;
-    const border =
-      Number.parseFloat(getComputedStyle(tab).borderLeftWidth) || 0;
-    // The curve is a box beside the foot of the tab. A cut takes a part of its
-    // width, so only its height has the whole radius. Below a ring, the box
-    // goes on for 3px to cover the edge of the panel.
-    const foot = getComputedStyle(tab, "::before");
-    const height = Number.parseFloat(foot.height) || 0;
-    const radius = Math.max(0, height - (border ? 0 : 3));
+    const read = (value: string) => Number.parseFloat(value) || 0;
+    // The panel keeps the edge of the tabs, and the one of a tab gets thicker
+    // with the keyboard focus.
+    const edge = read(getComputedStyle(panels).borderLeftWidth);
+    // Each curve is a box beside a foot of the tab. Below a ring, the box goes
+    // on for 3px to cover the edge of the panel.
+    const below = edge ? 0 : 3;
+    const start = getComputedStyle(tab, "::before");
+    const end = getComputedStyle(tab, "::after");
+    // A cut takes a part of the width, so only the height has the whole radius.
+    const height = read(start.height);
+    const radius = Math.max(0, height - below);
+    // The focus makes both boxes wider. The one at the end is never cut here,
+    // so it has only its radius and that extra part.
+    const extra = read(end.width) - (read(end.height) - below);
     const box = getBox(tab, stage);
     return {
       first: tab === first,
@@ -75,8 +82,8 @@ export default function FolderDetail() {
       corner: getRadius(panels),
       curve: {
         radius,
-        shown: Number.parseFloat(foot.width) || 0,
-        x: box.left + (border - radius) * scale,
+        shown: Math.max(0, read(start.width) - extra),
+        x: box.left + (edge - radius) * scale,
         y: box.bottom - height * scale,
       },
     };

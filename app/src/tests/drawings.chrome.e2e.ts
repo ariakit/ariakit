@@ -408,6 +408,24 @@ test("the folder drawing gives the space to the curve, then to the corner", asyn
     "Both shrink to share the space: 6px for the curve, 6px for the corner.",
   );
 
+  // The edge of a tab with the keyboard focus is thicker, but its curve is the
+  // same.
+  const center = figure.locator("svg g circle").last();
+  for (const forcedColors of ["none", "active"] as const) {
+    await page.emulateMedia({ forcedColors });
+    await figure.getByRole("tabpanel").focus();
+    await flushFrames(page);
+    const x = (await center.getAttribute("cx")) ?? "";
+    await page.keyboard.press("Shift+Tab");
+    await expect(figure.getByRole("tab", { name: "Plan" })).toBeFocused();
+    await flushFrames(page);
+    await expect(center).toHaveAttribute("cx", x);
+    await expect(result).toHaveText(
+      "Both shrink to share the space: 6px for the curve, 6px for the corner.",
+    );
+  }
+  await page.emulateMedia({ forcedColors: "none" });
+
   await figure.getByRole("tab", { name: "Team" }).click();
   await expect(getLabels(figure)).toHaveText([
     "space 11",
