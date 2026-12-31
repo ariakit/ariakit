@@ -1,0 +1,4 @@
+{
+  "title": "Button",
+  "description": "A button that follows and unfollows, and changes its label with its action. It is a Button that takes its look from the button style recipe, with $layer set to brand and a minimum width, so it keeps its size when the label changes. Use it as the starting point for a button with one action."
+}

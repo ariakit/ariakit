@@ -204,7 +204,7 @@ for (const { name, from, entry } of [
     from: "/react/components/separator/",
     entry: "App Shell",
   },
-  { name: "Components", from: recipePath, entry: "Separator" },
+  { name: "Components", from: recipePath, entry: "Button" },
 ]) {
   test(`top bar links ${name} to its first entry`, async ({ page }) => {
     await routePhotos(page);
@@ -219,10 +219,9 @@ for (const { name, from, entry } of [
       "page",
     );
     const site = page.getByRole("navigation", { name: "Site" });
-    await expect(site.getByRole("link", { name: entry })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(
+      site.getByRole("link", { name: entry, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 }
 
