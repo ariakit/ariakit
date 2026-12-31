@@ -236,13 +236,15 @@ function useSliderInput({
 
   // Read the input after it rounds the value to the step, and again when the
   // value props or the range change. An input that the user has not changed
-  // follows a new defaultValue.
+  // follows a new defaultValue. The position is also a dependency, because
+  // React puts a controlled value back after this effect when the user moved
+  // the slider before hydration.
   useSafeLayoutEffect(() => {
     if (inField) return;
     const input = inputRef.current;
     if (!input) return;
     setInputRatio(getInputRatio(input));
-  }, [inField, value, defaultValue, min, max, step]);
+  }, [inField, inputRatio, value, defaultValue, min, max, step]);
 
   useFormReset(inputRef, field?.resetValues[index], () => {
     if (field) {

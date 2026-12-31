@@ -62,7 +62,7 @@ function SliderRadius() {
 
 // The parent keeps the value at 80 or less, so the input goes back to 80 after
 // a change above it.
-function SliderLimit() {
+export function SliderLimit() {
   const [volume, setVolume] = useState(60);
   return (
     <div className="grid gap-2">

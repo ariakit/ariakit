@@ -1,7 +1,11 @@
-import { expect, test } from "vitest";
+import { createElement } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent, commands } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
 import { tabTo } from "#app/test-utils/browser/ariakit-ui.ts";
+import { SliderLimit } from "./index.react.tsx";
 import { getCenterX, getThumb, getTrack } from "./slider.test-helper.ts";
 
 test("moves the thumb with a controlled value", async () => {
@@ -38,6 +42,27 @@ test("keeps the thumb at a value that the parent limits", async () => {
   // frames that a wrong position would render in.
   await flushFrames();
   expect(getCenterX(thumb)).toBeCloseTo(atLimit, 0);
+});
+
+// React puts the controlled value back when it hydrates the input.
+test("draws the controlled value after a change before hydration", async () => {
+  // React 18 logs an error for each layout effect on the server.
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => consoleError.mockRestore());
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(createElement(SliderLimit));
+  document.body.append(container);
+  onTestFinished(() => container.remove());
+  const slider = page.elementLocator(container).getByRole("slider");
+  const initial = getCenterX(getThumb(slider));
+  slider.element().focus();
+  await userEvent.keyboard("{End}");
+  await expect.element(slider).toHaveValue("100");
+
+  const root = hydrateRoot(container, createElement(SliderLimit));
+  onTestFinished(() => root.unmount());
+  await expect.element(slider).toHaveValue("60");
+  await expect.poll(() => getCenterX(getThumb(slider))).toBeCloseTo(initial, 0);
 });
 
 test("submits the value and moves the thumb back on a form reset", async () => {
