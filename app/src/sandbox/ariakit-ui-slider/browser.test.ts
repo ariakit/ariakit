@@ -298,3 +298,20 @@ test("has the value that it shows with calculated limits", async () => {
   await expect.element(position).toHaveValue("10");
   await expect.element(text("10")).toBeVisible();
 });
+
+test("submits the default values right after a form reset", async () => {
+  const scope = page.getByRole("article", { name: "Range", exact: true });
+  const start = scope.getByRole("slider", { name: "Minimum" });
+  const end = scope.getByRole("slider", { name: "Maximum" });
+  start.element().focus();
+  await userEvent.keyboard("{Home}");
+  end.element().focus();
+  // The end goes to a value below the default of the start.
+  await userEvent.keyboard("{Home}{ArrowRight}");
+  await expect.element(scope.getByText("$0 – $10")).toBeVisible();
+  await scope.getByRole("button", { name: "Reset and save" }).click();
+  await expect.element(scope.getByText("Saved 120 to 480")).toBeVisible();
+  await expect.element(scope.getByText("$120 – $480")).toBeVisible();
+  await expect.element(start).toHaveValue("120");
+  await expect.element(end).toHaveValue("480");
+});

@@ -53,6 +53,8 @@ type SliderThumbName = "start" | "end";
 interface SliderFieldContextValue {
   /** One value, or the start and the end of a range. */
   values: readonly number[];
+  /** The values after a form reset. */
+  resetValues: readonly number[];
   limits: SliderLimits;
   disabled?: boolean;
   inside: boolean;
@@ -108,11 +110,16 @@ function getArrowDirection(key: string, input: HTMLInputElement) {
   return 0;
 }
 
-/** Calls the function after the form of the input resets. */
+/**
+ * Gives the input the reset value when its form resets, and then calls the
+ * function. Without a reset value, the input takes its `defaultValue`.
+ */
 function useFormReset(
   inputRef: React.RefObject<HTMLInputElement | null>,
+  resetValue: number | undefined,
   callback: () => void,
 ) {
+  const getResetValue = useEvent(() => resetValue);
   const handleReset = useEvent(callback);
 
   // Reset fires no input event. Listen on the root because form ownership can
@@ -128,12 +135,31 @@ function useFormReset(
     const win = getWindow(input);
     let timeout = 0;
     const onReset = (event: Event) => {
-      if (event.target !== inputRef.current?.form) return;
+      const input = inputRef.current;
+      if (!input) return;
+      if (event.target !== input.form) return;
       // The form applies the reset on return from this event, when no other
-      // listener cancels it.
+      // listener cancels it. It reads this property, in which React keeps the
+      // current value of a controlled input.
+      const nextValue = getResetValue();
+      if (nextValue != null) {
+        input.defaultValue = `${nextValue}`;
+      }
       win.clearTimeout(timeout);
       timeout = win.setTimeout(() => {
-        if (event.defaultPrevented) return;
+        const { value } = input;
+        if (event.defaultPrevented) {
+          if (nextValue != null) {
+            input.defaultValue = value;
+          }
+          return;
+        }
+        if (nextValue != null) {
+          // React tracks the value property and did not see the reset. It would
+          // ignore a change back to the value from before. An uncontrolled
+          // input would stop following its defaultValue.
+          input.value = value;
+        }
         handleReset();
       });
     };
@@ -142,7 +168,7 @@ function useFormReset(
       root.removeEventListener("reset", onReset, true);
       win.clearTimeout(timeout);
     };
-  }, [inputRef, handleReset]);
+  }, [inputRef, getResetValue, handleReset]);
 }
 
 interface UseSliderInputParams {
@@ -213,9 +239,8 @@ function useSliderInput({
     setRatio(getInputRatio(input));
   }, [value, defaultValue, min, max, step]);
 
-  useFormReset(inputRef, () => {
-    // React keeps the value of a controlled input, so the field resets it, once
-    // for both inputs of a range.
+  useFormReset(inputRef, field?.resetValues[index], () => {
+    // Once for both inputs of a range.
     if (index === 0) {
       field?.reset();
     }
@@ -224,23 +249,31 @@ function useSliderInput({
     setRatio(getInputRatio(input));
   });
 
+  // Call this after the event handlers of the app, which can change the input,
+  // such as to snap to a value.
+  const updateInputRatio = (input: HTMLInputElement) => {
+    // React restores controlled values after the event, so the effect tracks
+    // those.
+    if (controlled) return;
+    setRatio(getInputRatio(input));
+  };
+
   // Limit the value in both events. React calls onInput first, and the app can
   // set another value there. A script can also send only a change event.
   const handleInput: NativeInputProps["onInput"] = (event) => {
-    limitInput?.(event.currentTarget);
+    const input = event.currentTarget;
+    limitInput?.(input);
     onInput?.(event);
+    // React does not call onChange for the value from before a form reset.
+    updateInputRatio(input);
   };
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     limitInput?.(input);
-    // React restores controlled values after the event, so the effect tracks
-    // those. Update only uncontrolled inputs here.
-    if (!controlled) {
-      setRatio(getInputRatio(input));
-    }
     field?.setValueAt(index, input.valueAsNumber);
     onChange?.(event);
+    updateInputRatio(input);
   };
 
   // Browsers move by one step with an arrow key, also with Shift.
@@ -700,9 +733,16 @@ type SliderFieldState<V extends SliderFieldValue> = V extends number
   ? number
   : { -readonly [K in keyof V]: number };
 
-function toValues(value: SliderFieldValue, limits: SliderLimits) {
-  const values = typeof value === "number" ? [value] : value;
-  return values.map((item) => getNearestSliderValue(item, limits));
+function toValues(value: SliderFieldValue) {
+  return typeof value === "number" ? [value] : value;
+}
+
+function roundValue(
+  value: SliderFieldValue,
+  limits: SliderLimits,
+): SliderFieldValue {
+  if (typeof value === "number") return getNearestSliderValue(value, limits);
+  return value.map((item) => getNearestSliderValue(item, limits));
 }
 
 export interface SliderFieldProps<V extends SliderFieldValue = SliderFieldValue>
@@ -779,7 +819,13 @@ export function SliderField<V extends SliderFieldValue = number>({
   const [state, setState] = React.useState<SliderFieldValue>(
     () => defaultValue ?? getSliderValueAt(0.5, limits),
   );
-  const values = toValues(valueProp ?? state, limits);
+  const value = roundValue(valueProp ?? state, limits);
+  const values = toValues(value);
+  // A parent that has the value also resets it.
+  const controlled = valueProp !== undefined;
+  const resetValue = controlled
+    ? value
+    : roundValue(defaultValue ?? getSliderValueAt(0.5, limits), limits);
   const range = values.length > 1;
   const inside = !!variantProps.$inside;
   const inputId = React.useId();
@@ -788,13 +834,14 @@ export function SliderField<V extends SliderFieldValue = number>({
 
   const setValue = (next: SliderFieldValue) => {
     setState(next);
-    // The new value has the shape of the value prop, so an array for a range.
+    // The new value has the shape of the value prop, so an array for an array.
     setValueProp?.(next as SliderFieldState<V>);
   };
 
   const [first = 0, last = first] = values;
   const field: SliderFieldContextValue = {
     values,
+    resetValues: toValues(resetValue),
     limits,
     disabled,
     inside,
@@ -807,14 +854,14 @@ export function SliderField<V extends SliderFieldValue = number>({
       locales,
     ),
     formatValue:
-      format && ((value) => formatSliderValues([value], format, locales)),
-    setValueAt: (index, value) => {
-      if (!range) return setValue(value);
-      setValue(values.map((item, i) => (i === index ? value : item)));
+      format && ((item) => formatSliderValues([item], format, locales)),
+    setValueAt: (index, next) => {
+      if (typeof value === "number") return setValue(next);
+      setValue(value.map((item, i) => (i === index ? next : item)));
     },
     reset: () => {
-      if (valueProp !== undefined) return;
-      setValue(defaultValue ?? getSliderValueAt(0.5, limits));
+      if (controlled) return;
+      setValue(resetValue);
     },
   };
 
@@ -951,15 +998,9 @@ export function SliderValueInput({
   const inputRef = React.useRef<HTMLInputElement>(null);
   const mergedRef = useMergeRefs(ref, inputRef);
 
-  useFormReset(inputRef, () => {
+  useFormReset(inputRef, field.resetValues[index], () => {
     // Without this, the input would keep the text, and set it again on blur.
     setDraft(null);
-    const input = inputRef.current;
-    if (!input) return;
-    // The reset puts back the value attribute, which has an old number while
-    // the input has the focus in React before 19.3. When the state stays the
-    // same, React does not correct the input.
-    input.value = String(value ?? "");
   });
 
   // The text is old when the value changes for another reason, such as a

@@ -57,6 +57,49 @@ test("submits the value and moves the thumb back on a form reset", async () => {
   await expect.poll(() => getCenterX(thumb)).toBeCloseTo(initial, 0);
 });
 
+// An input that a person changed keeps its value, until a form reset.
+test("follows a new default value after a form reset", async () => {
+  const scope = page.getByRole("article", { name: "Form", exact: true });
+  const slider = scope.getByRole("slider", { name: "Brightness" });
+  const thumb = getThumb(slider);
+  slider.element().focus();
+  await userEvent.keyboard("{Home}");
+  await expect.element(slider).toHaveValue("0");
+  await scope.getByRole("button", { name: "Reset" }).click();
+  await expect.element(slider).toHaveValue("20");
+  // The slider reads a reset in a timeout after the event, which nothing on the
+  // page shows.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const initial = getCenterX(thumb);
+  await scope.getByRole("button", { name: "Load" }).click();
+  await expect.element(slider).toHaveValue("60");
+  await expect.poll(() => getCenterX(thumb)).toBeGreaterThan(initial);
+});
+
+// React ignores a change to the value that it saw last, which is the one from
+// before the reset.
+test("moves the thumb again to the value from before a form reset", async () => {
+  for (const { box, name } of [
+    { box: "Form", name: "Brightness" },
+    { box: "Value input in a form", name: "Grain" },
+  ]) {
+    const slider = page
+      .getByRole("article", { name: box, exact: true })
+      .getByRole("slider", { name });
+    const thumb = getThumb(slider);
+    const initial = getCenterX(thumb);
+    slider.element().focus();
+    await userEvent.keyboard("{End}");
+    await expect.poll(() => getCenterX(thumb)).toBeGreaterThan(initial);
+    const atEnd = getCenterX(thumb);
+    slider.query()?.closest("form")?.reset();
+    await expect.poll(() => getCenterX(thumb)).toBeCloseTo(initial, 0);
+    await userEvent.keyboard("{End}");
+    await expect.element(slider).toHaveValue("100");
+    await expect.poll(() => getCenterX(thumb)).toBeCloseTo(atEnd, 0);
+  }
+});
+
 test("moves the thumb back when a form that owns it after render resets", async () => {
   const scope = page.getByRole("article", { name: "Form attribute" });
   const slider = scope.getByRole("slider", { name: "Contrast" });
@@ -249,6 +292,39 @@ test("keeps the value of a field when the app cancels the form reset", async () 
   await expect.element(slider).toHaveValue("100");
   await reset.click();
   await expect.element(slider).toHaveValue("20");
+});
+
+test("keeps a typed number when the app cancels the form reset", async () => {
+  const scope = page.getByRole("article", { name: "Canceled reset" });
+  const slider = scope.getByRole("slider", { name: "Sharpness" });
+  const input = scope.getByRole("spinbutton", { name: "Sharpness" });
+  // The slider can't have this number, so it stays at 20.
+  await input.fill("999");
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(scope.getByText("Press again to lose your change"))
+    .toBeVisible();
+  // The input reads a reset in a timeout after the event, which nothing on the
+  // page shows.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await expect.element(input).toHaveValue(999);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(input).toHaveValue(20);
+  await userEvent.tab();
+  await expect.element(slider).toHaveFocus();
+  await expect.element(slider).toHaveValue("20");
+});
+
+test("gives the setter an array with the values that the slider can have", async () => {
+  const scope = page.getByRole("article", { name: "Array with one value" });
+  const slider = scope.getByRole("slider", { name: "Quantity" });
+  await expect.element(slider).toHaveValue("8");
+  slider.element().focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(scope.getByText("Last change 4")).toBeVisible();
+  await scope.getByRole("button", { name: "Reset" }).click();
+  await expect.element(scope.getByText("Last change 8")).toBeVisible();
+  await expect.element(slider).toHaveValue("8");
 });
 
 test("keeps the thumb at the value that the parent of a field allows", async () => {

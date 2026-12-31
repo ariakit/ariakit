@@ -107,6 +107,7 @@ function snapToMiddle(input: HTMLInputElement) {
 }
 
 function SliderForm() {
+  const [savedValue, setSavedValue] = useState(20);
   const [submitted, setSubmitted] = useState<string>();
   return (
     <form
@@ -118,10 +119,17 @@ function SliderForm() {
         setSubmitted(brightness);
       }}
     >
-      <Slider aria-label="Brightness" name="brightness" defaultValue={20} />
+      <Slider
+        aria-label="Brightness"
+        name="brightness"
+        defaultValue={savedValue}
+      />
       <div className="flex items-center gap-3">
         <Button type="submit">Save</Button>
         <Button type="reset">Reset</Button>
+        <Button type="button" onClick={() => setSavedValue(60)}>
+          Load
+        </Button>
         {submitted != null && <output>Saved {submitted}</output>}
       </div>
     </form>
@@ -180,13 +188,48 @@ function SliderRangeForm() {
       <div className="flex items-center gap-3">
         <Button type="submit">Save</Button>
         <Button type="reset">Reset</Button>
+        <Button
+          type="button"
+          onClick={(event) => {
+            const { form } = event.currentTarget;
+            form?.reset();
+            form?.requestSubmit();
+          }}
+        >
+          Reset and save
+        </Button>
         {submitted != null && <output>Saved {submitted}</output>}
       </div>
     </form>
   );
 }
 
-// The first press on Reset only asks, so the form keeps its value.
+// The slider can't have the default value of 9, and the state gets the array
+// that the field has.
+function SliderArrayForm() {
+  const [text, setText] = useState("9");
+  return (
+    <form className="grid gap-3">
+      <SliderField
+        max={10}
+        step={4}
+        defaultValue={[9]}
+        setValue={(values) => setText(values.map(String).join(", "))}
+      >
+        <SliderLabel>Quantity</SliderLabel>
+        <SliderValue />
+        <Slider name="quantity" />
+      </SliderField>
+      <div className="flex items-center gap-3">
+        <Button type="reset">Reset</Button>
+        <output>Last change {text}</output>
+      </div>
+    </form>
+  );
+}
+
+// The first reset only asks, so the form keeps its value. Escape resets the
+// form while the input still has the focus and its text.
 function SliderResetForm() {
   const [asking, setAsking] = useState(false);
   return (
@@ -198,10 +241,14 @@ function SliderResetForm() {
         }
         setAsking(!asking);
       }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.currentTarget.reset();
+      }}
     >
       <SliderField defaultValue={20}>
         <SliderLabel>Sharpness</SliderLabel>
-        <SliderValue />
+        <SliderValueInput />
         <Slider />
       </SliderField>
       <div className="flex items-center gap-3">
@@ -434,7 +481,7 @@ export default function SliderExamples() {
 
       <Example
         title="Form"
-        description="The input goes in the form data, and a form reset moves the thumb back to the default value."
+        description="The input goes in the form data, and a form reset moves the thumb back to the default value. Then the slider also follows a new default value."
         stretch
         code={`
           <Slider name="brightness" defaultValue={20} />
@@ -655,7 +702,7 @@ export default function SliderExamples() {
 
       <Example
         title="Canceled reset"
-        description="The first press on Reset asks, and the slider keeps its value."
+        description="The first reset asks, and the slider and its input keep their value. Escape also resets."
         stretch
         code={`
           <form onReset={(event) => event.preventDefault()}>...</form>
@@ -684,6 +731,17 @@ export default function SliderExamples() {
         `}
       >
         <SliderFieldMiddle />
+      </Example>
+
+      <Example
+        title="Array with one value"
+        description="The setter gets an array, like the default value, and a reset gives it a value that the slider can have."
+        stretch
+        code={`
+          <SliderField max={10} step={4} defaultValue={[9]} setValue={setValues}>
+        `}
+      >
+        <SliderArrayForm />
       </Example>
 
       <Example
