@@ -66,6 +66,15 @@ export function getCommand(card: Locator) {
     .and(card.page().locator(":not([inert] *)"));
 }
 
+/**
+ * The part of the panel with the command and the button that copies it. The row
+ * at the top of the panel is outside of it.
+ */
+export function getCommandPart(card: Locator) {
+  const heading = card.page().getByRole("heading", { name: "Command line" });
+  return card.locator("[data-code-box]").filter({ has: heading });
+}
+
 /** Answers in place of the server, which only knows visitors without Plus. */
 export async function routeAccess(page: Page, access: PlusAccess) {
   const answer: PlusAccessAnswer = { access };

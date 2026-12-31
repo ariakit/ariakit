@@ -70,21 +70,32 @@ function getPageLinks<T extends AppLink>(
 // look as if nothing opened.
 const MIN_VISIBLE_ROWS = 4;
 
+// The longest time that the list takes to scroll to a section, in milliseconds.
+// The scrollend event can't tell that this scroll ended, because an earlier
+// scroll can send it.
+const SCROLL_TIMEOUT = 1000;
+
 // The frame that scrolls to the last section that opened out of view.
 let scrollFrame = 0;
+
+// Its button and the time, both set when the scroll starts.
+let scrollButton: HTMLElement | null = null;
+let scrollTime = 0;
 
 /**
  * Brings the pages of a section into view as it opens, given its button. The
  * button is always in view, but its pages can be far above or below it. Call it
- * right before the section opens.
+ * right before the section opens. With `mustScroll`, the list scrolls to the
+ * pages also when there is enough room for them.
  */
-function showSectionPages(button: HTMLElement) {
+function showSectionPages(button: HTMLElement, mustScroll = false) {
   const row = button.closest<HTMLElement>("[data-app-section]");
   const pages = row?.nextElementSibling;
   const box = row?.closest<HTMLElement>("[data-app-navigation-box]");
   if (!row || !pages || !box) return;
   // This section replaces an earlier one that has yet to scroll into view.
   cancelAnimationFrame(scrollFrame);
+  scrollButton = null;
   // An earlier section can still open or close, which moves this button. Its
   // transition ends at once, so the boxes below are where they stay.
   box.toggleAttribute("data-app-moves", true);
@@ -105,7 +116,8 @@ function showSectionPages(button: HTMLElement) {
   // Closed pages have no box, so the place of the button tells where they are.
   const sticksAtStart = box.scrollTop > 0 && rowRect.top - start < 1;
   const space = end - rowRect.bottom;
-  if (!sticksAtStart && space >= rowRect.height * MIN_VISIBLE_ROWS) {
+  const hasRoom = !sticksAtStart && space >= rowRect.height * MIN_VISIBLE_ROWS;
+  if (hasRoom && !mustScroll) {
     box.removeAttribute("data-app-moves");
     // The scroll to an earlier section can still run, and would move this one
     // out of view. A smooth scroll to the current place ends it. In Firefox, an
@@ -126,8 +138,24 @@ function showSectionPages(button: HTMLElement) {
         behavior: reduced ? "instant" : "smooth",
       });
       box.removeAttribute("data-app-moves");
+      scrollButton = button;
+      scrollTime = performance.now();
     });
   });
+}
+
+/**
+ * Goes on with the scroll to a section as another one closes, given the button
+ * of the one that closes. The pages move as it closes, but a running scroll
+ * keeps its old target. Call it right before the section closes.
+ */
+function updateSectionScroll(button: HTMLElement) {
+  const target = scrollButton;
+  scrollButton = null;
+  if (!target) return;
+  if (target === button) return;
+  if (performance.now() - scrollTime > SCROLL_TIMEOUT) return;
+  showSectionPages(target, true);
 }
 
 export interface AppNavigationProps {
@@ -196,9 +224,12 @@ export function AppNavigation({
                 at the same edge. */}
             <NavDisclosureButton
               onClick={(event) => {
-                if (open) return;
                 if (menu) return;
-                showSectionPages(event.currentTarget);
+                if (open) {
+                  updateSectionScroll(event.currentTarget);
+                } else {
+                  showSectionPages(event.currentTarget);
+                }
               }}
             >
               {section.label}
@@ -354,18 +385,48 @@ function getLinkCategories(links: AppLink[]) {
   return categories;
 }
 
+interface AppNavigationPlusLabelProps {
+  label: string;
+  badgeId: string;
+}
+
+/** The label of a page whose examples all need Ariakit Plus, with a badge. */
+function AppNavigationPlusLabel({
+  label,
+  badgeId,
+}: AppNavigationPlusLabelProps) {
+  const lastWordIndex = label.lastIndexOf(" ") + 1;
+  return (
+    <NavLinkLabel>
+      {label.slice(0, lastWordIndex)}
+      {/* A long label wraps, and the badge must not be alone on the last line,
+          so it stays with the last word. */}
+      <span className="inline-flex items-center gap-2">
+        {label.slice(lastWordIndex)}
+        <PlusBadge id={badgeId} aria-hidden />
+      </span>
+    </NavLinkLabel>
+  );
+}
+
 interface AppNavigationLinkProps {
   link: AppLink;
 }
 
 function AppNavigationLink({ link }: AppNavigationLinkProps) {
-  const endId = useId();
+  const baseId = useId();
+  const plusId = link.plus ? `${baseId}-plus` : undefined;
+  const countId = link.count != null ? `${baseId}-count` : undefined;
+  const descriptionIds = [plusId, countId].filter((id) => id != null);
   const Icon = link.icon && navIcons[link.icon];
   return (
     <NavLink
       href={link.href}
       aria-current={link.current ? "page" : undefined}
-      aria-describedby={link.plus || link.count != null ? endId : undefined}
+      // The badge and the count describe the link, so they stay out of its
+      // name, which is the page title. A hidden element still describes the
+      // link.
+      aria-describedby={descriptionIds.join(" ") || undefined}
       {...appNavLinkProps}
       // The pages of Ariakit Plus have a document of their own.
       {...getDocumentProps(link.href)}
@@ -375,37 +436,26 @@ function AppNavigationLink({ link }: AppNavigationLinkProps) {
           <Icon />
         </NavSlot>
       )}
-      <NavLinkLabel>{link.label}</NavLinkLabel>
-      {/* The end of the link describes it, so it stays out of the name, which is
-          the page title. A hidden element still describes the link. */}
-      {link.plus ? (
-        // The badge is as high as its slot. A text slot ends where the counts of
-        // the other links end.
+      {plusId ? (
+        <AppNavigationPlusLabel label={link.label} badgeId={plusId} />
+      ) : (
+        <NavLinkLabel>{link.label}</NavLinkLabel>
+      )}
+      {countId && (
+        // A text slot ends where the text of the other rows ends. The count is
+        // smaller than the label, so it's centered in the row.
         <NavSlot
           $kind="text"
-          $size="md"
-          id={endId}
+          $ink={50}
+          id={countId}
           aria-hidden
-          className="self-center"
+          className="self-center text-sm tabular-nums"
         >
-          <PlusBadge />
+          {link.count}
+          <span className="sr-only">
+            {link.count === 1 ? " example" : " examples"}
+          </span>
         </NavSlot>
-      ) : (
-        link.count != null && (
-          // A text slot keeps the count at the end of the first line.
-          <NavSlot
-            $kind="text"
-            $ink={50}
-            id={endId}
-            aria-hidden
-            className="self-center text-sm tabular-nums"
-          >
-            {link.count}
-            <span className="sr-only">
-              {link.count === 1 ? " example" : " examples"}
-            </span>
-          </NavSlot>
-        )
       )}
     </NavLink>
   );

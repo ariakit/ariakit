@@ -85,8 +85,10 @@ export interface CalloutProps
  * type word itself, also when it's hidden. Put the `CalloutTitle` directly in
  * the callout, so the callout finds it.
  *
- * It renders a `div` with the `note` role. It is not a landmark, and it doesn't
- * announce changes, so don't use it for messages that appear after an action.
+ * It renders a `div` with the `note` role, which it keeps with a `render`
+ * element. It is not a landmark. To make it one, pass `role="complementary"`
+ * and an `aria-label`. It doesn't announce changes, so don't use it for
+ * messages that appear after an action.
  * @example
  * <Callout type="warning">
  *   <p>Border widths affect radius math.</p>

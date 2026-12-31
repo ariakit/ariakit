@@ -105,8 +105,8 @@ for (const { width, columns } of [
   });
 }
 
-// The first example of each gallery row at 1600px, and then the first section
-// after the gallery.
+// The first example of each gallery row at 1600px, and then a section after the
+// gallery.
 const tocSteps = [
   { id: "select-all", link: "Select All" },
   { id: "floating-check", link: "Floating Check" },
@@ -114,7 +114,7 @@ const tocSteps = [
   { id: "selection-limit", link: "Selection Limit" },
   { id: "error-message", link: "Error Message" },
   { id: "switch", link: "12 Switch" },
-  { id: "overview", link: "Overview" },
+  { id: "accessibility", link: "Accessibility" },
 ];
 
 function scrollToSection(page: Page, id: string) {
