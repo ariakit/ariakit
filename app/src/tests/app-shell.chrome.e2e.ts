@@ -996,15 +996,20 @@ test("table of contents in a narrow window is a rail of lines until it's used", 
   await openContents(page);
   await expect(link).toBeInViewport({ ratio: 1 });
   // At rest, the lines start at one edge. The ones of the sections in view go
-  // past it. All of them end right before their labels.
-  const lines = await getLineBoxes(toc.locator("[data-app-toc-line]"));
+  // past it. All of them end right before their labels. The list can still
+  // slide in, so one read has the lines and the labels.
+  const lines = await toc.locator("[data-app-toc-line]").evaluateAll((lines) =>
+    lines.map((line) => {
+      const { left, right } = line.getBoundingClientRect();
+      const label = line.nextElementSibling?.getBoundingClientRect();
+      return { left, gap: (label?.left ?? 0) - right };
+    }),
+  );
   const start = Math.max(...lines.map((box) => box.left));
   const atRest = lines.filter((box) => start - box.left < 0.5);
   expect(atRest.length).toBeGreaterThan(lines.length / 2);
-  const labels = await getLineBoxes(toc.locator("[data-app-toc-line] + *"));
-  expect(labels).toHaveLength(lines.length);
-  for (const [index, box] of lines.entries()) {
-    expect((labels[index]?.left ?? 0) - box.right).toBeCloseTo(8, 0);
+  for (const { gap } of lines) {
+    expect(gap).toBeCloseTo(8, 0);
   }
   // The panel covers the height of the screen.
   expect(await isOnContents(960, 895)).toBe(true);

@@ -59,6 +59,13 @@ async function returnToPage(page: Page) {
   });
 }
 
+/** The link in the top bar. The footer has one too. */
+function getPlusLink(page: Page) {
+  return page
+    .getByRole("banner")
+    .getByRole("link", { name: "Plus", exact: true });
+}
+
 test("create an account, add a password, sign in with it, and delete it", async ({
   page,
 }) => {
@@ -66,7 +73,7 @@ test("create an account, add a password, sign in with it, and delete it", async 
   test.slow();
   const email = await createVisitor(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "Plus", exact: true }).click();
+  await getPlusLink(page).click();
   // A visitor sees the prices, and the sign-in below them.
   await expect(page).toHaveURL("/plus/checkout/");
   await expect(getEmail(page)).toBeVisible();
@@ -261,7 +268,7 @@ test("a sign-in returns to the page that asked for it", async ({ page }) => {
   await signIn(page, email);
   await expect(page).toHaveURL(/\/install\/#mcp-server$/);
   // The page of the site has its own scripts.
-  await page.getByRole("link", { name: "Plus", exact: true }).click();
+  await getPlusLink(page).click();
   await expect(getSignOut(page)).toBeVisible();
   await page.getByRole("link", { name: "Back to site" }).click();
   await expect(page).toHaveURL("/install/");
