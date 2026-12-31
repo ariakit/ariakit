@@ -13,10 +13,10 @@ A row starts with a marker, such as a bullet, a number, an icon, or a check. The
 
 <MarkerDetail client:visible />
 
-An avatar beside a name and a line below it belongs to both lines. `$markerSpan={2}` on the `List` centers the markers on them:
+An avatar beside a name and a line below it belongs to both lines. `$markerSpan={2}` on the `List` centers the marker on two lines of text. With a gap between the lines, the marker is too high, so `$itemGap={0}` removes the gap:
 
 ```tsx
-<List $marker="box" $markerSpan={2} guide>
+<List $marker="box" $markerSpan={2} $itemGap={0} guide>
   <ListItem icon={<Avatar>MR</Avatar>}>
     <p>Maya Rossi left a review</p>
     <p>2 hours ago</p>
