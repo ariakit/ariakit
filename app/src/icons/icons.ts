@@ -167,7 +167,7 @@ export const copyAi: Icon = {
   size: 24,
   fill: "none",
   stroke: "currentColor",
-  html: `<path class="ak-text ak-text-primary fill-current stroke-none" d="M19 24.5a7 7 0 0 1 5.5 -5.5a7 7 0 0 1 -5.5 -5.5a7 7 0 0 1 -5.5 5.5a7 7 0 0 1 5.5 5.5"></path><path fill="currentColor" d="M14 3v4a1 1 0 0 0 1 1h4"></path><path d="M12 21h-5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v3.5"></path>`,
+  html: `<path class="ak-text ak-text-brand fill-current stroke-none" d="M19 24.5a7 7 0 0 1 5.5 -5.5a7 7 0 0 1 -5.5 -5.5a7 7 0 0 1 -5.5 5.5a7 7 0 0 1 5.5 5.5"></path><path fill="currentColor" d="M14 3v4a1 1 0 0 0 1 1h4"></path><path d="M12 21h-5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v3.5"></path>`,
 };
 
 export const edit: Icon = {

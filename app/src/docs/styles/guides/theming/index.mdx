@@ -22,7 +22,7 @@ Give a radius and a spacing the same name, such as `card`. Then `ak-frame-card/c
 ```css
 @theme {
   --color-canvas: #f5f8f7;
-  --color-primary: #2563eb;
+  --color-brand: #2563eb;
   --color-warning: #d97706;
 
   --radius-card: var(--radius-2xl);
@@ -93,6 +93,6 @@ A number in a class uses a simple scale. A value in brackets, or from a custom p
 | `ak-layer-mix-amount-[35%]` | A percentage, where CSS takes one             |
 | `ak-layer-l-[calc(l+0.1)]`  | The lightness of the color itself, plus 10%   |
 
-Some utilities take more than one kind of value, such as `ak-layer-6` and `ak-layer-primary`. For a custom property, use the long name, so that Tailwind knows what is in it: `ak-layer-offset-(--x)` for a number, and `ak-layer-color-(--x)` for a color.
+Some utilities take more than one kind of value, such as `ak-layer-6` and `ak-layer-brand`. For a custom property, use the long name, so that Tailwind knows what is in it: `ak-layer-offset-(--x)` for a number, and `ak-layer-color-(--x)` for a color.
 
 When the custom property isn’t set, most utilities change nothing, and some have a default, such as a fade of 50%. Write your own after a comma, such as `ak-state-(--x,0.1)`.

@@ -118,7 +118,7 @@ Ariakit Tailwind integrates directly with Tailwind's theming system. Every `--co
   --spacing-px: 1px;
 
   --color-canvas: #f5f8f7;
-  --color-primary: #2563eb;
+  --color-brand: #2563eb;
   --color-warning: #d97706;
 
   --radius-card: var(--radius-2xl);
@@ -251,7 +251,7 @@ Interactive states usually change the existing material instead of creating anot
 
 ```html
 <button
-  class="ak-layer ak-layer-6 hover:ak-state-6 active:ak-state-darken-6 ak-frame ak-frame-field/field focus-visible:ak-outline focus-visible:ak-outline-primary focus-visible:outline-2"
+  class="ak-layer ak-layer-6 hover:ak-state-6 active:ak-state-darken-6 ak-frame ak-frame-field/field focus-visible:ak-outline focus-visible:ak-outline-brand focus-visible:outline-2"
 >
   Save
 </button>
@@ -268,7 +268,7 @@ Treat hue as information. Keep most of the scene in one family, then spend stron
 ```html
 <div class="flex items-center gap-2">
   <button
-    class="ak-layer ak-layer-primary ak-layer-contrast hover:ak-state-6 active:ak-state-darken-6 ak-frame ak-frame-field/field focus-visible:ak-outline focus-visible:ak-outline-primary focus-visible:outline-2"
+    class="ak-layer ak-layer-brand ak-layer-contrast hover:ak-state-6 active:ak-state-darken-6 ak-frame ak-frame-field/field focus-visible:ak-outline focus-visible:ak-outline-brand focus-visible:outline-2"
   >
     Deploy now
   </button>
@@ -286,7 +286,7 @@ A finish can be fixed or contextual. The primary action keeps one recognizable p
 When belonging to the local material matters more than preserving one global swatch, derive the finish from the parent:
 
 ```html
-<div class="ak-layer ak-layer-primary ak-frame ak-frame-card/card">
+<div class="ak-layer ak-layer-brand ak-frame ak-frame-card/card">
   <span
     class="ak-layer ak-layer-6 ak-layer-h-analogous1 ak-layer-c-muted ak-frame ak-frame-badge/badge"
   >
@@ -353,7 +353,7 @@ Normal text needs no utility. Use `ak-ink-*` for hierarchy and `ak-text` on a de
 <article class="ak-layer ak-layer-lighten-6 ak-frame ak-frame-card/card">
   <h2>Build complete</h2>
   <p class="ak-ink-70">Finished three minutes ago</p>
-  <a class="ak-text ak-text-primary" href="/builds/1284">View build 1284</a>
+  <a class="ak-text ak-text-brand" href="/builds/1284">View build 1284</a>
 </article>
 ```
 
@@ -434,7 +434,7 @@ Every isolated card, control, popover, dialog, and badge should declare a non-ze
 <article class="ak-layer ak-layer-lighten-6 ak-frame ak-frame-card/card">
   ...
 </article>
-<button class="ak-layer ak-layer-primary ak-frame ak-frame-field/field">
+<button class="ak-layer ak-layer-brand ak-frame ak-frame-field/field">
   Primary action
 </button>
 <div class="ak-layer ak-layer-lighten-6 ak-frame ak-frame-dialog/dialog">
@@ -468,7 +468,7 @@ Axis-specific spacing and seams are a different case, and Tailwind's built-in ut
 
 ```html
 <!-- More horizontal than vertical padding on a control -->
-<button class="ak-layer ak-layer-primary ak-frame ak-frame-field/field px-6">
+<button class="ak-layer ak-layer-brand ak-frame ak-frame-field/field px-6">
   Wide button
 </button>
 
@@ -562,7 +562,7 @@ Custom backgrounds can read the resolved `--ak-layer` color and `var(--ak-layer-
 | Utility                   | Description                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ak-layer`                | Required base class. Sets background, text, border, and ring colors.                                                                                                                                                                                                                                                                                                |
-| `ak-layer-<color>`        | Sets the layer to a specific color. Accepts any theme color (e.g. `ak-layer-primary`, `ak-layer-blue-500`) or arbitrary value (`ak-layer-[#131418]`). Use an opaque color. The layer always paints opaque, but a mix, such as `ak-layer-mix`, reads the alpha of a translucent color and gives a different result than for the opaque color.                        |
+| `ak-layer-<color>`        | Sets the layer to a specific color. Accepts any theme color (e.g. `ak-layer-brand`, `ak-layer-blue-500`) or arbitrary value (`ak-layer-[#131418]`). Use an opaque color. The layer always paints opaque, but a mix, such as `ak-layer-mix`, reads the alpha of a translucent color and gives a different result than for the opaque color.                          |
 | `ak-layer-color-<color>`  | Explicit color-only alias. Useful for custom properties without a typed arbitrary value hint (`ak-layer-color-(--surface)`).                                                                                                                                                                                                                                        |
 | `ak-layer-transparent`    | Paints only while another `ak-layer-*` or `ak-state-*` utility applies, including under a variant. Longhands that need a partner utility, such as `ak-layer-mix-color-*` and `ak-layer-contrast-*`, do not count on their own. At rest the element keeps its color context for descendants without painting a background, so whatever sits behind it stays visible. |
 | `ak-layer-<number>`       | Applies an appearance-aware lightness offset relative to the selected source, which defaults to the parent layer (`0`–`100`). This provides separation rather than fixed elevation. Bare `ak-layer` doesn't shift lightness on its own. Arbitrary values are raw, e.g. `ak-layer-[0.1]`.                                                                            |
@@ -590,10 +590,10 @@ Custom backgrounds can read the resolved `--ak-layer` color and `var(--ak-layer-
 `ak-layer-contrast` keeps the layer at 3:1 or more against the parent layer, which is the contrast that [WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) asks for a fill that identifies a control or its state, such as a checked checkbox. It first moves the lightness by the contrast amount, then moves only a color that is still short of the ratio, like the [edge contrast floor](#contrast-floor). The floor aims 2.5% over the ratio, and a color that already reaches that keeps its color.
 
 ```html
-<div class="ak-layer ak-layer-primary">
+<div class="ak-layer ak-layer-brand">
   <input
     type="checkbox"
-    class="ak-layer ak-layer-primary ak-layer-contrast ak-frame ak-frame-field/field"
+    class="ak-layer ak-layer-brand ak-layer-contrast ak-frame ak-frame-field/field"
   />
 </div>
 ```
@@ -631,14 +631,14 @@ Custom backgrounds can read the resolved `--ak-layer` color and `var(--ak-layer-
 | Utility                        | Description                                                                                                                                                        |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ak-layer-mix`                 | Enables mixing. By default, mixes with the parent layer at `50%` using the `oklab` interpolation method.                                                           |
-| `ak-layer-mix-<color>`         | Enables mixing with a color, e.g. `ak-layer-mix-primary` or `ak-layer-mix-[#000]`.                                                                                 |
+| `ak-layer-mix-<color>`         | Enables mixing with a color, e.g. `ak-layer-mix-brand` or `ak-layer-mix-[#000]`.                                                                                   |
 | `ak-layer-mix-color-<color>`   | Sets the mix color for `ak-layer-mix`. Useful for custom properties (`ak-layer-mix-color-(--mix-color)`).                                                          |
 | `ak-layer-mix-<number>`        | Enables mixing and sets the mix amount (`0`–`100`).                                                                                                                |
 | `ak-layer-mix-amount-<value>`  | Sets the amount for `ak-layer-mix`. Useful for custom properties (`ak-layer-mix-amount-(--mix-amount)`). Arbitrary/custom-property values are raw CSS percentages. |
 | `ak-layer-mix-<method>`        | Sets the interpolation method, e.g. `ak-layer-mix-oklch`, `ak-layer-mix-oklch-shorter-hue`, `ak-layer-mix-srgb`. See the `--mix-*` tokens.                         |
 | `ak-layer-mix-method-<method>` | Sets the interpolation method for `ak-layer-mix`. Useful for custom properties (`ak-layer-mix-method-(--mix-method)`).                                             |
 
-Combine freely: `ak-layer ak-layer-primary ak-layer-mix-30 ak-layer-mix-oklch` mixes the primary color 30% into the parent layer using OKLCH.
+Combine freely: `ak-layer ak-layer-brand ak-layer-mix-30 ak-layer-mix-oklch` mixes the brand color 30% into the parent layer using OKLCH.
 
 The explicit `ak-layer-mix-color-*`, `ak-layer-mix-amount-*`, and `ak-layer-mix-method-*` longhands configure the mix color, amount, and method, but don't enable mixing by themselves. Pair them with `ak-layer-mix` when setting any of these values independently. Because they leave the color where it was, they also don't count as a color change for `ak-layer-transparent`. The same applies to `ak-layer-contrast-*`, which needs `ak-layer-contrast`.
 
@@ -662,7 +662,7 @@ The static `ak-layer` class must be applied to the same element as `ak-state-*`.
 
 ```html
 <button
-  class="ak-layer ak-layer-primary hover:ak-state-6 active:ak-state-darken-6 ak-frame ak-frame-field/field"
+  class="ak-layer ak-layer-brand hover:ak-state-6 active:ak-state-darken-6 ak-frame ak-frame-field/field"
 >
   Primary action
 </button>
@@ -704,8 +704,8 @@ The requested opacity inherits. A nested `ak-layer` keeps the ink of the element
 <div class="ak-layer ak-layer-canvas ak-ink-70">
   Layer with its own text at least 70% opaque
   <p class="ak-ink-0">Nested text at minimum readable opacity</p>
-  <span class="ak-layer ak-layer-primary">Nested layer, still 70% ink</span>
-  <span class="ak-layer ak-layer-primary ak-ink-100">Back to full ink</span>
+  <span class="ak-layer ak-layer-brand">Nested layer, still 70% ink</span>
+  <span class="ak-layer ak-layer-brand ak-ink-100">Back to full ink</span>
 </div>
 ```
 
@@ -723,7 +723,7 @@ Normal text should inherit the layer's text color without an extra utility. Use 
 
 ```html
 <div class="ak-layer ak-layer-canvas">
-  <span class="ak-text ak-text-primary">Primary text</span>
+  <span class="ak-text ak-text-brand">Brand text</span>
   <span class="ak-text ak-text-blue ak-text-vivid">Vivid blue text</span>
 </div>
 ```
@@ -733,7 +733,7 @@ Normal text should inherit the layer's text color without an extra utility. Use 
 | Utility                 | Description                                                                                                                                             |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ak-text`               | Required base class for colored text.                                                                                                                   |
-| `ak-text-<color>`       | Applies a color with automatic contrast, e.g. `ak-text-primary`, `ak-text-[#c33]`.                                                                      |
+| `ak-text-<color>`       | Applies a color with automatic contrast, e.g. `ak-text-brand`, `ak-text-[#c33]`.                                                                        |
 | `ak-text-color-<color>` | Explicit color-only alias. Useful for custom properties (`ak-text-color-(--text-color)`).                                                               |
 | `ak-text-<number>`      | Pushes lightness away from the parent layer beyond the automatic readable floor.                                                                        |
 | `ak-text-push-<value>`  | Explicit lightness-push alias for `ak-text-<number>`. Useful for custom properties (`ak-text-push-(--push)`). Arbitrary/custom-property values are raw. |
@@ -774,8 +774,8 @@ The static `ak-layer` class sets the edge color, so it must be applied to the sa
 
 ```html
 <div class="ak-layer ak-frame ak-frame-border ak-edge-10">10% edge opacity</div>
-<div class="ak-layer ak-frame ak-frame-border ak-edge-primary ak-edge-raw">
-  Primary border
+<div class="ak-layer ak-frame ak-frame-border ak-edge-brand ak-edge-raw">
+  Brand border
 </div>
 ```
 
@@ -848,7 +848,7 @@ Use it for edges that identify a control. Decorative seams, such as card borders
 
 ```html
 <button
-  class="ak-layer ak-frame ak-frame-field/field ak-outline ak-outline-primary focus-visible:outline-2"
+  class="ak-layer ak-frame ak-frame-field/field ak-outline ak-outline-brand focus-visible:outline-2"
 >
   Outlined button
 </button>
@@ -899,7 +899,7 @@ Use it for edges that identify a control. Decorative seams, such as card borders
 ```html
 <div class="ak-layer ak-layer-canvas">
   <button
-    class="ak-layer ak-layer-primary relative ak-frame ak-frame-field/field"
+    class="ak-layer ak-layer-brand relative ak-frame ak-frame-field/field"
   >
     Selected tab
     <span
@@ -1298,7 +1298,7 @@ Each of these variants also has a `not-*` counterpart, such as `not-ak-outset-da
 
 ```html
 <div class="ak-layer ak-layer-canvas">
-  <button class="ak-layer ak-layer-primary relative ak-frame ak-frame-xl/2">
+  <button class="ak-layer ak-layer-brand relative ak-frame ak-frame-xl/2">
     Selected tab
     <span
       class="ak-layer ak-layer-contrast ak-outset ak-outset-light:h-[3px] ak-outset-dark:h-[2px] absolute inset-x-0 -bottom-2"
