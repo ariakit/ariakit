@@ -22,6 +22,11 @@ function isPlainText(children: ReactNode) {
  * `BadgeLabel` automatically. Add `BadgeLabel` yourself when the badge also has
  * an icon. In a slot, the badge fills the slot height. Use a `box` slot, which
  * takes the width of the badge.
+ *
+ * In a line of text, such as a heading, the capitals of the badge are in the
+ * middle of the ones beside it. This needs a number as `$size`, which is a part
+ * of the text size around the badge. A named size, such as `sm`, or a flex row
+ * doesn't move the badge.
  * @example
  * <Badge>New</Badge>
  * @example

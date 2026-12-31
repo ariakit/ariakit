@@ -196,7 +196,11 @@ export function Tooltip({
 export interface TooltipProviderProps extends ak.TooltipProviderProps {}
 
 /**
- * Shares visibility and anchor state between a tooltip and its anchor.
+ * Shares visibility and anchor state between a tooltip and its anchor. Several
+ * anchors can share one popover, which reads the active one from the
+ * `anchorElement` state of the store. An attribute of that element has the
+ * value from before the last render. Keep text that changes while the tooltip
+ * shows in React state, and find it with the `id` of the anchor.
  * @example
  * <TooltipProvider>
  *   <TooltipAnchor render={<button type="button" />}>Save</TooltipAnchor>
@@ -262,7 +266,8 @@ export interface TooltipArrowProps
   extends ak.TooltipArrowProps, VariantProps<typeof tooltipArrow> {}
 
 /**
- * Renders an arrow that points from the tooltip to its anchor.
+ * Renders an arrow that points from the tooltip to its anchor. It stays clear
+ * of the rounded corners of the tooltip.
  * @example
  * <TooltipProvider>
  *   <TooltipAnchor render={<button type="button" />}>Save</TooltipAnchor>
