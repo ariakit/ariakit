@@ -614,9 +614,10 @@ test("a buyer who comes back from a bank sees the new license once", async ({
   await expect(
     page.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
-  // The day of the purchase, and not the one of this page.
+  // The day of the purchase, and not the one of this page. Noon in UTC is the
+  // next day in some time zones.
   await expect(page.locator("[data-license-card]")).toContainText(
-    "Jan 2, 2026",
+    /Jan [23], 2026/,
   );
   await page.getByRole("link", { name: "Invite your team" }).click();
   await expect(getSignOut(page)).toBeVisible();
