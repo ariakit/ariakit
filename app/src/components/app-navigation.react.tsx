@@ -385,18 +385,48 @@ function getLinkCategories(links: AppLink[]) {
   return categories;
 }
 
+interface AppNavigationPlusLabelProps {
+  label: string;
+  badgeId: string;
+}
+
+/** The label of a page whose examples all need Ariakit Plus, with a badge. */
+function AppNavigationPlusLabel({
+  label,
+  badgeId,
+}: AppNavigationPlusLabelProps) {
+  const lastWordIndex = label.lastIndexOf(" ") + 1;
+  return (
+    <NavLinkLabel>
+      {label.slice(0, lastWordIndex)}
+      {/* A long label wraps, and the badge must not be alone on the last line,
+          so it stays with the last word. */}
+      <span className="inline-flex items-center gap-2">
+        {label.slice(lastWordIndex)}
+        <PlusBadge id={badgeId} aria-hidden />
+      </span>
+    </NavLinkLabel>
+  );
+}
+
 interface AppNavigationLinkProps {
   link: AppLink;
 }
 
 function AppNavigationLink({ link }: AppNavigationLinkProps) {
-  const endId = useId();
+  const baseId = useId();
+  const plusId = link.plus ? `${baseId}-plus` : undefined;
+  const countId = link.count != null ? `${baseId}-count` : undefined;
+  const descriptionIds = [plusId, countId].filter((id) => id != null);
   const Icon = link.icon && navIcons[link.icon];
   return (
     <NavLink
       href={link.href}
       aria-current={link.current ? "page" : undefined}
-      aria-describedby={link.plus || link.count != null ? endId : undefined}
+      // The badge and the count describe the link, so they stay out of its
+      // name, which is the page title. A hidden element still describes the
+      // link.
+      aria-describedby={descriptionIds.join(" ") || undefined}
       {...appNavLinkProps}
       // The pages of Ariakit Plus have a document of their own.
       {...getDocumentProps(link.href)}
@@ -406,37 +436,26 @@ function AppNavigationLink({ link }: AppNavigationLinkProps) {
           <Icon />
         </NavSlot>
       )}
-      <NavLinkLabel>{link.label}</NavLinkLabel>
-      {/* The end of the link describes it, so it stays out of the name, which is
-          the page title. A hidden element still describes the link. */}
-      {link.plus ? (
-        // The badge is as high as its slot. A text slot ends where the counts of
-        // the other links end.
+      {plusId ? (
+        <AppNavigationPlusLabel label={link.label} badgeId={plusId} />
+      ) : (
+        <NavLinkLabel>{link.label}</NavLinkLabel>
+      )}
+      {countId && (
+        // A text slot ends where the text of the other rows ends. The count is
+        // smaller than the label, so it's centered in the row.
         <NavSlot
           $kind="text"
-          $size="md"
-          id={endId}
+          $ink={50}
+          id={countId}
           aria-hidden
-          className="self-center"
+          className="self-center text-sm tabular-nums"
         >
-          <PlusBadge />
+          {link.count}
+          <span className="sr-only">
+            {link.count === 1 ? " example" : " examples"}
+          </span>
         </NavSlot>
-      ) : (
-        link.count != null && (
-          // A text slot keeps the count at the end of the first line.
-          <NavSlot
-            $kind="text"
-            $ink={50}
-            id={endId}
-            aria-hidden
-            className="self-center text-sm tabular-nums"
-          >
-            {link.count}
-            <span className="sr-only">
-              {link.count === 1 ? " example" : " examples"}
-            </span>
-          </NavSlot>
-        )
       )}
     </NavLink>
   );
