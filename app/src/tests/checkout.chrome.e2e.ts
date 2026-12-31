@@ -15,10 +15,11 @@ import {
   addPendingCheckout,
   addPurchase,
   addTeam,
-  changeAccount,
+  clickMenuItem,
   createVisitor,
   expect,
   getSignOut,
+  openAccount,
   signIn,
   signUp,
   waitForScripts,
@@ -38,20 +39,21 @@ interface PromotionFields {
 async function createBuyer(page: Page) {
   const email = await createVisitor(page, { country: COUNTRY });
   await signUp(page, email);
-  changeAccount(email, (client) => {
-    for (const [license, amount] of [
-      ["personal", 26700],
-      ["team", 78900],
-    ] as const) {
-      client
-        .prepare(
-          `insert or ignore into price
-            (id, license, currency, country, amount, stripe_price_id, stripe_product_id)
-            values (?1, ?2, 'usd', ?3, ?4, ?1, ?1)`,
-        )
-        .run(`test_${license}`, license, COUNTRY, amount);
-    }
-  });
+  const { query } = await openAccount(email);
+  for (const [license, amount] of [
+    ["personal", 26700],
+    ["team", 78900],
+  ] as const) {
+    await query(
+      `insert or ignore into price
+        (id, license, currency, country, amount, stripe_price_id, stripe_product_id)
+        values (?1, ?2, 'usd', ?3, ?4, ?1, ?1)`,
+      `test_${license}`,
+      license,
+      COUNTRY,
+      amount,
+    );
+  }
   return email;
 }
 
@@ -63,19 +65,19 @@ async function createPricedVisitor(page: Page) {
   return createVisitor(page, { country: COUNTRY });
 }
 
-function addPromotion(
+async function addPromotion(
   email: string,
   { percentOff, code, expiresAt }: PromotionFields,
 ) {
-  changeAccount(email, (client) => {
-    client
-      .prepare(
-        `insert into promotion
-          (id, code, percent_off, expires_at, stripe_promotion_code_id)
-          values (?1, ?1, ?2, ?3, ?1)`,
-      )
-      .run(code, percentOff, expiresAt ?? null);
-  });
+  const { query } = await openAccount(email);
+  await query(
+    `insert into promotion
+      (id, code, percent_off, expires_at, stripe_promotion_code_id)
+      values (?1, ?1, ?2, nullif(?3, ''), ?1)`,
+    code,
+    percentOff,
+    expiresAt ?? "",
+  );
 }
 
 /** Stands in for Stripe, and returns the license of each new payment. */
@@ -437,8 +439,8 @@ test("a link with a code shows what it takes off", async ({ page }) => {
   const email = await createBuyer(page);
   const id = crypto.randomUUID().slice(0, 8).toUpperCase();
   const codes = { good: `GOOD${id}`, old: `OLD${id}` };
-  addPromotion(email, { percentOff: 25, code: codes.good });
-  addPromotion(email, { percentOff: 25, code: codes.old, expiresAt: 1 });
+  await addPromotion(email, { percentOff: 25, code: codes.good });
+  await addPromotion(email, { percentOff: 25, code: codes.old, expiresAt: 1 });
 
   await page.goto(`/plus/checkout/?code=${codes.good.toLowerCase()}`);
   await expect(page.getByText("25% off")).toBeVisible();
@@ -455,7 +457,7 @@ test("a link with a code shows what it takes off", async ({ page }) => {
   await expect(getLicense(page, "Personal")).toContainText("$267");
 
   // The account sells a team to a person who has a license, with the code too.
-  addPurchase(email, "personal");
+  await addPurchase(email, "personal");
   await refusePayments(page);
   await page.goto(`/plus/checkout/?code=${codes.good}`);
   await expect(page).toHaveURL(`/plus/?code=${codes.good}`);
@@ -463,7 +465,7 @@ test("a link with a code shows what it takes off", async ({ page }) => {
   const team = page.getByRole("menuitem", { name: /^Team/ });
   // 25% off the $522 that are left after the personal license.
   await expect(team).toContainText("$392");
-  await team.click();
+  await clickMenuItem(page, /^Team/);
   await expect(page).toHaveURL(
     `/plus/checkout/team/payment/?code=${codes.good}`,
   );
@@ -477,7 +479,7 @@ test("a link with a code shows what it takes off", async ({ page }) => {
 
 test("a personal license lowers the price of a team", async ({ page }) => {
   const email = await createBuyer(page);
-  addPurchase(email, "personal");
+  await addPurchase(email, "personal");
   await refusePayments(page);
   // The person has one already.
   await page.goto("/plus/checkout/personal/");
@@ -497,7 +499,7 @@ test("a personal license lowers the price of a team", async ({ page }) => {
   const team = page.getByRole("menuitem", { name: /^Team/ });
   await expect(team).toContainText("−$267 from Personal");
   await expect(team).toContainText("$522");
-  await team.click();
+  await clickMenuItem(page, /^Team/);
   await expect(page).toHaveURL("/plus/checkout/team/payment/");
   await expect(
     page.getByText("Your Personal license ends when your team starts."),
@@ -509,7 +511,7 @@ test("a personal license lowers the price of a team", async ({ page }) => {
 test("a person who signs in and has a team decides again", async ({ page }) => {
   test.slow();
   const email = await createBuyer(page);
-  addTeam("The first team", [email]);
+  await addTeam("The first team", [email]);
   await getSignOut(page).click();
   await expect(page).toHaveURL("/sign-in/");
   await createVisitor(page, { country: COUNTRY });
@@ -536,7 +538,7 @@ test("a buyer who comes back from a bank sees the new license once", async ({
   page,
 }) => {
   const email = await createBuyer(page);
-  const membershipId = addTeam("The first team", [email]);
+  const membershipId = await addTeam("The first team", [email]);
   await addPaymentResult(page, { buyer: email, membershipId });
   await page.goto("/plus/");
   await expect(
@@ -563,8 +565,8 @@ test("a team that waits for a bank stops a second payment", async ({
 }) => {
   test.slow();
   const email = await createBuyer(page);
-  addPurchase(email, "personal");
-  addPendingCheckout(email, "team");
+  await addPurchase(email, "personal");
+  await addPendingCheckout(email, "team");
   const notice = page.getByText(/^Your Team license starts when/);
   await page.reload();
   // The account opens with the license that works, and shows the payment too.
@@ -590,7 +592,7 @@ test("a team that waits for a bank stops a second payment", async ({
 
 test("the account shows a payment that waits for a bank", async ({ page }) => {
   const email = await createBuyer(page);
-  addPendingCheckout(email, "personal");
+  await addPendingCheckout(email, "personal");
   await page.reload();
   const notice = page.getByText(/^Your Personal license starts when/);
   await expect(page.getByText("Payment on its way")).toBeVisible();
@@ -747,7 +749,7 @@ test("a person who joined a team can buy another one at once", async ({
   page,
 }) => {
   const email = await createBuyer(page);
-  addInvitation(email, "Design");
+  await addInvitation(email, "Design");
   const licenses = await refusePayments(page);
   await page.reload();
   await page.getByRole("button", { name: /^Accept/ }).click();
@@ -755,14 +757,14 @@ test("a person who joined a team can buy another one at once", async ({
     page.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
   await page.getByRole("button", { name: /your licenses/ }).click();
-  await page.getByRole("menuitem", { name: /^Team Up to/ }).click();
+  await clickMenuItem(page, /^Team Up to/);
   await expect(page).toHaveURL("/plus/checkout/team/payment/");
   await expect(page.getByText("We could not start the payment.")).toBeVisible();
   expect(licenses).toEqual(["team"]);
 
   // The error of one license does not stop the payment of another one.
   await page.getByRole("button", { name: /your licenses/ }).click();
-  await page.getByRole("menuitem", { name: /^Personal/ }).click();
+  await clickMenuItem(page, /^Personal/);
   await expect(page).toHaveURL("/plus/checkout/personal/payment/");
   await expect.poll(() => licenses).toEqual(["team", "personal"]);
 });
@@ -771,7 +773,7 @@ test("a late answer to an invitation does not replace the payment", async ({
   page,
 }) => {
   const email = await createBuyer(page);
-  addInvitation(email, "Design");
+  await addInvitation(email, "Design");
   await refusePayments(page);
   await page.reload();
   await waitForScripts(page);
@@ -803,7 +805,7 @@ test("a visitor sees the full price when a promotion ends", async ({
   await page.context().clearCookies();
   const code = `SOON${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const expiresAt = Date.now() + 12_000;
-  addPromotion(email, { percentOff: 25, code, expiresAt });
+  await addPromotion(email, { percentOff: 25, code, expiresAt });
   // The clock of a computer is often some seconds ahead.
   await page.addInitScript(() => {
     const { now } = Date;
@@ -821,7 +823,7 @@ test("a buyer who has to sign in after the bank sees how it ended", async ({
   test.slow();
   const email = await createBuyer(page);
   const membershipId = "personal";
-  addPurchase(email, membershipId);
+  await addPurchase(email, membershipId);
   await getSignOut(page).click();
   await expect(page).toHaveURL("/sign-in/");
   await createVisitor(page);
@@ -839,7 +841,7 @@ test("a buyer who has to sign in after the bank sees how it ended", async ({
   await expect(page).toHaveURL("/sign-in/");
   const otherEmail = await createVisitor(page);
   await signUp(page, otherEmail);
-  addPurchase(otherEmail, membershipId);
+  await addPurchase(otherEmail, membershipId);
   await addPaymentResult(page, { buyer: email, membershipId });
   await page.reload();
   await expect(getSignOut(page)).toBeVisible();

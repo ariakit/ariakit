@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { invariant } from "@ariakit/utils";
 import type { Locator, Page } from "@playwright/test";
-import { errors, expect } from "@playwright/test";
+import { errors } from "@playwright/test";
 import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import { previewConfig } from "#app/lib/preview-config.ts";
 import {
@@ -75,10 +75,10 @@ export async function gotoAndHydrate(page: Page, url: string) {
  * that.
  */
 export async function waitForIslands(container: Locator) {
-  // A hidden container can match nothing, so the second wait alone would pass.
-  await expect(container).toBeVisible();
-  // Scripts can take long on a busy server, so this has no time limit of its
-  // own, unlike an assertion.
+  // Scripts can take long on a busy server, so these waits have no time limit
+  // of their own, unlike an assertion. A hidden container can match nothing, so
+  // the second wait alone would pass.
+  await container.waitFor();
   const pending = container.locator("astro-island[ssr]").first();
   await pending.waitFor({ state: "detached" });
 }
