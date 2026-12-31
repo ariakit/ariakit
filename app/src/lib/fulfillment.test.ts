@@ -24,6 +24,8 @@ import {
   fulfillAndSettle,
   fulfillCheckout,
   getPaidAmount,
+  hidePendingCheckout,
+  refusePendingCheckout,
   settleRefunds,
 } from "./fulfillment.ts";
 import { hasPlus } from "./plus.ts";
@@ -133,6 +135,7 @@ test("a payment that waits for a bank shows until it ends", async () => {
       sessionId: "cs_1",
       userId: "ada",
       license: "personal",
+      status: "waiting",
       createdAt: expect.any(Date),
     },
   ]);
@@ -146,6 +149,64 @@ test("a payment that waits for a bank shows until it ends", async () => {
   const metadata = { user_id: "gone", license: "personal" };
   await settle({ payment_status: "unpaid", metadata });
   expect(await getRows()).toEqual([]);
+});
+
+test("a buyer hears once that a payment failed", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const { stripe } = createFakeStripe(() => ({}));
+  const sendRefusal = vi.fn(async () => {});
+  const unpaid = { payment_status: "unpaid" };
+  const save = async () => {
+    const session = await getSession(unpaid);
+    await fulfillAndSettle({ database, stripe, session });
+  };
+  const refuse = async (fields = {}) => {
+    const session = await getSession({ ...unpaid, ...fields });
+    await refusePendingCheckout({ database, session, sendRefusal });
+  };
+  const hide = () => hidePendingCheckout(database, "cs_1");
+  const email = {
+    email: "ada@example.com",
+    license: "personal",
+    session: expect.objectContaining({ id: "cs_1" }),
+  };
+
+  // Stripe can send its events in any order, and more than once. A visit of the
+  // buyer can also come first.
+  const orders = [
+    [save, refuse, refuse],
+    [refuse, save],
+    [refuse, save, refuse],
+    [save, hide, refuse, hide, refuse],
+    [save, refuse, hide, save, refuse],
+  ];
+  for (const steps of orders) {
+    await database.delete(pendingCheckout);
+    sendRefusal.mockClear();
+    for (const step of steps) {
+      await step();
+    }
+    expect(sendRefusal.mock.calls).toEqual([[email]]);
+    expect(await database.select().from(pendingCheckout)).toEqual([
+      expect.objectContaining({ sessionId: "cs_1", status: "notified" }),
+    ]);
+  }
+
+  // After an error of the email, Stripe sends the event again.
+  await database.delete(pendingCheckout);
+  sendRefusal.mockClear();
+  sendRefusal.mockRejectedValueOnce(new Error("no email"));
+  await expect(refuse()).rejects.toThrow("no email");
+  await refuse();
+  expect(sendRefusal).toHaveBeenCalledTimes(2);
+
+  // A deleted account and a session that is not ours get no email.
+  sendRefusal.mockClear();
+  await refuse({ id: "cs_2", metadata: { user_id: "gone", license: "team" } });
+  await refuse({ id: "cs_3", metadata: {} });
+  expect(sendRefusal).not.toHaveBeenCalled();
 });
 
 test("each team of an owner starts with another name", async () => {

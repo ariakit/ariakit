@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { account } from "./auth-schema.ts";
 import { getBillingCustomerId, hasPersonalLicense } from "./checkout.ts";
 import { pendingCheckout, team } from "./db-schema.ts";
@@ -40,7 +40,12 @@ async function getPendingMemberships(
   const rows = await database
     .select({ id: pendingCheckout.sessionId, license: pendingCheckout.license })
     .from(pendingCheckout)
-    .where(eq(pendingCheckout.userId, userId))
+    .where(
+      and(
+        eq(pendingCheckout.userId, userId),
+        eq(pendingCheckout.status, "waiting"),
+      ),
+    )
     .orderBy(pendingCheckout.createdAt);
   return rows.map((row) => ({ ...row, pending: true }));
 }

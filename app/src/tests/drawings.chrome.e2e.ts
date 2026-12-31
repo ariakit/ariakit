@@ -183,6 +183,43 @@ test("the values of the drawings stay in view on a narrow screen", async ({
   await expectReadableLabels(page, rowEnd, 2);
 });
 
+// On a tablet, the site navigation takes a third of the window, so nothing else
+// can be beside the stage.
+for (const { path, name, subject } of [
+  {
+    path: "/react/recipes/app-shell/",
+    name: "nested shells",
+    subject: "[aria-label='Scrollable window']",
+  },
+  {
+    path: "/tailwind/styles/theming/",
+    name: "three tokens",
+    subject: "[data-card]",
+  },
+]) {
+  test(`the drawing of ${name} has room beside the site navigation`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await gotoAndSettle(page, path);
+    const drawing = page.getByRole("figure", { name });
+    await drawing.scrollIntoViewIfNeeded();
+    await expect
+      .poll(
+        () =>
+          drawing.evaluate((figure, subject) => {
+            const element = figure.querySelector(subject);
+            if (!element) return 0;
+            const { width } = element.getBoundingClientRect();
+            return width / figure.getBoundingClientRect().width;
+          }, subject),
+        // The scripts of the drawing load at the same time as the examples.
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(0.6);
+  });
+}
+
 test("the end of a row has room for its values with a larger font", async ({
   page,
 }) => {

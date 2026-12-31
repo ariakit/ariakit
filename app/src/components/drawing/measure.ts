@@ -36,9 +36,17 @@ export function getBox(element: Element, stage: HTMLElement): Box {
 }
 
 /**
+ * Reads the radius of the top left corner of an element, before a transform.
+ */
+export function getRadius(element: Element) {
+  const { borderTopLeftRadius } = getComputedStyle(element);
+  return Number.parseFloat(borderTopLeftRadius) || 0;
+}
+
+/**
  * Reads a drawing from the live elements of a stage on each frame while the
- * stage is on screen, so the drawing follows a drag, a scroll, or a transition
- * that no event reports. The result only changes when its values do.
+ * drawing is on screen, so it follows a drag, a scroll, or a transition that no
+ * event reports. The result only changes when its values do.
  */
 export function useMeasure<T>(
   stageRef: RefObject<HTMLElement | null>,
@@ -62,11 +70,12 @@ export function useMeasure<T>(
     };
     const observer = new IntersectionObserver((entries) => {
       cancelAnimationFrame(frame);
-      // The last entry has the current state of the stage.
+      // The last entry has the current state of the drawing.
       if (!entries.at(-1)?.isIntersecting) return;
       frame = requestAnimationFrame(tick);
     });
-    observer.observe(stage);
+    // The controls and the values below the stage can be on screen without it.
+    observer.observe(stage.closest("figure") ?? stage);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -95,4 +104,9 @@ export function useWidth(ref: RefObject<HTMLElement | null>, initial: number) {
 
 export function px(value: number) {
   return `${Math.round(value)}px`;
+}
+
+/** Rounds a length to one decimal, for a part that is drawn larger. */
+export function round(value: number) {
+  return Math.round(value * 10) / 10;
 }

@@ -96,10 +96,12 @@ test("an html preview fence renders its markup with its code", async ({
   page,
 }) => {
   test.skip(...withoutPlus);
-  await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
-  const card = page.locator("[data-example-card]").first();
+  await gotoAndSettle(page, "/tailwind/styles/ak-frame/");
+  const card = page
+    .locator("[data-example-card]")
+    .filter({ hasText: "The one that shows better here" });
   const stage = card.locator("[data-example-stage]");
-  const live = stage.getByText("Border from ak-layer");
+  const live = stage.getByText("Border", { exact: true });
   await expect(live).toBeVisible();
   // Preflight gives every element a solid zero-width border, so only the width
   // shows that Tailwind generated the ak-frame-border class of the fence.
@@ -107,11 +109,11 @@ test("an html preview fence renders its markup with its code", async ({
   // Tailwind scans the markup of the fence in a generated source, not the text
   // of the page. Only the fence names the ring utility of its second element,
   // and this file must not name it, because Tailwind scans this file too.
-  const ring = stage.getByText("Ring from ak-layer");
+  const ring = stage.getByText("Ring", { exact: true });
   await expect(ring).not.toHaveCSS("box-shadow", "none");
   // The fence keeps its code, which renders as a code block in the card.
   await expect(card.locator("pre")).toContainText(
-    '<div class="ak-layer ak-frame ak-frame-border">Border from ak-layer</div>',
+    'class="ak-layer ak-layer-lighten-6 ak-frame ak-frame-xl/4 ak-frame-border"',
   );
   await expect(card.getByRole("button", { name: "Copy code" })).toBeVisible();
 });
@@ -147,13 +149,13 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   await page.setViewportSize({ width: 375, height: 812 });
   await gotoAndSettle(page, "/tailwind/styles/theming/");
   const table = page.getByRole("table").filter({
-    has: page.getByRole("columnheader", { name: "Token family" }),
+    has: page.getByRole("columnheader", { name: "Token" }),
   });
   await expect(table).toBeVisible();
   await expect(table.getByRole("columnheader")).toHaveText([
-    "Token family",
-    "Purpose",
-    "Defaults",
+    "Token",
+    "What it sets",
+    "Names",
   ]);
   // The main body clips its overflow, so the table must scroll on its own.
   const scroller = table.locator("..");
@@ -166,7 +168,7 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   // Docs tables are static, so the head row doesn't tint like a data row on
   // hover. The tint has no transition, and reading the computed style applies
   // the hover state, so no wait is needed.
-  const header = table.getByRole("columnheader", { name: "Token family" });
+  const header = table.getByRole("columnheader", { name: "Token" });
   const getBackground = () =>
     header.evaluate((element) => {
       const row = element.closest("tr");

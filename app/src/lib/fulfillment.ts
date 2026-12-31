@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { Stripe } from "stripe";
@@ -186,7 +186,7 @@ async function savePendingCheckout(
   await database
     .insert(pendingCheckout)
     .select(
-      sql`select ${session.id}, ${user.id}, ${license}, ${Date.now()}
+      sql`select ${session.id}, ${user.id}, ${license}, 'waiting', ${Date.now()}
           from ${user} where ${user.id} = ${userId}
           and not exists (
             select 1 from ${purchase}
@@ -197,14 +197,68 @@ async function savePendingCheckout(
     .onConflictDoNothing();
 }
 
-/** Forgets a payment that does not wait anymore. */
-export async function deletePendingCheckout(
+/**
+ * Hides a payment that does not wait anymore from the account. The webhook then
+ * gives the license, or tells the buyer that the payment failed.
+ */
+export async function hidePendingCheckout(
   database: BaseSQLiteDatabase<"async", unknown>,
   sessionId: string,
 ) {
   await database
-    .delete(pendingCheckout)
-    .where(eq(pendingCheckout.sessionId, sessionId));
+    .update(pendingCheckout)
+    .set({ status: "refused" })
+    .where(
+      and(
+        eq(pendingCheckout.sessionId, sessionId),
+        // The webhook can be faster, and must not send its email again.
+        eq(pendingCheckout.status, "waiting"),
+      ),
+    );
+}
+
+export interface RefusedPayment {
+  /** The address of the buyer. */
+  email: string;
+  license: License;
+  session: Stripe.Checkout.Session;
+}
+
+export interface RefusePendingCheckoutParams {
+  database: Database;
+  session: Stripe.Checkout.Session;
+  /** Sends the email about the payment. */
+  sendRefusal: (payment: RefusedPayment) => Promise<void>;
+}
+
+/**
+ * Tells the buyer once that a payment that waited failed. The email goes first,
+ * so that Stripe sends the event again after an error.
+ */
+export async function refusePendingCheckout({
+  database,
+  session,
+  sendRefusal,
+}: RefusePendingCheckoutParams) {
+  // This event can come before the one that saves the payment.
+  await savePendingCheckout(database, session);
+  const refused = await database
+    .select({ email: user.email, license: pendingCheckout.license })
+    .from(pendingCheckout)
+    .innerJoin(user, eq(user.id, pendingCheckout.userId))
+    .where(
+      and(
+        eq(pendingCheckout.sessionId, session.id),
+        ne(pendingCheckout.status, "notified"),
+      ),
+    )
+    .get();
+  if (!refused) return;
+  await sendRefusal({ ...refused, session });
+  await database
+    .update(pendingCheckout)
+    .set({ status: "notified" })
+    .where(eq(pendingCheckout.sessionId, session.id));
 }
 
 /**
@@ -564,7 +618,9 @@ export async function fulfillAndSettle({
     await savePendingCheckout(database, session);
   }
   if (result.status !== "fulfilled") return result;
-  await deletePendingCheckout(database, session.id);
+  await database
+    .delete(pendingCheckout)
+    .where(eq(pendingCheckout.sessionId, session.id));
   // A free checkout has no payment to refund or dispute.
   const paymentIntentId = objectId(session.payment_intent);
   if (paymentIntentId) {

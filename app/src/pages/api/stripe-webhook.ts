@@ -10,15 +10,18 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import type { Stripe } from "stripe";
+import { sendEmail } from "#app/lib/email.ts";
 import {
   endDisputedPurchase,
   fulfillAndSettle,
+  refusePendingCheckout,
   settleRefunds,
 } from "#app/lib/fulfillment.ts";
 import { logError } from "#app/lib/log-error.ts";
 import { createLogger } from "#app/lib/logger.ts";
 import { objectId } from "#app/lib/object.ts";
 import { getDatabase } from "#app/lib/plus.server.ts";
+import { getRefusalMessage } from "#app/lib/refused-payment.ts";
 import { badRequest, internalServerError, ok } from "#app/lib/response.ts";
 import { getStripeClient } from "#app/lib/stripe.ts";
 
@@ -31,8 +34,11 @@ const logger = createLogger("stripe-webhook");
  * again with the same result, because Stripe can send an event more than once,
  * and in any order. An error answers 500, and Stripe sends the event again for
  * up to three days.
+ *
+ * Stripe sends only the events that the settings of the webhook list, so a new
+ * case here needs its event there too, in the test mode and in the live one.
  */
-async function applyEvent(stripe: Stripe, event: Stripe.Event) {
+async function applyEvent(stripe: Stripe, event: Stripe.Event, origin: string) {
   const database = getDatabase();
   const settle = async (paymentIntentId: string, chargeId: string) => {
     const result = await settleRefunds({
@@ -56,6 +62,15 @@ async function applyEvent(stripe: Stripe, event: Stripe.Event) {
         session: event.data.object,
       });
       logger.info(event.type, event.id, result.status);
+      return;
+    }
+    // A payment that waited failed, such as when the bank refused it.
+    case "checkout.session.async_payment_failed": {
+      await refusePendingCheckout({
+        database,
+        session: event.data.object,
+        sendRefusal: (payment) => sendEmail(getRefusalMessage(payment, origin)),
+      });
       return;
     }
     // A new refund, from the dashboard or from Stripe's own dashboard, also
@@ -117,7 +132,7 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   try {
-    await applyEvent(stripe, event);
+    await applyEvent(stripe, event, new URL(request.url).origin);
   } catch (error) {
     logError(`The Stripe event ${event.id} (${event.type}) failed:`, error);
     return internalServerError();

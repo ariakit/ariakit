@@ -14,10 +14,10 @@ import Stripe from "stripe";
 import { customer, pendingCheckout, purchase } from "./db-schema.ts";
 import type { CheckoutMetadata, Credit, Database } from "./fulfillment.ts";
 import {
-  deletePendingCheckout,
   fulfillAndSettle,
   getAmountLeft,
   getPaymentId,
+  hidePendingCheckout,
 } from "./fulfillment.ts";
 import type { License } from "./license.ts";
 import { isLicense, licenses } from "./license.ts";
@@ -476,7 +476,12 @@ export async function settlePendingCheckouts({
   const rows = await database
     .select({ sessionId: pendingCheckout.sessionId })
     .from(pendingCheckout)
-    .where(eq(pendingCheckout.userId, userId));
+    .where(
+      and(
+        eq(pendingCheckout.userId, userId),
+        eq(pendingCheckout.status, "waiting"),
+      ),
+    );
   if (!rows.length) return;
   const settle = async (sessionId: string) => {
     try {
@@ -494,7 +499,7 @@ export async function settlePendingCheckouts({
         !!payment &&
         waitingStatuses.has(payment.status);
       if (waits) return;
-      await deletePendingCheckout(database, sessionId);
+      await hidePendingCheckout(database, sessionId);
     } catch (error) {
       // The account still shows that the payment waits, and the next visit asks
       // again.

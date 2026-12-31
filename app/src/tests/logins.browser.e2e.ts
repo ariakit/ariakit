@@ -12,10 +12,10 @@ import { test } from "#app/test-utils/fixtures.ts";
 import {
   addPendingCheckout,
   addPurchase,
-  changeAccount,
   createVisitor,
   expect,
   getSignOut,
+  openAccount,
   signUp,
 } from "./account.e2e-helper.ts";
 import { signInCli } from "./cli.e2e-helper.ts";
@@ -35,7 +35,7 @@ test("a person signs out programs on the account page", async ({
   test.slow();
   const email = await createVisitor(page);
   await signUp(page, email);
-  addPurchase(email, "personal");
+  await addPurchase(email, "personal");
   await page.reload();
   const connect = page.getByRole("heading", { name: "Connect your agent" });
   await expect(connect).toBeVisible();
@@ -80,16 +80,15 @@ test("a person tells apart two machines with the same system", async ({
   await signInCli(page, request, "macOS");
   // The first machine signed in some days before.
   const createdAt = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  changeAccount(email, (client, userId) => {
-    client
-      .prepare(
-        "update session set created_at = ?1, updated_at = ?1 where user_id = ?2 and program not null",
-      )
-      .run(createdAt, userId);
-  });
+  const { userId, query } = await openAccount(email);
+  await query(
+    "update session set created_at = ?1, updated_at = ?1 where user_id = ?2 and program not null",
+    createdAt,
+    userId,
+  );
   await signInCli(page, request, "macOS");
   // The person still signs them out while a payment waits for a bank.
-  addPendingCheckout(email, "personal");
+  await addPendingCheckout(email, "personal");
   await page.goto("/plus/");
   await expect(getSignOut(page)).toBeVisible();
   const machines = getMachine(page, "Ariakit on macOS");

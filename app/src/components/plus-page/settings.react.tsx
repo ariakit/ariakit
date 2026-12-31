@@ -238,20 +238,22 @@ function Settings({ notice, returned, onPassword }: SettingsProps) {
           </SlotFrameText>
         </SlotFrameContent>
       </SlotFrame>
-      <Text
+      <SlotFrame
+        $p="none"
         $size="sm"
         $text="success"
         role="status"
-        render={<p />}
-        className="flex items-center gap-2 empty:hidden"
+        className="empty:hidden"
       >
         {notice && (
           <>
-            <Check aria-hidden className="size-[1.25em] flex-none" />
-            {notice}
+            <SlotFrameSlot aria-hidden>
+              <Check />
+            </SlotFrameSlot>
+            <SlotFrameText>{notice}</SlotFrameText>
           </>
         )}
-      </Text>
+      </SlotFrame>
       <FormError>{error}</FormError>
       {/* Stripe has the page with the invoices, and the client router cannot
           follow a form to another site. */}

@@ -10,6 +10,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Body, Container, Head, Html, Link, Preview, Text } from "react-email";
+import type { License } from "#app/lib/license.ts";
 
 export interface EmailContent {
   /**
@@ -125,6 +126,46 @@ export function createInvitationEmail({
         <Text>{match}</Text>
         <Text>{lifetime}</Text>
         <Text>{ignore}</Text>
+      </EmailLayout>,
+    ),
+  };
+}
+
+export interface RefusedPaymentEmailParams {
+  license: License;
+  /** The address of the checkout of the license. */
+  url: string;
+}
+
+const licenseNames: Record<License, string> = {
+  personal: "Personal",
+  team: "Team",
+};
+
+/**
+ * The email for a payment that waited and then failed. Stripe sends the receipt
+ * of a payment that worked, and nothing about this one. A bank can refuse a
+ * payment, and a buyer can also not send the money in time, so the email does
+ * not say which one it was.
+ */
+export function createRefusedPaymentEmail({
+  license,
+  url,
+}: RefusedPaymentEmailParams): EmailContent {
+  const name = `Ariakit Plus ${licenseNames[license]}`;
+  const intro = `We did not receive the payment for ${name}, so your license did not start.`;
+  const steps = "You can try again:";
+  return {
+    subject: "Your Ariakit Plus payment did not go through",
+    text: [intro, steps, url].join("\n\n"),
+    html: renderEmail(
+      <EmailLayout preview={intro}>
+        <Text>{intro}</Text>
+        <Text>
+          {steps}
+          <br />
+          <Link href={url}>{url}</Link>
+        </Text>
       </EmailLayout>,
     ),
   };

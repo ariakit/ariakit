@@ -409,7 +409,6 @@ function DeviceBox() {
   };
 
   const { id, label, icon, current, estimate, node } = getContent();
-  const isSquare = id !== "approved";
   return (
     <Box
       step="device"
@@ -422,13 +421,7 @@ function DeviceBox() {
       estimate={estimate}
       padded
       knot={
-        <Knot
-          label={label}
-          inset={isSquare ? "sm" : undefined}
-          current={current}
-          later={!user}
-          id={id}
-        >
+        <Knot label={label} current={current} later={!user} id={id}>
           {icon}
         </Knot>
       }

@@ -35,6 +35,23 @@ const fills: Record<Tone, string> = {
   quiet: "fill-current opacity-35",
 };
 
+/** The color of a mark that is an HTML element. */
+export const backgrounds: Record<Tone, string> = {
+  guide: "bg-brand",
+  space: "bg-secondary",
+  quiet: "bg-current opacity-50",
+};
+
+export interface InkProps {
+  tone: Tone;
+  children?: ReactNode;
+}
+
+/** Text in the color of its mark, such as a value in a sentence. */
+export function Ink({ tone, children }: InkProps) {
+  return <span className={inks[tone]}>{children}</span>;
+}
+
 /** Snaps a line of one pixel to the pixels of the screen. */
 function snap(value: number) {
   return Math.round(value - 0.5) + 0.5;
@@ -147,6 +164,41 @@ export function Hatch({ box, tone = "space" }: OutlineProps) {
   );
 }
 
+export interface SectionCutProps {
+  /** The line at the top of the cut, from its start to its end. */
+  points: { x: number; y: number }[];
+  /** The place of the bottom of the cut. */
+  base: number;
+}
+
+/** A cut through surfaces, with thin lines in what the cut goes through. */
+export function SectionCut({ points, base }: SectionCutProps) {
+  const id = useId();
+  const [first] = points;
+  const last = points.at(-1);
+  if (!first || !last) return null;
+  const line = points.map(({ x, y }) => `${x} ${snap(y)}`).join("L");
+  return (
+    <>
+      <pattern
+        id={id}
+        width={6}
+        height={6}
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(45)"
+      >
+        <line y2={6} strokeWidth={1} className={strokes.quiet} />
+      </pattern>
+      <path
+        d={`M${line}L${last.x} ${base}L${first.x} ${base}Z`}
+        fill={`url(#${id})`}
+        opacity={0.5}
+      />
+      <path d={`M${line}`} fill="none" className={strokes.guide} />
+    </>
+  );
+}
+
 export interface SpanProps {
   from: number;
   to: number;
@@ -166,6 +218,45 @@ export function Span({ from, to, at, vertical, tone = "space" }: SpanProps) {
     ? `M${middle} ${start}V${end}M${middle - tick} ${start}h${tick * 2}M${middle - tick} ${end}h${tick * 2}`
     : `M${start} ${middle}H${end}M${start} ${middle - tick}v${tick * 2}M${end} ${middle - tick}v${tick * 2}`;
   return <path d={path} fill="none" className={strokes[tone]} />;
+}
+
+export interface CornerProps {
+  /** The box whose top left corner the mark explains. */
+  box: { left: number; top: number };
+  /** The radius of the corner on the stage. */
+  radius: number;
+  /** The way from the center to the corner that shows the radius. */
+  side: "left" | "top";
+  /** Whether to draw the rest of the circle that the corner is a part of. */
+  circle?: boolean;
+  tone?: Tone;
+}
+
+/** The curve of a rounded corner, with its center and its radius. */
+export function Corner({
+  box,
+  radius,
+  side,
+  circle,
+  tone = "guide",
+}: CornerProps) {
+  const x = box.left + radius;
+  const y = box.top + radius;
+  return (
+    <g fill="none" className={strokes[tone]}>
+      {radius >= 1 && (
+        <>
+          {circle && <circle cx={x} cy={y} r={radius} strokeDasharray="3 3" />}
+          <path
+            d={`M${box.left} ${y}A${radius} ${radius} 0 0 1 ${x} ${box.top}`}
+            strokeWidth={2}
+          />
+          <path d={`M${x} ${y}${side === "left" ? "h" : "v"}${-radius}`} />
+        </>
+      )}
+      <circle cx={x} cy={y} r={3} stroke="none" className={fills[tone]} />
+    </g>
+  );
 }
 
 export interface TagProps {
@@ -200,7 +291,7 @@ export function Tag({
       className="absolute w-max rounded-xs bg-(--ak-layer) px-1 font-mono text-[0.6875rem] leading-4 font-medium tabular-nums"
       style={{ left: x, top: y, translate: `${shifts[anchor]} -50%` }}
     >
-      <span className={inks[tone]}>{children}</span>
+      <Ink tone={tone}>{children}</Ink>
     </span>
   );
 }

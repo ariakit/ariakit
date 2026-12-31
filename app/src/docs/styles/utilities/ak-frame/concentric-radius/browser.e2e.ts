@@ -5,7 +5,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ id, test }) => {
   test("figure @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       const figure = page.getByRole("figure");
-      await test.expect(figure.locator("[data-measure-label]")).toHaveCount(3);
+      await test.expect(figure.locator("svg circle")).not.toHaveCount(0);
       await visual(getCapture(figure, colorScheme, { item: `${id}/figure` }));
     });
   });

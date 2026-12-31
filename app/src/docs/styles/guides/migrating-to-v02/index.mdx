@@ -1,29 +1,25 @@
 ---
 title: Migrating to v0.2
-description: All breaking changes of the @ariakit/tailwind plugin since v0.1, and how to update your classes.
+description: How to update your classes from v0.1.
 order: 4
 ---
 
-This guide covers all breaking changes for users of the `@ariakit/tailwind` plugin.
+Four changes explain most of this page:
 
-## General principles
-
-1. **Explicit base classes.** Utilities like `ak-layer`, `ak-frame`, `ak-text`, and `ak-outline` must now appear as base classes before their modifiers.
-2. **Slash to hyphen.** Opacity/value syntax changes from `/N` to `-N`. Text opacity moves from `ak-text/80` to `ak-ink-80`.
-3. **Explicit longhands for custom properties.** Overloaded shorthand utilities still need typed arbitrary value hints when a shorthand accepts multiple value kinds, such as `ak-layer-(color:--var)` for colors or `ak-layer-(number:--var)` for lightness offsets. For `ak-edge-*`, `ak-text-*`, and `ak-outline-*`, use explicit longhands for custom properties, such as `ak-edge-alpha-(--alpha)`, `ak-text-push-(--value)`, and `ak-outline-push-(--value)`. Custom-property values are raw CSS values, so use normalized values like `0.2` instead of scaled utility tokens like `20`.
-4. **Unified `--ak-edge`.** The CSS variables `--ak-layer-border`, `--ak-border`, `--ak-ring`, and `--ak-layer-ring` are all replaced by `--ak-edge`.
-
----
+1. **A base class comes first.** `ak-layer`, `ak-frame`, `ak-text`, and `ak-outline` are now needed before their other utilities.
+2. **A hyphen replaces the slash.** `/N` is now `-N`. The strength of text moves from `ak-text/80` to `ak-ink-80`.
+3. **Custom properties use the long name.** Write `ak-layer-color-(--x)`, `ak-edge-alpha-(--x)`, `ak-text-push-(--x)`, or `ak-outline-push-(--x)`. The property holds the raw CSS value, such as `0.2` and not `20`. `ak-layer-*` also still takes a type, such as `ak-layer-(color:--x)` or `ak-layer-(number:--x)`.
+4. **One variable for edges.** `--ak-edge` replaces `--ak-layer-border`, `--ak-border`, `--ak-ring`, and `--ak-layer-ring`.
 
 ## Layer
 
-### `ak-layer` is now required as an explicit base class
+### `ak-layer` comes first
 
-All layer modifier utilities (`ak-layer-*`) now require the `ak-layer` base class to be present. Previously, compound layer utilities implicitly included the layer setup.
+Every `ak-layer-*` utility now needs `ak-layer` on the same element. Before, some of them included it.
 
 ### `ak-layer-current` → `ak-layer`
 
-The `ak-layer-current` utility (which inherited the current background) is removed. Bare `ak-layer` now does this.
+`ak-layer-current` kept the color of the surface around it. `ak-layer` alone now does this.
 
 ```diff
 - ak-layer-current
@@ -32,7 +28,7 @@ The `ak-layer-current` utility (which inherited the current background) is remov
 
 ### `ak-layer-pop` → `ak-layer ak-layer-6`
 
-The `ak-layer-pop` shorthand (a subtle lighten) is decomposed into base + explicit lightness step.
+Write the step as a number. One `pop` is 6.
 
 ```diff
 - ak-layer-pop
@@ -50,7 +46,7 @@ The `ak-layer-pop` shorthand (a subtle lighten) is decomposed into base + explic
 
 ### `ak-layer-down` → `ak-layer ak-layer-darken-6`
 
-The `ak-layer-down` shorthand (darken) is decomposed.
+Write the step as a number here too.
 
 ```diff
 - ak-layer-down
@@ -60,9 +56,9 @@ The `ak-layer-down` shorthand (darken) is decomposed.
 + ak-layer ak-layer-darken-3
 ```
 
-### `ak-layer` (old implicit lighten) → `ak-layer ak-layer-lighten-6`
+### `ak-layer` in popovers and inputs → `ak-layer ak-layer-lighten-6`
 
-In contexts where bare `ak-layer` previously implied a subtle lighten (e.g., popovers, inputs, checkboxes), the lighten amount must now be explicit.
+In popovers, inputs, and checkboxes, `ak-layer` alone made the surface a little lighter. Now you say by how much.
 
 ```diff
 - ak-layer
@@ -71,7 +67,7 @@ In contexts where bare `ak-layer` previously implied a subtle lighten (e.g., pop
 
 ### `ak-layer-hover` → `ak-layer hover:ak-state-6`
 
-The hover layer shorthand is replaced by `ak-state-N` for interactive state lightness.
+A state, such as hover, now has its own utility.
 
 ```diff
 - ak-layer-hover
@@ -81,32 +77,27 @@ The hover layer shorthand is replaced by `ak-state-N` for interactive state ligh
 + ak-layer hover:ak-state-3
 ```
 
-When the element already has `ak-layer`, only `hover:ak-state-6` needs to be added.
+When the element already has `ak-layer`, add only `hover:ak-state-6`.
 
 ### `ak-layer-contrast-primary` → `ak-layer ak-layer-primary ak-layer-contrast`
 
-Compound contrast layer utilities are decomposed into color + parent-relative contrast.
-
-In v0.1, `ak-layer-contrast-<color>` adjusted the color's lightness to contrast against the **parent** layer. A trailing number set the selected color's lightness level before automatic parent contrast. The `0` level kept the theme color unchanged, but it did not set or disable contrast.
-
-In v0.2, this is handled by `ak-layer-contrast` (base) + optionally `ak-layer-contrast-N` (amount). The base utility uses container queries to derive contrast direction from the parent layer's lightness and includes a default contrast amount of 30. The amount sets a minimum contrast ratio against the parent layer: the default keeps 3:1.
+The color and the contrast are now two utilities. `ak-layer-contrast` moves the color away from the surface around it, and keeps at least 3:1. `ak-layer-contrast-N` sets another amount, and the default is 30.
 
 ```diff
 - ak-layer-contrast-primary
 + ak-layer ak-layer-primary ak-layer-contrast
 ```
 
-The v0.1 trailing `0` can be omitted while preserving parent contrast:
+In v0.1, a number at the end set the lightness of the color before its contrast. Leave out a `0`:
 
 ```diff
 - ak-layer-contrast-secondary-0
 + ak-layer ak-layer-secondary ak-layer-contrast
 ```
 
-`ak-layer-contrast-N` overrides the default contrast amount. Higher values set a target farther from the parent's lightness. A value of `0` targets the parent's own lightness and may still move a color to the parent-selected side. To migrate a color without parent-directed contrast, omit both contrast utilities:
+To use the color without a contrast, leave out both contrast utilities, because `ak-layer-contrast-0` can still move it. A color of a middle lightness [moves a little anyway](/tailwind/styles/ak-layer/#raised-recessed-or-just-different):
 
 ```diff
-  <!-- Keep the color without parent-directed contrast -->
 - ak-layer-secondary
 + ak-layer ak-layer-secondary
 ```
@@ -120,14 +111,14 @@ The v0.1 trailing `0` can be omitted while preserving parent contrast:
 
 ### `ak-layer-(--var)` → `ak-layer ak-layer-color-(--var)`
 
-Custom color layers can use the explicit color longhand.
+A color from a custom property uses the long name.
 
 ```diff
 - ak-layer-(--my-color)
 + ak-layer ak-layer-color-(--my-color)
 ```
 
-The overloaded `ak-layer-*` shorthand also still accepts typed custom properties:
+The short name still works with a type:
 
 ```html
 <div class="ak-layer ak-layer-(color:--my-color)"></div>
@@ -135,57 +126,52 @@ The overloaded `ak-layer-*` shorthand also still accepts typed custom properties
 
 ### `ak-layer-pop-(--var)` → `ak-layer ak-layer-offset-(--var)`
 
-Custom pop values can use the explicit offset longhand.
+A step from a custom property uses the long name.
 
 ```diff
 - ak-layer-pop-(--depth)
 + ak-layer ak-layer-offset-(--depth)
 ```
 
-The `--depth` value should be a raw normalized offset such as `0.2`, not `20`.
+`--depth` holds the raw value, such as `0.2` and not `20`.
 
-### Variant prefixes on modifier classes
+### Variants
 
-When `ak-layer` is already on the element unconditionally, variant-prefixed modifiers work without re-applying `ak-layer`:
+When the element always has `ak-layer`, add the variant only to the other utility:
 
 ```diff
-  <!-- ak-layer already present — just add the modifier with a variant -->
 - ak-layer hover:ak-layer hover:ak-layer-6
 + ak-layer hover:ak-layer-6
 
-  <!-- Different modifiers in light/dark — no need to reset with ak-light:ak-layer -->
+  <!-- Only on a dark surface: no reset for the light one -->
 - ak-layer ak-layer-lighten-3 ak-light:ak-layer
 + ak-layer ak-dark:ak-layer-lighten-3
 
-  <!-- Different darken per mode -->
+  <!-- Another step on each surface -->
 - ak-layer ak-layer-darken-6 ak-light:ak-layer ak-light:ak-layer-darken-3
 + ak-layer ak-dark:ak-layer-darken-6 ak-light:ak-layer-darken-3
 ```
 
-When `ak-layer` is NOT already on the element and should only appear conditionally, the variant prefix IS needed on `ak-layer`:
+When the element is a surface only sometimes, `ak-layer` needs the variant too:
 
 ```html
-<!-- No base ak-layer — need it on hover for background to appear -->
 <div class="hover:ak-layer hover:ak-layer-6">...</div>
 
-<!-- No base ak-layer — need it on data-open for background to appear -->
 <div class="data-open:ak-layer data-open:ak-layer-6">...</div>
 ```
 
-`ak-state-*` is different from conditional `ak-layer-*` modifiers: these utilities require the static `ak-layer` class on the same element, so keep `ak-layer` unprefixed and add state modifiers with variants:
+`ak-state-*` always needs `ak-layer` without a variant:
 
 ```diff
 - hover:ak-layer hover:ak-state-6
 + ak-layer hover:ak-state-6
 ```
 
----
-
 ## Layer mix
 
 ### `ak-layer-mix-(--color)/N` → `ak-layer ak-layer-color-(--color) ak-layer-mix-N`
 
-The color is now set via `ak-layer-<color>`, and `ak-layer-mix-N` controls how much of that color is mixed into the parent. The number stays the same.
+`ak-layer-<color>` sets the color, and `ak-layer-mix-N` how much of it goes into the surface around it. The number stays the same.
 
 ```diff
 - ak-layer-mix-(--my-color)/15
@@ -198,50 +184,45 @@ The color is now set via `ak-layer-<color>`, and `ak-layer-mix-N` controls how m
 + ak-layer ak-layer-red-500 ak-layer-mix-30
 ```
 
-Note: `ak-layer-mix-<color>` enables mixing with that color. `ak-layer-mix-color-<color>` only sets the mix-color input and must be paired with `ak-layer-mix`. They are **new** v0.2 features for mixing another color into the current layer, not the migration path for the old `/N` syntax.
+`ak-layer-mix-<color>` is new, and does something else: it mixes another color into the layer. Don’t use it for the old `/N`.
 
-For custom properties on the mix utility itself, pair `ak-layer-mix` with explicit longhands:
+With custom properties, add the long names to `ak-layer-mix`:
 
 ```diff
 - ak-layer-mix-(color:--my-mix-color) ak-layer-mix-(number:--amount)
 + ak-layer-mix ak-layer-mix-color-(--my-mix-color) ak-layer-mix-amount-(--amount)
 ```
 
-The `--amount` value should be a raw CSS percentage such as `15%`.
-
----
+`--amount` holds a percentage, such as `15%`.
 
 ## Text
 
 ### `ak-text/N` → `ak-ink-N`
 
-Text opacity is now `ak-ink-N`. It is self-contained and does not require `ak-layer` on the same element.
+How strong a text is has its own utility, which doesn’t need `ak-layer` on the same element.
 
 ```diff
 - ak-text/80
 + ak-ink-80
 ```
 
-Note: the bare `ak-text-N` utility still exists but now pushes text lightness away from the parent layer for contrast. It no longer sets text alpha. Use `ak-text-l-N` if you need directional absolute lightness.
+`ak-text-N` still exists, but it now moves the text further from its surface. To set the lightness, use `ak-text-l-N`. The contrast can still move it.
 
-### Bare `ak-text` for opacity reset → `ak-ink-100`
+### `ak-text` for full strength → `ak-ink-100`
 
-In v0.1, bare `ak-text` was sometimes used to reset text opacity inherited from a parent's `ak-text/N`. In v0.2, text opacity is controlled by `ak-ink-N`. Resetting it to full opacity uses `ak-ink-100`.
+To bring quiet text back to full strength, use `ak-ink-100`.
 
 ```diff
 - ak-text
 + ak-ink-100
 
-  <!-- Conditional reset -->
 - data-active:ak-text
 + data-active:ak-ink-100
 ```
 
 ### `ak-text-COLOR/N` → `ak-text ak-text-COLOR`
 
-Color text now requires the `ak-text` base class. The `/N` modifier in v0.1 controlled lightness contrast — how far the text color was pushed away from the background for readability (default `/75`, minimum `53` in LCH). In v0.2, contrast is handled automatically with a minimum floor, so the modifier can be dropped in most cases.
-
-If you need to increase contrast beyond the default, add `ak-text-N` alongside the color class, where `N` represents extra lightness push away from the parent layer. Values at or below the old default of `/75` should simply be dropped — the new automatic minimum handles them. Use `ak-text-l-N` only when you need to set directional absolute lightness explicitly.
+The number after the slash was the contrast. Text now keeps a readable contrast without one, so leave it out, up to the old default of `/75`. For more contrast than that, add `ak-text-N`.
 
 ```diff
 - ak-text-primary/0
@@ -265,18 +246,18 @@ If you need to increase contrast beyond the default, add `ak-text-N` alongside t
 
 ### `ak-text-(--var)` → `ak-text ak-text-color-(--var)`
 
-Custom color text can use the explicit color longhand.
+A color from a custom property uses the long name.
 
 ```diff
 - ak-text-(--my-color)
 + ak-text ak-text-color-(--my-color)
 ```
 
-For custom push values, use `ak-text-push-(--value)` instead of `ak-text-(number:--value)`. The `--value` custom property should contain a raw normalized value such as `0.25`.
+For the contrast, `ak-text-push-(--x)` replaces `ak-text-(number:--x)`. The property holds the raw value, such as `0.25`.
 
----
+## Edge
 
-## Edge (border/ring)
+Every `ak-edge-*` utility now needs `ak-layer` on the same element. Without it, the edge has the color of the text.
 
 ### `ak-edge/N` → `ak-layer ak-edge-N`
 
@@ -294,27 +275,18 @@ For custom push values, use `ak-text-push-(--value)` instead of `ak-text-(number
 
 ### `ak-edge-contrast-primary` → `ak-layer ak-edge-primary ak-edge-raw`
 
-In v0.1, `ak-edge-contrast-<color>` set the edge to a solid color with lightness adjusted for contrast against the layer background. In v0.2, `ak-edge-<color>` sets the color and `ak-edge-raw` locks it to full opacity with no lightness push, matching the old solid behavior.
+`ak-edge-<color>` sets the color, and `ak-edge-raw` uses it exactly. It’s short for `ak-edge-100 ak-edge-push-0`: fully opaque, and not moved away from the surface.
 
 ```diff
 - ak-edge-contrast-primary
 + ak-layer ak-edge-primary ak-edge-raw
 ```
 
-To keep a contrast adjustment, add [`ak-edge-contrast`](/tailwind/styles/ak-edge/#contrast-floor). It moves the lightness of the color toward a 3:1 floor against the parent layer, which it aims a little over. A bare `ak-edge-contrast` from v0.1 now applies this floor too.
+To keep a contrast too, add [`ak-edge-contrast`](/tailwind/styles/ak-edge/#a-card-can-be-faint-a-field-cant). It now keeps 3:1 with the surface around the element, also where you used it without a color in v0.1.
 
-`ak-edge-raw` is shorthand for `ak-edge-100 ak-edge-push-0` — use it when you want the color to be applied exactly as specified. For other combinations, `ak-edge-N` controls alpha (`100` = opaque) and `ak-edge-push-N` controls how far the edge lightness is pushed away from the layer (`0` = the color's natural lightness).
+`ak-edge-alpha-(--x)` replaces `ak-edge-(number:--x)`. The property holds the raw value, such as `0.4`.
 
-For custom alpha values, use `ak-edge-alpha-(--alpha)` instead of `ak-edge-(number:--alpha)`. The `--alpha` custom property should contain a raw alpha value such as `0.4`.
-
-`ak-edge-*` utilities now require the static `ak-layer` class on the same element:
-
-```diff
-- ak-edge-15
-+ ak-layer ak-edge-15
-```
-
-### CSS variable renames (color)
+### New names of variables
 
 | Old                 | New         |
 | ------------------- | ----------- |
@@ -323,28 +295,26 @@ For custom alpha values, use `ak-edge-alpha-(--alpha)` instead of `ak-edge-(numb
 | `--ak-ring`         | `--ak-edge` |
 | `--ak-layer-ring`   | `--ak-edge` |
 
-Update any inline references (e.g., `stroke-(--ak-layer-border)` → `stroke-(--ak-edge)`).
+Change them in your classes too, such as `stroke-(--ak-layer-border)` to `stroke-(--ak-edge)`.
 
-### Width utility renames
+### New names of utilities
 
 | Old         | New               |
 | ----------- | ----------------- |
 | `ak-border` | `ak-frame-border` |
 | `ak-ring`   | `ak-frame-ring`   |
 
-The corresponding CSS variables `--ak-frame-border` and `--ak-frame-ring` are unchanged.
-
----
+The variables `--ak-frame-border` and `--ak-frame-ring` keep their names.
 
 ## Frame
 
-### `ak-frame` is now required as an explicit base class
+### `ak-frame` comes first
 
-All frame shape utilities require the `ak-frame` base class.
+Every `ak-frame-*` utility now needs `ak-frame` on the same element.
 
-### Frame presets now use a `/token` suffix
+### `ak-frame-NAME` → `ak-frame ak-frame-NAME/NAME`
 
-Frame shape presets include a `/name` suffix that sets the token scope for padding and radius.
+The first name sets the radius, and the name after the slash sets the padding.
 
 ```diff
 - ak-frame-field
@@ -365,7 +335,7 @@ Frame shape presets include a `/name` suffix that sets the token scope for paddi
 
 ### `ak-frame/N` → `ak-frame ak-frame-p-N`
 
-Padding is now a separate utility.
+The padding has its own utility.
 
 ```diff
 - ak-frame/2
@@ -374,14 +344,14 @@ Padding is now a separate utility.
 
 ### `ak-frame-cover/N` → `ak-frame ak-frame-cover ak-frame-p-N`
 
-The slash syntax for padding on cover utilities is split.
+The padding has its own utility here too.
 
 ```diff
 - ak-frame-cover/1.5
 + ak-frame ak-frame-cover ak-frame-p-1.5
 ```
 
-When used with variant prefixes, the prefix must be applied to **each** split utility:
+Add a variant to each of them:
 
 ```diff
 - sm:ak-frame-cover/1
@@ -397,7 +367,7 @@ When used with variant prefixes, the prefix must be applied to **each** split ut
 
 ### `ak-frame-force-TYPE` → `ak-frame ak-frame-force ak-frame-TYPE/TYPE`
 
-The force modifier is now a separate utility.
+`force` has its own utility.
 
 ```diff
 - ak-frame-force-dialog
@@ -409,7 +379,7 @@ The force modifier is now a separate utility.
 
 ### `ak-frame-overflow` → `ak-frame ak-frame-cover`
 
-`ak-frame-overflow` has been removed. Use `ak-frame-cover` instead — it now automatically handles padding and border combinations, collapsing shared borders when both parent and child have them.
+`ak-frame-cover` replaces it. It also joins the border of the part with the one of its frame.
 
 ```diff
 - ak-frame-overflow
@@ -419,16 +389,14 @@ The force modifier is now a separate utility.
 + ak-frame ak-frame-cover ak-frame-p-1
 ```
 
-### Frame preset padding overrides require explicit `ak-frame`
+### `ak-frame-field/N` → `ak-frame ak-frame-field/N`
 
-In v0.1, frame preset padding overrides such as `ak-frame-field/1` worked without a separate base class because the preset utility also initialized frame setup. In v0.2, add `ak-frame` explicitly before the modifier so the frame context is initialized.
+`ak-frame-field/1` needs `ak-frame` too.
 
 ```diff
 - ak-frame-field/1
 + ak-frame ak-frame-field/1
 ```
-
----
 
 ## Outline
 
@@ -438,8 +406,6 @@ In v0.1, frame preset padding overrides such as `ak-frame-field/1` worked withou
 - ak-outline-primary
 + ak-outline ak-outline-primary
 ```
-
----
 
 ## Bordering
 
