@@ -18,8 +18,11 @@ import {
   addTeam,
   clickMenuItem,
   createVisitor,
+  deleteAccount,
   getSignOut,
   openAccount,
+  openMoreActions,
+  openPersonMenu,
   password,
   readCode,
   readEmail,
@@ -49,6 +52,11 @@ function getPassword(page: Page, name = "Password") {
 
 function getContinue(page: Page) {
   return page.getByRole("button", { name: "Continue", exact: true });
+}
+
+/** The state of a person in the table of a team, in the column for it. */
+function getState(page: Page, state: string) {
+  return page.getByRole("cell", { name: state, exact: true });
 }
 
 /** Comes back to the page after a minute, so it reads the account again. */
@@ -144,15 +152,15 @@ test("create an account, add a password, sign in with it, and delete it", async 
   await getPassword(page).fill(password);
   await submit.click();
 
-  await page.getByRole("button", { name: "Delete account…" }).click();
+  await deleteAccount(page);
   const dialog = page.getByRole("dialog");
   await expect(getPassword(page)).toBeFocused();
   await getPassword(page).fill("not the password");
-  const deleteAccount = dialog.getByRole("button", { name: "Delete account" });
-  await deleteAccount.click();
+  const confirm = dialog.getByRole("button", { name: "Delete account" });
+  await confirm.click();
   await expect(dialog.getByText("The password is not correct.")).toBeVisible();
   await getPassword(page).fill(password);
-  await deleteAccount.click();
+  await confirm.click();
   const deleted = page.getByRole("heading", {
     name: "Your account is deleted",
   });
@@ -185,10 +193,11 @@ test("an account without a password goes after a sign-out on all devices", async
   const email = await createVisitor(page);
   await page.goto("/sign-in/");
   await signIn(page, email);
-  await page.getByRole("button", { name: "Sign out on all devices" }).click();
+  await openMoreActions(page);
+  await clickMenuItem(page, "Sign out on all devices");
   await expect(page).toHaveURL("/sign-in/");
   await signIn(page, email);
-  await page.getByRole("button", { name: "Delete account…" }).click();
+  await deleteAccount(page);
   const dialog = page.getByRole("dialog");
   await expect(getPassword(page)).toBeHidden();
   await dialog.getByRole("button", { name: "Delete account" }).click();
@@ -201,7 +210,7 @@ test("a page deletes only the account that it shows", async ({ page }) => {
   test.slow();
   const email = await createVisitor(page);
   await signUp(page, email);
-  await page.getByRole("button", { name: "Delete account…" }).click();
+  await deleteAccount(page);
   // Another person signs in, and the old page stays open.
   const otherPage = await page.context().newPage();
   const otherEmail = await createVisitor(otherPage);
@@ -259,7 +268,7 @@ test("a saved password shows without an answer about the account", async ({
   await expect(
     page.getByRole("button", { name: "Change your password" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Delete account…" }).click();
+  await deleteAccount(page);
   await expect(getPassword(page)).toBeFocused();
 });
 
@@ -274,12 +283,13 @@ test("a sign-in returns to the page that asked for it", async ({ page }) => {
     .getByRole("link", { name: "Plus", exact: true })
     .click();
   await expect(getSignOut(page)).toBeVisible();
-  await page.getByRole("link", { name: "Back to site" }).click();
-  await expect(page).toHaveURL(CLI_GUIDE_PATH);
-  // Another link of the site also opens a new document.
+  // A link between the account and the site opens a new document.
   await page.evaluate(() => Object.assign(window, { kept: true }));
-  await page.getByRole("link", { name: "Ariakit Plus" }).first().click();
-  await expect(getSignOut(page)).toBeVisible();
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: "Pricing", exact: true })
+    .click();
+  await expect(page).toHaveURL("/pricing/");
   expect(await page.evaluate(() => "kept" in window)).toBe(false);
   await page.goto("/sign-in/?next=https://example.com/");
   await expect(page).toHaveURL("/plus/");
@@ -334,7 +344,7 @@ test("a person joins a team with the invitation of its owner", async ({
 
   const oldPage = await page.context().newPage();
   await oldPage.goto(page.url());
-  await expect(oldPage.getByText("Invited", { exact: true })).toBeVisible();
+  await expect(getState(oldPage, "Invited")).toBeVisible();
   await memberPage.reload();
   const question = memberPage.getByRole("region", {
     name: "Join The first team?",
@@ -344,7 +354,7 @@ test("a person joins a team with the invitation of its owner", async ({
   );
   // The person can also buy a license, and gets to the settings.
   await expect(
-    memberPage.getByRole("group", { name: "License" }),
+    memberPage.getByRole("link", { name: "Get Personal" }),
   ).toBeVisible();
   await expect(getSignOut(memberPage)).toBeVisible();
   await question.getByRole("button", { name: /^Accept/ }).click();
@@ -370,7 +380,7 @@ test("a person joins a team with the invitation of its owner", async ({
   await expect(
     oldPage.getByText("This person already has a seat."),
   ).toBeVisible();
-  await expect(oldPage.getByText("Invited", { exact: true })).toBeHidden();
+  await expect(getState(oldPage, "Invited")).toBeHidden();
   await page
     .getByRole("button", { name: `Actions for ${memberEmail}` })
     .click();
@@ -406,7 +416,7 @@ test("a person tells apart two teams with the same name", async ({
     .click();
   await clickMenuItem(memberPage, "Free your seat");
   await expect(
-    memberPage.getByRole("region", { name: "Team", exact: true }),
+    memberPage.getByRole("region", { name: "People" }),
   ).toBeFocused();
   for (const button of await decline.all()) {
     const name = (await button.textContent()) ?? "";
@@ -425,12 +435,16 @@ test("a person tells apart two teams with the same name", async ({
   await memberPage.getByRole("button", { name: /^Accept/ }).click();
   await expect(decline).toHaveCount(0);
   await expect(
-    memberPage.getByRole("region", { name: "Design" }),
-  ).toBeFocused();
-  await memberPage.getByRole("button", { name: "your licenses" }).click();
+    memberPage.getByRole("heading", { level: 1, name: "Design" }),
+  ).toBeVisible();
   await expect(
-    memberPage.getByRole("menuitem", { name: "Design" }),
-  ).toHaveCount(1);
+    memberPage.getByRole("region", { name: "Connect your agent" }),
+  ).toBeFocused();
+  await expect(
+    memberPage
+      .getByRole("navigation", { name: "Your licenses" })
+      .getByRole("link", { name: /^Design/ }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("an invitation shows in the account that is open", async ({
@@ -465,7 +479,7 @@ test("an invitation shows in the account that is open", async ({
   // Without the invitation, the licenses come first.
   await invitation.getByRole("button", { name: /^Decline/ }).click();
   await expect(
-    memberPage.getByRole("region", { name: "Licenses" }),
+    memberPage.getByRole("region", { name: "License" }),
   ).toBeFocused();
   await invite();
 
@@ -478,7 +492,7 @@ test("an invitation shows in the account that is open", async ({
     memberPage.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
   // The seat did not use the code.
-  await memberPage.getByRole("button", { name: "Go to your account" }).click();
+  await memberPage.getByRole("link", { name: "Go to your account" }).click();
   await expect(memberPage).toHaveURL(`/plus/?id=${teamId}&code=LATER`);
 
   // A seat is not a team of the person, who can still buy a license.
@@ -571,7 +585,7 @@ test("a late answer about one person does not show to the next one", async ({
   await returnToPage(page);
   const settings = page.getByRole("region", { name: "Account" });
   await expect(settings).toContainText(otherEmail);
-  const licenses = page.getByRole("group", { name: "License" });
+  const licenses = page.getByRole("link", { name: "Get Personal" });
   await expect(licenses).toBeVisible();
   changed.resolve();
   // The page gives up on an answer that takes too long, and then this test
@@ -584,7 +598,7 @@ test("a late answer about one person does not show to the next one", async ({
     page.getByText("This invitation does not work anymore"),
   ).toBeHidden();
   await expect(
-    page.getByRole("button", { name: /your licenses/ }),
+    page.getByRole("region", { name: "Connect your agent" }),
   ).toBeHidden();
 });
 
@@ -593,6 +607,7 @@ test("a late page does not bring back a canceled invitation", async ({
 }) => {
   const email = await createVisitor(page);
   await signUp(page, email);
+  await addPurchase(email, "personal");
   const teamId = await addTeam("Design", [email]);
   await page.reload();
   await page
@@ -611,8 +626,10 @@ test("a late page does not bring back a canceled invitation", async ({
     await canceled.promise;
     await route.fulfill({ response });
   });
-  await page.getByRole("button", { name: /your licenses/ }).click();
-  await clickMenuItem(page, "Design");
+  await page
+    .getByRole("navigation", { name: "Your licenses" })
+    .getByRole("link", { name: /^Design/ })
+    .click();
   await read.promise;
   await actions.click();
   await clickMenuItem(page, "Cancel the invitation");
@@ -682,7 +699,7 @@ test("an invitation that ends does not surprise either person", async ({
   };
   await send({ action: "invite", teamId, email: memberEmail });
   await page.reload();
-  const invited = page.getByText("Invited", { exact: true });
+  const invited = getState(page, "Invited");
   await expect(invited).toBeVisible();
 
   // A payment that needs an answer shows first, and the invitation with it.
@@ -740,12 +757,12 @@ test("the owner of a team renames it, passes it on, and leaves", async ({
   ).toBeVisible();
 
   // Each button is gone after its action, so the box has the focus.
-  const team = page.getByRole("region", { name: "Team", exact: true });
+  const team = page.getByRole("region", { name: "People" });
   await page.getByRole("button", { name: "Actions for your seat" }).click();
   await clickMenuItem(page, "Free your seat");
-  await expect(page.getByText("You, without a seat")).toBeVisible();
+  await expect(getState(page, "Owner, without a seat")).toBeVisible();
   await page.getByRole("button", { name: "Take a seat" }).click();
-  await expect(page.getByText("You, without a seat")).toBeHidden();
+  await expect(getState(page, "Owner, without a seat")).toBeHidden();
   await expect(team).toBeFocused();
   const addPassword = page.getByRole("button", { name: "Add a password" });
   await addPassword.click();
@@ -753,7 +770,7 @@ test("the owner of a team renames it, passes it on, and leaves", async ({
   await expect(addPassword).toBeFocused();
 
   // The account of the owner of an active team cannot go.
-  await page.getByRole("button", { name: "Delete account…" }).click();
+  await deleteAccount(page);
   await expect(
     page.getByRole("dialog", { name: "You own Compiler crew" }),
   ).toBeVisible();
@@ -868,6 +885,8 @@ test("the bot check asks for a click while a request needs it", async ({
   await expect(page.getByText(/^Confirm that you are not a bot/)).toBeVisible();
   await human.click();
   await expect(getCode(page)).toBeVisible();
+  // The step before has a check of its own until it is gone.
+  await expect(page.locator("[data-leaving]")).toHaveCount(0);
   await expect(human).toBeAttached();
   await expect(human).toBeHidden();
   // Another email is possible after 30 seconds.
@@ -908,27 +927,36 @@ test("a cancel at GitHub leads back to the step of the person", async ({
   await expect(page).toHaveURL(/\/plus\/checkout\/team\/sign-in\/\?error=/);
 });
 
-test("the sign-in has its size before the scripts of the page run", async ({
+test("the page has its place before its scripts run", async ({
+  page,
   browser,
 }) => {
-  await using context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
+  await createVisitor(page);
+  const options = { viewport: { width: 1280, height: 800 } };
+  await using context = await browser.newContext({
+    ...options,
+    javaScriptEnabled: false,
+  });
+  const plainPage = await context.newPage();
+  await page.setViewportSize(options.viewport);
   // GitHub returns to this address after a cancel, so the box has an error too.
-  await page.goto("/sign-in/?error=access_denied");
-  await expect(page.getByText("You did not finish the sign-in.")).toBeVisible();
-  const box = await page.locator("[data-step] section").boundingBox();
-  const field = await page.locator("input[name=email]").boundingBox();
-  const button = await page
-    .locator("button", { hasText: "Continue" })
-    .boundingBox();
-  const padding = 33;
-  expect(field?.width).toBeCloseTo((box?.width ?? 0) - 2 * padding, 0);
-  // The box hides what is outside of it.
-  const end = (button?.y ?? Infinity) + (button?.height ?? 0);
-  expect(end).toBeLessThan((box?.y ?? 0) + (box?.height ?? 0));
-  // This page first scrolls to the open step, and must not wait for that long.
-  await page.goto("/plus/checkout/team/sign-in/");
-  await expect(page.locator("main")).toHaveCSS("opacity", "1");
+  for (const path of [
+    "/sign-in/?error=access_denied",
+    "/plus/checkout/team/sign-in/",
+  ]) {
+    const boxes = [];
+    for (const current of [plainPage, page]) {
+      await current.goto(path);
+      if (current === page) await waitForScripts(page);
+      const field = current.locator("input[name=email]");
+      await expect(field).toBeVisible();
+      // Without scripts, a line above the page says that it needs them.
+      const top = await current.locator("[data-plus-page]").boundingBox();
+      const box = await field.boundingBox();
+      boxes.push({ ...box, y: (box?.y ?? 0) - (top?.y ?? 0) });
+    }
+    expect(boxes[0]).toEqual(boxes[1]);
+  }
 });
 
 test("a button of the account waits for the scripts of the page", async ({
@@ -944,7 +972,49 @@ test("a button of the account waits for the scripts of the page", async ({
   });
   const plainPage = await context.newPage();
   await plainPage.goto("/plus/");
+  // An inert button does nothing, also for a screen reader.
   await expect(
-    plainPage.locator("header [inert] button[title='Your account']"),
+    plainPage.locator("[inert] button", { hasText: "Sign out" }),
   ).toBeVisible();
+  const inertCorner = "header button[inert]";
+  await expect(
+    plainPage.locator(inertCorner, { hasText: email }),
+  ).toBeVisible();
+
+  // The corner of the top bar has a script of its own, and signs out with the
+  // one of the page.
+  const loaded = Promise.withResolvers<void>();
+  await page.route("**/plus-page.react*", async (route) => {
+    await loaded.promise;
+    await route.fallback();
+  });
+  await page.goto("/plus/");
+  await expect(
+    page.getByRole("banner").locator("astro-island[ssr]"),
+  ).toHaveCount(0);
+  await expect(page.locator(inertCorner, { hasText: email })).toBeVisible();
+  loaded.resolve();
+  await openPersonMenu(page);
+  await clickMenuItem(page, "Sign out");
+  await expect(page).toHaveURL("/sign-in/");
+});
+
+test("the focus stays in the sign-in on a phone", async ({ browser }) => {
+  await using context = await browser.newContext({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  const email = await createVisitor(page);
+  await page.goto("/sign-in/");
+  await waitForScripts(page);
+  // The keyboard would cover the other ways to sign in.
+  await expect(getEmail(page)).not.toBeFocused();
+  await getEmail(page).fill(email);
+  await getContinue(page).click();
+  await expect(getCode(page)).toBeFocused();
+  await page.getByRole("link", { name: "Use another address" }).click();
+  await expect(getEmail(page)).toHaveValue(email);
+  await expect(page.getByRole("region", { name: "Account" })).toBeFocused();
 });

@@ -9,8 +9,8 @@
  */
 import { and, eq } from "drizzle-orm";
 import { account } from "./auth-schema.ts";
-import { getBillingCustomerId, hasPersonalLicense } from "./checkout.ts";
-import { pendingCheckout, team } from "./db-schema.ts";
+import { getBillingCustomerId } from "./checkout.ts";
+import { pendingCheckout, purchase, team } from "./db-schema.ts";
 import type { Database } from "./fulfillment.ts";
 import { getLogins } from "./logins.ts";
 import type { Membership, PlusAccount, SignInMethods } from "./membership.ts";
@@ -30,6 +30,30 @@ async function getSignInMethods(
     providers: (["github", "google"] as const).filter((id) => ids.has(id)),
     password: ids.has("credential"),
   };
+}
+
+/** The personal license of a person, if any. */
+async function getPersonalMemberships(
+  database: Database,
+  userId: string,
+): Promise<Membership[]> {
+  const rows = await database
+    .select({ since: purchase.createdAt })
+    .from(purchase)
+    .where(
+      and(
+        eq(purchase.userId, userId),
+        eq(purchase.license, "personal"),
+        eq(purchase.status, "active"),
+      ),
+    )
+    .orderBy(purchase.createdAt)
+    .limit(1);
+  return rows.map(({ since }) => ({
+    id: "personal",
+    license: "personal",
+    since: since.getTime(),
+  }));
 }
 
 /** The payments of a person that wait for a bank. */
@@ -58,9 +82,9 @@ export async function getPlusAccount(
   const userId = person.id;
   // Before the queries, so that a change after them is always newer.
   const readAt = Date.now();
-  const [hasPersonal, teams, pending, invitations, logins, methods, customer] =
+  const [personal, teams, pending, invitations, logins, methods, customer] =
     await Promise.all([
-      hasPersonalLicense(database, userId),
+      getPersonalMemberships(database, userId),
       getTeams(database, userId),
       getPendingMemberships(database, userId),
       getUserInvitations(database, person),
@@ -68,9 +92,6 @@ export async function getPlusAccount(
       getSignInMethods(database, userId),
       getBillingCustomerId(database, userId),
     ]);
-  const personal: Membership[] = hasPersonal
-    ? [{ id: "personal", license: "personal" }]
-    : [];
   // The page shows the first one, unless its address names another one.
   const ownTeams = teams.filter(({ owner }) => owner);
   const otherTeams = teams.filter(({ owner }) => !owner);

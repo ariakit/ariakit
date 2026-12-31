@@ -7,18 +7,26 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import type { BadgeProps } from "@ariakit/ui/components/badge.ariakit.react";
+import {
+  Badge,
+  BadgeLabel,
+  BadgeSlot,
+} from "@ariakit/ui/components/badge.ariakit.react";
+import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { cx } from "clava";
+import { Check } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { formatPrice, getPriceFormat, toWholePrice } from "#app/lib/money.ts";
-import type { OfferPromotion } from "#app/lib/offer.ts";
+import type { Offer, OfferPromotion } from "#app/lib/offer.ts";
 import { RollingNumber } from "#app/plus/ui/components/rolling-number.ariakit.react.tsx";
 
 // The pages about Ariakit Plus and the checkout share these parts, so a price
 // and a promotion look the same before and after the click.
 
 /** The mark of a promotion. */
-export function TagIcon({ className, ...props }: ComponentProps<"svg">) {
+function TagIcon({ className, ...props }: ComponentProps<"svg">) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -59,6 +67,77 @@ export function Price({ amount, currency, className, ...props }: PriceProps) {
         />
       </span>
     </span>
+  );
+}
+
+/** A price as the largest thing around it. */
+export function PriceText({ className, ...props }: PriceProps) {
+  return (
+    <Price
+      className={cx("leading-none font-medium tracking-[-0.045em]", className)}
+      {...props}
+    />
+  );
+}
+
+export interface RegularPriceProps extends ComponentProps<"s"> {
+  offer: Offer;
+}
+
+/** The price before a promotion or a credit. Without one, it shows nothing. */
+export function RegularPrice({ offer, ...props }: RegularPriceProps) {
+  const { amount, total, currency } = offer;
+  if (total === amount) return null;
+  return (
+    <Text $ink={70} render={<s {...props} />}>
+      <span className="sr-only">Regular price </span>
+      {formatPrice(amount, currency)}
+    </Text>
+  );
+}
+
+export interface OfferPriceProps {
+  offer: Offer;
+  /** Sets the size of the price. */
+  className?: string;
+}
+
+/** The price of a license, with what a buyer has to know about it. */
+export function OfferPrice({ offer, className }: OfferPriceProps) {
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <PriceText
+          amount={offer.total}
+          currency={offer.currency}
+          className={className}
+        />
+        <RegularPrice offer={offer} className="text-lg" />
+      </div>
+      {offer.total > 0 && (
+        <Text $ink={70} className="text-sm">
+          once, plus tax
+        </Text>
+      )}
+    </div>
+  );
+}
+
+/** What a plan has. */
+export function PlanItems({ items }: { items: string[] }) {
+  return (
+    <ul className="grid gap-2">
+      {items.map((item) => (
+        <li key={item} className="flex gap-2.5">
+          <Check
+            aria-hidden
+            strokeWidth={1.6}
+            className="mt-[0.2em] size-[1.1em] shrink-0 ak-ink-60"
+          />
+          <span className="text-pretty">{item}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -141,7 +220,7 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export interface PromoDetailProps extends Clock {
+interface PromoDetailProps extends Clock {
   promotion: OfferPromotion;
 }
 
@@ -149,7 +228,7 @@ export interface PromoDetailProps extends Clock {
  * The one fact that says how long a promotion lasts, or whom it is for. A
  * promotion without a limit has none.
  */
-export function PromoDetail({ promotion, ...clock }: PromoDetailProps) {
+function PromoDetail({ promotion, ...clock }: PromoDetailProps) {
   const { left, endsAt, code, source } = promotion;
   if (left != null) return <span className="tabular-nums">{left} left</span>;
   if (endsAt != null) {
@@ -170,6 +249,52 @@ export function PromoDetail({ promotion, ...clock }: PromoDetailProps) {
 }
 
 /** Whether `PromoDetail` shows something. */
-export function hasPromoDetail({ left, endsAt, source }: OfferPromotion) {
+function hasPromoDetail({ left, endsAt, source }: OfferPromotion) {
   return left != null || endsAt != null || source !== "sale";
+}
+
+export interface PromotionBadgeProps extends BadgeProps, Clock {
+  promotion: OfferPromotion;
+  /** The license that it is for, when that is not clear from its place. */
+  license?: string | null;
+}
+
+/** What a promotion takes off, and one fact about it. */
+export function PromotionBadge({
+  promotion,
+  license,
+  now,
+  getNow,
+  className,
+  ...props
+}: PromotionBadgeProps) {
+  const hasDetail = hasPromoDetail(promotion);
+  return (
+    <Badge
+      $text="success"
+      // The badge pushes the color of its text for a tint. This surface is
+      // neutral, so the green only needs enough contrast.
+      $textPush={0}
+      $size="md"
+      className={cx("w-fit whitespace-nowrap tabular-nums", className)}
+      {...props}
+    >
+      <BadgeSlot>
+        <TagIcon />
+      </BadgeSlot>
+      <BadgeLabel>
+        <Text $weight="semibold">
+          {getPercentText(promotion)}
+          {license && ` ${license}`}
+          {license && hasDetail && ","}
+        </Text>
+        {hasDetail && (
+          <>
+            {" "}
+            <PromoDetail promotion={promotion} now={now} getNow={getNow} />
+          </>
+        )}
+      </BadgeLabel>
+    </Badge>
+  );
 }

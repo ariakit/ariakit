@@ -9,27 +9,35 @@
  */
 import type { AvatarProps } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
+import type { ButtonProps } from "@ariakit/ui/components/button.ariakit.react";
+import {
+  Button,
+  ButtonLabel,
+  ButtonSlot,
+} from "@ariakit/ui/components/button.ariakit.react";
+import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
+import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import type { button } from "@ariakit/ui/styles/button";
 import { cx } from "clava";
-import type { ComponentProps } from "react";
-import { useSyncExternalStore } from "react";
-import type { License } from "#app/lib/license.ts";
-import { TEAM_SIZE } from "#app/lib/license.ts";
-
-export const licenseText: Record<License, { name: string; people: string }> = {
-  personal: { name: "Personal", people: "For you" },
-  team: { name: "Team", people: `Up to ${TEAM_SIZE} people` },
-};
-
-/**
- * A link to another address of these pages. The client router would load each
- * one that the pointer is over, but the server makes them for each person, and
- * the browser must not keep them.
- */
-export function PageLink(props: ComponentProps<"a">) {
-  return <a data-astro-prefetch="false" {...props} />;
-}
+import { ArrowRight } from "lucide-react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import type { CrosshairBoxProps } from "#app/components/crosshair.react.tsx";
+import { CrosshairBox } from "#app/components/crosshair.react.tsx";
 
 const subscribe = () => () => {};
+
+/**
+ * Whether the scripts of the page run. Before that, a form could go out without
+ * its bot check, and a button would do nothing.
+ */
+export function useIsReady() {
+  return useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+}
 
 /**
  * The time zone of the person, or `null` in the first render, because the
@@ -44,62 +52,192 @@ export function useTimeZone() {
   );
 }
 
-type IconProps = ComponentProps<"svg">;
+/** Writes a day in the time zone of the person. */
+export function useDateFormat(options: Intl.DateTimeFormatOptions) {
+  const timeZone = useTimeZone() ?? "UTC";
+  return new Intl.DateTimeFormat("en-US", { timeZone, ...options });
+}
 
-function Svg({ className, children, ...props }: IconProps) {
+interface UseFirstFocusOptions {
+  /** @default true */
+  enabled?: boolean;
+  /**
+   * The field is not the only way to go on, and a phone would open its keyboard
+   * over the other ones.
+   */
+  skipTouch?: boolean;
+}
+
+/**
+ * Returns a ref for the element that a person came for, such as a field, which
+ * takes the focus when it is there. Before the scripts of the page run, the
+ * element is inert and could not take it.
+ */
+export function useFirstFocus<T extends HTMLElement>({
+  enabled = true,
+  skipTouch,
+}: UseFirstFocusOptions = {}) {
+  const ref = useRef<T>(null);
+  const isReady = useIsReady();
+  useEffect(() => {
+    if (!isReady) return;
+    if (!enabled) return;
+    if (skipTouch && !matchMedia("(pointer: fine)").matches) return;
+    // The page decides itself where it scrolls.
+    ref.current?.focus({ preventScroll: true });
+  }, [isReady, enabled, skipTouch]);
+  return ref;
+}
+
+/**
+ * A link to another address of these pages. The client router would load each
+ * one that the pointer is over, but the server makes them for each person, and
+ * the browser must not keep them.
+ */
+export function PageLink(props: ComponentProps<"a">) {
+  return <a data-astro-prefetch="false" {...props} />;
+}
+
+/** Whether a click on a link opens a new tab or a new window by itself. */
+export function opensElsewhere({ metaKey, ctrlKey, shiftKey }: MouseEvent) {
+  return metaKey || ctrlKey || shiftKey;
+}
+
+export interface PageButtonProps extends ButtonProps {
+  href: string;
+  /** The button leads to the next step or to another page. */
+  arrow?: boolean;
+  children: ReactNode;
+}
+
+/** A button that goes to another address of these pages. */
+export function PageButton({
+  href,
+  arrow,
+  children,
+  ...props
+}: PageButtonProps) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      className={cx("size-[1em] shrink-0", className)}
+    <Button<typeof button>
+      // The push is for the surface of the page. It would make a color pale.
+      $lightnessPush={!props.$layer}
+      render={<PageLink href={href} />}
       {...props}
     >
-      {children}
-    </svg>
+      <ButtonLabel>{children}</ButtonLabel>
+      {arrow && (
+        <ButtonSlot>
+          <ArrowRight />
+        </ButtonSlot>
+      )}
+    </Button>
   );
 }
 
-export function AccountIcon(props: IconProps) {
+/** The room around the content of a box. */
+export const padClass = "p-8 max-sm:p-5";
+
+/** A part of the page. Two boxes with a gap of one line share the line. */
+export function Box({ className, ...props }: CrosshairBoxProps) {
   return (
-    <Svg {...props}>
-      <circle cx="12" cy="12" r="9.250" fill="currentColor" fillOpacity=".12" />
-      <circle cx="12" cy="9.750" r="3" />
-      <path d="M6.250 19c.8-2.500 3-4 5.750-4s4.950 1.500 5.750 4" />
-    </Svg>
+    <CrosshairBox
+      {...props}
+      className={cx(
+        // The crosshairs of a box stay in it, so the ones of an active box are
+        // above the ones of all boxes around it.
+        "isolate flex flex-col",
+        props.active && "z-1",
+        className,
+      )}
+    />
   );
 }
 
-export function PaymentIcon(props: IconProps) {
+export interface TitleProps {
+  children: ReactNode;
+  /** The line below the title. */
+  lead?: ReactNode;
+  /** What is at the end of the row. */
+  end?: ReactNode;
+  center?: boolean;
+  /** It took the place of what had the focus. */
+  takesFocus?: boolean;
+}
+
+/** The title of a page. */
+export function Title({ children, lead, end, center, takesFocus }: TitleProps) {
+  const ref = useFirstFocus<HTMLHeadingElement>({ enabled: !!takesFocus });
   return (
-    <Svg {...props}>
-      <rect
-        x="2.750"
-        y="5.250"
-        width="18.500"
-        height="13.500"
-        rx="2.750"
-        fill="currentColor"
-        fillOpacity=".12"
-      />
-      <path d="M2.750 9.750h18.500M6.500 15h3" />
-    </Svg>
+    <div
+      className={cx(
+        "flex flex-wrap items-end gap-x-10 gap-y-5",
+        center ? "justify-center text-center" : "justify-between",
+      )}
+    >
+      <div className="grid min-w-0 gap-2">
+        <Heading
+          ref={ref}
+          tabIndex={takesFocus ? -1 : undefined}
+          render={<h1 />}
+          className="text-[clamp(2rem,3.6vw,3.25rem)] leading-[1.15]! tracking-[-0.04em]! text-balance outline-none wrap-anywhere"
+        >
+          {children}
+        </Heading>
+        {lead && (
+          <Text
+            $ink={70}
+            render={<p />}
+            className="text-lg text-pretty wrap-anywhere"
+          >
+            {lead}
+          </Text>
+        )}
+      </div>
+      {end}
+    </div>
   );
 }
 
-export function SwapIcon(props: IconProps) {
+export interface StepHeadingProps extends ComponentProps<"h2"> {
+  /** The step has no title above it, so this is the one of the page. */
+  isTitle?: boolean;
+}
+
+/** The title of a step, or of a part of the page. */
+export function StepHeading({ isTitle, ...props }: StepHeadingProps) {
+  const Element = isTitle ? "h1" : "h2";
   return (
-    <Svg {...props}>
-      <path d="M4 8.500h14.500M15 5l3.500 3.500L15 12M20 15.500H5.500M9 12l-3.500 3.500L9 19" />
-    </Svg>
+    <Element className="text-xl font-medium tracking-[-0.025em]" {...props} />
   );
 }
 
-// As on the thread, dashes are for what is not there yet.
+export interface StepBodyProps extends ComponentProps<"div"> {
+  /**
+   * Starts at the top of the box, for content that gets most of its height
+   * later. In the middle, it would move up at that moment.
+   */
+  fromTop?: boolean;
+}
+
+/**
+ * The content of a step, in the middle of its box in both directions. Content
+ * that is taller than the box starts at its top.
+ */
+export function StepBody({ fromTop, className, ...props }: StepBodyProps) {
+  return (
+    <div
+      className={cx(
+        "@container/step grid min-w-0 flex-1 grid-cols-1 justify-items-center",
+        fromTop ? "content-start" : "content-center-safe",
+        padClass,
+      )}
+    >
+      <div className={cx("grid w-full grid-cols-1", className)} {...props} />
+    </div>
+  );
+}
+
+// Dashes are for what is not there yet.
 const personProps = {
   you: { $layer: "brand", $mix: false },
   member: {},

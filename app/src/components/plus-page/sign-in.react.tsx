@@ -38,8 +38,14 @@ import {
   useResendSeconds,
 } from "./fields.react.tsx";
 import { useFlow } from "./flow.react.tsx";
-import { PageLink, PersonAvatar } from "./parts.react.tsx";
-import type { BoxEstimate } from "./shell.react.tsx";
+import {
+  PageLink,
+  PersonAvatar,
+  StepBody,
+  StepHeading,
+  useFirstFocus,
+  useIsReady,
+} from "./parts.react.tsx";
 
 const providers = [
   { id: "github", name: "GitHub" },
@@ -101,7 +107,7 @@ function Providers() {
 
 function Or() {
   return (
-    <Text $size="xs" $ink={50} render={<div />} className="flex items-center">
+    <Text $size="xs" $ink={60} render={<div />} className="flex items-center">
       <Separator $line="solid" $edgeWeight={12} $my={0} className="flex-1" />
       <span className="px-3">or</span>
       <Separator $line="solid" $edgeWeight={12} $my={0} className="flex-1" />
@@ -157,9 +163,10 @@ function EmailText({ label }: EmailTextProps) {
   );
 }
 
-function EmailStep() {
+function EmailFields() {
   const { page, busy, signInError, clearSignInError } = useFlow();
   const [email, setEmail] = useState(page.signIn.email);
+  const ref = useFirstFocus<HTMLInputElement>({ skipTouch: true });
   return (
     <>
       <Field
@@ -169,6 +176,7 @@ function EmailStep() {
         autoComplete="username"
         value={email}
         readOnly={!!busy}
+        ref={ref}
         error={signInError?.field === "email" ? signInError.text : null}
         onChange={(event) => {
           setEmail(event.currentTarget.value);
@@ -180,12 +188,12 @@ function EmailStep() {
   );
 }
 
-interface CodeStepProps {
+interface CodeFieldsProps {
   /** Sends the form with the whole code. */
   onComplete: (code: string) => void;
 }
 
-function CodeStep({ onComplete }: CodeStepProps) {
+function CodeFields({ onComplete }: CodeFieldsProps) {
   const { page, busy, signInError, clearSignInError, getSignInHref } =
     useFlow();
   const { sentAt } = page.signIn;
@@ -202,7 +210,6 @@ function CodeStep({ onComplete }: CodeStepProps) {
   const error = signInError?.field === "code" ? signInError.text : null;
   return (
     <>
-      <EmailText />
       <div className="grid gap-2">
         <CodeInput
           // A new error starts the shake again.
@@ -241,12 +248,12 @@ function CodeStep({ onComplete }: CodeStepProps) {
   );
 }
 
-function PasswordStep() {
+function PasswordFields() {
   const { page, busy, signInError, clearSignInError } = useFlow();
   const [password, setPassword] = useState("");
+  const ref = useFirstFocus<HTMLInputElement>();
   return (
     <>
-      <EmailText label="Sign in as" />
       {/* So that the browser saves the password with its address. */}
       <input
         type="email"
@@ -260,7 +267,7 @@ function PasswordStep() {
         name="password"
         type="password"
         autoComplete="current-password"
-        autoFocus
+        ref={ref}
         value={password}
         readOnly={!!busy}
         error={signInError?.field === "password" ? signInError.text : null}
@@ -289,9 +296,13 @@ function PasswordStep() {
   );
 }
 
-/** The form of the open step. The server takes it, and opens the next one. */
-function SignInForm() {
-  const { signInStep, signInError, submitSignIn, busy } = useFlow();
+interface SignInFormProps {
+  step: SignInStep;
+}
+
+/** The form of a step. The server takes it, and opens the next one. */
+function SignInForm({ step }: SignInFormProps) {
+  const { signInError, submitSignIn, busy } = useFlow();
   const [localError, setLocalError] = useState<string | null>(null);
   const formRef = useErrorFocus(signInError);
 
@@ -302,19 +313,15 @@ function SignInForm() {
       const value = data.get(name);
       return typeof value === "string" ? value : "";
     };
-    if (signInStep === "email" && !/.@./.test(read("email"))) {
+    if (step === "email" && !/.@./.test(read("email"))) {
       setLocalError(getAuthErrorText({ status: 400, code: "INVALID_EMAIL" }));
       return;
     }
-    if (signInStep === "password" && !isOther && !read("password")) {
+    if (step === "password" && !isOther && !read("password")) {
       setLocalError("Enter your password.");
       return;
     }
-    if (
-      signInStep === "code" &&
-      !isOther &&
-      read("code").length < CODE_LENGTH
-    ) {
+    if (step === "code" && !isOther && read("code").length < CODE_LENGTH) {
       setLocalError("Enter the 6 digits from the email.");
       return;
     }
@@ -326,7 +333,7 @@ function SignInForm() {
       ref={formRef}
       method="post"
       noValidate
-      className="grid gap-5 motion-safe:animate-[plus-page-rise_320ms_ease-out]"
+      className="grid gap-5"
       onChange={() => setLocalError(null)}
       onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
         // The bot check needs a moment before the client router can send it.
@@ -339,8 +346,8 @@ function SignInForm() {
       <FormError>
         {localError ?? (signInError?.field === "form" && signInError.text)}
       </FormError>
-      {signInStep === "code" ? (
-        <CodeStep
+      {step === "code" ? (
+        <CodeFields
           onComplete={(code) => {
             const form = formRef.current;
             if (!form) return;
@@ -350,10 +357,10 @@ function SignInForm() {
             send(form, data);
           }}
         />
-      ) : signInStep === "password" ? (
-        <PasswordStep />
+      ) : step === "password" ? (
+        <PasswordFields />
       ) : (
-        <EmailStep />
+        <EmailFields />
       )}
       <BotCheck />
     </form>
@@ -386,40 +393,41 @@ function PreviousAccount() {
   );
 }
 
-const estimates = {
-  email: { heights: [15, 16] },
-  code: { heights: [15, 14] },
-  password: { heights: [17, 17] },
-} as const satisfies Record<SignInStep, BoxEstimate>;
+const stepTitles: Record<SignInStep, string> = {
+  email: "Sign in or create an account",
+  code: "Check your email",
+  password: "Enter your password",
+};
 
-/** The size of the box with the sign-in, before the script reads it. */
-export function useSignInEstimate(): BoxEstimate {
-  const { signInStep, signInError } = useFlow();
-  const estimate = estimates[signInStep ?? "email"];
-  if (signInError?.field !== "form") return estimate;
-  // Such as after a cancel at GitHub. The error has two modules around its
-  // text, and one for each line.
-  const { length } = signInError.text;
-  const [small, wide] = estimate.heights;
-  return {
-    heights: [
-      small + 2 + Math.ceil(length / 34),
-      wide + 2 + Math.ceil(length / 46),
-    ],
-  };
+export interface SignInStepProps {
+  step: SignInStep;
+  /** The page has no other title. */
+  isTitle?: boolean;
 }
 
 /** The sign-in: GitHub, Google, or an address and then its code or password. */
-export function SignInPanel() {
-  const { signInStep } = useFlow();
-  const form = <SignInForm key={signInStep} />;
-  if (signInStep === "code" || signInStep === "password") return form;
+export function SignInStep({ step, isTitle }: SignInStepProps) {
+  const isReady = useIsReady();
+  const title = stepTitles[step];
+  const heading = <StepHeading isTitle={isTitle}>{title}</StepHeading>;
+  if (step === "email") {
+    return (
+      <StepBody inert={!isReady} className="max-w-[22rem] gap-6">
+        {heading}
+        <PreviousAccount />
+        <Providers />
+        <Or />
+        <SignInForm step={step} />
+      </StepBody>
+    );
+  }
   return (
-    <div className="grid grid-cols-1 gap-5">
-      <PreviousAccount />
-      <Providers />
-      <Or />
-      {form}
-    </div>
+    <StepBody inert={!isReady} className="max-w-[22rem] gap-7">
+      <div className="grid gap-1.5">
+        {heading}
+        <EmailText label={step === "password" ? "Sign in as" : undefined} />
+      </div>
+      <SignInForm step={step} />
+    </StepBody>
   );
 }

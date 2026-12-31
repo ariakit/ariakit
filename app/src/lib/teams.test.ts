@@ -147,6 +147,7 @@ test("a person with the invited address joins the team", async () => {
   expect(await hasPlus(database, "cid")).toBe(false);
   expect(await getOwnedTeam(database, owner)).toEqual({
     id: "team",
+    since: expect.any(Number),
     name: "ada's team",
     license: "team",
     owner: true,
@@ -508,6 +509,7 @@ test("an action of a request has the rights of the person who sends it", async (
   );
   expect(await getOwnedTeam(database, { teamId, ownerId: "bob" })).toEqual({
     id: "team",
+    since: expect.any(Number),
     name: "A",
     license: "team",
     owner: true,

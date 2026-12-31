@@ -80,8 +80,6 @@ export type PageProblem =
 /** What the server read for a page. The browser gets it with the page. */
 export interface ServedPage {
   origin: string;
-  /** The page of the site that led here, when this is a new document. */
-  sitePath: string | null;
   /** In milliseconds, so that the server and the browser show the same time. */
   now: number;
   place: Place;

@@ -57,7 +57,7 @@ test("a person signs out programs on the account page", async ({
   await linux.getByRole("button", { name: /^Sign out/ }).click();
   await expect(linux).toBeHidden();
   // The button is gone, so the box has the focus.
-  await expect(page.getByRole("region", { name: "Machines" })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Your agent" })).toBeFocused();
   await page.reload();
   await expect(mac).toBeVisible();
   await expect(linux).toBeHidden();

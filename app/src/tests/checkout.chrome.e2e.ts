@@ -23,6 +23,7 @@ import {
   createVisitor,
   expect,
   getSignOut,
+  openPersonMenu,
   signIn,
   signUp,
   waitForScripts,
@@ -116,10 +117,38 @@ async function sendStripeEvent(
   }, name);
 }
 
-function getLicense(page: Page, name: "Personal" | "Team") {
-  return page
-    .getByRole("group", { name: "License" })
-    .getByRole("link", { name: new RegExp(`^${name}`) });
+type LicenseName = "Personal" | "Team";
+
+/** The box beside the license, by the name of the step in it. */
+function getStep(page: Page, name: "License" | "Account" | "Payment") {
+  return page.getByRole("region", { name, exact: true });
+}
+
+/** The license with its price, which stays in view in all steps. */
+function getOrder(page: Page) {
+  return page.getByRole("group", { name: "Your license" });
+}
+
+/** Shows a license in the choice, without choosing it. */
+async function showLicense(page: Page, name: LicenseName) {
+  await waitForScripts(page);
+  await page.getByRole("radio", { name: new RegExp(`^${name}`) }).check();
+}
+
+async function chooseLicense(page: Page, name: LicenseName) {
+  await showLicense(page, name);
+  await page.getByRole("link", { name: `Get ${name}` }).click();
+}
+
+/** The license in the account, with the ones to buy. */
+function getLicensePart(page: Page) {
+  return page.getByRole("region", { name: "License", exact: true });
+}
+
+/** Starts the sign-in with another account, which keeps the one before it. */
+async function changeAccount(page: Page) {
+  await openPersonMenu(page);
+  await clickMenuItem(page, "Use another account");
 }
 
 const steps = [
@@ -161,20 +190,24 @@ test("a buyer goes from the license to the payment on one page", async ({
   const licenses = await refusePayments(page);
 
   await page.goto("/plus/checkout/");
-  await expect(getLicense(page, "Personal")).toContainText("$267");
-  const team = getLicense(page, "Team");
-  await expect(team).toContainText("$789");
-  await expect(team).toContainText("plus tax");
-  // The client router keeps this window, and a new page would not.
-  await waitForScripts(page);
+  const choice = getStep(page, "License");
+  await expect(choice).toContainText("$267");
+  await showLicense(page, "Team");
+  await expect(choice).toContainText("$789");
+  await expect(choice).toContainText("plus tax");
+  await expect(getOrder(page)).toContainText("Team: $789 plus tax");
+  // The client router keeps this window, and a new page would not. It waits for
+  // all scripts, also the ones of the top bar.
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
   await page.evaluate(() => Object.assign(window, { kept: true }));
-  await team.click();
+  await chooseLicense(page, "Team");
   await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
-  // Another license closes, and the same link leads back to the choice.
-  await expect(getLicense(page, "Personal")).toBeHidden();
+  await expect(choice).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL("/plus/checkout/");
-  await getLicense(page, "Personal").click();
+  // The switch has the license that the buyer looked at.
+  await expect(page.getByRole("radio", { name: "Team" })).toBeChecked();
+  await chooseLicense(page, "Personal");
   await expect(page).toHaveURL("/plus/checkout/personal/sign-in/");
   await signIn(page, email);
   await expect(page).toHaveURL("/plus/checkout/personal/payment/");
@@ -184,10 +217,14 @@ test("a buyer goes from the license to the payment on one page", async ({
   await expect.poll(() => licenses).toEqual(["personal", "personal"]);
 
   // A buyer can pay with another account, and keeps this one until then.
-  await page.getByRole("link", { name: /use another account$/ }).click();
+  await changeAccount(page);
   await expect(page).toHaveURL("/plus/checkout/personal/sign-in/?change=1");
   await page.getByRole("link", { name: /^Continue as/ }).click();
   await expect(page).toHaveURL("/plus/checkout/personal/payment/");
+  // The way back does not wait for the server.
+  await page.route("**/plus/checkout/", () => {});
+  await page.getByRole("link", { name: "Change the license" }).click();
+  await expect(choice).toBeFocused();
   expect(await page.evaluate(() => "kept" in window)).toBe(true);
 });
 
@@ -197,130 +234,187 @@ test("a visitor can sign in before the choice of a license", async ({
   test.slow();
   const email = await createPricedVisitor(page);
   const signInPath = "/plus/checkout/sign-in/?code=LATER";
+  await page.goto("/plus/checkout/?code=LATER");
+  await waitForScripts(page);
+  await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(signInPath);
   await page.route(
     `**${signInPath}`,
     (route) => route.fulfill({ contentType: "text/html", body: "At GitHub" }),
     { times: 1 },
   );
-  await page.goto("/plus/checkout/?code=LATER");
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await expect(page.getByText("At GitHub")).toBeVisible();
   await expect(page).toHaveURL(signInPath);
 
-  // The page opens at the error, below the licenses.
-  await page.setViewportSize({ width: 1280, height: 500 });
   await page.goto(`${signInPath}&error=access_denied`);
-  await expect(
-    page.getByText("You did not finish the sign-in."),
-  ).toBeInViewport();
-
-  await page.goto("/plus/checkout/?code=LATER");
+  await expect(page.getByText("You did not finish the sign-in.")).toBeVisible();
   await signIn(page, email);
   await expect(page).toHaveURL("/plus/checkout/?code=LATER");
-  await expect(
-    page.getByRole("link", { name: /use another account$/ }),
-  ).toBeVisible();
-  await expect(getLicense(page, "Personal")).toBeFocused();
+  // The field of the code is gone, so the choice has the focus.
+  await expect(getStep(page, "License")).toBeFocused();
 
-  // The choice of a license does not bring back the account that the buyer
-  // wants to change.
-  await page.getByRole("link", { name: /use another account$/ }).click();
-  await page.getByRole("textbox", { name: "Email" }).fill(`new-${email}`);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page).toHaveURL(
-    "/plus/checkout/sign-in/code/?code=LATER&change=1",
-  );
-  await getLicense(page, "Team").click();
-  await expect(page).toHaveURL(
-    "/plus/checkout/team/sign-in/code/?code=LATER&change=1",
-  );
-  await expect(page.getByText(`new-${email}`)).toBeVisible();
-  await getLicense(page, "Team").click();
+  // The person keeps the account until the other one signs in.
+  await changeAccount(page);
+  const changePath = `${signInPath}&change=1`;
+  await expect(page).toHaveURL(changePath);
+  await page.getByRole("link", { name: "Choose a license" }).click();
   await expect(page).toHaveURL("/plus/checkout/?code=LATER&change=1");
-  await getLicense(page, "Personal").click();
+  await chooseLicense(page, "Personal");
   await expect(page).toHaveURL(
     "/plus/checkout/personal/sign-in/?code=LATER&change=1",
   );
-  // Only this button does.
+  // Only this button brings the account back.
   const goBack = page.getByRole("link", { name: /^Continue as/ });
   await goBack.click();
   await expect(page).toHaveURL("/plus/checkout/personal/payment/?code=LATER");
-  await page.goto("/plus/checkout/?code=LATER&change=1");
+  await page.goto(changePath);
   await goBack.click();
   await expect(page).toHaveURL("/plus/checkout/?code=LATER");
-  await expect(getLicense(page, "Personal")).toBeFocused();
+  await expect(getStep(page, "License")).toBeFocused();
 });
 
-test("the page follows a visitor who chooses a license after the sign-in opened", async ({
-  page,
-}) => {
-  test.slow();
-  const email = await createPricedVisitor(page);
-  const getTop = () => page.evaluate(() => window.scrollY);
-  await page.goto("/plus/checkout/sign-in/");
-  await waitForScripts(page);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await getLicense(page, "Team").click();
-  await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
-  await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused();
-  expect(await getTop()).toBeGreaterThan(0);
-
-  // The way back does not wait for the server.
-  const answer = Promise.withResolvers<void>();
-  await page.route("**/plus/checkout/", async (route) => {
-    await answer.promise;
-    await route.fallback();
-  });
-  await getLicense(page, "Team").click();
-  await expect.poll(getTop).toBe(0);
-  answer.resolve();
-  await expect(page).toHaveURL("/plus/checkout/");
-
-  // The code that is on its way also works for the license.
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page).toHaveURL("/plus/checkout/sign-in/code/");
-  await getLicense(page, "Team").click();
-  await expect(page).toHaveURL("/plus/checkout/team/sign-in/code/");
-});
-
-test("the move to the next step goes on while the address changes", async ({
+test("the page follows a visitor on a phone to the next step", async ({
   page,
 }) => {
   await createPricedVisitor(page);
-  await page.evaluate(() => localStorage.setItem("app-theme:mode", "dark"));
+  await page.setViewportSize({ width: 390, height: 600 });
   await page.goto("/plus/checkout/");
   await waitForScripts(page);
+  const getTop = () => page.evaluate(() => window.scrollY);
+  await page
+    .getByText("Add and remove people at any time")
+    .scrollIntoViewIfNeeded();
+  await page.getByRole("link", { name: "Get Personal" }).click();
+  await expect(page).toHaveURL("/plus/checkout/personal/sign-in/");
+  await expect(
+    page.getByRole("heading", { name: "Sign in or create an account" }),
+  ).toBeInViewport();
+  const top = await getTop();
+  expect(top).toBeGreaterThan(0);
+
+  // A person who scrolls stays there.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("link", { name: "Change the license" }).click();
+  await page.waitForFunction((top) => window.scrollY !== top, top);
+  await page.keyboard.press("Home");
+  // No state tells when the move would have ended.
+  await page.waitForTimeout(1000);
+  expect(await getTop()).toBe(0);
+});
+
+interface Move {
+  /**
+   * The places of the button in the step that leaves, in pixels. The content
+   * around it is in the middle of the box.
+   */
+  buttons: number[];
+  /** The places of the license. */
+  licenses: number[];
+  /** What the browser does to a page that leaves its document. */
+  breaks: string[];
+}
+
+/** Follows the page in each frame of a move. */
+async function recordMove(page: Page, move: () => Promise<void>) {
   await page.evaluate(() => {
-    // The browser does this to the page when it leaves its place.
-    const breaks: string[] = [];
-    document.addEventListener("animationstart", ({ animationName }) => {
-      breaks.push(animationName);
-    });
-    document.addEventListener("transitioncancel", ({ propertyName }) => {
-      // The other license closes with this one.
-      if (propertyName !== "flex-grow") return;
-      breaks.push(propertyName);
+    const record: Move = { buttons: [], licenses: [], breaks: [] };
+    const getTop = (element: Element) =>
+      element.getBoundingClientRect().top + window.scrollY;
+    const button = document.querySelector("[data-stage] a[href]");
+    const license = document.querySelector("[data-license-card]");
+    // The controls of the step that leaves end their transitions with it.
+    license?.addEventListener("transitioncancel", (event) => {
+      if (!(event instanceof TransitionEvent)) return;
+      record.breaks.push(event.propertyName);
     });
     // Without the saved theme for a moment, colors would change too.
     const observer = new MutationObserver((records) => {
-      for (const { oldValue } of records) {
-        if (oldValue != null) continue;
-        breaks.push("data-theme");
-      }
+      if (records.every(({ oldValue }) => oldValue != null)) return;
+      record.breaks.push("theme");
     });
     observer.observe(document.documentElement, {
       attributeFilter: ["data-theme"],
       attributeOldValue: true,
     });
-    Object.assign(window, { breaks });
+    const look = () => {
+      if (button?.isConnected) record.buttons.push(getTop(button));
+      if (license) record.licenses.push(getTop(license));
+      requestAnimationFrame(look);
+    };
+    look();
+    Object.assign(window, { record });
   });
-  await getLicense(page, "Team").click();
-  await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
-  // The field gets the focus after the move.
-  await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused();
-  const breaks = await page.evaluate(() => Reflect.get(window, "breaks"));
+  await move();
+  return page.evaluate((): Move => Reflect.get(window, "record"));
+}
+
+test("nothing jumps when the next step comes", async ({ page }) => {
+  await createPricedVisitor(page);
+  await page.evaluate(() => localStorage.setItem("app-theme:mode", "dark"));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/plus/checkout/");
+  await showLicense(page, "Team");
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  // The colors and the seats of the license move after the choice too.
+  await page.waitForTimeout(1000);
+  const { buttons, licenses, breaks } = await recordMove(page, async () => {
+    await page.getByRole("link", { name: "Get Team" }).click();
+    await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
+    await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused();
+    await expect(page.locator("[data-leaving]")).toHaveCount(0);
+  });
+  // The step that leaves fades out where it was.
+  expect(buttons.length).toBeGreaterThan(2);
+  expect(Math.max(...buttons) - Math.min(...buttons)).toBeLessThan(1);
+  expect(Math.max(...licenses) - Math.min(...licenses)).toBeLessThan(1);
   expect(breaks).toEqual([]);
+});
+
+test("a long code moves nothing on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await createPricedVisitor(page);
+  const code = `TYPO${"W".repeat(36)}`;
+  await page.goto(`/plus/checkout/?code=${code}`);
+  await waitForScripts(page);
+  const notice = getOrder(page).getByText(`${code} does not work`);
+  await expect(notice).toBeVisible();
+  // In the page, because a step can scroll.
+  const getTop = () =>
+    page
+      .locator("[data-part=step]")
+      .evaluate((step) => step.getBoundingClientRect().top + window.scrollY);
+  const top = await getTop();
+  await chooseLicense(page, "Personal");
+  await expect(getStep(page, "Account")).toBeVisible();
+  await expect(notice).toBeVisible();
+  expect(await getTop()).toBeCloseTo(top, 0);
+  await page.getByRole("link", { name: "Change the license" }).click();
+  await expect(getStep(page, "License")).toBeVisible();
+  expect(await getTop()).toBeCloseTo(top, 0);
+});
+
+test("a change on the page does not lay out the license many times", async ({
+  page,
+}) => {
+  await createPricedVisitor(page);
+  await page.goto("/plus/checkout/");
+  await waitForScripts(page);
+  await expect(page.locator("[data-license-card]")).toBeVisible();
+  const durations = await page.evaluate(() => {
+    const text = document.querySelector("footer p")?.firstChild;
+    if (!text) throw new Error("The footer has no text");
+    return [1, 2, 3].map((index) => {
+      const start = performance.now();
+      text.textContent = `Changed ${index}`;
+      // Reads a size, so that the browser lays out the page now.
+      document.body.getBoundingClientRect();
+      return performance.now() - start;
+    });
+  });
+  // One takes some milliseconds. It took more than a second in Chromium when
+  // the license was an item of its grid and had the property `aspect-ratio`.
+  expect(Math.min(...durations)).toBeLessThan(300);
 });
 
 test("a license works before React takes over the page", async ({ page }) => {
@@ -333,11 +427,11 @@ test("a license works before React takes over the page", async ({ page }) => {
     await route.fallback();
   });
   await page.goto("/plus/checkout/");
-  await getLicense(page, "Team").click();
-  await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
+  await page.getByRole("link", { name: "Get Personal" }).click();
+  await expect(page).toHaveURL("/plus/checkout/personal/sign-in/");
   clicked.resolve();
   await waitForScripts(page);
-  await expect(page.getByRole("textbox", { name: "Email" })).toBeInViewport();
+  await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -365,23 +459,8 @@ test("a long address stays in its box on a phone", async ({ page }) => {
   await expectInside(page.getByRole("link", { name: "Use another address" }));
   await page.getByRole("link", { name: "Use your password instead" }).click();
   await expectInside(page.getByRole("textbox", { name: "Password" }));
+  await expect(page.locator("[data-leaving]")).toHaveCount(0);
   await expectInside(page.getByRole("link", { name: "Use another address" }));
-});
-
-test("a key of the person stops the move to the next step", async ({
-  page,
-}) => {
-  await createPricedVisitor(page);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/plus/checkout/");
-  await waitForScripts(page);
-  await getLicense(page, "Team").click();
-  await page.waitForFunction(() => window.scrollY > 0);
-  await page.keyboard.press("Home");
-  // No state tells when the move would have ended.
-  await page.waitForTimeout(1000);
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  await expect(page.getByRole("textbox", { name: "Email" })).not.toBeFocused();
 });
 
 test("a link with a code shows what it takes off", async ({ page }) => {
@@ -392,10 +471,11 @@ test("a link with a code shows what it takes off", async ({ page }) => {
   await addPromotion(email, { percentOff: 25, code: codes.old, expiresAt: 1 });
 
   await page.goto(`/plus/checkout/?code=${codes.good.toLowerCase()}`);
-  await expect(page.getByText("25% off")).toBeVisible();
+  await expect(getStep(page, "License").getByText("25% off")).toBeVisible();
   // 25% off $267 is $200.25, and the site shows no cents.
-  await expect(getLicense(page, "Personal")).toContainText("$201");
-  await getLicense(page, "Personal").click();
+  await expect(getStep(page, "License")).toContainText("$201");
+  await expect(getOrder(page)).toContainText("Regular price $267");
+  await chooseLicense(page, "Personal");
   await expect(page).toHaveURL(
     `/plus/checkout/personal/payment/?code=${codes.good}`,
   );
@@ -403,18 +483,24 @@ test("a link with a code shows what it takes off", async ({ page }) => {
   await expect(page.getByText(`${codes.old} has ended`)).toBeVisible();
   await page.goto(`/plus/checkout/?code=TYPO${id}`);
   await expect(page.getByText(`TYPO${id} does not work`)).toBeVisible();
-  await expect(getLicense(page, "Personal")).toContainText("$267");
+  await expect(getStep(page, "License")).toContainText("$267");
+  // Many visitors choose the license on another page, and never see the choice.
+  await refusePayments(page);
+  await page.goto(`/plus/checkout/personal/?code=${codes.old}`);
+  await expect(page).toHaveURL(
+    `/plus/checkout/personal/payment/?code=${codes.old}`,
+  );
+  await expect(
+    getOrder(page).getByText(`${codes.old} has ended`),
+  ).toBeVisible();
 
   // The account sells a team to a person who has a license, with the code too.
   await addPurchase(email, "personal");
-  await refusePayments(page);
   await page.goto(`/plus/checkout/?code=${codes.good}`);
   await expect(page).toHaveURL(`/plus/?code=${codes.good}`);
-  await page.getByRole("button", { name: /your licenses/ }).click();
-  const team = page.getByRole("menuitem", { name: /^Team/ });
   // 25% off the $522 that are left after the personal license.
-  await expect(team).toContainText("$392");
-  await clickMenuItem(page, /^Team/);
+  await expect(getLicensePart(page)).toContainText("$392");
+  await page.getByRole("link", { name: "Upgrade to Team" }).click();
   await expect(page).toHaveURL(
     `/plus/checkout/team/payment/?code=${codes.good}`,
   );
@@ -444,14 +530,12 @@ test("a personal license lowers the price of a team", async ({ page }) => {
   await expect(getSignOut(page)).toBeVisible();
   await expect(notice).toBeHidden();
 
-  await page.getByRole("button", { name: /your licenses/ }).click();
-  const team = page.getByRole("menuitem", { name: /^Team/ });
-  await expect(team).toContainText("−$267 from Personal");
-  await expect(team).toContainText("$522");
-  await clickMenuItem(page, /^Team/);
+  await expect(getLicensePart(page)).toContainText("$522 Regular price $789");
+  await expect(getLicensePart(page)).toContainText("−$267 from Personal");
+  await page.getByRole("link", { name: "Upgrade to Team" }).click();
   await expect(page).toHaveURL("/plus/checkout/team/payment/");
   await expect(
-    page.getByText("Your Personal license ends when your team starts."),
+    page.getByText(/^Your Personal license takes \$267 off, and ends/),
   ).toBeVisible();
   await page.getByRole("link", { name: "Cancel" }).click();
   await expect(page).toHaveURL(/^[^?]*\/plus\/\?id=personal$/);
@@ -470,17 +554,18 @@ test("a person who signs in and has a team decides again", async ({ page }) => {
   await expect(page.getByText("You already have Team")).toBeVisible();
   await expect(page).toHaveURL("/plus/");
   expect(licenses).toEqual([]);
-  await page.getByRole("link", { name: "Buy another team for $789" }).click();
+  const notice = page.getByRole("region", { name: "You already have Team" });
+  await expect(notice).toContainText("$789 plus tax");
+  await notice.getByRole("link", { name: "Buy another team" }).click();
   await expect(page).toHaveURL("/plus/checkout/team/payment/");
   await expect.poll(() => licenses).toEqual(["team"]);
   // An old page of the person can still ask for another account.
   await page.goto("/plus/checkout/team/sign-in/?change=1");
   const goBack = page.getByRole("link", { name: /^Continue as/ });
   await expect(goBack).toBeVisible();
-  await getLicense(page, "Team").click();
+  await page.getByRole("link", { name: "Change the license" }).click();
   await expect(page).toHaveURL("/plus/checkout/?change=1");
-  await expect(getLicense(page, "Personal")).toBeVisible();
-  await expect(goBack).toBeVisible();
+  await expect(getStep(page, "License")).toBeVisible();
 });
 
 test("a buyer who comes back from a bank sees the new license once", async ({
@@ -493,13 +578,12 @@ test("a buyer who comes back from a bank sees the new license once", async ({
   await expect(
     page.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
-  await page.getByRole("button", { name: "Invite people" }).click();
+  await page.getByRole("link", { name: "Invite your team" }).click();
+  await expect(getSignOut(page)).toBeVisible();
+  await expect(page).toHaveURL(`/plus/?id=${membershipId}`);
   await expect(
     page.getByRole("textbox", { name: /person to invite$/ }),
   ).toBeFocused();
-  await page.getByRole("button", { name: "Go to your account" }).click();
-  await expect(getSignOut(page)).toBeVisible();
-  await expect(page).toHaveURL(`/plus/?id=${membershipId}`);
   await page.goto("/plus/");
   await expect(getSignOut(page)).toBeVisible();
 
@@ -523,11 +607,13 @@ test("a team that waits for a bank stops a second payment", async ({
   await expect(
     page.getByRole("region", { name: "Connect your agent" }),
   ).toBeVisible();
-  const licenseButton = page.getByRole("button", { name: /your licenses/ });
-  await expect(licenseButton).not.toContainText("Upgrade");
-  await licenseButton.click();
-  await expect(page.getByRole("menuitem", { name: /^New team/ })).toBeVisible();
-  await page.keyboard.press("Escape");
+  // The team that waits is not an upgrade that the person can still buy.
+  await expect(
+    page.getByRole("link", { name: "Buy another team" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Your licenses" }).getByRole("link"),
+  ).toHaveText([/^Personal/, /^Team/]);
   await getSignOut(page).click();
   await expect(page).toHaveURL("/sign-in/");
   await createVisitor(page, { country: COUNTRY });
@@ -562,32 +648,38 @@ test("the focus goes to the payment, and not past its form", async ({
   await createBuyer(page);
   await openPayment(page);
   await sendStripeEvent(page, "ready");
-  await page.goto("/plus/checkout/");
-  await waitForScripts(page);
-  await getLicense(page, "Team").click();
-  await expect(page).toHaveURL("/plus/checkout/team/payment/");
-  await sendStripeEvent(page, "ready");
-  const box = page.getByRole("region", { name: "Payment" });
-  await expect(box).toBeFocused();
-  // The browser goes into the frame of the form.
-  await page.keyboard.press("Tab");
-  await expect(page.locator("iframe[title='Payment form']")).toBeFocused();
+  // The account has the choice too, for a person without a license.
+  for (const path of ["/plus/checkout/", "/plus/"]) {
+    await page.goto(path);
+    await chooseLicense(page, "Team");
+    await expect(page).toHaveURL("/plus/checkout/team/payment/");
+    await sendStripeEvent(page, "ready");
+    await expect(getStep(page, "Payment")).toBeFocused();
+    // The browser goes into the frame of the form.
+    await page.keyboard.press("Tab");
+    await expect(page.locator("iframe[title='Payment form']")).toBeFocused();
+  }
 });
 
-test("a long address ends before the button of the header does", async ({
+test("a long address does not push the links out of the top bar", async ({
   page,
 }) => {
-  await createBuyer(page);
-  await openPayment(page);
-  await sendStripeEvent(page, "ready");
-  const box = page.locator("[data-box=account]");
-  const link = page.getByRole("link", { name: /use another account$/ });
-  const getWidth = async (locator: Locator) =>
-    (await locator.boundingBox())?.width ?? 0;
-  await expect(link).toBeVisible();
-  await expect
-    .poll(async () => (await getWidth(box)) - (await getWidth(link)))
-    .toBe(2);
+  const email = await createBuyer(page);
+  await page.goto("/plus/checkout/");
+  const banner = page.getByRole("banner");
+  const person = banner.getByRole("button", { name: `${email}, your account` });
+  const links = banner.getByRole("navigation", { name: "Main" });
+  for (const width of [900, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(person).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const start = (await person.boundingBox())?.x ?? 0;
+        const box = await links.boundingBox();
+        return start - ((box?.x ?? Infinity) + (box?.width ?? 0));
+      })
+      .toBeGreaterThan(0);
+  }
 });
 
 test("the payment form shows when it is ready", async ({ page }) => {
@@ -595,8 +687,14 @@ test("the payment form shows when it is ready", async ({ page }) => {
   await openPayment(page);
   const loading = page.getByRole("status", { name: "Preparing the payment" });
   await expect(loading).toBeVisible();
+  const loadingBox = await loading.boundingBox();
   await sendStripeEvent(page, "ready");
   await expect(loading).toBeHidden();
+  // The form starts where its placeholder was, also with another height.
+  const form = page.locator("iframe[title='Payment form']");
+  const formBox = await form.boundingBox();
+  expect(formBox?.y).toBeCloseTo(loadingBox?.y ?? 0, 0);
+  expect(formBox?.height).not.toBe(loadingBox?.height);
 });
 
 test("a buyer whose browser blocks the payment form can try again", async ({
@@ -651,6 +749,31 @@ test("a buyer who paid goes to the return page without an answer", async ({
   await expect(page).toHaveURL(returnUrl);
 });
 
+test("a late refusal does not bring back a buyer who left", async ({
+  page,
+}) => {
+  await createBuyer(page);
+  const left = Promise.withResolvers<void>();
+  await page.route("**/api/plus/checkout", async (route) => {
+    await left.promise;
+    await route.fulfill({ status: 409, json: { error: "signedOut" } });
+  });
+  await page.goto("/plus/checkout/team/payment/");
+  await waitForScripts(page);
+  // The address is still the one of the payment when the answer comes.
+  await page.route("**/plus/checkout/", async (route) => {
+    await page.waitForTimeout(500);
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "Change the license" }).click();
+  left.resolve();
+  await expect(getStep(page, "License")).toBeVisible();
+  // No state tells that the page got the answer and did nothing.
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL("/plus/checkout/");
+  await expect(getStep(page, "License")).toBeVisible();
+});
+
 for (const answer of ["an answer", "no answer"]) {
   test(`a buyer who left the payment stays there after ${answer}`, async ({
     page,
@@ -678,7 +801,7 @@ for (const answer of ["an answer", "no answer"]) {
     const asked = page.waitForRequest("**/api/plus/complete");
     await sendStripeEvent(page, "confirm");
     const request = await asked;
-    await page.getByRole("link", { name: /use another account$/ }).click();
+    await changeAccount(page);
     const field = page.getByRole("textbox", { name: "Email" });
     await expect(field).toBeVisible();
     await field.fill("grace");
@@ -705,15 +828,15 @@ test("a person who joined a team can buy another one at once", async ({
   await expect(
     page.getByRole("heading", { name: "Welcome to Plus" }),
   ).toBeFocused();
-  await page.getByRole("button", { name: /your licenses/ }).click();
-  await clickMenuItem(page, /^Team Up to/);
+  await page.getByRole("link", { name: "Go to your account" }).click();
+  await page.getByRole("link", { name: "Team for $789" }).click();
   await expect(page).toHaveURL("/plus/checkout/team/payment/");
   await expect(page.getByText("We could not start the payment.")).toBeVisible();
   expect(licenses).toEqual(["team"]);
 
   // The error of one license does not stop the payment of another one.
-  await page.getByRole("button", { name: /your licenses/ }).click();
-  await clickMenuItem(page, /^Personal/);
+  await page.getByRole("link", { name: "Cancel" }).click();
+  await page.getByRole("link", { name: "Personal for $267" }).click();
   await expect(page).toHaveURL("/plus/checkout/personal/payment/");
   await expect.poll(() => licenses).toEqual(["team", "personal"]);
 });
@@ -734,7 +857,7 @@ test("a late answer to an invitation does not replace the payment", async ({
   const asked = page.waitForRequest("**/api/plus/account");
   await page.getByRole("button", { name: /^Accept/ }).click();
   const request = await asked;
-  await getLicense(page, "Team").click();
+  await chooseLicense(page, "Team");
   const payment = page.getByText("We could not start the payment.");
   await expect(payment).toBeVisible();
   answer.resolve();
@@ -761,9 +884,10 @@ test("a visitor sees the full price when a promotion ends", async ({
     Date.now = () => now() + 3000;
   });
   await page.goto(`/plus/checkout/?code=${code}`);
-  await expect(getLicense(page, "Personal")).toContainText("$201");
+  const choice = getStep(page, "License");
+  await expect(choice).toContainText("$201");
   await expect(page.getByText(`${code} has ended`)).toBeVisible();
-  await expect(getLicense(page, "Personal")).toContainText("$267");
+  await expect(choice).toContainText("$267");
 });
 
 test("a buyer who has to sign in after the bank sees how it ended", async ({
@@ -786,7 +910,7 @@ test("a buyer who has to sign in after the bank sees how it ended", async ({
   ).toBeFocused();
 
   // Another person who signs in did not pay, also one with the same license.
-  await page.getByRole("button", { name: "Go to your account" }).click();
+  await page.getByRole("link", { name: "Go to your account" }).click();
   await getSignOut(page).click();
   await expect(page).toHaveURL("/sign-in/");
   const otherEmail = await createVisitor(page);

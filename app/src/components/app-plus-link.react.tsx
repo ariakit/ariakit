@@ -9,15 +9,20 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Crosshair } from "#app/components/crosshair.react.tsx";
-import {
-  ACCOUNT_PATH,
-  newDocumentProps,
-  SIGN_IN_PATH,
-} from "#app/lib/paths.ts";
+import { ACCOUNT_PATH, newDocumentProps } from "#app/lib/paths.ts";
 
 export interface AppPlusLinkProps {
-  /** Leads to the sign-in, on the page about Ariakit Plus itself. */
-  signIn?: boolean;
+  /**
+   * Leads to a sign-in in place of Ariakit Plus, such as on the page about
+   * Ariakit Plus itself.
+   */
+  signInHref?: string | null;
+  /**
+   * Opens the address as a new document. Only a page with the scripts of the
+   * sign-in can go there without it.
+   * @default true
+   */
+  reload?: boolean;
 }
 
 /**
@@ -26,8 +31,10 @@ export interface AppPlusLinkProps {
  * Its page shows what Ariakit Plus is to a visitor, and the account to a person
  * who is signed in.
  */
-export function AppPlusLink({ signIn }: AppPlusLinkProps) {
-  const href = signIn ? SIGN_IN_PATH : ACCOUNT_PATH;
+export function AppPlusLink({ signInHref, reload = true }: AppPlusLinkProps) {
+  const linkProps = reload
+    ? newDocumentProps
+    : { "data-astro-prefetch": "false" };
   return (
     <Button
       data-app-plus-link
@@ -36,9 +43,9 @@ export function AppPlusLink({ signIn }: AppPlusLinkProps) {
       $forceRounded
       // The brand color marks it on hover. See app-shell.css.
       $hoverOffset={false}
-      render={<a href={href} {...newDocumentProps} />}
+      render={<a href={signInHref ?? ACCOUNT_PATH} {...linkProps} />}
     >
-      {signIn ? "Sign in" : "Plus"}
+      {signInHref ? "Sign in" : "Plus"}
       <Crosshair />
     </Button>
   );

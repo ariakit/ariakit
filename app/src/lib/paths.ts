@@ -20,6 +20,8 @@ export const PRICING_PATH = "/pricing/";
 export const CHECKOUT_PATH = "/plus/checkout/";
 /** The page that the buyer returns to after the payment. */
 export const CHECKOUT_RETURN_PATH = "/plus/checkout/complete/";
+/** The agreement of the paid licenses, which everybody can read. */
+export const LICENSE_PATH = "/plus/license/";
 /** The guide to the command line and the MCP server. */
 export const CLI_GUIDE_PATH = "/react/components/cli/";
 /** The same guide as Markdown, for agents. */
@@ -32,9 +34,7 @@ export const DEVICE_PATH = "/device/";
 /**
  * For a link from a page of the site to the checkout, the sign-in, or the
  * account. The server makes these pages for each person, so the client router
- * must not load them before a click. They also have other scripts than the
- * site, and a link back to the page that the person came from, which only a new
- * document knows.
+ * must not load them before a click.
  */
 export const newDocumentProps = {
   "data-astro-prefetch": "false",
