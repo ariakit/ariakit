@@ -157,6 +157,7 @@ test("a visitor can use the app when the agents are done, or take it before", as
   await page.reload();
   await expect(app).toHaveAttribute("data-build", "running");
   await app.click({ position: { x: 20, y: 20 } });
-  await expect(app).toHaveAttribute("data-build", "done");
+  // The agents fill the parts after seven seconds, also without the click.
+  await expect(app).toHaveAttribute("data-build", "done", { timeout: 5000 });
   await expect(openParts).toHaveCount(0, { timeout: 500 });
 });
