@@ -67,25 +67,30 @@ test("the quote and its caption keep one edge with quotation marks", async ({
   expect(await getTextStart(quote)).toBeCloseTo(start ?? 0, 0);
 });
 
-for (const width of [1440, 320]) {
-  for (const fontSize of [16, 20]) {
-    test(`the blockquote drawing fits at ${width}px with ${fontSize}px text`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await gotoAndSettle(page, path);
-      await page.addStyleTag({
-        content: `html { font-size: ${fontSize}px !important }`,
-      });
-      const figure = await showDrawing(page, name);
-      const leading = figure.getByRole("slider", { name: "Line height" });
-      await figure.getByRole("switch", { name: "Quotation marks" }).check();
-      for (const key of ["Home", "End"]) {
-        await leading.press(key);
-        await expectReadableLabels(page, figure, 3);
-        // The box of the drawing would cut off a quote that is too large.
-        await expect(figure.getByRole("figure")).toBeInViewport({ ratio: 1 });
-      }
+for (const [width, fontSize] of [
+  [1440, 16],
+  [1440, 20],
+  [320, 16],
+  [320, 20],
+  // The zoom follows the font too, not only the width of the drawing.
+  [640, 24],
+] as const) {
+  test(`the blockquote drawing fits at ${width}px with ${fontSize}px text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    await page.addStyleTag({
+      content: `html { font-size: ${fontSize}px !important }`,
     });
-  }
+    const figure = await showDrawing(page, name);
+    const leading = figure.getByRole("slider", { name: "Line height" });
+    await figure.getByRole("switch", { name: "Quotation marks" }).check();
+    for (const key of ["Home", "End"]) {
+      await leading.press(key);
+      await expectReadableLabels(page, figure, 3);
+      // The box of the drawing would cut off a quote that is too large.
+      await expect(figure.getByRole("figure")).toBeInViewport({ ratio: 1 });
+    }
+  });
 }

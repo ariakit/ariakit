@@ -20,12 +20,20 @@ import type { Box } from "../measure.ts";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
 
+/** Returns the font size of the page in pixels. */
+function getRem(stage: HTMLElement) {
+  const { fontSize } = getComputedStyle(stage.ownerDocument.documentElement);
+  return Number.parseFloat(fontSize);
+}
+
 export default function BlockquoteBarDetail() {
   const stageRef = useRef<HTMLDivElement>(null);
   const [leading, setLeading] = useState(1.5);
   const [marks, setMarks] = useState(false);
   const width = useWidth(stageRef, 702);
-  const scale = width < 560 ? 1.5 : 3;
+  // The quote and its box grow with the font of the page.
+  const rem = useMeasure(stageRef, getRem) ?? 16;
+  const scale = width < 30 * rem ? 1.5 : 3;
 
   const drawing = useMeasure(stageRef, (stage) => {
     const quote = stage.querySelector("blockquote");

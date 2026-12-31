@@ -18,13 +18,23 @@ import { Stage } from "../stage.react.tsx";
 
 type Label = "Copy" | "Copy link";
 
+/** Returns the font size of the page in pixels. */
+function getRem(stage: HTMLElement) {
+  const { fontSize } = getComputedStyle(stage.ownerDocument.documentElement);
+  return Number.parseFloat(fontSize);
+}
+
 export default function CopyButtonWidthDetail() {
   const stageRef = useRef<HTMLDivElement>(null);
   const [label, setLabel] = useState<Label>("Copy link");
   const width = useWidth(stageRef, 702);
-  // The largest zoom, in half steps, that has room for the button, also with a
-  // larger font.
-  const scale = Math.min(4, Math.floor(width / 80) / 2);
+  // The button grows with the font of the page.
+  const rem = useMeasure(stageRef, getRem) ?? 16;
+  // Each half step makes the button about 3.8rem wider. The rest is some room
+  // beside it.
+  const steps = Math.floor(width / (4.25 * rem));
+  // The width can be 0 for a moment while the window gets smaller.
+  const scale = Math.max(1, Math.min(4, steps / 2));
 
   const drawing = useMeasure(stageRef, (stage) => {
     const button = stage.querySelector("button");
@@ -59,16 +69,21 @@ export default function CopyButtonWidthDetail() {
     const shown = places[index];
     const hidden = places[1 - index];
     if (!shown || !hidden) return null;
-    return { button: box, start, end: inner, shown, hidden };
+    return {
+      button: box,
+      // The next render can have another zoom than the measured button.
+      width: box.width / scale,
+      start,
+      end: inner,
+      shown,
+      hidden,
+    };
   });
 
   return (
     <Drawing label="A copy button and its two texts, enlarged">
       <DrawingBox>
-        <Stage
-          ref={stageRef}
-          overlay={drawing && <Overlay {...drawing} scale={scale} />}
-        >
+        <Stage ref={stageRef} overlay={drawing && <Overlay {...drawing} />}>
           <div
             className="grid place-items-center overflow-clip"
             style={{ height: `${2.5 * scale + 7}rem` }}
@@ -100,7 +115,7 @@ export default function CopyButtonWidthDetail() {
           onChange={setLabel}
         />
         <p role="status" className="ak-ink-80 text-sm">
-          {drawing && <Result {...drawing} scale={scale} />}
+          {drawing && <Result {...drawing} />}
         </p>
       </DrawingControls>
     </Drawing>
@@ -119,22 +134,23 @@ interface TextPlace {
 
 interface PlaceProps {
   button: Box;
+  /** The width of the button, in pixels before the zoom. */
+  width: number;
   /** Where the icon ends. */
   start: number;
   /** Where the space after the text ends. */
   end: number;
   shown: TextPlace;
   hidden: TextPlace;
-  scale: number;
 }
 
-function Result({ button, shown, hidden, scale }: PlaceProps) {
-  const width = <Ink tone="guide">{round(button.width / scale)}px</Ink>;
+function Result({ width, shown, hidden }: PlaceProps) {
+  const buttonWidth = <Ink tone="guide">{round(width)}px</Ink>;
   if (shown.after <= hidden.after) {
     return (
       <>
         “{shown.text}” is the longer text, so it sets the width of the button,{" "}
-        {width}.
+        {buttonWidth}.
       </>
     );
   }
@@ -144,12 +160,12 @@ function Result({ button, shown, hidden, scale }: PlaceProps) {
       <Ink tone="space">{round(shown.before / hidden.before)}</Ink> times as
       wide, and the space after it is{" "}
       <Ink tone="space">{round(shown.after / hidden.after)}</Ink> times as wide.
-      The button is still {width} wide.
+      The button is still {buttonWidth} wide.
     </>
   );
 }
 
-function Overlay({ button, start, end, shown, hidden, scale }: PlaceProps) {
+function Overlay({ button, width, start, end, shown, hidden }: PlaceProps) {
   const { top, bottom, height } = button;
   const at = bottom + 18;
   return (
@@ -172,7 +188,7 @@ function Overlay({ button, start, end, shown, hidden, scale }: PlaceProps) {
         />
       </Lines>
       <Tag x={(button.left + button.right) / 2} y={top - 18} tone="guide">
-        {round(button.width / scale)}
+        {round(width)}
       </Tag>
       <Tag x={(start + shown.left) / 2} y={at}>
         {round(shown.before)}
