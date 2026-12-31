@@ -61,7 +61,7 @@ A surface can also start from the color around it. This one turns the hue a litt
 </div>
 ```
 
-## A surface that shows only when it changes
+## A surface that shows only on hover
 
 Some controls have no surface until the pointer is over them. A layer paints the color around it, so it still covers what is behind. Add `ak-layer-transparent`, and it paints only while another utility of the layer applies, such as the one for a hover:
 
@@ -94,13 +94,13 @@ For a pattern or a gradient, start from the colors of the layer, and it follows 
 
 `<color>`, `<chroma>`, and `<hue>` are names of your [theme](/tailwind/styles/theming/). `<number>` goes from 0 to 100, from 0 to 40 for chroma, and in degrees for a hue. Each one also takes [your own values](/tailwind/styles/theming/#your-own-values).
 
-| Color                  | What it does                                                                |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `ak-layer`             | Makes the element a surface. The other utilities need it.                   |
-| `ak-layer-<color>`     | Sets a color. `ak-layer-color-(--x)` takes it from a custom property.       |
-| `ak-layer-<chroma>`    | Sets how strong the color is, such as `vivid`.                              |
-| `ak-layer-<hue>`       | Sets the hue, such as `red`. On a gray, also add a chroma, such as `vivid`. |
-| `ak-layer-transparent` | Paints only while another `ak-layer-*` or `ak-state-*` utility applies.     |
+| Color                  | What it does                                                                                                                                             |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ak-layer`             | Makes the element a surface. The other utilities need it.                                                                                                |
+| `ak-layer-<color>`     | Sets a color. `ak-layer-color-(--x)` takes it from a custom property.                                                                                    |
+| `ak-layer-<chroma>`    | Sets how strong the color is, such as `vivid`.                                                                                                           |
+| `ak-layer-<hue>`       | Sets the hue, such as `red`. On a gray, also add a chroma, such as `vivid`.                                                                              |
+| `ak-layer-transparent` | Paints only while another `ak-layer-*` or `ak-state-*` utility applies. One that does nothing alone, such as `ak-layer-mix-amount-(--x)`, doesn’t count. |
 
 | Lightness                    | What it does                                                                                                                              |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
