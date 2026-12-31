@@ -51,7 +51,7 @@ test("shows only the elements of a component page example", () => {
 test("shows the elements that style components render", () => {
   const code = getCode([
     'import * as ak from "@ariakit/react";',
-    'import { Dialog, DialogProvider } from "@ariakit/ui/components/dialog.ariakit.react";',
+    'import { Dialog, DialogProvider, DialogScroller } from "@ariakit/ui/components/dialog.ariakit.react";',
     'import { Frame as Box } from "@ariakit/ui/components/frame.ariakit.react";',
     'import { button } from "@ariakit/ui/styles/button";',
     "",
@@ -62,6 +62,8 @@ test("shows the elements that style components render", () => {
     '      <button {...button.jsx({})} type="button">Cancel</button>',
     '      <Dialog $rounded="xl" className="grid" modal={false} />',
     "      <Box $p={4} render={<section />}>Text</Box>",
+    "      <Box {...getProps()}>Text</Box>",
+    "      <DialogScroller {...getProps()}>Text</DialogScroller>",
     "    </DialogProvider>",
     "  );",
     "}",
@@ -73,6 +75,10 @@ test("shows the elements that style components render", () => {
       '      <button type="button">Cancel</button>',
       "      <Dialog modal={false} />",
       "      <Role.div render={<section />}>Text</Role.div>",
+      // The props can have the render prop too.
+      "      <Role.div {...getProps()}>Text</Role.div>",
+      // This one renders a div without Role.
+      "      <div {...getProps()}>Text</div>",
       "    </DialogProvider>",
     ].join("\n"),
   );
@@ -81,7 +87,7 @@ test("shows the elements that style components render", () => {
 test("keeps the statements that the elements use", () => {
   const code = getCode([
     '"use client";',
-    'import { Dialog } from "@ariakit/react";',
+    'import * as ak from "@ariakit/react";',
     'import { button } from "@ariakit/ui/styles/button";',
     'import { useState } from "react";',
     "",
@@ -89,7 +95,7 @@ test("keeps the statements that the elements use", () => {
     "const heading = getHeading();",
     'const unused = "Other";',
     "",
-    "function getHeading() {",
+    'function getHeading(): ak.DialogProps["title"] {',
     "  return title;",
     "}",
     "",
@@ -98,9 +104,9 @@ test("keeps the statements that the elements use", () => {
     "  const [open, setOpen] = useState(false);",
     '  const className = "grid";',
     "  return (",
-    "    <Dialog open={open} className={className} {...button.jsx({})}>",
+    "    <ak.Dialog open={open} className={className} {...button.jsx({})}>",
     "      {heading}",
-    "    </Dialog>",
+    "    </ak.Dialog>",
     "  );",
     "}",
   ]);
@@ -109,7 +115,7 @@ test("keeps the statements that the elements use", () => {
       'const title = "Success";',
       "const heading = getHeading();",
       "",
-      "function getHeading() {",
+      'function getHeading(): DialogProps["title"] {',
       "  return title;",
       "}",
       "  // The dialog starts closed.",
@@ -141,6 +147,17 @@ for (const [name, file] of [
     expect(() => getCode(lines)).toThrow(`can't tell that ${name} of`);
   });
 }
+
+test("keeps a variable with the name of an element", () => {
+  const code = getCode([
+    'import { InputLabel } from "@ariakit/ui/components/input.ariakit.react";',
+    'const label = "Name";',
+    "export default function Example() {",
+    "  return <InputLabel>{label}</InputLabel>;",
+    "}",
+  ]);
+  expect(code).toBe('const label = "Name";\n\n<label>{label}</label>');
+});
 
 test("keeps the variables in the names of properties", () => {
   const code = getCode([
@@ -178,6 +195,25 @@ test("refuses an example that it can't simplify", () => {
       "}",
     ]),
   ).toThrow("it declares label inside and outside");
+  expect(() =>
+    getCode([
+      'import * as ak from "@ariakit/react";',
+      "export default function Example() {",
+      '  const ak = { title: "Text" };',
+      "  return <div>{ak.title}</div>;",
+      "}",
+    ]),
+  ).toThrow("it declares ak inside and outside");
+  // The code would have a Checkbox that renders itself.
+  expect(() =>
+    getCode([
+      'import * as ak from "@ariakit/react";',
+      "function Checkbox(props: ak.CheckboxProps) {",
+      "  return <ak.Checkbox {...props} />;",
+      "}",
+      "export default function Example() { return <Checkbox />; }",
+    ]),
+  ).toThrow("it declares Checkbox");
   expect(() => getCode(["export const Example = () => <div />;"])).toThrow(
     "its default export isn't a function",
   );

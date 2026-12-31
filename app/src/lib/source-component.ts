@@ -76,7 +76,7 @@ function unwrapParentheses(node: ts.Expression) {
 }
 
 /**
- * Returns the element that a style component renders, such as `div` for
+ * Returns the element that a style component renders, such as `Role.div` for
  * `Frame`, or `Dialog` for the `Dialog` that renders `ak.Dialog`. Returns
  * undefined when the component does more than add its styles to one element,
  * because the code would be wrong without the component. So the component must
@@ -110,8 +110,8 @@ function getRenderedElement({ file, name }: UiImport) {
   const tag = element.tagName.getText();
   // Another style component can add more.
   if (/^[A-Z]/.test(tag)) return;
-  if (tag === "ak.Role") return "div";
-  return tag.replace(/^ak\.(?:Role\.)?/, "");
+  if (tag === "ak.Role") return "Role.div";
+  return tag.replace(/^ak\./, "");
 }
 
 /**
@@ -122,12 +122,6 @@ function getTagElement(node: ts.Node) {
   if (ts.isJsxClosingElement(parent)) return parent.parent.openingElement;
   if (!ts.isJsxOpeningLikeElement(parent)) return;
   return parent.tagName === node ? parent : undefined;
-}
-
-function hasRenderProp(element: ts.JsxOpeningLikeElement) {
-  return element.attributes.properties.some(
-    (property) => property.name?.getText() === "render",
-  );
 }
 
 function getExampleFunction(file: ts.SourceFile) {
@@ -181,6 +175,8 @@ export function getComponentCode({
 
   const edits: Edit[] = [];
   const usedNames = new Set<string>();
+  // The names of Ariakit that the code has in place of others.
+  const writtenNames = new Set<string>();
 
   // Whether an expression is only the call of a style recipe, such as
   // `separator.jsx({ $my: 0 })`.
@@ -218,13 +214,16 @@ export function getComponentCode({
         `A component page can't show ${path}, because it can't tell that ${node.text} of ${target.file} only adds its styles to one element. In the example, use the element or the Ariakit component, with a style recipe if it needs styles.`,
       );
     }
-    // An element of HTML has no render prop.
-    const needsRole = /^[a-z]/.test(element) && hasRenderProp(tagElement);
-    edits.push({
-      start: node.getStart(),
-      end: node.getEnd(),
-      text: needsRole ? `Role.${element}` : element,
+    // An element of HTML has no render prop, so this needs Role. The props of a
+    // spread can have one too.
+    const mayRender = tagElement.attributes.properties.some((property) => {
+      if (ts.isJsxSpreadAttribute(property)) return !isStyle(property);
+      return property.name.getText() === "render";
     });
+    const text = mayRender ? element : element.replace(/^Role\./, "");
+    edits.push({ start: node.getStart(), end: node.getEnd(), text });
+    // A lowercase tag is an element of HTML and not a variable.
+    writtenNames.add(text.replace(/^[a-z].*|\..+/, ""));
   };
 
   // Collects the edits of the code that shows, and the names that it uses.
@@ -248,14 +247,17 @@ export function getComponentCode({
       }
       return;
     }
-    if (ts.isPropertyAccessExpression(node)) {
-      const { expression, name } = node;
-      if (ts.isIdentifier(expression) && namespaces.has(expression.text)) {
+    if (ts.isPropertyAccessExpression(node) || ts.isQualifiedName(node)) {
+      const isType = ts.isQualifiedName(node);
+      const object = isType ? node.left : node.expression;
+      const name = isType ? node.right : node.name;
+      if (ts.isIdentifier(object) && namespaces.has(object.text)) {
         // ak.Separator becomes Separator.
         edits.push({ start: node.getStart(), end: name.getStart(), text: "" });
+        writtenNames.add(name.text);
         return;
       }
-      visit(expression);
+      visit(object);
       return;
     }
     ts.forEachChild(node, visit);
@@ -275,6 +277,21 @@ export function getComponentCode({
     return text;
   };
 
+  // The code has the statements of the file and of the function together, so a
+  // name can't have two meanings.
+  const bodyNames = new Set(body.flatMap(getDeclaredNames));
+  const outerNames = [
+    ...ui.keys(),
+    ...namespaces,
+    ...file.statements.flatMap(getDeclaredNames),
+  ];
+  const shadowed = outerNames.find((name) => bodyNames.has(name));
+  if (shadowed) {
+    throw new Error(
+      `A component page can't show ${path}, because it declares ${shadowed} inside and outside of its default export.`,
+    );
+  }
+
   const elements = unwrapParentheses(last.expression);
   visit(elements);
 
@@ -285,7 +302,6 @@ export function getComponentCode({
     }),
     ...body.slice(0, -1),
   ].filter((statement) => !isDirective(statement));
-  const bodyNames = new Set(body.flatMap(getDeclaredNames));
   const shown = new Set<ts.Statement>();
   const showUsed = () => {
     const { size } = shown;
@@ -298,14 +314,6 @@ export function getComponentCode({
         );
       }
       if (names.length && !names.some((name) => usedNames.has(name))) continue;
-      // The code has the statements of the file and of the function together.
-      const outerNames = body.includes(statement) ? [] : names;
-      const shadowed = outerNames.find((name) => bodyNames.has(name));
-      if (shadowed) {
-        throw new Error(
-          `A component page can't show ${path}, because it declares ${shadowed} inside and outside of its default export.`,
-        );
-      }
       shown.add(statement);
       visit(statement);
     }
@@ -314,6 +322,14 @@ export function getComponentCode({
   // A statement that shows can use the names of others, before or after it, so
   // this repeats until it adds no more.
   while (showUsed()) {}
+  const conflict = [...shown]
+    .flatMap(getDeclaredNames)
+    .find((name) => writtenNames.has(name));
+  if (conflict) {
+    throw new Error(
+      `A component page can't show ${path}, because it declares ${conflict}, which is also a name of Ariakit in the code.`,
+    );
+  }
   const setup = statements
     .filter((statement) => shown.has(statement))
     // The full start takes the comments of the statement too.
