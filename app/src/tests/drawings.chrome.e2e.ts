@@ -11,58 +11,17 @@ import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
-import { getLabels, showDrawing } from "./drawings.e2e-helper.ts";
+import {
+  expectReadableLabels,
+  getLabels,
+  showDrawing,
+} from "./drawings.e2e-helper.ts";
 
 function getRect(locator: Locator) {
   return locator.evaluate((element) => {
     const { left, right, top, bottom } = element.getBoundingClientRect();
     return { left, right, top, bottom };
   });
-}
-
-// Checks that a drawing has this many labels, and that none of them goes over
-// an edge of the drawing or covers another one.
-async function expectReadableLabels(
-  page: Page,
-  figure: Locator,
-  count: number,
-) {
-  // The labels follow a change on the next frame, which no page state reports.
-  await flushFrames(page);
-  await expect(getLabels(figure)).toHaveCount(count);
-  const problems = await getLabels(figure).evaluateAll((elements) => {
-    const drawing = elements[0]?.closest("figure")?.firstElementChild;
-    if (!drawing) return ["no drawing"];
-    const edge = drawing.getBoundingClientRect();
-    const labels = elements.map((label) => ({
-      text: label.textContent,
-      box: label.getBoundingClientRect(),
-    }));
-    const problems: string[] = [];
-    labels.forEach(({ text, box }, index) => {
-      const fits =
-        box.left >= edge.left &&
-        box.right <= edge.right &&
-        box.top >= edge.top &&
-        box.bottom <= edge.bottom;
-      if (!fits) {
-        problems.push(`${text} is cut`);
-      }
-      for (const other of labels.slice(index + 1)) {
-        const width =
-          Math.min(box.right, other.box.right) -
-          Math.max(box.left, other.box.left);
-        const height =
-          Math.min(box.bottom, other.box.bottom) -
-          Math.max(box.top, other.box.top);
-        if (width > 1 && height > 1) {
-          problems.push(`${other.text} covers ${text}`);
-        }
-      }
-    });
-    return problems;
-  });
-  expect(problems).toEqual([]);
 }
 
 // The drawings measure the real components, but the names of the zones and the
