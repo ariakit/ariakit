@@ -18,7 +18,8 @@ import { text } from "./text.ts";
  * are on screen: the style component measures the rows and sets the range of
  * the bar, which glides when the range changes. `$size` sets the font size of
  * the label and the rows, which also scales their padding and the guide. It
- * defaults to `sm`.
+ * defaults to `sm`. `$itemPadding` sets the padding of the label and the rows,
+ * and defaults to `1.5`.
  *
  * The guide, the bar, and the markers are those of a navigation: `$guide` sets
  * the look of the guide and defaults to `smooth`. `tree` gives each row the

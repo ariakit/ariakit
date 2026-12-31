@@ -265,9 +265,11 @@ export interface NavProps
    * Whether a vertical navigation brings its current link into view when it
    * first shows and when the current link changes. It scrolls the nearest
    * scroll container around the link, such as a sidebar or the open section of
-   * a filled `NavDisclosureGroup`, but never the page or a container with the
-   * main content. A link that is already in view stays where it is. Set `false`
-   * for a list that renders only the rows in view, where the link can appear
+   * a filled `NavDisclosureGroup`, to put the link in the middle, but never the
+   * page or a container with the main content. A link that is already in view
+   * stays where it is. On a page from the server, the list scrolls once the
+   * page hydrates. Set `false` for a list that has to open at its top, such as
+   * in a menu, or that renders only the rows in view, where the link can appear
    * while the person scrolls. Defaults to `true`.
    */
   scrollToCurrent?: boolean;

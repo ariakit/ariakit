@@ -937,6 +937,16 @@ export interface TocProps
  * covers the rows whose sections are on screen, and the links of the first and
  * the last of these rows get `data-range-start` and `data-range-end`. The
  * scroll container is the nearest one around the first heading, or the page.
+ *
+ * `ShellMain` sets the scroll margin of its headings below the sticky bars.
+ * Over the last screen of the page, the activation line moves down to the end,
+ * so short final sections become current in turn. When headings are side by
+ * side, the first one is current, unless the URL hash points to another one.
+ *
+ * When the rows don't fit in their own scroll container, such as a sidebar, it
+ * scrolls by itself to keep the rows of the sections on screen in view, or the
+ * current link when they don't fit. A sticky label above the rows needs a
+ * matching `scroll-padding-top` on that container.
  * @example
  * <Toc label="On this page">
  *   <TocLink href="#overview">Overview</TocLink>
