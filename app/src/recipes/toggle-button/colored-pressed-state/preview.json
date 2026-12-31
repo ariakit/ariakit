@@ -1,4 +1,4 @@
 {
   "title": "Colored Pressed State",
-  "description": "The same Shuffle and Repeat toggles with $selectedLayer=\"brand\" in place of $selectedInvert, so a pressed button takes the brand color. Use it when the pressed state needs a color, such as the brand or a status color, rather than the neutral inverted surface of the main Toggle Button."
+  "description": "Like, Repost, and Save toggles under a post, each with its own $selectedLayer color while pressed. Like and Save also fill their icons, and the counts change while the names stay the same, because aria-description tells the count. Use it when each toggle has a color that people know, and use the inverted surface of the main Toggle Button when the color has no meaning."
 }

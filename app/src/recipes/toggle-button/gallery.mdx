@@ -2,6 +2,8 @@ import PreviewCard from "#app/components/preview-card.astro";
 import PreviewGrid from "#app/components/preview-grid.astro";
 import P0, { source as s0 } from "./preview.astro";
 import P1, { source as s1 } from "./colored-pressed-state/preview.astro";
+import P2, { source as s2 } from "./floating-toolbar/preview.astro";
+import { source as s3 } from "./sidebar-toggle/preview.astro";
 
 <PreviewGrid>
   <PreviewCard source={s0}>
@@ -10,4 +12,8 @@ import P1, { source as s1 } from "./colored-pressed-state/preview.astro";
   <PreviewCard source={s1}>
     <P1 />
   </PreviewCard>
+  <PreviewCard source={s2} class="col-span-full">
+    <P2 />
+  </PreviewCard>
+  <PreviewCard source={s3} class="col-span-full" />
 </PreviewGrid>
