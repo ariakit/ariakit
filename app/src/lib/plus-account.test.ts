@@ -228,9 +228,12 @@ test("the account shows the ways to sign in and the machines", async () => {
 test("the account shows a payment that waits for a bank", async () => {
   using client = new DatabaseSync(":memory:");
   const database = await createPeople(client);
-  await database
-    .insert(pendingCheckout)
-    .values({ sessionId: "cs_1", userId: "ada", license: "team" });
+  await database.insert(pendingCheckout).values([
+    { sessionId: "cs_1", userId: "ada", license: "team" },
+    // These failed.
+    { sessionId: "cs_2", userId: "ada", license: "team", status: "refused" },
+    { sessionId: "cs_3", userId: "ada", license: "team", status: "notified" },
+  ]);
   expect(await getPlusAccount(database, person("ada"))).toEqual({
     ...empty,
     memberships: [{ id: "cs_1", license: "team", pending: true }],

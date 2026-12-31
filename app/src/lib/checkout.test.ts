@@ -1260,17 +1260,28 @@ test("a visit settles the payments that waited for a bank", async () => {
 
   await settle("ada");
   const rows = await database
-    .select({ id: pendingCheckout.sessionId })
-    .from(pendingCheckout);
-  // Nobody knows about the lost one yet, so the next visit asks again.
-  expect(rows.map(({ id }) => id).sort()).toEqual(["cs_lost", "cs_waits"]);
+    .select({ id: pendingCheckout.sessionId, status: pendingCheckout.status })
+    .from(pendingCheckout)
+    .orderBy(pendingCheckout.sessionId);
+  // Nobody knows about the lost one yet, so the next visit asks again. The
+  // failed one stays for the email of the webhook.
+  expect(rows).toEqual([
+    { id: "cs_failed", status: "refused" },
+    { id: "cs_lost", status: "waiting" },
+    { id: "cs_waits", status: "waiting" },
+  ]);
   expect(await database.select().from(purchase)).toEqual([
     expect.objectContaining({ userId: "ada", stripePaymentId: "pi_cs_paid" }),
   ]);
-  // One for the paid one, and one for the one that failed.
   const isDelete = (sql: string) =>
     sql.startsWith('delete from "pending_checkout"');
-  expect(queries.filter(isDelete)).toHaveLength(2);
+  expect(queries.filter(isDelete)).toHaveLength(1);
+
+  // The next visit does not ask about the ones that ended.
+  requests.length = 0;
+  await settle("ada");
+  const asked = new Set(requests.map(({ path }) => path.split("/").at(-1)));
+  expect(asked).toEqual(new Set(["cs_lost", "cs_waits"]));
   log.mockRestore();
 });
 

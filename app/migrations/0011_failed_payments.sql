@@ -1,0 +1,1 @@
+ALTER TABLE `pending_checkout` ADD `status` text DEFAULT 'waiting' NOT NULL;
