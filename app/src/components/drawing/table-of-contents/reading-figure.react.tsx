@@ -150,12 +150,16 @@ export default function TocReadingFigure() {
       <DrawingBox>
         <Stage ref={stageRef} overlay={drawing && <Overlay {...drawing} />}>
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] gap-7 p-4 sm:grid-cols-[minmax(0,1fr)_12rem] sm:gap-20 sm:p-8">
+            {/* On a touch screen, the site hides the overflow of an inactive
+                drawing, and `Toc` would then follow the page. So the article
+                stays a scroll container, and lets touches through to the page.
+                See inactive-scroll.react.ts. */}
             <div
               role="group"
               aria-label="Scrollable article"
               data-part="article"
               tabIndex={0}
-              className="h-80 overflow-y-auto overscroll-contain rounded-lg px-3 pt-6 pb-4 ring ring-(--ak-edge) scrollbar-thin outline-brand focus-visible:outline-2 motion-safe:scroll-smooth sm:px-5 forced-colors:not-focus-visible:outline-1"
+              className="h-80 overflow-y-auto overscroll-contain rounded-lg px-3 pt-6 pb-4 ring ring-(--ak-edge) scrollbar-thin outline-brand focus-visible:outline-2 motion-safe:scroll-smooth sm:px-5 forced-colors:not-focus-visible:outline-1 data-preview-scroll-lock:pointer-events-none data-preview-scroll-lock:overflow-y-auto!"
             >
               {allSections.map(({ id, title, lines }) => (
                 <div key={id} className="grid gap-2 pb-6">
