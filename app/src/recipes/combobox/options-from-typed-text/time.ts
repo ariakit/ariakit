@@ -34,6 +34,8 @@ export function parseTimes(text: string): Time[] {
   const hour = Number(hourText);
   if (hour > 23) return [];
   const is24Hour = hour > 12 || hour === 0;
+  // AM and PM are only for the hours from 1 to 12.
+  if (is24Hour && period) return [];
   const hours: number[] = [];
   if (is24Hour) {
     hours.push(hour);

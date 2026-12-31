@@ -24,6 +24,18 @@ test("offers the times that a text can mean", async () => {
   await expect
     .poll(getOptions)
     .toEqual(["5:00 PM", "5:15 PM", "5:30 PM", "5:45 PM"]);
+  // AM and PM are only for the hours from 1 to 12.
+  for (const [valid, invalid] of [
+    ["13", "13am"],
+    ["0", "0pm"],
+  ] as const) {
+    await start.fill(valid);
+    await expect.element(page.getByRole("option")).toHaveLength(4);
+    await start.fill(invalid);
+    await expect.element(page.getByRole("option")).not.toBeInTheDocument();
+  }
+  await start.fill("12am");
+  await expect.poll(() => getOptions()[0]).toBe("12:00 AM");
 });
 
 test("takes the time that a person picks after typing", async () => {
