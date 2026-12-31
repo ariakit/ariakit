@@ -15,25 +15,18 @@ import { compareNavigationOrder, getGuideDetail } from "./content.ts";
 import { getEntryExamples } from "./gallery.ts";
 import { CLI_GUIDE_TITLE } from "./install.ts";
 import { CLI_GUIDE_PATH } from "./paths.ts";
+import type { Framework } from "./schemas.ts";
 import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "./styles.ts";
 
 // The sections whose pages come from a collection with frameworks.
 type EntrySection = "components" | "recipes";
 
-// The site navigation lists React pages only. Solid pages still build, but they
-// are not part of the navigation yet.
-const navigationFramework = "react";
-
 const entryLabels = { components: "Components", recipes: "Recipes" };
 
-function getEntryHref(type: EntrySection, id: string) {
-  return `/${navigationFramework}/${type}/${id}/`;
-}
-
-async function getEntryLinks(type: EntrySection) {
+async function getEntryLinks(type: EntrySection, framework: Framework) {
   const recipes = await getCachedCollection("recipes");
   const entries = await getCollection(type, (entry) =>
-    entry.data.frameworks.includes(navigationFramework),
+    entry.data.frameworks.includes(framework),
   );
   // Links of the same category stay together, so the navigation shows them
   // under one heading, in the order of the categories.
@@ -44,12 +37,12 @@ async function getEntryLinks(type: EntrySection) {
     sortedEntries.map(async (entry): Promise<AppLink> => {
       const examples = await getEntryExamples({
         entry,
-        framework: navigationFramework,
+        framework,
         recipes,
       });
       const recipe = entry.collection === "recipes" ? entry.data : undefined;
       return {
-        href: getEntryHref(type, entry.id),
+        href: `/${framework}/${type}/${entry.id}/`,
         label: entry.data.title,
         icon: entry.data.icon,
         current: false,
@@ -72,25 +65,28 @@ const cliGuideLink: AppLink = {
   current: false,
 };
 
-async function getGuideLinks(type: EntrySection) {
+async function getGuideLinks(type: EntrySection, framework: Framework) {
   const entries = await getCollection("guides");
   const links = entries.map(getGuideDetail).flatMap((guide): AppLink[] => {
     if (guide.type !== type) return [];
-    if (guide.framework && guide.framework !== navigationFramework) return [];
+    if (guide.framework && guide.framework !== framework) return [];
     const { title, icon } = guide.data;
     return [{ href: guide.path, label: title, icon, current: false }];
   });
-  return type === "components" ? [...links, cliGuideLink] : links;
+  if (type === "components" && framework === "react") {
+    links.push(cliGuideLink);
+  }
+  return links;
 }
 
-async function getEntryNavigation(type: EntrySection) {
+async function getEntryNavigation(type: EntrySection, framework: Framework) {
   const [links, guides] = await Promise.all([
-    getEntryLinks(type),
-    getGuideLinks(type),
+    getEntryLinks(type, framework),
+    getGuideLinks(type, framework),
   ]);
   return {
     label: entryLabels[type],
-    currentPath: `/${navigationFramework}/${type}/`,
+    currentPath: `/${framework}/${type}/`,
     groups: [{ links }, { label: "Guides", links: guides }],
   };
 }
@@ -120,11 +116,11 @@ async function getStyleNavigation() {
  * path. A section links to its first page, and is current on every page under
  * its path.
  */
-export async function getAppNavigation(pathname: string) {
+export async function getAppNavigation(pathname: string, framework: Framework) {
   const sections = await Promise.all([
-    getEntryNavigation("components"),
+    getEntryNavigation("components", framework),
     getStyleNavigation(),
-    getEntryNavigation("recipes"),
+    getEntryNavigation("recipes", framework),
   ]);
   return sections.flatMap(({ groups, ...section }): AppNavigationSection[] => {
     const filledGroups = groups.filter((group) => group.links.length > 0);

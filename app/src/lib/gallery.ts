@@ -10,6 +10,7 @@
 import { getEntry } from "astro:content";
 import type { AppExample } from "./app.ts";
 import type { ComponentRecipeEntry, PreviewOwnerEntry } from "./content.ts";
+import { getComponentRecipes } from "./content.ts";
 import type { Framework } from "./schemas.ts";
 
 /**
@@ -98,14 +99,7 @@ export async function getEntryExamples({
   const entries =
     entry.collection === "recipes"
       ? [entry]
-      : [
-          entry,
-          ...recipes.filter((recipe) =>
-            recipe.data.components.some(
-              (component) => component.id === entry.id,
-            ),
-          ),
-        ];
+      : [entry, ...getComponentRecipes(recipes, entry.id, framework)];
   const galleries = await Promise.all(
     entries.map((entry) => getEntryGalleryExamples(entry, framework)),
   );

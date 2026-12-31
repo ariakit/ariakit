@@ -1,20 +1,18 @@
-import * as Ariakit from "@ariakit/solid";
+import { Group, GroupLabel } from "@ariakit/solid";
 
 export default function Example() {
   return (
-    <>
-      <Ariakit.Group aria-label="Audio playback settings">
-        <Ariakit.GroupLabel>Audio</Ariakit.GroupLabel>
-        <button type="button">Mute</button>
-        <button type="button">Boost</button>
-      </Ariakit.Group>
-      <Ariakit.Group
+    <div>
+      <Group aria-label="Audio playback settings">
+        <GroupLabel>Playback</GroupLabel>
+      </Group>
+      <div id="explicit-group-label">Explicit playback settings</div>
+      <Group
         aria-label="Audio playback settings"
         aria-labelledby="explicit-group-label"
       >
-        <Ariakit.GroupLabel>Audio</Ariakit.GroupLabel>
-        <span id="explicit-group-label">Explicit playback settings</span>
-      </Ariakit.Group>
-    </>
+        <GroupLabel>Playback</GroupLabel>
+      </Group>
+    </div>
   );
 }

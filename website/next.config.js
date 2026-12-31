@@ -80,43 +80,20 @@ const nextConfig = {
       babylon: false,
     };
 
-    // Solid support
-    const solidRule = {
-      use: [
-        {
-          loader: "babel-loader",
-          options: {
-            babelrc: false,
-            configFile: false,
-            presets: [
-              "@babel/preset-env",
-              [
-                "solid",
-                {
-                  generate: context.isServer ? "ssr" : "dom",
-                  hydratable: true,
-                },
-              ],
-              "@babel/preset-typescript",
-            ],
-          },
-        },
-      ],
-    };
-    config.module.rules.push({
-      // .solid.tsx files anywhere
-      test: /\.solid\.tsx$/,
-      ...solidRule,
-    });
+    // Compile Solid JSX before Next's SWC loader handles TypeScript and React.
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     config.module.rules.push({
-      // .tsx files in the @ariakit/solid and @ariakit/solid-components packages
-      test: /\.tsx?$/,
+      enforce: "pre",
+      test: /\.tsx$/,
       include: [
-        path.resolve(__dirname, "../packages/ariakit-solid"),
-        path.resolve(__dirname, "../packages/ariakit-solid-components"),
+        /\.solid\.tsx$/,
+        path.resolve(__dirname, "../packages/ariakit-solid/src"),
+        path.resolve(__dirname, "../packages/ariakit-solid-components/src"),
+        path.resolve(__dirname, "../packages/ariakit-solid-store/src"),
+        path.resolve(__dirname, "../packages/ariakit-solid-utils/src"),
       ],
-      ...solidRule,
+      loader: path.resolve(__dirname, "build-pages/solid-loader.cjs"),
+      options: { generate: context.isServer ? "ssr" : "dom", dev: context.dev },
     });
 
     return config;

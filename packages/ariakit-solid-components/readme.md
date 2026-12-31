@@ -2,6 +2,8 @@
 
 **Important:** This package is an internal dependency of Ariakit and does not follow semantic versioning, meaning breaking changes may occur in patch and minor versions.
 
+Component implementations and props helpers for [Ariakit Solid](../ariakit-solid). See the [Solid contributing guide](../ariakit-solid/contributing.md) for porting and testing conventions.
+
 ## Installation
 
 ```

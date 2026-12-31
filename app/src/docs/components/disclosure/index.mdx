@@ -1,0 +1,16 @@
+---
+title: Disclosure
+icon: chevrons-right
+---
+
+## Overview
+
+A disclosure shows or hides content in place. At checkout, people who need to leave delivery instructions can open a field for a note to the driver.
+
+## Components
+
+`DisclosureProvider` shares the open state between the `Disclosure` button and `DisclosureContent`. By default, closing the disclosure hides the content but keeps it on the page. Type a note, close the disclosure, and open it again. Your note is still there.
+
+## Accessibility
+
+`Disclosure` uses `aria-expanded` to tell screen readers whether the content is visible and `aria-controls` to identify the content. Press Enter or Space on the button to toggle it. When the disclosure is open, press Tab to reach the note field.

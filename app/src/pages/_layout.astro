@@ -133,7 +133,10 @@ const tocHeadings = [
   ...headings.filter((heading) => heading.depth <= 3),
 ];
 
-const navigation = await getAppNavigation(pathname);
+const navigation = await getAppNavigation(
+  pathname,
+  Astro.locals.framework ?? "react",
+);
 const pricingLink: AppLink = {
   href: PRICING_PATH,
   label: "Pricing",

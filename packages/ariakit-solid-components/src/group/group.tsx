@@ -1,66 +1,66 @@
-import {
-  mergeProps,
-  createHook,
-  createInstance,
-  wrapInstance,
+import { createInstance } from "@ariakit/solid-utils";
+import type {
+  HTMLProps,
+  Options,
+  Props,
+  WrapInstance,
 } from "@ariakit/solid-utils";
-import type { Options, Props } from "@ariakit/solid-utils";
-import type { ValidComponent } from "solid-js";
-import { createSignal } from "solid-js";
-import { As } from "../as/as.tsx";
+import type { ValidComponent } from "@solidjs/web";
+import { createSignal, merge } from "solid-js";
 import { GroupLabelContext } from "./group-label-context.tsx";
 
-const TagName = "div" satisfies ValidComponent;
+const TagName = "div";
 type TagName = typeof TagName;
 
 /**
  * Returns props to create a `Group` component.
- * @see https://solid.ariakit.com/components/group
- * @example
- * ```jsx
- * const props = useGroup();
- * <Role {...props}>Group</Role>
- * ```
+ * @see https://ariakit.com/components/group
  */
-export const useGroup = createHook<TagName, GroupOptions>(
-  function useGroup(props) {
-    const [labelId, setLabelId] = createSignal<string>();
+export function useGroup<T extends ValidComponent = TagName>(
+  props?: GroupProps<T>,
+): HTMLProps<T, GroupOptions<T>>;
+export function useGroup(props: GroupProps = {}) {
+  const [labelId, setLabelId] = createSignal<string>();
 
-    props = wrapInstance(
-      props,
-      <As component={GroupLabelContext.Provider} value={setLabelId} />,
-    );
+  const wrapInstance: WrapInstance = (element) => (
+    <GroupLabelContext value={setLabelId}>
+      {props.wrapInstance ? props.wrapInstance(element) : element()}
+    </GroupLabelContext>
+  );
 
-    props = mergeProps(
-      {
-        role: "group" as const,
-        get "aria-labelledby"() {
-          return props["aria-label"] != null ? undefined : labelId();
-        },
-      },
-      props,
-    );
+  return merge(props, {
+    get role() {
+      return props.role ?? "group";
+    },
+    get "aria-labelledby"() {
+      const label = props["aria-label"];
 
-    return props;
-  },
-);
+      return (
+        props["aria-labelledby"] ??
+        (typeof label === "string" ? undefined : labelId())
+      );
+    },
+    wrapInstance,
+  });
+}
 
 /**
- * Renders a group element. Optionally, a
- * [`GroupLabel`](https://solid.ariakit.com/reference/group-label) can be
- * rendered as a child to provide a label for the group.
- * @see https://solid.ariakit.com/components/group
+ * Renders a group, optionally labelled by a nested `GroupLabel`.
+ * @see https://ariakit.com/components/group
  * @example
  * ```jsx
- * <Group>Group</Group>
+ * <Group>
+ *   <GroupLabel>Formatting</GroupLabel>
+ * </Group>
  * ```
  */
-export const Group = function Group(props: GroupProps) {
-  const htmlProps = useGroup(props);
-  return createInstance(TagName, htmlProps);
-};
+export function Group(props: GroupProps) {
+  return createInstance(TagName, useGroup(props));
+}
 
-export type GroupOptions<_T extends ValidComponent = TagName> = Options;
+export interface GroupOptions<
+  T extends ValidComponent = TagName,
+> extends Options<T> {}
 
 export type GroupProps<T extends ValidComponent = TagName> = Props<
   T,

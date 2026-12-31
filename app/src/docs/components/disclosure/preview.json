@@ -1,0 +1,4 @@
+{
+  "title": "Disclosure",
+  "description": "A Disclosure button reveals an optional note for a delivery driver. DisclosureContent keeps the text field mounted while hidden, so reopening it restores the note without extra state. Use it for optional fields that people can hide without losing their edits."
+}

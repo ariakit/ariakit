@@ -1,0 +1,18 @@
+---
+title: Tooltip
+icon: message-square-text
+---
+
+## Overview
+
+Hover over **Ariakit on GitHub** or press Tab to focus the link. The tooltip tells you what you can do in the repository. The link still makes sense on its own, which matters on touchscreens where people may never see the hint.
+
+## Components
+
+`TooltipProvider` connects `TooltipAnchor` to `Tooltip`. The example uses the `render` prop to make the link itself the anchor.
+
+## Accessibility
+
+Give the tooltip a unique `id` and use it as the link’s `aria-describedby`. This lets screen readers read the hint as a description even before the tooltip appears.
+
+Focus stays on the link. Press Escape to dismiss the tooltip. If the hint needs a link or a button of its own, use a popover instead.

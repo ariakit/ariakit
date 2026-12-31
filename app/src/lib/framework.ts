@@ -52,7 +52,7 @@ export const frameworks = {
   solid: {
     label: "Solid",
     icon: "solid",
-    dependencies: ["solid-js"],
+    dependencies: ["solid-js", "@solidjs/web"],
     url: "https://www.solidjs.com",
     indexFile: "index.solid.tsx",
   },

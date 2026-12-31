@@ -1,4 +1,4 @@
-import { As, Role } from "@ariakit/solid";
+import { Role } from "@ariakit/solid";
 import { createSignal } from "solid-js";
 
 export default function Example() {
@@ -22,14 +22,14 @@ export default function Example() {
         ⌘K
       </Role.kbd>
       <Role.hr ref={setSeparator} aria-label="Commands" />
-      <Role.time ref={setTime} dateTime="2026-09-09">
+      <Role.time ref={setTime} datetime="2026-09-09">
         September 9
       </Role.time>
       <Role.table>
         <Role.caption>Commands</Role.caption>
         <Role.tbody>
           <Role.tr>
-            <Role.td ref={setCell} colSpan={2}>
+            <Role.td ref={setCell} colspan={2}>
               Open search
             </Role.td>
           </Role.tr>
@@ -52,14 +52,12 @@ export default function Example() {
       <Role.kbd
         ref={setComposed}
         title="Control K"
-        render={<As.span />}
-        wrapInstance={[
-          (props) => (
-            <div role="group" aria-label="Shortcut">
-              {props.children}
-            </div>
-          ),
-        ]}
+        render={(props) => <span {...props} />}
+        wrapInstance={(content) => (
+          <div role="group" aria-label="Shortcut">
+            {content()}
+          </div>
+        )}
       >
         Ctrl K
       </Role.kbd>

@@ -1,0 +1,18 @@
+---
+title: Popover
+icon: layers
+---
+
+## Overview
+
+A popover lets people check a detail without leaving the page. In the example, open **Return policy** to find out how long you have to return an item.
+
+## Components
+
+`PopoverProvider` connects `PopoverDisclosure` to `Popover`. By default, the disclosure button also anchors the popover. The example sets `gutter` to leave 8 pixels between them.
+
+`PopoverHeading` gives the dialog its accessible name, and `PopoverDescription` gives it a short description. `PopoverDismiss` renders a close button.
+
+## Accessibility
+
+When the popover opens, focus moves to the first focusable element inside it. In this example, that’s the close button. Activate it or press Escape to close the popover and return focus to **Return policy**.

@@ -1,105 +1,75 @@
-import {
-  createRef,
-  mergeProps,
-  createHook,
-  createInstance,
-  withOptions,
-  wrapInstance,
+import { createInstance, createMergedRef } from "@ariakit/solid-utils";
+import type {
+  HTMLProps,
+  Options,
+  Props,
+  WrapInstance,
 } from "@ariakit/solid-utils";
-import type { Options, Props } from "@ariakit/solid-utils";
 import { getAllTabbableIn } from "@ariakit/utils";
-import type { ValidComponent } from "solid-js";
-import { Show } from "solid-js";
+import { isServer } from "@solidjs/web";
+import type { ValidComponent } from "@solidjs/web";
+import { merge, omit } from "solid-js";
 import { FocusTrap } from "./focus-trap.tsx";
 
-const TagName = "div" satisfies ValidComponent;
+const TagName = "div";
 type TagName = typeof TagName;
-type HTMLType = HTMLElementTagNameMap[TagName];
 
-/**
- * Returns props to create a `FocusTrapRegion` component.
- * @see https://solid.ariakit.com/components/focus-trap-region
- * @example
- * ```jsx
- * const props = useFocusTrapRegion();
- * <Role {...props} />
- * ```
- */
-export const useFocusTrapRegion = createHook<TagName, FocusTrapRegionOptions>(
-  withOptions({ enabled: false }, function useFocusTrapRegion(props, options) {
-    const ref = createRef<HTMLType>();
+/** Returns props for a region that can trap focus. */
+export function useFocusTrapRegion<T extends ValidComponent = TagName>(
+  props?: FocusTrapRegionProps<T>,
+): HTMLProps<T, FocusTrapRegionOptions<T>>;
+export function useFocusTrapRegion(props: FocusTrapRegionProps = {}) {
+  let container: HTMLDivElement | undefined;
 
-    props = wrapInstance(props, (wrapperProps) => {
-      const renderFocusTrap = () => {
-        return (
-          <Show when={options.enabled}>
-            <FocusTrap
-              onFocus={(event) => {
-                // TODO: Extract shared React/Solid focus-trap logic.
-                // https://github.com/ariakit/ariakit/pull/6018
-                const container = ref.current;
-                if (!container) return;
-                const tabbables = getAllTabbableIn(container, true);
-                const first = tabbables[0];
-                const last = tabbables[tabbables.length - 1];
-                // Fallbacks to the container element
-                if (!tabbables.length) {
-                  container.focus();
-                  return;
-                }
-                if (event.relatedTarget === first) {
-                  last?.focus();
-                } else {
-                  first?.focus();
-                }
-              }}
-            />
-          </Show>
-        );
-      };
-      return (
-        <>
-          {renderFocusTrap()}
-          {wrapperProps.children}
-          {renderFocusTrap()}
-        </>
-      );
-    });
+  const ref = createMergedRef<HTMLDivElement>(props, (node) => {
+    container = node;
+  });
 
-    props = mergeProps({ ref: ref.set }, props);
+  const onFocus = (event: FocusEvent) => {
+    if (!container) return;
+    const tabbables = getAllTabbableIn(container, true);
+    const first = tabbables[0];
+    if (!first) {
+      return container.focus();
+    }
+    if (event.relatedTarget === first) {
+      tabbables.at(-1)?.focus();
+    } else {
+      first.focus();
+    }
+  };
 
-    return props;
-  }),
-);
+  // Keep a stable sibling next to the region. Otherwise, when both traps
+  // appear, Solid can replace the region with the first trap and reinsert it,
+  // losing focus on browsers without Element.moveBefore.
+  const marker = isServer ? null : document.createTextNode("");
 
-/**
- * Renders a wrapper element that traps the focus inside it when the
- * [`enabled`](https://solid.ariakit.com/reference/focus-trap-region#enabled)
- * prop is `true`.
- * @see https://solid.ariakit.com/components/focus-trap
- * @example
- * ```jsx
- * <FocusTrapRegion>
- *  <Button>click me</Button>
- *  <Button>trap focus</Button>
- *  <Button disabled>disabled Button</Button>
- * </FocusTrapRegion>
- * ```
- */
-export const FocusTrapRegion = function FocusTrapRegion(
-  props: FocusTrapRegionProps,
-) {
-  const htmlProps = useFocusTrapRegion(props);
-  return createInstance(TagName, htmlProps);
-};
+  const wrapInstance: WrapInstance = (element) => (
+    <>
+      {props.enabled && <FocusTrap onFocusIn={onFocus} />}
+      {marker}
+      {props.wrapInstance ? props.wrapInstance(element) : element()}
+      {props.enabled && <FocusTrap onFocusIn={onFocus} />}
+    </>
+  );
+
+  return merge(omit(props, "enabled"), {
+    get ref() {
+      return ref();
+    },
+    wrapInstance,
+  });
+}
+
+/** Traps focus inside a region when enabled. */
+export function FocusTrapRegion(props: FocusTrapRegionProps) {
+  return createInstance(TagName, useFocusTrapRegion(props));
+}
 
 export interface FocusTrapRegionOptions<
-  _T extends ValidComponent = TagName,
-> extends Options {
-  /**
-   * If true, it will trap the focus in the region.
-   * @default false
-   */
+  T extends ValidComponent = TagName,
+> extends Options<T> {
+  /** Whether to trap focus inside the region. Defaults to false. */
   enabled?: boolean;
 }
 

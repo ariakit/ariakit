@@ -3,6 +3,11 @@
   "compilerOptions": {
     "types": []
   },
-  "include": [".astro/content.d.ts", "env.d.ts", "**/*.solid.tsx"],
+  "include": [
+    ".astro/content.d.ts",
+    "env.d.ts",
+    "**/*.solid.ts",
+    "**/*.solid.tsx"
+  ],
   "exclude": ["dist", "**/*solid.test.tsx"]
 }

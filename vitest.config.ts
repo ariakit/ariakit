@@ -1,12 +1,12 @@
 import { statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import solidPlugin from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { globSync } from "glob";
 import { version as reactVersion } from "react";
 import reactForwardRef from "rolldown-plugin-react-forward-ref";
-import solidPlugin from "vite-plugin-solid";
 import { configDefaults, defineConfig } from "vitest/config";
 import type { BrowserConfigOptions, BrowserProviderOption } from "vitest/node";
 import { getPreviewLoadContext } from "./app/src/lib/code-files.ts";
@@ -213,6 +213,10 @@ export default defineConfig({
       },
       {
         extends: true,
+        // The Solid stores import context providers that contain JSX.
+        plugins: [
+          solidPlugin({ include: /ariakit-solid[^/]*\/src\/.*\.tsx$/ }),
+        ],
         test: {
           name: "dom",
           setupFiles,
@@ -235,10 +239,6 @@ export default defineConfig({
         test: {
           name: framework,
           environment: "node",
-          // The Solid plugin inlines the packages that import Solid, but it
-          // finds only the ones that the root package.json leads to. For the
-          // others, Node would load a second copy of Solid.
-          server: { deps: { inline: [/@solid-primitives/] } },
           setupFiles,
           include: packageTests(framework),
           exclude: [domTests],

@@ -1,85 +1,58 @@
-import {
-  extractTagName,
-  createRef,
-  mergeProps,
-  createHook,
-  createInstance,
-} from "@ariakit/solid-utils";
-import type { Options, Props } from "@ariakit/solid-utils";
-import type { ValidComponent } from "solid-js";
-import { createMemo, useContext } from "solid-js";
+import { createInstance, createMergedRef } from "@ariakit/solid-utils";
+import type { HTMLProps, Options, Props } from "@ariakit/solid-utils";
+import { dynamic } from "@solidjs/web";
+import type { ValidComponent } from "@solidjs/web";
+import { createSignal, merge, useContext } from "solid-js";
 import { HeadingContext } from "./heading-context.tsx";
 import type { HeadingLevels } from "./utils.ts";
 
-type HeadingElements = `h${HeadingLevels}`;
-const TagName = "h1" satisfies ValidComponent;
-type TagName = HeadingElements;
-type HTMLType = HTMLElementTagNameMap[TagName];
+const TagName = "h1";
+type TagName = `h${HeadingLevels}`;
 
 /**
- * Returns props to create a `Heading` component. The element type (or the
- * `aria-level` prop, if the element type is not a native heading) is determined
- * by the context level provided by the parent `HeadingLevel` component.
- * @see https://solid.ariakit.com/components/heading
- * @example
- * ```jsx
- * const props = useHeading();
- * <Role {...props}>Heading</Role>
- * ```
+ * Returns props for a heading at the closest `HeadingLevel`.
+ * @see https://ariakit.com/components/heading
  */
-export const useHeading = createHook<TagName, HeadingOptions>(
-  function useHeading(props) {
-    const ref = createRef<HTMLType>();
-    const level = useContext(HeadingContext) || (() => 1);
-    const Element = () => `h${level()}` as const;
-    const tagName = extractTagName(ref.get);
-    const isNativeHeading = createMemo(
-      () => !!tagName() && /^h\d$/.test(tagName()!),
-    );
+export function useHeading<T extends ValidComponent = TagName>(
+  props?: HeadingProps<T>,
+): HTMLProps<T, HeadingOptions<T>>;
+export function useHeading(props: HeadingProps = {}) {
+  const contextLevel = useContext(HeadingContext);
+  const level = () => contextLevel() || 1;
+  const NativeHeading = dynamic(() => `h${level()}` as const);
+  const [isNative, setIsNative] = createSignal(true);
+  const ref = createMergedRef(props, (element: HTMLHeadingElement) => {
+    setIsNative(/^h[1-6]$/i.test(element.tagName));
+  });
 
-    props = mergeProps(
-      {
-        // TODO: Replace with LazyDynamic.
-        render: Element(),
-        get role() {
-          return !isNativeHeading() ? "heading" : undefined;
-        },
-        get "aria-level"() {
-          return !isNativeHeading() ? level() : undefined;
-        },
-        ref: ref.set,
-      },
-      props,
-    );
-
-    return props;
-  },
-);
+  return merge(props, {
+    get render() {
+      return props.render ?? NativeHeading;
+    },
+    get role() {
+      return props.role ?? (isNative() ? undefined : "heading");
+    },
+    get "aria-level"() {
+      return props["aria-level"] ?? (isNative() ? undefined : level());
+    },
+    get ref() {
+      return ref();
+    },
+  });
+}
 
 /**
- * Renders a heading element. The element type (or the `aria-level` attribute,
- * if the element type is not a native heading) is determined by the context
- * level provided by the closest
- * [`HeadingLevel`](https://solid.ariakit.com/reference/heading-level) ancestor.
- * @see https://solid.ariakit.com/components/heading
- * @example
- * ```jsx
- * <HeadingLevel>
- *   <Heading>Heading 1</Heading>
- *   <HeadingLevel>
- *     <Heading>Heading 2</Heading>
- *   </HeadingLevel>
- * </HeadingLevel>
- * ```
+ * Renders the native heading for the closest `HeadingLevel`. When rendering a
+ * non-heading element, sets its role and `aria-level` instead.
+ * @see https://ariakit.com/components/heading
  */
-export const Heading = function Heading(props: HeadingProps) {
-  const htmlProps = useHeading(props);
-  return createInstance(TagName, htmlProps);
-};
+export function Heading(props: HeadingProps) {
+  return createInstance(TagName, useHeading(props));
+}
 
 export interface HeadingOptions<
-  _T extends ValidComponent = TagName,
-> extends Options {}
+  T extends ValidComponent = TagName,
+> extends Options<T> {}
 
 export type HeadingProps<T extends ValidComponent = TagName> = Props<
   T,

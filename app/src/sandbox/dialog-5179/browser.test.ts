@@ -8,7 +8,7 @@ async function activate(button: Locator) {
 }
 
 for (const phase of ["capture", "bubble"] as const) {
-  test(`does not reclaim Escape stopped before React's document ${phase} listener`, async () => {
+  test(`does not reclaim Escape stopped before the framework's document ${phase} listener`, async () => {
     await page
       .getByRole("button", {
         name: `Show pre-stopped ${phase} document root example`,

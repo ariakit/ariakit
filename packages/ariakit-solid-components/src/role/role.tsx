@@ -1,65 +1,37 @@
 import { elements } from "@ariakit/components/role/role";
-import { createHook, createInstance } from "@ariakit/solid-utils";
+import { createInstance } from "@ariakit/solid-utils";
 import type { Options, Props } from "@ariakit/solid-utils";
-import type { Component, JSX, ValidComponent } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
+import type { Component } from "solid-js";
 
-export { elements } from "@ariakit/components/role/role";
-
-const TagName = "div" satisfies ValidComponent;
-type TagName = typeof TagName;
+export type RoleOptions<T extends ValidComponent = "div"> = Options<T>;
+export type RoleProps<T extends ValidComponent = "div"> = Props<T>;
 
 type RoleElements = {
   [K in (typeof elements)[number]]: Component<RoleProps<K>>;
 };
 
+export function useRole<T extends ValidComponent = "div">(
+  props?: RoleProps<T>,
+): RoleProps<T>;
+export function useRole(props: RoleProps = {}) {
+  return props;
+}
+
+function createRole<T extends ValidComponent>(tag: T) {
+  const Role = (props: RoleProps<T>) => {
+    return createInstance(tag, props);
+  };
+
+  return Role;
+}
+
 /**
- * Returns props to create a `Role` component.
- * @see https://solid.ariakit.com/components/role
- * @example
- * ```jsx
- * const props = useRole();
- * <Role {...props} />
- * ```
+ * Renders a div by default. Use a tag helper for native attributes and refs.
  */
-export const useRole = createHook<TagName, RoleOptions>(
-  function useRole(props) {
-    return props;
-  },
+export const Role = Object.assign(
+  createRole("div"),
+  Object.fromEntries(
+    elements.map((tag) => [tag, createRole(tag)]),
+  ) as RoleElements,
 );
-
-// TODO: Adapt the public docs wording for Solid.
-// https://github.com/ariakit/ariakit/issues/4117
-/**
- * Renders an abstract element that supports the `render` prop and a
- * `wrapInstance` prop that can be used to wrap the underlying component
- * instance with Solid Portal, Context or other component types.
- * @see https://solid.ariakit.com/components/role
- * @example
- * ```jsx
- * <Role render={<As.div />} />
- * ```
- */
-export const Role = function Role(props: RoleProps): JSX.Element {
-  return createInstance(TagName, props);
-} as Component<RoleProps> & RoleElements;
-
-Object.assign(
-  Role,
-  elements.reduce((acc, element) => {
-    acc[element] = function Role(
-      props: RoleProps<typeof element>,
-    ): JSX.Element {
-      return createInstance(element, props);
-    };
-    return acc;
-  }, {} as RoleElements),
-);
-
-export interface RoleOptions<
-  _T extends ValidComponent = TagName,
-> extends Options {}
-
-export type RoleProps<T extends ValidComponent = TagName> = Props<
-  T,
-  RoleOptions
->;

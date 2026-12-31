@@ -79,8 +79,8 @@
 /react/recipes/ /react/recipes/app-shell/ 301
 /react/components /react/components/button/ 301
 /react/components/ /react/components/button/ 301
-/solid/components /solid/components/separator/ 301
-/solid/components/ /solid/components/separator/ 301
+/solid/components /solid/components/checkbox/ 301
+/solid/components/ /solid/components/checkbox/ 301
 
 /guides/* /react/components/:splat 301
 /examples/* /react/recipes/:splat 301

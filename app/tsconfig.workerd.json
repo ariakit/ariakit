@@ -16,6 +16,7 @@
     "**/*.e2e-helper.ts",
     "**/*.perf.ts",
     "**/*.react.ts",
+    "**/*.solid.ts",
     "dist",
     "worker-configuration.d.ts"
   ]

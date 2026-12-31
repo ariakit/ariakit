@@ -1,55 +1,50 @@
-import { mergeProps, createHook, createInstance } from "@ariakit/solid-utils";
-import type { Props } from "@ariakit/solid-utils";
-import type { ValidComponent } from "solid-js";
+import { createInstance } from "@ariakit/solid-utils";
+import type { HTMLProps, Props } from "@ariakit/solid-utils";
+import type { ValidComponent } from "@solidjs/web";
+import { merge } from "solid-js";
 import type { VisuallyHiddenOptions } from "../visually-hidden/visually-hidden.tsx";
 import { useVisuallyHidden } from "../visually-hidden/visually-hidden.tsx";
 
-const TagName = "span" satisfies ValidComponent;
+const TagName = "span";
 type TagName = typeof TagName;
 
-/**
- * Returns props to create a `FocusTrap` component.
- * @see https://solid.ariakit.com/components/focus-trap
- * @example
- * ```jsx
- * const props = useFocusTrap();
- * <Role {...props} />
- * ```
- */
-export const useFocusTrap = createHook<TagName, FocusTrapOptions>(
-  function useFocusTrap(props) {
-    props = mergeProps(
-      {
-        "data-focus-trap": "",
-        tabIndex: 0,
-        "aria-hidden": true,
-        style: {
-          // Prevents unintended scroll jumps.
-          position: "fixed",
-          top: 0,
-          left: 0,
-        },
+/** Returns props for a visually hidden tab stop. */
+export function useFocusTrap<T extends ValidComponent = TagName>(
+  props?: FocusTrapProps<T>,
+): HTMLProps<T, FocusTrapOptions<T>>;
+export function useFocusTrap(props: FocusTrapProps = {}) {
+  return useVisuallyHidden(
+    merge(props, {
+      get "data-focus-trap"() {
+        return props["data-focus-trap"] ?? "";
       },
-      props,
-    );
+      get tabindex() {
+        return props.tabindex ?? 0;
+      },
+      get "aria-hidden"() {
+        return props["aria-hidden"] ?? "true";
+      },
+      get style(): FocusTrapProps["style"] {
+        // Prevent unintended scroll jumps.
+        const style = props.style;
+        if (typeof style === "string") {
+          return `position:fixed;top:0;left:0;${style}`;
+        }
 
-    props = useVisuallyHidden(props);
+        return {
+          position: "fixed" as const,
+          top: "0px",
+          left: "0px",
+          ...style,
+        };
+      },
+    }),
+  );
+}
 
-    return props;
-  },
-);
-
-/**
- * Renders a focus trap element.
- * @see https://solid.ariakit.com/components/focus-trap
- * @example
- * ```jsx
- * <FocusTrap onFocus={focusSomethingElse} />
- * ```
- */
+/** Renders a focus trap element. */
 export function FocusTrap(props: FocusTrapProps) {
-  const htmlProps = useFocusTrap(props);
-  return createInstance(TagName, htmlProps);
+  return createInstance(TagName, useFocusTrap(props));
 }
 
 export type FocusTrapOptions<T extends ValidComponent = TagName> =

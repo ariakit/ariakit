@@ -11,7 +11,7 @@ For complete examples, such as a form, a confirmation, or a side sheet, see the 
 
 ## Open state
 
-The example keeps the open state in `useState`. `onClose` runs when something asks the dialog to close, such as the Escape key, a click outside, or a `DialogDismiss` button. The state can also come from another place, such as the URL.
+The example keeps the open state outside the dialog. `onClose` runs when something asks the dialog to close, such as the Escape key, a click outside, or a `DialogDismiss` button. The state can also come from another place, such as the URL.
 
 When only a button opens the dialog, `DialogProvider` can keep the state for you, and `DialogDisclosure` is the button:
 

@@ -1,0 +1,46 @@
+import { createStoreContext } from "@ariakit/solid-utils";
+import { createContext } from "solid-js";
+import {
+  CollectionContextProvider,
+  CollectionScopedContextProvider,
+} from "../collection/collection-context.tsx";
+import type { CompositeStore } from "./composite-store.ts";
+
+const ctx = createStoreContext<CompositeStore>(
+  [CollectionContextProvider],
+  [CollectionScopedContextProvider],
+);
+
+/**
+ * Returns the composite store from the nearest composite container.
+ * @example
+ * function CompositeItem() {
+ *   const store = useCompositeContext();
+ *
+ *   if (!store) {
+ *     throw new Error("CompositeItem must be wrapped in CompositeProvider");
+ *   }
+ *
+ *   // Use the store...
+ * }
+ */
+export const useCompositeContext = ctx.useContext;
+
+export const useCompositeScopedContext = ctx.useScopedContext;
+
+export const useCompositeProviderContext = ctx.useProviderContext;
+
+export const CompositeContextProvider = ctx.ContextProvider;
+
+export const CompositeScopedContextProvider = ctx.ScopedContextProvider;
+
+interface RowContext {
+  store: CompositeStore;
+  /** Whether the store has a composite element, or is about to have one. */
+  hasCompositeElement: boolean;
+  id?: string;
+  ariaSetSize?: number;
+  ariaPosInSet?: number;
+}
+
+export const CompositeRowContext = createContext<RowContext | null>(null);

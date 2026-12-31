@@ -1,10 +1,10 @@
 "use client";
 
 import { PortalContext } from "@ariakit/react";
+import { render } from "@solidjs/web";
 import type { ReactNode } from "react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
 import examples from "@/build-pages/examples.ts";
 import { Spinner } from "@/icons/spinner.tsx";
 import { SolidPreviewContent } from "./preview.solid.tsx";
@@ -59,14 +59,14 @@ export function Preview({ path, id, css }: Props) {
   );
 }
 
-export function SolidPreview(props: Props) {
-  useEffect(
-    () =>
-      render(
-        () => createComponent(SolidPreviewContent as any, props),
-        document.querySelector("[data-preview-render-target]")!,
-      ),
-    [],
-  );
-  return null;
+export function SolidPreview({ path, css }: Props) {
+  const target = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!target.current) return;
+    return render(
+      () => createComponent(SolidPreviewContent, { path, css }),
+      target.current,
+    );
+  }, [path, css]);
+  return <div ref={target} className="contents" />;
 }

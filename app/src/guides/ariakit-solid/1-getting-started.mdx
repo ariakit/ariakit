@@ -1,0 +1,41 @@
+---
+title: Getting Started with Solid
+description: Use Ariakit components and stores to build accessible interfaces with Solid.
+icon: rocket
+---
+
+## Requirements
+
+The experimental Solid examples use the workspace version of `@ariakit/solid` with `solid-js` and `@solidjs/web` 2.0.6 or later in the 2.x series. Published packages may have a different API. Configure your Solid project to use `@solidjs/web` as its JSX import source.
+
+## Share a store
+
+Create the store inside the component so each instance has its own state. Pass it to both the button and the content it controls. `useStoreState` returns an accessor, so call `open()` in JSX to update the label when the button toggles the content.
+
+```tsx
+import {
+  createDisclosureStore,
+  Disclosure,
+  DisclosureContent,
+  useStoreState,
+} from "@ariakit/solid";
+
+export default function ShippingDetails() {
+  const store = createDisclosureStore();
+  const open = useStoreState(store, "open");
+  return (
+    <>
+      <Disclosure store={store}>
+        {open() ? "Hide shipping details" : "Show shipping details"}
+      </Disclosure>
+      <DisclosureContent store={store}>Ships in two days.</DisclosureContent>
+    </>
+  );
+}
+```
+
+You can also wrap the two components in `DisclosureProvider` to share a store without passing the `store` prop.
+
+## Explore an example
+
+Try [Disclosure](/solid/components/disclosure/) and inspect its Solid source. Then explore [Dialog](/solid/components/dialog/) or [Combobox](/solid/components/combobox/) to see how multiple components share state. On pages with multiple frameworks, choose the framework below the description to switch examples.

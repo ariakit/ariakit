@@ -11,6 +11,7 @@ import { PageHovercardAnchor } from "./page-hovercard.tsx";
 
 interface Props {
   code: string;
+  linkReferences?: boolean;
   lang?: string;
   filename?: string;
   lineNumbers?: boolean;
@@ -160,6 +161,7 @@ async function getTokensFromCache(
 
 export async function CodeBlock({
   code,
+  linkReferences = true,
   filename,
   lang = getExtension(filename),
   type = "static",
@@ -238,6 +240,7 @@ export async function CodeBlock({
                 );
 
                 const href =
+                  linkReferences &&
                   lang &&
                   /[jt]sx?/.test(lang) &&
                   getTokenHref(token, line, context);

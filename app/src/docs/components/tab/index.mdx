@@ -1,0 +1,18 @@
+---
+title: Tab
+icon: folder-closed
+---
+
+## Overview
+
+Tabs show one panel at a time. Choose a day to see the museum's opening hours. The rest of the page stays in place.
+
+## Components
+
+`TabProvider` keeps track of the selected `Tab`. Set `defaultSelectedId` to the ID of the Saturday tab to show Saturday's hours first.
+
+`TabList` groups the tabs. Each `TabPanel` uses `tabId` to point to the tab that shows it. The `tabList` style recipe sets `$layout` to `stretch` to give each day the same width.
+
+## Accessibility
+
+Give the tab list a name with `aria-label`. Press Tab to focus the selected day, then use the Left and Right arrow keys to switch days. Press Tab again to move into the visible panel.

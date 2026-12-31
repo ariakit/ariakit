@@ -1,64 +1,41 @@
-import { createRef } from "@ariakit/solid-utils";
+import { Button } from "@ariakit/solid";
+import { createSignal } from "solid-js";
 
-// Reproduces https://github.com/ariakit/ariakit/issues/6349
+// A function value must survive both initialization and reset. A setter treats
+// a bare function as an updater and would focus the field immediately.
 export default function Example() {
   let nameInput: HTMLInputElement | undefined;
   let emailInput: HTMLInputElement | undefined;
-
-  const focusNameField = () => {
-    nameInput?.focus();
-  };
-
-  const focusEmailField = () => {
-    emailInput?.focus();
-  };
-
-  const focusHandler = createRef(focusNameField);
+  const focusName = () => nameInput?.focus();
+  const focusEmail = () => emailInput?.focus();
+  const [handler, setHandler] = createSignal(() => focusName);
 
   return (
     <div class="flex flex-col items-start gap-3">
-      <label class="flex flex-col gap-1">
+      <label>
         Name
         <input
           ref={(element) => {
             nameInput = element;
           }}
-          class="rounded border border-gray-300 px-3 py-1"
         />
       </label>
-      <label class="flex flex-col gap-1">
+      <label>
         Email
         <input
           ref={(element) => {
             emailInput = element;
           }}
-          class="rounded border border-gray-300 px-3 py-1"
         />
       </label>
-      <div class="flex gap-2">
-        <button
-          type="button"
-          class="rounded border border-gray-300 px-3 py-1"
-          onClick={() => focusHandler.current()}
-        >
-          Focus field
-        </button>
-        <button
-          type="button"
-          class="rounded border border-gray-300 px-3 py-1"
-          onClick={() => focusHandler.set(() => focusEmailField)}
-        >
-          Use email handler
-        </button>
-        <button
-          type="button"
-          class="rounded border border-gray-300 px-3 py-1"
-          onClick={() => focusHandler.reset()}
-        >
-          Restore default
-        </button>
-      </div>
-      <output>{"Stored value type: " + typeof focusHandler.get()}</output>
+      <Button onClick={handler()}>Focus field</Button>
+      <Button onClick={() => setHandler(() => focusEmail)}>
+        Use email handler
+      </Button>
+      <Button onClick={() => setHandler(() => focusName)}>
+        Restore default
+      </Button>
+      <output>Stored value type: {typeof handler()}</output>
     </div>
   );
 }

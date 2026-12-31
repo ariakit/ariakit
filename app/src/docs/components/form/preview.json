@@ -1,0 +1,4 @@
+{
+  "title": "Form",
+  "description": "A guest form checks a required email address with FormInput, displays the browser's message with FormError, and shows a confirmation with useFormSubmit. Use it for a form that checks native input constraints and clears the field after a successful submission."
+}

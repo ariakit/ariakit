@@ -1,4 +1,5 @@
-import type { Setter } from "solid-js";
 import { createContext } from "solid-js";
 
-export const GroupLabelContext = createContext<Setter<string | undefined>>();
+export const GroupLabelContext = createContext<
+  ((id: string | undefined) => void) | null
+>(null);

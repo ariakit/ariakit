@@ -1,0 +1,18 @@
+---
+title: Menu
+icon: ellipsis
+---
+
+## Overview
+
+Open **Set status** and choose **Busy**. The check mark moves from **Available** to **Busy**. Close the menu and open it again to see which status you chose.
+
+## Components
+
+`MenuProvider` connects `MenuButton` to `Menu`. The button opens the menu, and `MenuButtonArrow` points in the direction it opens.
+
+Use `MenuItem` for a command that closes the menu when you run it. For a setting with one choice at a time, give each `MenuItemRadio` the same `name` and a different `value`. The provider’s `defaultValues` sets the initial choice. `MenuItemCheck` shows a check mark beside it.
+
+## Accessibility
+
+With focus on the button, press Down Arrow to open the menu and focus the first item. Use the arrow keys to move between items and Enter to choose one. Radio items keep the menu open by default. Press Escape to close it and return focus to the button.

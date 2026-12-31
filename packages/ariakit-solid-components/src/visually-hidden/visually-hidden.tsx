@@ -1,49 +1,59 @@
-import { mergeProps, createHook, createInstance } from "@ariakit/solid-utils";
-import type { Options, Props } from "@ariakit/solid-utils";
-import type { ValidComponent } from "solid-js";
+import { createInstance } from "@ariakit/solid-utils";
+import type { HTMLProps, Options, Props } from "@ariakit/solid-utils";
+import type { JSX, ValidComponent } from "@solidjs/web";
+import { merge } from "solid-js";
 
-const TagName = "span" satisfies ValidComponent;
+const TagName = "span";
 type TagName = typeof TagName;
 
+const hiddenStyle = {
+  "border-width": "0px",
+  "clip-path": "inset(50%)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: "0px",
+  position: "absolute",
+  "white-space": "nowrap",
+  width: "1px",
+} satisfies JSX.CSSProperties;
+
 /**
- * Returns props to create a `VisuallyHidden` component. When applying the props
- * returned by this hook to a component, the component will be visually hidden,
- * but still accessible to screen readers.
- * @see https://solid.ariakit.com/components/visually-hidden
- * @example
- * ```jsx
- * const props = useVisuallyHidden();
- * <a href="#">
- *   Learn more<Role {...props}> about the Solar System</Role>.
- * </a>
- * ```
+ * Returns styles to visually hide an element while keeping it accessible to
+ * screen readers.
  */
-export const useVisuallyHidden = createHook<TagName, VisuallyHiddenOptions>(
-  function useVisuallyHidden(props) {
-    props = mergeProps(
-      {
-        style: {
-          "border-width": 0,
-          "clip-path": "inset(50%)",
-          height: "1px",
-          margin: "-1px",
-          overflow: "hidden",
-          padding: 0,
-          position: "absolute",
-          "white-space": "nowrap",
-          width: "1px",
-        },
-      },
-      props,
-    );
-    return props;
-  },
-);
+export function getVisuallyHiddenStyle(
+  style?: VisuallyHiddenProps["style"],
+): JSX.CSSProperties | string {
+  if (typeof style === "string") {
+    const defaults = Object.entries(hiddenStyle)
+      .map(([key, value]) => `${key}:${value};`)
+      .join("");
+    return defaults + style;
+  }
+
+  return { ...hiddenStyle, ...style };
+}
+
+/**
+ * Returns props to visually hide an element while keeping it accessible.
+ * @see https://ariakit.com/components/visually-hidden
+ */
+export function useVisuallyHidden<T extends ValidComponent = TagName>(
+  props?: VisuallyHiddenProps<T>,
+): HTMLProps<T, VisuallyHiddenOptions<T>>;
+export function useVisuallyHidden(props: VisuallyHiddenProps = {}) {
+  return merge(props, {
+    get style() {
+      return getVisuallyHiddenStyle(props.style);
+    },
+  });
+}
 
 /**
  * Renders an element that's visually hidden, but still accessible to screen
  * readers.
- * @see https://solid.ariakit.com/components/visually-hidden
+ * @see https://ariakit.com/components/visually-hidden
  * @example
  * ```jsx
  * <a href="#">
@@ -52,12 +62,14 @@ export const useVisuallyHidden = createHook<TagName, VisuallyHiddenOptions>(
  * ```
  */
 export function VisuallyHidden(props: VisuallyHiddenProps) {
-  const htmlProps = useVisuallyHidden(props);
-  return createInstance(TagName, htmlProps);
+  return createInstance(TagName, useVisuallyHidden(props));
 }
 
 export interface VisuallyHiddenOptions<
-  _T extends ValidComponent = TagName,
-> extends Options {}
+  T extends ValidComponent = TagName,
+> extends Options<T> {}
 
-export type VisuallyHiddenProps = Props<TagName, VisuallyHiddenOptions>;
+export type VisuallyHiddenProps<T extends ValidComponent = TagName> = Props<
+  T,
+  VisuallyHiddenOptions<T>
+>;

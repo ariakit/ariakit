@@ -716,8 +716,9 @@ test("site navigation ends the open section with a line", async ({ page }) => {
   // is around it.
   const guides = navigation.getByRole("group", { name: "Guides" });
   const labelBox = await guides.getByText("Guides").boundingBox();
+  // The last component before the guides.
   const linkBox = await navigation
-    .getByRole("link", { name: "Separator" })
+    .getByRole("link", { name: "Tooltip" })
     .boundingBox();
   if (!labelBox || !linkBox) throw new Error("A box is missing");
   const groupSpace = labelBox.y - (linkBox.y + linkBox.height);

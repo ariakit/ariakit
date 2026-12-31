@@ -23,7 +23,7 @@ test("lets a child handle Escape before the dialog", async () => {
   await expect.element(dialog).not.toBeInTheDocument();
 });
 
-for (const portal of ["Ariakit Portal", "React portal"]) {
+for (const portal of ["Ariakit Portal", "Framework portal"]) {
   test(`lets a ${portal} child handle Escape before the dialog`, async () => {
     const listbox = page.getByRole("listbox", { name: "Suggestions" });
 
@@ -230,12 +230,12 @@ test("accepts default prevention from hideOnEscape", async () => {
   await expect.element(dialog).not.toBeInTheDocument();
 });
 
-test("hides when hideOnEscape stops Escape from a React portal", async () => {
+test("hides when hideOnEscape stops Escape from a Framework portal", async () => {
   await page
-    .getByRole("button", { name: "Open react portal callback dialog" })
+    .getByRole("button", { name: "Open framework portal callback dialog" })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "React portal callback dialog",
+    name: "Framework portal callback dialog",
   });
   const button = page.getByRole("button", { name: "Callback calls: 0" });
   await expect.element(dialog).toBeVisible();

@@ -81,7 +81,20 @@ export interface PreviewOwnerEntry {
 /** A recipe with the components that its frontmatter lists. */
 export interface ComponentRecipeEntry extends PreviewOwnerEntry {
   collection: "recipes";
-  data: { components: { id: string }[] };
+  data: { components: { id: string }[]; frameworks: Framework[] };
+}
+
+/** The component page and the navigation count must use the same recipes. */
+export function getComponentRecipes<T extends ComponentRecipeEntry>(
+  recipes: T[],
+  componentId: string,
+  framework: Framework,
+) {
+  return recipes.filter(
+    ({ data }) =>
+      data.frameworks.includes(framework) &&
+      data.components.some(({ id }) => id === componentId),
+  );
 }
 
 /** The fields of a recipe or component that order the site navigation. */
