@@ -1,0 +1,4 @@
+{
+  "title": "Half Steps with a Unit",
+  "description": "Sets min, max, and a step of 0.5 with a celsius format on the SliderField, and gives the marks a label function that adds a degree sign to the large ones. The scale does not start at zero, and the value keeps its unit for people who see it and for screen readers. Use it for a physical amount with decimals, such as a room temperature."
+}

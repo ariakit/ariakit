@@ -13,8 +13,8 @@ import { getLocalPath, withNext } from "./paths.ts";
 const origin = "https://ariakit.com";
 
 test("a sign-in returns only to a page of this site", () => {
-  expect(getLocalPath("/plus/checkout/?license=team#pay", origin)).toBe(
-    "/plus/checkout/?license=team#pay",
+  expect(getLocalPath("/device/?user_code=WDJBMJHT#code", origin)).toBe(
+    "/device/?user_code=WDJBMJHT#code",
   );
   expect(getLocalPath("/plus/../plus/", origin)).toBe("/plus/");
   for (const value of [
@@ -35,7 +35,7 @@ test("a sign-in returns only to a page of this site", () => {
 
 test("a sign-in page keeps the page that it returns to", () => {
   expect(withNext("/sign-in/", null)).toBe("/sign-in/");
-  expect(withNext("/sign-in/", "/plus/checkout/?license=team")).toBe(
-    "/sign-in/?next=%2Fplus%2Fcheckout%2F%3Flicense%3Dteam",
+  expect(withNext("/sign-in/", "/react/recipes/dialog/?a=b")).toBe(
+    "/sign-in/?next=%2Freact%2Frecipes%2Fdialog%2F%3Fa%3Db",
   );
 });

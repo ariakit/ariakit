@@ -7,12 +7,18 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { Stripe } from "stripe";
 import { user } from "./auth-schema.ts";
-import { promotion, purchase, seat, team } from "./db-schema.ts";
+import {
+  pendingCheckout,
+  promotion,
+  purchase,
+  seat,
+  team,
+} from "./db-schema.ts";
 import type { License } from "./license.ts";
 import { isLicense } from "./license.ts";
 import { objectId } from "./object.ts";
@@ -145,9 +151,114 @@ export type FulfillResult =
   /** The session is not one of the checkout of the site. */
   | { status: "ignored" };
 
-function getTeamName(email: string) {
-  const name = email.split("@")[0] || "Ariakit Plus";
-  return `${name}'s team`;
+/**
+ * The first name of a new team, which its owner can change. A second team of
+ * the same owner gets a number, so that the two do not look the same. It is a
+ * part of the insert, because two payments can end at the same time.
+ */
+function getTeamName(ownerId: string, email: string) {
+  const base = `${email.split("@")[0] || "Ariakit Plus"}'s team`;
+  // Goes on to the next number as long as the owner has a team with the name.
+  return sql`(
+    with recursive "names" ("number", "name") as (
+      select 1, ${base}
+      union all
+      select "number" + 1, ${base} || ' ' || ("number" + 1) from "names"
+      where exists (
+        select 1 from ${team}
+        where ${team.ownerId} = ${ownerId} and ${team.name} = "names"."name"
+      )
+    )
+    select "name" from "names" order by "number" desc limit 1
+  )`;
+}
+
+/** Keeps a payment that waits for a bank, so that the account shows it. */
+async function savePendingCheckout(
+  database: Database,
+  session: Stripe.Checkout.Session,
+) {
+  const metadata = readMetadata(session.metadata);
+  if (!metadata) return;
+  const { userId, license } = metadata;
+  // The buyer can delete the account before the payment ends. An event from
+  // before the payment can also come after the license.
+  await database
+    .insert(pendingCheckout)
+    .select(
+      sql`select ${session.id}, ${user.id}, ${license}, 'waiting', ${Date.now()}
+          from ${user} where ${user.id} = ${userId}
+          and not exists (
+            select 1 from ${purchase}
+            where ${purchase.stripeAccount} = 'fz-llc'
+            and ${purchase.stripePaymentId} = ${getPaymentId(session)}
+          )`,
+    )
+    .onConflictDoNothing();
+}
+
+/**
+ * Hides a payment that does not wait anymore from the account. The webhook then
+ * gives the license, or tells the buyer that the payment failed.
+ */
+export async function hidePendingCheckout(
+  database: BaseSQLiteDatabase<"async", unknown>,
+  sessionId: string,
+) {
+  await database
+    .update(pendingCheckout)
+    .set({ status: "refused" })
+    .where(
+      and(
+        eq(pendingCheckout.sessionId, sessionId),
+        // The webhook can be faster, and must not send its email again.
+        eq(pendingCheckout.status, "waiting"),
+      ),
+    );
+}
+
+export interface RefusedPayment {
+  /** The address of the buyer. */
+  email: string;
+  license: License;
+  session: Stripe.Checkout.Session;
+}
+
+export interface RefusePendingCheckoutParams {
+  database: Database;
+  session: Stripe.Checkout.Session;
+  /** Sends the email about the payment. */
+  sendRefusal: (payment: RefusedPayment) => Promise<void>;
+}
+
+/**
+ * Tells the buyer once that a payment that waited failed. The email goes first,
+ * so that Stripe sends the event again after an error.
+ */
+export async function refusePendingCheckout({
+  database,
+  session,
+  sendRefusal,
+}: RefusePendingCheckoutParams) {
+  // This event can come before the one that saves the payment.
+  await savePendingCheckout(database, session);
+  const refused = await database
+    .select({ email: user.email, license: pendingCheckout.license })
+    .from(pendingCheckout)
+    .innerJoin(user, eq(user.id, pendingCheckout.userId))
+    .where(
+      and(
+        eq(pendingCheckout.sessionId, session.id),
+        ne(pendingCheckout.status, "notified"),
+      ),
+    )
+    .get();
+  if (!refused) return;
+  await sendRefusal({ ...refused, session });
+  await database
+    .update(pendingCheckout)
+    .set({ status: "notified" })
+    .where(eq(pendingCheckout.sessionId, session.id));
 }
 
 /**
@@ -213,6 +324,7 @@ export async function fulfillCheckout(
   if (license === "team") {
     const teamId = crypto.randomUUID();
     const email = session.customer_details?.email ?? "";
+    const name = getTeamName(userId, email);
     const now = Date.now();
     const creditPurchaseId = credit?.purchaseId ?? null;
     // Empty when the license left the account of the buyer, who paid for the
@@ -226,7 +338,7 @@ export async function fulfillCheckout(
     statements.push(
       // The buyer owns the team and takes its first seat.
       database.insert(team).select(
-        sql`select ${teamId}, ${getTeamName(email)}, ${existingUserId},
+        sql`select ${teamId}, ${name}, ${existingUserId},
             ${purchaseId}, ${ownCreditId}, ${now} where exists (${inserted})`,
       ),
       database.insert(seat).select(
@@ -502,7 +614,13 @@ export async function fulfillAndSettle({
   session,
 }: FulfillAndSettleParams): Promise<FulfillResult> {
   const result = await fulfillCheckout(database, session);
+  if (result.status === "processing") {
+    await savePendingCheckout(database, session);
+  }
   if (result.status !== "fulfilled") return result;
+  await database
+    .delete(pendingCheckout)
+    .where(eq(pendingCheckout.sessionId, session.id));
   // A free checkout has no payment to refund or dispute.
   const paymentIntentId = objectId(session.payment_intent);
   if (paymentIntentId) {

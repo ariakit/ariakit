@@ -12,6 +12,7 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { routePhotos } from "#app/test-utils/photos.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { openContents } from "./contents.e2e-helper.ts";
 
 // The client router moves the elements that stay with `moveBefore` where the
 // browser has it, and Safari doesn't, so these tests run in every desktop
@@ -85,6 +86,41 @@ test("site navigation stays across pages and marks the next page", async ({
   );
 });
 
+test("a link that works before the navigations hydrate marks the next page", async ({
+  page,
+}) => {
+  // The navigations hydrate only once this script arrives.
+  const script = Promise.withResolvers<void>();
+  await page.route(/\/app-navigation\.react\b/, async (route) => {
+    await script.promise;
+    await route.fallback();
+  });
+  // The load event would wait for the script.
+  await page.goto(recipePath, { waitUntil: "domcontentloaded" });
+  // The client router takes the link only after its own script runs, which adds
+  // a state to the history entry.
+  await page.waitForFunction(() => window.history.state != null);
+  // The property stays only while the page doesn't load again.
+  await page.evaluate(() => {
+    Object.assign(window, { appTestPage: true });
+  });
+  const main = page.getByRole("navigation", { name: "Main" });
+  const site = page.getByRole("navigation", { name: "Site" });
+  const mainIsland = page.locator("astro-island", { has: main });
+  const siteIsland = site.locator("astro-island");
+  await expect(mainIsland).toHaveAttribute("ssr");
+  await expect(siteIsland).toHaveAttribute("ssr");
+  await main.getByRole("link", { name: "Components" }).click();
+  await expectNextPage(page.getByRole("heading", { name: "Button", level: 1 }));
+  expect(await page.evaluate(() => "appTestPage" in window)).toBe(true);
+  script.resolve();
+  // Like the next page, the script gets the time of the test.
+  await expect(mainIsland).not.toHaveAttribute("ssr", { timeout: 0 });
+  await expect(siteIsland).not.toHaveAttribute("ssr", { timeout: 0 });
+  await expect(main.locator("[aria-current]")).toHaveText("Components");
+  await expect(site.locator("a[aria-current]")).toHaveText(/^Button/);
+});
+
 test("site navigation shows the link of the next page", async ({ page }) => {
   // One page load and two client navigations, as in the test below.
   test.setTimeout(test.info().timeout * 2);
@@ -120,6 +156,7 @@ test("Back after a link to a place on the page shows that page", async ({
   await gotoAndSettle(page, recipePath);
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
+  await openContents(page);
   await toc.getByRole("link", { name: "Photo with Initials Fallback" }).click();
   await expect(page).toHaveURL(/\/react\/recipes\/avatar\/#.+$/);
   const hashURL = page.url();
@@ -143,12 +180,13 @@ test("Back after a link to a place on the page shows that page", async ({
 test("Back to a page marks the section of its hash", async ({ page }) => {
   // One page load and two client navigations, as in the test above.
   test.setTimeout(test.info().timeout * 2);
-  await gotoAndSettle(page, "/react/recipes/app-shell/");
+  await gotoAndSettle(page, "/react/recipes/combobox-group/");
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
   // This section is too short to reach the top, so the last one is on screen
   // too.
   const overview = toc.getByRole("link", { name: "Overview" });
+  await openContents(page);
   await overview.click();
   await expect(overview).toHaveAttribute("aria-current", "location");
   await page
@@ -160,66 +198,16 @@ test("Back to a page marks the section of its hash", async ({ page }) => {
   );
   // The URL changes at once, but the page can take longer to load than a link
   // has to bring its heading into place, which is two seconds.
-  await page.route("**/react/recipes/app-shell/", async (route) => {
+  await page.route("**/react/recipes/combobox-group/", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 2500));
     await route.continue();
   });
   await page.goBack();
   await expectNextPage(
-    page.getByRole("heading", { name: "App Shell", level: 1 }),
+    page.getByRole("heading", { name: "Combobox Group", level: 1 }),
   );
   await expect(overview).toHaveAttribute("aria-current", "location");
   await expect(
     toc.getByRole("link", { name: "Components" }),
   ).not.toHaveAttribute("aria-current");
-});
-
-test("saved panel states apply before the next page shows", async ({
-  page,
-}) => {
-  // A saved state that applies after the next page shows would animate the
-  // panel and move the content on each navigation. So the state must be in
-  // place when the router puts the next page in.
-  await page.addInitScript(() => {
-    localStorage.setItem("app-panel:app-navigation", "false");
-    localStorage.setItem("app-panel:app-theme", "true");
-    document.addEventListener("astro:after-swap", () => {
-      const getState = (id: string) => {
-        const panel = document.getElementById(id);
-        const selector = `[data-shell-toggle][aria-controls="${id}"]`;
-        const toggle = document.querySelector(selector);
-        return {
-          open: panel?.hasAttribute("data-open") ?? null,
-          expanded: toggle?.getAttribute("aria-expanded") ?? null,
-        };
-      };
-      const states = {
-        navigation: getState("app-navigation"),
-        theme: getState("app-theme"),
-      };
-      document.documentElement.dataset.swapPanelStates = JSON.stringify(states);
-    });
-  });
-  await gotoAndSettle(page, recipePath);
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Components" })
-    .click();
-  await expectNextPage(
-    page.getByRole("heading", { name: "Separator", level: 1 }),
-  );
-  await expect(
-    page.getByRole("button", { name: "Toggle navigation" }),
-  ).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    page.getByRole("navigation", { name: "Site" }),
-  ).not.toBeVisible();
-  await expect(page.getByRole("button", { name: "Close theme" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-swap-panel-states",
-    JSON.stringify({
-      navigation: { open: false, expanded: "false" },
-      theme: { open: true, expanded: "true" },
-    }),
-  );
 });

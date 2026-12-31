@@ -4,6 +4,7 @@ import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import { largestStyleRecalculation } from "#app/test-utils/style.ts";
+import { openContents } from "./contents.e2e-helper.ts";
 
 const getBox = (locator: Locator) =>
   locator.evaluate((element) => {
@@ -68,29 +69,24 @@ test("a gallery browser tile fills its tile below the bar", async ({
   expect(frameBox.height).toBeGreaterThan(18 * 16);
 });
 
-// The gallery counts its columns from the width of the shell and its open
-// sidebars, less the side rulers. The table of contents shows from 1152px. With
-// the navigation open, the narrowest window with 2 columns is 1410px wide.
-for (const { width, navigation, columns } of [
-  { width: 390, navigation: false, columns: 1 },
-  { width: 1000, navigation: false, columns: 2 },
-  { width: 1000, navigation: true, columns: 1 },
-  { width: 1400, navigation: true, columns: 1 },
-  { width: 1440, navigation: true, columns: 2 },
-  { width: 1600, navigation: false, columns: 3 },
-  { width: 1900, navigation: true, columns: 3 },
-  { width: 2400, navigation: true, columns: 4 },
+// The gallery counts its columns from the width of the shell, less what is
+// beside the gallery. The sidebars show from 896px, so a window right below
+// that has more room for the gallery than one right above it. The narrowest
+// window with 2 columns is 1283px wide.
+for (const { width, columns } of [
+  { width: 390, columns: 1 },
+  { width: 880, columns: 1 },
+  { width: 1280, columns: 1 },
+  { width: 1283, columns: 2 },
+  { width: 1440, columns: 2 },
+  { width: 1724, columns: 3 },
+  { width: 2400, columns: 4 },
 ]) {
-  test(`gallery tiles take ${columns} columns at ${width}px with the navigation ${navigation ? "open" : "closed"}`, async ({
+  test(`gallery tiles take ${columns} columns at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
     await gotoAndSettle(page, "/react/recipes/navigation/");
-    const sidebar = page.getByRole("navigation", { name: "Site" });
-    if (!navigation && width >= 768) {
-      await page.getByRole("button", { name: "Toggle navigation" }).click();
-    }
-    await expect(sidebar).toBeVisible({ visible: navigation });
     const getWidths = () =>
       page
         .locator(".preview-grid > section")
@@ -109,38 +105,8 @@ for (const { width, navigation, columns } of [
   });
 }
 
-// The gallery reads the open sidebars from the parts of the shell, not with a
-// :has() on the sidebars, which Chrome would restyle all of when a sidebar
-// opens or closes.
-test("keeps the table of contents styles cached when the site navigation closes and opens", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/navigation/");
-  // Preview cards near the viewport hydrate and load their frames after the
-  // page loads, which restyles the page. The trace must have only the work of
-  // the toggle.
-  await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
-  const toggle = page.getByRole("button", { name: "Toggle navigation" });
-  const sidebar = page.getByRole("navigation", { name: "Site" });
-  const limit = await page
-    .getByRole("navigation", { name: "On this page" })
-    .locator("*")
-    .count();
-  // The panel hides when its fold ends, so the action waits for it, and the
-  // trace has every frame of the fold.
-  const closing = await largestStyleRecalculation(page, async () => {
-    await toggle.click();
-    await expect(sidebar).toBeHidden();
-  });
-  const opening = await largestStyleRecalculation(page, () => toggle.click());
-  await expect(sidebar).toBeVisible();
-  expect(closing).toBeLessThan(limit);
-  expect(opening).toBeLessThan(limit);
-});
-
-// The first example of each gallery row at 1600px, and then the first section
-// after the gallery.
+// The first example of each gallery row at 1600px, and then a section after the
+// gallery.
 const tocSteps = [
   { id: "select-all", link: "Select All" },
   { id: "floating-check", link: "Floating Check" },
@@ -148,7 +114,7 @@ const tocSteps = [
   { id: "selection-limit", link: "Selection Limit" },
   { id: "error-message", link: "Error Message" },
   { id: "switch", link: "12 Switch" },
-  { id: "overview", link: "Overview" },
+  { id: "accessibility", link: "Accessibility" },
 ];
 
 function scrollToSection(page: Page, id: string) {
@@ -167,7 +133,11 @@ function countLoadingNearViewport(page: Page) {
       '[data-preview-card] [aria-busy="true"]',
     );
     const elements = [
-      ...Array.from(islands, (island) => island.firstElementChild ?? island),
+      // React puts a link that preloads each photo before the content.
+      ...Array.from(
+        islands,
+        (island) => island.querySelector(":scope > :not(link)") ?? island,
+      ),
       ...Array.from(frames),
     ];
     return elements.filter((element) => {
@@ -180,8 +150,7 @@ function countLoadingNearViewport(page: Page) {
 
 // When aria-current moves, Chrome restyles each item around the link that
 // anchors a :has() before the last compound of a selector, with the rows inside
-// it. So the styles of the rows read classes and attributes there. The active
-// part of the end ruler reads them too.
+// it. So the styles of the rows read classes and attributes there.
 test("keeps the table of contents styles cached when the current link moves", async ({
   page,
 }) => {
@@ -212,4 +181,30 @@ test("keeps the table of contents styles cached when the current link moves", as
     });
     expect(count).toBeLessThan(limit);
   }
+});
+
+// The wipe starts as the pointer reaches the lines, so a long style pass there
+// drops its first frames. An inherited property on the gallery, such as
+// pointer-events, restyles everything in it.
+test("wiping the gallery off the table of contents restyles only a few elements", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await gotoAndSettle(page, "/react/recipes/checkbox/");
+  await scrollToSection(page, "floating-check");
+  await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
+  const gallery = page.locator("[data-tile-band]");
+  const limit = await page
+    .getByRole("navigation", { name: "On this page" })
+    .locator("*")
+    .count();
+  const opening = await largestStyleRecalculation(page, async () => {
+    await openContents(page);
+  });
+  const closing = await largestStyleRecalculation(page, async () => {
+    await page.mouse.move(700, 500);
+    await expect(gallery).toHaveCSS("mask-image", "none");
+  });
+  expect(opening).toBeLessThan(limit);
+  expect(closing).toBeLessThan(limit);
 });

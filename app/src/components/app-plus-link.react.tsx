@@ -8,26 +8,38 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
-import { APP_PLUS_LINK_ID } from "#app/lib/app.ts";
+import { Crosshair } from "#app/components/crosshair.react.tsx";
+import {
+  ACCOUNT_PATH,
+  newDocumentProps,
+  SIGN_IN_PATH,
+} from "#app/lib/paths.ts";
 
 export interface AppPlusLinkProps {
-  current: boolean;
+  /** Leads to the sign-in, on the page about Ariakit Plus itself. */
+  signIn?: boolean;
 }
 
 /**
- * The header link to the account. It looks the same for everyone, since the
- * pages are static files that do not know who is signed in. The top ruler shows
- * it while it's current. See rulers.css.
+ * The link to Ariakit Plus in the top corner of the page. It is the same for
+ * everyone, since the pages are static files that do not know who is signed in.
+ * Its page shows what Ariakit Plus is to a visitor, and the account to a person
+ * who is signed in.
  */
-export function AppPlusLink({ current }: AppPlusLinkProps) {
+export function AppPlusLink({ signIn }: AppPlusLinkProps) {
+  const href = signIn ? SIGN_IN_PATH : ACCOUNT_PATH;
   return (
     <Button
-      id={APP_PLUS_LINK_ID}
-      // The surface of the other links of the header.
-      $selectedPush
-      render={<a href="/plus/" aria-current={current ? "page" : undefined} />}
+      data-app-plus-link
+      $p={1.25}
+      $rounded="none"
+      $forceRounded
+      // The brand color marks it on hover. See app-shell.css.
+      $hoverOffset={false}
+      render={<a href={href} {...newDocumentProps} />}
     >
-      Plus
+      {signIn ? "Sign in" : "Plus"}
+      <Crosshair />
     </Button>
   );
 }

@@ -4,28 +4,46 @@ category: content
 icon: tag
 ---
 
-## Overview
+import BadgeCapitalsDetail from "#app/components/drawing/badge/capitals-detail.react.tsx";
 
-A badge adds a short label to nearby content. In the first example, the status beside each trail guide tells the editor which guides are ready for readers.
+## The capitals share one middle line
 
-The other examples put a badge in a heading, pair labels with icons and avatars, and keep a badge one line tall beside a longer description. Try the Upvote button to add or remove your vote.
+The text of a badge is smaller than the text beside it. On the same baseline, it would sit too low. So the badge moves up until its capital letters are in the middle of the capitals beside them, at any text size.
 
-## Components
+<BadgeCapitalsDetail client:visible />
 
-The Ariakit UI `Badge` component wraps plain text and numbers in a `BadgeLabel` for you. By default, the badge is a neutral pill that scales with the surrounding text. Put it directly in a heading to line up the capital letters.
+This works in a line of text, such as a heading, when `$size` is a number. In a flex row, use `items-center`.
 
-Set `$layer` to tint the badge, such as `$layer="success"` for a published guide. Use `$kind="solid"` for a stronger fill, which defaults to the brand color. For a tag, use `$rounded="md"` to give it smaller corners.
+## A tint, a fill, or an outline
 
-Badges have no border by default. Set `$border` on a tinted badge to add an inset ring without changing its size. For an outline like the “Valid” badge on the day pass, combine `$border` with `$layer="transparent"` and `$edgeWeight="normal"`.
+A badge is a gray pill by default, for a status that needs no attention, such as a draft.
 
-When you add an icon, put it in a `BadgeSlot` and wrap the text in a `BadgeLabel`. For an avatar, set `$kind="box"` on the slot so the avatar fills its height.
+- **Tint:** `$layer="success"` gives it a light color, for a list where people look for a status.
+- **Fill:** `$kind="solid"` is the strongest one, such as for “Beta” beside a title, or for a count.
+- **Outline:** `$border` draws a line inside a tinted badge, so its size stays the same. For a badge with only a line, also set `$layer="transparent"` and `$edgeWeight="normal"`.
 
-A badge can also fill a slot. Put it in a `SlotFrameSlot` or `ButtonSlot` with `$kind="box"`. The slot sets the height and takes the width of the badge. For a count, add `$round` to the badge so a single digit fits in a circle.
+For tags, such as the topics of a page, `$rounded="md"` makes the corners smaller, so a tag doesn’t look like a status.
+
+## A slot sets the height
+
+In a button or a row, put the badge in a slot with `$kind="box"`. The badge is then one line tall, also beside a text with two lines. Add `$round` for a count, so a single digit sits in a circle:
+
+```tsx
+<Button>
+  <ButtonLabel>Inbox</ButtonLabel>
+  <ButtonSlot $kind="box">
+    <Badge $kind="solid" $round>
+      3
+    </Badge>
+  </ButtonSlot>
+</Button>
+```
+
+A badge has slots too. Put an icon in a `BadgeSlot`, and the text beside it in a `BadgeLabel`. For an avatar, set `$kind="box"` on the slot, so the avatar fills its height.
 
 ## Accessibility
 
-`Badge` renders a `span`. Write out the status so readers can tell what it means without color. If an icon repeats the label, hide it from screen readers with `aria-hidden` on the slot.
-
-In forced colors, a border keeps the badge visible when its fill disappears. Setting `$border={false}` removes that border too.
-
-Keep the name of a toggle button the same when the count changes. The Upvote button gives the count in `aria-description` and hides the duplicate number from screen readers. Its `aria-pressed` state tells people whether their vote counts toward the total.
+- **Status:** write it as a word. The color alone says nothing to people who can’t see it.
+- **Icon:** when it only repeats the word, set `aria-hidden` on its slot.
+- **Forced colors:** the fill goes away there, so the badge gets a border. `$border={false}` also removes that one.
+- **Count in a toggle button:** the name of the button should stay the same when the count changes. Put the count in `aria-description`, hide the badge with `aria-hidden`, and let `aria-pressed` say whether the button is on.

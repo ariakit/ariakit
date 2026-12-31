@@ -1,0 +1,4 @@
+{
+  "title": "Thumb in the Track",
+  "description": "Sets a $thickness on the track that is larger than the $thumbSize of the slider, so the thumb moves inside a thick pill and the fill wraps around it, like a switch with many positions. The thumb keeps the same distance to the end of the track as to its sides. Use it as the main control of a small panel, such as a brightness, where people need a large target."
+}

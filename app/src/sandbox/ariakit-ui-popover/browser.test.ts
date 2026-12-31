@@ -4,7 +4,10 @@ import {
   expectFocusVisible,
   tabTo,
 } from "#app/test-utils/browser/ariakit-ui.ts";
-import { trackOpeningFocusMotion } from "#app/test-utils/browser/popover.ts";
+import {
+  trackFirstFrameProgress,
+  trackOpeningFocusMotion,
+} from "#app/test-utils/browser/popover.ts";
 
 // Ariakit hides a closed popover when its exit transitions end. A display
 // transition kept it on the page, invisible, for another closing duration, and
@@ -58,4 +61,18 @@ test("keeps the focused button still once the popover is opaque", async () => {
     )
     .toBe(true);
   expect(driftAfterOpaque).toBeLessThan(0.25);
+});
+
+// With a slow start, the popover still looked open for the first frames after
+// the key, so closing felt late.
+test("starts to close fast", async () => {
+  await page.getByRole("button", { name: "Event details" }).click();
+  const popover = page.getByRole("dialog", { name: "Design review" });
+  await expect.element(popover).toHaveAttribute("data-enter");
+  await expect.poll(() => popover.element().getAnimations().length).toBe(0);
+  const [progress] = await Promise.all([
+    trackFirstFrameProgress(),
+    userEvent.keyboard("{Escape}"),
+  ]);
+  expect(progress).toBeGreaterThan(0.15);
 });

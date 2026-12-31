@@ -1,22 +1,40 @@
 ---
 title: ak-ink
-description: Text opacity inside a layer.
+description: Quiet text that never gets too faint to read.
 order: 4
+icon: droplet
 ---
 
-Controls the opacity of text inside a layer, which is useful for secondary text, captions, and disabled states. It only sets text color, so it works either on the same element as [`ak-layer`](/tailwind/styles/ak-layer/) (styling the layer's own text) or on a descendant element.
+import InkContrastFigure from "./contrast/index.react.tsx";
 
-The requested opacity inherits. A nested `ak-layer` keeps the ink of the element around it and recomputes the readable floor against its own background, so an icon slot or a badge inside dimmed text dims with it. Use `ak-ink-100` on the nested element to bring it back to full strength. Text colored with [`ak-text`](/tailwind/styles/ak-text/) keeps its own adaptive color at full opacity, regardless of the ink around it.
+`ak-ink-<number>` makes text quieter, such as a date or a caption. The number is how strong the text is, from 0 to 100. When that would be too faint to read, the text stops getting fainter.
+
+```html
+<p class="ak-ink-70">Edited two minutes ago</p>
+```
+
+## Quiet has a limit
+
+Make the text weaker, and compare it with plain opacity. Then drag the page: on a mid-tone page, the text stops earlier, because black and white are both closer.
+
+<InkContrastFigure client:visible />
+
+So `ak-ink-0` is a good way to say “as quiet as possible”. In a [disabled](/tailwind/styles/ak-disabled/) control, the limit is lower.
+
+## It goes down to nested surfaces
+
+A badge or an icon inside quiet text gets quiet too, with a limit of its own. Use `ak-ink-100` to bring it back:
 
 ```html preview
-<div class="ak-layer ak-layer-canvas ak-ink-70">
-  Layer with its own text at least 70% opaque
-  <p class="ak-ink-0">Nested text at minimum readable opacity</p>
-  <span class="ak-layer ak-layer-primary">Nested layer, still 70% ink</span>
-  <span class="ak-layer ak-layer-primary ak-ink-100">Back to full ink</span>
+<div class="ak-layer ak-layer-canvas ak-ink-70 grid justify-items-start gap-2">
+  <p>Quiet text</p>
+  <span class="ak-layer ak-layer-10 ak-frame ak-frame-4xl/1 px-3">
+    Quiet badge
+  </span>
+  <span class="ak-layer ak-layer-10 ak-ink-100 ak-frame ak-frame-4xl/1 px-3">
+    Clear badge
+  </span>
 </div>
 ```
 
-| Utility           | Description                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-ink-<number>` | Requests a text alpha (`0`–`100`). The rendered alpha is the larger of the requested value and the minimum that still meets WCAG AA contrast against the current layer, so values below that floor are clamped up; `100` is fully opaque. When the element or an ancestor is disabled or uses [`ak-disabled`](/tailwind/styles/ak-disabled/), the floor is lower. |
+Text with [`ak-text`](/tailwind/styles/ak-text/) keeps its color at full strength.

@@ -10,10 +10,11 @@ import { getContext, rootPath } from "./context.ts";
 // The local server writes each email and its database here.
 const statePath = join(rootPath, "app/.cloudflare");
 
-const password = "orchid lantern 7 gravel";
+/** The system of the command, which runs on the same machine as the tests. */
+const system = process.platform === "darwin" ? "macOS" : "Linux";
 
 async function readEmailCode(email: string) {
-  const start = `Enter this code to confirm ${email} `;
+  const start = `Enter this code to sign in as ${email}:`;
   let text: string | undefined;
   await expect
     .poll(() => {
@@ -56,17 +57,12 @@ export async function signUp(page: Page, url: string) {
   const email = `${crypto.randomUUID()}@example.com`;
   await preparePage(page);
   await page.goto(url);
-  await page.getByRole("link", { name: "Create an account" }).click();
-  // The page for the sign-in has the same fields.
-  await expect(
-    page.getByRole("heading", { name: "Create an account" }),
-  ).toBeVisible();
   await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  const code = await readEmailCode(email);
-  await page.getByRole("textbox", { name: "Code" }).fill(code);
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const code = page.getByRole("textbox", { name: "Code" });
+  await expect(code).toBeVisible();
+  // The last digit sends the form.
+  await code.fill(await readEmailCode(email));
   return email;
 }
 
@@ -83,10 +79,10 @@ export async function allowCode(
   name = "Ariakit CLI",
 ) {
   await expect(page.getByText(getCodePattern(userCode)).first()).toBeVisible();
-  await expect(page.getByText(`${name} on Linux`)).toBeVisible();
   await expect(
-    page.getByText("Only allow this if you started it yourself just now"),
+    page.getByRole("heading", { name: `Allow the ${name}?` }),
   ).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${system}`))).toBeVisible();
   const allow = page.getByRole("button", { name: "Allow", exact: true });
   await allow.click();
   await expect(allow).toBeHidden();
@@ -97,9 +93,12 @@ export async function signOutOneMachine(page: Page, count: number) {
   await page.goto(`${getContext().url}/plus/`);
   const machines = page
     .getByRole("listitem")
-    .filter({ hasText: "Ariakit on Linux" });
+    .filter({ hasText: `Ariakit on ${system}` });
   await expect(machines).toHaveCount(count);
-  await machines.first().getByRole("button", { name: "Sign out" }).click();
+  await machines
+    .first()
+    .getByRole("button", { name: /^Sign out/ })
+    .click();
   await expect(machines).toHaveCount(count - 1);
 }
 

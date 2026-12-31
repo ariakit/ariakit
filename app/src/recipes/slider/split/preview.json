@@ -1,0 +1,4 @@
+{
+  "title": "Split Thumb",
+  "description": "Sets $split on the thumb to put a gap between the thumb and the track, for a round thumb and for a pin with a hole. The gap is a ring in the color of the surface behind the slider, so it needs a surface with one color. Use it when the thumb needs to stand apart from the fill and the track without a heavier shadow or a darker edge."
+}

@@ -7,10 +7,9 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { FrameLocator, Locator } from "@playwright/test";
-import { expect } from "@playwright/test";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
+import { expect as baseExpect } from "@playwright/test";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
-import { countAnimations } from "#app/test-utils/ariakit-ui.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { routePhotos } from "#app/test-utils/photos.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
@@ -19,19 +18,16 @@ import {
   gotoAndSettle,
   waitForIslands,
 } from "#app/test-utils/preview.ts";
-import { largestStyleRecalculation } from "#app/test-utils/style.ts";
+import { isUncovered, openContents } from "./contents.e2e-helper.ts";
 
 const recipePath = "/react/recipes/app-shell/";
 
-// Each load of the recipe page loads several App Shell previews and hydrates
-// the preview cards near the viewport, which keeps a slow runner busy for
-// seconds. A test that loads the page twice and changes the mode of the site
-// and its previews can take the whole default budget on CI, so it gets twice
-// the budget.
+// These pages load several other pages in frames. On a slow runner, a page can
+// need more than the default 5 seconds until it is ready, or until the next one
+// takes its place, and a test can take the whole default 30 seconds.
 // https://github.com/ariakit/ariakit/issues/8009
-function allowTwoPageLoads() {
-  test.setTimeout(test.info().timeout * 2);
-}
+const expect = baseExpect.configure({ timeout: 20_000 });
+test.describe.configure({ timeout: 60_000 });
 
 /**
  * Adds an output to the preview page in the frame that counts how often its
@@ -67,119 +63,28 @@ async function getUnfilledFrameWidth(iframe: Locator) {
   return cardWidth - frameWidth;
 }
 
-test("site navigation collapses and stays collapsed after reload", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, recipePath);
-  const toggle = page.getByRole("button", { name: "Toggle navigation" });
-  const navigation = page.getByRole("navigation", { name: "Site" });
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    navigation.getByRole("link", { name: "App Shell" }),
-  ).toHaveAttribute("aria-current", "page");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(navigation).not.toBeVisible();
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Toggle navigation" }),
-  ).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    page.getByRole("navigation", { name: "Site" }),
-  ).not.toBeVisible();
-});
-
-test("saved panel states apply before the panels render", async ({ page }) => {
-  // Long pages paint while they parse, so a saved state that applies after a
-  // panel has content can paint the panel in its default state, animate it, and
-  // move the painted content.
-  // https://github.com/ariakit/ariakit/issues/8146
-  await page.addInitScript(() => {
-    localStorage.setItem("app-panel:app-navigation", "false");
-    localStorage.setItem("app-panel:app-theme", "true");
-    const ids = ["app-navigation", "app-theme"];
-    const states: Record<string, boolean | string | null> = {};
-    // Records each panel state when the first element other than a script
-    // enters the panel, or null when the panel comes after the main content.
-    const observer = new MutationObserver(() => {
-      for (const id of ids) {
-        if (id in states) continue;
-        const panel = document.getElementById(id);
-        if (!panel?.querySelector(":scope > :not(script)")) continue;
-        const main = document.querySelector("main");
-        const position = main?.compareDocumentPosition(panel) ?? 0;
-        const afterMain = !!(position & Node.DOCUMENT_POSITION_FOLLOWING);
-        states[id] = afterMain ? null : panel.hasAttribute("data-open");
-      }
-      if (Object.keys(states).length < ids.length) return;
-      // The toggles must follow the restored panels before the main content.
-      if (!document.querySelector("main")) return;
-      for (const id of ids) {
-        const selector = `[data-shell-toggle][aria-controls="${id}"]`;
-        const toggle = document.querySelector(selector);
-        states[`${id}-toggle`] = toggle?.getAttribute("aria-expanded") ?? null;
-      }
-      observer.disconnect();
-      const keys = ids.flatMap((id) => [id, `${id}-toggle`]);
-      const entries = keys.map((key) => [key, states[key]]);
-      const json = JSON.stringify(Object.fromEntries(entries));
-      document.documentElement.dataset.panelStates = json;
-    });
-    observer.observe(document, { childList: true, subtree: true });
-  });
-  await page.goto(recipePath);
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-panel-states",
-    JSON.stringify({
-      "app-navigation": false,
-      "app-navigation-toggle": "false",
-      "app-theme": true,
-      "app-theme-toggle": "true",
-    }),
-  );
-});
-
-test("closed theme panel takes no space when the page is styled before its style sheet loads", async ({
-  page,
-}) => {
-  // Chrome styles the page while its style sheet loads when the page gets
-  // focus, such as after a navigation from the address bar. A transition from
-  // the width of that style showed the closed panel in the first layouts, so
-  // the page was narrow and then moved. Focus comes at a different time on each
-  // load, so a style read takes its place here.
-  await page.addInitScript(() => {
+/**
+ * Lists the widths of an element of the preview page in the frame, once for
+ * each new width that a frame renders, in an attribute of the root element. An
+ * element with the list would take room from the example and change its layout.
+ */
+async function recordFrameWidths(frame: FrameLocator, element: Locator) {
+  await element.evaluate((element) => {
     const widths: number[] = [];
-    const resizeObserver = new ResizeObserver(([entry]) => {
-      const width = entry?.contentBoxSize[0]?.inlineSize;
-      if (width == null) return;
-      // The height changes too.
-      if (width === widths.at(-1)) return;
-      widths.push(width);
-      document.documentElement.dataset.themeWidths = widths.join(" ");
-    });
-    const observer = new MutationObserver(() => {
-      const column = document.getElementById("app-theme")?.parentElement;
-      if (!column) return;
-      observer.disconnect();
-      const { width } = getComputedStyle(column);
-      document.documentElement.dataset.themeEarlyWidth = width;
-      resizeObserver.observe(column);
-    });
-    observer.observe(document, { childList: true, subtree: true });
+    const record = () => {
+      const width = Math.round(element.getBoundingClientRect().width);
+      if (widths.at(-1) !== width) {
+        widths.push(width);
+        document.documentElement.dataset.recordedWidths = widths.join(" ");
+      }
+      requestAnimationFrame(record);
+    };
+    record();
   });
-  const root = page.locator("html");
-  await page.route(/\.css$/, async (route) => {
-    await expect(root).toHaveAttribute("data-theme-early-width");
-    await route.continue();
-  });
-  await routePhotos(page);
-  // The style sheet blocks the first inline script of the page. On this page,
-  // that script is in the theme panel, so the panel parses before the style.
-  // Only a production build can show the bug, because the development server
-  // has its styles inline.
-  await gotoAndSettle(page, "/react/recipes/avatar/");
-  await expect(root).toHaveAttribute("data-theme-widths", "0");
-});
+  const root = frame.locator("html");
+  return (expected: string) =>
+    expect(root).toHaveAttribute("data-recorded-widths", expected);
+}
 
 test("site navigation marks the page without a trailing slash", async ({
   page,
@@ -216,6 +121,18 @@ test("site navigation describes each page with its example count", async ({
   ).toHaveAccessibleDescription(/^\d+ examples?$/);
 });
 
+test("site navigation describes a page with Ariakit Plus and its example count", async ({
+  page,
+}) => {
+  test.skip(...withoutPlus);
+  await gotoAndSettle(page, recipePath);
+  const navigation = page.getByRole("navigation", { name: "Site" });
+  // The exact name shows that the badge stays out of it.
+  await expect(
+    navigation.getByRole("link", { name: "Code Block", exact: true }),
+  ).toHaveAccessibleDescription(/^Plus \d+ examples$/);
+});
+
 test("site navigation groups the recipes by category", async ({ page }) => {
   await gotoAndSettle(page, recipePath);
   const navigation = page.getByRole("navigation", { name: "Site" });
@@ -230,13 +147,14 @@ test("site navigation groups the recipes by category", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("site navigation shows an icon before each recipe label", async ({
-  page,
-}) => {
+test("site navigation shows an icon before each label", async ({ page }) => {
   await gotoAndSettle(page, recipePath);
   const navigation = page.getByRole("navigation", { name: "Site" });
-  // Only recipe links sit in a category group.
-  const links = await navigation.getByRole("group").getByRole("link").all();
+  // The links of the other sections are there too, but hidden. The first link
+  // is the logo.
+  const [, ...links] = await navigation
+    .getByRole("link", { includeHidden: true })
+    .all();
   expect(links.length).toBeGreaterThan(0);
   for (const link of links) {
     await expect(link.locator("svg")).toHaveCount(1);
@@ -254,79 +172,9 @@ test("site navigation shows an icon before each recipe label", async ({
   expect(icon?.x).toBeLessThan(label?.x ?? Number.NaN);
 });
 
-test("site navigation lists only the pages of the current section", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, recipePath);
-  const recipeNavigation = page.getByRole("navigation", { name: "Site" });
-  await expect(
-    recipeNavigation.getByRole("link", { name: "App Shell" }),
-  ).toBeVisible();
-  await expect(
-    recipeNavigation.getByRole("link", { name: "Separator" }),
-  ).toHaveCount(0);
-  await gotoAndSettle(page, "/react/components/separator/");
-  const componentNavigation = page.getByRole("navigation", { name: "Site" });
-  await expect(
-    componentNavigation.getByRole("link", { name: "Separator" }),
-  ).toBeVisible();
-  await expect(
-    componentNavigation.getByRole("link", { name: "App Shell" }),
-  ).toHaveCount(0);
-});
-
-test("site navigation opens one group at a time", async ({ page }) => {
-  await gotoAndSettle(page, "/react/components/getting-started/");
-  const navigation = page.getByRole("navigation", { name: "Site" });
-  const components = navigation.getByRole("button", { name: "Components" });
-  const guides = navigation.getByRole("button", { name: "Guides" });
-  // The group of the current page starts open.
-  await expect(guides).toHaveAttribute("aria-expanded", "true");
-  await expect(components).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    navigation.getByRole("link", { name: "Getting Started" }),
-  ).toHaveAttribute("aria-current", "page");
-  await expect(
-    navigation.getByRole("link", { name: "Separator" }),
-  ).not.toBeVisible();
-  // Astro removes the ssr attribute once the island hydrates, and the buttons
-  // ignore clicks before that.
-  await expect(
-    page.getByRole("navigation", { name: "Site" }).locator("astro-island[ssr]"),
-  ).toHaveCount(0);
-  await components.click();
-  await expect(components).toHaveAttribute("aria-expanded", "true");
-  await expect(guides).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    navigation.getByRole("link", { name: "Separator" }),
-  ).toBeVisible();
-  await expect(
-    navigation.getByRole("link", { name: "Getting Started" }),
-  ).not.toBeVisible();
-});
-
-test("site navigation fills the sidebar with the open group", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, "/react/components/separator/");
-  const sidebar = await page
-    .getByRole("navigation", { name: "Site" })
-    .boundingBox();
-  const guides = await page
-    .getByRole("navigation", { name: "Site" })
-    .getByRole("button", { name: "Guides" })
-    .boundingBox();
-  expect(sidebar).not.toBeNull();
-  expect(guides).not.toBeNull();
-  if (!sidebar || !guides) return;
-  // The open Components group pushes the closed Guides group to the bottom.
-  expect(guides.y + guides.height).toBeCloseTo(sidebar.y + sidebar.height, -1);
-});
-
 test("site navigation shows the link of the page when the page loads", async ({
   page,
 }) => {
-  // The body of the group scrolls the recipes, and the sidebar the styles.
   await page.setViewportSize({ width: 1280, height: 480 });
   for (const path of [
     "/react/recipes/truncated-text/",
@@ -360,123 +208,18 @@ test("site navigation shows the link of the page before it hydrates", async ({
   }
 });
 
-test("site navigation shows the link of the page when it opens", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("app-panel:app-navigation", "false");
-  });
-  await gotoAndSettle(page, "/react/recipes/truncated-text/");
-  await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await expect(
-    page
-      .getByRole("navigation", { name: "Site" })
-      .getByRole("link", { name: "Truncated Text" }),
-  ).toBeInViewport();
-});
-
-test("site navigation keeps the link of the next page in place while its group opens", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, "/react/components/getting-started/");
-  // Records each place of the link once it's the link of the page.
-  await page.evaluate(() => {
-    const places = document.createElement("output");
-    places.id = "link-places";
-    places.hidden = true;
-    // The client router replaces the body, not the root.
-    document.documentElement.append(places);
-    const tops = new Set<number>();
-    const record = () => {
-      const link = document.querySelector(
-        "#app-navigation [href='/react/components/separator/'][aria-current]",
-      );
-      if (link) {
-        tops.add(Math.round(link.getBoundingClientRect().top));
-        places.value = [...tops].join(" ");
-      }
-      requestAnimationFrame(record);
-    };
-    record();
-  });
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Components" })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Separator", level: 1 }),
-  ).toBeVisible({ timeout: 0 });
-  const navigation = page.getByRole("navigation", { name: "Site" });
-  // The open group fills the sidebar once it's done, so the closed one after it
-  // reaches the bottom.
-  await expect
-    .poll(async () => {
-      const sidebar = await navigation.boundingBox();
-      const guides = await navigation
-        .getByRole("button", { name: "Guides" })
-        .boundingBox();
-      if (!sidebar || !guides) return null;
-      return sidebar.y + sidebar.height - (guides.y + guides.height);
-    })
-    .toBeLessThan(2);
-  await expect(page.locator("#link-places")).toHaveText(/^\d+$/);
-});
-
-test("site navigation links take the lg radius of an option", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, "/react/components/getting-started/");
-  const links = [
-    // The corner of a navigation is the lg radius plus its padding and border,
-    // so its links get lg.
-    page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "Recipes" }),
-    // The sections of the sidebar paint square corners, so their rows keep lg.
-    page
-      .getByRole("navigation", { name: "Site" })
-      .getByRole("link", { name: "Getting Started" }),
-    // The table of contents is a navigation too.
-    page
-      .getByRole("navigation", { name: "On this page" })
-      .getByRole("link", { name: "Installation" }),
-  ];
-  // lg is two theme radius steps: 7px at the 14px text of the site.
-  for (const link of links) {
-    await expect(link).toHaveCSS("border-top-left-radius", "7px");
-  }
-  // The Round theme radius doubles the step.
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  await page
-    .getByRole("radiogroup", { name: "Radius" })
-    .getByRole("radio", { name: "Round" })
-    .click();
-  await page
-    .getByRole("complementary", { name: "Theme" })
-    .getByRole("button", { name: "Close theme" })
-    .click();
-  for (const link of links) {
-    await expect(link).toHaveCSS("border-top-left-radius", "14px");
-  }
-});
-
-test("home page renders without the site navigation", async ({ page }) => {
-  await gotoAndSettle(page, "/");
-  await expect(page.getByRole("heading", { name: "Ariakit" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Site" })).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Toggle navigation" }),
-  ).toHaveCount(0);
-});
-
-// The sections have no pages, so the top bar links each one to the first entry
-// of the site navigation.
-for (const { name, from } of [
-  { name: "Recipes", from: "/react/components/separator/" },
-  { name: "Components", from: recipePath },
+// The sections have no pages, so the top bar links each one to its first entry
+// in the site navigation.
+for (const { name, from, entry } of [
+  {
+    name: "Recipes",
+    from: "/react/components/separator/",
+    entry: "App Shell",
+  },
+  { name: "Components", from: recipePath, entry: "Button" },
 ]) {
   test(`top bar links ${name} to its first entry`, async ({ page }) => {
+    await routePhotos(page);
     await gotoAndSettle(page, from);
     const main = page.getByRole("navigation", { name: "Main" });
     await expect(main.getByRole("link", { name })).not.toHaveAttribute(
@@ -488,50 +231,11 @@ for (const { name, from } of [
       "page",
     );
     const site = page.getByRole("navigation", { name: "Site" });
-    await expect(site.getByRole("link").first()).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(
+      site.getByRole("link", { name: entry, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 }
-
-// The top bar renders its navigation in the middle track without a center part.
-// Side tracks that fit their parts would move it next to the logo.
-// https://github.com/ariakit/ariakit/issues/8474
-test("top bar keeps its navigation on the middle of the bar", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, recipePath);
-  const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav).toBeVisible();
-  const header = nav.locator("xpath=ancestor::header[1]");
-  const links = nav.getByRole("link");
-  // The navigation can stretch across the middle track, so the links show where
-  // its content sits.
-  const getCenterOffset = async () => {
-    const [firstBox, lastBox, headerBox] = await Promise.all([
-      links.first().boundingBox(),
-      links.last().boundingBox(),
-      header.boundingBox(),
-    ]);
-    if (!firstBox || !lastBox || !headerBox) return Number.POSITIVE_INFINITY;
-    const linksCenter = (firstBox.x + lastBox.x + lastBox.width) / 2;
-    const headerCenter = headerBox.x + headerBox.width / 2;
-    return Math.abs(linksCenter - headerCenter);
-  };
-  await expect.poll(getCenterOffset).toBeLessThan(1);
-});
-
-test("guide pages name their group without a link", async ({ page }) => {
-  await gotoAndSettle(page, "/react/components/getting-started/");
-  const guides = page.getByRole("navigation", { name: "Guides" });
-  await expect(guides.getByText("Components", { exact: true })).toBeVisible();
-  await expect(guides.getByRole("link", { name: "Components" })).toHaveCount(0);
-  await expect(
-    guides.getByRole("link", { name: "Getting Started" }),
-  ).toHaveAttribute("aria-current", "page");
-});
 
 // Astro renders the main and footer navigations without script, so they leave
 // out the scroll buttons, which would do nothing there.
@@ -556,450 +260,6 @@ test("site navigations without script render no scroll buttons", async ({
   }
 });
 
-test("theme panel applies a mode to the site and its previews", async ({
-  page,
-}) => {
-  allowTwoPageLoads();
-  await gotoAndSettle(page, recipePath);
-  const root = page.locator("html");
-  const preview = page
-    .frameLocator('iframe[title="App Shell"]')
-    .first()
-    .locator("html");
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  const theme = page.getByRole("complementary", { name: "Theme" });
-  const mode = page.getByRole("radiogroup", { name: "Mode" });
-  await expect(mode.getByRole("radio", { name: "System" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await mode.getByRole("radio", { name: "Dark" }).click();
-  await expect(mode.getByRole("radio", { name: "Dark" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(root).toHaveAttribute("data-theme", "dark");
-  await expect(preview).toHaveAttribute("data-theme", "dark");
-  // The options form a radio group, so arrow keys move focus between them.
-  await page.keyboard.press("ArrowLeft");
-  await expect(mode.getByRole("radio", { name: "Light" })).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect(mode.getByRole("radio", { name: "Light" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(root).toHaveAttribute("data-theme", "light");
-  await theme.getByRole("button", { name: "Close theme" }).click();
-  await expect(
-    page.getByRole("complementary", { name: "Theme" }),
-  ).not.toBeVisible();
-  await page.reload();
-  await expect(root).toHaveAttribute("data-theme", "light");
-  await expect(preview).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  await theme.getByRole("button", { name: "Reset" }).click();
-  await expect(mode.getByRole("radio", { name: "System" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(root).not.toHaveAttribute("data-theme");
-  await expect(preview).not.toHaveAttribute("data-theme");
-});
-
-// The theme panel narrows the gallery cards, and Chrome lays out the nested
-// grids of the shell around each card. Size containers in the carousel buttons,
-// and a container query flip in an inline gallery example, once made this
-// layout take from 25 seconds to minutes on these pages.
-// https://issues.chromium.org/issues/578117951
-for (const pagePath of ["/react/recipes/carousel/", "/react/recipes/tabs/"]) {
-  test(`theme panel opens on ${pagePath} without stalling the layout`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await gotoAndSettle(page, pagePath);
-    await page.getByRole("button", { name: "Theme" }).click();
-    // The panel column reaches its width, and the table of contents leaves the
-    // accessibility tree, when the folds end.
-    await expect(
-      page.getByRole("complementary", { name: "Theme" }).locator(".."),
-    ).toHaveCSS("width", "320px");
-    await expect(
-      page.getByRole("navigation", { name: "On this page" }),
-    ).toBeHidden();
-  });
-}
-
-test("theme panel tints the canvas of the site and its previews", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, recipePath);
-  const root = page.locator("html");
-  const preview = page
-    .frameLocator('iframe[title="App Shell"]')
-    .first()
-    .locator("html");
-  const getCanvas = () =>
-    page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  const canvas = page.getByRole("radiogroup", { name: "Canvas" });
-  const mode = page.getByRole("radiogroup", { name: "Mode" });
-  await mode.getByRole("radio", { name: "Light" }).click();
-  const lightDefault = await getCanvas();
-  await canvas.getByRole("radio", { name: "Warm" }).click();
-  await expect(root).toHaveAttribute("data-canvas", "warm");
-  await expect(preview).toHaveAttribute("data-canvas", "warm");
-  await expect.poll(getCanvas).not.toBe(lightDefault);
-  // Each canvas has a dark variant, so the tint follows the mode.
-  const lightWarm = await getCanvas();
-  await mode.getByRole("radio", { name: "Dark" }).click();
-  await expect.poll(getCanvas).not.toBe(lightWarm);
-  const darkWarm = await getCanvas();
-  await canvas.getByRole("radio", { name: "Default" }).click();
-  await expect(root).not.toHaveAttribute("data-canvas");
-  await expect.poll(getCanvas).not.toBe(darkWarm);
-  await page
-    .getByRole("complementary", { name: "Theme" })
-    .getByRole("button", { name: "Reset" })
-    .click();
-});
-
-test("theme panel follows choices from another tab", async ({
-  context,
-  page,
-}) => {
-  allowTwoPageLoads();
-  await gotoAndSettle(page, recipePath);
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  const mode = page.getByRole("radiogroup", { name: "Mode" });
-  await expect(mode.getByRole("radio", { name: "System" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  const otherPage = await context.newPage();
-  await gotoAndSettle(otherPage, recipePath);
-
-  // The other tab restores the open panel from storage.
-  await expect(
-    otherPage.getByRole("complementary", { name: "Theme" }),
-  ).toBeVisible();
-  await waitForIslands(otherPage.getByRole("complementary", { name: "Theme" }));
-  await otherPage
-    .getByRole("radiogroup", { name: "Mode" })
-    .getByRole("radio", { name: "Dark" })
-    .click();
-  await expect(mode.getByRole("radio", { name: "Dark" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await otherPage
-    .getByRole("complementary", { name: "Theme" })
-    .getByRole("button", { name: "Reset" })
-    .click();
-  await expect(mode.getByRole("radio", { name: "System" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-});
-
-test("theme panel moves focus to Close theme and back when it closes", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, recipePath);
-  const themeButton = page.getByRole("button", { name: "Theme" });
-  const closeButton = page
-    .getByRole("complementary", { name: "Theme" })
-    .getByRole("button", { name: "Close theme" });
-  await themeButton.click();
-  await expect(closeButton).toBeFocused();
-  await closeButton.press("Enter");
-  await expect(
-    page.getByRole("complementary", { name: "Theme" }),
-  ).not.toBeVisible();
-  await expect(themeButton).toBeFocused();
-});
-
-test("theme panel keeps focus on the page when it opens on load", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, recipePath);
-  await page.getByRole("button", { name: "Theme" }).click();
-  await expect(
-    page.getByRole("complementary", { name: "Theme" }),
-  ).toBeVisible();
-  // The reload restores the open panel while the page parses, and the layout
-  // script runs before the load event, so focus has its final place when the
-  // reload resolves.
-  await page.reload();
-  await expect(
-    page.getByRole("complementary", { name: "Theme" }),
-  ).toBeVisible();
-  const focused = await page.evaluate(() => document.activeElement?.tagName);
-  expect(focused).toBe("BODY");
-});
-
-test("theme panel applies a mode when storage is blocked", async ({ page }) => {
-  // Browsers throw on storage access when the user blocks site data.
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "localStorage", {
-      get() {
-        throw new DOMException("Storage is blocked", "SecurityError");
-      },
-    });
-  });
-  await gotoAndSettle(page, recipePath);
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  const mode = page.getByRole("radiogroup", { name: "Mode" });
-  await mode.getByRole("radio", { name: "Dark" }).click();
-  await expect(mode.getByRole("radio", { name: "Dark" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-});
-
-test("theme panel applies a mode after storage recovers", async ({ page }) => {
-  // Storage can reject a write once, for example when it is over its quota.
-  await page.addInitScript(() => {
-    // oxlint-disable-next-line typescript/unbound-method -- called with the storage as the receiver
-    const setItem = Storage.prototype.setItem;
-    let failed = false;
-    Storage.prototype.setItem = function (key, value) {
-      if (!failed && key.startsWith("app-theme:")) {
-        failed = true;
-        throw new DOMException("Storage is full", "QuotaExceededError");
-      }
-      setItem.call(this, key, value);
-    };
-  });
-  await gotoAndSettle(page, recipePath);
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  const mode = page.getByRole("radiogroup", { name: "Mode" });
-  await mode.getByRole("radio", { name: "Dark" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await mode.getByRole("radio", { name: "Light" }).click();
-  await expect(mode.getByRole("radio", { name: "Light" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-});
-
-test("theme panel keeps the accent and its color together after a failed write", async ({
-  page,
-}) => {
-  // Storage can reject a write once, for example when it is over its quota.
-  await page.addInitScript(() => {
-    // oxlint-disable-next-line typescript/unbound-method -- called with the storage as the receiver
-    const setItem = Storage.prototype.setItem;
-    let failed = false;
-    Storage.prototype.setItem = function (key, value) {
-      if (!failed && key.startsWith("app-theme:")) {
-        failed = true;
-        throw new DOMException("Storage is full", "QuotaExceededError");
-      }
-      setItem.call(this, key, value);
-    };
-  });
-  await gotoAndSettle(page, recipePath);
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  const accent = page.getByRole("radiogroup", { name: "Accent" });
-  await accent.getByRole("radio", { name: "Violet" }).click();
-  await expect(accent.getByRole("radio", { name: "Violet" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  const root = page.locator("html");
-  const getBrand = () =>
-    root.evaluate((node) => node.style.getPropertyValue("--color-brand"));
-  await expect.poll(getBrand).not.toBe("");
-  // The choice did not persist, so a reload shows the default accent with the
-  // default color instead of the default accent with the new color.
-  await page.reload();
-  await expect(accent.getByRole("radio", { name: "Blue" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect.poll(getBrand).toBe("");
-});
-
-test("theme panel follows another tab after a failed write", async ({
-  context,
-  page,
-}) => {
-  allowTwoPageLoads();
-  await page.addInitScript(() => {
-    // oxlint-disable-next-line typescript/unbound-method -- called with the storage as the receiver
-    const setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (key.startsWith("app-theme:")) {
-        throw new DOMException("Storage is full", "QuotaExceededError");
-      }
-      setItem.call(this, key, value);
-    };
-  });
-  await gotoAndSettle(page, recipePath);
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  const mode = page.getByRole("radiogroup", { name: "Mode" });
-  await mode.getByRole("radio", { name: "Dark" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  const otherPage = await context.newPage();
-  await gotoAndSettle(otherPage, recipePath);
-
-  await expect(
-    otherPage.getByRole("complementary", { name: "Theme" }),
-  ).toBeVisible();
-  await waitForIslands(otherPage.getByRole("complementary", { name: "Theme" }));
-  await otherPage
-    .getByRole("radiogroup", { name: "Mode" })
-    .getByRole("radio", { name: "Light" })
-    .click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(mode.getByRole("radio", { name: "Light" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await otherPage
-    .getByRole("complementary", { name: "Theme" })
-    .getByRole("button", { name: "Reset" })
-    .click();
-});
-
-// At 1440px, the theme panel moves the page shell below 80rem. A style query of
-// main for that size styled each element of the examples that uses a style
-// query again: 854 elements, against 94 without it.
-test("theme panel opens without styling the examples again", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/tabs/");
-  const theme = page.getByRole("button", { name: "Theme", exact: true });
-  const count = await largestStyleRecalculation(page, async () => {
-    await theme.click();
-    await expect(theme).toHaveAttribute("aria-expanded", "true");
-  });
-  expect(count).toBeLessThan(400);
-});
-
-test("theme button keeps its name when the panel narrows the page", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 800, height: 800 });
-  await gotoAndSettle(page, recipePath);
-  await page.getByRole("button", { name: "Theme" }).click();
-  await expect(
-    page.getByRole("complementary", { name: "Theme" }),
-  ).toBeVisible();
-  // The panel opens with a width transition, so the label hides only after it
-  // ends. The reload restores the open panel without the transition.
-  await page.reload();
-  await expect(
-    page.getByRole("complementary", { name: "Theme" }),
-  ).toBeVisible();
-  // The open panel narrows the inner shell, which hides the visible label.
-  await expect(
-    page.getByRole("button", { name: "Theme", exact: true }),
-  ).toHaveAttribute("aria-expanded", "true");
-});
-
-test("phone menu opens a navigation drawer", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gotoAndSettle(page, recipePath);
-  await expect(
-    page.getByRole("navigation", { name: "Site" }),
-  ).not.toBeVisible();
-  const menuButton = page.getByRole("button", { name: "Open menu" });
-  await menuButton.click();
-  await expect(menuButton).toHaveAttribute("aria-expanded", "true");
-  const menu = page.getByRole("navigation", { name: "Menu" });
-  // A visible link can still be clipped to nothing by its disclosure content.
-  await expect(
-    menu.getByRole("link", { name: "Combobox Group" }),
-  ).toBeInViewport();
-  await menu.getByRole("button", { name: "Close menu" }).click();
-  await expect(
-    page.getByRole("navigation", { name: "Menu" }),
-  ).not.toBeVisible();
-});
-
-test("phone menu opens at its top on a page with a link further down", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gotoAndSettle(page, "/react/recipes/truncated-text/");
-  await page.getByRole("button", { name: "Open menu" }).click();
-  const menu = page.getByRole("navigation", { name: "Menu" });
-  const link = menu.getByRole("link", { name: "Truncated Text" });
-  await expect(link).toHaveAttribute("aria-current", "page");
-  // A list that scrolls to the link gets there when the open group has grown.
-  await expect(link).toBeVisible();
-  await expect.poll(() => countAnimations(menu)).toBe(0);
-  await expect(menu.getByRole("link", { name: "Recipes" })).toBeInViewport();
-  await expect(link).not.toBeInViewport();
-});
-
-test("phone menu marks only the page entry on a recipe page", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gotoAndSettle(page, recipePath);
-  await page.getByRole("button", { name: "Open menu" }).click();
-  const menu = page.getByRole("navigation", { name: "Menu" });
-  await expect(menu.getByRole("link", { name: "App Shell" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await expect(menu.getByRole("link", { name: "Recipes" })).not.toHaveAttribute(
-    "aria-current",
-  );
-  await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
-});
-
-test("phone menu moves focus and closes with Escape", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gotoAndSettle(page, recipePath);
-  const menuButton = page.getByRole("button", { name: "Open menu" });
-  await menuButton.click();
-  await expect(page.getByRole("button", { name: "Close menu" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("navigation", { name: "Menu" }),
-  ).not.toBeVisible();
-  await expect(menuButton).toHaveAttribute("aria-expanded", "false");
-  await expect(menuButton).toBeFocused();
-  await menuButton.click();
-  await page.getByRole("button", { name: "Close menu" }).click();
-  await expect(menuButton).toBeFocused();
-});
-
-test("phone menu holds the theme options", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gotoAndSettle(page, recipePath);
-  // The full-height theme panel would leave no room for the page on phones.
-  await expect(page.getByRole("button", { name: "Theme" })).not.toBeVisible();
-  await page.getByRole("button", { name: "Open menu" }).click();
-  await waitForIslands(page.getByRole("navigation", { name: "Menu" }));
-  const mode = page
-    .getByRole("navigation", { name: "Menu" })
-    .getByRole("radiogroup", { name: "Mode" });
-  await mode.getByRole("radio", { name: "Dark" }).click();
-  await expect(mode.getByRole("radio", { name: "Dark" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
-  await mode.getByRole("radio", { name: "System" }).click();
-  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
-});
-
 test("site sidebars hold one navigation landmark each", async ({ page }) => {
   await gotoAndSettle(page, recipePath);
   // Astro renders the sidebars, and their rows hydrate as separate islands, so
@@ -1008,12 +268,15 @@ test("site sidebars hold one navigation landmark each", async ({ page }) => {
   await expect(site.getByRole("link", { name: "App Shell" })).toBeVisible();
   await expect(site.getByRole("navigation")).toHaveCount(0);
   const toc = page.getByRole("navigation", { name: "On this page" });
-  await expect(toc.getByRole("link", { name: "Overview" })).toBeVisible();
+  await expect(
+    toc.getByRole("link", { name: "Centered on the window" }),
+  ).toBeVisible();
   await expect(toc.getByRole("navigation")).toHaveCount(0);
 });
 
 test("table of contents marks the section in view", async ({ page }) => {
-  await gotoAndSettle(page, recipePath);
+  // This page ends with two short sections.
+  await gotoAndSettle(page, "/react/recipes/combobox-group/");
   const toc = page.getByRole("navigation", { name: "On this page" });
   // The table of contents marks the current section after its island hydrates.
   const island = page
@@ -1024,13 +287,14 @@ test("table of contents marks the section in view", async ({ page }) => {
   const title = page
     .getByRole("navigation", { name: "On this page" })
     .locator('a[href="#top"]');
-  await expect(title).toHaveText("App Shell");
+  await expect(title).toHaveText("Combobox Group");
   await expect(title).toHaveAttribute("aria-current", "location");
   await expect(toc.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
     "aria-current",
   );
   // The sections after the gallery are too short to reach the top. At the end
   // of the page, the activation line has slid down past the last heading.
+  await openContents(page);
   await toc.getByRole("link", { name: "Components" }).click();
   await expect(toc.getByRole("link", { name: "Components" })).toHaveAttribute(
     "aria-current",
@@ -1041,6 +305,7 @@ test("table of contents marks the section in view", async ({ page }) => {
   );
   // A click on the earlier section also scrolls to the end, where both headings
   // are above the line, and marks the clicked section.
+  await openContents(page);
   await toc.getByRole("link", { name: "Overview" }).click();
   await expect(toc.getByRole("link", { name: "Overview" })).toHaveAttribute(
     "aria-current",
@@ -1130,11 +395,9 @@ test("table of contents keeps the page content in place while the page loads", a
   });
   // The page content shifts during the download, so the test needs no more.
   await page.goto("/react/recipes/text-field/", { waitUntil: "commit" });
-  // The table comes after the site navigation in a document of more than 1 MB.
-  // A busy runner can take over the default 5 seconds to download and parse it.
   await expect(
     page.getByRole("navigation", { name: "On this page" }),
-  ).toBeVisible({ timeout: 20_000 });
+  ).toBeVisible();
   // A table of contents that arrives after the content narrows it in the frame
   // that renders the table, which the counter records on the next frame.
   await flushFrames(page);
@@ -1161,26 +424,20 @@ test("table of contents lists the gallery examples", async ({ page }) => {
   await expect(
     cardTitle.getByRole("link", { name: "Keyboard Shortcuts" }),
   ).toHaveAttribute("href", "#shortcuts");
-  // The page is the root of a tree. The card titles nest under the examples
-  // link, and the other headings follow it. Each list item starts with its own
-  // link.
+  // The card titles nest under the examples link, and the other headings follow
+  // it. Each list item starts with its own link.
   const getItem = (name: string) =>
     toc.getByRole("listitem").filter({
       has: page.locator(":scope > a").filter({ hasText: name }),
     });
-  await expect(
-    getItem("Tooltip")
-      .first()
-      .getByRole("link", { name: "Overview", exact: true }),
-  ).toBeVisible();
   const examples = getItem("Examples");
   await expect(
     examples.getByRole("link", { name: "Keyboard Shortcuts" }),
   ).toBeVisible();
   await expect(examples.getByRole("link", { name: "Overview" })).toHaveCount(0);
-  // The list of the examples is ordered. A row shows the number of its tile,
-  // and its name starts with it, so an example named after its page has a name
-  // of its own.
+  // The list of the examples is ordered. The name of a row starts with the
+  // number of its tile, so an example named after its page has a name of its
+  // own.
   await expect(examples.getByRole("list")).toHaveJSProperty("tagName", "OL");
   await expect(
     toc.getByRole("link", { name: "01 Tooltip", exact: true }),
@@ -1192,13 +449,13 @@ test("table of contents lists the gallery examples", async ({ page }) => {
     name: "02 Keyboard Shortcuts",
     exact: true,
   });
-  await expect(shortcuts.getByText("02", { exact: true })).toBeVisible();
 
   await cardTitle.getByRole("link", { name: "Keyboard Shortcuts" }).click();
   await expect(page).toHaveURL(/#shortcuts$/);
   await expect(shortcuts).toHaveAttribute("aria-current", "location");
   // Cards side by side share a row, so their titles reach the top together. The
   // one that a link scrolled to is current.
+  await openContents(page);
   await toc.getByRole("link", { name: "Truncated Text" }).click();
   await expect(
     toc.getByRole("link", { name: "Truncated Text" }),
@@ -1232,6 +489,7 @@ test("table of contents lists the gallery examples", async ({ page }) => {
     )
     .toBe("Collapsed Sidebar");
   expect([...visited]).toEqual(["Truncated Text", "Collapsed Sidebar"]);
+  await openContents(page);
   await toc.getByRole("link", { name: "Disabled Action" }).click();
   await expect(
     toc.getByRole("link", { name: "Disabled Action" }),
@@ -1292,7 +550,6 @@ test("table of contents says once that all examples need Ariakit Plus", async ({
     .getByRole("list")
     .getByRole("link");
 
-  // The badge takes the place of the number of examples.
   await gotoAndSettle(page, "/react/recipes/pattern/");
   await expect(heading).toHaveText("Examples Plus", {
     useInnerText: true,
@@ -1303,7 +560,7 @@ test("table of contents says once that all examples need Ariakit Plus", async ({
 
   // Only some examples of this page need it.
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  await expect(heading).toHaveText(/^\s*Examples\s*\d+$/);
+  await expect(heading).toHaveText("Examples");
   await expect(heading).toHaveAccessibleDescription("");
   const sticky = examples.filter({ hasText: "Sticky Tab Row" });
   await expect(sticky).toHaveAccessibleDescription("Plus");
@@ -1323,6 +580,7 @@ test("table of contents marks the second tile of a gallery row", async ({
   // At this width, the Password Visibility Toggle tile is the second tile of
   // its row, so its section starts at the same top as the tile before it. The
   // link marks the tile that it goes to, not the first tile of the row.
+  await openContents(page);
   await toc.getByRole("link", { name: "Password Visibility Toggle" }).click();
   await expect(
     toc.getByRole("link", { name: "Password Visibility Toggle" }),
@@ -1342,6 +600,7 @@ test("table of contents marks a gallery tile again on a second click", async ({
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
   const link = toc.getByRole("link", { name: "Narrow Reading Column" });
+  await openContents(page);
   await link.click();
   await expect(link).toHaveAttribute("aria-current", "location");
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -1351,192 +610,783 @@ test("table of contents marks a gallery tile again on a second click", async ({
   await expect(link).toHaveAttribute("aria-current", "location");
 });
 
-// The theme panel sends its radius to the preview pages, so the controls of an
-// app shell in a gallery tile follow it.
-test("app shells in gallery tiles follow the theme radius", async ({
+const phone = { width: 390, height: 844 };
+
+function getSiteNavigation(page: Page) {
+  return page.getByRole("navigation", { name: "Site" });
+}
+
+test("site navigation lists every section, with the one of the page open", async ({
   page,
 }) => {
-  // The toggle button in the frame shows only at wide shell widths.
-  await page.setViewportSize({ width: 1600, height: 900 });
   await gotoAndSettle(page, recipePath);
-  const iframe = page.locator('iframe[title="App Shell"]');
-  await iframe.scrollIntoViewIfNeeded();
-  const frame = iframe.contentFrame();
-  await expect(frame.locator("html")).toHaveAttribute(
-    "data-preview-hydrated",
-    "",
-  );
-  const button = frame.getByRole("button", { name: "Toggle navigation" });
-  const getButtonRadius = () =>
-    button.evaluate((element) =>
-      Number.parseFloat(getComputedStyle(element).borderTopLeftRadius),
-    );
-  await expect.poll(getButtonRadius).toBeGreaterThan(0);
-  const radius = await getButtonRadius();
-
-  await page.getByRole("button", { name: "Theme" }).click();
-  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
-  const theme = page.getByRole("complementary", { name: "Theme" });
-  await page
-    .getByRole("radiogroup", { name: "Radius" })
-    .getByRole("radio", { name: "Round" })
-    .click();
-  // The open panel narrows the page, which hides the button in the frame.
-  await theme.getByRole("button", { name: "Close theme" }).click();
-  await expect(button).toBeVisible();
-  await expect.poll(getButtonRadius).toBeGreaterThan(radius);
-});
-
-// On a wider viewport, the fold only moves the cards: the free space keeps the
-// content centered on the shell at the same width, so the preview pages never
-// resize. At this width, the cards grow when the sidebar folds.
-const growingFoldViewport = { width: 1280, height: 900 };
-
-test("site navigation folds without resizing offscreen preview pages", async ({
-  page,
-}) => {
-  await page.setViewportSize(growingFoldViewport);
-  await gotoAndSettle(page, recipePath);
-  // Chrome loads lazy frames this close to the viewport, but the card stays
-  // offscreen.
-  const iframe = page.locator('iframe[title="Dashboard"]');
-  const frame = iframe.contentFrame();
-  await expect(frame.locator("html")).toHaveAttribute(
-    "data-preview-hydrated",
-    "",
-  );
-  await expect(iframe).not.toBeInViewport();
-  const resizeCount = await countFrameResizes(frame);
-
-  const toggle = page.getByRole("button", { name: "Toggle navigation" });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  // The navigation panel hides when the sidebar fold ends.
+  const navigation = getSiteNavigation(page);
+  const topBar = page.getByRole("navigation", { name: "Main" });
+  await waitForIslands(navigation);
+  await expect(topBar).toBeInViewport();
+  const recipes = navigation.getByRole("button", { name: "Recipes" });
+  const styles = navigation.getByRole("button", { name: "Styles" });
+  const components = navigation.getByRole("button", { name: "Components" });
+  await expect(recipes).toHaveAttribute("aria-expanded", "true");
+  await expect(styles).toHaveAttribute("aria-expanded", "false");
+  await expect(components).toHaveAttribute("aria-expanded", "false");
   await expect(
-    page.getByRole("navigation", { name: "Site" }),
-  ).not.toBeVisible();
-  // The offscreen preview page keeps its width, so it does not lay out again on
-  // each step of the fold.
-  await expect(resizeCount).toHaveText("0");
-
-  await iframe.scrollIntoViewIfNeeded();
-  // The preview page fills the card again.
-  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
-  await expect.poll(getUnfilledWidth).toBe(0);
-  await expect(resizeCount).toHaveText("1");
-  // The card measures its wider stage again, so its resize handle allows the
-  // full width that the visible card already reported during the fold.
-  const getHandle = (title: string) =>
-    page
-      .getByRole("region", { name: title })
-      .getByRole("separator", { name: "Resize preview" });
-  const fullWidth = await getHandle("App Shell").getAttribute("aria-valuemax");
-  await expect(getHandle("Dashboard")).toHaveAttribute(
-    "aria-valuemax",
-    fullWidth ?? "",
-  );
+    navigation.getByRole("link", { name: "App Shell" }),
+  ).toBeInViewport();
+  const rows = [
+    components,
+    styles,
+    recipes,
+    navigation.getByRole("link", { name: "Pricing" }),
+  ];
+  const getTops = () =>
+    Promise.all(rows.map(async (row) => (await row.boundingBox())?.y));
+  // Nothing moves as the top bar scrolls away.
+  const tops = await getTops();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect(topBar).not.toBeInViewport();
+  await flushFrames(page);
+  expect(await getTops()).toEqual(tops);
+  // More than one section can be open.
+  await styles.click();
+  await expect(styles).toHaveAttribute("aria-expanded", "true");
+  await expect(recipes).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    navigation.getByRole("link", { name: "ak-layer" }),
+  ).toBeVisible();
 });
 
-test("site navigation folds without resizing visible preview pages on each step", async ({
+/** Returns where the text of each element starts, without repeating a place. */
+async function getTextEdges(elements: Locator) {
+  const edges = await elements.evaluateAll((elements) =>
+    elements.map((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return Math.round(range.getBoundingClientRect().left);
+    }),
+  );
+  return [...new Set(edges)];
+}
+
+test("site navigation lines up all its rows with the logo", async ({
   page,
 }) => {
-  await page.setViewportSize(growingFoldViewport);
-  await gotoAndSettle(page, recipePath);
-  const iframe = page.locator('iframe[title="App Shell"]');
-  await iframe.scrollIntoViewIfNeeded();
-  const frame = iframe.contentFrame();
-  await expect(frame.locator("html")).toHaveAttribute(
-    "data-preview-hydrated",
-    "",
-  );
-  const resizeCount = await countFrameResizes(frame);
-  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
-  await expect.poll(getUnfilledWidth).toBe(0);
-
-  const toggle = page.getByRole("button", { name: "Toggle navigation" });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  // The navigation panel hides when the sidebar fold ends.
+  await gotoAndSettle(page, "/react/components/separator/");
+  const navigation = getSiteNavigation(page);
+  await waitForIslands(navigation);
+  // The section that opens isn't the one of the page.
+  await navigation.getByRole("button", { name: "Styles" }).click();
   await expect(
-    page.getByRole("navigation", { name: "Site" }),
-  ).not.toBeVisible();
-  // The preview page keeps its width during the fold, and then fills the wider
-  // card with one layout.
-  await expect.poll(getUnfilledWidth).toBe(0);
-  await expect(resizeCount).toHaveText("1");
+    navigation.getByRole("link", { name: "ak-layer" }),
+  ).toBeVisible();
+  const labels = navigation
+    .locator(".ui-nav-link-label, .ui-nav-button-content")
+    .filter({ visible: true });
+  const edges = await getTextEdges(labels);
+  expect(edges).toHaveLength(1);
+  // The logo has the mark over the icons, and the name over the labels.
+  const logo = navigation.getByRole("link", { name: "Ariakit Beta" });
+  const icon = navigation
+    .getByRole("link", { name: "ak-layer" })
+    .locator("svg");
+  const [markBox, nameBox, iconBox] = await Promise.all([
+    logo.locator("svg").first().boundingBox(),
+    logo.locator("svg").last().boundingBox(),
+    icon.boundingBox(),
+  ]);
+  if (!markBox || !nameBox || !iconBox) throw new Error("A box is missing");
+  expect(Math.abs(markBox.x - iconBox.x)).toBeLessThan(1);
+  expect(Math.abs(nameBox.x - (edges[0] ?? Number.NaN))).toBeLessThan(1);
 });
 
-/**
- * Lists the widths of an element of the preview page in the frame, once for
- * each new width that a frame renders, in an attribute of the root element. An
- * element with the list would take room from the example and change its layout.
- */
-async function recordFrameWidths(frame: FrameLocator, element: Locator) {
-  await element.evaluate((element) => {
-    const widths: number[] = [];
+test("site navigation ends the open section with a line", async ({ page }) => {
+  await gotoAndSettle(page, "/react/components/separator/");
+  const navigation = getSiteNavigation(page);
+  await waitForIslands(navigation);
+  const lines = navigation
+    .getByRole("separator", { includeHidden: true })
+    .filter({ visible: true });
+  await expect(lines).toHaveCount(1);
+  const styles = navigation.getByRole("button", { name: "Styles" });
+  const lineBox = await lines.boundingBox();
+  const stylesBox = await styles.boundingBox();
+  if (!lineBox || !stylesBox) throw new Error("A box is missing");
+  expect(stylesBox.y - lineBox.y).toBeGreaterThan(20);
+  // Two groups of the section are closer to each other than the line is to what
+  // is around it.
+  const guides = navigation.getByRole("group", { name: "Guides" });
+  const labelBox = await guides.getByText("Guides").boundingBox();
+  // The last component before the guides.
+  const linkBox = await navigation
+    .getByRole("link", { name: "Tooltip" })
+    .boundingBox();
+  if (!labelBox || !linkBox) throw new Error("A box is missing");
+  const groupSpace = labelBox.y - (linkBox.y + linkBox.height);
+  expect(groupSpace).toBeLessThan(20);
+  // No section is open, so nothing needs an end.
+  await navigation.getByRole("button", { name: "Components" }).click();
+  await expect(lines).toHaveCount(0);
+});
+
+test("the pages of the open section stay in place on the next page", async ({
+  page,
+}) => {
+  await routePhotos(page);
+  await gotoAndSettle(page, "/react/recipes/truncated-text/");
+  const navigation = getSiteNavigation(page);
+  await waitForIslands(navigation);
+  // Records the smallest height of the list, on each frame.
+  await page.evaluate(() => {
+    const output = document.createElement("output");
+    output.id = "smallest-height";
+    output.hidden = true;
+    // The client router replaces the body, not the root.
+    document.documentElement.append(output);
+    let smallest = Number.POSITIVE_INFINITY;
     const record = () => {
-      const width = Math.round(element.getBoundingClientRect().width);
-      if (widths.at(-1) !== width) {
-        widths.push(width);
-        document.documentElement.dataset.recordedWidths = widths.join(" ");
-      }
+      const list = document.querySelector("#app-navigation .ui-nav");
+      smallest = Math.min(smallest, list?.scrollHeight ?? 0);
+      output.value = String(smallest);
       requestAnimationFrame(record);
     };
     record();
   });
-  const root = frame.locator("html");
-  return (expected: string) =>
-    expect(root).toHaveAttribute("data-recorded-widths", expected);
-}
-
-// The preview page keeps its width while the Theme panel folds, and then takes
-// the width of the wider card in one step. The app shell in the page shows its
-// sidebar at that width, which must not animate after the site fold ended.
-test("preview pages take their new width without transitions after a site fold", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
-  await gotoAndSettle(page, recipePath);
-  const iframe = page.locator('iframe[title="App Shell"]');
-  await iframe.scrollIntoViewIfNeeded();
-  const frame = iframe.contentFrame();
-  await expect(frame.locator("html")).toHaveAttribute(
-    "data-preview-hydrated",
-    "",
-  );
-  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
-  const sidebar = frame.getByRole("navigation", {
-    name: "Guides",
-    includeHidden: true,
-  });
-  await expect(sidebar).toBeVisible();
-
-  // The open panel narrows the card, which hides the sidebar in the page.
-  await page.getByRole("button", { name: "Theme" }).click();
+  const height = await page.locator("#smallest-height").textContent();
+  await navigation.getByRole("link", { name: "Tooltip" }).click();
   await expect(
-    page.getByRole("complementary", { name: "Theme" }).locator(".."),
-  ).toHaveCSS("width", "320px");
-  await expect.poll(getUnfilledWidth).toBe(0);
-  await expect(sidebar).toBeHidden();
-  const expectWidths = await recordFrameWidths(frame, sidebar.locator(".."));
-  await expectWidths("0");
-
-  await page
-    .getByRole("complementary", { name: "Theme" })
-    .getByRole("button", { name: "Close theme" })
-    .click();
-  await expect(sidebar).toBeVisible();
-  await expect(sidebar.locator("..")).toHaveCSS("width", "256px");
-  await expectWidths("0 256");
+    page.getByRole("heading", { name: "Tooltip", level: 1 }),
+  ).toBeVisible({ timeout: 0 });
+  await flushFrames(page);
+  // The section would open again from nothing.
+  await expect(page.locator("#smallest-height")).toHaveText(`${height}`);
 });
 
-// A preview page away from the screen during a site fold keeps its width until
-// it comes near the screen again. The app shell in the page must not animate
-// its sidebar then either.
-test("preview pages away from the screen take their new width without transitions", async ({
+test("site navigation shows the current link with only its surface", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const getSurface = (link: Locator) =>
+    link.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const navigation = getSiteNavigation(page);
+  const current = navigation.getByRole("link", { name: "App Shell" });
+  const other = navigation.getByRole("link", { name: "Breadcrumb" });
+  const idle = await getSurface(other);
+  await other.hover();
+  await expect.poll(() => getSurface(other)).not.toBe(idle);
+  // The surface of the current link is two steps from the page, so it differs
+  // from the one of the link under the pointer.
+  const hovered = await getSurface(other);
+  expect(await getSurface(current)).not.toBe(hovered);
+  await expect(current.locator(".ui-bar")).toHaveCount(0);
+});
+
+for (const path of ["/", recipePath]) {
+  test(`top bar has its links on the middle of the page on ${path}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await routePhotos(page);
+    await gotoAndSettle(page, path);
+    const links = page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link");
+    const getCenterOffset = async () => {
+      const [firstBox, lastBox] = await Promise.all([
+        links.first().boundingBox(),
+        links.last().boundingBox(),
+      ]);
+      if (!firstBox || !lastBox) return Number.POSITIVE_INFINITY;
+      return Math.abs((firstBox.x + lastBox.x + lastBox.width) / 2 - 720);
+    };
+    await expect.poll(getCenterOffset).toBeLessThan(1);
+  });
+}
+
+test("the header sticks only on a page without the site navigation", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/pricing/");
+  const topBar = page.getByRole("navigation", { name: "Main" });
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect(topBar).toBeInViewport();
+  await expect(getSiteNavigation(page)).toHaveCount(0);
+  await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
+  await expect(topBar).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect(topBar).not.toBeInViewport();
+});
+
+test("a saved theme applies to the site and its previews", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("app-theme:mode", "dark");
+  });
+  await gotoAndSettle(page, recipePath);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(
+    page.frameLocator('iframe[title="App Shell"]').first().locator("html"),
+  ).toHaveAttribute("data-theme", "dark");
+});
+
+test("phone menu opens from the name of the page and closes with Escape", async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await gotoAndSettle(page, recipePath);
+  await expect(getSiteNavigation(page)).not.toBeVisible();
+  const button = page.getByRole("button", { name: "Menu, App Shell" });
+  await waitForIslands(page.locator("header").first());
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu.getByRole("link", { name: "App Shell" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(menu.getByRole("button", { name: "Styles" })).toBeVisible();
+  // The menu covers the page below the bar, which stays in reach. It moves
+  // there as it fades in.
+  const barBox = await button
+    .locator("xpath=ancestor::header[1]")
+    .boundingBox();
+  const barBottom = (barBox?.y ?? 0) + (barBox?.height ?? 0);
+  await expect
+    .poll(async () => (await menu.boundingBox())?.y)
+    .toBeCloseTo(barBottom, 0);
+  const menuBox = await menu.boundingBox();
+  expect(menuBox?.height).toBeCloseTo(phone.height - barBottom, 0);
+  await page.keyboard.press("Escape");
+  await expect(menu).not.toBeVisible();
+  await expect(button).toBeFocused();
+});
+
+test("phone menu leads to another page", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
+  await waitForIslands(page.locator("header").first());
+  await page.getByRole("button", { name: "Menu, ak-layer" }).click();
+  await page
+    .getByRole("dialog", { name: "Menu" })
+    .getByRole("link", { name: "ak-frame" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "ak-frame", level: 1 }),
+  ).toBeVisible({ timeout: 0 });
+  await expect(page.getByRole("dialog", { name: "Menu" })).not.toBeVisible();
+  // The page under the menu can scroll again.
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+});
+
+for (const { path, button } of [
+  { path: "/", button: "Menu" },
+  { path: recipePath, button: "Menu, App Shell" },
+]) {
+  test(`phone page ${path} has the link to Ariakit Plus only in the menu`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(phone);
+    await gotoAndSettle(page, path);
+    const header = page.locator("header").first();
+    await waitForIslands(header);
+    const link = header.getByRole("link", { name: "Plus", exact: true });
+    await expect(link).toHaveCount(0);
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await expect(link).toHaveAttribute("href", "/plus/");
+  });
+}
+
+// Tab goes forward through links that come into view at the bottom, and
+// Shift+Tab goes back to links that come into view under the sections.
+for (const height of [500, 800]) {
+  test(`going back through the site navigation hides no part of a link at ${height}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height });
+    await gotoAndSettle(page, "/react/recipes/tooltip/");
+    const navigation = getSiteNavigation(page);
+    await waitForIslands(navigation);
+    await navigation.getByRole("link", { name: "Pricing" }).focus();
+    const recipes = navigation.getByRole("button", { name: "Recipes" });
+    const getHidden = () =>
+      recipes.evaluate((button) => {
+        const { activeElement } = document;
+        if (!activeElement || activeElement === button) return null;
+        const { top } = activeElement.getBoundingClientRect();
+        return button.getBoundingClientRect().bottom - top;
+      });
+    let links = 0;
+    while (true) {
+      await page.keyboard.press("Shift+Tab");
+      const hidden = await getHidden();
+      if (hidden == null) break;
+      links += 1;
+      expect(hidden).toBeLessThanOrEqual(0.5);
+    }
+    expect(links).toBeGreaterThan(10);
+  });
+}
+
+test("an open phone menu doesn't lock a wider window", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await gotoAndSettle(page, recipePath);
+  await waitForIslands(page.locator("header").first());
+  await page.getByRole("button", { name: "Menu, App Shell" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu).toBeVisible();
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  // Such as a tablet that a person turns.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+  await page.setViewportSize(phone);
+  await expect(menu).toBeHidden();
+});
+
+test("phone contents open from the bar and close with a link", async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
+  await waitForIslands(page.locator("header").first());
+  await page.getByRole("button", { name: "On this page" }).click();
+  const contents = page.getByRole("dialog", { name: "Contents" });
+  await contents.getByRole("link", { name: "A color from your theme" }).click();
+  await expect(contents).not.toBeVisible();
+  const heading = page.getByRole("heading", {
+    name: "A color from your theme",
+  });
+  await expect(heading).toBeInViewport();
+  // The sticky bar doesn't cover the heading.
+  const headingBox = await heading.boundingBox();
+  const barBox = await page
+    .getByRole("button", { name: "Menu, ak-layer" })
+    .locator("xpath=ancestor::header[1]")
+    .boundingBox();
+  expect(headingBox?.y).toBeGreaterThan(barBox?.height ?? Infinity);
+});
+
+function getLineBoxes(lines: Locator) {
+  return lines.evaluateAll((lines) =>
+    lines.map((line) => {
+      const { left, right, top, width } = line.getBoundingClientRect();
+      return { left, right, top, width };
+    }),
+  );
+}
+
+test("table of contents in a narrow window is a rail of lines until it's used", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await waitForIslands(toc);
+  const link = toc.getByRole("link", { name: "Examples" });
+  await expect(link).not.toBeInViewport();
+  const rail = await getLineBoxes(toc.locator("[data-app-toc-rail] > span"));
+  expect(rail).toHaveLength(await toc.getByRole("link").count());
+  // The lines are close to each other, and end at one edge.
+  expect(new Set(rail.map((box) => Math.round(box.right))).size).toBe(1);
+  expect((rail[1]?.top ?? 0) - (rail[0]?.top ?? 0)).toBeLessThan(10);
+  // An example that isn't on screen has a longer line than a heading that isn't
+  // either, because it's a level deeper.
+  expect(rail.at(-6)?.width).toBeGreaterThan(rail.at(-1)?.width ?? 0);
+  // The closed panel leaves the pointer to the page below it.
+  const isOnContents = (x: number, y: number) =>
+    page.evaluate(
+      ({ x, y }) =>
+        !!document
+          .elementFromPoint(x, y)
+          ?.closest('[aria-label="On this page"]'),
+      { x, y },
+    );
+  expect(await isOnContents(960, 450)).toBe(false);
+  // Only the lines open it, and not the rest of the edge of the window.
+  await page.mouse.move(1195, 200);
+  await page.waitForTimeout(400);
+  await expect(link).not.toBeInViewport();
+
+  await openContents(page);
+  await expect(link).toBeInViewport({ ratio: 1 });
+  // At rest, the lines start at one edge. The ones of the sections in view go
+  // past it. All of them end right before their labels. The list can still
+  // slide in, so one read has the lines and the labels.
+  const lines = await toc.locator("[data-app-toc-line]").evaluateAll((lines) =>
+    lines.map((line) => {
+      const { left, right } = line.getBoundingClientRect();
+      const label = line.nextElementSibling?.getBoundingClientRect();
+      return { left, gap: (label?.left ?? 0) - right };
+    }),
+  );
+  const start = Math.max(...lines.map((box) => box.left));
+  const atRest = lines.filter((box) => start - box.left < 0.5);
+  expect(atRest.length).toBeGreaterThan(lines.length / 2);
+  for (const { gap } of lines) {
+    expect(gap).toBeCloseTo(8, 0);
+  }
+  // The panel covers the height of the screen.
+  expect(await isOnContents(960, 895)).toBe(true);
+  // The examples have the numbers of their cards, and long labels wrap.
+  await expect(
+    toc.getByRole("link", { name: "01 App Shell" }).getByText("01"),
+  ).toBeInViewport();
+  const cutOff = await toc
+    .locator(".ui-nav-link-label")
+    .evaluateAll(
+      (labels) =>
+        labels.filter((label) => label.scrollWidth > label.clientWidth).length,
+    );
+  expect(cutOff).toBe(0);
+
+  await page.mouse.move(600, 400);
+  await expect(link).not.toBeInViewport();
+  // The keyboard opens it too.
+  await link.focus();
+  await page.keyboard.press("Tab");
+  await expect(link).toBeInViewport({ ratio: 1 });
+});
+
+test("table of contents starts below the top bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const path of ["/tailwind/styles/ak-layer/", recipePath]) {
+    await routePhotos(page);
+    await gotoAndSettle(page, path);
+    const plus = page
+      .getByRole("main")
+      .getByRole("link", { name: "Plus", exact: true });
+    const plusBox = await plus.boundingBox();
+    const tocBox = await page
+      .getByRole("navigation", { name: "On this page" })
+      .boundingBox();
+    expect(tocBox?.y).toBeGreaterThanOrEqual(
+      (plusBox?.y ?? Infinity) + (plusBox?.height ?? 0),
+    );
+  }
+});
+
+test("table of contents starts with the text of a page without examples", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/tailwind/styles/theming/");
+  const label = page
+    .getByRole("navigation", { name: "On this page" })
+    .getByText("On this page");
+  const text = page.getByText("Your colors, radii, and spacing");
+  const [labelBox, textBox] = await Promise.all([
+    label.boundingBox(),
+    text.boundingBox(),
+  ]);
+  if (!labelBox || !textBox) throw new Error("A box is missing");
+  // The label is smaller, so it's in the middle of the first line of text.
+  expect(Math.abs(labelBox.y - textBox.y)).toBeLessThan(20);
+});
+
+test("table of contents shows behind the gallery as it scrolls away", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/tooltip/");
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await waitForIslands(toc);
+  const first = toc.getByRole("link").first();
+  const last = toc.getByRole("link", { name: "Accessibility" });
+  const lines = page.locator("[data-app-toc-strip] [data-app-toc-rail]");
+  const gallery = page.locator("[data-tile-band]");
+  const scrollGalleryEndTo = (top: number) =>
+    gallery.evaluate((element, top) => {
+      window.scrollBy(0, element.getBoundingClientRect().bottom - top);
+    }, top);
+  await scrollGalleryEndTo(1200);
+  expect(await isUncovered(first)).toBe(false);
+  expect(await isUncovered(last)).toBe(false);
+  await expect(lines).toBeInViewport({ ratio: 1 });
+  const place = await last.boundingBox();
+  // The end of the gallery is in the middle of the list.
+  await scrollGalleryEndTo(350);
+  expect(await isUncovered(first)).toBe(false);
+  expect(await isUncovered(last)).toBe(true);
+  await scrollGalleryEndTo(-300);
+  expect(await isUncovered(first)).toBe(true);
+  await expect(lines).not.toBeInViewport();
+  // Only the gallery moves.
+  expect(await last.boundingBox()).toEqual(place);
+});
+
+test("pointing at the lines wipes the gallery off the table of contents", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/tooltip/");
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await waitForIslands(toc);
+  await page.evaluate(() => window.scrollTo(0, 900));
+  const first = toc.getByRole("link").first();
+  const link = toc.getByRole("link", { name: "Placements" });
+  expect(await isUncovered(link)).toBe(false);
+  await openContents(page);
+  // The pointer can go to a row.
+  await link.hover();
+  expect(await isUncovered(link)).toBe(true);
+  await page.mouse.move(700, 450);
+  await expect.poll(() => isUncovered(link)).toBe(false);
+  // The gallery covers it again as smoothly as it went. A mask that doesn't
+  // stay until the end, or doesn't move, would show the gallery at once.
+  await openContents(page);
+  const gallery = page.locator("[data-tile-band]");
+  const getMask = () =>
+    gallery.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        shown: style.maskImage !== "none",
+        x: Number.parseFloat(style.maskPosition),
+      };
+    });
+  await expect.poll(getMask).toEqual({ shown: true, x: 100 });
+  await page.addStyleTag({
+    content: `[data-tile-band] {
+      transition-duration: 5s, 0s !important;
+      transition-delay: 0s, 5s !important;
+    }
+    [data-app-toc-strip]::before {
+      transition-delay: 5s !important;
+    }`,
+  });
+  await page.mouse.move(700, 450);
+  await expect.poll(async () => (await getMask()).x).toBeLessThan(90);
+  const mask = await getMask();
+  expect(mask.shown).toBe(true);
+  expect(mask.x).toBeGreaterThan(0);
+  // The pointer can go back before the end. The gallery is still over the link,
+  // so `hover` would wait.
+  const linkBox = await link.boundingBox();
+  if (!linkBox) throw new Error("The link has no box");
+  await page.mouse.move(linkBox.x + 80, linkBox.y + linkBox.height / 2);
+  await expect.poll(async () => (await getMask()).x).toBeGreaterThan(mask.x);
+  await page.mouse.move(700, 450);
+  // The focus of the keyboard shows it too.
+  await first.focus();
+  await page.keyboard.press("Tab");
+  await expect.poll(() => isUncovered(link)).toBe(true);
+});
+
+test("the way down to a card doesn't open the table of contents", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await waitForIslands(toc);
+  const button = page.getByRole("button", { name: "Copy prompt" }).first();
+  const buttonBox = await button.boundingBox();
+  const columnBox = await toc.boundingBox();
+  if (!buttonBox) throw new Error("The button has no box");
+  if (!columnBox) throw new Error("The table of contents has no box");
+  // The end of the button is over the column of the table of contents.
+  const x = buttonBox.x + buttonBox.width - 20;
+  expect(x).toBeGreaterThan(columnBox.x);
+  // Each step is a pixel, so the pointer skips no thin part of the column.
+  const top = columnBox.y - 20;
+  const bottom = buttonBox.y + buttonBox.height / 2;
+  await page.mouse.move(x, top);
+  await page.mouse.move(x, bottom, { steps: Math.ceil(bottom - top) });
+  await expect(toc.locator("xpath=..")).not.toHaveAttribute(
+    "data-app-toc-open",
+  );
+  expect(await isUncovered(button)).toBe(true);
+});
+
+test("the link to Ariakit Plus covers no row of a long table of contents", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await gotoAndSettle(page, "/tailwind/styles/migrating-to-v02/");
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await waitForIslands(toc);
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  const plus = await page
+    .getByRole("main")
+    .getByRole("link", { name: "Plus", exact: true })
+    .boundingBox();
+  const list = toc.locator(".ui-shell-sidebar-body");
+  await list.evaluate((element) => element.scrollTo(0, 300));
+  const box = await list.boundingBox();
+  if (!plus || !box) throw new Error("A box is missing");
+  expect(box.y).toBeGreaterThanOrEqual(plus.y + plus.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(700);
+});
+
+for (const width of [1100, 1366]) {
+  test.describe(`on a touch screen of ${width}px`, () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test("a tap on the lines opens the table of contents", async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoAndSettle(page, "/react/recipes/tooltip/");
+      const toc = page.getByRole("navigation", { name: "On this page" });
+      await waitForIslands(toc);
+      await page.evaluate(() => window.scrollTo(0, 900));
+      const link = toc.getByRole("link", { name: "Accessibility" });
+      expect(await isUncovered(link)).toBe(false);
+      const lines = page
+        .locator("[data-app-toc-rail]")
+        .filter({ visible: true });
+      const box = await lines.boundingBox();
+      if (!box) throw new Error("The lines have no box");
+      const client = await page.context().newCDPSession(page);
+      const point = { x: box.x + box.width - 24, y: box.y + box.height / 2 };
+      // A finger stays for a moment, unlike the tap of Playwright. The list
+      // must not open under it.
+      const tapLines = async () => {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [point],
+        });
+        await page.waitForTimeout(120);
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+      };
+      const getScrollY = () => page.evaluate(() => window.scrollY);
+      const scrollY = await getScrollY();
+      await tapLines();
+      await expect.poll(() => isUncovered(link)).toBe(true);
+      expect(await getScrollY()).toBe(scrollY);
+      await page.touchscreen.tap(500, 450);
+      await expect.poll(() => isUncovered(link)).toBe(false);
+      await tapLines();
+      await expect.poll(() => isUncovered(link)).toBe(true);
+      // The gallery is still over the list at this example.
+      const example = toc.getByRole("link", { name: "02 Keyboard Shortcuts" });
+      await example.tap();
+      await expect(
+        page.getByRole("heading", { name: "Keyboard Shortcuts" }),
+      ).toBeInViewport();
+      await expect.poll(() => isUncovered(example)).toBe(false);
+      // A mouse opens it again, without a press first.
+      await page.mouse.move(point.x, point.y - 40);
+      await expect.poll(() => isUncovered(example)).toBe(true);
+      await page.mouse.move(500, 450);
+      await expect.poll(() => isUncovered(example)).toBe(false);
+    });
+
+    test("a scroll that starts on the lines leaves the table of contents closed", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoAndSettle(page, "/react/recipes/tooltip/");
+      const toc = page.getByRole("navigation", { name: "On this page" });
+      await waitForIslands(toc);
+      await page.evaluate(() => window.scrollTo(0, 900));
+      const client = await page.context().newCDPSession(page);
+      for (const y of [600, 560, 500, 420, 340, 260]) {
+        await client.send("Input.dispatchTouchEvent", {
+          type: y === 600 ? "touchStart" : "touchMove",
+          touchPoints: [{ x: width - 24, y: y - 120 }],
+        });
+        await flushFrames(page);
+      }
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThan(1000);
+      const column = toc.locator("xpath=..");
+      await expect(column).not.toHaveAttribute("data-app-toc-open");
+    });
+  });
+}
+
+test("a focused row of the table of contents stays in view after Back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/avatar/");
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await waitForIslands(getSiteNavigation(page));
+  await getSiteNavigation(page).getByRole("link", { name: "Tooltip" }).click();
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Tooltip");
+  await toc.getByRole("link").first().focus();
+  await page.keyboard.press("Tab");
+  const row = toc.getByRole("link", { name: "Examples" });
+  await expect(row).toBeFocused();
+  await expect.poll(() => isUncovered(row)).toBe(true);
+  await page.goBack();
+  await expect(title).toHaveText("Avatar");
+  // The list stays across pages, and so does its focus.
+  await expect(row).toBeFocused();
+  await expect.poll(() => isUncovered(row)).toBe(true);
+});
+
+test("the link to Ariakit Plus stays in the corner as the page scrolls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const link = page
+    .getByRole("main")
+    .getByRole("link", { name: "Plus", exact: true });
+  await expect(link).toHaveAttribute("href", "/plus/");
+  const place = await link.boundingBox();
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  expect(await link.boundingBox()).toEqual(place);
+  // Nothing paints over it, and it covers no example.
+  expect(await isUncovered(link)).toBe(true);
+  const grid = await page.locator(".preview-grid").first().boundingBox();
+  if (!place || !grid) throw new Error("A box is missing");
+  expect(place.x).toBeGreaterThan(grid.x + grid.width);
+  await expect(
+    getSiteNavigation(page).getByRole("link", { name: "Plus", exact: true }),
+  ).toHaveCount(0);
+  // The top bar of a page without the site navigation has it in the same place.
+  await gotoAndSettle(page, "/pricing/");
+  const barLink = page
+    .getByRole("banner")
+    .getByRole("link", { name: "Plus", exact: true });
+  expect(await barLink.boundingBox()).toEqual(place);
+});
+
+test("table of contents has the longest line for the heading that a link leads to", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await waitForIslands(toc);
+  const links = await toc.getByRole("link").allTextContents();
+  const index = links.indexOf("A color from your theme");
+  const lines = toc.locator("[data-app-toc-line]");
+  const getWidth = async (index: number) =>
+    (await getLineBoxes(lines))[index]?.width ?? 0;
+  // The lines of the headings below the screen have their shortest length,
+  // 16px, and the one being read is 10px longer.
+  const shortest = await getWidth(links.length - 1);
+  await toc.getByRole("link", { name: "A color from your theme" }).click();
+  await expect
+    .poll(async () => (await getWidth(index)) - shortest)
+    .toBeCloseTo(10, 0);
+  // The line of the next heading is shorter with its distance, and the one of
+  // the last heading is gone from the screen.
+  expect(await getWidth(index + 1)).toBeLessThan(await getWidth(index));
+  expect(await getWidth(index - 1)).toBeCloseTo(shortest, 0);
+  // The line shrinks as the section leaves.
+  await page.mouse.move(700, 400);
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 60);
+      return (await getWidth(index)) - shortest;
+    })
+    .toBeLessThan(8);
+});
+
+// The app shell in the frame shows its sidebar only in a wide card.
+test("a preview page away from the screen takes the width of a wider window once, without transitions", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
   await gotoAndSettle(page, recipePath);
   const iframe = page.locator('iframe[title="App Shell"]');
   await iframe.scrollIntoViewIfNeeded();
@@ -1545,139 +1395,29 @@ test("preview pages away from the screen take their new width without transition
     "data-preview-hydrated",
     "",
   );
-  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
   const sidebar = frame.getByRole("navigation", {
     name: "Guides",
     includeHidden: true,
   });
-  await expect(sidebar).toBeVisible();
-
-  // The open panel narrows the card, which hides the sidebar in the page.
-  const theme = page.getByRole("complementary", { name: "Theme" });
-  await page.getByRole("button", { name: "Theme" }).click();
-  await expect(theme.locator("..")).toHaveCSS("width", "320px");
-  await expect.poll(getUnfilledWidth).toBe(0);
   await expect(sidebar).toBeHidden();
   await page.locator('iframe[title="Dashboard"]').scrollIntoViewIfNeeded();
   await expect(iframe).not.toBeInViewport();
+  const resizeCount = await countFrameResizes(frame);
   const expectWidths = await recordFrameWidths(frame, sidebar.locator(".."));
   await expectWidths("0");
 
-  await theme.getByRole("button", { name: "Close theme" }).click();
-  // The panel hides when the fold ends.
-  await expect(theme).not.toBeVisible();
-  // A frame tries to take its new size two animation frames after the last step
-  // of the fold, which must happen while it is away from the screen.
+  await page.setViewportSize({ width: 1512, height: 900 });
+  // A frame tries to take its new size two animation frames after the last
+  // resize, which must happen while it is away from the screen.
   await flushFrames(page);
-  // The frame is farther from the screen than the margin in which it follows
-  // its card, and keeps its width there.
   const box = await iframe.boundingBox();
   const bottom = (box?.y ?? 0) + (box?.height ?? 0);
   expect(bottom).toBeLessThan(-Number.parseFloat(PREVIEW_FRAME_MARGIN));
-  expect(await getUnfilledWidth()).toBeGreaterThan(0);
+  await expect(resizeCount).toHaveText("0");
+  expect(await getUnfilledFrameWidth(iframe)).toBeGreaterThan(0);
 
   await iframe.scrollIntoViewIfNeeded();
-  await expect(sidebar.locator("..")).toHaveCSS("width", "256px");
+  await expect.poll(() => getUnfilledFrameWidth(iframe)).toBe(0);
+  await expect(resizeCount).toHaveText("1");
   await expectWidths("0 256");
-});
-
-/**
- * Lists the height of a tile and the width of the preview page in its frame,
- * once for each change that a frame renders, as `height@width` entries in an
- * attribute of the root element of the docs page.
- */
-async function recordTileHeights(tile: Locator, iframe: Locator) {
-  await tile.evaluate(
-    (tile, iframe) => {
-      if (!(iframe instanceof HTMLIFrameElement)) {
-        throw new Error("Missing frame");
-      }
-      const entries: string[] = [];
-      const record = () => {
-        const height = Math.round(tile.getBoundingClientRect().height);
-        const entry = `${height}@${iframe.contentWindow?.innerWidth}`;
-        if (entries.at(-1) !== entry) {
-          entries.push(entry);
-          document.documentElement.dataset.recordedTileHeights =
-            entries.join(" ");
-        }
-        requestAnimationFrame(record);
-      };
-      record();
-    },
-    await iframe.elementHandle(),
-  );
-  const root = tile.page().locator("html");
-  return async () => {
-    const text = await root.getAttribute("data-recorded-tile-heights");
-    return (text ?? "").split(" ").map((entry) => {
-      const [height, width] = entry.split("@").map(Number);
-      return { height, width };
-    });
-  };
-}
-
-// A gallery tile follows its width through its aspect ratio, so the tile gets
-// shorter while the site navigation opens. The preview page keeps its size
-// during the fold, and the tile reaches its new height with the fold, not when
-// the page takes its new size.
-test("site navigation folds without resizing preview pages in tiles that change height", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/navigation/");
-  const iframe = page.locator('iframe[title="Top Bar"]');
-  await iframe.scrollIntoViewIfNeeded();
-  const frame = iframe.contentFrame();
-  await expect(frame.locator("html")).toHaveAttribute(
-    "data-preview-hydrated",
-    "",
-  );
-  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
-  const toggle = page.getByRole("button", { name: "Toggle navigation" });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  // The navigation panel hides when the sidebar fold ends.
-  await expect(
-    page.getByRole("navigation", { name: "Site" }),
-  ).not.toBeVisible();
-  await expect.poll(getUnfilledWidth).toBe(0);
-  const tile = page.getByRole("region", { name: "Top Bar" });
-  const readTileHeights = await recordTileHeights(tile, iframe);
-  const resizeCount = await countFrameResizes(frame);
-
-  await toggle.click();
-  await expect(
-    page.getByRole("navigation", { name: "Site" }).locator(".."),
-  ).toHaveCSS("width", "256px");
-  await expect.poll(getUnfilledWidth).toBe(0);
-  // The recording reads the page width on the next frame of the docs page.
-  const getResized = async () => {
-    const entries = await readTileHeights();
-    const first = entries[0];
-    const resized = entries.findIndex((entry) => entry.width !== first?.width);
-    return { entries, first, resized };
-  };
-  await expect
-    .poll(async () => (await getResized()).resized)
-    .toBeGreaterThan(0);
-  const { entries, first, resized } = await getResized();
-  const before = entries[resized - 1];
-  const after = entries[resized];
-  // The fold must make the tile shorter, or the test checks nothing.
-  expect(before?.height).toBeLessThan(first?.height ?? 0);
-  expect(after?.height).toBe(before?.height);
-  // The page fires its resize event in the frame after it takes its new size,
-  // and the count must not grow after that.
-  await flushFrames(page);
-  // The tile keeps its height after the page takes its new size.
-  const heights = (await getResized()).entries
-    .slice(resized - 1)
-    .map((entry) => entry.height);
-  expect(heights).toEqual(heights.map(() => before?.height));
-  const resizes = Number(await resizeCount.textContent());
-  // The first step of the fold can resize the page before the docs page sees
-  // the card change. Then the page resizes once more, at its new size.
-  expect(resizes).toBeGreaterThanOrEqual(1);
-  expect(resizes).toBeLessThanOrEqual(2);
 });

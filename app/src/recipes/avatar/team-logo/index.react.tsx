@@ -6,7 +6,7 @@ import {
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Triangle } from "lucide-react";
 import type { ReactNode } from "react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 interface Person {
   name: string;

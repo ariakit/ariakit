@@ -25,7 +25,7 @@ test("names each step by its text", async () => {
     .element(trail.getByRole("link", { name: "Field photos" }))
     .toBeInTheDocument();
   const current = trail
-    .getByText("Harbor at dawn")
+    .getByText("Lake at dawn")
     .element()
     .closest("[aria-current]");
   expect(current).toHaveAttribute("aria-current", "page");

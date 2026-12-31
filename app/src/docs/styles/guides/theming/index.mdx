@@ -1,15 +1,26 @@
 ---
 title: Theming
-description: Connect the color, radius, and spacing tokens of your Tailwind theme to Ariakit utilities.
+description: A few tokens of your Tailwind theme, and everything that follows from them.
 order: 2
+icon: palette
 ---
 
-Ariakit Tailwind integrates directly with Tailwind's theming system. Every `--color-*`, `--radius-*`, and `--spacing-*` token in your `@theme` block becomes available to the matching Ariakit utilities.
+import ThemeTokensFigure from "./tokens/index.react.tsx";
+
+Your colors, radii, and spacing stay in the `@theme` block of Tailwind. Every `--color-*`, `--radius-*`, and `--spacing-*` token works in the Ariakit utilities, so `--color-canvas` gives you `ak-layer-canvas`, and `--radius-card` gives you `ak-frame-card`.
+
+## Three tokens, one card
+
+This card has no colors for dark pages, and one radius for all of its corners. Change the tokens, and watch what follows. The contrast values are measured on the card.
+
+<ThemeTokensFigure client:visible />
+
+## A theme to start from
+
+Give a radius and a spacing the same name, such as `card`. Then `ak-frame-card/card` sets both:
 
 ```css
 @theme {
-  --spacing-px: 1px;
-
   --color-canvas: #f5f8f7;
   --color-primary: #2563eb;
   --color-warning: #d97706;
@@ -37,11 +48,9 @@ Ariakit Tailwind integrates directly with Tailwind's theming system. Every `--co
 }
 ```
 
-Matching radius and spacing names produce semantic frame shortcuts. For example, `ak-frame-card/card` uses `--radius-card` and `--spacing-card`. The `--spacing-px` token enables compact frame padding such as `ak-frame-field/px`.
+A dark page only changes the canvas. When people pick the theme with a button in your app, set up the [`dark` variant](https://tailwindcss.com/docs/dark-mode) of Tailwind for it.
 
-This setup follows Tailwind's `dark` variant. For a manual theme toggle, configure that variant to match your root selector or override `--color-canvas` and `color-scheme` on the selector directly.
-
-Use the custom canvas instead of repeating absolute colors:
+Then use the canvas on the page:
 
 {/* prettier-ignore */}
 ```diff
@@ -49,24 +58,41 @@ Use the custom canvas instead of repeating absolute colors:
 + <body class="ak-layer ak-layer-canvas">
 ```
 
-## Advanced theme tokens
+## Names for hue, chroma, and more
 
-Ariakit Tailwind exposes additional tokens beyond `--color-*`, `--radius-*`, and `--spacing-*`:
+These tokens already have values. Change them, or add your own, in `@theme`:
 
-| Token family | Purpose                                                                                                                                                                                                                              | Defaults                                                                                                                                                                                                                                                                                                                                            |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--contrast` | Global contrast preference (`0`–`100`). Utilities like `ak-text` push lightness farther from the layer as `--contrast` grows. Automatically set to `100` by the [`contrast-more`](/tailwind/styles/variants/#accessibility) variant. | `0`                                                                                                                                                                                                                                                                                                                                                 |
-| `--chroma-*` | Named chroma presets for `ak-layer-*`, `ak-text-*`, `ak-edge-*`, `ak-outline-*`, and all `-c-*` / `-max-c-*` / `-min-c-*` utilities.                                                                                                 | `grayscale` (0), `muted` (0.05), `balanced` (0.15), `vivid` (0.22), `neon` (0.32)                                                                                                                                                                                                                                                                   |
-| `--hue-*`    | Named hue presets (OKLCH degrees) for `-<hue>` / `-h-*` utilities.                                                                                                                                                                   | Absolute: `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `magenta`. Relational (relative to current hue): `complementary`, `split1`/`split2`, `analogous1`/`analogous2`, `triadic1`/`triadic2`, `tetradic1`/`tetradic2`/`tetradic3`, `square1`/`square2`/`square3`. `--hue-warm` and `--hue-cool` are used by `-warm-*` / `-cool-*` utilities. |
-| `--mix-*`    | Named `color-mix()` interpolation methods used by `ak-layer-mix-*`.                                                                                                                                                                  | Every CSS color-mix method, e.g. `oklab`, `oklch`, `lab`, `lch`, `hsl`, `hwb`, `srgb`, `srgb-linear`, `display-p3`, `rec2020`, etc. Hyphen-separated forms like `oklch-shorter-hue` are available via `ak-layer-mix-oklch-shorter-hue`.                                                                                                             |
+| Token        | What it sets                                         | Names                                                                                                                                               |
+| ------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--hue-*`    | A hue in degrees, as in `ak-layer-red`               | `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `magenta`. `warm` and `cool` are where `ak-layer-warm-*` and `ak-layer-cool-*` turn to.         |
+| `--hue-*`    | A hue that starts from the color itself              | `complementary`, `split1`, `split2`, `analogous1`, `analogous2`, `triadic1`, `triadic2`, `tetradic1` to `tetradic3`, `square1` to `square3`         |
+| `--chroma-*` | How strong a color is, as in `ak-layer-muted`        | `grayscale` (0), `muted` (0.05), `balanced` (0.15), `vivid` (0.22), `neon` (0.32)                                                                   |
+| `--mix-*`    | The color space of a mix, as in `ak-layer-mix-oklch` | Every method of `color-mix()`, such as `oklab`, `oklch`, `lab`, `srgb`, `hsl`, and `display-p3`, also with a direction, such as `oklch-shorter-hue` |
+| `--contrast` | How far colors move from their surface, 0 to 100     | The default is 0. It’s 100 for people who [ask for more contrast](/tailwind/styles/variants/#what-the-person-prefers).                              |
 
-Override any of these in your own `@theme` block:
+A gray has no hue to see. To give it a color, name a hue and a chroma, such as `ak-layer-red ak-layer-vivid`.
 
 ```css
 @theme {
-  --contrast: 50;
   --chroma-balanced: 0.18;
   --hue-brand: 250;
   --hue-warm: var(--hue-orange);
 }
 ```
+
+## Your own values
+
+A number in a class uses a simple scale. A value in brackets, or from a custom property, is the raw CSS value:
+
+| You write                   | It means                                      |
+| --------------------------- | --------------------------------------------- |
+| `ak-layer-l-80`             | A lightness of 80%                            |
+| `ak-layer-l-[0.8]`          | The same, as the raw value from 0 to 1        |
+| `ak-layer-l-(--x)`          | The same, when `--x` is `0.8`                 |
+| `ak-layer-c-20`             | A chroma of 0.2. The scale goes from 0 to 40. |
+| `ak-layer-mix-amount-[35%]` | A percentage, where CSS takes one             |
+| `ak-layer-l-[calc(l+0.1)]`  | The lightness of the color itself, plus 10%   |
+
+Some utilities take more than one kind of value, such as `ak-layer-6` and `ak-layer-primary`. For a custom property, use the long name, so that Tailwind knows what is in it: `ak-layer-offset-(--x)` for a number, and `ak-layer-color-(--x)` for a color.
+
+When the custom property isn’t set, most utilities change nothing, and some have a default, such as a fade of 50%. Write your own after a comma, such as `ak-state-(--x,0.1)`.

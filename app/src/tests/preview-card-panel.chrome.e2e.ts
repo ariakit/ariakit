@@ -7,18 +7,21 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { getExamplePrompt } from "#app/lib/example-prompt.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import { largestStyleRecalculation } from "#app/test-utils/style.ts";
+import { waitForScripts } from "./account.e2e-helper.ts";
 import {
   getBackButton,
   getCard,
   getCode,
   getCodeButton,
   getCommand,
+  getCommandPart,
   leaveAndReturn,
   openCode,
   routeAccess,
@@ -57,10 +60,8 @@ test("the panel shows the code of the entry file and copies it", async ({
   // The components are in a folder next to the example.
   await expect(getCode(card)).toContainText('from "./ui/nav.tsx";');
   expect(requests).toHaveLength(1);
-  await getCode(card).getByRole("button", { name: "Copy code" }).click();
-  await expect(
-    getCode(card).getByRole("button", { name: "Copied" }),
-  ).toBeVisible();
+  await card.getByRole("button", { name: "Copy code" }).click();
+  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
   // All lines of the file, without an empty one at the end.
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(/^import [\s\S]+\n\}$/);
@@ -218,17 +219,47 @@ test("the panel has the command and a link to the setup", async ({
   await gotoAndSettle(page, "/react/recipes/dialog/");
   const card = await getCard(page, "Side Sheet");
   await card.getByRole("button", { name: "Copy prompt" }).click();
-  const command = getCommand(card);
-  await command.getByRole("button", { name: "Copy command" }).click();
-  await expect(command.getByRole("button", { name: "Copied" })).toBeVisible();
+  const commandPart = getCommandPart(card);
+  await commandPart.getByRole("button", { name: "Copy command" }).click();
+  await expect(
+    commandPart.getByRole("button", { name: "Copied" }),
+  ).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     "npx ariakit@latest add dialog/side-sheet",
   );
   await card.getByRole("link", { name: "Set up the server" }).click();
-  await expect(page).toHaveURL(/\/install\/#mcp-server$/);
+  await expect(page).toHaveURL(/\/components\/cli\/#mcp-server$/);
   await expect(
     page.getByRole("heading", { name: "MCP server", exact: true }),
   ).toBeInViewport();
+});
+
+test("the buttons that copy the command and the code are the same", async ({
+  page,
+}) => {
+  // The parts of the panel are below each other in a narrow card.
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await gotoAndSettle(page, "/react/recipes/badge/");
+  const card = await getCard(page, "Badge");
+  await card.getByRole("button", { name: "Copy prompt" }).click();
+  // The button waits for the code. The panel loads first, so the wait uses the
+  // test budget.
+  await getCode(card).waitFor();
+  await expect(getCode(card)).toContainText("export default");
+  const getLook = (button: Locator) =>
+    button.evaluate((element) => {
+      const { x, width, height } = element.getBoundingClientRect();
+      const { borderRadius } = getComputedStyle(element);
+      return { x, width, height, borderRadius };
+    });
+  const look = await getLook(
+    getCommandPart(card).getByRole("button", { name: "Copy command" }),
+  );
+  // The panel is square, and its buttons are not.
+  expect(Number.parseFloat(look.borderRadius)).toBeGreaterThan(5);
+  expect(
+    await getLook(card.getByRole("button", { name: "Copy code" })),
+  ).toEqual(look);
 });
 
 test("the panel says when an example comes with the next release", async ({
@@ -369,20 +400,6 @@ test("the panel has the prompt and the command without the names", async ({
   await expect(card.getByText(newExampleNote)).toHaveCount(0);
 });
 
-test("a Solid example has only its code", async ({ page }) => {
-  const requests = await routeNames(page, { "components/separator": "add" });
-  await gotoAndSettle(page, "/solid/components/separator/");
-  const card = await getCard(page, "Separator");
-  await expect(card.getByRole("button", { name: "Copy prompt" })).toHaveCount(
-    0,
-  );
-  await openCode(card);
-  await expect(getCode(card)).toContainText('from "./ui/separator.ts";');
-  await expect(getCommand(card)).toHaveCount(0);
-  await expect(card.getByText(newExampleNote)).toHaveCount(0);
-  expect(requests).toHaveLength(0);
-});
-
 test("the panel keeps the focus in the code when it arrives", async ({
   page,
 }) => {
@@ -488,9 +505,38 @@ test("a sign-in from the panel goes back to the card", async ({ page }) => {
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = await getCard(page, "Navigation");
   await getCodeButton(card).click();
-  await expect(card.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+  const signIn = card.getByRole("link", { name: "Sign in" });
+  await expect(signIn).toHaveAttribute(
     "href",
     "/sign-in/?next=%2Freact%2Frecipes%2Fnavigation%2F%23navigation",
+  );
+  // A person who does not sign in goes back to the page of the card.
+  await signIn.click();
+  const backToSite = page.getByRole("link", { name: "Back to site" });
+  await expect(backToSite).toBeVisible();
+  await waitForScripts(page);
+  await expect(backToSite).toHaveAttribute(
+    "href",
+    "/react/recipes/navigation/",
+  );
+});
+
+test("the panel leads a visitor to the sign-in and back", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await routeAccess(page, "signedOut");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
+  await card.getByRole("button", { name: "Copy prompt" }).click();
+  await card.getByRole("link", { name: "Sign in" }).click();
+  const backToSite = page.getByRole("link", { name: "Back to site" });
+  await expect(backToSite).toBeVisible();
+  await waitForScripts(page);
+  await expect(backToSite).toHaveAttribute(
+    "href",
+    "/react/recipes/navigation/",
   );
 });
 

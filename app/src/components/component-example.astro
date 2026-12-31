@@ -1,0 +1,55 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+// The example of a component page: the live example in a plain box, and the
+// elements that it renders below, without imports and styles. It has none of
+// the controls of a preview card, and never renders in a frame, so a popup
+// opens when the person uses the component.
+
+import { ShellPopout } from "@ariakit/ui/components/shell.ariakit.react";
+import { highlight } from "@ariakit/ui/utils/highlight.server";
+import { invariant } from "@ariakit/utils";
+import { CodeFence } from "#app/components/code-fence.react.tsx";
+import { ExampleCard } from "#app/components/example-card.react.tsx";
+import { getCodeLabel } from "#app/lib/code-fence.ts";
+import type { Framework } from "#app/lib/schemas.ts";
+import type { Source } from "#app/lib/source.ts";
+
+interface Props {
+  source: Partial<Record<Framework, Source>>;
+}
+
+const { source: sources } = Astro.props;
+const { framework } = Astro.locals;
+invariant(framework, "Framework is required");
+const source = sources[framework];
+if (!source) return null;
+const { name, componentCode } = source;
+invariant(
+  componentCode,
+  `${name} has no code to show. It must be a free example of a component page.`,
+);
+const file = {
+  label: getCodeLabel("tsx"),
+  ...highlight(componentCode, "tsx"),
+};
+---
+
+{/* The first heading of the text can't add its space above, because the text is
+    in a band of its own, not right beside the example. */}
+<ShellPopout className="not-last:mb-6">
+  <ExampleCard>
+    <Fragment slot="preview">
+      <slot />
+    </Fragment>
+    <CodeFence client:visible kind="code" {file} />
+  </ExampleCard>
+</ShellPopout>

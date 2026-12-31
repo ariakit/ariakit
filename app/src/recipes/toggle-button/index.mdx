@@ -4,23 +4,41 @@ category: forms
 icon: toggle-right
 ---
 
-## Overview
+import PressedDetail from "#app/components/drawing/toggle-button/pressed-detail.react.tsx";
 
-These examples build toggle buttons with the Ariakit UI `Button` component. A toggle button turns a setting on and off, such as the shuffle of a music player, and tells its state with `aria-pressed`.
+## The surface is the state
 
-The gallery starts with toggles whose pressed state inverts the surface. Then it shows the same toggles with a pressed state in the brand color.
+A toggle button turns something on and off, and it looks like any other button while it’s off. While it’s on, its surface changes. [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) asks for a contrast of at least 3:1 between this surface and the page, unless something else shows the state. Set one of these variants, because a `Button` has no pressed look of its own, unless it’s a segment with `$kind="segmented"`:
 
-## Components
+- **Inverted:** `$selectedInvert` makes the button dark on a light page, and light on a dark one. Use it when nothing else shows the state, such as for the shuffle of a music player.
+- **Colored:** `$selectedLayer` sets a color, such as `danger` for a like. The color stays about the same while the page changes, so the contrast can be under 3:1. Check it in light and dark mode, also with more contrast, or show the state in the icon too, such as with a filled heart.
+- **Quiet:** `$selectedOffset` moves the lightness by a few steps, which is far less than 3:1. Use it only when people see the result next to the button, such as an open sidebar.
 
-`Button` has no pressed look of its own, so a toggle sets a variant that paints one. These variants apply while the button is pressed, checked, selected, or current:
+<PressedDetail client:visible />
 
-- `$selectedInvert` inverts the surface, like `$invert` of a layer. A pressed button is dark on a light page and light on a dark one.
-- `$selectedLayer` sets the color of the surface, such as `$selectedLayer="brand"`. `true` takes the color of the surface around the button. With `$selectedInvert`, the color of `$selectedLayer` inverts.
+In forced colors mode, such as a Windows contrast theme, an inverted or a colored button takes the highlight color of the system. A quiet one looks the same on and off there, unless it’s in a `ButtonGroup`, which draws an edge around it.
 
-Both variants paint the button while it is pressed, also when it is transparent at rest, and the hover state still shows on it. A press still scales the button, because a press turns it off. In forced colors mode, a pressed button takes the system highlight colors.
+## Toggles that belong together
+
+Put a few toggles in a `ButtonGroup` with an `aria-label`. The Tab key reaches each one. When there are more of them, such as over a map, use the `Toolbar` of Ariakit. The Tab key then reaches the toolbar once, and the arrow keys move between its toggles. A `FloatingFrame` gives it a surface above the content:
+
+```tsx
+<ak.Toolbar
+  aria-label="Map layers"
+  render={<FloatingFrame $p={1} $gap $rounded="full" className="flex" />}
+>
+  <ak.ToolbarItem
+    render={<Button aria-pressed={transit} $selectedInvert />}
+    onClick={() => setTransit(!transit)}
+  >
+    Transit
+  </ak.ToolbarItem>
+</ak.Toolbar>
+```
 
 ## Accessibility
 
-Keep the name of a toggle button the same in both states, such as Shuffle, and set `aria-pressed` to `true` or `false`. A screen reader then reads the name with the state. A name that changes with the state, such as Shuffle on and Shuffle off, gives a screen reader two states to read.
-
-WCAG asks for a contrast of at least 3:1 between the pressed surface and the surface around it, so that the state shows without color alone. The inverted surface has more than 16:1 on the page canvas in both color schemes. A color from `$selectedLayer` can have less, so check it in both color schemes.
+- **State:** set `aria-pressed` to `true` or `false`, and keep the name of the button the same. A name such as “Shuffle on” tells the state a second time.
+- **A name that changes:** Play and Pause are two actions of one button, and not a toggle. Leave out `aria-pressed` there.
+- **What it opens:** a button with the name of what it opens, such as Menu, needs `aria-expanded` in place of `aria-pressed`. A button such as Show sidebar is a setting that’s on or off, so it takes `aria-pressed`. Don’t set both on one button.
+- **Numbers:** when a visible number changes with the state, such as the likes of a post, leave it out of the name, and give it in `aria-description`.

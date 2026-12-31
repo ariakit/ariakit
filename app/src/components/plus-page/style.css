@@ -1,0 +1,131 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The size of a box, and the way between its states. Each one is a number or a
+   length, so it can change step by step. */
+@property --box-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --box-h {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The height of a box before the script reads the one of its content. */
+.plus-page-box {
+  --first-h: var(--first-small);
+
+  @media (width >= 40rem) {
+    --first-h: var(--first-wide);
+  }
+}
+
+/* 1 while a box can go to the header. */
+@property --in {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* 0 while a box is only its icon. */
+@property --open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+/* 1 when only the license of the buyer is left. */
+@property --one {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* The way to the header, from the scroll. */
+@property --p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* A payment that waits for a bank goes on along the thread. */
+@keyframes plus-page-flow {
+  to {
+    translate: 0 1.25rem;
+  }
+}
+
+@keyframes plus-page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes plus-page-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+@keyframes plus-page-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes plus-page-shake {
+  20% {
+    translate: -6px 0;
+  }
+  45% {
+    translate: 5px 0;
+  }
+  70% {
+    translate: -3px 0;
+  }
+}
+
+@keyframes plus-page-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The page changes at once, and only the license and the account move. */
+::view-transition-group(license),
+::view-transition-group(account) {
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* A person who arrives in the middle of a checkout starts at the open step. The
+   script scrolls to it, so the page shows only after that, or from its top when
+   the script takes longer than a second. */
+[data-late]:not([data-placed]) {
+  opacity: 0;
+  animation: plus-page-late 1ms 1s forwards;
+}
+
+@keyframes plus-page-late {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-late] {
+    transition: opacity 200ms ease-out;
+  }
+}

@@ -33,7 +33,9 @@ export interface InputProps
     Omit<VariantProps<typeof input>, "$disabled"> {}
 
 /**
- * A text field with shared control styles.
+ * A text field with shared control styles. With `aria-invalid`, its edge takes
+ * the danger color. An `$edge` color shows at full strength, and gets darker or
+ * lighter only when it needs more contrast with the surface around the field.
  * @example
  * <label>
  *   Email
@@ -56,7 +58,9 @@ export interface InputGroupProps
 
 /**
  * Groups a field and its slots in one surface. Surface clicks focus the field;
- * nested controls keep their own focus.
+ * nested controls keep their own focus. An `Input` in it has no edge, padding,
+ * or focus ring of its own. With `$fitContent`, the group fits its value, up to
+ * the width of its column.
  * @example
  * <InputGroup>
  *   <InputSlot aria-hidden>$</InputSlot>
@@ -188,7 +192,11 @@ export interface InputFieldGridProps
 
 /**
  * Lines up horizontal fields, so their labels share a column that fits the
- * longest label. The fields stack when the grid gets narrow.
+ * longest label. The fields stack when the grid is narrower than 20rem. The
+ * grid fills the width of its container, so give it a width in a container that
+ * fits its content, such as a popover. Other children, such as a heading, take
+ * a full row. A click on a label, or between a label and its field, focuses the
+ * field.
  * @example
  * <InputFieldGrid>
  *   <InputField $orientation="horizontal">
@@ -263,7 +271,11 @@ export interface InputErrorProps
  * shows, list its `id` first in the input's `aria-describedby` and set
  * `aria-invalid` on the input. It has no live region role; add `role="alert"`
  * when the error appears without a focus change. Frame variants, such as
- * `$layer` and `$rounded`, show it on a panel.
+ * `$layer` and `$rounded`, show it on a panel. A panel gets padding and round
+ * corners by default. An error without child nodes, such as with `null` or an
+ * empty string, shows no icon and no panel, but it stays in the accessibility
+ * tree, so `role="alert"` can wait for its text. A component child always
+ * counts as content, so render it only while there is an error.
  * @example
  * <InputField>
  *   <InputLabel htmlFor="email">Email</InputLabel>

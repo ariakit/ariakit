@@ -10,6 +10,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Body, Container, Head, Html, Link, Preview, Text } from "react-email";
+import type { License } from "#app/lib/license.ts";
 
 export interface EmailContent {
   /**
@@ -43,12 +44,29 @@ function renderEmail(element: ReactElement) {
   return `<!doctype html>${renderToStaticMarkup(element)}`;
 }
 
+/** What a person does with the code of an email. */
+export type CodePurpose = "sign-in" | "password";
+
+export interface CodeEmailParams {
+  email: string;
+  code: string;
+  purpose: CodePurpose;
+}
+
 /**
- * The email for a sign-up and for a new password. The server treats both the
- * same, so the email does not say which one it was.
+ * The email with a code. The first sign-in of an address also creates its
+ * account, and the server treats both the same, so the email does not say which
+ * one it was.
  */
-export function createCodeEmail(email: string, code: string): EmailContent {
-  const intro = `Enter this code to confirm ${email} and save your password:`;
+export function createCodeEmail({
+  email,
+  code,
+  purpose,
+}: CodeEmailParams): EmailContent {
+  const intro =
+    purpose === "sign-in"
+      ? `Enter this code to sign in as ${email}:`
+      : `Enter this code to save a new password for ${email}:`;
   const lifetime = "The code works for 10 minutes. Do not give it to anyone.";
   const ignore = "If you did not ask for this code, you can ignore this email.";
   return {
@@ -74,7 +92,7 @@ export interface InvitationEmailParams {
   reference: string;
   /** The address of the owner of the team. */
   owner: string;
-  /** The address of the account page, which shows the invitation. */
+  /** The address of the sign-in, which leads to the invitation. */
   url: string;
 }
 
@@ -90,7 +108,7 @@ export function createInvitationEmail({
   url,
 }: InvitationEmailParams): EmailContent {
   const intro = `${owner} invites you to their Ariakit Plus team.`;
-  const steps = `To answer, sign in or create an account with ${email}:`;
+  const steps = `To answer, continue with ${email}:`;
   const match = `Your account shows this invitation with the reference ${reference}.`;
   const lifetime = "The invitation works for 7 days.";
   const ignore = "If you do not know this person, you can ignore this email.";
@@ -108,6 +126,46 @@ export function createInvitationEmail({
         <Text>{match}</Text>
         <Text>{lifetime}</Text>
         <Text>{ignore}</Text>
+      </EmailLayout>,
+    ),
+  };
+}
+
+export interface RefusedPaymentEmailParams {
+  license: License;
+  /** The address of the checkout of the license. */
+  url: string;
+}
+
+const licenseNames: Record<License, string> = {
+  personal: "Personal",
+  team: "Team",
+};
+
+/**
+ * The email for a payment that waited and then failed. Stripe sends the receipt
+ * of a payment that worked, and nothing about this one. A bank can refuse a
+ * payment, and a buyer can also not send the money in time, so the email does
+ * not say which one it was.
+ */
+export function createRefusedPaymentEmail({
+  license,
+  url,
+}: RefusedPaymentEmailParams): EmailContent {
+  const name = `Ariakit Plus ${licenseNames[license]}`;
+  const intro = `We did not receive the payment for ${name}, so your license did not start.`;
+  const steps = "You can try again:";
+  return {
+    subject: "Your Ariakit Plus payment did not go through",
+    text: [intro, steps, url].join("\n\n"),
+    html: renderEmail(
+      <EmailLayout preview={intro}>
+        <Text>{intro}</Text>
+        <Text>
+          {steps}
+          <br />
+          <Link href={url}>{url}</Link>
+        </Text>
       </EmailLayout>,
     ),
   };

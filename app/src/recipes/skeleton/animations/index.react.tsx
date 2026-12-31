@@ -8,8 +8,8 @@ import {
   SkeletonCircle,
   SkeletonLine,
 } from "@ariakit/ui/components/skeleton.ariakit.react";
-import { Music } from "lucide-react";
 import { useState } from "react";
+import { getPhoto } from "../../photos.ts";
 
 const animations = [
   { label: "Shimmer", value: "shimmer" },
@@ -39,14 +39,17 @@ export default function Example() {
             >
               <SkeletonBox $rounded="lg" className="aspect-square w-full">
                 <Frame
-                  $layer="brand"
+                  $lightnessPush
                   $rounded="lg"
                   $p="none"
-                  aria-hidden
-                  className="grid aspect-square w-full place-items-center"
-                >
-                  <Music className="size-10 opacity-80" strokeWidth={1.5} />
-                </Frame>
+                  render={
+                    <img
+                      {...getPhoto("1519681393784-d120267933ba", 208)}
+                      alt=""
+                    />
+                  }
+                  className="aspect-square w-full object-cover"
+                />
               </SkeletonBox>
               <div className="flex items-center gap-2 px-1 pb-1">
                 <SkeletonCircle className="size-8 shrink-0">

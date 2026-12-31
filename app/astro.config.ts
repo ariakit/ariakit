@@ -19,6 +19,7 @@ import { defineConfig } from "astro/config";
 import { Features } from "lightningcss";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import { hasPlusExamples, plusStylesPlugin } from "./src/lib/plus-folder.ts";
+import { minifyPlusPlugin } from "./src/lib/plus-minify.ts";
 import { missingPlusPlugin } from "./src/lib/plus-missing.ts";
 import { previewConfig } from "./src/lib/preview-config.ts";
 import { resolvePreviewRoots } from "./src/lib/preview-discovery.ts";
@@ -128,11 +129,19 @@ export default defineConfig({
       // Perf CI enables this so CDP script profiles can resolve source maps. It
       // uploads the build, so the maps have only positions, and not the code.
       sourcemap: process.env.PERF_SOURCE_MAP === "true",
-      rolldownOptions: { output: { sourcemapExcludeSources: true } },
+      rolldownOptions: {
+        output: {
+          sourcemapExcludeSources: true,
+          // CI also uploads the code of the server, which keeps these comments.
+          // In the Plus components, they are a part of the private source.
+          comments: { jsdoc: false },
+        },
+      },
     },
     plugins: [
       missingPlusPlugin(srcDir),
       plusStylesPlugin(srcDir),
+      minifyPlusPlugin(),
       tailwindcss(),
       sourcePlugin(previewRoots),
     ],
@@ -159,10 +168,16 @@ export default defineConfig({
         remarkPreviewFences,
         // An example card goes in a popout, like the code fences. A page names
         // each figure that it imports with a Figure suffix, such as
-        // ConcentricRadiusFigure, so the figure gets a wider feature band.
+        // ConcentricRadiusFigure, so the figure gets a wider feature band. A
+        // Detail suffix gives it a popout, and a Spread suffix all of main.
         [
           remarkCodeFences,
-          { isBodyContent, popouts: ["ExampleCard"], features: [/Figure$/] },
+          {
+            isBodyContent,
+            popouts: ["ExampleCard", /Detail$/],
+            features: [/Figure$/],
+            spreads: [/Spread$/],
+          },
         ],
       ],
       rehypePlugins: [

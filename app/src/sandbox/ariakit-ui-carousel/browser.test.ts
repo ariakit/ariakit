@@ -519,11 +519,16 @@ test.skipIf(!supportsScrollAnimations)(
     await box.getByRole("button", { name: "Scroll forward" }).click();
     await expect.poll(() => getScrollLeft(byItem)).not.toBe(0);
     const nextItem = itemOffsets.find((offset) => offset >= padding);
-    expect(getScrollLeft(byItem)).toBe(nextItem);
+    const nextLeft = getScrollLeft(byItem);
+    // Safari drops the fraction of a scroll position, so the row can stop 1px
+    // before the rounded offset of the item.
+    expect(Math.abs(nextLeft - (nextItem ?? Number.NaN))).toBeLessThanOrEqual(
+      1,
+    );
 
     // Far enough from the start that a step back does not reach it.
     await box.getByRole("button", { name: "Scroll forward" }).click();
-    await expect.poll(() => getScrollLeft(byItem)).not.toBe(nextItem);
+    await expect.poll(() => getScrollLeft(byItem)).not.toBe(nextLeft);
     const left = getScrollLeft(byItem);
     const previousItem = itemOffsets
       .filter((offset) => offset <= left - padding)
@@ -531,7 +536,9 @@ test.skipIf(!supportsScrollAnimations)(
     expect(previousItem).toBeGreaterThan(padding);
     await box.getByRole("button", { name: "Scroll backward" }).click();
     await expect.poll(() => getScrollLeft(byItem)).not.toBe(left);
-    expect(getScrollLeft(byItem)).toBe(previousItem);
+    expect(
+      Math.abs(getScrollLeft(byItem) - (previousItem ?? Number.NaN)),
+    ).toBeLessThanOrEqual(1);
   },
 );
 

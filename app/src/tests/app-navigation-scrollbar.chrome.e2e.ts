@@ -10,6 +10,7 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
 // Headless Chrome hides scrollbars. Without the flag, a styled scrollbar has
@@ -17,6 +18,9 @@ import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 const pagePath = "/react/recipes/truncated-text/";
+
+// The links lead to pages with photos.
+test.beforeEach(({ page }) => routePhotos(page));
 
 function getLink(page: Page, name: string) {
   return page
@@ -28,9 +32,7 @@ function getLink(page: Page, name: string) {
 function getScrollArea(page: Page) {
   return page
     .getByRole("navigation", { name: "Site" })
-    .locator(".ui-disclosure-content-body", {
-      has: page.locator("[aria-current='page']"),
-    });
+    .locator(".ui-shell-sidebar-body");
 }
 
 /**

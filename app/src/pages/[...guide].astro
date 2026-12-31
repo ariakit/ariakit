@@ -15,27 +15,23 @@ import { getCollection, render } from "astro:content";
 import { mdxComponents } from "#app/components/mdx-components.react.tsx";
 import Meta from "#app/components/meta.astro";
 import PageIntro from "#app/components/page-intro.astro";
-import { filterGuidesByGroup, getGuideDetail } from "#app/lib/content.ts";
+import { getGuideDetail } from "#app/lib/content.ts";
 import { getCollectionTrail } from "#app/lib/trail.ts";
 import Layout from "#app/pages/_layout.astro";
 
 export const getStaticPaths = (async () => {
   const entries = await getCollection("guides");
   return entries.flatMap((entry) => {
-    const { path, framework, groupLabel, groupPath, type } =
-      getGuideDetail(entry);
+    const { path, framework, type } = getGuideDetail(entry);
     return {
       params: { guide: path },
-      props: { entry, framework, groupLabel, groupPath, path, type },
+      props: { entry, framework, path, type },
     };
   });
 }) satisfies GetStaticPaths;
 
-const { entry, groupLabel, groupPath, framework, path, type } = Astro.props;
+const { entry, framework, path, type } = Astro.props;
 const { Content, headings } = await render(entry);
-const guides = (
-  await getCollection("guides", filterGuidesByGroup(groupPath))
-).map(getGuideDetail);
 Astro.locals.framework = framework;
 const title = entry.data.title;
 // Only the guides of a framework sit under a collection, such as
@@ -54,23 +50,7 @@ const trail = framework ? getCollectionTrail(type, title) : undefined;
     description={entry.data.description}
     {trail}
   />
-  <nav aria-label="Guides">
-    {/* The group, such as Components, has no page, so its name is text. */}
-    <span>{groupLabel}</span>
-    <ul>
-      {guides.map((guide) => (
-        <li>
-          <a
-            href={guide.path}
-            aria-current={guide.path === path ? "page" : undefined}
-          >
-            {guide.data.title}
-          </a>
-        </li>
-      ))}
-    </ul>
-  </nav>
-  <PageIntro slot="intro" {title} {trail} pattern>
+  <PageIntro slot="intro" {title} {trail}>
     {entry.data.description && (
       <HeadingDescription>{entry.data.description}</HeadingDescription>
     )}

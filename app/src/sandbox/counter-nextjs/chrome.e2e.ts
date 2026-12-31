@@ -9,7 +9,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 
   // https://github.com/ariakit/ariakit/issues/8743
-  test("renders text in the Inter web font", async ({ page }) => {
+  test("renders text in the Geist web font", async ({ page }) => {
     await test
       .expect(page.getByRole("button", { name: "Count: 0" }))
       .toBeVisible();
@@ -35,6 +35,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // The font face swaps in after the file loads.
     await test.expect
       .poll(getButtonFonts)
-      .toEqual([{ familyName: "Inter", isCustomFont: true }]);
+      .toEqual([{ familyName: "Geist", isCustomFont: true }]);
   });
 });

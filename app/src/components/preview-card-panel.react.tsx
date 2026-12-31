@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
-import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { CopyButton } from "@ariakit/ui/components/copy-button.ariakit.react";
 import { Scroller } from "@ariakit/ui/components/scroller.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { isObject } from "@ariakit/utils";
@@ -34,12 +34,19 @@ import type { CopyPromptFeedback } from "#app/components/copy-prompt-button.reac
 import { CopyPromptButton } from "#app/components/copy-prompt-button.react.tsx";
 import { playCopyPromptMotion } from "#app/components/copy-prompt-motion.ts";
 import { McpArt } from "#app/components/mcp-art.react.tsx";
+import {
+  panelButtonProps,
+  panelOutlineButtonProps,
+} from "#app/components/panel-button-props.ts";
 import { PlusBadge } from "#app/components/plus-badge.react.tsx";
 import { PlusOffer } from "#app/components/plus-offer.react.tsx";
 import { getCliCommand } from "#app/lib/cli.ts";
 import {
+  ACCOUNT_PATH,
   CHECKOUT_PATH,
-  INSTALL_PATH,
+  CLI_GUIDE_PATH,
+  newDocumentProps,
+  PRICING_PATH,
   SIGN_IN_PATH,
   withNext,
 } from "#app/lib/paths.ts";
@@ -254,21 +261,6 @@ function Description({ className, children }: DescriptionProps) {
   );
 }
 
-// The panel has square parts from edge to edge. Each part is a frame with
-// corners that don't show, which gives the blocks in it their corners.
-const partProps = { $p: 4, $rounded: "xl", $forceRounded: true } as const;
-
-// The MCP part is one surface above the other parts.
-const raisedProps = { ...partProps, $layer: true, $lighten: 0.6 } as const;
-
-// The picture shows through these buttons. An inset edge keeps them as tall as
-// the button beside them.
-const outlineProps = {
-  $border: true,
-  $borderType: "inset",
-  $edgeWeight: 20,
-} as const;
-
 function getMcpDescription(released: boolean, locked: boolean) {
   if (!released) {
     return "Your agent and the command line get this example with the next release.";
@@ -292,33 +284,30 @@ function McpHeader({ released, locked, headingLevel }: McpHeaderProps) {
   return (
     <div
       className={cx(
-        "relative isolate @3xl/panel:static",
-        !released &&
-          "@max-3xl/panel:border-b @max-3xl/panel:border-(--ak-edge)",
+        "relative isolate overflow-clip",
+        // In a column of its own, the picture has a band above the text. The
+        // command stays close to the prompt, so the band has a limit, and it
+        // gets lower before the parts below it leave the panel.
+        "@3xl/panel:[--band:clamp(0.75rem,min(34cqh,100cqh-20rem),18rem)]",
+        !released && "pb-4",
       )}
     >
-      {/* It goes on behind the row, up to the line under it, so its piece in the
-          row is in the same place. */}
-      <McpArt
-        className={cx(
-          "inset-x-0 top-0 -z-1 @3xl/panel:bottom-0",
-          released ? "bottom-[calc(1px-var(--panel-row))]" : "bottom-0",
-        )}
-      />
+      {/* The square is at the end of the part, or in the middle of the band. A
+          low panel has no room for it. */}
+      <McpArt className="absolute -top-42 -right-42 -z-1 @3xl/panel:top-[calc(var(--band)/2-15rem)] @3xl/panel:right-[calc(50%-15rem)] @3xl/panel:mask-b-from-[calc(50%+2.5rem)] @3xl/panel:mask-b-to-[calc(50%+6.5rem)] @3xl/panel:[@container_panel_(height<26rem)]:hidden" />
       <div
         className={cx(
-          "flex flex-col gap-1 px-4 pt-24 @3xl/panel:pt-8",
-          released ? "pb-1" : "pb-4",
+          "flex flex-col gap-1 px-4 pt-20 @3xl/panel:pt-(--band) wide-panel:gap-2 wide-panel:px-6",
+          released && "pb-1",
         )}
       >
-        <div className="flex items-center gap-2 text-2xl">
+        <div className="flex items-center gap-2 text-2xl wide-panel:text-3xl">
           <Heading level={headingLevel} className="font-semibold">
             Ariakit MCP
           </Heading>
           <PlusBadge />
         </div>
-        {/* It ends before the lines of the picture. */}
-        <Description className="max-w-64">
+        <Description className="max-w-56 @3xl/panel:max-w-64 wide-panel:max-w-88 wide-panel:text-base/normal">
           {getMcpDescription(released, locked)}
         </Description>
       </div>
@@ -332,49 +321,74 @@ interface PartProps {
   titleId?: string;
   headingLevel: HeadingLevel;
   description?: string;
+  /** The button at the end of the title. */
+  action?: ReactNode;
   className?: string;
+  headerClassName?: string;
   children: ReactNode;
 }
 
+/**
+ * A part of the panel. The parts reach the edges of the panel, with one line
+ * between them, because the card around the panel has the crosshairs.
+ */
 function Part({
   icon,
   title,
   titleId,
   headingLevel,
   description,
+  action,
   className,
+  headerClassName,
   children,
 }: PartProps) {
   return (
-    <Frame
-      {...partProps}
+    <div
+      data-code-box
       className={cx(
-        "flex flex-col gap-3 text-sm",
+        "flex min-w-0 flex-col border-(--ak-edge) text-sm",
         // Keeps the focus out from under the row that stays. A scroll padding
         // would also scroll the panel for the focus in the row.
         "[&_:is(button,pre)]:scroll-mt-(--panel-row)",
         className,
       )}
     >
-      <div className="flex flex-col gap-1">
-        <Heading
-          level={headingLevel}
-          id={titleId}
-          className="flex items-center gap-2 font-semibold"
-        >
-          <span className="flex-none ak-ink-60 [&>svg]:size-4">{icon}</span>
-          {title}
-        </Heading>
-        {description && <Description>{description}</Description>}
+      <div
+        className={cx(
+          "flex items-start gap-2 p-1.5 ps-4 pe-1",
+          headerClassName,
+        )}
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-1 py-1.5">
+          <Heading
+            level={headingLevel}
+            id={titleId}
+            className="flex items-center gap-2 font-medium"
+          >
+            <span className="flex-none ak-ink-60 [&>svg]:size-4">{icon}</span>
+            {title}
+          </Heading>
+          {description && (
+            <Description className="wide-panel:text-sm/normal">
+              {description}
+            </Description>
+          )}
+        </div>
+        {action}
       </div>
       {children}
-    </Frame>
+    </div>
   );
 }
 
 /** The sign-in page returns to the card that sent the person there. */
 function getSignInPath(sectionId: string) {
-  return withNext(SIGN_IN_PATH, `${window.location.pathname}#${sectionId}`);
+  const { pathname, search } = window.location;
+  // After the sign-in, the page about Ariakit Plus is the account. The page
+  // with the prices has the same cards.
+  const path = pathname === ACCOUNT_PATH ? PRICING_PATH : pathname;
+  return withNext(SIGN_IN_PATH, `${path}${search}#${sectionId}`);
 }
 
 interface RefusalContentProps extends Pick<PlusCodeRefusal, "reason"> {
@@ -389,15 +403,21 @@ function RefusalContent({ reason, sectionId }: RefusalContentProps) {
         {plusCodeTexts[reason]}
       </span>
       {reason !== "unsaved" && (
-        <Button $size="sm" $lightnessPush render={<a href={CHECKOUT_PATH} />}>
+        <Button
+          {...panelButtonProps}
+          $size="sm"
+          $lightnessPush
+          render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
+        >
           Get Ariakit Plus
         </Button>
       )}
       {reason === "signedOut" && (
         <Button
+          {...panelButtonProps}
           $size="sm"
           $lightnessPush
-          render={<a href={getSignInPath(sectionId)} />}
+          render={<a href={getSignInPath(sectionId)} {...newDocumentProps} />}
         >
           Sign in
         </Button>
@@ -420,11 +440,19 @@ function takeLostFocus(element: HTMLElement | null) {
 interface CodeProps {
   code: PreviewCode;
   sectionId: string;
-  labelId: string;
+  headingLevel: HeadingLevel;
 }
 
 /** All lines of the entry file. The panel around it scrolls. */
-function Code({ code, sectionId, labelId }: CodeProps) {
+function Code({ code, sectionId, headingLevel }: CodeProps) {
+  const labelId = useId();
+  const partProps = {
+    icon: <CodeXmlIcon />,
+    title: "Code",
+    titleId: labelId,
+    headingLevel,
+    className: "h-full",
+  };
   const ref = useRef<HTMLDivElement>(null);
   const { data, error, refetch } = useQuery(codeQuery(code.url));
   const retriedRef = useRef(false);
@@ -444,33 +472,34 @@ function Code({ code, sectionId, labelId }: CodeProps) {
       void refetch();
     };
     return (
-      <Frame
-        // It takes the place of the code, which can have the focus.
-        ref={takeLostFocus}
-        role="group"
-        aria-labelledby={labelId}
-        tabIndex={-1}
-        // The surface and the corners of a code block.
-        $lighten={0.5}
-        $border
-        $rounded="xl"
-        $forceRounded
-        $p={3}
-        className="flex flex-wrap items-center gap-3 outline-none"
-      >
-        {error instanceof PlusCodeRefusal ? (
-          <RefusalContent reason={error.reason} sectionId={sectionId} />
-        ) : (
-          <>
-            {/* An alert, so screen readers announce the failure when it
+      <Part {...partProps}>
+        <div
+          // It takes the place of the code, which can have the focus.
+          ref={takeLostFocus}
+          role="group"
+          aria-labelledby={labelId}
+          tabIndex={-1}
+          className="flex flex-wrap items-center gap-3 px-4 pt-1 pb-4 outline-none"
+        >
+          {error instanceof PlusCodeRefusal ? (
+            <RefusalContent reason={error.reason} sectionId={sectionId} />
+          ) : (
+            <>
+              {/* An alert, so screen readers announce the failure when it
                 shows. */}
-            <span role="alert">Couldn't load the code.</span>
-            <Button $size="sm" $lightnessPush onClick={retry}>
-              Try again
-            </Button>
-          </>
-        )}
-      </Frame>
+              <span role="alert">Couldn't load the code.</span>
+              <Button
+                {...panelButtonProps}
+                $size="sm"
+                $lightnessPush
+                onClick={retry}
+              >
+                Try again
+              </Button>
+            </>
+          )}
+        </div>
+      </Part>
     );
   }
   // The same block shows the skeleton and then the code, so the focus stays in
@@ -478,21 +507,27 @@ function Code({ code, sectionId, labelId }: CodeProps) {
   // moves either. The copy button waits for the code, because Safari rejects a
   // copy that waits for a request.
   return (
-    <>
+    <Part
+      {...partProps}
+      action={
+        <CopyButton
+          label="Copy code"
+          value={data?.text ?? ""}
+          disabled={!data}
+          {...panelButtonProps}
+        />
+      }
+    >
       {!data && (
         <span role="status" className="sr-only">
           Loading the code
         </span>
       )}
-      <CodeBlock $maxHeight={false}>
+      <CodeBlock $maxHeight={false} $rounded="none" $border={false}>
         <CodeBlockCode
           ref={ref}
           html={data?.html}
-          copy={{
-            label: "Copy code",
-            value: data?.text ?? "",
-            disabled: !data,
-          }}
+          $lighten={false}
           $lineNumbers
           aria-labelledby={labelId}
           aria-busy={!data || undefined}
@@ -500,7 +535,7 @@ function Code({ code, sectionId, labelId }: CodeProps) {
           {!data && <CodeBlockSkeleton lines={code.lines} delay={150} />}
         </CodeBlockCode>
       </CodeBlock>
-    </>
+    </Part>
   );
 }
 
@@ -536,21 +571,48 @@ interface CommandProps {
 
 /** The command that adds the example. */
 function Command({ name, html, docked }: CommandProps) {
+  const copyProps = {
+    value: getCliCommand(`add ${name}`),
+    label: "Copy command",
+  };
+  // Beside the button, the command looks like a control.
+  if (docked) {
+    return (
+      <CodeBlock {...panelButtonProps}>
+        <CodeBlockCode
+          html={html}
+          copy={copyProps}
+          $prompt
+          // The line of the button without the two edges of the block, so both
+          // are as tall.
+          $leading="calc(1.25rem - 2px)"
+          // The row has no room for a scrollbar. The end of a long command
+          // fades out, which shows that there is more.
+          $scrollbar="none"
+          aria-label="Command"
+        />
+      </CodeBlock>
+    );
+  }
+  // In its part, the part is its box. Its button has the size and the place of
+  // the one that copies the code. The code has some space of its own at the
+  // start, and the rest lines it up with the title.
   return (
-    <CodeBlock $rounded={docked ? "lg" : undefined} $forceRounded={docked}>
-      <CodeBlockCode
-        html={html}
-        copy={{ value: getCliCommand(`add ${name}`), label: "Copy command" }}
-        $prompt
-        // The line of the button without the two edges of the block, so both
-        // are as tall.
-        $leading={docked ? "calc(1.25rem - 2px)" : undefined}
-        // The row has no room for a scrollbar. The end of a long command fades
-        // out, which shows that there is more.
-        $scrollbar={docked ? "none" : undefined}
-        aria-label="Command"
-      />
-    </CodeBlock>
+    <div className="flex items-center gap-2 ps-0.75 pe-1 pb-1.5 wide-panel:ps-2.75">
+      <CodeBlock $rounded="none" $border={false} className="min-w-0 flex-1">
+        <CodeBlockCode
+          html={html}
+          $prompt
+          $lighten={false}
+          // The end of a long command fades out before the button, over the
+          // padding of the code, so the last letters are clear after a scroll.
+          // A mask on the box around the scroll area would hide its focus ring.
+          className="[&>pre]:mask-r-from-[calc(100%-0.8125rem)]"
+          aria-label="Command"
+        />
+      </CodeBlock>
+      <CopyButton {...copyProps} {...panelButtonProps} />
+    </div>
   );
 }
 
@@ -608,7 +670,6 @@ function PanelContent({
   const promptRef = useRef<HTMLButtonElement>(null);
   // How far the code was from its place, in pixels, after the last scroll.
   const codeOffsetRef = useRef(start === "code" ? 0 : Infinity);
-  const codeTitleId = useId();
   const locked = isLocked(access);
   const { data: names } = useQuery({ ...cliNamesQuery, enabled: !!cliName });
   const released = !!cliName && isReleased(names, cliName);
@@ -733,6 +794,8 @@ function PanelContent({
       // one is at the end, under the buttons in the bar that it answers to.
       content={{
         className: cx(
+          // The row that stays is over the parts, and under the scrollbar.
+          "isolate",
           cliName &&
             "@3xl/panel:grid @3xl/panel:min-h-full @3xl/panel:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]",
         ),
@@ -741,31 +804,10 @@ function PanelContent({
       {cliName && (
         // In one column, only the row stays at the top of the panel, so it
         // must not end with the parts around it. A column of its own stays
-        // whole, and scrolls when the panel is too short for it.
-        <Scroller
-          $scrollbar="overlay"
-          className="contents @3xl/panel:block @3xl/panel:size-full"
-          frame={{
-            className:
-              "contents @3xl/panel:sticky @3xl/panel:top-0 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:block @3xl/panel:h-[100cqh]",
-          }}
-          content={{
-            className:
-              "contents @3xl/panel:flex @3xl/panel:min-h-full @3xl/panel:flex-col",
-          }}
-          // Beside the scrollbar of the panel, which is at the same edge.
-          verticalThumb={{ className: "@3xl/panel:inset-e-2.5" }}
-          horizontalThumb={false}
-        >
-          <Frame
-            {...raisedProps}
-            className={cx(
-              "contents rounded-none! p-0! text-sm",
-              // It fills the column, with its text and buttons at the
-              // end, next to the other part.
-              "@3xl/panel:relative @3xl/panel:flex @3xl/panel:flex-[1_0_auto] @3xl/panel:flex-col @3xl/panel:justify-end @3xl/panel:border-b @3xl/panel:border-(--ak-edge) @3xl/panel:pb-1.5!",
-            )}
-          >
+        // whole without a scroll area. When the panel is too low for it, it
+        // scrolls with the code until its end shows, because it sticks there.
+        <div className="contents @3xl/panel:sticky @3xl/panel:bottom-0 @3xl/panel:z-1 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:block @3xl/panel:min-h-[100cqh] @3xl/panel:self-end @3xl/panel:border-s @3xl/panel:border-(--ak-edge)">
+          <div className="contents text-sm @3xl/panel:block @3xl/panel:pb-1.5 wide-panel:pb-5">
             <McpHeader
               released={released}
               locked={locked}
@@ -775,15 +817,18 @@ function PanelContent({
               <div
                 ref={rowRef}
                 className={cx(
-                  "sticky top-0 z-1 flex h-(--panel-row) flex-none items-center gap-2 px-4 @3xl/panel:relative",
-                  "@max-3xl/panel:border-b @max-3xl/panel:border-(--ak-edge) @max-3xl/panel:shadow-[0_2px_12px_rgb(0_0_0/calc(var(--dock,0)*0.12))]",
+                  "sticky top-0 z-3 flex h-(--panel-row) flex-none items-center gap-2 px-4 @3xl/panel:relative wide-panel:h-16 wide-panel:px-6 wide-panel:text-base",
+                  // The parts below fade out under it as they scroll, like the
+                  // page under a bar.
+                  "@max-3xl/panel:bg-(--ak-layer) @max-3xl/panel:after:opacity-(--dock,0) @3xl/panel:after:hidden",
                 )}
+                data-app-fade
               >
-                <McpArt className="inset-0 -z-1 @3xl/panel:hidden" />
                 {locked ? (
                   <Button
+                    {...panelButtonProps}
                     $layer="brand"
-                    render={<a href={CHECKOUT_PATH} />}
+                    render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
                     className="flex-none"
                   >
                     Get Ariakit Plus
@@ -793,6 +838,7 @@ function PanelContent({
                     ref={promptRef}
                     feedback={promptSourceRef ? undefined : promptFeedback}
                     onClick={onCopyPrompt}
+                    {...panelButtonProps}
                     $layer="brand"
                     className="flex-none"
                   />
@@ -808,16 +854,21 @@ function PanelContent({
                   >
                     {!locked && (
                       <Button
-                        {...outlineProps}
-                        render={<a href={`${INSTALL_PATH}#mcp-server`} />}
+                        {...panelOutlineButtonProps}
+                        render={<a href={`${CLI_GUIDE_PATH}#mcp-server`} />}
                       >
                         Set up the server
                       </Button>
                     )}
                     {access === "signedOut" && (
                       <Button
-                        {...outlineProps}
-                        render={<a href={getSignInPath(sectionId)} />}
+                        {...panelOutlineButtonProps}
+                        render={
+                          <a
+                            href={getSignInPath(sectionId)}
+                            {...newDocumentProps}
+                          />
+                        }
                       >
                         Sign in
                       </Button>
@@ -834,14 +885,17 @@ function PanelContent({
                 </div>
               </div>
             )}
-          </Frame>
+          </div>
           {addable && (
             <Part
               icon={<SquareTerminalIcon />}
               title="Command line"
               headingLevel={headingLevel}
               description="Adds the example with its components, and installs their packages."
-              className="pb-2! @3xl/panel:pb-4!"
+              // In a low panel, the part ends at the edge of the card, which
+              // has a line of its own.
+              className="border-t @3xl/panel:[@container_panel_(height>=34rem)]:border-b"
+              headerClassName="wide-panel:px-6 wide-panel:pt-3"
             >
               <div
                 ref={commandRef}
@@ -851,25 +905,18 @@ function PanelContent({
               </div>
             </Part>
           )}
-        </Scroller>
+        </div>
       )}
       <div
         ref={codeRef}
         className={cx(
           // Short code fills the panel too, so it always comes to the top.
-          "min-h-[calc(100cqh-var(--panel-row))] border-(--ak-edge)",
+          "min-h-[calc(100cqh-var(--panel-row))] min-w-0 border-(--ak-edge)",
           cliName &&
-            "@3xl/panel:col-start-1 @3xl/panel:row-start-1 @3xl/panel:border-e",
+            "border-t @3xl/panel:col-start-1 @3xl/panel:row-start-1 @3xl/panel:border-t-0",
         )}
       >
-        <Part
-          icon={<CodeXmlIcon />}
-          title="Code"
-          titleId={codeTitleId}
-          headingLevel={headingLevel}
-        >
-          <Code code={code} sectionId={sectionId} labelId={codeTitleId} />
-        </Part>
+        <Code code={code} sectionId={sectionId} headingLevel={headingLevel} />
       </div>
     </Scroller>
   );

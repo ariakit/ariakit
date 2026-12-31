@@ -12,7 +12,7 @@ import { unified } from "@astrojs/markdown-remark";
 import { expect, test } from "vitest";
 import { previewConfig } from "./preview-config.ts";
 import { resolvePreviewRoots } from "./preview-discovery.ts";
-import { remarkGalleryExamples } from "./remark-gallery.ts";
+import { readGalleryFields, remarkGalleryExamples } from "./remark-gallery.ts";
 
 const srcDir = join(import.meta.dirname, "..");
 const roots = resolvePreviewRoots({ ...previewConfig, srcDir });
@@ -187,4 +187,21 @@ import source from "some-package";
 <PreviewCard source={source} />
 `),
   ).rejects.toThrow(/Cannot find the preview of source/);
+});
+
+test("reads the examples of a gallery without its cards", async () => {
+  const content = `
+import PreviewCard from "#app/components/preview-card.astro";
+import { source as s0 } from "./preview.astro";
+import { source as s1 } from "#app/plus/recipes/tooltip/wide/preview.astro";
+
+<PreviewCard source={s0} />
+<PreviewCard source={s1} />
+`;
+  const read = (hasPlus: boolean) =>
+    readGalleryFields(content, tooltipGallery, { roots, srcDir, hasPlus });
+  expect(await read(true)).toMatchObject({
+    examples: ["tooltip", "tooltip/wide"],
+  });
+  expect(await read(false)).toMatchObject({ examples: ["tooltip"] });
 });

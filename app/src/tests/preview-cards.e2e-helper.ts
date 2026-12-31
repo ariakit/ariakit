@@ -97,31 +97,19 @@ export async function waitForArticle(article: Locator) {
   await status.filter({ hasText: "Article loaded" }).waitFor();
 }
 
-// A gallery tile rings its whole window, not its viewport, with a layer that
-// shows while the preview is active. A tile of a recipe gallery selects its
-// bounding box instead, which outlines the tile on the lines of the grid, and
-// hides the ring.
+// The outline of the crosshair around a card shows whether its preview is
+// active. In a gallery, it's on the lines of the grid.
 export async function getViewportEdge(viewport: Locator) {
   return viewport.evaluate((element) => {
     const card = element.closest("[data-preview-card]");
-    const edges = [
-      card?.querySelector(":scope > [data-preview-ring]"),
-      card?.querySelector(":scope > [data-tile-bounding-box]"),
-    ];
-    return edges
-      .map((edge) => {
-        if (!edge) return "";
-        const { display, visibility, boxShadow } = getComputedStyle(edge);
-        return `${display} ${visibility} ${boxShadow}`;
-      })
-      .join(" | ");
+    const crosshair = card?.querySelector(":scope > [data-tile-crosshair]");
+    return crosshair ? getComputedStyle(crosshair).boxShadow : null;
   });
 }
 
 // The brand token and the computed edge write the same color in different
 // formats, so an element with the brand color resolves the token as the browser
-// writes the edge. The site theme can change the brand color. A card outside a
-// gallery has the brand color on its border instead of a ring.
+// writes the edge. The site theme can change the brand color.
 export async function hasBrandEdge(viewport: Locator) {
   return viewport.evaluate((element) => {
     const doc = element.ownerDocument;
@@ -130,18 +118,11 @@ export async function hasBrandEdge(viewport: Locator) {
     doc.body.append(probe);
     const brand = getComputedStyle(probe).color;
     probe.remove();
-    const card = element.closest("[data-preview-card]");
-    if (!card) return false;
-    const { borderTopWidth, borderTopColor } = getComputedStyle(card);
-    // The border color follows the edge color even with no border to paint.
-    if (borderTopWidth !== "0px") return borderTopColor === brand;
-    const edges = card.querySelectorAll(
-      ":scope > [data-preview-ring][data-active], :scope > [data-tile-bounding-box][data-selected]",
-    );
-    return [...edges].some((edge) => {
-      const { visibility, boxShadow } = getComputedStyle(edge);
-      return visibility === "visible" && boxShadow.includes(brand);
-    });
+    const crosshair = element
+      .closest("[data-preview-card]")
+      ?.querySelector(":scope > [data-tile-crosshair][data-selected]");
+    if (!crosshair) return false;
+    return getComputedStyle(crosshair).boxShadow.includes(brand);
   });
 }
 

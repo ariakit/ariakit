@@ -225,6 +225,8 @@ describe("the version of this repository", () => {
     for (const [name, text] of Object.entries(result.docs)) {
       // Such as the type of a variant that the component turns off.
       expect(text, name).not.toContain("(``)");
+      // Only the site can show the drawings of a page.
+      expect(text, name).not.toMatch(/#app\/|^<\w+ client:/m);
       expect(text, name).not.toMatch(/^export type \w+ = .*\btypeof\b/m);
     }
     // The docs of `ui/slot-frame` have this variant.
@@ -855,6 +857,38 @@ export type CardSize = "small" | "large";
     );
   });
 
+  test("leaves the drawings of a page out of the docs", async () => {
+    const { docs } = await build({
+      files: {
+        "app/src/recipes/card/index.mdx": `---
+title: Card
+---
+
+import CardEdgeDetail from "#app/components/drawing/card/edge.react.tsx";
+import CardSizeFigure from "#app/components/drawing/card/size.react.tsx";
+
+## Before
+
+<CardSizeFigure client:visible />
+
+Between
+
+<CardEdgeDetail client:visible />
+
+\`\`\`tsx
+import { photo } from "./photo.ts";
+
+<Photo src={photo} />
+\`\`\`
+`,
+      },
+    });
+    expect(docs.card).toMatch(
+      /## Before\n\nBetween\n\n```tsx\nimport \{ photo \} from "\.\/photo\.ts";\n\n<Photo src=\{photo\} \/>\n```\n$/,
+    );
+    expect(docs.card).not.toContain("drawing");
+  });
+
   test("keeps a style recipe apart that our server code needs", async () => {
     const { manifest, files, whole } = await build({
       files: {
@@ -933,19 +967,7 @@ describe("stops for", () => {
     [
       "an import of a missing file",
       { files: { [example]: `import "./missing.ts";\n` } },
-      "missing.ts",
-    ],
-    [
-      // The site shows this file in another place than the import says.
-      "an import that leads nowhere",
-      {
-        files: {
-          [example]: `import "./two-files/other.ts";\n`,
-          "app/src/recipes/card/two-files/other.ts": "export {};\n",
-          "app/src/recipes/card/paid/index.react.tsx": `import "../two-files/other.ts";\n`,
-        },
-      },
-      "card/paid/index.react.tsx leads nowhere",
+      "The import ./missing.ts of",
     ],
     [
       "a package that is not installed",

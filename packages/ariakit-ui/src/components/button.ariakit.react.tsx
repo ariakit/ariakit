@@ -42,7 +42,10 @@ export type ButtonProps<
   };
 
 /**
- * A button with shared control styles.
+ * A button with shared control styles. Unless it is a segment, with
+ * `$kind="segmented"`, it has no pressed look of its own, so a toggle button
+ * with `aria-pressed` needs `$selectedInvert`, `$selectedLayer`, or
+ * `$selectedOffset`.
  * @example
  * <Button>Save changes</Button>
  * @example

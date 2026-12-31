@@ -1,0 +1,4 @@
+{
+  "title": "Editable Value",
+  "description": "Puts a SliderValueInput in place of the text value, inside an InputGroup with a unit, so people can drag the slider or type the exact number. The input grows with its number, the slider follows while people type, and a number outside the limits becomes the nearest one on blur. Use it when the exact number matters, such as a size in pixels."
+}

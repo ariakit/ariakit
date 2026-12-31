@@ -449,7 +449,12 @@ test("inline previews stay inactive after a tap that stops the page", async ({
   );
   const card = page.getByRole("region", { name: "Slots" });
   const viewport = await getSlotsViewport(page, card);
-  const header = await page.getByRole("banner").boundingBox();
+  // The bar with the menu stays at the top. It's in main, so it's no banner.
+  const header = await page
+    .getByRole("main")
+    .locator("header")
+    .filter({ has: page.getByRole("button", { name: "On this page" }) })
+    .boundingBox();
   const pageSize = page.viewportSize();
   if (!header || !pageSize) throw new Error("The page has no header.");
   await swipe({

@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { getEntry, render } from "astro:content";
+import { getEntry } from "astro:content";
 import type { AppExample } from "./app.ts";
 import type { ComponentRecipeEntry, PreviewOwnerEntry } from "./content.ts";
 import { getComponentRecipes } from "./content.ts";
@@ -69,9 +69,9 @@ function getEntryGalleryExamples(
   }
   const read = async (): Promise<AppExample[]> => {
     const gallery = await getEntry("galleries", galleryId);
-    if (!gallery) return [];
-    const { remarkPluginFrontmatter } = await render(gallery);
-    return getGalleryExamples(remarkPluginFrontmatter, framework);
+    // Pages that render on the server need this too, so it must not load the
+    // gallery, which would bring all examples into the server code.
+    return getGalleryExamples(gallery?.data, framework);
   };
   const examples = read();
   if (import.meta.env.PROD) {

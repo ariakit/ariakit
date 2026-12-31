@@ -9,32 +9,16 @@
  */
 import { createInvitationEmail } from "#app/components/auth-emails.react.tsx";
 import { sendEmail } from "#app/lib/email.ts";
-import { ACCOUNT_PATH } from "#app/lib/paths.ts";
+import { SIGN_IN_PATH } from "#app/lib/paths.ts";
 import {
   getDatabase,
   getRequestUser,
   isSameOrigin,
 } from "#app/lib/plus.server.ts";
 import { privateJson, privateRoute } from "#app/lib/private-route.ts";
-import {
-  getOwnedTeam,
-  runTeamAction,
-  teamActionSchema,
-} from "#app/lib/teams.ts";
+import { runTeamAction, teamActionSchema } from "#app/lib/teams.ts";
 
 export const prerender = false;
-
-/** The seats and invitations of a team, for its owner only. */
-export const GET = privateRoute(async ({ request }) => {
-  const { user, headers } = await getRequestUser(request);
-  if (!user) {
-    return privateJson({ error: "signedOut" }, { status: 401, headers });
-  }
-  const teamId = new URL(request.url).searchParams.get("id") ?? "";
-  const team = await getOwnedTeam(getDatabase(), { teamId, ownerId: user.id });
-  if (!team) return privateJson({ error: "team" }, { status: 404, headers });
-  return privateJson(team, { headers });
-});
 
 /**
  * Changes a team, or answers an invitation, for the person who is signed in.
@@ -53,7 +37,7 @@ export const POST = privateRoute(async ({ request }) => {
   if (!action) {
     return privateJson({ error: "action" }, { status: 400, headers });
   }
-  const url = new URL(ACCOUNT_PATH, request.url).href;
+  const url = new URL(SIGN_IN_PATH, request.url).href;
   const error = await runTeamAction({
     database: getDatabase(),
     user,

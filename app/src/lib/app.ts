@@ -7,18 +7,8 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import type { NavIcon } from "./nav-icons.ts";
 import type { RecipeCategory } from "./recipe-categories.ts";
-import type { RecipeIcon } from "./recipe-icons.ts";
-
-declare global {
-  interface Window {
-    /**
-     * Whether the panel script listens for the next page of the client router,
-     * so that only the first panel of the page adds the listener.
-     */
-    appPanelSwapListener?: boolean;
-  }
-}
 
 export interface AppLink {
   href: string;
@@ -36,7 +26,7 @@ export interface AppLink {
   count?: number;
   /**
    * Whether all examples of the page need Ariakit Plus. The link then shows a
-   * badge in place of their number.
+   * badge after its label.
    */
   plus?: boolean;
   /**
@@ -45,7 +35,7 @@ export interface AppLink {
    */
   category?: RecipeCategory;
   /** The icon before the link label, such as `square-check`. */
-  icon?: RecipeIcon;
+  icon?: NavIcon;
   /**
    * The examples of the page, in page order, which an `AppNavigationCard` shows
    * while the mouse pointer rests on the link.
@@ -84,8 +74,17 @@ export function isCurrentLink(
 }
 
 export interface AppNavigationGroup {
-  label: string;
+  /** The first links of a section show right under its name, with no label. */
+  label?: string;
   links: AppLink[];
+}
+
+/**
+ * A section of the site, such as Components. It has no page of its own, so it
+ * links to its first page.
+ */
+export interface AppNavigationSection extends AppLink {
+  groups: AppNavigationGroup[];
 }
 
 export interface AppHeading {
@@ -193,13 +192,7 @@ export function getGalleryIds(headings: AppHeading[], examples: AppExample[]) {
   return { examplesId, exampleIds };
 }
 
-// The inline script in the layout toggles panels by these ids, because the
-// shell renders without hydration.
+/** The sidebar with the site navigation. */
 export const APP_NAVIGATION_ID = "app-navigation";
-// The top ruler finds the current link of the header by these ids.
-export const APP_SECTION_NAVIGATION_ID = "app-section-navigation";
-export const APP_PLUS_LINK_ID = "app-plus-link";
-export const APP_DRAWER_ID = "app-drawer";
-export const THEME_PANEL_ID = "app-theme";
-// The styles of the rulers and of the table of contents use this id.
+/** The sidebar with the table of contents. See toc.css. */
 export const APP_TOC_ID = "app-toc";

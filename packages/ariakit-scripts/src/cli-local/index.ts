@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { getBuildFailure, replaceFetch } from "./answer.ts";
+import { getSessionWorktree, runServer } from "./session-checkout.ts";
 import { createLocalStore } from "./versions.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../../..");
@@ -72,6 +73,11 @@ async function prepareCommand(json: boolean) {
 const [command = "", ...options] = process.argv.slice(2);
 
 if (command === "mcp") {
+  const sessionDir = process.env.ARIAKIT_SESSION_DIR;
+  const worktree = getSessionWorktree(rootDir, sessionDir);
+  if (worktree) {
+    process.exit(await runServer(worktree));
+  }
   // The editor waits for the start, but not for the files. A call says it when
   // this fails.
   store.prepare().catch(() => {});

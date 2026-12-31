@@ -88,7 +88,9 @@ function Pages() {
                 role="listitem"
                 ref={item.ref}
                 style={item.style}
-                class="leading-[20px]"
+                // Text taller than its line would make this box scroll in
+                // Firefox.
+                class="text-xs leading-[20px]"
               >
                 Page {item.index + 1}
               </div>

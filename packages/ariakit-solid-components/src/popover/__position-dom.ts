@@ -395,6 +395,64 @@ function getContainer(popover: HTMLElement, fixed: boolean) {
   return null;
 }
 
+/** Whether the offset size of the element can give its scale in WebKit. */
+function hasReliableSize(element: Element) {
+  const { display } = getWindow(element).getComputedStyle(element);
+  // The size of an inline element is rounded outward, up to 2px more than the
+  // real size, which is a lot for a line of text.
+  if (/^(inline|ruby)$/.test(display)) return false;
+  // The size of a block that continues in another column is the one of a single
+  // long column.
+  if (element.getClientRects().length > 1) return false;
+  // SVG elements, such as `foreignObject`, have no offset size.
+  const { offsetWidth, offsetHeight } = element as HTMLElement;
+  return offsetWidth > 0 && offsetHeight > 0;
+}
+
+/** Nonstandard functions that only WebKit has. */
+interface WebKitWindow extends Window {
+  WebKitPoint?: new (x: number, y: number) => Point;
+  webkitConvertPointFromNodeToPage?: (node: Node, point: Point) => Point;
+}
+
+/**
+ * Like `getExactScale`, but also for an element without a reliable size in
+ * WebKit, which can convert points of the element to points of the page.
+ */
+function getContainerScale(container: Element, rect: Rect): Point {
+  const win: WebKitWindow = getWindow(container);
+  const { WebKitPoint, webkitConvertPointFromNodeToPage: convertPoint } = win;
+  if (!WebKitPoint || !convertPoint || hasReliableSize(container)) {
+    return getExactScale(container, rect);
+  }
+  const length = 10;
+  const getNodeScale = (node: Node): Point => {
+    const toPage = (x: number, y: number) =>
+      convertPoint.call(win, node, new WebKitPoint(x, y));
+    const start = toPage(0, 0);
+    const getDistance = (x: number, y: number) => {
+      const end = toPage(x, y);
+      return Math.hypot(end.x - start.x, end.y - start.y);
+    };
+    // One of two opposite points can land in another CSS column, far away.
+    const getAxisScale = (x: number, y: number) =>
+      Math.min(getDistance(x, y), getDistance(-x, -y)) / length;
+    return { x: getAxisScale(length, 0), y: getAxisScale(0, length) };
+  };
+  const scale = getNodeScale(container);
+  // On a Mac, pinch zoom scales these points, but not the client rects. On iOS,
+  // it scales neither.
+  const pinchScale = win.visualViewport?.scale ?? 1;
+  const isPinched =
+    pinchScale !== 1 &&
+    Math.abs(getNodeScale(getDocument(container)).x - pinchScale) < 0.001;
+  // The points also leave out the zoom.
+  const zoom = container.currentCSSZoom ?? 1;
+  const factor = isPinched ? zoom / pinchScale : zoom;
+  // Nothing can be placed in a scale of 0.
+  return { x: scale.x * factor || zoom, y: scale.y * factor || zoom };
+}
+
 /** Returns where the position of the popover starts, and its scale. */
 function getOrigin(popover: HTMLElement, fixed: boolean) {
   const zoom = popover.currentCSSZoom ?? 1;
@@ -404,7 +462,7 @@ function getOrigin(popover: HTMLElement, fixed: boolean) {
   }
 
   const rect = container.getBoundingClientRect();
-  const scale = getExactScale(container, rect);
+  const scale = getContainerScale(container, rect);
   const isPage = container === getDocument(container).scrollingElement;
   const scrollLeft = isPage ? 0 : container.scrollLeft;
   const scrollTop = isPage ? 0 : container.scrollTop;

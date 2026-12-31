@@ -8,7 +8,7 @@ import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Camera } from "lucide-react";
 import type { ChangeEvent } from "react";
 import { useEffect, useRef, useState } from "react";
-import { getPhoto } from "../photos.ts";
+import { getPhoto } from "../../photos.ts";
 
 const currentPhoto = getPhoto("1531123897727-8f129e1688ce", 80);
 

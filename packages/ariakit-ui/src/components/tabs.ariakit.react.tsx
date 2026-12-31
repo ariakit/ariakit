@@ -583,9 +583,12 @@ export interface TabsProps
     VariantProps<typeof tabs> {}
 
 /**
- * Shares tab state and renders a frame for the tab list and panels.
+ * Shares tab state and renders a frame for the tab list and panels. Give each
+ * tab an `id` that is unique on the page, and pass `defaultSelectedId` or
+ * `selectedId`. Without one of them, no tab is selected until the tabs mount,
+ * so the HTML from the server shows no selected tab.
  * @example
- * <Tabs>
+ * <Tabs defaultSelectedId="overview">
  *   <TabList
  *     aria-label="Project"
  *     tabs={{ overview: "Overview", activity: "Activity" }}
@@ -665,10 +668,10 @@ export interface TabProps extends ak.TabProps, VariantProps<typeof tab> {
    * closes with a press on the mark and with the Delete and Backspace keys. The
    * tab that takes its place gets the selection and the keyboard focus of the
    * closed tab at once: the next tab, or the previous one after the last tab.
-   * Then the tab leaves, and this function runs. Remove the tab and its panel
-   * from your state here. Without another tab, nothing takes the selection or
-   * the focus, so move them yourself, or leave out `onRemove` for the last tab.
-   * A disabled tab doesn't close and shows no mark.
+   * Then the tab shrinks away, and this function runs. Remove the tab and its
+   * panel from your state here. Without another tab, nothing takes the
+   * selection or the focus, so move them yourself, or leave out `onRemove` for
+   * the last tab. A disabled tab doesn't close and shows no mark.
    */
   onRemove?: () => void;
   /**
@@ -794,8 +797,10 @@ export interface TabRemoveProps
  * Renders the close mark of a tab with `onRemove`. `Tab` renders one after its
  * children, so pass it, or its props, to the `remove` prop of `Tab` to change
  * it. The mark is hidden from assistive technologies, because a tab can't hold
- * a button: the tab closes with the Delete and Backspace keys instead. Children
- * replace the icon.
+ * a button: the tab closes with the Delete and Backspace keys instead. A tab
+ * with the mark is at least `8em` wide, unless the list stretches its tabs, so
+ * a press on a short tab doesn't land on the mark by accident. Children replace
+ * the icon.
  * @example
  * <Tab id="index" onRemove={removeIndex} remove={{ $ink: 80 }}>
  *   index.ts
@@ -843,7 +848,9 @@ export interface TabListProps
    * keys. Called once after each move with the IDs of the tabs in their new
    * order. Change the order of your tabs here: the list doesn't change it
    * itself. Give each tab an `id`. A disabled tab doesn't move, and the other
-   * tabs can pass it. A screen reader speaks the new place of the tab.
+   * tabs can pass it. A tab takes the selection when its drag starts, and the
+   * Escape key puts it back in its place. A swipe on a touch screen still
+   * scrolls the strip. A screen reader speaks the new place of the tab.
    */
   onReorder?: (ids: string[]) => void;
 }
@@ -891,8 +898,13 @@ function renderTab(tab: React.ReactNode | TabProps, props?: TabProps) {
  * "Previous tabs" and "Next tabs" buttons with a fine pointer. A wrapper holds
  * the strip and the buttons, which sit outside the element with the `tablist`
  * role. In a `TabRow`, the row takes the place of that wrapper, and it also
- * holds the controls beside the strip. With `$kind="segmented"`, it stands on
- * its own as a segmented control, outside `Tabs`, and the tabs of the `tabs`
+ * holds the controls beside the strip. A tab added to the list grows in, and a
+ * tab that closes shrinks before its `onRemove` runs. The strip scrolls to a
+ * new tab that is selected as it enters. People who prefer reduced motion get
+ * these changes at once. A browser that can't animate a width to `auto` shows
+ * and removes the tab at once, but still scrolls to a new tab with a short
+ * motion. With `$kind="segmented"`, it stands on its own as a segmented
+ * control, in a `TabProvider` instead of `Tabs`, and the tabs of the `tabs`
  * prop take the same kind. Tabs written as children need their own `$kind`. A
  * segmented list scrolls in the same way, and its wrapper paints the surface of
  * the list and takes `className` and `style`.
@@ -1182,7 +1194,7 @@ export interface TabSeparatorProps
 /**
  * Renders a visual divider between tabs. Pass it, or its props, to the
  * `separator` prop of `Tab` so it renders before the tab, hidden from assistive
- * technologies.
+ * technologies. A pipe hides beside the selected, hovered, or focused tab.
  * @example
  * <Tabs>
  *   <TabList aria-label="Project">
@@ -1310,8 +1322,10 @@ export function TabPanels(props: TabPanelsProps) {
 export interface TabPanelProps extends ak.TabPanelProps {
   /**
    * Associates one panel with the selected tab. Update its children to match
-   * the selected tab. An explicit `tabId` takes precedence. Defaults to
-   * `false`.
+   * the selected tab. Use it when the tabs are views of the same data, such as
+   * filters of one list. Otherwise, use one panel for each tab: hidden panels
+   * stay mounted, so they keep their state. An explicit `tabId` takes
+   * precedence. Defaults to `false`.
    */
   single?: boolean;
 }

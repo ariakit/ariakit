@@ -2,13 +2,38 @@
    Tailwind CSS.
 
    @import "./ui.css";
-   @import "./progress.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./input.css";
    @import "./slider.css"; */
 
 @utility ui-slider {
   display: grid;
   width: 100%;
   align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  --slider-thumb-width: var(--slider-thumb-size);
+  /* The width of the native thumb, which sets how far the thumb travels. A
+     round thumb inside a thicker track keeps the same distance to its end as to
+     its sides. */
+  --slider-thumb-box: max(var(--slider-thumb-size), var(--slider-thickness));
+  /* The fill ends with a round cap around the thumb. A larger thumb hides it. */
+  --slider-fill-cap: calc(var(--slider-thickness) / 2);
+  --slider-hole: min(var(--slider-thickness), var(--slider-thumb-size) / 2);
+
+  &:where(.ui-slider--thumb-kind-pin) {
+    --slider-thumb-width: calc(var(--slider-thumb-size) / 3);
+    --slider-thumb-box: var(--slider-thumb-width);
+    --slider-fill-cap: 0px;
+  }
+
+  &:where(.ui-slider--inside) {
+    /* The handle takes no space, so the fill reaches both ends of the track. */
+    --slider-thumb-width: 3px;
+    --slider-thumb-box: 2px;
+    --slider-fill-cap: 1px;
+  }
 }
 
 @utility ui-slider-input {
@@ -16,59 +41,516 @@
   grid-row-start: 1;
   margin: 0;
   width: 100%;
-  height: var(--slider-thumb-size);
+  height: max(var(--slider-thumb-size), var(--slider-thickness));
   appearance: none;
   background-color: transparent;
   opacity: 0;
   cursor: pointer;
+  /* The middle between the two thumbs of a range. */
+  --slider-middle: calc(var(--slider-thumb-box) / 2 + (var(--slider-start, 0) + var(--slider-value, 0)) / 2 * (100% - var(--slider-thumb-box)));
 
   @variant disabled {
     cursor: not-allowed;
   }
 
   &::-moz-range-thumb {
-    @apply size-(--slider-thumb-size) border-0;
+    box-sizing: border-box;
+    width: var(--slider-thumb-box);
+    height: var(--slider-thumb-size);
+
+    /* Forced colors keep the border of the browser. A border rule would make
+       Firefox draw the native control of a slider without its track. */
+    @variant not-forced-colors {
+      @apply border-0;
+    }
   }
 
   &::-webkit-slider-thumb {
-    @apply size-(--slider-thumb-size);
     /* Browsers map the pointer to a value over the width of the input less the
        width of the thumb, so the thumb must match the drawn thumb. */
     appearance: none;
+    width: var(--slider-thumb-box);
+    height: var(--slider-thumb-size);
+  }
+
+  .ui-slider--range > & {
+    @variant forced-colors {
+      /* Two native controls would fill the track up to each of the thumbs, so a
+         range keeps its drawn parts, in system colors, and the native thumbs
+         keep the size of the drawn ones. */
+      appearance: none;
+      opacity: 0;
+
+      &::-webkit-slider-thumb {
+        appearance: none;
+      }
+    }
+  }
+
+  /* The two inputs of a range share one cell. Each one takes the pointer only
+     on its side of the middle, so both thumbs stay in reach, also when they
+     have the same value. */
+  &:where(.ui-slider-input--thumb-start) {
+    clip-path: inset(0 calc(100% - var(--slider-middle)) 0 0);
+
+    &:dir(rtl) {
+      clip-path: inset(0 0 0 calc(100% - var(--slider-middle)));
+    }
+  }
+
+  &:where(.ui-slider-input--thumb-end) {
+    clip-path: inset(0 0 0 var(--slider-middle));
+
+    &:dir(rtl) {
+      clip-path: inset(0 var(--slider-middle) 0 0);
+    }
   }
 }
 
 @utility ui-slider-track {
   grid-column-start: 1;
   grid-row-start: 1;
+  position: relative;
+  overflow: clip;
+  width: 100%;
+  height: var(--slider-thickness);
   pointer-events: none;
+
+  .ui-slider:hover > & {
+    @media (hover: hover) {
+      @apply ak-state-6;
+    }
+  }
+
+  /* Scope :has() to this slider's inputs and parts with child combinators. A
+     sibling selector could make Chrome restyle later siblings across the page
+     on DOM changes. */
+  .ui-slider:has(> input:disabled) > & {
+    @apply ak-state-0;
+  }
+
+  &:where(.ui-slider-track--shape-wedge) {
+    /* Straight lines between a small round end and a large one. */
+    --wedge-end: calc(var(--slider-thickness) / 2);
+    clip-path: shape(from 1.5px calc(50% - 1.5px), line to calc(100% - var(--wedge-end)) 0, arc to calc(100% - var(--wedge-end)) 100% of var(--wedge-end) cw, line to 1.5px calc(50% + 1.5px), arc to 1.5px calc(50% - 1.5px) of 1.5px cw, close);
+
+    &:dir(rtl) {
+      /* A clip path has no logical sides, so mirror the track and its fill. */
+      direction: ltr;
+      scale: -1 1;
+    }
+  }
+
+  .ui-slider--inside:has(> input:focus-visible) > & {
+    @variant not-forced-colors {
+      @apply outline-2 ak-outline-color-(--slider-fill,var(--color-brand));
+      outline-offset: 2px;
+    }
+  }
+
+  .ui-slider--range > & {
+    @variant forced-colors {
+      display: block;
+      border: 1px solid CanvasText;
+      background-color: Canvas;
+      forced-color-adjust: none;
+      /* The clip of a wedge would cut the border. */
+      clip-path: none;
+    }
+  }
 }
 
 @utility ui-slider-fill {
   display: block;
   height: 100%;
-  width: calc(var(--slider-thumb-size) / 2 + var(--slider-value, 0) * (100% - var(--slider-thumb-size)));
-}
+  width: calc(var(--slider-thumb-box) / 2 + var(--slider-value, 0) * (100% - var(--slider-thumb-box)) + var(--slider-fill-cap));
 
-/* Scope :has() to this slider's input and parts with child combinators. A
-   sibling selector could make Chrome restyle later siblings across the page on
-   DOM changes. */
-@utility ui-slider-disabled-part {
+  .ui-slider--range > * > & {
+    margin-inline-start: calc(var(--slider-thumb-box) / 2 + var(--slider-start, 0) * (100% - var(--slider-thumb-box)) - var(--slider-fill-cap));
+    width: calc(max(0, var(--slider-value, 0) - var(--slider-start, 0)) * (100% - var(--slider-thumb-box)) + var(--slider-fill-cap) * 2);
+  }
+
+  /* A pin and a handle are too slim to hide round corners. */
+  .ui-slider:is(.ui-slider--thumb-kind-pin, .ui-slider--inside) > * > & {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .ui-slider--range:is(.ui-slider--thumb-kind-pin, .ui-slider--inside) > * > & {
+    border-radius: 0;
+  }
+
+  /* The shift of a hover can go toward the surface, so a fill with a contrast
+     keeps its color. The track still reacts. */
+  .ui-slider:hover > * > &:where(:not(.ui-slider-fill--contrast)) {
+    @media (hover: hover) {
+      @apply ak-state-6;
+    }
+  }
+
   .ui-slider:has(> input:disabled) > * > & {
-    @apply ak-disabled ak-layer-fade-80 ak-layer-contrast-0;
+    /* A fill with a contrast gets a lower one, about 1.7:1, as strong as the
+       fade of the others. */
+    @apply ak-disabled ak-layer-fade-80 ak-state-0 ak-layer-contrast-15;
+  }
+
+  .ui-slider--range > * > & {
+    @variant forced-colors {
+      background-color: Highlight;
+    }
+  }
+
+  .ui-slider--range:has(> input:disabled) > * > & {
+    @variant forced-colors {
+      background-color: GrayText;
+    }
   }
 }
 
 @utility ui-slider-thumb {
-  @apply -translate-y-1/2 size-(--slider-thumb-size) shadow-sm;
-  position: absolute;
+  @apply ak-outline-color-(--slider-fill,var(--color-brand)) shadow-sm transition-[scale] duration-100;
+  grid-column-start: 1;
+  grid-row-start: 1;
+  position: relative;
+  justify-self: start;
+  width: var(--slider-thumb-width);
+  height: var(--slider-thumb-size);
+  pointer-events: none;
   outline-offset: 2px;
+  --slider-thumb-value: var(--slider-value, 0);
+  --slider-thumb-center: calc(var(--slider-thumb-box) / 2 + var(--slider-thumb-value) * (100% - var(--slider-thumb-box)));
+  /* Percentages use the width of the grid cell, which matches the input. The
+     logical side puts the minimum on the right in RTL. With a margin, a parent
+     that fits its content would stay too wide in Safari when the page gets
+     narrow. */
+  inset-inline-start: calc(var(--slider-thumb-center) - var(--slider-thumb-width) / 2);
 
-  .ui-slider:has(> input:disabled) > * > & {
+  &:where(.ui-slider-thumb--thumb-start) {
+    --slider-thumb-value: var(--slider-start, 0);
+  }
+
+  &:where(.ui-slider-thumb--hole) {
+    @variant after {
+      @apply ak-layer-color-(--slider-fill,var(--color-brand));
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      /* A pin is as wide as the track is high, so its hole is half as wide. */
+      width: min(var(--slider-hole), var(--slider-thumb-width) / 2);
+      height: var(--slider-hole);
+      border-radius: calc(var(--radius) * infinity);
+    }
+
+    .ui-slider--shape-wedge > & {
+      /* The height of the wedge at the thumb. */
+      --slider-hole: min(3px + var(--slider-thumb-value) * (var(--slider-thickness) - 3px), var(--slider-thumb-size) / 2);
+    }
+
+    .ui-slider:hover > & {
+      @media (hover: hover) {
+        @variant after {
+          @apply ak-state-6;
+        }
+      }
+    }
+
+    .ui-slider:has(> input:disabled) > & {
+      @variant after {
+        @apply ak-disabled ak-layer-fade-80 ak-state-0;
+      }
+    }
+  }
+
+  &:where(.ui-slider-thumb--split) {
+    /* The gap is 3px wide. The slider has no layer, so the parent layer is the
+       surface behind it. */
+    @apply shadow-[0_0_0_3px_var(--ak-layer-parent)];
+
+    &:where(:not(.ui-slider-thumb--filled)) {
+      @variant ak-light {
+        /* The thumb has a ring of 1px on a light surface. */
+        @apply shadow-[0_0_0_4px_var(--ak-layer-parent)];
+      }
+    }
+  }
+
+  /* As the fill. */
+  .ui-slider:hover > &:where(.ui-slider-thumb--filled:not(.ui-slider-thumb--contrast)) {
+    @media (hover: hover) {
+      @apply ak-state-6;
+    }
+  }
+
+  .ui-slider:has(> input:disabled) > &:where(:not(.ui-slider-thumb--filled)) {
+    /* Mix with the surface instead of a fade, which would hide a white thumb on
+       a dark track. */
+    @apply ak-disabled ak-layer-[color-mix(in_oklab,var(--layer-color,white)_50%,var(--ak-layer-parent))];
+    /* The surface can have a hue, and a gray thumb next to it needs none. */
+    @apply ak-layer-max-c-0;
+  }
+
+  .ui-slider:has(> input:disabled) > &:where(.ui-slider-thumb--filled) {
+    /* As the fill. */
+    @apply ak-disabled ak-layer-fade-80 ak-state-0 ak-layer-contrast-15;
+  }
+
+  .ui-slider:has(> input:disabled) > &:where(:not(.ui-slider-thumb--split)) {
     @apply shadow-none;
   }
 
-  .ui-slider:has(> input:focus-visible) > * > & {
+  /* In a range, only the thumb of the used input reacts. */
+  .ui-slider:has(> input:not(.ui-slider-input--thumb-start):focus-visible) > &:where(:not(.ui-slider-thumb--thumb-start)),
+  .ui-slider:has(> .ui-slider-input--thumb-start:focus-visible) > &:where(.ui-slider-thumb--thumb-start) {
     @apply outline-2;
+  }
+
+  .ui-slider:has(> input:not(.ui-slider-input--thumb-start):enabled:active) > &:where(:not(.ui-slider-thumb--thumb-start)),
+  .ui-slider:has(> .ui-slider-input--thumb-start:enabled:active) > &:where(.ui-slider-thumb--thumb-start) {
+    /* The same motion as a button, with enough depth to see it on a thumb. The
+       native thumb keeps its size, so the value does not move. */
+    scale: 0.88;
+  }
+
+  &:where(.ui-slider-thumb--inside) {
+    @apply transition-opacity;
+    opacity: 0;
+    scale: 1;
+    /* Keep the handle on the fill, before its end. */
+    inset-inline-start: max(5px, var(--slider-thumb-center) - 7px);
+
+    /* The end handle of a range always comes after the start handle, with room
+       for a focus ring between them, also when both values are the same. */
+    .ui-slider--range > & {
+      --_gap: 13px;
+      inset-inline-start: max(5px + var(--_gap), var(--slider-thumb-center) - 7px);
+    }
+
+    .ui-slider--range > &:where(.ui-slider-thumb--thumb-start) {
+      --_end-center: calc(var(--slider-thumb-box) / 2 + var(--slider-value, 0) * (100% - var(--slider-thumb-box)));
+      inset-inline-start: max(5px, min(var(--slider-thumb-center) + 4px, var(--_end-center) - 7px - var(--_gap)));
+    }
+
+    .ui-slider:has(> input:enabled:hover) > & {
+      opacity: 0.7;
+    }
+
+    /* In a range, the stronger handle shows which value the keys change. */
+    .ui-slider:has(> input:not(.ui-slider-input--thumb-start):enabled:is(:active, :focus-visible)) > &:where(:not(.ui-slider-thumb--thumb-start)),
+    .ui-slider:has(> .ui-slider-input--thumb-start:enabled:is(:active, :focus-visible)) > &:where(.ui-slider-thumb--thumb-start) {
+      opacity: 1;
+      scale: 1;
+
+      @variant not-forced-colors {
+        /* The ring goes around the track. */
+        @apply outline-none;
+      }
+    }
+  }
+
+  .ui-slider--range > & {
+    @variant forced-colors {
+      display: block;
+      border: 2px solid ButtonText;
+      background-color: Canvas;
+      forced-color-adjust: none;
+      opacity: 1;
+      outline-color: CanvasText;
+
+      &:where(.ui-slider-thumb--inside) {
+        /* The handle and its focus ring are on the fill, which can have a
+           similar system color. */
+        box-shadow: 0 0 0 5px Canvas;
+      }
+
+      @variant after {
+        display: none;
+      }
+    }
+  }
+
+  .ui-slider--range:has(> input:disabled) > & {
+    @variant forced-colors {
+      border-color: GrayText;
+    }
+  }
+}
+
+@utility ui-slider-marks {
+  grid-column-start: 1;
+  position: relative;
+  pointer-events: none;
+
+  &:where(.ui-slider-marks--kind-ruler) {
+    grid-row-start: 2;
+    margin-top: 2px;
+    height: 11px;
+
+    &:where(.ui-slider-marks--labels) {
+      height: calc(11px + 4px + 1lh);
+      font-size: 0.75em;
+    }
+  }
+
+  &:where(.ui-slider-marks--kind-dots) {
+    grid-row-start: 1;
+    height: 4px;
+  }
+}
+
+@utility ui-slider-mark {
+  position: absolute;
+  top: 0;
+  inset-inline-start: calc(var(--slider-thumb-box) / 2 + var(--slider-mark) * (100% - var(--slider-thumb-box)));
+
+  .ui-slider-marks--kind-ruler > & {
+    /* Forced colors remove backgrounds, so a border draws the line. */
+    border-inline-start: 1px solid color-mix(in oklab, currentcolor 30%, transparent);
+    background-color: transparent;
+    color: inherit;
+    margin-inline-start: -0.5px;
+    height: 5px;
+  }
+
+  .ui-slider-marks--kind-ruler > &:where(.ui-slider-mark--size-medium) {
+    height: 8px;
+  }
+
+  .ui-slider-marks--kind-ruler > &:where(.ui-slider-mark--size-large) {
+    height: 11px;
+    border-color: color-mix(in oklab, currentcolor 65%, transparent);
+  }
+
+  .ui-slider-marks--kind-dots > & {
+    width: 4px;
+    height: 4px;
+    margin-inline-start: -2px;
+    border-radius: calc(var(--radius) * infinity);
+    background-color: color-mix(in oklab, currentcolor 35%, transparent);
+
+    @variant data-filled {
+      @apply ak-layer-color-(--slider-fill,var(--color-brand));
+      background-color: color-mix(in oklab, var(--ak-text) 55%, transparent);
+    }
+
+    @variant forced-colors {
+      display: none;
+    }
+  }
+}
+
+@utility ui-slider-mark-label {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  translate: -50%;
+  white-space: nowrap;
+}
+
+@utility ui-slider-field {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: calc(var(--spacing-em) * 3);
+  /* Set --field-gap on the field or an ancestor. The label covers the gap. */
+  --_field-gap: var(--field-gap, calc(var(--spacing-em) * 1.5));
+  row-gap: var(--_field-gap);
+
+  & > .ui-slider {
+    grid-column: 1 / -1;
+  }
+
+  @variant ui-base {
+    /* An input for the value has the text size of the label next to it. */
+    & > :where(.ui-input) {
+      font-size: 0.875em;
+    }
+  }
+
+  &:where(.ui-slider-field--inside) {
+    @variant not-forced-colors {
+      /* The text measures the fill in units of the width of the field. */
+      container-type: inline-size;
+      width: 100%;
+      --slider-thumb-box: 2px;
+
+      & > .ui-slider {
+        grid-row: 1;
+      }
+    }
+  }
+}
+
+@utility ui-slider-value {
+  grid-column: 2;
+  justify-self: end;
+}
+
+@utility ui-slider-value-input {
+  text-align: end;
+  /* The slider and the arrow keys change the value in steps, so the native
+     buttons would only take the space of the number. */
+  appearance: textfield;
+
+  @variant ui-base {
+    min-width: 1ch;
+  }
+
+  &::-webkit-inner-spin-button {
+    appearance: none;
+  }
+}
+
+/* Text inside the track. One background colors the text, with hard edges where
+   the fill starts and ends. The layer of the element is the fill, so --ak-text
+   is the readable color on the fill, and the inherited color is the one on the
+   track. */
+@utility ui-slider-inside-text {
+  color: inherit;
+  background-color: transparent;
+
+  @variant not-forced-colors {
+    grid-row: 1;
+    z-index: 1;
+    margin-block: 0;
+    padding-block: 0;
+    pointer-events: none;
+    -webkit-text-fill-color: transparent;
+    --_travel: calc(100% - var(--slider-thumb-box));
+    --_fill-start: calc(var(--slider-start, 0) * var(--_travel));
+    --_fill-end: calc(var(--slider-value, 0) * var(--_travel) + var(--slider-thumb-box));
+    --_side: right;
+    background-image: linear-gradient(to var(--_side), currentcolor var(--_fill-start), var(--ak-text) var(--_fill-start) var(--_fill-end), currentcolor var(--_fill-end));
+    background-size: 100cqi 100%;
+    background-position: left;
+    background-clip: text;
+    padding-inline: calc(var(--spacing-em) * 3.5) 0;
+
+    &:dir(rtl) {
+      --_side: left;
+      background-position: right;
+    }
+
+    &:where(.ui-slider-value--inside) {
+      background-position: right;
+      padding-inline: 0 calc(var(--spacing-em) * 3.5);
+
+      &:dir(rtl) {
+        background-position: left;
+      }
+    }
+
+    @variant group-ui-field-disabled/field {
+      /* A faded fill has too little contrast with the track to change the
+         color of the text. */
+      background-image: none;
+      -webkit-text-fill-color: currentcolor;
+
+      /* Repeat the class to beat the ink of disabled text, which is for text on
+         the fill. */
+      && {
+        color: color-mix(in oklab, currentcolor 55%, transparent);
+      }
+    }
   }
 }

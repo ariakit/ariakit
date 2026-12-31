@@ -13,7 +13,7 @@ import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
 /** Marks what needs Ariakit Plus, such as an example or the MCP server. */
 export function PlusBadge(props: Omit<BadgeProps, "children">) {
   return (
-    <Badge $layer="brand" $lightnessPush={false} $size="xs" {...props}>
+    <Badge $layer="brand" $lightnessPush={false} $size="xs" $border {...props}>
       Plus
     </Badge>
   );

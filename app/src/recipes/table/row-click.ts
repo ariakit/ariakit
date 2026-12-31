@@ -29,7 +29,9 @@ function isElement(target: EventTarget | null): target is Element {
  * keyboard or a screen reader; the row click is a larger pointer target. Clicks
  * on other controls, clicks that end a text selection, clicks with Cmd, Ctrl,
  * or Alt, and clicks that a key sends, such as Enter on a grid cell, keep their
- * own meaning.
+ * own meaning. Click the control from the row, but don't focus it: when a
+ * script focuses a button after a click on text, Chrome shows its focus ring,
+ * as for the keyboard.
  */
 export function isPassiveRowClick(event: React.MouseEvent<HTMLElement>) {
   if (event.defaultPrevented) return false;

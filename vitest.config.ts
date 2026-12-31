@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import solidPlugin from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
@@ -8,7 +8,7 @@ import { globSync } from "glob";
 import { version as reactVersion } from "react";
 import reactForwardRef from "rolldown-plugin-react-forward-ref";
 import { configDefaults, defineConfig } from "vitest/config";
-import type { BrowserConfigOptions } from "vitest/node";
+import type { BrowserConfigOptions, BrowserProviderOption } from "vitest/node";
 import { getPreviewLoadContext } from "./app/src/lib/code-files.ts";
 import type { PreviewLoadContext } from "./app/src/lib/code-files.ts";
 import {
@@ -23,7 +23,7 @@ import {
 } from "./app/src/lib/preview-discovery.ts";
 import { sourcePlugin } from "./app/src/lib/source.ts";
 import { lowerCss } from "./app/src/test-utils/lower-css.ts";
-import { routePhotos } from "./app/src/test-utils/photos.ts";
+import { hasPhotos, routePhotos } from "./app/src/test-utils/photos.ts";
 import {
   frameworks,
   getVitestFrameworkExclude,
@@ -31,6 +31,12 @@ import {
 } from "./app/src/test-utils/test-files.ts";
 import type { Framework } from "./app/src/test-utils/test-files.ts";
 import { browserStallReporter } from "./vitest.browser-stall.ts";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    __vitest_viewport(size: { width: number; height: number }): Promise<void>;
+  }
+}
 
 const rootDir = process.cwd();
 const srcDir = join(rootDir, "app/src");
@@ -43,7 +49,7 @@ const isReact18 = reactVersion.startsWith("18.");
 
 const react19Tests = [
   // These previews use React 19 APIs or depend on React Router 8.
-  "app/src/docs/styles/utilities/ak-frame/{concentric-radius,glider-radius}/**",
+  "app/src/docs/styles/**",
   "app/src/plus/recipes/code-block/browser-highlighting/**",
   "app/src/recipes/navigation/**",
   "app/src/recipes/tabs/react-router/**",
@@ -76,6 +82,43 @@ function frameworkPlugins(framework: Framework) {
   ];
 }
 
+// Fits every viewport that the tests set. The height also fits the body of a
+// short preview, twice the default viewport, because a screenshot of an element
+// that is larger than the page resizes the page too.
+const chromiumPage = { width: 2000, height: 1440 };
+
+// Chromium can stop drawing frames for good when its page changes size, and the
+// main thread then waits forever, so no test timeout can end the file. Keep the
+// page at one size. Vitest still gives the test iframe, whose window the tests
+// see, the size that page.viewport() asks for.
+// https://github.com/microsoft/playwright/issues/44939
+function chromium(): BrowserProviderOption {
+  const provider = playwright({
+    launchOptions: { channel: "chromium" },
+    contextOptions: { viewport: chromiumPage },
+  });
+  return {
+    ...provider,
+    providerFactory(project) {
+      const instance = provider.providerFactory(project);
+      // Replaces the command of the provider, which resizes the page. The name
+      // is internal, so vitest-viewport.chrome.test.ts checks that this works.
+      project.browser?.registerCommand(
+        "__vitest_viewport",
+        async (_, { width, height }) => {
+          if (width <= chromiumPage.width && height <= chromiumPage.height) {
+            return;
+          }
+          throw new Error(
+            `The viewport ${width}x${height} is larger than the Chromium page. Increase chromiumPage in vitest.config.ts.`,
+          );
+        },
+      );
+      return instance;
+    },
+  };
+}
+
 const engines = [
   { name: "chrome", browser: "chromium", retry: 1 },
   { name: "firefox", browser: "firefox", retry: 2 },
@@ -95,10 +138,7 @@ function browserInstances(framework: Framework) {
       browser,
       include,
       retry: process.env.CI ? retry : 0,
-      provider:
-        browser === "chromium"
-          ? playwright({ launchOptions: { channel: "chromium" } })
-          : playwright(),
+      provider: browser === "chromium" ? chromium() : playwright(),
     };
   });
 }
@@ -186,7 +226,7 @@ export default defineConfig({
             headless: true,
             // These tests render nothing to look at.
             screenshotFailures: false,
-            provider: playwright({ launchOptions: { channel: "chromium" } }),
+            provider: chromium(),
             // The CI jobs of the preview projects select them by their engine
             // suffix, so this name doesn't have one.
             instances: [{ name: "dom", browser: "chromium" }],
@@ -269,7 +309,11 @@ export default defineConfig({
               },
               emulateMedia: ({ page }, media) => page.emulateMedia(media),
               lowerCss: (_, css: string) => lowerCss(css),
-              routePhotos: ({ context }) => routePhotos(context),
+              async routePhotos({ testPath, context }) {
+                if (!testPath) throw new Error("Missing test path");
+                if (!hasPhotos(relative(srcDir, dirname(testPath)))) return;
+                await routePhotos(context);
+              },
               // Locator.wheel() would move the pointer before scrolling.
               wheel: ({ page }, x, y) => page.mouse.wheel(x, y),
               async lockClipboard({ page, context, sessionId }) {

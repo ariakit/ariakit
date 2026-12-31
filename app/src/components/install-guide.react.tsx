@@ -28,6 +28,7 @@ import type {
   InstallCode,
   InstallPart,
 } from "#app/lib/install.ts";
+import { getDocumentProps } from "#app/lib/paths.ts";
 
 /** A block whose code is highlighted already, so the browser needs no Shiki. */
 export type InstallGuideBlock =
@@ -63,6 +64,7 @@ function InstallText({ children: text }: InstallTextProps) {
         href={href}
         target={external ? "_blank" : undefined}
         rel={external ? "noopener noreferrer" : undefined}
+        {...(href && getDocumentProps(href))}
       >
         {label}
       </Link>,
@@ -76,7 +78,7 @@ export interface InstallBlockProps {
   block: InstallGuideBlock;
 }
 
-/** One paragraph, list, link, or code block of the install page. */
+/** One paragraph, list, link, or code block of the guide. */
 export function InstallGuideBlock({ block }: InstallBlockProps) {
   if (typeof block === "string") {
     return (

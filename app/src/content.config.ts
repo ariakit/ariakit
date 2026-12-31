@@ -13,11 +13,16 @@ import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 import { defineCollection, reference } from "astro:content";
 import { jsdoc } from "./lib/jsdoc-loader.ts";
-import { componentLoader, recipeLoader } from "./lib/mdx-loader.ts";
+import {
+  componentLoader,
+  galleryLoader,
+  recipeLoader,
+} from "./lib/mdx-loader.ts";
+import { navIcons } from "./lib/nav-icons.ts";
 import { keys } from "./lib/object.ts";
+import { hasPlusExamples } from "./lib/plus-folder.ts";
 import { PreviewKindSchema, previewConfig } from "./lib/preview-config.ts";
-import { previewLoader } from "./lib/preview-discovery.ts";
-import { recipeIcons } from "./lib/recipe-icons.ts";
+import { previewLoader, resolvePreviewRoots } from "./lib/preview-discovery.ts";
 import { RECIPE_CATEGORIES } from "./lib/schemas.ts";
 
 // Recipes and component pages share these collections, so the id keeps the
@@ -25,6 +30,9 @@ import { RECIPE_CATEGORIES } from "./lib/schemas.ts";
 function generateContentId(options: { entry: string }) {
   return options.entry.replace(/\/[^/]+\.mdx?$/, "");
 }
+
+// The Lucide icon before the label of the page in the site navigation.
+const icon = z.enum(keys(navIcons));
 
 const guides = defineCollection({
   loader: glob({
@@ -41,6 +49,7 @@ const guides = defineCollection({
   schema: z.object({
     title: z.string(),
     description: z.string().optional(),
+    icon,
   }),
 });
 
@@ -55,6 +64,7 @@ const styles = defineCollection({
   schema: z.object({
     title: z.string(),
     description: z.string(),
+    icon,
     // The place of the page in its group, so folder names stay plain slugs.
     order: z.number(),
   }),
@@ -67,6 +77,7 @@ const components = defineCollection({
   schema: componentLoader.schema(
     z.object({
       title: z.string(),
+      icon,
     }),
   ),
 });
@@ -80,8 +91,7 @@ const recipes = defineCollection({
       title: z.string(),
       // The group of the recipe in the site navigation.
       category: z.enum(RECIPE_CATEGORIES),
-      // The Lucide icon before the recipe label in the site navigation.
-      icon: z.enum(keys(recipeIcons)),
+      icon,
       components: z.array(reference("components")).default([]),
       // Whether all examples of the recipe need Ariakit Plus. They are in
       // src/plus/recipes, and the page is here, because everybody can read it.
@@ -99,10 +109,21 @@ const descriptions = defineCollection({
 });
 
 const galleries = defineCollection({
-  loader: glob({
+  loader: galleryLoader({
     pattern: "{recipes,docs/components}/*/gallery.mdx",
     base: import.meta.dirname,
     generateId: generateContentId,
+    roots: resolvePreviewRoots({
+      ...previewConfig,
+      srcDir: import.meta.dirname,
+    }),
+    srcDir: import.meta.dirname,
+    hasPlus: hasPlusExamples(import.meta.dirname),
+  }),
+  schema: z.object({
+    examples: z.array(z.string()),
+    tileExamples: z.array(z.string()),
+    wideExamples: z.array(z.string()),
   }),
 });
 

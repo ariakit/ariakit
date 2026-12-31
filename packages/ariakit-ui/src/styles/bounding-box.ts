@@ -27,6 +27,12 @@ import { edge, hasEdgeColor } from "./edge.ts";
  * `--bounding-box-room-start` or `--bounding-box-room-end` on the element or an
  * ancestor to the room that shows past the inline start or end of the box,
  * which is negative when the box passes the clip.
+ *
+ * The browser finds those edges without the transforms of the ancestors. In a
+ * parent that a transform moves, such as one centered with `left: 50%` and
+ * `translate: -50%`, set `$sticky` to `false`, or the squares can move off the
+ * corners. A parent centered without a transform, such as with `inset-x-0
+ * mx-auto`, doesn't need it.
  */
 export const boundingBox = cv({
   extend: [edge],
@@ -51,12 +57,21 @@ export const boundingBox = cv({
      * its end, on its `::before` and `::after`.
      */
     $corners: "ui-bounding-box--corners",
+    /**
+     * Keeps the squares of `$corners` whole at the inline edges of the screen
+     * or of a scroll container, where they move into the box. Defaults to
+     * `true`. Set it to `false` when a transform moves an ancestor of the box,
+     * because the browser finds the edges without the transform and can move
+     * the squares off the corners.
+     */
+    $sticky: "ui-bounding-box--sticky",
   },
   defaultVariants: {
     // Resolve the edge against the surrounding surface without painting a
     // layer. The squares fill with this surface.
     $layer: "transparent",
     $outline: true,
+    $sticky: true,
   },
   refine({ variants, addClass }) {
     if (!hasEdgeColor(variants.$edge)) return;

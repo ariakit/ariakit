@@ -1,0 +1,29 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { servePlusPage } from "#app/lib/plus-page.server.ts";
+import PlusLanding from "../_plus-landing.astro";
+import PlusLayout from "../_plus-layout.astro";
+
+export const prerender = false;
+
+const served = await servePlusPage(Astro, "account");
+if (served instanceof Response) return served;
+const { user, failed, offers, params, now } = served;
+const isVisitor = !user && !failed;
+---
+
+{isVisitor ? (
+  <PlusLanding prices={{ offers, code: params.code ?? null, now }} />
+) : (
+  /* The licenses, the team, and the settings of a person. */
+  <PlusLayout {served} />
+)}

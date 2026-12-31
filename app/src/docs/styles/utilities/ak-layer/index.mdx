@@ -1,35 +1,70 @@
 ---
 title: ak-layer
-description: Background, text, and border colors for a surface.
+description: The colors of a surface, worked out from the surface around it.
 order: 1
+icon: layers
 ---
 
-Layers are the foundation of Ariakit Styles. Every element with `ak-layer` is a surface with its own background, text, and edge colors, so only use it when the element represents an intentional material. Use `ak-layer-lighten-*` for raised surfaces, `ak-layer-darken-*` for recessed surfaces, and numeric `ak-layer-*` modifiers for appearance-aware separation that does not imply a fixed depth direction.
+import LayerLightnessFigure from "./lightness/index.react.tsx";
+
+A layer is a surface, such as the page, a card, or a button. It knows the color of the surface around it, and it works out its own color, its text, and its edge from there. So you set the color of the page once, and every surface on it follows.
 
 ```html
 <body class="ak-layer ak-layer-canvas">
   <article class="ak-layer ak-layer-lighten-6 ak-frame ak-frame-card/card">
-    Raised card
+    A card
   </article>
-  <div class="ak-layer ak-layer-darken-3 ak-frame ak-frame-field/field">
-    Recessed well
-  </div>
-  <button class="ak-layer ak-layer-6 ak-frame ak-frame-field/field">
-    Appearance-aware control
-  </button>
 </body>
 ```
 
-A layer automatically sets border and ring colors through the shared `--ak-edge` color. Use [`ak-frame-border`](/tailwind/styles/ak-frame/) or [`ak-frame-ring`](/tailwind/styles/ak-frame/) to display them:
+Add a layer only to something that people see as a surface. A wrapper, a header, or a row of text needs none, as the [mental model](/tailwind/styles/mental-model/) shows.
+
+## Raised, recessed, or just different
+
+Three utilities move a surface away from the one around it, and each one says something else. `ak-layer-lighten-6` is raised, like a card. `ak-layer-darken-6` is recessed, like the track of a switch. `ak-layer-6` is only different, like a selected row: it gets darker on a light page, and lighter on a dark one. Nothing is lighter than a white page, so give a raised card an edge there.
+
+Drag the page from white to black. No layer stays on the middle grays, in the hatched part. A color that would land there moves to one of its sides.
+
+<LayerLightnessFigure client:visible />
+
+## A color from your theme
+
+`ak-layer-<color>` takes any color of your theme. A color of a middle lightness moves a little, as the grays above do.
+
+Add `ak-layer-contrast` to a control, and its color moves away from the surface around it until people can see it. Add `ak-layer-mix-15` to a badge, and only 15% of the color goes into that surface:
 
 ```html preview
-<div class="ak-layer ak-frame ak-frame-border">Border from ak-layer</div>
-<div class="ak-layer ak-frame ak-frame-ring">Ring from ak-layer</div>
+<div class="flex items-center gap-4">
+  <button
+    class="ak-layer ak-layer-primary ak-layer-contrast hover:ak-state-6 ak-frame ak-frame-xl/2 px-4"
+  >
+    Deploy
+  </button>
+  <span
+    class="ak-layer ak-layer-warning ak-layer-mix-15 ak-frame ak-frame-4xl/1 px-3"
+  >
+    Needs review
+  </span>
+</div>
 ```
 
-Use [`ak-edge-*`](/tailwind/styles/ak-edge/) utilities on the same element to fine-tune border and ring colors without touching the layer background.
+`ak-layer-contrast` keeps at least 3:1, which [WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) asks for the shape of a control. For people who [ask for more contrast](/tailwind/styles/variants/#what-the-person-prefers), it keeps 4.5:1. The color of a hover or a press comes after it, and can go below that.
 
-Some controls open a layer only to give their descendants a color context, not to paint a new surface. `ak-layer` still paints the resolved color, which is invisible against the parent but opaque, so it covers anything drawn behind the control. Add `ak-layer-transparent` when the element must stay see-through until something moves its color:
+A surface can also start from the color around it. This one turns the hue a little, and makes it calmer:
+
+```html preview
+<div class="ak-layer ak-layer-primary ak-frame ak-frame-2xl/4">
+  <span
+    class="ak-layer ak-layer-6 ak-layer-h-analogous1 ak-layer-c-muted ak-frame ak-frame-4xl/1 px-3"
+  >
+    Related color
+  </span>
+</div>
+```
+
+## A surface that shows only on hover
+
+Some controls have no surface until the pointer is over them. A layer paints the color around it, so it still covers what is behind. Add `ak-layer-transparent`, and it paints only while another utility of the layer applies, such as the one for a hover:
 
 ```html preview
 <div class="ak-layer relative isolate">
@@ -37,112 +72,68 @@ Some controls open a layer only to give their descendants a color context, not t
   <button
     class="ak-layer ak-layer-transparent hover:ak-state-10 ak-frame ak-frame-xl/2"
   >
-    Lets the surface behind it show through, and paints on hover
+    Hover me
   </button>
 </div>
 ```
 
-What makes the element paint is the presence of another utility, not the resolved color. Nearly every other `ak-layer-*` and `ak-state-*` utility counts, including under a variant such as `hover:` or `aria-selected:`, and including the ones that only constrain the result. So `ak-layer-transparent ak-layer-max-l-100` paints even though that bound never changes anything.
+## Your own pattern
 
-The exception to that paint rule is the longhands that need a partner utility. `ak-layer-mix-color-*`, `ak-layer-mix-amount-*` and `ak-layer-mix-method-*` only fill in values that the mixing utilities read, and `ak-layer-contrast-*` only fills in the amount that `ak-layer-contrast` reads. Without that partner on the same element, the color never moves and the element stays see-through.
+For a pattern or a gradient, start from the colors of the layer, and it follows them too. `--ak-layer` is the color of the surface, and `--ak-layer-parent` the one around it:
 
-Only the background is suppressed: the element still resolves `--ak-text` and `--ak-edge`, so `ak-frame-border` on the same element still draws its edge. Those colors come from the layer the element would have painted, not from whatever now shows through it, so keep the two close in lightness, or set the color context on the element that does the painting.
-
-Do not declare a `--color-transparent` theme key. `ak-layer-*` resolves colors through `--value(--color-*, [color])`, so the key would make `ak-layer-transparent` compile as `ak-layer-<color>` too. The layer would resolve from `transparent`. Layer colors are opaque, so the element would paint black with white text, and every descendant that inherits `--ak-layer` and `--ak-text` would use these colors. Tailwind's default theme does not declare it.
-
-Custom backgrounds can read the resolved `--ak-layer` color and `var(--ak-layer-parent, canvas)`. See [Treat color as a material finish](/tailwind/styles/mental-model/#treat-color-as-a-material-finish) for patterns that stay related to their contrast context.
-
-## Setting the layer color
-
-| Utility                   | Description                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-layer`                | Required base class. Sets background, text, border, and ring colors.                                                                                                                                                                                                                                                                                                |
-| `ak-layer-<color>`        | Sets the layer to a specific color. Accepts any theme color (e.g. `ak-layer-primary`, `ak-layer-blue-500`) or arbitrary value (`ak-layer-[#131418]`). Use an opaque color. The layer always paints opaque, but a mix, such as `ak-layer-mix`, reads the alpha of a translucent color and gives a different result than for the opaque color.                        |
-| `ak-layer-color-<color>`  | Explicit color-only alias. Useful for custom properties without a typed arbitrary value hint (`ak-layer-color-(--surface)`).                                                                                                                                                                                                                                        |
-| `ak-layer-transparent`    | Paints only while another `ak-layer-*` or `ak-state-*` utility applies, including under a variant. Longhands that need a partner utility, such as `ak-layer-mix-color-*` and `ak-layer-contrast-*`, do not count on their own. At rest the element keeps its color context for descendants without painting a background, so whatever sits behind it stays visible. |
-| `ak-layer-<number>`       | Applies an appearance-aware lightness offset relative to the selected source, which defaults to the parent layer (`0`–`100`). This provides separation rather than fixed elevation. Bare `ak-layer` doesn't shift lightness on its own. Arbitrary values are raw, e.g. `ak-layer-[calc(l+0.1)]`.                                                                    |
-| `ak-layer-offset-<value>` | Explicit lightness-offset alias for `ak-layer-<number>`. Useful for custom properties without a typed arbitrary value hint (`ak-layer-offset-(--depth)`). Arbitrary/custom-property values are raw. An unset property adds no offset.                                                                                                                               |
-| `ak-layer-<chroma>`       | Sets chroma from a named preset, e.g. `ak-layer-vivid`, `ak-layer-muted`. See `--chroma-*` tokens.                                                                                                                                                                                                                                                                  |
-| `ak-layer-<hue>`          | Sets hue from a named preset, e.g. `ak-layer-red`, `ak-layer-blue`. See `--hue-*` tokens.                                                                                                                                                                                                                                                                           |
-
-## Lightness adjustments
-
-| Utility                      | Description                                                                                                                                                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-layer-lighten-<number>`  | Lightens the layer by `<number>`%, useful for intentionally raised or exposed surfaces. Arbitrary values are raw (`ak-layer-lighten-[0.05]`).                                                                                                                 |
-| `ak-layer-darken-<number>`   | Darkens the layer by `<number>`%, useful for intentionally recessed or pressed surfaces. Arbitrary values are raw (`ak-layer-darken-[0.05]`).                                                                                                                 |
-| `ak-layer-push-<number>`     | Minimum lightness shift (self-relative), jumping the forbidden mid-luminance range where contrast math becomes unreliable.                                                                                                                                    |
-| `ak-layer-contrast`          | Applies a parent-directed tonal target (preset `30`), preserving hue and chroma, then keeps at least 3:1 against the parent layer. Lightness stays unchanged when it is already farther in that direction. See [Layer contrast floor](#layer-contrast-floor). |
-| `ak-layer-contrast-<number>` | Custom contrast amount (`0`–`100`, default `30`). `30` keeps 3:1, and each further `30` multiplies the ratio by 3, so lower amounts don't guarantee 3:1. Sets the amount only. Pair it with `ak-layer-contrast`, which is what reads the amount.              |
-| `ak-layer-l-<value>`         | Sets absolute lightness (`0`–`100` for bare numbers, raw `0`–`1` for arbitrary/custom-property values).                                                                                                                                                       |
-| `ak-layer-max-<value>`       | Caps lightness (`0`–`100` for bare numbers, raw `0`–`1` for arbitrary/custom-property values) or caps chroma with a named chroma preset (`ak-layer-max-muted`).                                                                                               |
-| `ak-layer-min-<value>`       | Floors lightness or chroma, same form as `max-*`.                                                                                                                                                                                                             |
-| `ak-layer-max-l-<value>`     | Caps lightness specifically. Useful for custom properties without a typed arbitrary value hint (`ak-layer-max-l-(--max-l)`). Arbitrary/custom-property values are raw.                                                                                        |
-| `ak-layer-min-l-<value>`     | Floors lightness specifically. Arbitrary/custom-property values are raw.                                                                                                                                                                                      |
-
-## Layer contrast floor
-
-`ak-layer-contrast` keeps the layer at 3:1 or more against the parent layer, which is the contrast that [WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) asks for a fill that identifies a control or its state, such as a checked checkbox. It first moves the lightness by the contrast amount, then moves only a color that is still short of the ratio, like the [edge contrast floor](/tailwind/styles/ak-edge/#contrast-floor). The floor aims 2.5% over the ratio, and a color that already reaches that keeps its color.
-
-```html
-<div class="ak-layer ak-layer-primary">
-  <input
-    type="checkbox"
-    class="ak-layer ak-layer-primary ak-layer-contrast ak-frame ak-frame-field/field"
-  />
-</div>
+```css
+@utility stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--ak-layer), var(--ak-layer-parent, canvas)) 0 1px,
+    transparent 1px 8px
+  );
+}
 ```
 
-- The amount sets the ratio. The default, `30`, keeps 3:1, and each further `30` multiplies the ratio by 3, so `41` keeps about 4.5:1 and `53` about 7:1. Lower amounts, such as `ak-layer-contrast-10` at about 1.44:1, separate a surface without the 3:1 guarantee. An unset custom property, as in `ak-layer-contrast-(--amount)`, keeps the default.
-- The [`contrast-more`](/tailwind/styles/variants/#accessibility) variant raises the ratio by half, so the default keeps 4.5:1. [`ak-disabled`](/tailwind/styles/ak-disabled/) lowers it with `--ak-disabled-contrast-scale`, to 1.5:1 by default.
-- The floor moves the color in the same direction as the lightness shift, away from the parent layer, and it follows [`ak-outset`](/tailwind/styles/ak-outset/). A ratio that this direction can't reach, such as 7:1 against a mid-tone parent layer, ends at black or white.
-- A layer stays out of the forbidden mid-lightness range, so a color that the floor moves into that range continues to its far side and can land well over the ratio.
-- A color that moves keeps its chroma and hue where the sRGB gamut allows, and it is clipped to sRGB. A color that passes keeps its color, even outside sRGB.
-- The floor applies to the resting color. State utilities, such as `hover:ak-state-6`, apply on top of it and can move it under the ratio.
-- Like the edge floor, it measures colors clipped to the sRGB gamut, and in Firefox it can land slightly under the ratio on a few parent layers. A layer without a parent layer keeps its color.
+## All utilities
 
-## Hue adjustments
+`<color>`, `<chroma>`, and `<hue>` are names of your [theme](/tailwind/styles/theming/). `<number>` goes from 0 to 100, from 0 to 40 for chroma, and in degrees for a hue. Each one also takes [your own values](/tailwind/styles/theming/#your-own-values).
 
-| Utility                      | Description                                                                                                                                                                   |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-layer-warm-<number>`     | Shifts hue toward `--hue-warm` by `<number>`%, along the shortest arc.                                                                                                        |
-| `ak-layer-cool-<number>`     | Shifts hue toward `--hue-cool` by `<number>`%, along the shortest arc.                                                                                                        |
-| `ak-layer-h-<value>`         | Sets hue from degrees or a named token. Relational presets such as `ak-layer-h-complementary`, `ak-layer-h-analogous1`, and `ak-layer-h-triadic1` derive from the source hue. |
-| `ak-layer-h-rotate-<number>` | Rotates the source hue by numeric degrees, for example `ak-layer-h-rotate-30`.                                                                                                |
+| Color                  | What it does                                                                                                                                             |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ak-layer`             | Makes the element a surface. The other utilities need it.                                                                                                |
+| `ak-layer-<color>`     | Sets a color. `ak-layer-color-(--x)` takes it from a custom property.                                                                                    |
+| `ak-layer-<chroma>`    | Sets how strong the color is, such as `vivid`.                                                                                                           |
+| `ak-layer-<hue>`       | Sets the hue, such as `red`. On a gray, also add a chroma, such as `vivid`.                                                                              |
+| `ak-layer-transparent` | Paints only while another `ak-layer-*` or `ak-state-*` utility applies. One that does nothing alone, such as `ak-layer-mix-amount-(--x)`, doesn’t count. |
 
-## Chroma (saturation) adjustments
+| Lightness                    | What it does                                                                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `ak-layer-<number>`          | Moves away from the surface around it: darker on a light one, and lighter on a dark one. `ak-layer-offset-(--x)` takes a custom property. |
+| `ak-layer-lighten-<number>`  | Makes it lighter.                                                                                                                         |
+| `ak-layer-darken-<number>`   | Makes it darker.                                                                                                                          |
+| `ak-layer-push-<number>`     | Moves by at least this amount, past the part without layers.                                                                              |
+| `ak-layer-contrast`          | Keeps 3:1 with the surface around it.                                                                                                     |
+| `ak-layer-contrast-<number>` | Sets another contrast for `ak-layer-contrast`: `30` is 3:1, `41` about 4.5:1, `53` about 7:1.                                             |
+| `ak-layer-l-<number>`        | Sets the lightness. One in the middle moves to a side, as in the drawing.                                                                 |
+| `ak-layer-min-<value>`       | Sets the lowest lightness, or chroma. `ak-layer-min-l-*` and `ak-layer-min-c-*` set only one.                                             |
+| `ak-layer-max-<value>`       | Sets the highest one, in the same way.                                                                                                    |
+| `ak-layer-fade-<number>`     | Fades the color into the surface around it. A contrast and a state still apply after it.                                                  |
 
-| Utility                        | Description                                                                                                                                             |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-layer-saturate-<number>`   | Increases chroma by `<number>`%.                                                                                                                        |
-| `ak-layer-desaturate-<number>` | Decreases chroma by `<number>`%.                                                                                                                        |
-| `ak-layer-c-<value>`           | Sets absolute chroma (`0`–`40` for bare numbers, raw OKLCH chroma for arbitrary/custom-property values) or a named preset.                              |
-| `ak-layer-max-c-<value>`       | Caps chroma (`0`–`40` for bare numbers, raw OKLCH chroma for arbitrary/custom-property values) or a named preset.                                       |
-| `ak-layer-min-c-<value>`       | Floors chroma, same form.                                                                                                                               |
-| `ak-layer-max-c-auto`          | Automatically caps chroma based on layer lightness. Peaks at the mid-luminance threshold and tapers toward extremes so colors stay within the P3 gamut. |
+| Hue and chroma                 | What it does                                                                            |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| `ak-layer-warm-<number>`       | Turns the hue toward the warm one of your theme.                                        |
+| `ak-layer-cool-<number>`       | Turns the hue toward the cool one.                                                      |
+| `ak-layer-h-<value>`           | Sets the hue in degrees, or from the color itself with a name, such as `complementary`. |
+| `ak-layer-h-rotate-<number>`   | Turns the hue by degrees.                                                               |
+| `ak-layer-saturate-<number>`   | Makes the color stronger.                                                               |
+| `ak-layer-desaturate-<number>` | Makes the color calmer.                                                                 |
+| `ak-layer-c-<value>`           | Sets the chroma.                                                                        |
+| `ak-layer-max-c-auto`          | Limits the chroma to what screens can show at this lightness.                           |
 
-## Mixing with another color
+| Mix                     | What it does                                               |
+| ----------------------- | ---------------------------------------------------------- |
+| `ak-layer-mix`          | Mixes half of the color into the surface around it.        |
+| `ak-layer-mix-<number>` | Mixes this much of the color.                              |
+| `ak-layer-mix-<color>`  | Mixes with this color, and not with the surface around it. |
+| `ak-layer-mix-<method>` | Mixes in another color space, such as `oklch`.             |
 
-| Utility                        | Description                                                                                                                                                        |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ak-layer-mix`                 | Enables mixing. By default, mixes with the parent layer at `50%` using the `oklab` interpolation method.                                                           |
-| `ak-layer-mix-<color>`         | Enables mixing with a color, e.g. `ak-layer-mix-primary` or `ak-layer-mix-[#000]`.                                                                                 |
-| `ak-layer-mix-color-<color>`   | Sets the mix color for `ak-layer-mix`. Useful for custom properties (`ak-layer-mix-color-(--mix-color)`).                                                          |
-| `ak-layer-mix-<number>`        | Enables mixing and sets the mix amount (`0`–`100`).                                                                                                                |
-| `ak-layer-mix-amount-<value>`  | Sets the amount for `ak-layer-mix`. Useful for custom properties (`ak-layer-mix-amount-(--mix-amount)`). Arbitrary/custom-property values are raw CSS percentages. |
-| `ak-layer-mix-<method>`        | Sets the interpolation method, e.g. `ak-layer-mix-oklch`, `ak-layer-mix-oklch-shorter-hue`, `ak-layer-mix-srgb`. See the `--mix-*` tokens.                         |
-| `ak-layer-mix-method-<method>` | Sets the interpolation method for `ak-layer-mix`. Useful for custom properties (`ak-layer-mix-method-(--mix-method)`).                                             |
+With custom properties, add `ak-layer-mix-amount-(--x)`, `ak-layer-mix-color-(--x)`, or `ak-layer-mix-method-(--x)` to `ak-layer-mix`. Alone, they do nothing.
 
-Combine freely: `ak-layer ak-layer-primary ak-layer-mix-30 ak-layer-mix-oklch` mixes the primary color 30% into the parent layer using OKLCH.
-
-The explicit `ak-layer-mix-color-*`, `ak-layer-mix-amount-*`, and `ak-layer-mix-method-*` longhands configure the mix color, amount, and method, but don't enable mixing by themselves. Pair them with `ak-layer-mix` when setting any of these values independently. Because they leave the color where it was, they also don't count as a color change for `ak-layer-transparent`. The same applies to `ak-layer-contrast-*`, which needs `ak-layer-contrast`.
-
-## Fading toward the parent layer
-
-| Utility                  | Description                                                                                                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-layer-fade-<number>` | Fades the layer toward the parent layer by `<number>` (`0`–`100`) after the lightness offset, push, and bounds. Arbitrary and custom-property values are raw CSS percentages (`ak-layer-fade-[35%]`, `ak-layer-fade-(--fade)`). |
-
-`ak-layer-mix-*` applies before the lightness offset, push, and bounds, so it can't fade a surface whose push always reaches its bound, such as an inverted surface. `ak-layer-fade-*` fades the color that they produce. For example, `ak-layer ak-layer-push-100 ak-layer-min-l-23 ak-layer-max-l-96 ak-layer-fade-80` keeps 20% of the pushed surface over the parent layer. `ak-layer-contrast` and the `ak-state-*` utilities apply after the fade.
-
-When a layer with a lightness offset or push fades into the forbidden mid-lightness range, it stays on the far side of the range from the parent layer, like `ak-layer-push-*`. Otherwise, a fade on a mid-tone parent layer could end at the lightness of the parent layer and disappear. Other faded colors move to the nearest side of the range.
+The [readme of the package](https://github.com/ariakit/ariakit/blob/main/packages/ariakit-tailwind/readme.md#ak-layer) has the exact rules, such as the order in which a mix, a contrast, and a fade apply.

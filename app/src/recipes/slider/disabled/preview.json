@@ -1,0 +1,4 @@
+{
+  "title": "Disabled with a Reason",
+  "description": "Sets disabled on a SliderField, which disables its input and fades the label, the value, and the slider. A SliderDescription under the track tells why, and it is the accessible description of the input. Use it when a setting exists but people cannot change it now, and say in the text what they can do about it."
+}

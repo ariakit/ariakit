@@ -12,12 +12,20 @@ import { eq } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { user } from "./auth-schema.ts";
 import { createDatabase } from "./database.test-helper.ts";
-import { promotion, purchase, seat, team } from "./db-schema.ts";
+import {
+  pendingCheckout,
+  promotion,
+  purchase,
+  seat,
+  team,
+} from "./db-schema.ts";
 import {
   endDisputedPurchase,
   fulfillAndSettle,
   fulfillCheckout,
   getPaidAmount,
+  hidePendingCheckout,
+  refusePendingCheckout,
   settleRefunds,
 } from "./fulfillment.ts";
 import { hasPlus } from "./plus.ts";
@@ -102,6 +110,148 @@ test("a session that is not paid or not ours gives nothing", async () => {
     expect(await fulfillCheckout(database, session)).toEqual({ status });
   }
   expect(await database.select().from(purchase)).toEqual([]);
+});
+
+test("a payment that waits for a bank shows until it ends", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const { stripe } = createFakeStripe(() => ({
+    id: "pi_1",
+    object: "payment_intent",
+    latest_charge: null,
+  }));
+  const settle = async (fields: Record<string, unknown>) => {
+    const session = await getSession(fields);
+    return fulfillAndSettle({ database, stripe, session });
+  };
+  const getRows = () => database.select().from(pendingCheckout);
+
+  // The return page and the webhook both come here.
+  await settle({ payment_status: "unpaid" });
+  await settle({ payment_status: "unpaid" });
+  expect(await getRows()).toEqual([
+    {
+      sessionId: "cs_1",
+      userId: "ada",
+      license: "personal",
+      status: "waiting",
+      createdAt: expect.any(Date),
+    },
+  ]);
+  await settle({ payment_status: "paid" });
+  expect(await getRows()).toEqual([]);
+  // An event with the state before the payment can come late.
+  await settle({ payment_status: "unpaid" });
+  expect(await getRows()).toEqual([]);
+
+  // The buyer deleted the account before the payment ended.
+  const metadata = { user_id: "gone", license: "personal" };
+  await settle({ payment_status: "unpaid", metadata });
+  expect(await getRows()).toEqual([]);
+});
+
+test("a buyer hears once that a payment failed", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const { stripe } = createFakeStripe(() => ({}));
+  const sendRefusal = vi.fn(async () => {});
+  const unpaid = { payment_status: "unpaid" };
+  const save = async () => {
+    const session = await getSession(unpaid);
+    await fulfillAndSettle({ database, stripe, session });
+  };
+  const refuse = async (fields = {}) => {
+    const session = await getSession({ ...unpaid, ...fields });
+    await refusePendingCheckout({ database, session, sendRefusal });
+  };
+  const hide = () => hidePendingCheckout(database, "cs_1");
+  const email = {
+    email: "ada@example.com",
+    license: "personal",
+    session: expect.objectContaining({ id: "cs_1" }),
+  };
+
+  // Stripe can send its events in any order, and more than once. A visit of the
+  // buyer can also come first.
+  const orders = [
+    [save, refuse, refuse],
+    [refuse, save],
+    [refuse, save, refuse],
+    [save, hide, refuse, hide, refuse],
+    [save, refuse, hide, save, refuse],
+  ];
+  for (const steps of orders) {
+    await database.delete(pendingCheckout);
+    sendRefusal.mockClear();
+    for (const step of steps) {
+      await step();
+    }
+    expect(sendRefusal.mock.calls).toEqual([[email]]);
+    expect(await database.select().from(pendingCheckout)).toEqual([
+      expect.objectContaining({ sessionId: "cs_1", status: "notified" }),
+    ]);
+  }
+
+  // After an error of the email, Stripe sends the event again.
+  await database.delete(pendingCheckout);
+  sendRefusal.mockClear();
+  sendRefusal.mockRejectedValueOnce(new Error("no email"));
+  await expect(refuse()).rejects.toThrow("no email");
+  await refuse();
+  expect(sendRefusal).toHaveBeenCalledTimes(2);
+
+  // A deleted account and a session that is not ours get no email.
+  sendRefusal.mockClear();
+  await refuse({ id: "cs_2", metadata: { user_id: "gone", license: "team" } });
+  await refuse({ id: "cs_3", metadata: {} });
+  expect(sendRefusal).not.toHaveBeenCalled();
+});
+
+test("each team of an owner starts with another name", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  for (const [index, userId] of ["ada", "ada", "bob", "ada"].entries()) {
+    const session = await getSession({
+      id: `cs_${index}`,
+      payment_intent: `pi_${index}`,
+      metadata: { user_id: userId, license: "team" },
+    });
+    await fulfillCheckout(database, session);
+  }
+  const teams = await database
+    .select({ owner: team.ownerId, name: team.name })
+    .from(team);
+  expect(teams).toEqual([
+    { owner: "ada", name: "ada's team" },
+    { owner: "ada", name: "ada's team 2" },
+    { owner: "bob", name: "ada's team" },
+    { owner: "ada", name: "ada's team 3" },
+  ]);
+});
+
+test("two teams at the same time start with different names", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const buy = async (index: number) => {
+    const session = await getSession({
+      id: `cs_${index}`,
+      payment_intent: `pi_${index}`,
+      metadata: { user_id: "ada", license: "team" },
+    });
+    return fulfillCheckout(database, session);
+  };
+  // One visit can settle several payments that waited for a bank.
+  await Promise.all([buy(1), buy(2), buy(3)]);
+  const teams = await database.select({ name: team.name }).from(team);
+  expect(teams.map(({ name }) => name).sort()).toEqual([
+    "ada's team",
+    "ada's team 2",
+    "ada's team 3",
+  ]);
 });
 
 test("a free session uses its own id as the payment", async () => {

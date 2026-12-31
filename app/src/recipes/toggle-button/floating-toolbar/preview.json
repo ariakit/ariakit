@@ -1,0 +1,4 @@
+{
+  "title": "Floating Toolbar",
+  "description": "A Toolbar in a FloatingFrame over a map, with one Button toggle for each layer: Transit, Cycling, Traffic, and Places. The toolbar is one tab stop with arrow keys between the toggles, any number of them can be pressed, and the labels hide in a narrow container while the names stay. Use it for a group of independent toggles that show and hide things on a canvas, a chart, or a map."
+}

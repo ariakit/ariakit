@@ -9,8 +9,6 @@
  */
 /// <reference types="astro/client" />
 
-declare module "@fontsource-variable/inter";
-
 declare module "*?source" {
   const source: import("./src/lib/source.ts").Source;
   export default source;
@@ -40,11 +38,6 @@ declare namespace App {
      * the layout computes before the page renders.
      */
     galleryTiles?: Map<string, import("./src/lib/app.ts").AppGalleryTile>;
-    /**
-     * Whether the tiles of the page gallery have bounding boxes: a square on
-     * each outer corner, on the lines of the grid. Recipe pages set it.
-     */
-    galleryBoundingBoxes?: boolean;
     /**
      * Whether an inline preview card of the page has rendered the script that
      * the inline cards after it call. See `previewInlineWidthScript`.

@@ -1,0 +1,4 @@
+{
+  "title": "Ruler Marks",
+  "description": "Draws a ruler under the track with the marks prop: short lines for each step, longer lines at each majorStep with their number, and medium lines halfway between them, like the centimeters of a ruler. The marks are hidden from screen readers, which read the value of the input. Use it when people need to find an exact place on a long scale, rather than the dots, which fit a few steps."
+}

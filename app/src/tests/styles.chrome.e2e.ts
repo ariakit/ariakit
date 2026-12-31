@@ -8,7 +8,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { expect } from "@playwright/test";
-import type { Locator } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
@@ -21,7 +20,7 @@ test("the main navigation lists Styles after Components", async ({ page }) => {
     "Components",
     "Styles",
     "Recipes",
-    "Install",
+    "Pricing",
   ]);
   // The section has no page of its own, so it links to its first guide.
   await expect(main.getByRole("link", { name: "Styles" })).toHaveAttribute(
@@ -34,12 +33,18 @@ test("the main navigation lists Styles after Components", async ({ page }) => {
   );
 });
 
-test("the site navigation shows the Styles groups without disclosures", async ({
+test("the site navigation shows the Styles groups in their section", async ({
   page,
 }) => {
+  // The links need no scrollbar in this window, which would take room.
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await gotoAndSettle(page, "/tailwind/styles/getting-started/");
   const navigation = page.getByRole("navigation", { name: "Site" });
-  await expect(navigation.getByRole("button")).toHaveCount(0);
+  await expect(
+    navigation.getByRole("button", { name: "Styles" }),
+  ).toHaveAttribute("aria-expanded", "true");
+  // The groups are no disclosures.
+  await expect(navigation.getByRole("button")).toHaveCount(3);
   const guides = navigation.getByRole("group", { name: "Guides" });
   const utilities = navigation.getByRole("group", { name: "Utilities" });
   await expect(
@@ -70,16 +75,17 @@ test("the site navigation shows the Styles groups without disclosures", async ({
   ).not.toHaveAttribute("aria-current");
 });
 
-test("the phone menu shows the Styles groups without disclosures", async ({
+test("the phone menu opens the Styles groups on a Styles page", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
-  await page.getByRole("button", { name: "Open menu" }).click();
-  const menu = page.getByRole("navigation", { name: "Menu" });
-  // The only button in the menu closes it.
-  await expect(menu.getByRole("button")).toHaveCount(1);
-  await expect(menu.getByRole("button", { name: "Close menu" })).toBeVisible();
+  await page.getByRole("button", { name: "Menu, ak-layer" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu.getByRole("button", { name: "Styles" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   await expect(
     menu
       .getByRole("group", { name: "Guides" })
@@ -96,10 +102,12 @@ test("an html preview fence renders its markup with its code", async ({
   page,
 }) => {
   test.skip(...withoutPlus);
-  await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
-  const card = page.locator("[data-example-card]").first();
+  await gotoAndSettle(page, "/tailwind/styles/ak-frame/");
+  const card = page
+    .locator("[data-example-card]")
+    .filter({ hasText: "The one that shows better here" });
   const stage = card.locator("[data-example-stage]");
-  const live = stage.getByText("Border from ak-layer");
+  const live = stage.getByText("Border", { exact: true });
   await expect(live).toBeVisible();
   // Preflight gives every element a solid zero-width border, so only the width
   // shows that Tailwind generated the ak-frame-border class of the fence.
@@ -107,11 +115,11 @@ test("an html preview fence renders its markup with its code", async ({
   // Tailwind scans the markup of the fence in a generated source, not the text
   // of the page. Only the fence names the ring utility of its second element,
   // and this file must not name it, because Tailwind scans this file too.
-  const ring = stage.getByText("Ring from ak-layer");
+  const ring = stage.getByText("Ring", { exact: true });
   await expect(ring).not.toHaveCSS("box-shadow", "none");
   // The fence keeps its code, which renders as a code block in the card.
   await expect(card.locator("pre")).toContainText(
-    '<div class="ak-layer ak-frame ak-frame-border">Border from ak-layer</div>',
+    'class="ak-layer ak-layer-lighten-6 ak-frame ak-frame-xl/4 ak-frame-border"',
   );
   await expect(card.getByRole("button", { name: "Copy code" })).toBeVisible();
 });
@@ -147,13 +155,13 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   await page.setViewportSize({ width: 375, height: 812 });
   await gotoAndSettle(page, "/tailwind/styles/theming/");
   const table = page.getByRole("table").filter({
-    has: page.getByRole("columnheader", { name: "Token family" }),
+    has: page.getByRole("columnheader", { name: "Token" }),
   });
   await expect(table).toBeVisible();
   await expect(table.getByRole("columnheader")).toHaveText([
-    "Token family",
-    "Purpose",
-    "Defaults",
+    "Token",
+    "What it sets",
+    "Names",
   ]);
   // The main body clips its overflow, so the table must scroll on its own.
   const scroller = table.locator("..");
@@ -166,7 +174,7 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   // Docs tables are static, so the head row doesn't tint like a data row on
   // hover. The tint has no transition, and reading the computed style applies
   // the hover state, so no wait is needed.
-  const header = table.getByRole("columnheader", { name: "Token family" });
+  const header = table.getByRole("columnheader", { name: "Token" });
   const getBackground = () =>
     header.evaluate((element) => {
       const row = element.closest("tr");
@@ -176,37 +184,6 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   const before = await getBackground();
   await header.hover();
   expect(await getBackground()).toEqual(before);
-});
-
-// A list row without a surface or a border has no corners, so the code blocks
-// in the setup steps don't match their radius to the invisible corners of the
-// row. Visual tests can miss a wrong radius, because the corners of a code
-// block differ little from the page around them.
-test("the code blocks in the setup steps have the corners of the setup prompt", async ({
-  page,
-}) => {
-  test.skip(...withoutPlus);
-  await gotoAndSettle(page, "/tailwind/styles/getting-started/");
-  const getBlock = (locator: Locator) =>
-    locator.evaluate((element) => {
-      const block = element.closest(".ui-code-block");
-      if (!block) throw new Error("The code has no code block");
-      return {
-        inList: !!element.closest("li"),
-        radius: getComputedStyle(block).borderBottomLeftRadius,
-      };
-    });
-  const prompt = await getBlock(page.getByText("Prompt for your agent"));
-  expect(prompt.inList).toBe(false);
-  expect(prompt.radius).not.toBe("0px");
-  const steps = await page.getByRole("region", { name: / code$/ }).all();
-  expect(steps.length).toBeGreaterThan(0);
-  for (const step of steps) {
-    expect(await getBlock(step)).toEqual({
-      inList: true,
-      radius: prompt.radius,
-    });
-  }
 });
 
 test("the setup prompt copies its text", async ({ context, page }) => {

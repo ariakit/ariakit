@@ -43,6 +43,11 @@ export function getCode(card: Locator) {
   return card.getByRole("region", { name: "Code", exact: true });
 }
 
+/** The scroll area with the code of the panel, also in a card with its code. */
+export function getPanelCode(card: Locator) {
+  return getCode(card.locator("[data-preview-card]"));
+}
+
 /** Opens the panel of a card at its code, and waits for the code. */
 export async function openCode(card: Locator) {
   await getCodeButton(card).click();
@@ -59,6 +64,15 @@ export function getCommand(card: Locator) {
   return card
     .getByRole("region", { name: "Command", exact: true })
     .and(card.page().locator(":not([inert] *)"));
+}
+
+/**
+ * The part of the panel with the command and the button that copies it. The row
+ * at the top of the panel is outside of it.
+ */
+export function getCommandPart(card: Locator) {
+  const heading = card.page().getByRole("heading", { name: "Command line" });
+  return card.locator("[data-code-box]").filter({ has: heading });
 }
 
 /** Answers in place of the server, which only knows visitors without Plus. */

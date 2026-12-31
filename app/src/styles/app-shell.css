@@ -1,0 +1,355 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The shell of the site: one surface with no lines between its parts. */
+
+:root {
+  /* The width of the start column, where the logo is, also on a page without a
+     sidebar, so the links of the top bar are in the same place on every
+     page. */
+  --app-start-width: 19rem;
+  /* How far the content below a bar takes to fade out under it. */
+  --app-fade: 1.75rem;
+  /* The space at the sides of the page. */
+  --app-gutter: 1rem;
+  /* The height of the corner with the link to Ariakit Plus, which stays over the
+     page. It's the height of a top bar. */
+  --app-corner-height: 4rem;
+  /* The space above and below the title of a page. */
+  --app-intro-space: 1.75rem;
+  /* The space between the end of a page and the footer. It's larger than any
+     space in a page, so the footer is apart from all of it. */
+  --app-end-space: 9rem;
+
+  @media (width >= 56rem) {
+    --app-gutter: 1.75rem;
+    --app-intro-space: 3rem;
+    --app-end-space: 16rem;
+  }
+}
+
+[data-app-shell] > .ui-shell-sidebar--side-start {
+  --shell-slot-width: var(--app-start-width);
+}
+
+[data-app-shell]:has(> .ui-shell-sidebar--side-start) {
+  --shell-start-1-width: var(--app-start-width);
+}
+
+/* A shell in an example takes the size of the shell around it, which is larger
+   here than on the page of the example. This puts back the default size of a
+   shell. */
+[data-preview-card-root],
+[data-drawing-box] {
+  --shell-header-step: calc(0.875rem / 4);
+  --shell-leading: var(--text-sm--line-height);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Bars                                                                       */
+/* -------------------------------------------------------------------------- */
+
+/* The stops follow a curve, since the end of an even gradient shows as a line.
+   Each surface sets it, because it has the color of the surface. */
+[data-app-fade],
+[data-app-shell] > .ui-shell-main,
+[data-code-box] .ui-code-block-code {
+  --app-fade-image: linear-gradient(
+    var(--ak-layer),
+    color-mix(in oklab, var(--ak-layer) 74%, transparent) 25%,
+    color-mix(in oklab, var(--ak-layer) 36%, transparent) 50%,
+    color-mix(in oklab, var(--ak-layer) 10%, transparent) 75%,
+    transparent
+  );
+  --app-fade-image-up: linear-gradient(
+    to top,
+    var(--ak-layer),
+    color-mix(in oklab, var(--ak-layer) 74%, transparent) 25%,
+    color-mix(in oklab, var(--ak-layer) 36%, transparent) 50%,
+    color-mix(in oklab, var(--ak-layer) 10%, transparent) 75%,
+    transparent
+  );
+}
+
+/* A bar over content that scrolls has no line. The content fades out under it
+   instead, into the color of the bar. */
+[data-app-fade]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: var(--app-fade);
+  background: var(--app-fade-image);
+  pointer-events: none;
+}
+
+/* The link to Ariakit Plus in a box with crosshairs in the brand color. Its
+   place is over the strip at the end of the page, beside the examples. */
+[data-app-plus-link] {
+  white-space: nowrap;
+
+  & > [data-crosshair] {
+    --crosshair-color: var(--color-brand);
+  }
+
+  @variant ui-hover {
+    @apply ak-layer-brand ak-layer-mix ak-layer-mix-amount-15;
+
+    & > [data-crosshair] {
+      @apply ak-edge-brand ak-edge-raw;
+    }
+  }
+}
+
+/* The top bar of a page with the site navigation scrolls away, but not the
+   link. It has the size and the place of the link in the top bar of the other
+   pages. */
+[data-app-plus] {
+  position: fixed;
+  inset-inline-end: 0.5625rem;
+  top: 0.75rem;
+  @apply text-lg;
+  background-color: var(--ak-layer);
+  /* Above the gallery. */
+  z-index: 4;
+
+  /* The menu of a phone has the link. The bar of a phone shows by the width of
+     the shell, which has no scrollbar in it. */
+  @container shell (width < 56rem) {
+    display: none;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sections in the site navigation                                            */
+/* -------------------------------------------------------------------------- */
+
+/* The button of a section stays at the top while the pages of the section
+   scroll under it, and they fade out in the space below the button. */
+[data-app-section] {
+  position: sticky;
+  /* A sticky element stops at the padding of its scroll area. */
+  top: calc(var(--app-navigation-space) * -1);
+  /* Above the content of the disclosures and the lines after them. */
+  z-index: 3;
+  background-color: var(--ak-layer);
+
+  /* The focus ring of a button must not go under the next one. */
+  &:focus-within {
+    z-index: 4;
+  }
+
+  &[data-app-section="open"]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: 0.5rem;
+    background: linear-gradient(var(--ak-layer), transparent);
+    pointer-events: none;
+  }
+}
+
+/* The line after an open section takes its space as the section opens. */
+[data-app-section-end] {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 300ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 300ms;
+
+  &[data-app-section-end="open"] {
+    grid-template-rows: 1fr;
+    visibility: inherit;
+  }
+
+  & > div {
+    min-height: 0;
+    overflow: clip;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+[data-app-sheet] {
+  --app-navigation-space: 0.5rem;
+}
+
+/* In the sidebar, the buttons of all sections and the links after them stay in
+   view. The ones out of the scroll area stack at its top or at its bottom, in
+   their order, and the pages scroll between the two stacks. */
+[data-app-navigation-box] {
+  --app-navigation-space: var(--ak-frame-padding);
+  /* The height of a button or a link: its line and its padding. */
+  --app-navigation-row: 2.5rem;
+  /* The height of the line after an open section, with the space around it. */
+  --app-navigation-line: calc(2.5rem + 1px);
+  /* A link scrolls to where the stacks leave it in view. They stick inside the
+     padding of the scroll area. */
+  scroll-padding-block: calc(
+      var(--app-navigation-space) + var(--app-navigation-row)
+    )
+    0px;
+
+  /* All of them stick inside the whole list, so what is between them has no
+     box. */
+  [data-app-navigation] {
+    display: block;
+  }
+
+  .ui-nav-disclosure {
+    display: contents;
+  }
+
+  [data-app-section] {
+    top: 0;
+  }
+
+  /* As pages above the view go away, the browser keeps the list at an element
+     in view. That can be a page behind the buttons at the top, so it must not
+     be one of a section that closes. */
+  [data-app-section=""] + * {
+    overflow-anchor: none;
+  }
+
+  [data-app-section-links] {
+    position: relative;
+  }
+
+  /* The pages must not show in the padding above and below the stacks. The
+     first button and the links are always at the ends of the scroll area. */
+  [data-app-navigation] > :first-child [data-app-section]::before,
+  [data-app-section-links]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: var(--app-navigation-space);
+    background-color: var(--ak-layer);
+    pointer-events: none;
+  }
+
+  [data-app-section]::before {
+    bottom: 100%;
+  }
+
+  [data-app-section-links]::after {
+    top: 100%;
+  }
+
+  /* A lower window has no room for the stacks and the pages, so only the button
+     of the section in view stays there. */
+  @media (height >= 36rem) {
+    scroll-padding-block: calc(
+        var(--app-navigation-space) + var(--app-sections) *
+          var(--app-navigation-row)
+      )
+      calc(
+        var(--app-navigation-space) + (var(--app-rows) - 1) *
+          var(--app-navigation-row) + var(--app-navigation-line)
+      );
+
+    [data-app-section],
+    [data-app-section-end] {
+      bottom: calc(
+        (var(--app-rows) - 1 - var(--app-row)) * var(--app-navigation-row)
+      );
+    }
+
+    [data-app-section] {
+      top: calc(var(--app-row) * var(--app-navigation-row));
+    }
+
+    /* The line sticks right above the next row, and the pages fade out in the
+       space above it. The other lines of the stack are behind its rows. */
+    [data-app-section-end] {
+      position: sticky;
+      z-index: 2;
+
+      & > div {
+        background: linear-gradient(transparent, var(--ak-layer) 1.25rem);
+
+        /* The system removes gradients, so the pages would show through. */
+        @media (forced-colors: active) {
+          background: Canvas;
+        }
+      }
+    }
+
+    [data-app-section-links] {
+      position: sticky;
+      bottom: 0;
+      z-index: 3;
+      background-color: var(--ak-layer);
+    }
+
+    /* A row of a stack is always in view, so its focus must not scroll the list
+       to clear the padding for the pages. */
+    &:has(:is([data-app-section], [data-app-section-links]) :focus) {
+      scroll-padding-block: 0px;
+    }
+  }
+}
+
+/* The part of the layout that goes to the next page must not start transitions
+   there. See _layout.astro. */
+[data-app-moves] * {
+  transition: none !important;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sheets                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/* The menu and the table of contents on a phone fade down from the sticky bar
+   that holds their buttons, and cover the rest of the screen. */
+[data-app-sheet] {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: calc(100dvh - 100%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--app-navigation-space) var(--app-gutter) 2rem;
+  opacity: 0;
+  translate: 0 -0.75rem;
+  outline: none;
+  transition:
+    opacity 200ms ease-out,
+    translate 250ms cubic-bezier(0.2, 0, 0, 1);
+
+  &[data-enter] {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    translate: none;
+    transition: none;
+  }
+}
+
+/* The width of the shell decides whether it has a bar with sheets. See
+   app-menu.react.tsx. Without its scrollbar, the page can get wider, so in a
+   window that isn't narrow too, the bar would hide and close its sheet. */
+@media (width < 56rem) {
+  :root[data-app-sheet-open] {
+    overflow: hidden;
+  }
+}
+
+/* The page keeps the room of its scrollbar, and so its width. */
+@supports (scrollbar-gutter: stable) {
+  :root[data-app-sheet-open] {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+}

@@ -269,6 +269,29 @@ Text
   ]);
 });
 
+test("puts the components that a spread pattern matches in a ShellFull", async () => {
+  const code = await compile(
+    `
+import RowSpread from "./row/index.react.tsx";
+
+Text
+
+<RowSpread client:visible />
+`,
+    "/app/guide.mdx",
+    { isBodyContent: () => true, spreads: [/Spread$/] },
+  );
+  const parts = code.match(/_jsxs?\((CodeFence\w+|RowSpread)\b/g);
+  // The band around the parts is full too, because a part can't be wider.
+  expect(parts).toEqual([
+    "_jsxs(CodeFenceFull",
+    "_jsx(CodeFenceProse",
+    "_jsx(CodeFenceFull",
+    "_jsx(RowSpread",
+  ]);
+  expect(code).not.toContain("CodeFencePopout");
+});
+
 test("puts body content without fences in one Prose", async () => {
   const code = await compile("## Usage\n\nText", "/app/guide.mdx", {
     isBodyContent: () => true,

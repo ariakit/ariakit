@@ -7,10 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import {
-  NavLinkLabel,
-  NavSlot,
-} from "@ariakit/ui/components/nav.ariakit.react";
+import { NavLinkLabel } from "@ariakit/ui/components/nav.ariakit.react";
 import {
   Toc,
   TocItem,
@@ -18,110 +15,54 @@ import {
   TocLink,
   TocList,
 } from "@ariakit/ui/components/toc.ariakit.react";
-import { Component, Frame, Type } from "lucide-react";
-import type { PointerEvent } from "react";
-import { Fragment, useId, useMemo } from "react";
+import { Fragment, useId, useMemo, useRef } from "react";
 import { PlusBadge } from "#app/components/plus-badge.react.tsx";
-import type { AppHeading, AppTocData } from "#app/lib/app.ts";
-import { APP_TOC_DATA_ID, APP_TOP_ID, isAppTocData } from "#app/lib/app.ts";
+import type { AppTocData } from "#app/lib/app.ts";
+import { APP_TOC_DATA_ID, isAppTocData } from "#app/lib/app.ts";
+import type { AppTocEntry } from "#app/lib/toc-entries.ts";
+import {
+  getTocEntries,
+  getTocRailLines,
+  isGalleryEntry,
+} from "#app/lib/toc-entries.ts";
+import { useTocLines } from "#app/lib/toc-lines.react.ts";
 import { usePageData } from "#app/lib/use-page.react.ts";
-
-interface AppTocEntry extends AppHeading {
-  children: AppTocEntry[];
-}
-
-// Nests each heading under the closest earlier heading of a lower depth.
-function getEntries({ title, headings }: AppTocData) {
-  const entries: AppTocEntry[] = [];
-  const parents: AppTocEntry[] = [];
-  // The page is the root of the tree.
-  const root = title ? [{ slug: APP_TOP_ID, text: title, depth: 1 }] : [];
-  for (const heading of [...root, ...headings]) {
-    const entry = { ...heading, children: [] };
-    while (parents.length) {
-      const parent = parents.at(-1);
-      if (parent && parent.depth < heading.depth) break;
-      parents.pop();
-    }
-    const parent = parents.at(-1);
-    if (parent) {
-      parent.children.push(entry);
-    } else {
-      entries.push(entry);
-    }
-    parents.push(entry);
-  }
-  return entries.map(movePlusToGallery);
-}
-
-// Whether the entry is the heading of the gallery, which holds the examples.
-function isGalleryEntry(entry: AppTocEntry) {
-  return entry.children.some((child) => child.number != null);
-}
-
-// When all examples of a page need Ariakit Plus, their heading says it once.
-function movePlusToGallery(entry: AppTocEntry): AppTocEntry {
-  const plus =
-    isGalleryEntry(entry) && entry.children.every(({ plus }) => plus);
-  if (!plus) {
-    return { ...entry, children: entry.children.map(movePlusToGallery) };
-  }
-  const children = entry.children.map((child) => ({ ...child, plus: false }));
-  return { ...entry, plus, children };
-}
-
-// The icon of the layer that a row stands for in a design tool: the page is a
-// frame, the examples are a component, and a heading is a text.
-function getEntryIcon(entry: AppTocEntry) {
-  if (entry.slug === APP_TOP_ID) return Frame;
-  if (isGalleryEntry(entry)) return Component;
-  return Type;
-}
-
-// Shows the whole text of a label that its row cuts off. A title that repeats
-// the text of every link would make some screen readers read it twice.
-function showCutOffText({ currentTarget }: PointerEvent<HTMLElement>) {
-  const cutOff = currentTarget.scrollWidth > currentTarget.clientWidth;
-  currentTarget.title = cutOff ? (currentTarget.textContent ?? "") : "";
-}
 
 interface EntriesProps {
   entries: AppTocEntry[];
+  level?: number;
 }
 
-function Entries({ entries }: EntriesProps) {
+function Entries({ entries, level = 0 }: EntriesProps) {
   const baseId = useId();
   return entries.map((entry) => {
-    const Icon = getEntryIcon(entry);
-    const gallery = isGalleryEntry(entry);
     const link = (
       <TocLink
         href={`#${entry.slug}`}
         aria-describedby={entry.plus ? `${baseId}-${entry.slug}` : undefined}
+        data-app-toc-link
+        data-level={level}
+        // The line of the row shows its state, so the row has no surface.
+        $selectedPush={false}
+        $ink={100}
+        $hoverOffset={false}
       >
-        {/* The name of an example starts with the number that shows, such as
+        <span aria-hidden data-app-toc-line data-app-toc-amount />
+        {/* The name of an example starts with the number of its card, such as
             "02 Keyboard Shortcuts", so speech input can say it, and an example
             named after its page has a name of its own. */}
-        <NavSlot aria-hidden={!entry.number} $ink={60}>
-          {entry.number ? (
-            <span className="font-mono text-[0.625rem]">{entry.number}</span>
-          ) : (
-            <Icon />
-          )}
-        </NavSlot>{" "}
-        <NavLinkLabel $truncate onPointerEnter={showCutOffText}>
-          {entry.text}
-        </NavLinkLabel>
+        {entry.number && <span data-app-toc-number>{entry.number} </span>}
+        <NavLinkLabel data-app-toc-amount>{entry.text}</NavLinkLabel>
         {entry.plus && (
           // It describes the link, so it stays out of the name.
-          <NavSlot aria-hidden $kind="box" id={`${baseId}-${entry.slug}`}>
+          <span
+            aria-hidden
+            id={`${baseId}-${entry.slug}`}
+            // The badge must not make its row taller than the others.
+            className="-my-1"
+          >
             <PlusBadge />
-          </NavSlot>
-        )}
-        {gallery && !entry.plus && (
-          <NavSlot aria-hidden $kind="text" $ink={50}>
-            {entry.children.length}
-          </NavSlot>
+          </span>
         )}
       </TocLink>
     );
@@ -131,43 +72,68 @@ function Entries({ entries }: EntriesProps) {
     return (
       <TocItem key={entry.slug}>
         {link}
-        <TocList ordered={gallery}>
-          <Entries entries={entry.children} />
+        <TocList render={isGalleryEntry(entry) ? <ol /> : undefined}>
+          <Entries entries={entry.children} level={level + 1} />
         </TocList>
       </TocItem>
     );
   });
 }
 
-export interface AppTocProps extends AppTocData {}
+export interface AppTocProps extends AppTocData {
+  /** Whether it's in the sheet of a phone, where its rows are for a finger. */
+  sheet?: boolean;
+}
 
 /**
- * The table of contents of a site page, as the layers of a design tool: the
- * page holds its examples and its headings. Render it inside a navigation
+ * The table of contents of a site page. Each row starts with a line, whose
+ * length comes from the level of its heading and from how much its section is
+ * the one being read. A window without room for it shows only the lines, until
+ * the person points at them. See toc.css. Render it inside a navigation
  * landmark named "On this page", such as a `ShellSidebar` rendered as `nav`.
  * The landmark renders outside this island, so the table of contents skips its
  * own. It stays across pages, where it lists the headings in the page element
- * with the id `APP_TOC_DATA_ID`. The ruler beside it shows the sections on
- * screen in place of its bar. See rulers.css.
+ * with the id `APP_TOC_DATA_ID`.
  */
-export function AppToc(props: AppTocProps) {
+export function AppToc({ sheet, ...props }: AppTocProps) {
   const data = usePageData(APP_TOC_DATA_ID, isAppTocData) ?? props;
   const { title, headings } = data;
   const entries = useMemo(
-    () => getEntries({ title, headings }),
+    () => getTocEntries({ title, headings }),
     [title, headings],
   );
-  return (
+  const ref = useRef<HTMLDivElement>(null);
+  useTocLines({ ref, entries });
+  const contents = (
     <Toc
+      ref={ref}
       landmark={false}
       label={<TocLabel>On this page</TocLabel>}
-      $guide="tree"
+      data-app-toc-rows={sheet ? "sheet" : ""}
+      $guide={false}
       $gap={0}
-      $itemPadding={1}
+      $size={sheet ? "lg" : "sm"}
+      // The rows set their own space. See toc.css.
+      $itemPadding={0}
+      $indent={0}
       $cover
       bar={false}
     >
       <Entries entries={entries} />
     </Toc>
+  );
+  if (sheet) return contents;
+  return (
+    <>
+      {/*
+       * The lines of the rows alone, where the window has no room for the rest.
+       */}
+      <div aria-hidden data-app-toc-rail>
+        {getTocRailLines(entries).map(({ slug, level }) => (
+          <span key={slug} data-level={level} data-app-toc-amount />
+        ))}
+      </div>
+      {contents}
+    </>
   );
 }

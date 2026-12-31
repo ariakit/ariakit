@@ -68,16 +68,7 @@ export function getGuideDetail(entry: CollectionEntry<"guides">) {
     ...entry,
     path,
     framework,
-    groupLabel: group.label,
-    groupPath,
     type: group.type,
-  };
-}
-
-export function filterGuidesByGroup(groupPath: string) {
-  return (entry: CollectionEntry<"guides">) => {
-    const guide = getGuideDetail(entry);
-    return guide.groupPath === groupPath;
   };
 }
 

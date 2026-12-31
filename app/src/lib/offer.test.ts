@@ -15,6 +15,7 @@ import { price, promotion } from "./db-schema.ts";
 import {
   getCountry,
   getCurrency,
+  getCodeProblem,
   getOffer,
   getPrice,
   getPromotion,
@@ -187,6 +188,80 @@ test("an offer has the price, the promotion, and the amount after it", async () 
     credit: 0,
     // 15% of $267 is $40.05.
     total: 22695,
-    promotion: { percentOff: 15 },
+    promotion: {
+      id: expect.any(String),
+      percentOff: 15,
+      source: "sale",
+      code: null,
+      endsAt: null,
+      left: null,
+    },
   });
+});
+
+test("an offer says whom its promotion is for, and how long it lasts", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await database.insert(user).values({
+    id: "ada",
+    name: "",
+    email: "ada@example.com",
+  });
+  await addPrice(database, { currency: "usd", amount: 26700 });
+  const endsAt = Date.now() + 60_000;
+  await database.insert(promotion).values([
+    {
+      percentOff: 10,
+      code: "SPRING",
+      expiresAt: new Date(endsAt),
+      maxRedemptions: 100,
+      redemptions: 62,
+      stripePromotionCodeId: "promo_1",
+    },
+    { percentOff: 20, userId: "ada", stripePromotionCodeId: "promo_2" },
+  ]);
+  const get = async (params: { userId?: string; code?: string }) => {
+    const fields = { license: "personal", country: null, ...params } as const;
+    return (await getOffer(database, fields))?.promotion;
+  };
+  expect(await get({})).toBe(null);
+  expect(await get({ code: "spring" })).toMatchObject({
+    source: "code",
+    code: "SPRING",
+    endsAt,
+    left: 38,
+  });
+  expect(await get({ code: "spring", userId: "ada" })).toMatchObject({
+    source: "account",
+    code: null,
+    endsAt: null,
+    left: null,
+  });
+});
+
+test("a page can say why a code takes nothing off", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  const now = new Date(1000);
+  await database.insert(promotion).values([
+    { percentOff: 10, code: "GOOD", stripePromotionCodeId: "promo_1" },
+    {
+      percentOff: 10,
+      code: "OLD",
+      expiresAt: now,
+      stripePromotionCodeId: "promo_2",
+    },
+    {
+      percentOff: 10,
+      code: "FULL",
+      maxRedemptions: 3,
+      redemptions: 3,
+      stripePromotionCodeId: "promo_3",
+    },
+  ]);
+  const get = (code: string) => getCodeProblem(database, code, now);
+  expect(await get("good")).toBe(null);
+  expect(await get("old")).toBe("ended");
+  expect(await get("FULL")).toBe("ended");
+  expect(await get("typo")).toBe("unknown");
 });

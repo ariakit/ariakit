@@ -1,32 +1,37 @@
 ---
 title: ak-outset
-description: Color context from the layer around the parent layer.
+description: Colors for a part that sticks out of its parent.
 order: 8
+icon: expand
 ---
 
-`ak-outset` makes an element take its color context from the layer around its parent layer. Use it on an element that paints outside its parent's box, such as a bar below a selected tab. Without it, the element adapts to its parent layer, which is not the surface behind it.
+A layer takes its colors from its parent. That’s wrong for a part that is painted outside of its parent, such as the bar below a selected tab: the surface behind the bar is the page, not the tab. `ak-outset` makes the part look at the surface around its parent.
 
 ```html preview
-<div class="ak-layer ak-layer-canvas">
-  <button class="ak-layer ak-layer-primary relative ak-frame ak-frame-xl/2">
-    Selected tab
+<div class="flex gap-8 pb-3">
+  <button
+    class="ak-layer ak-layer-primary relative ak-frame ak-frame-xl/2 px-4"
+  >
+    Without
     <span
-      class="ak-layer ak-layer-contrast ak-outset absolute inset-x-0 -bottom-2 h-0.5"
+      class="ak-layer ak-layer-contrast absolute inset-x-0 -bottom-3 h-1"
+    ></span>
+  </button>
+  <button
+    class="ak-layer ak-layer-primary relative ak-frame ak-frame-xl/2 px-4"
+  >
+    With ak-outset
+    <span
+      class="ak-layer ak-layer-contrast ak-outset absolute inset-x-0 -bottom-3 h-1"
     ></span>
   </button>
 </div>
 ```
 
-The bar sits on the canvas, so `ak-layer-contrast` moves it away from the canvas instead of the primary button.
+Add it to a direct child of a layer, or to its `::before` or `::after`, such as `after:ak-outset`. It works for the colors of `ak-layer`, `ak-text`, and `ak-outline` on the same element, and what is inside that element takes its colors from it as usual.
 
-| Utility     | Description                                                                                                                                                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-outset` | Reads the layer around the parent layer wherever the utilities on the same element would read the parent layer: `ak-layer` and its modifiers (including `ak-layer-mix` and `ak-layer-contrast`), `ak-text`, `ak-outline`, and `ak-edge-contrast`. |
+An edge doesn’t follow it. On a dark tab on a light page, the edge of the part is white, and nobody sees it. Give the part a color with `ak-layer-contrast`, and no edge.
 
-Put `ak-outset` on a direct child of an `ak-layer` element, or on one of its pseudo-elements, such as with `after:ak-outset`. Where the parent is not a layer, the element keeps reading the nearest layer. When no layer surrounds the parent layer, the element reads the canvas color, which follows the `color-scheme` there. The `body` element is an exception: its layer color paints the canvas, so a direct child of `body` reads that color.
+Leave it out when the part is painted over its parent. To give the part another size or another edge on a dark page, use the [variants for the surface around the parent](/tailwind/styles/variants/#for-a-part-that-sticks-out).
 
-The values do not inherit. Descendants of an `ak-outset` element measure from their own parent layer as usual. Layer appearance variants such as `ak-dark` also keep matching the parent layer. So does the direction in which `ak-layer` moves its edge color away from the layer color, so a border on an `ak-outset` element can have less contrast with the surface behind it. `ak-edge-contrast` measures against the outer layer but keeps this direction, so it can miss its floor when one of the two layers is light and the other is dark.
-
-To match the appearance of the outer layer on the element itself, use the [outset layer appearance variants](/tailwind/styles/variants/#outset-layer-appearance), such as `ak-outset-dark`. For example, `ak-outset-light:h-[3px] ak-outset-dark:h-[2px]` makes a bar thicker on a light surface, also when its parent layer is dark.
-
-When the element paints over its parent instead, such as a bar with a negative offset, leave `ak-outset` out so it keeps reading the parent layer.
+The [readme of the package](https://github.com/ariakit/ariakit/blob/main/packages/ariakit-tailwind/readme.md#ak-outset) has the exact rules, such as what happens without a surface around the parent.

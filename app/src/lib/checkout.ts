@@ -7,25 +7,39 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, eq, not, sql } from "drizzle-orm";
+import { and, desc, eq, not, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
-import { customer, purchase, seat, team } from "./db-schema.ts";
-import type { CheckoutMetadata, Credit } from "./fulfillment.ts";
-import { getAmountLeft, getPaymentId } from "./fulfillment.ts";
+import { customer, pendingCheckout, purchase } from "./db-schema.ts";
+import type { CheckoutMetadata, Credit, Database } from "./fulfillment.ts";
+import {
+  fulfillAndSettle,
+  getAmountLeft,
+  getPaymentId,
+  hidePendingCheckout,
+} from "./fulfillment.ts";
 import type { License } from "./license.ts";
+import { isLicense, licenses } from "./license.ts";
 import { logError, logWarning } from "./log-error.ts";
 import type { Offer } from "./offer.ts";
-import { getPrice, getPromotion } from "./offer.ts";
-import { CHECKOUT_PATH, CHECKOUT_RETURN_PATH } from "./paths.ts";
+import {
+  applyPercentOff,
+  getOffer,
+  getOfferPromotion,
+  getPrice,
+  getPromotion,
+} from "./offer.ts";
+import { CHECKOUT_RETURN_PATH } from "./paths.ts";
+import { getPlaceHref } from "./plus-place.ts";
 import { countsTowardActiveTeam } from "./plus.ts";
-import type { TeamUser, UserInvitation } from "./teams.ts";
-import { getUserInvitations } from "./teams.ts";
 
 type AnyDatabase = BaseSQLiteDatabase<"async", unknown>;
 
-async function hasPersonalLicense(database: AnyDatabase, userId: string) {
+export async function hasPersonalLicense(
+  database: AnyDatabase,
+  userId: string,
+) {
   const row = await database
     .select({ id: purchase.id })
     .from(purchase)
@@ -143,6 +157,35 @@ const canCountTowardTeam = and(
   not(countsTowardActiveTeam),
 );
 
+interface GetCreditPurchasesParams {
+  userId: string;
+  currency: string;
+}
+
+/** The licenses of a buyer that can count toward a team, best one first. */
+function getCreditPurchases(
+  database: AnyDatabase,
+  { userId, currency }: GetCreditPurchasesParams,
+) {
+  return database
+    .select({
+      id: purchase.id,
+      amount: purchase.amount,
+      stripePaymentId: purchase.stripePaymentId,
+    })
+    .from(purchase)
+    .where(
+      and(
+        eq(purchase.userId, userId),
+        eq(purchase.license, "personal"),
+        canCountTowardTeam,
+        eq(purchase.stripeAccount, "fz-llc"),
+        eq(purchase.currency, currency),
+      ),
+    )
+    .orderBy(desc(purchase.amount));
+}
+
 interface GetCreditParams {
   database: AnyDatabase;
   stripe: Stripe;
@@ -168,22 +211,8 @@ async function getCredit({
   userId,
   price,
 }: GetCreditParams): Promise<Credit | null> {
-  const purchases = await database
-    .select({
-      id: purchase.id,
-      amount: purchase.amount,
-      stripePaymentId: purchase.stripePaymentId,
-    })
-    .from(purchase)
-    .where(
-      and(
-        eq(purchase.userId, userId),
-        eq(purchase.license, "personal"),
-        canCountTowardTeam,
-        eq(purchase.stripeAccount, "fz-llc"),
-        eq(purchase.currency, price.currency),
-      ),
-    );
+  const { currency } = price;
+  const purchases = await getCreditPurchases(database, { userId, currency });
   let credit: Credit | null = null;
   for (const { id, ...payment } of purchases) {
     const left = await getAmountLeft(stripe, payment);
@@ -368,14 +397,121 @@ async function getCheckoutConflict({
  * the code of the link, so the buyer does not get another license or price.
  */
 export function getRetryPath(session: Stripe.Checkout.Session) {
-  const params = new URLSearchParams();
-  for (const key of ["license", "code"] as const) {
-    const value = session.metadata?.[key];
-    if (value) {
-      params.set(key, value);
+  const { license, code } = session.metadata ?? {};
+  return getPlaceHref(
+    isLicense(license)
+      ? { view: "checkout", license, step: "payment" }
+      : { view: "checkout", license: null, step: "license" },
+    { code },
+  );
+}
+
+export interface GetPageOffersParams {
+  /** The buyer who is signed in. */
+  userId: string | null;
+  country: string | null;
+  /** The code of a promotion, from the link that the buyer opened. */
+  code: string | null;
+}
+
+/**
+ * What each license costs a person, for the page before the payment. A license
+ * without a price is not there. The credit is what the buyer paid, because only
+ * Stripe knows about a partial refund, and an answer of Stripe would make each
+ * page wait. The checkout asks Stripe, and its offer takes the place of this
+ * one.
+ */
+export async function getPageOffers(
+  database: AnyDatabase,
+  { userId, country, code }: GetPageOffersParams,
+): Promise<Offer[]> {
+  const offers = await Promise.all(
+    licenses.map((license) =>
+      getOffer(database, { license, country, code, userId }),
+    ),
+  );
+  const found = offers.filter((offer) => offer !== null);
+  const team = found.find(({ license }) => license === "team");
+  // The rest is as in `startCheckout`.
+  if (!userId || !team || !team.total) return found;
+  const { currency, amount, promotion } = team;
+  const [best] = await getCreditPurchases(database, { userId, currency });
+  const credit = Math.min(best?.amount ?? 0, amount);
+  if (!credit) return found;
+  const rest = amount - credit;
+  const withCredit: Offer = {
+    ...team,
+    credit,
+    total: promotion ? applyPercentOff(rest, promotion.percentOff) : rest,
+    promotion: rest ? promotion : null,
+  };
+  return found.map((offer) => (offer === team ? withCredit : offer));
+}
+
+/** How long a page waits for Stripe, for all of its answers together. */
+const SETTLE_TIMEOUT = 5000;
+
+export interface SettlePendingCheckoutsParams {
+  database: Database;
+  stripe: Stripe;
+  userId: string;
+  /** Keeps the rest of the work going after the response. */
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
+/**
+ * Asks Stripe about the payments of a person that waited for a bank. One that
+ * the bank confirmed gives its license here too, so the account does not wait
+ * for the webhook. Most people have none, and then this asks nobody.
+ *
+ * Each page of the person waits for this, but only for a moment. The account
+ * then still shows that the payment waits.
+ */
+export async function settlePendingCheckouts({
+  database,
+  stripe,
+  userId,
+  waitUntil,
+}: SettlePendingCheckoutsParams) {
+  const rows = await database
+    .select({ sessionId: pendingCheckout.sessionId })
+    .from(pendingCheckout)
+    .where(
+      and(
+        eq(pendingCheckout.userId, userId),
+        eq(pendingCheckout.status, "waiting"),
+      ),
+    );
+  if (!rows.length) return;
+  const settle = async (sessionId: string) => {
+    try {
+      const session = await stripe.checkout.sessions.retrieve(sessionId, {
+        expand: ["payment_intent"],
+      });
+      const { status } = await fulfillAndSettle({ database, stripe, session });
+      // This already forgot the payment that waited.
+      if (status === "fulfilled") return;
+      if (status === "ended") return;
+      const { payment_intent: payment } = session;
+      const waits =
+        status === "processing" &&
+        typeof payment === "object" &&
+        !!payment &&
+        waitingStatuses.has(payment.status);
+      if (waits) return;
+      await hidePendingCheckout(database, sessionId);
+    } catch (error) {
+      // The account still shows that the payment waits, and the next visit asks
+      // again.
+      logError(`Stripe did not tell about the session ${sessionId}:`, error);
     }
-  }
-  return `${CHECKOUT_PATH}?${params}`;
+  };
+  const settled = Promise.all(rows.map(({ sessionId }) => settle(sessionId)));
+  waitUntil(settled);
+  const { promise: timeout, resolve } = Promise.withResolvers<void>();
+  const timer = setTimeout(resolve, SETTLE_TIMEOUT);
+  await Promise.race([settled, timeout]);
+  clearTimeout(timer);
 }
 
 export interface StartCheckoutParams {
@@ -391,7 +527,7 @@ export interface StartCheckoutParams {
 }
 
 export type StartCheckoutResult =
-  | { ok: true; clientSecret: string; offer: Offer }
+  | { ok: true; sessionId: string; clientSecret: string; offer: Offer }
   | {
       ok: false;
       error: CheckoutConflict | "unavailable" | "stripe";
@@ -486,7 +622,12 @@ export async function startCheckout({
       customer: customerId,
       customer_update: { name: "auto", address: "auto" },
       metadata: { ...metadata },
-      payment_intent_data: { metadata: { ...metadata } },
+      payment_intent_data: {
+        metadata: { ...metadata },
+        // Stripe then sends a receipt for each payment, also for one that waits
+        // for a bank, which the page promises.
+        receipt_email: user.email,
+      },
       // Stripe writes the id of the session in place of the braces, so this is
       // not a URL object, which would encode them.
       return_url: `${origin}${CHECKOUT_RETURN_PATH}?session_id={CHECKOUT_SESSION_ID}`,
@@ -566,6 +707,7 @@ export async function startCheckout({
   const creditAmount = credit?.amount ?? 0;
   return {
     ok: true,
+    sessionId: session.id,
     clientSecret: session.client_secret,
     offer: {
       license,
@@ -574,55 +716,7 @@ export async function startCheckout({
       credit: creditAmount,
       total:
         (session.amount_subtotal ?? found.amount - creditAmount) - discount,
-      promotion: applied && { percentOff: applied.percentOff },
+      promotion: applied && getOfferPromotion(applied),
     },
   };
-}
-
-/** What the account page shows about Ariakit Plus. */
-export interface PlusAccount {
-  /** An active personal license. */
-  personal: boolean;
-  /** The active teams of the person, with a seat or as the owner. */
-  teams: { id: string; name: string; owner: boolean; seat: boolean }[];
-  /** The team invitations that wait for an answer of the person. */
-  invitations: UserInvitation[];
-  /** A Stripe customer with invoices. */
-  billing: boolean;
-}
-
-export async function getPlusAccount(
-  database: AnyDatabase,
-  person: TeamUser,
-): Promise<PlusAccount> {
-  const userId = person.id;
-  const [personal, teams, invitations, customerId] = await Promise.all([
-    hasPersonalLicense(database, userId),
-    database
-      .select({
-        id: team.id,
-        name: team.name,
-        owner: sql<boolean>`${team.ownerId} = ${userId}`.mapWith(Boolean),
-        seat: sql<boolean>`exists (
-          select 1 from ${seat}
-          where ${seat.teamId} = ${team.id} and ${seat.userId} = ${userId}
-        )`.mapWith(Boolean),
-      })
-      .from(team)
-      .innerJoin(purchase, eq(purchase.id, team.purchaseId))
-      .where(
-        and(
-          eq(purchase.status, "active"),
-          // Each side reads an index, so this reads the teams of the person
-          // and not all of them.
-          sql`(${team.ownerId} = ${userId} or ${team.id} in (
-            select ${seat.teamId} from ${seat} where ${seat.userId} = ${userId}
-          ))`,
-        ),
-      )
-      .orderBy(team.createdAt),
-    getUserInvitations(database, person),
-    getBillingCustomerId(database, userId),
-  ]);
-  return { personal, teams, invitations, billing: !!customerId };
 }

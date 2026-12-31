@@ -4,12 +4,31 @@ category: layout
 icon: panels-top-left
 ---
 
-## Overview
+import BarSpaceDetail from "#app/components/drawing/app-shell/bar-space.react.tsx";
+import CenteredColumnFigure from "#app/components/drawing/app-shell/centered-column.react.tsx";
+import NestingFigure from "#app/components/drawing/app-shell/nesting.react.tsx";
+import PageLinesSpread from "#app/components/drawing/app-shell/page-lines.react.tsx";
 
-These examples build complete page layouts with the Ariakit UI `Shell` components. Each example is a full page, so headers stick and sidebars scroll with the page. Open a preview in a new tab and resize the window to see how the sidebars fold at narrow widths.
+## Centered on the window, not on what’s left
 
-## Components
+A sidebar takes space from one side. A column that centers in the space that’s left ends up off to the other side, and it jumps each time the sidebar opens. `Shell` centers the column on the window, and spends the free space around it to keep it there. Narrow the window to see when that space runs out.
 
-`Shell` places a header, up to two sidebars per side, a main area, and a footer in one CSS grid. Put a `Shell` inside another `Shell` to give a sidebar the full page height beside the header. `ShellMain` holds an optional sticky `ShellMainHeader`, a `ShellMainIntro`, and a `ShellMainBody`. Set `$sticky={false}` on `ShellHeader` to let a sticky `ShellMainHeader` take the top of the page once the header scrolls away. Use `ShellPopout`, `ShellFeature`, `ShellWide`, and `ShellFull` to make content wider than the centered column. `ShellWide` stays centered on the content when an open sidebar offsets it, and `ShellFull` reaches both edges of the main area.
+<CenteredColumnFigure client:visible />
 
-`ShellStart`, `ShellCenter`, and `ShellEnd` place parts in `ShellHeader`, `ShellFooter`, and `ShellMainHeader`. To align content in these parts with the column in main, render `ShellContent` or a wider band instead of `ShellCenter`. The content aligns while it has room. If a side part needs more room, only the edge next to that part moves. Set `$size` on `ShellMain` to share its column with the bars. For a custom column or gutter, set the same `$maxWidth` on the bar, and set `$gutter` on the bar to the value of `$p` on `ShellMain`. Numbers follow the text of the element that they are on, so when `ShellMain` sets `$size`, use a CSS length such as `48rem` on both.
+## Five widths, one set of lines
+
+Text reads best in a narrow column, but a table or a picture needs more room. Main has named lines for that. Each band is wider than the one before it, and up to `ShellWide` they all share the center of the column. This page is an App Shell too, so these are its own lines, not a copy.
+
+<PageLinesSpread client:visible />
+
+## One number for the whole bar
+
+`$p` sets the space on three sides of the controls at once, so a button in the corner is as far from the top as from the side. The height of the bar follows, and so does everything that sticks below it.
+
+<BarSpaceDetail client:visible />
+
+## The outer shell reaches the top
+
+One shell puts the header across the page and everything else below it. To let a sidebar take the full height, or a banner scroll away, put a second `Shell` inside the first one. What sits in the outer shell gets the edge of the window.
+
+<NestingFigure client:visible />

@@ -1,13 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { openContents } from "./contents.e2e-helper.ts";
 import {
   getCard,
   getCode,
   getCodeButton,
-  openCode,
+  getPanelCode,
 } from "./preview-card-panel.e2e-helper.ts";
 import {
   COMBOBOX_GROUP_GUIDE,
@@ -709,6 +711,7 @@ test("preview cards wait for the reports of a page whose frame loads first", asy
 test("preview cards hover the trigger of an example that opens on hover", async ({
   page,
 }) => {
+  await routePhotos(page);
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
   const iframe = await waitForShownFrame(page, "Tooltip");
   await iframe.scrollIntoViewIfNeeded();
@@ -723,11 +726,11 @@ test("preview cards hover the trigger of an example that opens on hover", async 
   ).not.toBeFocused();
   // The pointer over the docs page does not reach the frame, so the tooltip
   // stays open. A move in the frame would hide it in a 0ms timer, and the
-  // tooltip would stay displayed for its 250ms exit transition and its 250ms
-  // display transition, so the wait crosses the timer and both transitions.
+  // tooltip would stay displayed for its 120ms exit transition, so the wait
+  // crosses both.
   await page.mouse.move(0, 0, { steps: 4 });
   await flushFrames(page);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(150);
   // A retrying assertion would also pass if the tooltip hid and showed again.
   expect(
     await preview.getByRole("tooltip", { name: "Notifications" }).isVisible(),
@@ -841,8 +844,7 @@ test("gallery tiles fill their row and scroll with it", async ({ page }) => {
 });
 
 // The lines of the grid are the edge of a gallery tile. A card outside a
-// gallery has no grid around it, so it has round corners and an edge of its
-// own.
+// gallery has no grid around it, so its crosshair draws its edge.
 test("a preview card outside a gallery has the edge of its own window", async ({
   page,
 }) => {
@@ -852,13 +854,10 @@ test("a preview card outside a gallery has the edge of its own window", async ({
   // The frame loads once it comes near the viewport.
   await card.scrollIntoViewIfNeeded();
   const iframe = await waitForShownFrame(page, "Combobox Group");
-  await expect(card).toHaveCSS("border-top-left-radius", "12px");
-  // The card clips its square parts, so the line below the bar reaches both
-  // sides.
-  await expect(card).toHaveCSS("overflow", "clip");
-  await expect(card.locator("[data-tile-bar]")).toHaveCSS(
-    "border-bottom-left-radius",
-    "0px",
+  await expect(card).toHaveCSS("border-top-left-radius", "0px");
+  await expect(card.locator("[data-tile-crosshair]")).not.toHaveCSS(
+    "box-shadow",
+    "none",
   );
   expect(await hasBrandEdge(card)).toBe(false);
   const inactiveBox = await card.boundingBox();
@@ -871,7 +870,8 @@ test("a preview card outside a gallery has the edge of its own window", async ({
   expect(activeBox?.width).toBe(inactiveBox?.width);
   expect(activeBox?.height).toBe(inactiveBox?.height);
 
-  await openCode(region);
+  await region.getByRole("button", { name: "Copy prompt" }).click();
+  await getPanelCode(region).waitFor();
   const openBox = await card.boundingBox();
   expect(openBox?.width).toBe(inactiveBox?.width);
   expect(openBox?.height).toBe(inactiveBox?.height);
@@ -899,25 +899,6 @@ test("a preview card outside a gallery shows a preview taller than the window", 
   const cardRect = await getRect(card);
   const viewportRect = await getRect(viewport);
   expect(viewportRect.bottom).toBeLessThanOrEqual(cardRect.bottom);
-});
-
-test("the corners of a preview card follow the theme radius, not the page text size", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
-  const region = page.getByRole("region", { name: "Combobox Group" });
-  const card = region.locator("[data-preview-card]");
-  const main = page.locator("main");
-  const radius = "border-top-left-radius";
-  await main.evaluate((element) => {
-    element.style.setProperty("font-size", "24px");
-  });
-  await expect(main).toHaveCSS("font-size", "24px");
-  await expect(card).toHaveCSS(radius, "12px");
-  await main.evaluate((element) => {
-    element.style.setProperty("--radius", "0px");
-  });
-  await expect(card).toHaveCSS(radius, "0px");
 });
 
 test("inline previews scroll only after focus moves into them", async ({
@@ -1174,7 +1155,7 @@ test("inline previews keep their padding around an example taller than the card"
   page,
 }) => {
   // The window is too short for the Slots example, so it scrolls in its card.
-  await page.setViewportSize({ width: 1440, height: 600 });
+  await page.setViewportSize({ width: 1440, height: 400 });
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const viewport = await getPreviewViewport(
     page.getByRole("region", { name: "Slots" }),
@@ -1288,7 +1269,9 @@ test("preview card links clicked while the page loads move focus to the card", a
     await released;
     await route.fulfill({ contentType: "text/javascript", body: "" });
   });
+  await routePhotos(page);
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
+  await openContents(page);
   await toc.getByRole("link", { name: "Keyboard Shortcuts" }).click();
   await expect(page).toHaveURL(/#shortcuts$/);
   // The card of the last link clicked takes the focus, even when its section

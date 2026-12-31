@@ -1,0 +1,4 @@
+{
+  "title": "Pin in the Fill Color",
+  "description": "Sets $filled and $split on a pin thumb, so a tall pin in the $fill color of its slider stands behind a small gap, as in the green one. $contrast on the thumb and on the fill keeps both at a contrast of 3:1 or more with the surface, in the same color. Use it for a flat look with one color, rather than the white pin of Split Thumb, which stands out more."
+}

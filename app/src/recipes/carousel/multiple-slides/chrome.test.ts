@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
 test("shows more slides as the width grows", async () => {
-  const carousel = page.getByRole("region", { name: "Templates" });
+  const carousel = page.getByRole("region", { name: "Meal ideas" });
   // The slides that fit whole in the viewport, which the basis classes set.
   const getWholeSlides = () => {
     const nodes = carousel.getByRole("group").elements();

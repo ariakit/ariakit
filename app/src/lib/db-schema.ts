@@ -203,6 +203,35 @@ export const customer = sqliteTable("customer", {
 });
 
 /**
+ * A completed checkout whose payment waits for a bank, so it has no purchase
+ * yet. The account shows it while it waits, and each visit of the buyer asks
+ * Stripe about it. The row goes away when the buyer gets the license. After a
+ * payment that failed it stays, because Stripe can send its events late, twice,
+ * and in any order, and the buyer must get one email.
+ */
+export const pendingCheckout = sqliteTable(
+  "pending_checkout",
+  {
+    // The id of the Checkout Session in the account of Ariakit FZ-LLC.
+    sessionId: text("session_id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Only TypeScript limits this value and the next one, as the comment of
+    // `status` in `purchase` explains.
+    license: text("license", { enum: licenses }).notNull(),
+    // A visit of the buyer can see that the payment was refused before the
+    // webhook does, and then only hides it. The webhook sends the email, and
+    // the buyer is notified after that.
+    status: text("status", { enum: ["waiting", "refused", "notified"] })
+      .default("waiting")
+      .notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (table) => [index("pending_checkout_userId_idx").on(table.userId)],
+);
+
+/**
  * A place in a team, which gives Plus while the purchase of the team is active.
  * A team has at most 10 seats and pending invitations together, so a statement
  * that adds either must count them in the same statement.
@@ -241,6 +270,12 @@ export const invitation = sqliteTable(
     email: text("email").notNull(),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
     createdAt: timestamp("created_at"),
+    // The person who sent the last email, who can have passed the team to
+    // another person since. Empty after a deletion of that account, and for an
+    // invitation from before this column.
+    invitedBy: text("invited_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
   },
   (table) => [
     uniqueIndex("invitation_teamId_email_uidx").on(table.teamId, table.email),

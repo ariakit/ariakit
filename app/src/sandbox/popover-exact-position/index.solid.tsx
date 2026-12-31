@@ -581,13 +581,257 @@ function RowMenu() {
   );
 }
 
-function TextShadow() {
+interface InlineTextProps {
+  label: string;
+  style: JSX.CSSProperties;
+  textStyle: JSX.CSSProperties;
+  fixed?: boolean;
+}
+
+// WebKit rounds the offset size of inline text outward. This font makes it more
+// than 1px larger than the text, whatever the font of the app is.
+const inlineFont = "16px / 1.5 Georgia, serif";
+
+const scaledStyle: JSX.CSSProperties = {
+  scale: "1.5",
+  "transform-origin": "0 0",
+};
+
+function InlineText(props: InlineTextProps) {
   return (
-    <div class="absolute" style={{ left: "700px", top: "100px" }}>
-      <span style={{ filter: "drop-shadow(0 1px 1px gray)" }}>
-        Text with a shadow
-        <PositionedPopover label="In text" left={0} top={40} fixed />
+    <div class="absolute" style={{ font: inlineFont, ...props.style }}>
+      <span style={props.textStyle}>
+        Text with a popover
+        <PositionedPopover
+          label={props.label}
+          left={0}
+          top={40}
+          fixed={props.fixed}
+        />
       </span>
+    </div>
+  );
+}
+
+function InlineTexts() {
+  const shadow = { filter: "drop-shadow(0 1px 1px gray)" };
+  return (
+    <>
+      <InlineText
+        label="In filtered text"
+        style={{ left: "700px", top: "100.5px" }}
+        textStyle={shadow}
+        fixed
+      />
+      <InlineText
+        label="In scaled text"
+        style={{ ...scaledStyle, left: "100px", top: "100.5px" }}
+        textStyle={shadow}
+        fixed
+      />
+      <InlineText
+        label="In zoomed text"
+        style={{ left: "320px", top: "320px", zoom: 1.25 }}
+        textStyle={shadow}
+        fixed
+      />
+      <InlineText
+        label="In relative text"
+        style={{ left: "1000px", top: "100.5px" }}
+        textStyle={{ position: "relative" }}
+      />
+      <InlineText
+        label="In enlarged text"
+        style={{ left: "1000px", top: "380.5px" }}
+        textStyle={{ position: "relative", zoom: 1.25 }}
+      />
+    </>
+  );
+}
+
+function EmptyBlocks() {
+  const style = { ...scaledStyle, top: "100.5px" };
+  const textStyle: JSX.CSSProperties = {
+    position: "relative",
+    "white-space": "nowrap",
+  };
+  return (
+    <>
+      <InlineText
+        label="Without height"
+        style={{ ...style, left: "100px", height: "0" }}
+        textStyle={textStyle}
+      />
+      <InlineText
+        label="Without width"
+        style={{ ...style, left: "500px", width: "0" }}
+        textStyle={textStyle}
+      />
+      <InlineText
+        label="Without size"
+        style={{ ...style, left: "900px", width: "0", height: "0" }}
+        textStyle={textStyle}
+      />
+    </>
+  );
+}
+
+function StretchedBlocks() {
+  // It has no scale, because Solid keeps the value of a spread object over a
+  // static one that comes after it.
+  const style: JSX.CSSProperties = {
+    position: "absolute",
+    top: "100px",
+    "transform-origin": "0 0",
+  };
+  return (
+    <>
+      <div
+        style={{
+          ...style,
+          left: "100px",
+          width: "100px",
+          height: "0",
+          scale: "1.5 1",
+        }}
+      >
+        <PositionedPopover label="Wide block" left={0} top={40} />
+      </div>
+      <div
+        style={{
+          ...style,
+          left: "700px",
+          width: "0",
+          height: "100px",
+          scale: "1 1.5",
+        }}
+      >
+        <PositionedPopover label="Tall block" left={0} top={40} />
+      </div>
+    </>
+  );
+}
+
+function TiltedBlock() {
+  return (
+    <div
+      class="absolute"
+      style={{
+        left: "300px",
+        top: "20px",
+        width: "600px",
+        height: "500px",
+        transform: "perspective(1000px) rotateX(10deg)",
+      }}
+    >
+      <PositionedPopover label="In tilted block" left={240} top={380} />
+    </div>
+  );
+}
+
+function Ruby() {
+  return (
+    <div
+      class="absolute"
+      style={{
+        font: inlineFont,
+        left: "400px",
+        top: "100.5px",
+        width: "200px",
+      }}
+    >
+      {/* It starts in the middle of a line and wraps between the words. */}
+      Some words first{" "}
+      <ruby lang="ja">
+        漢字<rt>kanji</rt>
+        <span class="relative">
+          漢字
+          <PositionedPopover label="In ruby" left={0} top={40} />
+        </span>
+        <rt>kanjikanji</rt>
+        漢字漢字漢<rt>kanji</rt>
+        漢字漢字<rt>kanji</rt>
+      </ruby>
+    </div>
+  );
+}
+
+interface ColumnsProps {
+  blockStyle?: JSX.CSSProperties;
+  textStyle?: JSX.CSSProperties;
+}
+
+function Columns(props: ColumnsProps) {
+  return (
+    <div
+      // Without this fill, the columns are too short for the scaled popover.
+      class="absolute columns-2 [column-fill:auto]"
+      style={{
+        font: inlineFont,
+        left: "400px",
+        top: "100.5px",
+        width: "610px",
+        height: "400px",
+      }}
+    >
+      {/* Taller than a column, so it continues in the next one. */}
+      <div style={props.blockStyle}>
+        <span style={props.textStyle ?? { position: "relative" }}>
+          Text in columns
+          <PositionedPopover label="In columns" left={0} top={40} />
+        </span>
+        <div style={{ height: "600px" }} />
+      </div>
+    </div>
+  );
+}
+
+function ScaledColumns() {
+  return <Columns blockStyle={scaledStyle} />;
+}
+
+function WideColumns() {
+  return <Columns blockStyle={{ ...scaledStyle, scale: "1.5 1" }} />;
+}
+
+function TallColumns() {
+  return <Columns blockStyle={{ ...scaledStyle, scale: "1 1.5" }} />;
+}
+
+/** The block contains the popover here, because its text isn't positioned. */
+function BlockColumns() {
+  return (
+    <Columns
+      // Firefox misplaces the popover when this block scales the x axis.
+      blockStyle={{ ...scaledStyle, scale: "1 1.5" }}
+      textStyle={{ position: "static" }}
+    />
+  );
+}
+
+function VerticalColumns() {
+  return (
+    <div
+      class="absolute columns-2 [column-fill:auto]"
+      style={{
+        font: inlineFont,
+        "writing-mode": "vertical-rl",
+        left: "400px",
+        top: "40px",
+        width: "400px",
+        height: "610px",
+      }}
+    >
+      {/* It moves the text near the end of the first column. */}
+      <div style={{ width: "240px" }} />
+      <div>
+        <span class="relative">
+          Text in columns
+          <PositionedPopover label="In columns" left={0} top={40} />
+        </span>
+      </div>
+      {/* It continues in the second column. */}
+      <div style={{ width: "600px" }} />
     </div>
   );
 }
@@ -642,7 +886,17 @@ const layouts = {
   "Zoomed page": ZoomedPage,
   Containers,
   "Row menu": RowMenu,
-  "Text shadow": TextShadow,
+  "Inline text": InlineTexts,
+  Columns,
+  "Scaled columns": ScaledColumns,
+  "Wide columns": WideColumns,
+  "Tall columns": TallColumns,
+  "Block columns": BlockColumns,
+  "Vertical columns": VerticalColumns,
+  "Empty blocks": EmptyBlocks,
+  "Stretched blocks": StretchedBlocks,
+  "Tilted block": TiltedBlock,
+  Ruby,
 };
 
 type LayoutName = keyof typeof layouts;

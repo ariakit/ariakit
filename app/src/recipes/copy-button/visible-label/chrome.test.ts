@@ -20,8 +20,14 @@ testClipboard(
     const after = getBox(copied);
     expect(after.width).toBe(before.width);
     // Both texts render at all times, so the width above stays the same even
-    // without the grid. Only a shared box proves that they share a cell.
-    expect(getBox(feedback)).toEqual(getBox(label));
+    // without the grid. Only boxes in the same place prove that they share a
+    // cell. The hidden text sits a bit lower, for the transition.
+    const feedbackBox = getBox(feedback);
+    const labelBox = getBox(label);
+    expect(feedbackBox.x).toBe(labelBox.x);
+    expect(feedbackBox.width).toBe(labelBox.width);
+    const rowOffset = Math.abs(feedbackBox.y - labelBox.y);
+    expect(rowOffset).toBeLessThan(feedbackBox.height / 2);
     const text = await clipboard.readText();
     expect(text).toBe("https://ariakit.com/invite/7f3k2");
     await expect.element(copy, { timeout: 4000 }).toBeVisible();

@@ -1,4 +1,8 @@
-import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
@@ -13,12 +17,14 @@ import {
   SkeletonLine,
 } from "@ariakit/ui/components/skeleton.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { getPhoto } from "../photos.ts";
 import { useRequest } from "./use-request.ts";
 
 const profile = {
   name: "Maya Chen",
   handle: "@maya",
   initials: "MC",
+  photo: "1494790108377-be9c29b29330",
   bio: "Designs accessible interfaces and writes about the web platform. Currently exploring color systems.",
   tags: ["Design systems", "Accessibility", "CSS"],
 };
@@ -41,7 +47,8 @@ export default function Example() {
         <div className="flex items-center gap-4">
           <SkeletonCircle className="size-14 shrink-0">
             <Avatar $layer="brand" $size={14}>
-              {user?.initials}
+              {user && <AvatarImage {...getPhoto(user.photo, 56)} />}
+              <AvatarFallback>{user?.initials}</AvatarFallback>
             </Avatar>
           </SkeletonCircle>
           <div className="grid min-w-0 flex-1 gap-2">

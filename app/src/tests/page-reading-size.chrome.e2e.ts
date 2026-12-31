@@ -11,15 +11,21 @@ test("reading pages set the default text in a 42em column beside smaller bars", 
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const prose = page
     .getByRole("main")
-    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose");
+    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose")
+    // The drawings split the text into more than one.
+    .first();
   await expect(prose).toHaveCSS("font-size", "16px");
   await expect(prose).toHaveCSS("row-gap", "20px");
   await expect(prose).toHaveCSS("width", "672px");
-  await expect(page.getByRole("navigation", { name: "Site" })).toHaveCSS(
-    "font-size",
-    "14px",
-  );
-  await expect(page.getByRole("banner")).toHaveCSS("font-size", "14px");
+  // The links of the site are larger than the text.
+  for (const name of ["Site", "Main"]) {
+    const navigation = page.getByRole("navigation", { name });
+    await expect(
+      navigation
+        .getByRole("link", { name: "Text Field" })
+        .or(navigation.getByRole("link", { name: "Recipes" })),
+    ).toHaveCSS("font-size", "18px");
+  }
 });
 
 test("reading pages pop code fences out of the 42em column", async ({
@@ -35,11 +41,12 @@ test("reading pages pop code fences out of the 42em column", async ({
   await expect(prose).toHaveCSS("width", "672px");
   // The popout tracks add 1rem on each side of the text column.
   await expect(fence).toHaveCSS("width", "704px");
-  // The popout band has square corners, and the block keeps its own radius.
+  // The code is in a square box, whose crosshairs mark its corners.
   await expect(fence.locator(".ui-code-block")).toHaveCSS(
     "border-radius",
-    "12px",
+    "0px",
   );
+  await expect(fence.locator("[data-crosshair]")).toHaveCount(1);
 });
 
 test("reading pages name the scroll area of untitled code", async ({
@@ -57,30 +64,36 @@ test("reading pages name the scroll area of untitled code", async ({
 test("reading pages lay out gallery tiles with only lines between them", async ({
   page,
 }) => {
-  // A gallery grid fills main with tiles, which only lines of 1px separate.
+  // A gallery grid fills main between its gutters with tiles, which only lines
+  // of 1px separate.
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const grid = page.locator(".preview-grid").first();
   await expect(grid).toHaveCSS("padding-inline-start", "0px");
   await expect(grid).toHaveCSS("column-gap", "1px");
 });
 
-test("reading pages use base text and the gutter of the shell's text on a phone", async ({
+test("reading pages use base text and a gutter of 1rem on a phone", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const prose = page
     .getByRole("main")
-    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose");
+    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose")
+    // The drawings split the text into more than one.
+    .first();
   await expect(prose).toHaveCSS("font-size", "16px");
   const box = await prose.boundingBox();
-  expect(box?.x).toBeCloseTo(14, 0);
-  expect(box?.width).toBeCloseTo(362, 0);
+  expect(box?.x).toBeCloseTo(16, 0);
+  expect(box?.width).toBeCloseTo(358, 0);
 });
 
 for (const { name, path } of [
   { name: "guide code", path: "/react/components/styling/" },
-  { name: "API reference types", path: "/react/components/separator/" },
+  {
+    name: "API reference types",
+    path: "/react/components/separator/separator/",
+  },
 ]) {
   test(`${name} stays inside the body`, async ({ page }) => {
     await gotoAndSettle(page, path);
