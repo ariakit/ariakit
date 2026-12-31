@@ -49,7 +49,7 @@ const isReact18 = reactVersion.startsWith("18.");
 
 const react19Tests = [
   // These previews use React 19 APIs or depend on React Router 8.
-  "app/src/docs/styles/utilities/ak-frame/{concentric-radius,glider-radius}/**",
+  "app/src/docs/styles/**",
   "app/src/plus/recipes/code-block/browser-highlighting/**",
   "app/src/recipes/navigation/**",
   "app/src/recipes/tabs/react-router/**",
