@@ -177,7 +177,9 @@ export default function ConcentricRadius() {
             // The frames have no edge, so they keep their colors for a person
             // who asks for more contrast. The text names the radii of Tailwind,
             // so they stay when the Theme panel changes the ones of the site.
-            className="ak-layer ak-layer-canvas [--contrast:0] [--radius:4px] relative overflow-clip"
+            // The frames are absolute, so where the page fits its content, only
+            // this width makes room for them.
+            className="ak-layer ak-layer-canvas [--contrast:0] [--radius:4px] relative w-4xl max-w-full overflow-clip"
             style={{ height: HEIGHT }}
           >
             <div
