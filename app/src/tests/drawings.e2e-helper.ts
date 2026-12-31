@@ -28,18 +28,6 @@ export async function getContrasts(figure: Locator) {
   return texts.map((text) => Number.parseFloat(text));
 }
 
-/** Scrolls to a drawing of a page, and waits until it works. */
-export async function showDrawing(page: Page, name: string) {
-  const figure = page.getByRole("figure", { name });
-  await figure.scrollIntoViewIfNeeded();
-  // The labels show once an effect of the drawing measured it. The effects that
-  // listen to the wheel run before that one, but after Astro marks the island
-  // as hydrated. The script loads at the same time as the examples near it, so
-  // it can take longer than an assertion waits.
-  await expect(getLabels(figure).first()).toBeVisible({ timeout: 15_000 });
-  return figure;
-}
-
 /** Scrolls to a contrast drawing of a page, and waits until it works. */
 export async function showContrastDrawing(page: Page, name: string) {
   const figure = page.getByRole("figure", { name });
@@ -49,6 +37,18 @@ export async function showContrastDrawing(page: Page, name: string) {
   await expect
     .poll(async () => (await getContrasts(figure))[0], { timeout: 15_000 })
     .toBeGreaterThan(0);
+  return figure;
+}
+
+/** Scrolls to a drawing of a page, and waits until it works. */
+export async function showDrawing(page: Page, name: string) {
+  const figure = page.getByRole("figure", { name });
+  await figure.scrollIntoViewIfNeeded();
+  // The labels show once an effect of the drawing measured it. The effects that
+  // listen to the wheel run before that one, but after Astro marks the island
+  // as hydrated. The script loads at the same time as the examples near it, so
+  // it can take longer than an assertion waits.
+  await expect(getLabels(figure).first()).toBeVisible({ timeout: 15_000 });
   return figure;
 }
 
