@@ -238,22 +238,22 @@ function useSliderInput({
     const nearest = getNearestSliderValue(Number(firstValue), limits);
     return getSliderRatio(nearest, limits);
   });
-  // The field rounds its value like the input. Reading the input too would
-  // render all marks a second time for each step.
-  const inField = fieldValue != null;
-  const ratio = inField ? getSliderRatio(fieldValue, limits) : inputRatio;
+  const ratio =
+    fieldValue == null ? inputRatio : getSliderRatio(fieldValue, limits);
 
   // Read the input after it rounds the value to the step, and again when the
   // value props or the range change. An input that the user has not changed
-  // follows a new defaultValue. The position is also a dependency, because
-  // React puts a controlled value back after this effect when the user moved
-  // the slider before hydration.
+  // follows a new defaultValue. When the user moved a controlled slider before
+  // hydration, React puts the value back in the next render, so the position is
+  // also a dependency. The field rounds its value like the input, so a new
+  // value does not render all marks a second time.
   useSafeLayoutEffect(() => {
-    if (inField) return;
     const input = inputRef.current;
     if (!input) return;
-    setInputRatio(getInputRatio(input));
-  }, [inField, inputRatio, value, defaultValue, min, max, step]);
+    const nextRatio = getInputRatio(input);
+    if (nextRatio === ratio) return;
+    setInputRatio(nextRatio);
+  }, [ratio, value, defaultValue, min, max, step]);
 
   useFormReset(inputRef, field?.resetValues[index], () => {
     if (field) {
@@ -1032,6 +1032,17 @@ export function SliderValueInput({
     if (value !== last.value) {
       setDraft(null);
     }
+  }, [draft, value]);
+
+  // React keeps the text that people typed before hydration, and the draft does
+  // not have it.
+  useSafeLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    if (draft != null) return;
+    if (value == null) return;
+    if (input.valueAsNumber === value) return;
+    input.value = `${value}`;
   }, [draft, value]);
 
   const getValue = (input: HTMLInputElement) => {

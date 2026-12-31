@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import { createElement } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -5,8 +6,26 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent, commands } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
 import { tabTo } from "#app/test-utils/browser/ariakit-ui.ts";
-import { SliderLimit } from "./index.react.tsx";
+import { SliderLimit, SliderValueInputForm } from "./index.react.tsx";
 import { getCenterX, getThumb, getTrack } from "./slider.test-helper.ts";
+
+/**
+ * Shows the server markup of a component, which `hydrate` makes interactive.
+ */
+function renderServerMarkup(component: ComponentType) {
+  // React 18 logs an error for each layout effect on the server.
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => consoleError.mockRestore());
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(createElement(component));
+  document.body.append(container);
+  onTestFinished(() => container.remove());
+  const hydrate = () => {
+    const root = hydrateRoot(container, createElement(component));
+    onTestFinished(() => root.unmount());
+  };
+  return { scope: page.elementLocator(container), hydrate };
+}
 
 test("moves the thumb with a controlled value", async () => {
   const scope = page.getByRole("article", { name: "Value" });
@@ -44,25 +63,38 @@ test("keeps the thumb at a value that the parent limits", async () => {
   expect(getCenterX(thumb)).toBeCloseTo(atLimit, 0);
 });
 
-// React puts the controlled value back when it hydrates the input.
-test("draws the controlled value after a change before hydration", async () => {
-  // React 18 logs an error for each layout effect on the server.
-  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => consoleError.mockRestore());
-  const container = document.createElement("div");
-  container.innerHTML = renderToString(createElement(SliderLimit));
-  document.body.append(container);
-  onTestFinished(() => container.remove());
-  const slider = page.elementLocator(container).getByRole("slider");
-  const initial = getCenterX(getThumb(slider));
-  slider.element().focus();
-  await userEvent.keyboard("{End}");
-  await expect.element(slider).toHaveValue("100");
+// Neither the parent nor the field knows the value from before hydration.
+const hydrated = [
+  { title: "a controlled slider", component: SliderLimit, value: "60" },
+  { title: "a slider field", component: SliderValueInputForm, value: "20" },
+];
 
-  const root = hydrateRoot(container, createElement(SliderLimit));
-  onTestFinished(() => root.unmount());
-  await expect.element(slider).toHaveValue("60");
-  await expect.poll(() => getCenterX(getThumb(slider))).toBeCloseTo(initial, 0);
+for (const { title, component, value } of hydrated) {
+  test(`keeps the value of ${title} after a change before hydration`, async () => {
+    const { scope, hydrate } = renderServerMarkup(component);
+    const slider = scope.getByRole("slider");
+    const initial = getCenterX(getThumb(slider));
+    slider.element().focus();
+    await userEvent.keyboard("{End}");
+    await expect.element(slider).toHaveValue("100");
+
+    hydrate();
+    await expect.element(slider).toHaveValue(value);
+    await expect
+      .poll(() => getCenterX(getThumb(slider)))
+      .toBeCloseTo(initial, 0);
+  });
+}
+
+test("shows the value of the field after typing before hydration", async () => {
+  const { scope, hydrate } = renderServerMarkup(SliderValueInputForm);
+  const input = scope.getByRole("spinbutton");
+  const slider = scope.getByRole("slider");
+  await input.fill("55");
+  hydrate();
+  await expect.element(input).toHaveValue(20);
+  await input.fill("55");
+  await expect.element(slider).toHaveValue("55");
 });
 
 test("submits the value and moves the thumb back on a form reset", async () => {

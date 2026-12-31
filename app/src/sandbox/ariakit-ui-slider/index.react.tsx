@@ -273,7 +273,7 @@ function SliderResetForm() {
 }
 
 // Escape resets the form while the input still has the focus and its text.
-function SliderValueInputForm() {
+export function SliderValueInputForm() {
   return (
     <form
       onKeyDown={(event) => {
