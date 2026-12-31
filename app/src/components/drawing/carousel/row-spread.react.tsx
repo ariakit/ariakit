@@ -14,7 +14,7 @@ import {
 import { useRef, useState } from "react";
 import { Choice } from "../controls.react.tsx";
 import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
-import { Guide, Hatch, Lines, Outline, Span, Tag } from "../marks.react.tsx";
+import { Guide, Hidden, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import { getBox, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
 import type { Step } from "./row.react.tsx";
@@ -62,12 +62,10 @@ export default function RowSpread() {
           const after = Math.max(card.left, drawing.view.right);
           return (
             <g key={index}>
-              {before > card.left && (
-                <Hidden box={card} from={card.left} to={before} />
-              )}
-              {after < card.right && (
-                <Hidden box={card} from={after} to={card.right} />
-              )}
+              <Hidden box={{ ...card, width: before - card.left }} />
+              <Hidden
+                box={{ ...card, left: after, width: card.right - after }}
+              />
             </g>
           );
         })}
@@ -196,28 +194,6 @@ export default function RowSpread() {
         </p>
       </DrawingControls>
     </Drawing>
-  );
-}
-
-interface HiddenProps {
-  box: { top: number; height: number };
-  from: number;
-  to: number;
-}
-
-/** The part of a card that the row hides. */
-function Hidden({ box, from, to }: HiddenProps) {
-  const part = {
-    left: from,
-    width: to - from,
-    top: box.top,
-    height: box.height,
-  };
-  return (
-    <>
-      <Hatch box={part} tone="quiet" />
-      <Outline box={part} tone="quiet" dashed />
-    </>
   );
 }
 

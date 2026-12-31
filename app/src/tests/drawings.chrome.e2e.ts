@@ -350,3 +350,224 @@ test("a press scrolls the row by the distance in the drawing", async ({
     }
   }
 });
+
+// The sentences of the tab drawings come from the sizes that the drawings set,
+// and the values from the components. These tests fail when the two drift
+// apart.
+
+test("the folder drawing gives the space to the curve, then to the corner", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  const figure = await showDrawing(page, "folder tab");
+  const space = figure.getByRole("slider", { name: "Space before the first" });
+  const result = figure.getByRole("status");
+  const cases = [
+    { space: 0, labels: ["space 0", "corner 0"], text: "one straight side" },
+    {
+      space: 9,
+      labels: ["space 9", "curve 12", "corner 0"],
+      text: "The edge cuts the curve after 11px",
+    },
+    {
+      space: 10,
+      labels: ["space 10", "curve 12", "corner 0"],
+      text: "No space is left for the corner",
+    },
+    {
+      space: 16,
+      labels: ["space 16", "curve 12", "corner 5"],
+      text: "The corner gets the rest, 5px",
+    },
+    {
+      space: 22,
+      labels: ["space 22", "curve 12", "corner 11"],
+      text: "The corner gets the rest, 11px",
+    },
+    {
+      space: 23,
+      labels: ["space 23", "curve 12", "corner 12"],
+      text: "both whole",
+    },
+  ];
+  for (const { space: value, labels, text } of cases) {
+    await space.fill(String(value));
+    await expect(getLabels(figure)).toHaveText(labels);
+    await expect(result).toContainText(text);
+  }
+
+  await figure.getByRole("radio", { name: "Shrink both" }).check();
+  await expect(result).toContainText("both whole");
+  await space.fill("11");
+  await expect(getLabels(figure)).toHaveText([
+    "space 11",
+    "curve 6",
+    "corner 6",
+  ]);
+  await expect(result).toHaveText(
+    "Both shrink to share the space: 6px for the curve, 6px for the corner.",
+  );
+
+  await figure.getByRole("tab", { name: "Team" }).click();
+  await expect(getLabels(figure)).toHaveText([
+    "space 11",
+    "curve 12",
+    "corner 12",
+  ]);
+  await expect(result).toContainText("far from the corner");
+});
+
+test("the strip drawing says why each corner is square or round", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  const figure = await showDrawing(page, "strip of tabs");
+  const scroll = figure.getByRole("slider", { name: "Scrolled" });
+  const result = figure.getByRole("status");
+  const corners = getLabels(figure).filter({ hasText: /^corner/ });
+
+  await expect(corners).toHaveText(["corner 0", "corner 12"]);
+  await expect(result).toContainText("share a straight side");
+  await scroll.fill("18");
+  await expect(corners).toHaveText(["corner 6", "corner 12"]);
+  await expect(result).toContainText("turns round at the same pace");
+  await scroll.fill("60");
+  await expect(corners).toHaveText(["corner 12", "corner 12"]);
+  await expect(result).toContainText("so the corner is round.");
+
+  await figure.getByRole("radio", { name: "Middle" }).check();
+  await expect(result).toContainText("both corners stay round");
+  await expect(corners).toHaveText(["corner 12", "corner 12"]);
+
+  await figure.getByRole("radio", { name: "Last" }).check();
+  await expect(result).toContainText("leaves room after the last tab");
+  await expect(corners).toHaveText(["corner 12", "corner 12"]);
+  const max = Number(await scroll.getAttribute("max"));
+  await scroll.fill(String(max - 13));
+  await expect(corners).toHaveText(["corner 12", "corner 0"]);
+  await expect(result).toContainText("it’s square until the fade hides");
+  await scroll.fill(String(max - 60));
+  await expect(corners).toHaveText(["corner 12", "corner 12"]);
+  await expect(result).toContainText("round again");
+});
+
+// Finds the corners of the frame of a sticky tab row that aren't on its outline
+// in the drawing.
+function getMissedCorners(figure: Locator) {
+  return figure.evaluate((element) => {
+    const row = element.querySelector(".ui-tab-row");
+    const line = element.querySelector<SVGPathElement>(
+      "svg > path[stroke-width='2']",
+    );
+    if (!row || !line) return ["no frame"];
+    const frame = getComputedStyle(row, "::after");
+    const rowRect = row.getBoundingClientRect();
+    const stage = line.ownerSVGElement?.getBoundingClientRect();
+    const read = (value: string) => Number.parseFloat(value) || 0;
+    const left = rowRect.left - (stage?.left ?? 0) + read(frame.left);
+    const top = rowRect.top - (stage?.top ?? 0) + read(frame.top);
+    const right = left + read(frame.width);
+    const bottom = top + read(frame.height);
+    // The middle of the curve of a corner is this part of its radius away from
+    // both sides.
+    const inset = 1 - Math.SQRT1_2;
+    const corners = {
+      topLeft: [left, top, frame.borderTopLeftRadius, 1, 1],
+      topRight: [right, top, frame.borderTopRightRadius, -1, 1],
+      bottomRight: [right, bottom, frame.borderBottomRightRadius, -1, -1],
+      bottomLeft: [left, bottom, frame.borderBottomLeftRadius, 1, -1],
+    } as const;
+    return Object.entries(corners).flatMap(([name, [x, y, radius, h, v]]) => {
+      const distance = read(radius) * inset + 0.5;
+      const point = new DOMPoint(x + distance * h, y + distance * v);
+      return line.isPointInStroke(point) ? [] : [`${name} ${radius}`];
+    });
+  });
+}
+
+test("the tab row drawing keeps the row and the frame in place", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  const figure = await showDrawing(page, "tab row that stays");
+  const list = figure.getByRole("tablist", { name: "Recipes" });
+  const scroll = figure.getByRole("slider", { name: "Scrolled" });
+  const steps = figure.getByRole("checkbox");
+  const value = getLabels(figure).filter({ hasText: /^\d+$/ });
+  const listRect = await getRect(list);
+  const frameHeight = await value.textContent();
+
+  await scroll.press("End");
+  await expect(figure.getByText("hidden", { exact: true })).toHaveCount(1);
+  await flushFrames(page);
+  await expect(value).toHaveText(frameHeight ?? "");
+  expect((await getRect(list)).top).toBeCloseTo(listRect.top, 0);
+
+  // The outline goes over each corner of the frame, also of the small ones that
+  // it has when the tabs touch the edge of the window.
+  const space = figure.getByRole("slider", { name: "Space around" });
+  for (const value of ["0", "2"]) {
+    await space.fill(value);
+    // The outline is whole once the drawing has drawn it.
+    await expect.poll(() => getMissedCorners(figure)).toEqual([]);
+  }
+
+  // The focus goes back up to a step that the row covers, and the scroll
+  // padding brings the step below the row.
+  await steps.last().focus();
+  for (let i = 1; i < (await steps.count()); i++) {
+    await page.keyboard.press("Shift+Tab");
+    const step = await getRect(figure.locator(":focus"));
+    expect(step.top).toBeGreaterThan(listRect.bottom);
+  }
+
+  // The space around the tabs is above the row and below the frame.
+  await figure.getByRole("button", { name: /^Cover/ }).click();
+  await space.fill("4");
+  await expect(value.last()).toHaveText("16");
+});
+
+for (const width of [320, 768]) {
+  test(`the tab drawings have room for their values at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, "/react/recipes/tabs/");
+    const folder = await showDrawing(page, "folder tab");
+    for (const [value, count] of [
+      ["0", 2],
+      ["6", 3],
+      ["24", 3],
+    ] as const) {
+      await folder.getByRole("slider").fill(value);
+      await expectReadableLabels(page, folder, count);
+    }
+
+    const strip = await showDrawing(page, "strip of tabs");
+    for (const name of ["First", "Middle", "Last"]) {
+      await strip.getByRole("radio", { name }).check();
+      await flushFrames(page);
+      // The names of the hidden tabs show where they have room.
+      const count = await getLabels(strip).count();
+      expect(count).toBeGreaterThanOrEqual(2);
+      await expectReadableLabels(page, strip, count);
+      // The sizes of the corners are beside the panel, not over its text.
+      const panel = await getRect(strip.locator(".ui-tab-panels"));
+      const sizes = getLabels(strip).filter({ hasText: /^(corner )?\d+$/ });
+      expect((await getRect(sizes.first())).right).toBeLessThan(panel.left);
+      expect((await getRect(sizes.last())).left).toBeGreaterThan(panel.right);
+    }
+
+    const sticky = await showDrawing(page, "tab row that stays");
+    for (const [name, count] of [
+      ["Row", 2],
+      ["Frame", 2],
+      ["Cover", 3],
+      ["Scroll padding", 2],
+    ] as const) {
+      const part = sticky.getByRole("button", { name: new RegExp(`^${name}`) });
+      await part.click();
+      await expectReadableLabels(page, sticky, count);
+    }
+  });
+}
