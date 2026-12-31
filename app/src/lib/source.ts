@@ -30,15 +30,18 @@ import {
   getNextjsEntryFile,
   isNextjsConventionFile,
 } from "./nextjs.ts";
+import { isInDirectory } from "./path.ts";
 import {
   isFreeFile,
   isPlusFile,
   isSandboxFile,
   PLUS_DIR,
 } from "./plus-folder.ts";
-import { getPreviewCodeLines } from "./preview-code.ts";
+import { getPreviewCode, getPreviewCodeLines } from "./preview-code.ts";
+import { COMPONENTS_PREVIEW_KIND } from "./preview-config.ts";
 import { getPreviewIdFromDir, isPlusPreview } from "./preview-discovery.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
+import { getComponentCode } from "./source-component.ts";
 import {
   findImportCycle,
   getInlinedCompanionFiles,
@@ -142,6 +145,12 @@ export interface Source {
    * for it.
    */
   plusLines?: number;
+  /**
+   * The code that a component page shows, which has only the elements of the
+   * example, without imports and styles. Only an example of a component page
+   * has it.
+   */
+  componentCode?: string;
 }
 
 /** All files of an example and their packages, for a version of the CLI. */
@@ -1163,6 +1172,22 @@ async function collectEntryFile(context: SourceContext, id: string) {
   return { fileName: key, code: shown.content };
 }
 
+/** Returns the code of an example as the page of its component shows it. */
+async function collectComponentCode(context: SourceContext, id: string) {
+  const { file, imports } = await loadSourceFileCached(context, id);
+  const { content } = file;
+  const code = getComponentCode({ file: id, content, imports });
+  const formatted = await format(basename(id), code, FORMAT_OPTIONS);
+  // `getComponentCode` edits the text of the example, so an error can only mean
+  // that it made wrong code.
+  if (formatted.errors.length) {
+    const [error] = formatted.errors;
+    throw new Error(`The simple code of ${id} is not valid: ${error?.message}`);
+  }
+  // The elements are a statement for the formatter, which ends it.
+  return getPreviewCode(formatted.code).replace(/;$/, "");
+}
+
 /**
  * Custom plugin that gives the code of an example to the panel of its card. The
  * source name of an entry in one of the preview `roots` is its preview id.
@@ -1204,6 +1229,10 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
       const source: Source = isPlus
         ? { name, fileName, code: "", plusLines: getPreviewCodeLines(code) }
         : { name, fileName, code };
+      const root = roots.find(({ dir }) => isInDirectory(entry, dir));
+      if (!isPlus && root?.kind === COMPONENTS_PREVIEW_KIND) {
+        source.componentCode = await collectComponentCode(this, entry);
+      }
       return `export default ${JSON.stringify(source)};`;
     },
   };

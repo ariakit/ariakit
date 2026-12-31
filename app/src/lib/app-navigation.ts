@@ -52,7 +52,9 @@ async function getEntryLinks(type: EntrySection) {
         icon: entry.data.icon,
         current: false,
         category: recipe?.category,
-        count: examples.length,
+        // The example of a component page isn't in a gallery, so the page of a
+        // component without recipes has none to count.
+        count: examples.length || undefined,
         plus: recipe?.plus,
       };
     }),

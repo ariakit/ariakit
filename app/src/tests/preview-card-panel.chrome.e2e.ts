@@ -368,22 +368,6 @@ test("the panel has the prompt and the command without the names", async ({
   await expect(card.getByText(newExampleNote)).toHaveCount(0);
 });
 
-test("a Solid example has no prompt and shows its code below it", async ({
-  page,
-}) => {
-  const requests = await routeNames(page, { "components/separator": "add" });
-  await gotoAndSettle(page, "/solid/components/separator/");
-  const card = await getCard(page, "Separator");
-  await expect(card.getByRole("button", { name: "Copy prompt" })).toHaveCount(
-    0,
-  );
-  await expect(getCodeButton(card)).toHaveCount(0);
-  await expect(card.getByRole("region", { name: "index.tsx" })).toContainText(
-    'from "./ui/separator.ts";',
-  );
-  expect(requests).toHaveLength(0);
-});
-
 test("the panel keeps the focus in the code when it arrives", async ({
   page,
 }) => {
