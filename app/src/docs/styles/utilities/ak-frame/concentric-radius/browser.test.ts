@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { getLightness, paint } from "#app/components/drawing/color.ts";
+import { flushFrames } from "#app/test-utils/browser.ts";
 import {
   expectCorner,
   getDrawingValues,
@@ -101,4 +102,13 @@ test("keeps the frames apart when a person asks for more contrast", async () => 
     getLightness(paint(getComputedStyle(frame.element()).backgroundColor)),
   );
   expect(Math.abs(outerLightness - innerLightness)).toBeGreaterThan(5);
+});
+
+test("keeps the radii that its text names with a rounder theme", async () => {
+  const root = document.documentElement;
+  root.style.setProperty("--radius", "0.5em");
+  onTestFinished(() => void root.style.removeProperty("--radius"));
+  // The drawing measures on the next frame, and renders after it.
+  await flushFrames(3);
+  await expect.poll(getDrawingValues).toEqual(["16px", "8px", "8px"]);
 });

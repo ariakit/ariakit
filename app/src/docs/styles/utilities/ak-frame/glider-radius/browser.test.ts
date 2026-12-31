@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
 import {
   expectCorner,
   getDrawingValues,
@@ -50,6 +51,15 @@ test("adds the padding of the list to the radius of the tabs", async () => {
 test("follows the box to the selected tab", async () => {
   await expectTab("Members");
   await expectTab("Activity");
+  await expect.poll(getDrawingValues).toEqual(["16px", "12px"]);
+});
+
+test("keeps the radius of the tabs with a rounder theme", async () => {
+  const root = document.documentElement;
+  root.style.setProperty("--radius", "0.5em");
+  onTestFinished(() => void root.style.removeProperty("--radius"));
+  // The drawing measures on the next frame, and renders after it.
+  await flushFrames(3);
   await expect.poll(getDrawingValues).toEqual(["16px", "12px"]);
 });
 

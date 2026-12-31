@@ -175,8 +175,9 @@ export default function ConcentricRadius() {
         <Stage ref={stageRef} overlay={overlay}>
           <div
             // The frames have no edge, so they keep their colors for a person
-            // who asks for more contrast.
-            className="ak-layer ak-layer-canvas [--contrast:0] relative overflow-clip"
+            // who asks for more contrast. The text names the radii of Tailwind,
+            // so they stay when the Theme panel changes the ones of the site.
+            className="ak-layer ak-layer-canvas [--contrast:0] [--radius:4px] relative overflow-clip"
             style={{ height: HEIGHT }}
           >
             <div

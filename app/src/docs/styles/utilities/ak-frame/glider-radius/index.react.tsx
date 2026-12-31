@@ -108,7 +108,9 @@ export default function GliderRadius() {
       <DrawingBox>
         <Stage ref={stageRef} overlay={overlay}>
           <div
-            className="grid place-items-center overflow-clip"
+            // The page names the radius of a tab, so it stays when the Theme
+            // panel changes the ones of the site.
+            className="[--radius:4px] grid place-items-center overflow-clip"
             style={{ height: HEIGHT }}
           >
             <div className="w-max" style={{ transform: `scale(${scale})` }}>
