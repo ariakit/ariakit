@@ -29,8 +29,12 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { matchSorter, rankings } from "match-sorter";
-import type { ComponentPropsWithoutRef } from "react";
-import { forwardRef, useDeferredValue, useMemo, useState } from "react";
+import {
+  useDeferredValue,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 interface Article {
   id: string;
@@ -92,36 +96,29 @@ const articles: Article[] = [
   },
 ];
 
-interface ArticleLinkProps extends ComponentPropsWithoutRef<"a"> {
-  onOpen: () => void;
+function subscribeToHash(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
 }
 
 /**
- * A link that opens an article without a page load. In an app, use the link of
- * the router, which does the same.
+ * Returns the article in the address of the page, so a link also works in a new
+ * tab. In an app, get it from the router.
  */
-const ArticleLink = forwardRef<HTMLAnchorElement, ArticleLinkProps>(
-  function ArticleLink({ onOpen, onClick, ...props }, ref) {
-    return (
-      <a
-        {...props}
-        ref={ref}
-        onClick={(event) => {
-          onClick?.(event);
-          if (event.defaultPrevented) return;
-          // The browser opens a new tab.
-          if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-          event.preventDefault();
-          onOpen();
-        }}
-      />
-    );
-  },
-);
+function useArticle() {
+  const hash = useSyncExternalStore(
+    subscribeToHash,
+    () => window.location.hash,
+    // The browser doesn't send this part of the address to the server.
+    () => "",
+  );
+  const article = articles.find((article) => hash === `#${article.id}`);
+  return article ?? articles.find((article) => article.id === "invite-people");
+}
 
 export default function Example() {
   const [value, setValue] = useState("");
-  const [articleId, setArticleId] = useState("invite-people");
+  const article = useArticle();
   const deferredValue = useDeferredValue(value);
   const matches = useMemo(
     () =>
@@ -134,7 +131,6 @@ export default function Example() {
     [deferredValue],
   );
   const empty = matches.length === 0;
-  const article = articles.find((item) => item.id === articleId);
   return (
     <Frame
       $lighten
@@ -170,18 +166,12 @@ export default function Example() {
               {matches.map((article) => (
                 <ComboboxItem
                   key={article.id}
-                  render={
-                    <ArticleLink
-                      href={`#${article.id}`}
-                      onOpen={() => {
-                        setArticleId(article.id);
-                        setValue("");
-                      }}
-                    />
-                  }
+                  render={<a href={`#${article.id}`} />}
                   // The title is for the highlight, not for the input.
                   value={article.title}
                   setValueOnClick={false}
+                  // Not when the article opens in a new tab.
+                  resetValueOnSelect
                   hideOnClick
                 >
                   <ComboboxItemSlot aria-hidden $ink={60} $rowSpan={2}>
