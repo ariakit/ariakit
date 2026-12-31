@@ -1212,14 +1212,18 @@ test("the page shows the price that a buyer pays, before the checkout", async ()
 
 test("a visit settles the payments that waited for a bank", async () => {
   using client = new DatabaseSync(":memory:");
-  const queries: string[] = [];
-  const database = createDatabase(client, async (time, sql) => {
-    if (time !== "before") return;
-    queries.push(sql);
-  });
+  const statuses: Record<string, string> = {
+    cs_waits: "processing",
+    cs_paid: "succeeded",
+    cs_failed: "requires_payment_method",
+    cs_canceled: "canceled",
+    // The money is there, and the session does not say so yet.
+    cs_late: "succeeded",
+  };
+  const database = createDatabase(client);
   await addPrices(database);
   await database.insert(pendingCheckout).values(
-    ["cs_waits", "cs_paid", "cs_failed", "cs_lost"].map((sessionId) => ({
+    [...Object.keys(statuses), "cs_lost"].map((sessionId) => ({
       sessionId,
       userId: "ada",
       license: "personal" as const,
@@ -1240,11 +1244,7 @@ test("a visit settles the payments that waited for a bank", async () => {
       payment_intent: {
         id: `pi_${id}`,
         object: "payment_intent",
-        status: paid
-          ? "succeeded"
-          : id === "cs_waits"
-            ? "processing"
-            : "requires_payment_method",
+        status: statuses[`${id}`],
       },
       currency: "usd",
       amount_subtotal: 26700,
@@ -1252,8 +1252,15 @@ test("a visit settles the payments that waited for a bank", async () => {
     };
   });
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const sendRefusal = vi.fn(async () => {});
   const settle = (userId: string) =>
-    settlePendingCheckouts({ database, stripe, userId, waitUntil: () => {} });
+    settlePendingCheckouts({
+      database,
+      stripe,
+      userId,
+      sendRefusal,
+      waitUntil: () => {},
+    });
   // Most people have none, and then this does not wait for Stripe.
   await settle("bob");
   expect(requests).toEqual([]);
@@ -1263,14 +1270,83 @@ test("a visit settles the payments that waited for a bank", async () => {
     .select({ id: pendingCheckout.sessionId })
     .from(pendingCheckout);
   // Nobody knows about the lost one yet, so the next visit asks again.
-  expect(rows.map(({ id }) => id).sort()).toEqual(["cs_lost", "cs_waits"]);
+  expect(rows.map(({ id }) => id).sort()).toEqual([
+    "cs_late",
+    "cs_lost",
+    "cs_waits",
+  ]);
   expect(await database.select().from(purchase)).toEqual([
     expect.objectContaining({ userId: "ada", stripePaymentId: "pi_cs_paid" }),
   ]);
-  // One for the paid one, and one for the one that failed.
-  const isDelete = (sql: string) =>
-    sql.startsWith('delete from "pending_checkout"');
-  expect(queries.filter(isDelete)).toHaveLength(2);
+  const refused = ["cs_failed", "cs_canceled"].map((id) => [
+    {
+      email: "ada@example.com",
+      license: "personal",
+      session: expect.objectContaining({ id }),
+    },
+  ]);
+  expect(sendRefusal.mock.calls).toHaveLength(2);
+  expect(sendRefusal.mock.calls).toEqual(expect.arrayContaining(refused));
+  log.mockRestore();
+});
+
+test("a payment that failed leaves the account once", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  const save = () =>
+    database
+      .insert(pendingCheckout)
+      .values({ sessionId: "cs_1", userId: "ada", license: "personal" });
+  let paymentStatus = "requires_payment_method";
+  let onRequest = async () => {};
+  const { stripe } = createFakeStripe(async () => {
+    await onRequest();
+    return {
+      id: "cs_1",
+      object: "checkout.session",
+      status: "complete",
+      payment_status: "unpaid",
+      payment_intent: {
+        id: "pi_1",
+        object: "payment_intent",
+        status: paymentStatus,
+      },
+      currency: "usd",
+      amount_subtotal: 26700,
+      metadata: { user_id: "ada", license: "personal" },
+    };
+  });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const sendRefusal = vi.fn(async () => {});
+  const settle = () =>
+    settlePendingCheckouts({
+      database,
+      stripe,
+      userId: "ada",
+      sendRefusal,
+      waitUntil: () => {},
+    });
+
+  // An address that refuses every email does not keep the payment.
+  await save();
+  sendRefusal.mockRejectedValueOnce(new Error("suppressed"));
+  await settle();
+  expect(await database.$count(pendingCheckout)).toBe(0);
+  expect(log).toHaveBeenCalledOnce();
+
+  // The webhook is faster, and has sent the email and forgotten the payment.
+  sendRefusal.mockClear();
+  onRequest = async () => {
+    await database.delete(pendingCheckout);
+  };
+  for (const status of ["requires_payment_method", "processing"]) {
+    paymentStatus = status;
+    await save();
+    await settle();
+    expect(await database.$count(pendingCheckout)).toBe(0);
+  }
+  expect(sendRefusal).not.toHaveBeenCalled();
   log.mockRestore();
 });
 
@@ -1308,6 +1384,7 @@ test("a visit waits only a moment for all answers of Stripe", async () => {
       database,
       stripe,
       userId: "ada",
+      sendRefusal: async () => {},
       waitUntil: (promise) => void rest.push(promise),
     }).then(() => {
       settled = true;

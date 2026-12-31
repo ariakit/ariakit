@@ -12,12 +12,18 @@ import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
 import { customer, pendingCheckout, purchase } from "./db-schema.ts";
-import type { CheckoutMetadata, Credit, Database } from "./fulfillment.ts";
+import type {
+  CheckoutMetadata,
+  Credit,
+  Database,
+  SendRefusal,
+} from "./fulfillment.ts";
 import {
   deletePendingCheckout,
   fulfillAndSettle,
   getAmountLeft,
   getPaymentId,
+  refusePendingCheckout,
 } from "./fulfillment.ts";
 import type { License } from "./license.ts";
 import { isLicense, licenses } from "./license.ts";
@@ -271,6 +277,13 @@ const waitingStatuses = new Set<Stripe.PaymentIntent.Status>([
   "requires_action",
 ]);
 
+// The bank refused the payment, the buyer did not send the money in time, or
+// staff canceled it.
+const refusedStatuses = new Set<Stripe.PaymentIntent.Status>([
+  "requires_payment_method",
+  "canceled",
+]);
+
 type CheckoutConflict = "owned" | "processing" | "replaced";
 
 /**
@@ -455,14 +468,16 @@ export interface SettlePendingCheckoutsParams {
   database: Database;
   stripe: Stripe;
   userId: string;
+  sendRefusal: SendRefusal;
   /** Keeps the rest of the work going after the response. */
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
 /**
  * Asks Stripe about the payments of a person that waited for a bank. One that
- * the bank confirmed gives its license here too, so the account does not wait
- * for the webhook. Most people have none, and then this asks nobody.
+ * the bank confirmed gives its license here too, and one that failed sends its
+ * email, so the account does not wait for the webhook. Most people have none,
+ * and then this asks nobody.
  *
  * Each page of the person waits for this, but only for a moment. The account
  * then still shows that the payment waits.
@@ -471,6 +486,7 @@ export async function settlePendingCheckouts({
   database,
   stripe,
   userId,
+  sendRefusal,
   waitUntil,
 }: SettlePendingCheckoutsParams) {
   const rows = await database
@@ -483,22 +499,25 @@ export async function settlePendingCheckouts({
       const session = await stripe.checkout.sessions.retrieve(sessionId, {
         expand: ["payment_intent"],
       });
-      const { status } = await fulfillAndSettle({ database, stripe, session });
-      // This already forgot the payment that waited.
-      if (status === "fulfilled") return;
-      if (status === "ended") return;
+      if (session.payment_status !== "unpaid") {
+        await fulfillAndSettle({ database, stripe, session });
+        return;
+      }
       const { payment_intent: payment } = session;
-      const waits =
-        status === "processing" &&
-        typeof payment === "object" &&
-        !!payment &&
-        waitingStatuses.has(payment.status);
-      if (waits) return;
-      await deletePendingCheckout(database, sessionId);
+      if (typeof payment !== "object" || !payment) return;
+      if (!refusedStatuses.has(payment.status)) return;
+      try {
+        await refusePendingCheckout({ database, session, sendRefusal });
+      } finally {
+        // An address can refuse every email, and the account must not say that
+        // this payment is on its way. So the email has no other try after this
+        // one, also not from the webhook.
+        await deletePendingCheckout(database, sessionId);
+      }
     } catch (error) {
-      // The account still shows that the payment waits, and the next visit asks
-      // again.
-      logError(`Stripe did not tell about the session ${sessionId}:`, error);
+      // Without an answer of Stripe, the account still shows that the payment
+      // waits, and the next visit asks again.
+      logError(`The payment of ${sessionId} could not be settled:`, error);
     }
   };
   const settled = Promise.all(rows.map(({ sessionId }) => settle(sessionId)));

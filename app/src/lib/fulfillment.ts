@@ -207,6 +207,48 @@ export async function deletePendingCheckout(
     .where(eq(pendingCheckout.sessionId, sessionId));
 }
 
+export interface RefusedPayment {
+  /** The address of the buyer. */
+  email: string;
+  license: License;
+  session: Stripe.Checkout.Session;
+}
+
+/** Sends the email about a payment that waited and then failed. */
+export type SendRefusal = (payment: RefusedPayment) => Promise<void>;
+
+export interface RefusePendingCheckoutParams {
+  database: Database;
+  session: Stripe.Checkout.Session;
+  sendRefusal: SendRefusal;
+}
+
+/**
+ * Tells the buyer that a payment that waited failed, and forgets the payment.
+ * The webhook and the next visit of the buyer both call this, and the second
+ * one finds nothing to tell.
+ *
+ * The email goes first, so that an error leaves the payment for the retry of
+ * the webhook. In rare cases the buyer gets two emails, which is better than
+ * none: after two calls at the same moment, or when a late event saved the
+ * payment again.
+ */
+export async function refusePendingCheckout({
+  database,
+  session,
+  sendRefusal,
+}: RefusePendingCheckoutParams) {
+  const refused = await database
+    .select({ email: user.email, license: pendingCheckout.license })
+    .from(pendingCheckout)
+    .innerJoin(user, eq(user.id, pendingCheckout.userId))
+    .where(eq(pendingCheckout.sessionId, session.id))
+    .get();
+  if (!refused) return;
+  await sendRefusal({ ...refused, session });
+  await deletePendingCheckout(database, session.id);
+}
+
 /**
  * Gives the license of a paid Checkout Session to its buyer. The return page
  * and the webhook both call this, also at the same time, and a session gives

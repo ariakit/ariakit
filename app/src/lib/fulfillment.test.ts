@@ -24,6 +24,7 @@ import {
   fulfillAndSettle,
   fulfillCheckout,
   getPaidAmount,
+  refusePendingCheckout,
   settleRefunds,
 } from "./fulfillment.ts";
 import { hasPlus } from "./plus.ts";
@@ -146,6 +147,43 @@ test("a payment that waits for a bank shows until it ends", async () => {
   const metadata = { user_id: "gone", license: "personal" };
   await settle({ payment_status: "unpaid", metadata });
   expect(await getRows()).toEqual([]);
+});
+
+test("a buyer hears once that a payment failed", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database.insert(pendingCheckout).values([
+    { sessionId: "cs_1", userId: "ada", license: "team" },
+    { sessionId: "cs_2", userId: "bob", license: "personal" },
+  ]);
+  const sendRefusal = vi.fn(async () => {});
+  const refuse = async (id: string) => {
+    const session = await getSession({ id, payment_status: "unpaid" });
+    return refusePendingCheckout({ database, session, sendRefusal });
+  };
+
+  // The payment stays without the email, and Stripe sends the event again.
+  sendRefusal.mockRejectedValueOnce(new Error("no email"));
+  await expect(refuse("cs_1")).rejects.toThrow("no email");
+  expect(await database.$count(pendingCheckout)).toBe(2);
+
+  sendRefusal.mockClear();
+  await refuse("cs_1");
+  await refuse("cs_1");
+  // A session that never waited, such as one of a payment link.
+  await refuse("cs_3");
+  expect(sendRefusal.mock.calls).toEqual([
+    [
+      {
+        email: "ada@example.com",
+        license: "team",
+        session: expect.objectContaining({ id: "cs_1" }),
+      },
+    ],
+  ]);
+  const rows = await database.select().from(pendingCheckout);
+  expect(rows.map(({ sessionId }) => sessionId)).toEqual(["cs_2"]);
 });
 
 test("each team of an owner starts with another name", async () => {
