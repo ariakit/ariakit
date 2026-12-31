@@ -10,13 +10,20 @@
  */
 
 import { servePlusPage } from "#app/lib/plus-page.server.ts";
+import PlusLanding from "../_plus-landing.astro";
 import PlusLayout from "../_plus-layout.astro";
 
 export const prerender = false;
 
 const served = await servePlusPage(Astro, "account");
 if (served instanceof Response) return served;
+const { user, failed, offers, params, now } = served;
+const isVisitor = !user && !failed;
 ---
 
-{/* The licenses, the team, and the settings of a person. */}
-<PlusLayout {served} />
+{isVisitor ? (
+  <PlusLanding prices={{ offers, code: params.code ?? null, now }} />
+) : (
+  /* The licenses, the team, and the settings of a person. */
+  <PlusLayout {served} />
+)}

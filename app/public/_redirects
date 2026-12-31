@@ -6,8 +6,13 @@
 /sign-up/ /sign-in/ 301
 /reset-password /sign-in/ 301
 /reset-password/ /sign-in/ 301
-/plus/team /plus/ 301
-/plus/team/ /plus/ 301
+# The sign-in leads to the account.
+/plus/team /sign-in/ 301
+/plus/team/ /sign-in/ 301
+
+# The help of the CLI has this address.
+/install /react/components/cli/ 301
+/install/ /react/components/cli/ 301
 
 /guides /react/components/getting-started/ 301
 /guides/ /react/components/getting-started/ 301

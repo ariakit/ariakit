@@ -9,7 +9,7 @@
  */
 import { createInvitationEmail } from "#app/components/auth-emails.react.tsx";
 import { sendEmail } from "#app/lib/email.ts";
-import { ACCOUNT_PATH } from "#app/lib/paths.ts";
+import { SIGN_IN_PATH } from "#app/lib/paths.ts";
 import {
   getDatabase,
   getRequestUser,
@@ -37,7 +37,7 @@ export const POST = privateRoute(async ({ request }) => {
   if (!action) {
     return privateJson({ error: "action" }, { status: 400, headers });
   }
-  const url = new URL(ACCOUNT_PATH, request.url).href;
+  const url = new URL(SIGN_IN_PATH, request.url).href;
   const error = await runTeamAction({
     database: getDatabase(),
     user,

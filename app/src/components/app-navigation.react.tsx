@@ -31,7 +31,7 @@ import type {
 } from "#app/lib/app.ts";
 import { isCurrentLink } from "#app/lib/app.ts";
 import { filledNavIcons, navIcons } from "#app/lib/nav-icons.ts";
-import { CHECKOUT_PATH, newDocumentProps } from "#app/lib/paths.ts";
+import { getDocumentProps } from "#app/lib/paths.ts";
 import { recipeCategories } from "#app/lib/recipe-categories.ts";
 import type { RecipeCategory } from "#app/lib/recipe-categories.ts";
 import { usePathname } from "#app/lib/use-page.react.ts";
@@ -70,21 +70,32 @@ function getPageLinks<T extends AppLink>(
 // look as if nothing opened.
 const MIN_VISIBLE_ROWS = 4;
 
+// The longest time that the list takes to scroll to a section, in milliseconds.
+// The scrollend event can't tell that this scroll ended, because an earlier
+// scroll can send it.
+const SCROLL_TIMEOUT = 1000;
+
 // The frame that scrolls to the last section that opened out of view.
 let scrollFrame = 0;
+
+// Its button and the time, both set when the scroll starts.
+let scrollButton: HTMLElement | null = null;
+let scrollTime = 0;
 
 /**
  * Brings the pages of a section into view as it opens, given its button. The
  * button is always in view, but its pages can be far above or below it. Call it
- * right before the section opens.
+ * right before the section opens. With `mustScroll`, the list scrolls to the
+ * pages also when there is enough room for them.
  */
-function showSectionPages(button: HTMLElement) {
+function showSectionPages(button: HTMLElement, mustScroll = false) {
   const row = button.closest<HTMLElement>("[data-app-section]");
   const pages = row?.nextElementSibling;
   const box = row?.closest<HTMLElement>("[data-app-navigation-box]");
   if (!row || !pages || !box) return;
   // This section replaces an earlier one that has yet to scroll into view.
   cancelAnimationFrame(scrollFrame);
+  scrollButton = null;
   // An earlier section can still open or close, which moves this button. Its
   // transition ends at once, so the boxes below are where they stay.
   box.toggleAttribute("data-app-moves", true);
@@ -105,7 +116,8 @@ function showSectionPages(button: HTMLElement) {
   // Closed pages have no box, so the place of the button tells where they are.
   const sticksAtStart = box.scrollTop > 0 && rowRect.top - start < 1;
   const space = end - rowRect.bottom;
-  if (!sticksAtStart && space >= rowRect.height * MIN_VISIBLE_ROWS) {
+  const hasRoom = !sticksAtStart && space >= rowRect.height * MIN_VISIBLE_ROWS;
+  if (hasRoom && !mustScroll) {
     box.removeAttribute("data-app-moves");
     // The scroll to an earlier section can still run, and would move this one
     // out of view. A smooth scroll to the current place ends it. In Firefox, an
@@ -126,13 +138,29 @@ function showSectionPages(button: HTMLElement) {
         behavior: reduced ? "instant" : "smooth",
       });
       box.removeAttribute("data-app-moves");
+      scrollButton = button;
+      scrollTime = performance.now();
     });
   });
 }
 
+/**
+ * Goes on with the scroll to a section as another one closes, given the button
+ * of the one that closes. The pages move as it closes, but a running scroll
+ * keeps its old target. Call it right before the section closes.
+ */
+function updateSectionScroll(button: HTMLElement) {
+  const target = scrollButton;
+  scrollButton = null;
+  if (!target) return;
+  if (target === button) return;
+  if (performance.now() - scrollTime > SCROLL_TIMEOUT) return;
+  showSectionPages(target, true);
+}
+
 export interface AppNavigationProps {
   sections: AppNavigationSection[];
-  /** The links after the sections, such as the one to the install page. */
+  /** The links after the sections, such as the one to the prices. */
   links: AppLink[];
   /**
    * The path of the page that the current links are for.
@@ -196,9 +224,12 @@ export function AppNavigation({
                 at the same edge. */}
             <NavDisclosureButton
               onClick={(event) => {
-                if (open) return;
                 if (menu) return;
-                showSectionPages(event.currentTarget);
+                if (open) {
+                  updateSectionScroll(event.currentTarget);
+                } else {
+                  showSectionPages(event.currentTarget);
+                }
               }}
             >
               {section.label}
@@ -369,7 +400,7 @@ function AppNavigationLink({ link }: AppNavigationLinkProps) {
       aria-describedby={link.plus || link.count != null ? endId : undefined}
       {...appNavLinkProps}
       // The pages of Ariakit Plus have a document of their own.
-      {...(link.href === CHECKOUT_PATH && newDocumentProps)}
+      {...getDocumentProps(link.href)}
     >
       {Icon && (
         <NavSlot>

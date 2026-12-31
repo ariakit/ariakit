@@ -284,7 +284,7 @@ function splitBodyContent({
     "ui-spacing-em gap-y-5 *:ui-prose-box:my-[calc((1.75em-1cap)/2)]",
     // The shell takes a full band at the end of the body for one that touches
     // the footer, and removes the space below it. This one ends with text.
-    hasSpread && "pb-16",
+    hasSpread && "pb-(--app-end-space)",
   );
   // Like a box in a Prose, each part that isn't a Prose takes the leading of
   // the text on each side, so a code block sits as far from the text as two

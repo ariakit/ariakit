@@ -1,0 +1,136 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The page starts as empty boxes. Without this, the finished page would show
+   until its script runs. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-build="idle"] {
+    [data-part-content] {
+      opacity: 0;
+    }
+    [data-part-label] {
+      opacity: 1;
+    }
+  }
+}
+
+/* The examples between two bands of stripes, which go to the edges of the
+   window. The lines above and below the examples go on over the stripes. */
+[data-plus-examples] {
+  display: grid;
+  grid-template-columns:
+    minmax(var(--app-gutter), 1fr) minmax(0, 96rem)
+    minmax(var(--app-gutter), 1fr);
+  gap: 1px;
+
+  .preview-grid {
+    margin-inline: 0;
+  }
+}
+
+[data-plus-examples-side] {
+  min-width: 0;
+  box-shadow:
+    0 -1px 0 var(--ak-edge),
+    0 1px 0 var(--ak-edge);
+}
+
+/* The preview cards of the site in a bento, where the first and the fourth card
+   are tall. Below this width, the gallery lays them out as anywhere. */
+@media (width >= 64rem) {
+  [data-plus-examples] .preview-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+
+    > section {
+      --tile-ratio: auto;
+      --tile-stage-min-height: 19rem;
+      --preview-card-min-height: var(--tile-stage-min-height);
+      grid-column: span 7;
+      min-height: 0;
+    }
+    > section:nth-of-type(3n + 1) {
+      /* The example is in the middle of both rows, and it is short, so the card
+         can be taller than the screen. */
+      --tile-stage-min-height: 46rem;
+      --preview-card-max-height: none;
+      grid-column: span 5;
+      grid-row: span 2;
+    }
+  }
+}
+
+/* The tall cards are the first and the last column, and the code in the second
+   card is as wide as the other two. */
+@media (width >= 80rem) {
+  [data-plus-examples] .preview-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    > section:nth-of-type(n) {
+      grid-column: auto;
+    }
+    > section:nth-of-type(2) {
+      grid-column: span 2;
+    }
+  }
+}
+
+/* The plans have stripes between them. The lines of the boxes go on over the
+   stripes: at their sides on a phone, and above and below them side by side. */
+[data-plus-plans] {
+  --plans-gap: 2rem;
+  display: grid;
+  gap: 1px;
+
+  @media (width >= 48rem) {
+    grid-template-columns:
+      minmax(0, 1fr) var(--plans-gap) minmax(0, 1fr) var(--plans-gap)
+      minmax(0, 1fr);
+  }
+}
+
+[data-plus-plans-gap] {
+  min-height: var(--plans-gap);
+  box-shadow:
+    -1px 0 0 var(--ak-edge),
+    1px 0 0 var(--ak-edge);
+
+  @media (width >= 48rem) {
+    box-shadow:
+      0 -1px 0 var(--ak-edge),
+      0 1px 0 var(--ak-edge);
+  }
+}
+
+/* The scroll plays the scene where the window has room for all of it. Anywhere
+   else, and without scripts, the scene is a normal part of the page and shows
+   its end. The same condition is in agent-chat.react.tsx. */
+@media (scripting: enabled) and (width >= 80rem) and (height >= 44rem) and (prefers-reduced-motion: no-preference) {
+  [data-scene-track] {
+    height: 340svh;
+  }
+
+  /* The server sends the end of the scene. The script takes it to the place of
+     the visitor, and the box stays empty until then. */
+  [data-scene-track="idle"] [data-scene-content] {
+    opacity: 0;
+
+    &,
+    * {
+      transition: none !important;
+    }
+  }
+
+  [data-scene-pin] {
+    --scene-height: min(100svh - 7.5rem, 50rem);
+    position: sticky;
+    /* In the middle of the window, below the bar. */
+    top: calc(4rem + (100svh - 4rem - var(--scene-height)) / 2);
+    height: var(--scene-height);
+  }
+}

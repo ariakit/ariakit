@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { readFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { invariant } from "@ariakit/utils";
 import { glob } from "astro/loaders";
@@ -17,6 +18,8 @@ import {
   isPreviewEntryFile,
   resolvePreviewFrameworks,
 } from "./preview-discovery.ts";
+import { readGalleryFields } from "./remark-gallery.ts";
+import type { RemarkGalleryExamplesOptions } from "./remark-gallery.ts";
 import { FrameworkSchema } from "./schemas.ts";
 import type { Framework } from "./schemas.ts";
 
@@ -158,3 +161,37 @@ export const componentLoader = Object.assign(
   },
   { schema: withInferredFrameworksSchema },
 );
+
+interface GalleryLoaderOptions extends RemarkGalleryExamplesOptions {
+  base: string | URL;
+  generateId: (options: GenerateIdOptions) => string;
+  pattern: string;
+}
+
+/** Loads galleries with the ids of their examples in the data. */
+export function galleryLoader({
+  base,
+  generateId,
+  pattern,
+  ...options
+}: GalleryLoaderOptions) {
+  const loader = glob({ base, generateId, pattern });
+  return {
+    ...loader,
+    name: "ariakit-gallery-loader",
+    async load(context: LoaderContext) {
+      const parseData: LoaderContext["parseData"] = async (entry) => {
+        const { id, filePath } = entry;
+        invariant(filePath, `Cannot read the examples of ${id}`);
+        const content = await readFile(filePath, "utf8");
+        const fields = await readGalleryFields(content, filePath, options);
+        const data = { ...entry.data, ...fields };
+        return context.parseData({ ...entry, data });
+      };
+      // An entry stays while its file is the same, but its examples also change
+      // when the checkout gets the private folder.
+      context.store.clear();
+      await loader.load({ ...context, parseData });
+    },
+  } satisfies Loader;
+}

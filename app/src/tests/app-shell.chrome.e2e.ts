@@ -645,7 +645,7 @@ test("site navigation lists every section, with the one of the page open", async
     components,
     styles,
     recipes,
-    navigation.getByRole("link", { name: "Install" }),
+    navigation.getByRole("link", { name: "Pricing" }),
   ];
   const getTops = () =>
     Promise.all(rows.map(async (row) => (await row.boundingBox())?.y));
@@ -812,7 +812,7 @@ for (const path of ["/", recipePath]) {
 test("the header sticks only on a page without the site navigation", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/install/");
+  await gotoAndSettle(page, "/pricing/");
   const topBar = page.getByRole("navigation", { name: "Main" });
   await page.evaluate(() => window.scrollTo(0, 600));
   await expect(topBar).toBeInViewport();
@@ -898,7 +898,7 @@ for (const { path, button } of [
     const link = header.getByRole("link", { name: "Plus", exact: true });
     await expect(link).toHaveCount(0);
     await page.getByRole("button", { name: button, exact: true }).click();
-    await expect(link).toHaveAttribute("href", "/plus/checkout/");
+    await expect(link).toHaveAttribute("href", "/plus/");
   });
 }
 
@@ -912,7 +912,7 @@ for (const height of [500, 800]) {
     await gotoAndSettle(page, "/react/recipes/tooltip/");
     const navigation = getSiteNavigation(page);
     await waitForIslands(navigation);
-    await navigation.getByRole("link", { name: "Install" }).focus();
+    await navigation.getByRole("link", { name: "Pricing" }).focus();
     const recipes = navigation.getByRole("button", { name: "Recipes" });
     const getHidden = () =>
       recipes.evaluate((button) => {
@@ -1336,7 +1336,7 @@ test("the link to Ariakit Plus stays in the corner as the page scrolls", async (
   const link = page
     .getByRole("main")
     .getByRole("link", { name: "Plus", exact: true });
-  await expect(link).toHaveAttribute("href", "/plus/checkout/");
+  await expect(link).toHaveAttribute("href", "/plus/");
   const place = await link.boundingBox();
   await page.evaluate(() => window.scrollTo(0, 1500));
   expect(await link.boundingBox()).toEqual(place);
@@ -1349,7 +1349,7 @@ test("the link to Ariakit Plus stays in the corner as the page scrolls", async (
     getSiteNavigation(page).getByRole("link", { name: "Plus", exact: true }),
   ).toHaveCount(0);
   // The top bar of a page without the site navigation has it in the same place.
-  await gotoAndSettle(page, "/install/");
+  await gotoAndSettle(page, "/pricing/");
   const barLink = page
     .getByRole("banner")
     .getByRole("link", { name: "Plus", exact: true });

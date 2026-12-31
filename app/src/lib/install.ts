@@ -11,8 +11,8 @@ import type { HighlightLanguage } from "@ariakit/ui/utils/highlight.server";
 import { CLI_PACKAGE, getCliCommand, MCP_COMMAND } from "./cli.ts";
 import { ACCOUNT_PATH, INSTALL_MARKDOWN_PATH } from "./paths.ts";
 
-// The install page for people, `/install/`, and the one for agents,
-// `/install.md`, both come from this data.
+// The guide to the command line and the MCP server for people, and the one for
+// agents, `/install.md`, both come from this data.
 
 /** Paragraph text. It can have `code` and [links](/path/), as in Markdown. */
 export type InstallText = string;
@@ -211,11 +211,14 @@ const problems: InstallPart[] = [
   },
 ];
 
+/** The title of the guide, which the site navigation shows too. */
+export const CLI_GUIDE_TITLE = "CLI and MCP Server";
+
 /** Returns the install guide of a site, such as `https://next.ariakit.com`. */
 export function getInstallGuide(site: string | URL): InstallGuide {
   const markdownUrl = new URL(INSTALL_MARKDOWN_PATH, site).href;
   return {
-    title: "Install Ariakit",
+    title: CLI_GUIDE_TITLE,
     description:
       "Add styled and accessible React components to your project, from the terminal or with your coding agent. The files are yours to change.",
     start: {

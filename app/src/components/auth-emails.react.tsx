@@ -92,7 +92,7 @@ export interface InvitationEmailParams {
   reference: string;
   /** The address of the owner of the team. */
   owner: string;
-  /** The address of the account page, which shows the invitation. */
+  /** The address of the sign-in, which leads to the invitation. */
   url: string;
 }
 

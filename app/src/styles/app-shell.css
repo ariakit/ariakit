@@ -23,10 +23,14 @@
   --app-corner-height: 4rem;
   /* The space above and below the title of a page. */
   --app-intro-space: 1.75rem;
+  /* The space between the end of a page and the footer. It's larger than any
+     space in a page, so the footer is apart from all of it. */
+  --app-end-space: 9rem;
 
   @media (width >= 56rem) {
     --app-gutter: 1.75rem;
     --app-intro-space: 3rem;
+    --app-end-space: 16rem;
   }
 }
 
@@ -208,6 +212,13 @@
 
   [data-app-section] {
     top: 0;
+  }
+
+  /* As pages above the view go away, the browser keeps the list at an element
+     in view. That can be a page behind the buttons at the top, so it must not
+     be one of a section that closes. */
+  [data-app-section=""] + * {
+    overflow-anchor: none;
   }
 
   [data-app-section-links] {

@@ -9,6 +9,7 @@
  */
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { CLI_GUIDE_PATH } from "#app/lib/paths.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
   addInvitation,
@@ -74,10 +75,10 @@ test("create an account, add a password, sign in with it, and delete it", async 
   const email = await createVisitor(page);
   await page.goto("/");
   await getPlusLink(page).click();
-  // A visitor sees the prices, and the sign-in below them.
-  await expect(page).toHaveURL("/plus/checkout/");
-  await expect(getEmail(page)).toBeVisible();
-  await page.goto("/plus/");
+  // A visitor sees what Ariakit Plus is, with the sign-in in place of the link.
+  await expect(page).toHaveURL("/plus/");
+  await expect(getPlusLink(page)).toBeHidden();
+  await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/sign-in/");
   await getEmail(page).fill("ada");
   await getContinue(page).click();
@@ -264,14 +265,17 @@ test("a saved password shows without an answer about the account", async ({
 
 test("a sign-in returns to the page that asked for it", async ({ page }) => {
   const email = await createVisitor(page);
-  await page.goto("/sign-in/?next=%2Finstall%2F%23mcp-server");
+  await page.goto(`/sign-in/?next=${CLI_GUIDE_PATH}%23mcp-server`);
   await signIn(page, email);
-  await expect(page).toHaveURL(/\/install\/#mcp-server$/);
+  await expect(page).toHaveURL(`${CLI_GUIDE_PATH}#mcp-server`);
   // The page of the site has its own scripts.
-  await getPlusLink(page).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Plus", exact: true })
+    .click();
   await expect(getSignOut(page)).toBeVisible();
   await page.getByRole("link", { name: "Back to site" }).click();
-  await expect(page).toHaveURL("/install/");
+  await expect(page).toHaveURL(CLI_GUIDE_PATH);
   // Another link of the site also opens a new document.
   await page.evaluate(() => Object.assign(window, { kept: true }));
   await page.getByRole("link", { name: "Ariakit Plus" }).first().click();
@@ -325,7 +329,7 @@ test("a person joins a team with the invitation of its owner", async ({
   await expect(field).toHaveValue("");
   const invitation = await readEmail(`${ownerEmail} invites you`);
   expect(invitation).toContain(memberEmail);
-  expect(invitation).toContain(new URL("/plus/", page.url()).href);
+  expect(invitation).toContain(new URL("/sign-in/", page.url()).href);
   const reference = invitation.match(/the reference ([0-9A-F]{6})\./)?.[1];
 
   const oldPage = await page.context().newPage();

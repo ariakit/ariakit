@@ -20,7 +20,7 @@ import { appNavLinkProps } from "#app/components/app-navigation.react.tsx";
 import { CrosshairBox } from "#app/components/crosshair.react.tsx";
 import { Logotype } from "#app/icons/logo.react.tsx";
 import type { AppLink, AppNavigationSection } from "#app/lib/app.ts";
-import { CHECKOUT_PATH, newDocumentProps } from "#app/lib/paths.ts";
+import { getDocumentProps } from "#app/lib/paths.ts";
 
 type FooterLink = Pick<AppLink, "href" | "label">;
 
@@ -55,8 +55,7 @@ function getGuides(sections: AppNavigationSection[]) {
 }
 
 function getLinkProps({ href }: FooterLink) {
-  if (href === CHECKOUT_PATH) return newDocumentProps;
-  if (!href.startsWith("https://")) return;
+  if (!href.startsWith("https://")) return getDocumentProps(href);
   return { target: "_blank", rel: "noopener noreferrer" };
 }
 

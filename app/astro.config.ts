@@ -19,6 +19,7 @@ import { defineConfig } from "astro/config";
 import { Features } from "lightningcss";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import { hasPlusExamples, plusStylesPlugin } from "./src/lib/plus-folder.ts";
+import { minifyPlusPlugin } from "./src/lib/plus-minify.ts";
 import { missingPlusPlugin } from "./src/lib/plus-missing.ts";
 import { previewConfig } from "./src/lib/preview-config.ts";
 import { resolvePreviewRoots } from "./src/lib/preview-discovery.ts";
@@ -140,6 +141,7 @@ export default defineConfig({
     plugins: [
       missingPlusPlugin(srcDir),
       plusStylesPlugin(srcDir),
+      minifyPlusPlugin(),
       tailwindcss(),
       sourcePlugin(previewRoots),
     ],

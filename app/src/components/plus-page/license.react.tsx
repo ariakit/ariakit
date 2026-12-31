@@ -30,6 +30,13 @@ import { cx } from "clava";
 import { Check } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Fragment } from "react";
+import {
+  getPercentText,
+  hasPromoDetail,
+  Price,
+  PromoDetail,
+  TagIcon,
+} from "#app/components/offer-parts.react.tsx";
 import type { License } from "#app/lib/license.ts";
 import { licenses, TEAM_SIZE } from "#app/lib/license.ts";
 import type { Membership } from "#app/lib/membership.ts";
@@ -38,16 +45,7 @@ import { formatPrice } from "#app/lib/money.ts";
 import type { OfferPromotion } from "#app/lib/offer.ts";
 import type { Offers } from "./flow.react.tsx";
 import { useFlow } from "./flow.react.tsx";
-import {
-  getPercentText,
-  hasPromoDetail,
-  licenseText,
-  PageLink,
-  Price,
-  PromoDetail,
-  SwapIcon,
-  TagIcon,
-} from "./parts.react.tsx";
+import { licenseText, PageLink, SwapIcon } from "./parts.react.tsx";
 import {
   Box,
   boxProps,
@@ -285,6 +283,7 @@ function LicenseLink({ license, index, gone }: LicenseLinkProps) {
   const next = checked ? null : license;
   return (
     <Button
+      data-license={license}
       render={<PageLink href={getLicenseHref(next)} />}
       disabled={unavailable}
       inert={gone}
@@ -362,6 +361,7 @@ function BoughtLicense() {
 }
 
 interface LicenseOptionProps {
+  license: License;
   href: string;
   name: string;
   detail: string;
@@ -373,6 +373,7 @@ interface LicenseOptionProps {
 
 /** A license in the menu, as a link, so that it opens in a new tab too. */
 function LicenseOption({
+  license,
   href,
   name,
   detail,
@@ -382,6 +383,7 @@ function LicenseOption({
 }: LicenseOptionProps) {
   return (
     <ak.MenuItem
+      data-license={license}
       render={<PageLink href={href} aria-current={current || undefined} />}
       {...option.jsx({ $p: 2.5, className: "w-full" })}
     >
@@ -423,6 +425,7 @@ function LicenseMenu() {
         return (
           <LicenseOption
             key={item.id}
+            license={item.license}
             href={getMembershipHref(item.id)}
             name={licenseText[item.license].name}
             detail={getMembershipDetail(item)}
@@ -448,6 +451,7 @@ function LicenseMenu() {
         return (
           <LicenseOption
             key={license}
+            license={license}
             href={getLicenseHref(license)}
             name={license === "team" && hasTeam ? "New team" : name}
             detail={
@@ -503,6 +507,7 @@ export function LicensePill() {
   return (
     <ak.MenuProvider placement="bottom">
       <Button
+        data-license={license}
         {...pillProps}
         {...fillProps}
         title="Your licenses"
@@ -574,6 +579,7 @@ interface PromoBadgeProps {
 }
 
 function PromoBadge({ promotion, at = 50 }: PromoBadgeProps) {
+  const { page, getNow } = useFlow();
   return (
     <LineBadge
       style={{ left: mix(`var(--badge-at, ${at}%)`, "50%", "var(--one)") }}
@@ -586,7 +592,7 @@ function PromoBadge({ promotion, at = 50 }: PromoBadgeProps) {
         <Text $weight="semibold">{getPercentText(promotion)}</Text>
         {hasPromoDetail(promotion) && (
           <span className="ms-1.5 opacity-85">
-            <PromoDetail promotion={promotion} />
+            <PromoDetail promotion={promotion} now={page.now} getNow={getNow} />
           </span>
         )}
       </BadgeLabel>

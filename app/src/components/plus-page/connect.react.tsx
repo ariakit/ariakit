@@ -36,7 +36,7 @@ import { getClientNameOnSystem } from "#app/lib/cli.ts";
 import type { InstallPart } from "#app/lib/install.ts";
 import { getInstallGuide } from "#app/lib/install.ts";
 import type { Login } from "#app/lib/logins.ts";
-import { INSTALL_PATH } from "#app/lib/paths.ts";
+import { CLI_GUIDE_PATH } from "#app/lib/paths.ts";
 import { endLogin } from "#app/lib/plus-client.react.ts";
 import {
   CodeBlock,
@@ -48,7 +48,7 @@ import { restoreFocus, useFlow } from "./flow.react.tsx";
 import { useTimeZone } from "./parts.react.tsx";
 import { Row, Rows, Section } from "./section.react.tsx";
 
-/** The first thing to copy or to open. The install page has the rest. */
+/** The first thing to copy or to open. The guide has the rest. */
 function getMainStep({ blocks }: InstallPart) {
   for (const block of blocks) {
     if (typeof block === "string") continue;
@@ -114,7 +114,7 @@ function Agents() {
           </TabPanel>
         ))}
         <Text $size="sm" render={<p />}>
-          <Link href={INSTALL_PATH}>All steps</Link>
+          <Link href={CLI_GUIDE_PATH}>All steps</Link>
         </Text>
       </div>
     </TabProvider>
