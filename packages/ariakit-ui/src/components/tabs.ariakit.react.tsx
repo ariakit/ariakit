@@ -900,13 +900,14 @@ function renderTab(tab: React.ReactNode | TabProps, props?: TabProps) {
  * role. In a `TabRow`, the row takes the place of that wrapper, and it also
  * holds the controls beside the strip. A tab added to the list grows in, and a
  * tab that closes shrinks before its `onRemove` runs. The strip scrolls to a
- * new tab that is selected as it enters. People who prefer reduced motion, and
- * browsers that can't animate a width to `auto`, get these changes at once.
- * With `$kind="segmented"`, it stands on its own as a segmented control, in a
- * `TabProvider` instead of `Tabs`, and the tabs of the `tabs` prop take the
- * same kind. Tabs written as children need their own `$kind`. A segmented list
- * scrolls in the same way, and its wrapper paints the surface of the list and
- * takes `className` and `style`.
+ * new tab that is selected as it enters. People who prefer reduced motion get
+ * these changes at once. A browser that can't animate a width to `auto` shows
+ * and removes the tab at once, but still scrolls to a new tab with a short
+ * motion. With `$kind="segmented"`, it stands on its own as a segmented
+ * control, in a `TabProvider` instead of `Tabs`, and the tabs of the `tabs`
+ * prop take the same kind. Tabs written as children need their own `$kind`. A
+ * segmented list scrolls in the same way, and its wrapper paints the surface of
+ * the list and takes `className` and `style`.
  * @example
  * <Tabs>
  *   <TabList
