@@ -39,11 +39,22 @@ async function hasFirstRecipeInView(site: SiteNavigation) {
   return link.top >= row.bottom && link.bottom <= install.top;
 }
 
-function hasTransitions(list: Locator) {
-  return list.evaluate((element) => {
-    const animations = element.getAnimations({ subtree: true });
-    // The scroll area has animations that follow its scroll and never end.
-    return animations.some((animation) => animation instanceof CSSTransition);
+/** Waits until no section opens or closes and the list does not scroll. */
+function waitForRest(list: Locator) {
+  return list.evaluate(async (element) => {
+    let { scrollTop } = element;
+    // A smooth scroll can start a few frames after the key.
+    let framesLeft = 10;
+    while (framesLeft > 0) {
+      await new Promise(requestAnimationFrame);
+      framesLeft--;
+      const animations = element.getAnimations({ subtree: true });
+      // The scroll area has animations that follow its scroll and never end.
+      const moves = animations.some((item) => item instanceof CSSTransition);
+      if (!moves && element.scrollTop === scrollTop) continue;
+      scrollTop = element.scrollTop;
+      framesLeft = 10;
+    }
   });
 }
 
@@ -96,7 +107,7 @@ test("site navigation shows the pages of a section that opens right after anothe
   const site = await openSiteNavigation(page, 800);
   await site.recipes.click();
   await expect(site.recipes).toHaveAttribute("aria-expanded", "false");
-  await expect.poll(() => hasTransitions(site.list)).toBe(false);
+  await waitForRest(site.list);
   // The first section still grows when the second one opens, and its pages move
   // the button of the second one to the end. A click would wait for the button
   // to be still, but a key does not.
@@ -105,8 +116,45 @@ test("site navigation shows the pages of a section that opens right after anothe
   await expect(site.recipes).toHaveAttribute("aria-expanded", "true");
   // The pages are in view for a moment before the first section pushes them
   // out.
-  await expect.poll(() => hasTransitions(site.list)).toBe(false);
-  await expect.poll(() => hasFirstRecipeInView(site)).toBe(true);
+  await waitForRest(site.list);
+  expect(await hasFirstRecipeInView(site)).toBe(true);
+});
+
+test("site navigation keeps its place when a section above it closes", async ({
+  page,
+}) => {
+  const site = await openSiteNavigation(page, 800);
+  await site.styles.press("Enter");
+  await waitForRest(site.list);
+  // The focus scrolls to the page. A section that opens would do so too, but
+  // the list corrects its place for a moment after that.
+  await site.getLink("App Shell").focus();
+  await waitForRest(site.list);
+  expect(await hasFirstRecipeInView(site)).toBe(true);
+  await site.styles.press("Enter");
+  await expect(site.styles).toHaveAttribute("aria-expanded", "false");
+  await waitForRest(site.list);
+  expect(await hasFirstRecipeInView(site)).toBe(true);
+});
+
+test("site navigation shows the pages of a section when another one closes during the scroll", async ({
+  page,
+}) => {
+  const site = await openSiteNavigation(page, 800);
+  await site.recipes.press("Enter");
+  await site.components.press("Enter");
+  await site.styles.press("Enter");
+  await waitForRest(site.list);
+  await site.list.evaluate((element) => element.scrollTo(0, 0));
+  await site.recipes.press("Enter");
+  await page.waitForFunction(() => {
+    const list = document.querySelector("[data-app-navigation-box]");
+    return !!list && list.scrollTop > 50;
+  });
+  await site.components.press("Enter");
+  await expect(site.components).toHaveAttribute("aria-expanded", "false");
+  await waitForRest(site.list);
+  expect(await hasFirstRecipeInView(site)).toBe(true);
 });
 
 test("site navigation moves the focus without a link behind a section", async ({
