@@ -623,6 +623,22 @@ test("the focus goes to the payment, and not past its form", async ({
   await expect(page.locator("iframe[title='Payment form']")).toBeFocused();
 });
 
+test("a long address ends before the button of the header does", async ({
+  page,
+}) => {
+  await createBuyer(page);
+  await openPayment(page);
+  await sendStripeEvent(page, "ready");
+  const box = page.locator("[data-box=account]");
+  const link = page.getByRole("link", { name: /use another account$/ });
+  const getWidth = async (locator: Locator) =>
+    (await locator.boundingBox())?.width ?? 0;
+  await expect(link).toBeVisible();
+  await expect
+    .poll(async () => (await getWidth(box)) - (await getWidth(link)))
+    .toBe(2);
+});
+
 test("the payment form shows when it is ready", async ({ page }) => {
   await createBuyer(page);
   await openPayment(page);

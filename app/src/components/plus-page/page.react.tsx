@@ -84,6 +84,9 @@ function AccountChip({ small }: AccountChipProps) {
     <Button
       {...pillProps}
       {...fillProps}
+      // A box has the width of its content, also on its way to the header. So a
+      // long address is not longer on the page than it can be there.
+      style={{ maxWidth: span(18) - 2 }}
       aria-label={`${user.email}, ${action.toLowerCase()}`}
       title={action}
       // The settings are on the page of the account.
