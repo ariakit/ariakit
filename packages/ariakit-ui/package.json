@@ -177,6 +177,7 @@
     "./utils/keys": "./src/utils/keys.ts",
     "./utils/marquee": "./src/utils/marquee.ts",
     "./utils/scroll-container": "./src/utils/scroll-container.ts",
+    "./utils/slider-value": "./src/utils/slider-value.ts",
     "./utils/styles": "./src/utils/styles.ts",
     "./utils/tab-drag": "./src/utils/tab-drag.ts",
     "./utils/tab-reorder": "./src/utils/tab-reorder.ts",

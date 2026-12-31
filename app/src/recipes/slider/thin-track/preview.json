@@ -1,0 +1,4 @@
+{
+  "title": "Thin Track",
+  "description": "Sets $thickness on the track and $thumbSize on the slider for a thin line with a small thumb. The native input takes the same thumb size, so the pointer still sets the value under the drawn thumb. Use it in a dense panel or a toolbar, where the thicker track of the main Slider takes too much attention."
+}

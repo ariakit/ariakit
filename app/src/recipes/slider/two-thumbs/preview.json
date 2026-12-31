@@ -1,0 +1,4 @@
+{
+  "title": "Two Thumbs",
+  "description": "Gives a SliderField an array of two numbers and draws them with a SliderRange, which has one native input for each thumb. SliderValue writes both numbers as one range, and a thumb stops when it reaches the other. Use it when people choose a lowest and a highest value, such as a price filter, rather than two separate sliders."
+}

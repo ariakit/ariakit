@@ -1,0 +1,4 @@
+{
+  "title": "Step Buttons",
+  "description": "Adds a minus and a plus button around a SliderValueInput in one InputGroup, with the value in the state of the parent. Each button changes the value by one step, and it is disabled at its limit but keeps the focus. Use it when small corrections are common, such as a number of guests, rather than the plain input of Editable Value."
+}

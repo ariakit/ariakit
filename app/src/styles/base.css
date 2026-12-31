@@ -32,7 +32,6 @@
 @import "@ariakit/ui/styles/separator.css";
 @import "@ariakit/ui/styles/shell.css";
 @import "@ariakit/ui/styles/skeleton.css";
-@import "@ariakit/ui/styles/slider.css";
 @import "@ariakit/ui/styles/slot-frame.css";
 @import "@ariakit/ui/styles/control.css";
 @import "@ariakit/ui/styles/avatar.css";
@@ -44,6 +43,7 @@
 @import "@ariakit/ui/styles/choice.css";
 @import "@ariakit/ui/styles/disclosure.css";
 @import "@ariakit/ui/styles/input.css";
+@import "@ariakit/ui/styles/slider.css";
 @import "@ariakit/ui/styles/list.css";
 @import "@ariakit/ui/styles/nav.css";
 @import "@ariakit/ui/styles/popover.css";
