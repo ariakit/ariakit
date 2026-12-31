@@ -27,10 +27,14 @@ test("shows the measured values on a narrow screen", async () => {
       const { left, right } = figure.element().getBoundingClientRect();
       return rows.elements().map((row) => {
         const value = row.firstElementChild?.lastElementChild;
-        const box = value?.getBoundingClientRect();
-        if (!box?.width) return "hidden";
+        const visible = value?.checkVisibility({
+          opacityProperty: true,
+          visibilityProperty: true,
+        });
+        if (!value || !visible) return "hidden";
+        const box = value.getBoundingClientRect();
         if (box.left < left || box.right > right) return "cut";
-        return value?.textContent;
+        return value.textContent;
       });
     })
     .toEqual([expect.stringMatching(ratio), expect.stringMatching(ratio)]);

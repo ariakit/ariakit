@@ -60,6 +60,9 @@ test("keeps the radius of the tabs with a rounder theme", async () => {
   onTestFinished(() => void root.style.removeProperty("--radius"));
   // The drawing measures on the next frame, and renders after it.
   await flushFrames(3);
+  const tab = page.getByRole("tab", { name: "Overview" });
+  await expect.element(list).toHaveStyle({ borderTopLeftRadius: "16px" });
+  await expect.element(tab).toHaveStyle({ borderTopLeftRadius: "12px" });
   await expect.poll(getDrawingValues).toEqual(["16px", "12px"]);
 });
 
