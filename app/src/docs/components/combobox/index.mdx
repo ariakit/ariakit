@@ -1,0 +1,105 @@
+---
+title: Combobox
+icon: list-filter
+---
+
+## When to use it
+
+Use a `Combobox` when typing is faster than looking through a list, such as to find a country. It also fits a text field that takes any value and only suggests some, such as a search.
+
+When people have to choose one of a few options, use a `ComboboxSelect` instead. It’s a button that opens the list, so there is nothing to type.
+
+## Filtering
+
+The list above always shows the same items, so the input has `autoComplete` set to `none`. When a list is longer, show only the items that match the text. The components don’t filter, so you can use any function or library, or ask a server:
+
+```tsx
+const [inputValue, setInputValue] = useState("");
+const matches = fruits.filter((fruit) =>
+  fruit.toLowerCase().includes(inputValue.toLowerCase()),
+);
+
+<ComboboxProvider inputValue={inputValue} setInputValue={setInputValue}>
+  <ComboboxLabel>Your favorite fruit</ComboboxLabel>
+  <Combobox autoSelect />
+  <ComboboxPopover>
+    {matches.map((fruit) => (
+      <ComboboxItem key={fruit} value={fruit} />
+    ))}
+  </ComboboxPopover>
+</ComboboxProvider>;
+```
+
+Here, leave `autoComplete` out. Its default, `list`, tells assistive technologies that the suggestions depend on the text.
+
+With `autoSelect`, the first match becomes active while people type, so Enter picks it. Don’t use it when people can enter their own value, because Enter would replace their text with the first match.
+
+## Values that must be in the list
+
+A combobox accepts any text. An item only fills in the input, and people can still change the text after that. To send the text with a form, set `name` on `Combobox`.
+
+When the value must be one of the items, use a `ComboboxSelect`, and put the input in the popover. The text then only filters the items, and the button shows the selected one. With `resetValueOnHide`, the text clears when the list closes, so all the items are there the next time. This code uses the state and the matches from the filtering above:
+
+```tsx
+<ComboboxProvider
+  resetValueOnHide
+  defaultSelectedValue="Apple"
+  inputValue={inputValue}
+  setInputValue={setInputValue}
+>
+  <ComboboxSelectLabel>Your favorite fruit</ComboboxSelectLabel>
+  <ComboboxSelect name="fruit" />
+  <ComboboxPopover>
+    <Combobox autoSelect aria-label="Search fruits" />
+    <ComboboxList>
+      {matches.map((fruit) => (
+        <ComboboxItem key={fruit} value={fruit} />
+      ))}
+    </ComboboxList>
+  </ComboboxPopover>
+</ComboboxProvider>
+```
+
+## Several values
+
+To let people pick more than one item, use an array as the selected value, and mark the selected items with `ComboboxItemCheck`:
+
+```tsx
+const [selected, setSelected] = useState(["Apple"]);
+
+<ComboboxProvider selectedValue={selected} setSelectedValue={setSelected}>
+  <ComboboxLabel>Your favorite fruits</ComboboxLabel>
+  <Combobox autoComplete="none" />
+  <ComboboxPopover>
+    <ComboboxItem value="Apple">
+      <ComboboxItemCheck /> Apple
+    </ComboboxItem>
+    <ComboboxItem value="Grape">
+      <ComboboxItemCheck /> Grape
+    </ComboboxItem>
+  </ComboboxPopover>
+</ComboboxProvider>;
+```
+
+The list stays open after each pick, and the text in the input clears. The input doesn’t show the selected values, so show them near it.
+
+## Groups
+
+Put related items in a `ComboboxGroup`, and name it with a `ComboboxGroupLabel`:
+
+```tsx
+<ComboboxGroup>
+  <ComboboxGroupLabel>Citrus</ComboboxGroupLabel>
+  <ComboboxItem value="Lemon" />
+  <ComboboxItem value="Orange" />
+</ComboboxGroup>
+```
+
+When you filter the items, leave out the groups without a match. The [Combobox Group](/react/recipes/combobox-group/) recipe does both.
+
+## Accessibility
+
+- **Label:** `ComboboxLabel` names the input and the list. Without a visible label, set `aria-label` on both `Combobox` and `ComboboxPopover`. A placeholder isn’t a label.
+- **Focus:** the list doesn’t take the focus when it opens. The focus stays in the input while people move through the items, so they can keep typing. In Safari on a phone or tablet, it moves to the items, because VoiceOver needs that there, and `autoSelect` has no effect.
+- **Keyboard:** the Up and Down arrow keys open the list and move through the items. Enter picks the active item, and Escape closes the list.
+- **Screen readers:** they can announce whether the list is open, and each item that becomes active. They don’t notice an empty list, so when nothing matches, say it in an element with `role="status"`. Keep that element outside the popover and always on the page, and change only its text.
