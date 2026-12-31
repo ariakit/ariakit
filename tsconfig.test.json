@@ -4,5 +4,9 @@
     "types": ["node"]
   },
   "include": ["**/*test.ts"],
-  "exclude": ["admin/**/*test.ts", "app/**/*test.ts"]
+  "exclude": [
+    "admin/**/*test.ts",
+    "app/**/*test.ts",
+    "packages/ariakit-solid*/**/*test.ts"
+  ]
 }

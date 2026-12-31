@@ -37,6 +37,7 @@ import { TooltipButton } from "./tooltip-button.tsx";
 
 export interface PlaygroundClientProps {
   id: string;
+  solid?: boolean;
   files: Record<string, string>;
   codeBlocks: Record<string, ReactNode>;
   javascript?: Record<string, { code: string; codeBlock: ReactNode }>;
@@ -52,6 +53,7 @@ export interface PlaygroundClientProps {
 
 export function PlaygroundClient({
   id,
+  solid,
   files,
   // theme,
   previewLink,
@@ -168,6 +170,7 @@ export function PlaygroundClient({
   const playgroundToolbar = (
     <PlaygroundToolbar
       exampleId={id}
+      editable={!solid}
       files={files}
       javascriptFiles={javascriptFiles}
       dependencies={dependencies}
@@ -237,7 +240,7 @@ export function PlaygroundClient({
       >
         <Suspense>
           <AuthEnabled>
-            {inHero && (
+            {inHero && !solid && (
               <div className="grid w-full max-w-[calc(var(--size-content-box)+var(--page-padding)*2)] justify-end px-[--page-padding] max-md:hidden">
                 <PlaygroundEditButton
                   type="call-to-action"

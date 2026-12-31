@@ -173,6 +173,10 @@ export default defineConfig({
       },
       {
         extends: true,
+        // The Solid stores import context providers that contain JSX.
+        plugins: [
+          solidPlugin({ include: /ariakit-solid[^/]*\/src\/.*\.tsx$/ }),
+        ],
         test: {
           name: "dom",
           setupFiles,
@@ -195,18 +199,6 @@ export default defineConfig({
         test: {
           name: framework,
           environment: "node",
-          // Solid's server export has no live DOM or reactive effects.
-          browser:
-            framework === "solid"
-              ? {
-                  enabled: true,
-                  headless: true,
-                  provider: playwright({
-                    launchOptions: { channel: "chromium" },
-                  }),
-                  instances: [{ name: "solid", browser: "chromium" as const }],
-                }
-              : undefined,
           setupFiles,
           include: packageTests(framework),
           exclude: [domTests],

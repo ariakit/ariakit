@@ -1,7 +1,13 @@
-export function getAvatar(name: string) {
-  const url = new URL("https://avatar.iran.liara.run/public");
-  url.searchParams.set("username", name);
-  return url.toString();
+// Keep this preview self-contained. Custom addresses should never be sent to an
+// external avatar service.
+export function getAvatar(email: string) {
+  const initial = email.match(/[a-z0-9]/i)?.[0]?.toUpperCase() ?? "?";
+  const hue = (initial.charCodeAt(0) * 137) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="16" fill="hsl(${hue} 45% 38%)"/>
+    <text x="16" y="22" text-anchor="middle" fill="white" font-family="system-ui" font-size="16">${initial}</text>
+  </svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 export const users = [

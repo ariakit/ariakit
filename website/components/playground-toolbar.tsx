@@ -23,6 +23,7 @@ import { TooltipButton } from "./tooltip-button.tsx";
 type Language = "ts" | "js";
 
 export interface PlaygroundToolbarProps extends PlaygroundEditProps {
+  editable?: boolean;
   language?: Language;
   setLanguage?: (language: Language) => void;
   code?: string | null;
@@ -38,6 +39,7 @@ const toolbarItemClassName = twJoin(
 );
 
 export function PlaygroundToolbar({
+  editable = true,
   language,
   setLanguage,
   code,
@@ -111,17 +113,19 @@ export function PlaygroundToolbar({
         </SelectPopover>
       </SelectProvider>
 
-      <AuthEnabled>
-        <ToolbarItem
-          className={toolbarItemClassName}
-          render={
-            <PlaygroundEditToolbarButton language={language} {...props} />
-          }
-        >
-          <span className="sr-only">Edit example</span>
-          <Edit className="size-5" />
-        </ToolbarItem>
-      </AuthEnabled>
+      {editable && (
+        <AuthEnabled>
+          <ToolbarItem
+            className={toolbarItemClassName}
+            render={
+              <PlaygroundEditToolbarButton language={language} {...props} />
+            }
+          >
+            <span className="sr-only">Edit example</span>
+            <Edit className="size-5" />
+          </ToolbarItem>
+        </AuthEnabled>
+      )}
 
       {code != null && (
         <ToolbarItem

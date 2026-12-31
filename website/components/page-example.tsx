@@ -98,6 +98,7 @@ export async function PageExample({
   return (
     <Playground
       id={id}
+      solid={isSolid}
       type={type}
       files={finalContents}
       dependencies={dependencies}

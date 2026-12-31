@@ -1,0 +1,4 @@
+{
+  "title": "Dialog",
+  "description": "A dialog with a heading and description asks before discarding a draft. It uses initialFocus to focus Cancel and finalFocus to move focus to the message field. Use it when the safest action comes second and the next step is to resume editing."
+}

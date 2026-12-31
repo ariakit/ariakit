@@ -1,0 +1,4 @@
+{
+  "title": "Menu",
+  "description": "A Set status button opens a menu of three choices. MenuItemRadio groups the choices by name, and MenuItemCheck marks the current status. Use it when only one item in a group can be checked at a time."
+}

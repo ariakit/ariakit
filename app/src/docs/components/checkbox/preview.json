@@ -1,0 +1,4 @@
+{
+  "title": "Checkbox",
+  "description": "Two independent Checkbox inputs share a fieldset and a legend. One starts checked with defaultChecked. Use it when people can select any combination of options."
+}

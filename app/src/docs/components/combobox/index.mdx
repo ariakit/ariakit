@@ -1,0 +1,17 @@
+---
+title: Combobox
+---
+
+## Overview
+
+A combobox pairs a text field with a list of suggestions. Type `san` in the destination field to narrow the list to San Diego and San Juan. You can also enter a city that isn't on the list.
+
+## Components
+
+`ComboboxProvider` shares the input value and the open state of the list. Its `setInputValue` callback gives the example the text to match against each city name.
+
+`ComboboxLabel` names the `Combobox` input. `ComboboxPopover` shows the matches, and `sameWidth` makes the list as wide as the input. Choosing a `ComboboxItem` copies its `value` into the field.
+
+## Accessibility
+
+Use the Up and Down arrow keys to move through the suggestions. Focus stays in the input, so you can keep typing. Press Enter to accept the highlighted city or Escape to close the list.

@@ -86,7 +86,12 @@ function ProfileDialog() {
         }
         {...dialog.jsx({ className: "flex flex-col gap-3" })}
       >
-        <ak.DialogHeading>Profile</ak.DialogHeading>
+        <ak.DialogHeading id={editing ? "edit-profile" : "profile"}>
+          Profile
+        </ak.DialogHeading>
+        <ak.DialogDescription>
+          {editing ? "Describe yourself." : "Your public information."}
+        </ak.DialogDescription>
         {editing ? (
           <label className="flex flex-col gap-1">
             Bio

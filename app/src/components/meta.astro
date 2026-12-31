@@ -42,7 +42,7 @@ const ogImage = new URL(ogImagePath, Astro.site).href;
 const title =
   pageTitle === DEFAULT_TITLE
     ? "Ariakit - Toolkit for building accessible UIs"
-    : `${pageTitle} - Ariakit`;
+    : `${pageTitle} - Ariakit${framework === "solid" ? " Solid" : ""}`;
 ---
 
 <meta charset="UTF-8" />
@@ -63,7 +63,7 @@ const title =
 <meta name="description" content={description} />
 <meta
   name="keywords"
-  content="react, accessibility, components, css, html, ui, a11y, accessible"
+  content={`${framework ?? "react"}, accessibility, components, css, html, ui, a11y, accessible`}
 />
 
 <meta property="og:type" content="website" />

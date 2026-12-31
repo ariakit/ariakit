@@ -1,0 +1,4 @@
+{
+  "title": "Combobox",
+  "description": "An editable destination field filters city names with the setInputValue callback of ComboboxProvider. Use it when people can choose a suggestion or enter their own value."
+}

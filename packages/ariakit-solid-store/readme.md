@@ -2,7 +2,7 @@
 
 **Important:** This package is an internal dependency of Ariakit and does not follow semantic versioning, meaning breaking changes may occur in patch and minor versions.
 
-Solid 2 bindings for [Ariakit stores](../ariakit-store).
+Solid bindings for [Ariakit stores](../ariakit-store).
 
 ## Contents
 

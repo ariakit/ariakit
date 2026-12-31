@@ -21,6 +21,31 @@ const recipePath = "/react/recipes/avatar/";
 
 test.beforeEach(({ page }) => routePhotos(page));
 
+test("switching a component to Solid updates the site navigation", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/components/separator/");
+  const frameworks = page.getByRole("navigation", { name: "Framework" });
+  await frameworks.getByRole("link", { name: "Solid", exact: true }).click();
+  await expect(page).toHaveURL(/\/solid\/components\/separator\/$/);
+  await expect(page).toHaveTitle("Separator - Ariakit Solid");
+  const site = page.getByRole("navigation", { name: "Site" });
+  await expect(site.getByRole("link", { name: /^Separator/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(site.locator('a[href^="/react/"]')).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Recipes" }),
+  ).toHaveCount(0);
+  await expect(frameworks.getByRole("link", { name: "React" })).toHaveAttribute(
+    "href",
+    "/react/components/separator/",
+  );
+});
+
 // A client navigation fetches the next page and swaps it in, which can take as
 // long as a page load. Page loads have no time limit of their own in this
 // config, so the heading of the next page gets the time of the test.

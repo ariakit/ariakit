@@ -40,29 +40,41 @@
 
 <br>
 
-## Installation
-
-npm:
-
-```
-npm i @ariakit/solid
-```
-
-pnpm:
-
-```
-pnpm add @ariakit/solid
-```
-
-Yarn:
-
-```
-yarn add @ariakit/solid
-```
-
 ## Development status
 
-The implementation on `solid-reboot` is being rebuilt from scratch. This package currently contains scaffolding and an empty entrypoint. Follow [Ariakit Solid #7687](https://github.com/ariakit/ariakit/issues/7687) for progress.
+This experimental port targets `solid-js` and `@solidjs/web` version 2.0.6 or later in the 2.x series. The examples below use the workspace version of `@ariakit/solid`. Published releases may have a different API. Follow [Ariakit Solid #7687](https://github.com/ariakit/ariakit/issues/7687) for progress.
+
+The [public entry points](./src/index.ts) cover the same component families as Ariakit React. The workspace also provides `create…Store` aliases for the `use…Store` functions. Call either inside a Solid owner so subscriptions are disposed with the component.
+
+## Usage
+
+Create a store inside a component. Read the accessor returned by `useStoreState` in JSX to follow changes.
+
+```tsx
+import {
+  createDisclosureStore,
+  Disclosure,
+  DisclosureContent,
+  useStoreState,
+} from "@ariakit/solid";
+
+export default function Example() {
+  const store = createDisclosureStore();
+  const open = useStoreState(store, "open");
+  return (
+    <>
+      <Disclosure store={store}>
+        {open() ? "Hide details" : "Show details"}
+      </Disclosure>
+      <DisclosureContent store={store}>
+        Your order ships on Friday.
+      </DisclosureContent>
+    </>
+  );
+}
+```
+
+You can also use a [DisclosureProvider](../../app/src/docs/components/disclosure/index.solid.tsx) to share a store implicitly. To customize the underlying element, pass a callback such as `render={(props) => <button {...props} />}`. Forward the props so the component retains its events, ref and accessibility attributes.
 
 ## Core Team
 
@@ -77,4 +89,4 @@ Browser testing provided by
 
 ## Contributing
 
-Follow the instructions on the [contributing guide](https://github.com/ariakit/ariakit/blob/main/contributing.md).
+See the [Solid contributing guide](./contributing.md) for the implementation map, shared tests and benchmarks.

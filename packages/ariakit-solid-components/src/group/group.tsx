@@ -21,6 +21,7 @@ export function useGroup<T extends ValidComponent = TagName>(
 ): HTMLProps<T, GroupOptions<T>>;
 export function useGroup(props: GroupProps = {}) {
   const [labelId, setLabelId] = createSignal<string>();
+
   const wrapInstance: WrapInstance = (element) => (
     <GroupLabelContext value={setLabelId}>
       {props.wrapInstance ? props.wrapInstance(element) : element()}
@@ -33,6 +34,7 @@ export function useGroup(props: GroupProps = {}) {
     },
     get "aria-labelledby"() {
       const label = props["aria-label"];
+
       return (
         props["aria-labelledby"] ??
         (typeof label === "string" ? undefined : labelId())

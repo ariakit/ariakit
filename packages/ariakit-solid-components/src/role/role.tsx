@@ -19,9 +19,11 @@ export function useRole(props: RoleProps = {}) {
 }
 
 function createRole<T extends ValidComponent>(tag: T) {
-  return function Role(props: RoleProps<T>) {
+  const Role = (props: RoleProps<T>) => {
     return createInstance(tag, props);
   };
+
+  return Role;
 }
 
 /**

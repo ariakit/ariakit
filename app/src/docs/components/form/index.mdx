@@ -1,0 +1,19 @@
+---
+title: Form
+---
+
+## Overview
+
+Try adding a guest without entering an email address. The form shows an error and moves focus to the email field. Enter a valid address and submit again to see a confirmation. The example runs locally and sends no email.
+
+## Components
+
+`Form` shares a store with its fields. The store holds the current values and any errors. Give `FormLabel`, `FormInput`, and `FormError` the same `name` so they refer to the same field.
+
+`FormInput` uses the browser's validation rules. Here, `required` rules out an empty field and `type="email"` checks the format of the address. `FormError` displays the browser's message.
+
+`FormSubmit` submits the form. When the address is valid, `useFormSubmit` runs the callback that sets the confirmation message. By default, the form then resets its fields to their initial values.
+
+## Accessibility
+
+After a failed submission, `Form` focuses the first invalid field. Its error message is part of the field's accessible description. The example puts the confirmation in a status region so screen readers can announce it without moving focus.
