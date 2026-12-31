@@ -315,3 +315,34 @@ test("submits the default values right after a form reset", async () => {
   await expect.element(start).toHaveValue("120");
   await expect.element(end).toHaveValue("480");
 });
+
+test("submits an editable range right after a form reset", async () => {
+  const scope = page.getByRole("article", { name: "Editable range in a form" });
+  const start = scope.getByRole("spinbutton", { name: "Minimum" });
+  const end = scope.getByRole("spinbutton", { name: "Maximum" });
+  await start.fill("0");
+  // The end goes to a value below the default of the start.
+  await end.fill("10");
+  await expect
+    .element(scope.getByRole("slider", { name: "Maximum" }))
+    .toHaveValue("10");
+  await scope.getByRole("button", { name: "Reset and save" }).click();
+  await expect.element(scope.getByText("Saved 120 to 480")).toBeVisible();
+  await expect.element(start).toHaveValue(120);
+  await expect.element(end).toHaveValue(480);
+});
+
+test("stops the arrow keys in a value input at the other value", async () => {
+  const scope = page.getByRole("article", { name: "Value inputs of a range" });
+  const start = scope.getByRole("spinbutton", { name: "Minimum" });
+  const end = scope.getByRole("spinbutton", { name: "Maximum" });
+  await start.fill("69");
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+  await expect.element(start).toHaveValue(70);
+  await end.fill("71");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+  await expect.element(end).toHaveValue(70);
+  await start.fill("90");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(start).toHaveValue(70);
+});

@@ -111,6 +111,16 @@ function getArrowDirection(key: string, input: HTMLInputElement) {
 }
 
 /**
+ * Returns whether an arrow key, the wheel, or a button of the browser changed a
+ * number input. People finish a typed number later.
+ */
+function isNumberInputStep(event: Event) {
+  if (!("inputType" in event)) return true;
+  // Only Firefox gives a step a type.
+  return event.inputType === "insertReplacementText";
+}
+
+/**
  * Gives the input the reset value when its form resets, and then calls the
  * function. Without a reset value, the input takes its `defaultValue`.
  */
@@ -1049,15 +1059,25 @@ export function SliderValueInput({
     ...rest,
     ref: mergedRef,
     type: "number",
-    min,
-    max,
+    // Not the other value of a range. When a form resets and submits in one
+    // task, that limit would still be the old one and stop the submit.
+    min: limits.min,
+    max: limits.max,
     step: limits.step,
     value: draft ?? value ?? "",
     onChange: (event) => {
       onChange?.(event);
       const input = event.currentTarget;
-      setDraft(input.value);
       const next = getValue(input);
+      // A step can pass the other value of a range, which is not a native
+      // limit.
+      if (next != null && isNumberInputStep(event.nativeEvent)) {
+        setDraft(null);
+        if (next === value) return;
+        field.setValueAt(index, next);
+        return;
+      }
+      setDraft(input.value);
       if (next == null) return;
       if (next !== input.valueAsNumber) return;
       field.setValueAt(index, next);

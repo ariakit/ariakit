@@ -158,7 +158,12 @@ function SliderFormOwner() {
   );
 }
 
-function SliderRangeForm() {
+interface SliderRangeFormProps {
+  /** Shows number inputs in place of the text of the values. */
+  editable?: boolean;
+}
+
+function SliderRangeForm({ editable }: SliderRangeFormProps) {
   const [submitted, setSubmitted] = useState<string>();
   return (
     <form
@@ -181,7 +186,15 @@ function SliderRangeForm() {
         locales="en-US"
       >
         <SliderLabel>Price</SliderLabel>
-        <SliderValue />
+        {editable ? (
+          <div className="flex items-center gap-2 text-sm">
+            <SliderValueInput thumb="start" />
+            to
+            <SliderValueInput thumb="end" />
+          </div>
+        ) : (
+          <SliderValue />
+        )}
         <SliderRange start={{ name: "min" }} end={{ name: "max" }} />
         <SliderDescription>Per night, with taxes.</SliderDescription>
       </SliderField>
@@ -619,6 +632,21 @@ export default function SliderExamples() {
         `}
       >
         <SliderRangeForm />
+      </Example>
+
+      <Example
+        title="Editable range in a form"
+        description="The form can submit right after a reset, when the browser still has the limits from before."
+        stretch
+        code={`
+          <SliderField defaultValue={[120, 480]}>
+            <SliderValueInput thumb="start" />
+            <SliderValueInput thumb="end" />
+            <SliderRange start={{ name: "min" }} end={{ name: "max" }} />
+          </SliderField>
+        `}
+      >
+        <SliderRangeForm editable />
       </Example>
 
       <Example

@@ -261,6 +261,19 @@ test("changes each value of a range with its own input", async () => {
     .toHaveValue("70");
 });
 
+test("stops the wheel in a value input at the other value", async () => {
+  const scope = page.getByRole("article", { name: "Value inputs of a range" });
+  const start = scope.getByRole("spinbutton", { name: "Minimum" });
+  await start.fill("69");
+  await start.hover();
+  await commands.wheel(0, -100);
+  await expect.element(start).toHaveValue(70);
+  await commands.wheel(0, -100);
+  // Down again, because a value above 70 could show only after the assertion.
+  await commands.wheel(0, 100);
+  await expect.element(start).toHaveValue(69);
+});
+
 test("follows a value that the parent changes", async () => {
   const scope = page.getByRole("article", { name: "Value buttons" });
   const slider = scope.getByRole("slider", { name: "Copies" });
