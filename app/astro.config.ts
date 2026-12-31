@@ -159,10 +159,16 @@ export default defineConfig({
         remarkPreviewFences,
         // An example card goes in a popout, like the code fences. A page names
         // each figure that it imports with a Figure suffix, such as
-        // ConcentricRadiusFigure, so the figure gets a wider feature band.
+        // ConcentricRadiusFigure, so the figure gets a wider feature band. A
+        // Detail suffix gives it a popout, and a Spread suffix all of main.
         [
           remarkCodeFences,
-          { isBodyContent, popouts: ["ExampleCard"], features: [/Figure$/] },
+          {
+            isBodyContent,
+            popouts: ["ExampleCard", /Detail$/],
+            features: [/Figure$/],
+            spreads: [/Spread$/],
+          },
         ],
       ],
       rehypePlugins: [
