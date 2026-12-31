@@ -29,6 +29,24 @@ async function getBox(locator: Locator) {
   return { top: box.y, bottom: box.y + box.height };
 }
 
+type SiteNavigation = Awaited<ReturnType<typeof openSiteNavigation>>;
+
+/** Whether the first page of the recipes is between the two stacks. */
+async function hasFirstRecipeInView(site: SiteNavigation) {
+  const row = await getBox(site.recipes);
+  const link = await getBox(site.getLink("App Shell"));
+  const pricing = await getBox(site.pricing);
+  return link.top >= row.bottom && link.bottom <= pricing.top;
+}
+
+function hasTransitions(list: Locator) {
+  return list.evaluate((element) => {
+    const animations = element.getAnimations({ subtree: true });
+    // The scroll area has animations that follow its scroll and never end.
+    return animations.some((animation) => animation instanceof CSSTransition);
+  });
+}
+
 test("site navigation keeps all sections and links in view while its pages scroll", async ({
   page,
 }) => {
@@ -69,13 +87,26 @@ test("site navigation shows the pages of a section that opens out of view", asyn
   await expect(site.recipes).toHaveAttribute("aria-expanded", "false");
   await site.list.evaluate((element) => element.scrollTo(0, 0));
   await site.recipes.click();
-  const getSpace = async () => {
-    const row = await getBox(site.recipes);
-    const link = await getBox(site.getLink("App Shell"));
-    const pricing = await getBox(site.pricing);
-    return link.top >= row.bottom && link.bottom <= pricing.top;
-  };
-  await expect.poll(getSpace).toBe(true);
+  await expect.poll(() => hasFirstRecipeInView(site)).toBe(true);
+});
+
+test("site navigation shows the pages of a section that opens right after another one", async ({
+  page,
+}) => {
+  const site = await openSiteNavigation(page, 800);
+  await site.recipes.click();
+  await expect(site.recipes).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(() => hasTransitions(site.list)).toBe(false);
+  // The first section still grows when the second one opens, and its pages move
+  // the button of the second one to the end. A click would wait for the button
+  // to be still, but a key does not.
+  await site.styles.press("Enter");
+  await site.recipes.press("Enter");
+  await expect(site.recipes).toHaveAttribute("aria-expanded", "true");
+  // The pages are in view for a moment before the first section pushes them
+  // out.
+  await expect.poll(() => hasTransitions(site.list)).toBe(false);
+  await expect.poll(() => hasFirstRecipeInView(site)).toBe(true);
 });
 
 test("site navigation moves the focus without a link behind a section", async ({

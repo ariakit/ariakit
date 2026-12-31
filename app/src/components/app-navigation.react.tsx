@@ -70,6 +70,9 @@ function getPageLinks<T extends AppLink>(
 // look as if nothing opened.
 const MIN_VISIBLE_ROWS = 4;
 
+// The frame that scrolls to the last section that opened out of view.
+let scrollFrame = 0;
+
 /**
  * Brings the pages of a section into view as it opens, given its button. The
  * button is always in view, but its pages can be far above or below it. Call it
@@ -80,6 +83,11 @@ function showSectionPages(button: HTMLElement) {
   const pages = row?.nextElementSibling;
   const box = row?.closest<HTMLElement>("[data-app-navigation-box]");
   if (!row || !pages || !box) return;
+  // This section replaces an earlier one that has yet to scroll into view.
+  cancelAnimationFrame(scrollFrame);
+  // An earlier section can still open or close, which moves this button. Its
+  // transition ends at once, so the boxes below are where they stay.
+  box.toggleAttribute("data-app-moves", true);
   const boxRect = box.getBoundingClientRect();
   const boxStyle = getComputedStyle(box);
   const rowRect = row.getBoundingClientRect();
@@ -97,15 +105,24 @@ function showSectionPages(button: HTMLElement) {
   // Closed pages have no box, so the place of the button tells where they are.
   const sticksAtStart = box.scrollTop > 0 && rowRect.top - start < 1;
   const space = end - rowRect.bottom;
-  if (!sticksAtStart && space >= rowRect.height * MIN_VISIBLE_ROWS) return;
+  if (!sticksAtStart && space >= rowRect.height * MIN_VISIBLE_ROWS) {
+    box.removeAttribute("data-app-moves");
+    // The scroll to an earlier section can still run, and would move this one
+    // out of view. A smooth scroll to the current place ends it. In Firefox, an
+    // instant one does not.
+    box.scrollTo({ top: box.scrollTop, behavior: "smooth" });
+    return;
+  }
   // The section opens at once, out of view, so the list has its full height to
   // scroll in.
-  box.toggleAttribute("data-app-moves", true);
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = requestAnimationFrame(() => {
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      box.scrollBy({
-        top: pages.getBoundingClientRect().top - (start + rowRect.height),
+      const distance =
+        pages.getBoundingClientRect().top - (start + rowRect.height);
+      box.scrollTo({
+        // In Safari, scrollBy can miss the place while another scroll runs.
+        top: box.scrollTop + distance,
         behavior: reduced ? "instant" : "smooth",
       });
       box.removeAttribute("data-app-moves");
