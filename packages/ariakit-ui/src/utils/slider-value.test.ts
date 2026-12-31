@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   formatSliderValues,
+  getDefaultSliderFormat,
   getNearestSliderValue,
   getSliderLargeStep,
   getSliderLimits,
@@ -49,6 +50,20 @@ test("getNearestSliderValue rounds like a native range input", () => {
   expect(getNearestSliderValue(1.234, { min: 0, max: 10, step: "any" })).toBe(
     1.234,
   );
+});
+
+test("getDefaultSliderFormat shows the difference between two steps", () => {
+  const write = (value: number, step: number | "any", min = 0) => {
+    const format = getDefaultSliderFormat({ min, max: 100, step });
+    return formatSliderValues([value], format, "en-US");
+  };
+  expect(write(1200, 1)).toBe("1,200");
+  expect(write(0.0002, 0.0001)).toBe("0.0002");
+  expect(write(0.00025, 0.00025)).toBe("0.00025");
+  expect(write(1 / 24, 1 / 24)).toBe("0.0416667");
+  expect(write(1.0005, 1, 0.0005)).toBe("1.0005");
+  expect(write(100 / 3, "any")).toBe("33.333");
+  expect(write(0, 1e-101)).toBe("0");
 });
 
 test("getSliderRatio stays between 0 and 1", () => {

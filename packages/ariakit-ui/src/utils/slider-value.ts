@@ -96,6 +96,24 @@ export function getSliderLargeStep({ min, max, step }: SliderLimits) {
   return Math.max(1, Math.round(distance / step)) * step;
 }
 
+/**
+ * Returns the format of values without one. By default, `Intl.NumberFormat`
+ * shows three decimals, which would hide a step such as `0.0001`.
+ */
+export function getDefaultSliderFormat({
+  min,
+  step,
+}: SliderLimits): Intl.NumberFormatOptions {
+  if (step === "any") return {};
+  // Six digits tell two steps apart, also for a step such as `1 / 24`, which
+  // has no last decimal. All values have the decimals of the minimum too.
+  const decimals = [min, step].map((value) =>
+    getDecimals(Number(value.toPrecision(6))),
+  );
+  // Older browsers throw above 20 decimals.
+  return { maximumFractionDigits: Math.min(20, Math.max(3, ...decimals)) };
+}
+
 interface NumberRangeFormat {
   formatRange(start: number, end: number): string;
 }

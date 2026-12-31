@@ -37,6 +37,7 @@ import { isDocumentOrShadowRoot } from "../utils/is-document-or-shadow-root.ts";
 import type { SliderFormat, SliderLimits } from "../utils/slider-value.ts";
 import {
   formatSliderValues,
+  getDefaultSliderFormat,
   getNearestSliderValue,
   getSliderLargeStep,
   getSliderLimits,
@@ -792,7 +793,11 @@ export function SliderField<V extends SliderFieldValue = number>({
     inputId,
     labelId,
     describedBy,
-    text: formatSliderValues(values, format, locales),
+    text: formatSliderValues(
+      values,
+      format ?? getDefaultSliderFormat(limits),
+      locales,
+    ),
     formatValue:
       format && ((value) => formatSliderValues([value], format, locales)),
     setValueAt: (index, value) => {
