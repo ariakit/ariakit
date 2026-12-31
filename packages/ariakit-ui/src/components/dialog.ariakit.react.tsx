@@ -64,6 +64,10 @@ export interface DialogProps
  * outside a `Shell`, so it doesn't take the text size of the shell. Set the
  * size on the dialog, such as with `className="text-sm"`. A closed dialog keeps
  * its elements in the page, so set `unmountOnHide` when it holds much content.
+ *
+ * A dialog that fits its content has no layout of its own, so set one, such as
+ * `className="flex flex-col gap-4"`. It has a maximum height, but it doesn't
+ * scroll. Put content that can get long in a `DialogScroller`.
  * @example
  * <DialogProvider>
  *   <DialogDisclosure>View details</DialogDisclosure>
@@ -120,8 +124,8 @@ export interface DialogDismissProps
   extends ak.DialogDismissProps, VariantProps<typeof dialogDismiss> {}
 
 /**
- * Renders a button that closes its dialog. Without children, it shows an icon
- * in a square button named "Dismiss popup".
+ * Renders a button that closes its dialog, after its `onClick` runs. Without
+ * children, it shows an icon in a square button named "Dismiss popup".
  * @example
  * <DialogProvider defaultOpen>
  *   <Dialog aria-label="Project details">
@@ -158,10 +162,18 @@ export interface DialogCloseProps
   extends ak.DialogDismissProps, VariantProps<typeof dialogClose> {}
 
 /**
- * Renders an icon button that closes its dialog, named "Dismiss popup". Without
- * a surface, its hover surface takes the room around the icon, so the icon
- * lines up with the content of the dialog. Put it at the end of a
- * `DialogHeader`.
+ * Renders an icon button that closes its dialog, named "Dismiss popup" unless
+ * it has an `aria-label`. Put it at the end of a `DialogHeader`, where it stays
+ * beside the first line of the title. The first line of a title much larger
+ * than the dialog text is taller than the button, so the icon is then above the
+ * middle of it.
+ *
+ * Without a fill or a border, it takes the room of one line of text, and its
+ * hover surface reaches into the padding around it, except toward the title. In
+ * a bar of a `Shell`, set `$p={2}` on the bar, so the surface is as far from
+ * the top as from the side, and `$px={4}`, so the title lines up with a
+ * `ShellMain` with `$p={4}`. With a fill or a border, the button keeps its
+ * margin.
  * @example
  * <DialogProvider defaultOpen>
  *   <Dialog>
@@ -264,7 +276,12 @@ export interface DialogScrollerProps
 
 /**
  * Renders a scrollable viewport for long dialog content. Give the dialog a flex
- * column layout so the viewport can shrink within its maximum height.
+ * column layout so the viewport can shrink within its maximum height. A dialog
+ * with `$height` and a side sheet already have this layout.
+ *
+ * To fill a dialog with a `Shell`, set `$p="none"` and a height or a side sheet
+ * placement on the dialog, and put the shell in the scroller. The bars and the
+ * sidebars of the shell then stick to the dialog, not to the window.
  * @example
  * <DialogProvider defaultOpen>
  *   <Dialog aria-label="Terms" className="flex flex-col">

@@ -26,7 +26,7 @@ export interface AppLink {
   count?: number;
   /**
    * Whether all examples of the page need Ariakit Plus. The link then shows a
-   * badge in place of their number.
+   * badge after its label.
    */
   plus?: boolean;
   /**
