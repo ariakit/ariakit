@@ -45,3 +45,19 @@ test("scales a pressed toggle while pressed", async () => {
   await userEvent.pointer("[/MouseLeft]");
   await expect.element(shuffle).toHaveAttribute("aria-pressed", "false");
 });
+
+test("shows how each toggle changes the next track", async () => {
+  const shuffle = page.getByRole("button", { name: "Shuffle" });
+  const repeat = page.getByRole("button", { name: "Repeat" });
+  const next = page.getByRole("button", { name: "Next" });
+  await expect.element(page.getByText("Next: Glass Garden")).toBeVisible();
+  await shuffle.click();
+  await expect.element(page.getByText("Next: Slow Harbor")).toBeVisible();
+  await next.click();
+  await next.click();
+  await expect.element(page.getByText("End of the queue")).toBeVisible();
+  await expect.element(next).toHaveAttribute("aria-disabled", "true");
+  await repeat.click();
+  await expect.element(page.getByText("Next: Paper Lanterns")).toBeVisible();
+  await expect.element(next).not.toHaveAttribute("aria-disabled");
+});

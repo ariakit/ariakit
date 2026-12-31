@@ -76,8 +76,8 @@ test("the panel covers the preview, which keeps its state and its place", async 
 test("the bar keeps its buttons in place, and they go back to the preview", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/toggle-button/");
-  const card = await getCard(page, "Toggle Button");
+  await gotoAndSettle(page, "/react/recipes/badge/");
+  const card = await getCard(page, "Badge");
   const codeButton = getCodeButton(card);
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   const places = await getBarPlaces(card);
@@ -117,8 +117,8 @@ test("the bar keeps its buttons in place, and they go back to the preview", asyn
 test("Escape returns the focus to the button that opened the panel", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/toggle-button/");
-  const card = await getCard(page, "Toggle Button");
+  await gotoAndSettle(page, "/react/recipes/badge/");
+  const card = await getCard(page, "Badge");
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   const codeButton = getCodeButton(card);
 
@@ -143,9 +143,9 @@ test("Escape returns the focus to the button that opened the panel", async ({
 });
 
 test("each card opens its own panel", async ({ page }) => {
-  await gotoAndSettle(page, "/react/recipes/toggle-button/");
-  const card = await getCard(page, "Toggle Button");
-  const otherCard = await getCard(page, "Colored Pressed State");
+  await gotoAndSettle(page, "/react/recipes/badge/");
+  const card = await getCard(page, "Badge");
+  const otherCard = await getCard(page, "With Icons");
   await openCode(card);
   await openCode(otherCard);
   await expect(getCode(card)).toBeVisible();
@@ -159,8 +159,8 @@ test("each card opens its own panel", async ({ page }) => {
 test("the button in the panel shows the result of the copy", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/toggle-button/");
-  const card = await getCard(page, "Toggle Button");
+  await gotoAndSettle(page, "/react/recipes/badge/");
+  const card = await getCard(page, "Badge");
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   await copyPrompt.click();
   // Not all browsers let the test copy.
@@ -187,8 +187,8 @@ test("the button in the panel shows the result of the copy", async ({
 });
 
 test("the code button opens the panel at the code", async ({ page }) => {
-  await gotoAndSettle(page, "/react/recipes/toggle-button/");
-  const card = await getCard(page, "Toggle Button");
+  await gotoAndSettle(page, "/react/recipes/badge/");
+  const card = await getCard(page, "Badge");
   const heading = card.getByRole("heading", { name: "Code", exact: true });
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   await openCode(card);
@@ -205,7 +205,7 @@ test("the code button opens the panel at the code", async ({ page }) => {
 });
 
 for (const { path, name, place } of [
-  { path: "/react/recipes/toggle-button/", name: "Toggle Button", place: "in" },
+  { path: "/react/recipes/badge/", name: "Badge", place: "in" },
   {
     path: "/react/components/getting-started/",
     name: "Combobox Group",
@@ -235,8 +235,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     // Safari skips links with Tab alone.
     const tabKey = browserName === "webkit" ? "Alt+Tab" : "Tab";
     await page.emulateMedia({ reducedMotion });
-    await gotoAndSettle(page, "/react/recipes/toggle-button/");
-    const card = await getCard(page, "Toggle Button");
+    await gotoAndSettle(page, "/react/recipes/badge/");
+    const card = await getCard(page, "Badge");
     await card.getByRole("button", { name: "Copy prompt" }).click();
     // The button bounces as the result arrives, and has its place once the
     // result ends. The result shows only for a moment, so nothing comes before
@@ -249,7 +249,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const commands = card.getByRole("region", { name: "Command" });
     const [row, block] = [commands.first(), commands.last()];
     await expect(row.locator(".line")).toHaveText(
-      "npx ariakit@latest add toggle-button",
+      "npx ariakit@latest add badge",
     );
     expect(await row.locator("code").innerHTML()).toBe(
       await block.locator("code").innerHTML(),
@@ -371,8 +371,8 @@ test("Escape closes the drawer over the panel and keeps the panel", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 700, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/toggle-button/");
-  const card = await getCard(page, "Toggle Button");
+  await gotoAndSettle(page, "/react/recipes/badge/");
+  const card = await getCard(page, "Badge");
   await openCode(card);
   await page.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("navigation", { name: "Menu" });
