@@ -332,26 +332,36 @@ function SliderRangeEvents() {
   );
 }
 
+// Page Up and Page Down change the value while the input has the focus.
 function SliderSteps() {
   const [copies, setCopies] = useState(4);
+  const add = (count: number) => {
+    setCopies(Math.min(10, Math.max(1, copies + count)));
+  };
   return (
     <SliderField min={1} max={10} value={copies} setValue={setCopies}>
       <SliderLabel>Copies</SliderLabel>
-      <InputGroup $p={1} $fitContent>
+      <InputGroup
+        $p={1}
+        $fitContent
+        onKeyDown={(event) => {
+          if (event.key === "PageUp") {
+            event.preventDefault();
+            add(3);
+          } else if (event.key === "PageDown") {
+            event.preventDefault();
+            add(-3);
+          }
+        }}
+      >
         <InputSlot>
-          <Button
-            aria-label="Fewer copies"
-            onClick={() => setCopies(Math.max(1, copies - 1))}
-          >
+          <Button aria-label="Fewer copies" onClick={() => add(-1)}>
             −
           </Button>
         </InputSlot>
         <SliderValueInput aria-label="Number of copies" />
         <InputSlot>
-          <Button
-            aria-label="More copies"
-            onClick={() => setCopies(Math.min(10, copies + 1))}
-          >
+          <Button aria-label="More copies" onClick={() => add(1)}>
             +
           </Button>
         </InputSlot>
@@ -702,7 +712,7 @@ export default function SliderExamples() {
 
       <Example
         title="Value buttons"
-        description="Buttons next to the input change the value in steps."
+        description="Buttons next to the input change the value in steps. Page Up and Page Down in the input change it by 3."
         stretch
         code={`
           <InputGroup $p={1} $fitContent>

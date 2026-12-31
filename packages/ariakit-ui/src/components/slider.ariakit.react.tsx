@@ -949,6 +949,18 @@ export function SliderValueInput({
     input.value = String(value ?? "");
   });
 
+  // The text is old when the value changes for another reason, such as a
+  // shortcut of the app.
+  const lastRef = React.useRef({ draft, value });
+  useSafeLayoutEffect(() => {
+    const last = lastRef.current;
+    lastRef.current = { draft, value };
+    if (draft !== last.draft) return;
+    if (value !== last.value) {
+      setDraft(null);
+    }
+  }, [draft, value]);
+
   const getValue = (input: HTMLInputElement) => {
     if (Number.isNaN(input.valueAsNumber)) return;
     const inRange = Math.min(max, Math.max(min, input.valueAsNumber));

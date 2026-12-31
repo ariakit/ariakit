@@ -252,6 +252,22 @@ test("starts a field without a value in the middle of its limits", async () => {
   await expect.element(scope.getByText("200 beats per minute")).toBeVisible();
 });
 
+test("shows a value that the parent changes after a person typed", async () => {
+  const scope = page.getByRole("article", { name: "Value buttons" });
+  const slider = scope.getByRole("slider", { name: "Copies" });
+  const input = scope.getByRole("spinbutton", { name: "Number of copies" });
+  await input.fill("5");
+  await expect.element(slider).toHaveValue("5");
+  await userEvent.keyboard("{PageUp}");
+  await expect.element(slider).toHaveValue("8");
+  await expect.element(input).toHaveValue(8);
+  // The typed number would come back when the input loses the focus.
+  await userEvent.tab();
+  await expect.element(input).not.toHaveFocus();
+  await expect.element(input).toHaveValue(8);
+  await expect.element(slider).toHaveValue("8");
+});
+
 test("takes back a typed number when the form resets", async () => {
   const scope = page.getByRole("article", { name: "Value input in a form" });
   const slider = scope.getByRole("slider", { name: "Grain" });
