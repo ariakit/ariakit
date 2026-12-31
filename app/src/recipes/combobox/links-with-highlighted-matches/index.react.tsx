@@ -170,8 +170,9 @@ export default function Example() {
                   // The title is for the highlight, not for the input.
                   value={article.title}
                   setValueOnClick={false}
-                  // Not when the article opens in a new tab.
-                  resetValueOnSelect
+                  // The item already keeps the search when the article opens in
+                  // a new tab. Shift opens a new window.
+                  resetValueOnSelect={(event) => !event.shiftKey}
                   hideOnClick
                 >
                   <ComboboxItemSlot aria-hidden $ink={60} $rowSpan={2}>
