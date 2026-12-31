@@ -18,6 +18,7 @@
 @import "./code-box.css";
 @import "./toc.css";
 @import "./gallery.css";
+@import "./license.css";
 
 @source not "../sandbox";
 @source not "../plus/sandbox";

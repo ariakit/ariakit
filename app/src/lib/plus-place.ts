@@ -157,9 +157,8 @@ export function getOpenPlace(place: Place, visitor: Visitor): OpenPlace {
   if (signedIn && !(changesAccount && hasSignInForm(place))) {
     return getSignedInPlace(place, visitor);
   }
-  if (place.view === "account") {
-    return { place: { view: "signIn", step: "email" } };
-  }
+  // This address shows the page about Ariakit Plus to a visitor.
+  if (place.view === "account") return { place };
   if (place.view === "checkout" && place.step === "license") return { place };
   const isOpen =
     step === "email" ||
@@ -228,7 +227,10 @@ export function getPlaceHref(place: Place, params: PlaceParams = {}) {
       search.set(name, value);
     }
   };
-  if (place.view === "account") set("id", params.membershipId);
+  // The sign-in leads to the account.
+  if (place.view === "account" || place.view === "signIn") {
+    set("id", params.membershipId);
+  }
   if (place.view === "signIn") set(NEXT_PARAM, params.next);
   if (place.view === "device") set("user_code", params.userCode);
   // The account sells licenses too, and a sign-in can lead there.
@@ -241,13 +243,20 @@ export function getPlaceHref(place: Place, params: PlaceParams = {}) {
 
 /**
  * The path of a page of the site, from the address of the page before this one.
- * Returns `null` for another site, and for the pages that share this shell.
+ * Returns `null` for another site, and for the pages that share this shell. The
+ * account is one of them, and a visitor sees a page of the site at its address.
  */
-export function getSitePath(referrer: string | null, origin: string) {
+export function getSitePath(
+  referrer: string | null,
+  origin: string,
+  signedIn: boolean,
+) {
   if (!referrer || !URL.canParse(referrer)) return null;
   const url = new URL(referrer);
   if (url.origin !== origin) return null;
+  const isLanding = url.pathname === ACCOUNT_PATH && !signedIn;
   const shellPaths = [ACCOUNT_PATH, SIGN_IN_PATH, DEVICE_PATH];
-  if (shellPaths.some((path) => url.pathname.startsWith(path))) return null;
+  const isShell = shellPaths.some((path) => url.pathname.startsWith(path));
+  if (isShell && !isLanding) return null;
   return getLocalPath(`${url.pathname}${url.search}`, origin);
 }

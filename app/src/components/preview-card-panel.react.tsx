@@ -38,9 +38,11 @@ import { PlusBadge } from "#app/components/plus-badge.react.tsx";
 import { PlusOffer } from "#app/components/plus-offer.react.tsx";
 import { getCliCommand } from "#app/lib/cli.ts";
 import {
+  ACCOUNT_PATH,
   CHECKOUT_PATH,
+  CLI_GUIDE_PATH,
   newDocumentProps,
-  INSTALL_PATH,
+  PRICING_PATH,
   SIGN_IN_PATH,
   withNext,
 } from "#app/lib/paths.ts";
@@ -375,7 +377,11 @@ function Part({
 
 /** The sign-in page returns to the card that sent the person there. */
 function getSignInPath(sectionId: string) {
-  return withNext(SIGN_IN_PATH, `${window.location.pathname}#${sectionId}`);
+  const { pathname, search } = window.location;
+  // After the sign-in, the page about Ariakit Plus is the account. The page
+  // with the prices has the same cards.
+  const path = pathname === ACCOUNT_PATH ? PRICING_PATH : pathname;
+  return withNext(SIGN_IN_PATH, `${path}${search}#${sectionId}`);
 }
 
 interface RefusalContentProps extends Pick<PlusCodeRefusal, "reason"> {
@@ -818,7 +824,7 @@ function PanelContent({
                     {!locked && (
                       <Button
                         {...outlineProps}
-                        render={<a href={`${INSTALL_PATH}#mcp-server`} />}
+                        render={<a href={`${CLI_GUIDE_PATH}#mcp-server`} />}
                       >
                         Set up the server
                       </Button>

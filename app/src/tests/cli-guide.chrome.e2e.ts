@@ -9,13 +9,13 @@
  */
 import { expect } from "@playwright/test";
 import { MCP_COMMAND } from "#app/lib/cli.ts";
-import { INSTALL_PATH } from "#app/lib/paths.ts";
+import { CLI_GUIDE_PATH } from "#app/lib/paths.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 test("the page and its Markdown have the same commands", async ({ page }) => {
-  await gotoAndSettle(page, INSTALL_PATH);
+  await gotoAndSettle(page, CLI_GUIDE_PATH);
   const response = await page.request.get("/install.md");
   expect(response.headers()["content-type"]).toContain("text/markdown");
   const markdown = await response.text();
@@ -50,7 +50,7 @@ test("copies the command of an editor from its tab", async ({
 }) => {
   test.skip(...withoutPlus);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await gotoAndSettle(page, INSTALL_PATH);
+  await gotoAndSettle(page, CLI_GUIDE_PATH);
   const editors = page.getByRole("tablist", { name: "Editors" });
   await editors.scrollIntoViewIfNeeded();
   // The tabs ignore clicks until they hydrate, and Astro removes the ssr
@@ -68,36 +68,24 @@ test("copies the command of an editor from its tab", async ({
   );
 });
 
-test("the header and the footer link to the install page", async ({ page }) => {
+test("the footer and the site navigation link to the guide", async ({
+  page,
+}) => {
   await gotoAndSettle(page, "/");
-  const banner = page.getByRole("banner");
+  const name = "CLI and MCP Server";
   const footer = page.getByRole("navigation", { name: "Footer" });
-  const name = "Install";
-  await expect(footer.getByRole("link", { name })).toHaveAttribute(
-    "href",
-    INSTALL_PATH,
-  );
-  await banner.getByRole("link", { name }).click();
-  await expect(page).toHaveURL(INSTALL_PATH);
-  await expect(banner.getByRole("link", { name })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-});
-
-test("the phone menu links to the install page", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gotoAndSettle(page, INSTALL_PATH);
-  await page.getByRole("button", { name: "Menu, Install Ariakit" }).click();
-  const menu = page.getByRole("dialog", { name: "Menu" });
-  const link = menu.getByRole("link", { name: "Install" });
-  await expect(link).toHaveCount(1);
-  await expect(link).toHaveAttribute("href", INSTALL_PATH);
-  await expect(link).toHaveAttribute("aria-current", "page");
+  await footer.getByRole("link", { name }).click();
+  await expect(page).toHaveURL(CLI_GUIDE_PATH);
+  const navigation = page.getByRole("navigation", { name: "Site" });
+  await expect(
+    navigation.getByRole("group", { name: "Guides" }).getByRole("link", {
+      name,
+    }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("search engines can find the page and its Markdown", async ({ page }) => {
-  await page.goto(INSTALL_PATH);
+  await page.goto(CLI_GUIDE_PATH);
   await expect(page.locator("meta[name=robots]")).toHaveCount(0);
   const response = await page.request.get("/install.md");
   // Only a built site has the headers of `public/_headers`.

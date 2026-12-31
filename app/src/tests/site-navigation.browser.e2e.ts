@@ -18,7 +18,7 @@ async function openSiteNavigation(page: Page, height: number) {
     components: getButton("Components"),
     styles: getButton("Styles"),
     recipes: getButton("Recipes"),
-    install: getLink("Install"),
+    pricing: getLink("Pricing"),
     getLink,
   };
 }
@@ -33,7 +33,7 @@ test("site navigation keeps all sections and links in view while its pages scrol
   page,
 }) => {
   const site = await openSiteNavigation(page, 800);
-  const rows = [site.components, site.styles, site.recipes, site.install];
+  const rows = [site.components, site.styles, site.recipes, site.pricing];
   await site.styles.click();
   await expect(site.getLink("ak-layer")).toBeVisible();
   // The start, the pages of each section, and the end.
@@ -72,8 +72,8 @@ test("site navigation shows the pages of a section that opens out of view", asyn
   const getSpace = async () => {
     const row = await getBox(site.recipes);
     const link = await getBox(site.getLink("App Shell"));
-    const install = await getBox(site.install);
-    return link.top >= row.bottom && link.bottom <= install.top;
+    const pricing = await getBox(site.pricing);
+    return link.top >= row.bottom && link.bottom <= pricing.top;
   };
   await expect.poll(getSpace).toBe(true);
 });
@@ -84,7 +84,7 @@ test("site navigation moves the focus without a link behind a section", async ({
   const site = await openSiteNavigation(page, 700);
   const last = site.getLink("Truncated Text");
   await last.focus();
-  const line = await getBox(site.install);
+  const line = await getBox(site.pricing);
   expect((await getBox(last)).bottom).toBeLessThanOrEqual(line.top);
   const first = site.getLink("App Shell");
   await first.focus();
@@ -93,7 +93,7 @@ test("site navigation moves the focus without a link behind a section", async ({
   // The sections and the links are always in view, so their focus must not
   // scroll the pages.
   await site.list.evaluate((element) => element.scrollTo(0, 200));
-  for (const row of [site.components, site.install, site.recipes]) {
+  for (const row of [site.components, site.pricing, site.recipes]) {
     await row.focus();
     await expect(row).toBeFocused();
     expect(await site.list.evaluate((element) => element.scrollTop)).toBe(200);
@@ -106,7 +106,7 @@ test("site navigation leaves room for the pages in a low window", async ({
   const site = await openSiteNavigation(page, 480);
   await site.list.evaluate((element) => element.scrollTo(0, 600));
   await expect(site.recipes).toBeInViewport({ ratio: 1 });
-  await expect(site.install).not.toBeInViewport();
+  await expect(site.pricing).not.toBeInViewport();
   // The button of the section covers the ones of the sections before it.
   await site.recipes.click({ timeout: 2000 });
   await expect(site.recipes).toHaveAttribute("aria-expanded", "false");

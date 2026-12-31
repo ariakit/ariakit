@@ -13,72 +13,20 @@ import {
   addInvitation,
   addPaymentResult,
   addPendingCheckout,
+  addPromotion,
   addPurchase,
   addTeam,
   clickMenuItem,
+  COUNTRY,
+  createBuyer,
+  createPricedVisitor,
   createVisitor,
   expect,
   getSignOut,
-  openAccount,
   signIn,
   signUp,
   waitForScripts,
 } from "./account.e2e-helper.ts";
-
-// Cloudflare tells the country of a visitor. This one has its own prices, so
-// that the prices of a developer stay as they are.
-const COUNTRY = "AQ";
-
-interface PromotionFields {
-  percentOff: number;
-  code: string;
-  expiresAt?: number;
-}
-
-/** Opens the sign-in once, and adds the prices to its database. */
-async function createBuyer(page: Page) {
-  const email = await createVisitor(page, { country: COUNTRY });
-  await signUp(page, email);
-  const { query } = await openAccount(email);
-  for (const [license, amount] of [
-    ["personal", 26700],
-    ["team", 78900],
-  ] as const) {
-    await query(
-      `insert or ignore into price
-        (id, license, currency, country, amount, stripe_price_id, stripe_product_id)
-        values (?1, ?2, 'usd', ?3, ?4, ?1, ?1)`,
-      `test_${license}`,
-      license,
-      COUNTRY,
-      amount,
-    );
-  }
-  return email;
-}
-
-/** A new visitor who sees the prices, because a license needs one. */
-async function createPricedVisitor(page: Page) {
-  await createBuyer(page);
-  await getSignOut(page).click();
-  await expect(page).toHaveURL("/sign-in/");
-  return createVisitor(page, { country: COUNTRY });
-}
-
-async function addPromotion(
-  email: string,
-  { percentOff, code, expiresAt }: PromotionFields,
-) {
-  const { query } = await openAccount(email);
-  await query(
-    `insert into promotion
-      (id, code, percent_off, expires_at, stripe_promotion_code_id)
-      values (?1, ?1, ?2, nullif(?3, ''), ?1)`,
-    code,
-    percentOff,
-    expiresAt ?? "",
-  );
-}
 
 /** Stands in for Stripe, and returns the license of each new payment. */
 async function refusePayments(page: Page) {
@@ -175,7 +123,8 @@ function getLicense(page: Page, name: "Personal" | "Team") {
 }
 
 const steps = [
-  ["/plus/", "/sign-in/"],
+  // The page about Ariakit Plus.
+  ["/plus/", "/plus/"],
   ["/plus/checkout/", "/plus/checkout/"],
   ["/plus/checkout/team/", "/plus/checkout/team/sign-in/"],
   ["/plus/checkout/team/payment/", "/plus/checkout/team/sign-in/"],
@@ -828,8 +777,9 @@ test("a buyer who has to sign in after the bank sees how it ended", async ({
   await expect(page).toHaveURL("/sign-in/");
   await createVisitor(page);
   await addPaymentResult(page, { buyer: email, membershipId });
-  await page.goto(`/plus/?id=${membershipId}`);
-  await expect(page).toHaveURL("/sign-in/");
+  // The page about Ariakit Plus has no place for the message, and leaves it.
+  await page.goto("/plus/");
+  await page.goto(`/sign-in/?id=${membershipId}`);
   await signIn(page, email);
   await expect(
     page.getByRole("heading", { name: "Welcome to Plus" }),

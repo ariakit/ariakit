@@ -11,7 +11,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseFrontmatter } from "@astrojs/markdown-remark";
 import { expect, test } from "vitest";
+import packageJson from "../../../packages/ariakit/package.json" with { type: "json" };
 import { compareNavigationOrder } from "./content.ts";
+import { CLI_GUIDE_PATH } from "./paths.ts";
 import { resolvePreviewFrameworks } from "./preview-discovery.ts";
 import { RECIPE_CATEGORIES } from "./schemas.ts";
 
@@ -127,4 +129,11 @@ test("no redirect goes through a collection path", async () => {
     const target = getReachedTarget(redirects, source);
     expect(collectionPaths.has(target ?? ""), source).toBe(false);
   }
+});
+
+test("the address in the help of the CLI leads to its guide", () => {
+  const redirects = readRedirects();
+  // npm keeps this address in each version of the package.
+  const { pathname } = new URL(packageJson.homepage);
+  expect(redirects.get(pathname)?.target).toBe(CLI_GUIDE_PATH);
 });

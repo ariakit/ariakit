@@ -140,6 +140,23 @@ function getPieces(name: string, code: string) {
   });
 }
 
+/**
+ * Returns the names that some code declares, without the number that a bundler
+ * adds to a name that two files have.
+ */
+function getDeclaredNames(code: string) {
+  // A comment can have words such as "let the".
+  const text = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
+  const declaration = /\b(?:function|const|let|var|class)\s+([A-Za-z_]\w*)/g;
+  return new Set(
+    Array.from(text.matchAll(declaration), ([, name = ""]) => name),
+  );
+}
+
+// One or two names can be in the code of a package too. A bundler takes out the
+// names that nothing uses, so a file never has to have all of them.
+const MIN_NAMES = 3;
+
 /** Creates a search for many pieces at once. */
 function createSearch(pieces: Iterable<string>) {
   const piecesByPart = new Map<string, Set<string>>();
@@ -220,7 +237,8 @@ export interface FindPlusCodeParams {
  * Searches a build of the site for the code of the examples and the components
  * that need Ariakit Plus. Returns a line for each file that has some, without
  * the code, because everybody can read the logs of CI. The compiled CSS and
- * JavaScript of the previews are public, because each browser needs them.
+ * JavaScript of the previews are public, because each browser needs them. They
+ * are minified, so a file with the names of the source is a problem too.
  */
 export async function findPlusCode({
   roots,
@@ -271,6 +289,12 @@ export async function findPlusCode({
     }
   }
 
+  const namesByFile = new Map<PlusFile, Set<string>>();
+  for (const { preview, name, texts } of ownFiles) {
+    if (!/\.tsx?$/.test(name)) continue;
+    namesByFile.set({ preview, name }, getDeclaredNames(texts.join("\n")));
+  }
+
   // Many examples start with the same lines, and a page can show a free one.
   const searchPublic = createSearch(filesByPiece.keys());
   const publicTexts = freeFiles.flatMap(({ texts }) => texts);
@@ -295,6 +319,10 @@ export async function findPlusCode({
   for (const piece of publicTexts.flatMap((text) => [...searchPublic(text)])) {
     filesByPiece.delete(piece);
   }
+  const publicNames = getDeclaredNames(publicTexts.join("\n"));
+  for (const [file, names] of namesByFile) {
+    namesByFile.set(file, names.difference(publicNames));
+  }
 
   const problems = new Set<string>();
   const search = createSearch(filesByPiece.keys());
@@ -314,10 +342,19 @@ export async function findPlusCode({
       problems.add(`${name} is a page with the code of a Plus example`);
     }
     if (/\.(?:png|jpg|ico|woff2|wasm)$/.test(name)) continue;
-    for (const piece of search(readFileSync(path, "utf8"))) {
+    const content = readFileSync(path, "utf8");
+    for (const piece of search(content)) {
       const file = filesByPiece.get(piece);
       if (!file) continue;
       problems.add(`${name} has code of ${file.preview} (${file.name})`);
+    }
+    if (!/\.m?js$/.test(name)) continue;
+    const declaredNames = getDeclaredNames(content);
+    for (const [file, names] of namesByFile) {
+      if (names.intersection(declaredNames).size < MIN_NAMES) continue;
+      problems.add(
+        `${name} has the names of ${file.preview} (${file.name}), so it is not minified`,
+      );
     }
   }
   const examples = plusPreviews.filter(

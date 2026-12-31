@@ -13,6 +13,8 @@ import { isCurrentLink } from "./app.ts";
 import { getCachedCollection } from "./collection-cache.ts";
 import { compareNavigationOrder, getGuideDetail } from "./content.ts";
 import { getEntryExamples } from "./gallery.ts";
+import { CLI_GUIDE_TITLE } from "./install.ts";
+import { CLI_GUIDE_PATH } from "./paths.ts";
 import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "./styles.ts";
 
 // The sections whose pages come from a collection with frameworks.
@@ -59,14 +61,24 @@ async function getEntryLinks(type: EntrySection) {
   );
 }
 
+// Its page comes from the data that agents read as Markdown, and not from the
+// collection of guides.
+const cliGuideLink: AppLink = {
+  href: CLI_GUIDE_PATH,
+  label: CLI_GUIDE_TITLE,
+  icon: "square-terminal",
+  current: false,
+};
+
 async function getGuideLinks(type: EntrySection) {
   const entries = await getCollection("guides");
-  return entries.map(getGuideDetail).flatMap((guide): AppLink[] => {
+  const links = entries.map(getGuideDetail).flatMap((guide): AppLink[] => {
     if (guide.type !== type) return [];
     if (guide.framework && guide.framework !== navigationFramework) return [];
     const { title, icon } = guide.data;
     return [{ href: guide.path, label: title, icon, current: false }];
   });
+  return type === "components" ? [...links, cliGuideLink] : links;
 }
 
 async function getEntryNavigation(type: EntrySection) {

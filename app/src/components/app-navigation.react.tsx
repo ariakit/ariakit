@@ -31,7 +31,7 @@ import type {
 } from "#app/lib/app.ts";
 import { isCurrentLink } from "#app/lib/app.ts";
 import { navIcons } from "#app/lib/nav-icons.ts";
-import { CHECKOUT_PATH, newDocumentProps } from "#app/lib/paths.ts";
+import { getDocumentProps } from "#app/lib/paths.ts";
 import { recipeCategories } from "#app/lib/recipe-categories.ts";
 import type { RecipeCategory } from "#app/lib/recipe-categories.ts";
 import { usePathname } from "#app/lib/use-page.react.ts";
@@ -115,7 +115,7 @@ function showSectionPages(button: HTMLElement) {
 
 export interface AppNavigationProps {
   sections: AppNavigationSection[];
-  /** The links after the sections, such as the one to the install page. */
+  /** The links after the sections, such as the one to the prices. */
   links: AppLink[];
   /**
    * The path of the page that the current links are for.
@@ -351,7 +351,7 @@ function AppNavigationLink({ link }: AppNavigationLinkProps) {
       aria-describedby={link.plus || link.count != null ? endId : undefined}
       {...appNavLinkProps}
       // The pages of Ariakit Plus have a document of their own.
-      {...(link.href === CHECKOUT_PATH && newDocumentProps)}
+      {...getDocumentProps(link.href)}
     >
       {Icon && (
         <NavSlot>

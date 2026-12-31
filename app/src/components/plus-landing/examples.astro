@@ -1,0 +1,40 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { ExamplesIntro } from "#app/components/plus-landing/examples-intro.react.tsx";
+import Gallery, { frontmatter } from "#app/components/plus-landing/gallery.mdx";
+import { getGalleryIds } from "#app/lib/app.ts";
+import { getGalleryTiles } from "#app/lib/gallery-tiles.ts";
+import { getGalleryExamples } from "#app/lib/gallery.ts";
+import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
+
+// A checkout without the private folder has none of them.
+const examples = await getGalleryExamples(frontmatter, "react");
+if (!examples.length) return;
+// The layout places the cards in the gallery of a page. This gallery is in the
+// middle of one, so it places its own.
+Astro.locals.framework = "react";
+Astro.locals.galleryTiles = getGalleryTiles(examples);
+Astro.locals.galleryIds = getGalleryIds([], examples).exampleIds;
+---
+
+<div class="grid min-w-0 gap-10">
+  <ExamplesIntro />
+  {/* The cards need more width than the rest of the page, and the stripes go on
+      to the edges of the window. */}
+  <div data-plus-examples>
+    <Pattern $kind="stripes" $size={3} aria-hidden data-plus-examples-side />
+    <div class="min-w-0">
+      <Gallery />
+    </div>
+    <Pattern $kind="stripes" $size={3} aria-hidden data-plus-examples-side />
+  </div>
+</div>

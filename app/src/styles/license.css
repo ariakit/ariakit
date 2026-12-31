@@ -1,0 +1,19 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+:root {
+  --color-team: oklch(from var(--color-brand) l c 293);
+}
+
+/* Team is purple in the prices and in the checkout, so that the two licenses are
+   not the same at a glance. Everything in the element with the brand color
+   follows, such as a button. */
+[data-license="team"] {
+  --color-brand: var(--color-team);
+}

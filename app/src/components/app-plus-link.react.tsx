@@ -9,15 +9,25 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Crosshair } from "#app/components/crosshair.react.tsx";
-import { CHECKOUT_PATH, newDocumentProps } from "#app/lib/paths.ts";
+import {
+  ACCOUNT_PATH,
+  newDocumentProps,
+  SIGN_IN_PATH,
+} from "#app/lib/paths.ts";
+
+export interface AppPlusLinkProps {
+  /** Leads to the sign-in, on the page about Ariakit Plus itself. */
+  signIn?: boolean;
+}
 
 /**
  * The link to Ariakit Plus in the top corner of the page. It is the same for
  * everyone, since the pages are static files that do not know who is signed in.
- * The checkout shows the prices to a visitor, and leads a person who is signed
- * in to the account.
+ * Its page shows what Ariakit Plus is to a visitor, and the account to a person
+ * who is signed in.
  */
-export function AppPlusLink() {
+export function AppPlusLink({ signIn }: AppPlusLinkProps) {
+  const href = signIn ? SIGN_IN_PATH : ACCOUNT_PATH;
   return (
     <Button
       data-app-plus-link
@@ -26,9 +36,9 @@ export function AppPlusLink() {
       $forceRounded
       // The brand color marks it on hover. See app-shell.css.
       $hoverOffset={false}
-      render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
+      render={<a href={href} {...newDocumentProps} />}
     >
-      Plus
+      {signIn ? "Sign in" : "Plus"}
       <Crosshair />
     </Button>
   );

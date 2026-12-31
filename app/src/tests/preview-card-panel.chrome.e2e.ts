@@ -224,7 +224,7 @@ test("the panel has the command and a link to the setup", async ({
     "npx ariakit@latest add dialog/side-sheet",
   );
   await card.getByRole("link", { name: "Set up the server" }).click();
-  await expect(page).toHaveURL(/\/install\/#mcp-server$/);
+  await expect(page).toHaveURL(/\/components\/cli\/#mcp-server$/);
   await expect(
     page.getByRole("heading", { name: "MCP server", exact: true }),
   ).toBeInViewport();

@@ -13,11 +13,16 @@ import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 import { defineCollection, reference } from "astro:content";
 import { jsdoc } from "./lib/jsdoc-loader.ts";
-import { componentLoader, recipeLoader } from "./lib/mdx-loader.ts";
+import {
+  componentLoader,
+  galleryLoader,
+  recipeLoader,
+} from "./lib/mdx-loader.ts";
 import { navIcons } from "./lib/nav-icons.ts";
 import { keys } from "./lib/object.ts";
+import { hasPlusExamples } from "./lib/plus-folder.ts";
 import { PreviewKindSchema, previewConfig } from "./lib/preview-config.ts";
-import { previewLoader } from "./lib/preview-discovery.ts";
+import { previewLoader, resolvePreviewRoots } from "./lib/preview-discovery.ts";
 import { RECIPE_CATEGORIES } from "./lib/schemas.ts";
 
 // Recipes and component pages share these collections, so the id keeps the
@@ -104,10 +109,21 @@ const descriptions = defineCollection({
 });
 
 const galleries = defineCollection({
-  loader: glob({
+  loader: galleryLoader({
     pattern: "{recipes,docs/components}/*/gallery.mdx",
     base: import.meta.dirname,
     generateId: generateContentId,
+    roots: resolvePreviewRoots({
+      ...previewConfig,
+      srcDir: import.meta.dirname,
+    }),
+    srcDir: import.meta.dirname,
+    hasPlus: hasPlusExamples(import.meta.dirname),
+  }),
+  schema: z.object({
+    examples: z.array(z.string()),
+    tileExamples: z.array(z.string()),
+    wideExamples: z.array(z.string()),
   }),
 });
 

@@ -26,6 +26,7 @@ import { BOT_CHECK_FIELD } from "#app/lib/bot-check.ts";
 import type { License } from "#app/lib/license.ts";
 import type { Membership, PlusAccount } from "#app/lib/membership.ts";
 import type { Offer } from "#app/lib/offer.ts";
+import { ACCOUNT_PATH, SIGN_IN_PATH } from "#app/lib/paths.ts";
 import type { CompletedCheckout } from "#app/lib/plus-client.react.ts";
 import {
   readAccount,
@@ -449,9 +450,16 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
+  const hasUser = !!user;
   const refresh = useCallback(() => {
-    void navigate(window.location.href, { history: "replace" });
-  }, []);
+    const url = new URL(window.location.href);
+    // The session can be over. The address of the account then shows the page
+    // about Ariakit Plus, and the sign-in leads back to the account.
+    if (hasUser && url.pathname === ACCOUNT_PATH) {
+      url.pathname = SIGN_IN_PATH;
+    }
+    void navigate(url.href, { history: "replace" });
+  }, [hasUser]);
 
   const clockOffset = useRef(0);
   useEffect(() => {
@@ -666,8 +674,7 @@ export function FlowProvider({ served, children }: FlowProviderProps) {
         ? await authClient.revokeSessions()
         : await authClient.signOut();
       if (error) return getAuthErrorText(error, UNKNOWN_ERROR_TEXT);
-      const home = getPlaceHref({ view: "account" });
-      await navigate(home, { history: "replace" });
+      await navigate(SIGN_IN_PATH, { history: "replace" });
       return null;
     },
     deleted,

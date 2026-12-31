@@ -9,6 +9,7 @@
  */
 import type { AstroGlobal } from "astro";
 import { waitUntil } from "cloudflare:workers";
+import type { Prices } from "#app/components/plus-landing/prices.ts";
 import { getAuthErrorText, getProviderErrorText } from "./auth-errors.ts";
 import { getAuth } from "./auth.server.ts";
 import { handleAuthRequest } from "./auth.ts";
@@ -123,6 +124,47 @@ function getFailedPage(astro: AstroGlobal, view: PlusView): ServedPage {
 }
 
 /**
+ * `public/_headers` has these for the static pages only. Another site must not
+ * show a page with a button such as "Allow" in a frame.
+ */
+function setFrameHeaders(headers: Headers) {
+  headers.set("content-security-policy", "frame-ancestors 'self';");
+  headers.set("x-frame-options", "SAMEORIGIN");
+}
+
+/**
+ * Reads the prices for a page about Ariakit Plus. Without the database, the
+ * page has no prices, and everything else is there.
+ */
+async function readLandingOffers(request: Request, code: string | null) {
+  try {
+    return await getPublicOffers(request, code);
+  } catch (error) {
+    logError("A page about Ariakit Plus has no prices:", error);
+    return [];
+  }
+}
+
+/**
+ * Serves the page with the prices, which is the same for everybody in a
+ * country. Returns what the page shows.
+ */
+export async function servePricingPage(astro: AstroGlobal): Promise<Prices> {
+  const { request, response, url } = astro;
+  const { code = null } = readPlaceParams(url.searchParams);
+  const now = Date.now();
+  const offers = await readLandingOffers(request, code);
+  // As long as the other pages of the site. The country is not in the address,
+  // so only the browser may keep it.
+  const cacheControl = offers.length
+    ? "private, max-age=60"
+    : "private, no-store";
+  response.headers.set("cache-control", cacheControl);
+  setFrameHeaders(response.headers);
+  return { offers, code, now };
+}
+
+/**
  * Serves one of the pages that share the shell of the checkout: reads its
  * address, takes the forms of the sign-in, and sends the browser to the step
  * that the person may see.
@@ -133,12 +175,8 @@ export async function servePlusPage(
   astro: AstroGlobal,
   view: PlusView,
 ): Promise<ServedPage | Response> {
-  const { headers } = astro.response;
-  headers.set("cache-control", "private, no-store");
-  // `public/_headers` has these for the static pages only. Another site must
-  // not show a page with a button such as "Allow" in a frame.
-  headers.set("content-security-policy", "frame-ancestors 'self';");
-  headers.set("x-frame-options", "SAMEORIGIN");
+  astro.response.headers.set("cache-control", "private, no-store");
+  setFrameHeaders(astro.response.headers);
   try {
     return await readPlusPage(astro, view);
   } catch (error) {
@@ -202,7 +240,10 @@ async function readPlusPage(
   };
 
   const step = getSignInStep(place);
-  const sitePath = getSitePath(request.headers.get("referer"), url.origin);
+  // A visitor sees the page about Ariakit Plus at the address of the account.
+  const isLanding = view === "account" && !user;
+  const referrer = request.headers.get("referer");
+  const sitePath = getSitePath(referrer, url.origin, !!user);
   const signIn = readSignIn(cookies);
   let signInError: SignInError | null = null;
   const account = user && (await readPlusAccount(user));
@@ -245,7 +286,10 @@ async function readPlusPage(
     response.status = 422;
   }
   const userId = user?.id;
-  const flash = readShownFlash({ cookies, step, userId, memberships });
+  // The landing page shows no message, and the account still has to.
+  const flash = isLanding
+    ? {}
+    : readShownFlash({ cookies, step, userId, memberships });
   const providerError = url.searchParams.get("error");
   if (!signInError && step === "email" && providerError) {
     const text = getProviderErrorText(providerError);
@@ -261,6 +305,7 @@ async function readPlusPage(
   const sellsLicenses = view === "checkout" || view === "account";
   const readOffers = () => {
     if (!sellsLicenses) return [];
+    if (isLanding) return readLandingOffers(request, code ?? null);
     if (!user) return getPublicOffers(request, code ?? null);
     const country = getCountry(request);
     const buyer = { userId: user.id, country, code: code ?? null };
@@ -268,7 +313,7 @@ async function readPlusPage(
   };
   const [offers, codeProblem, device] = await Promise.all([
     readOffers(),
-    sellsLicenses && code ? getCodeProblem(database, code) : null,
+    sellsLicenses && !isLanding && code ? getCodeProblem(database, code) : null,
     view === "device" && user && !step
       ? readDevice(request, params.userCode)
       : null,

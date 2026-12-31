@@ -313,3 +313,58 @@ export async function addTeam(
   }
   return id;
 }
+
+// Cloudflare tells the country of a visitor. This one has its own prices, so
+// that the prices of a developer stay as they are.
+export const COUNTRY = "AQ";
+
+interface PromotionFields {
+  percentOff: number;
+  code: string;
+  expiresAt?: number;
+}
+
+/** Opens the sign-in once, and adds the prices to its database. */
+export async function createBuyer(page: Page) {
+  const email = await createVisitor(page, { country: COUNTRY });
+  await signUp(page, email);
+  const { query } = await openAccount(email);
+  for (const [license, amount] of [
+    ["personal", 26700],
+    ["team", 78900],
+  ] as const) {
+    await query(
+      `insert or ignore into price
+        (id, license, currency, country, amount, stripe_price_id, stripe_product_id)
+        values (?1, ?2, 'usd', ?3, ?4, ?1, ?1)`,
+      `test_${license}`,
+      license,
+      COUNTRY,
+      amount,
+    );
+  }
+  return email;
+}
+
+/** A new visitor who sees the prices, because a license needs one. */
+export async function createPricedVisitor(page: Page) {
+  await createBuyer(page);
+  await getSignOut(page).click();
+  await expect(page).toHaveURL("/sign-in/");
+  return createVisitor(page, { country: COUNTRY });
+}
+
+export async function addPromotion(
+  email: string,
+  { percentOff, code, expiresAt }: PromotionFields,
+) {
+  const { query } = await openAccount(email);
+  await query(
+    `insert into promotion
+      (id, code, percent_off, expires_at, stripe_promotion_code_id)
+      values (?1, ?1, ?2, nullif(?3, ''), ?1)`,
+    code,
+    percentOff,
+    expiresAt ?? "",
+  );
+}

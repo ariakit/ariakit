@@ -1,0 +1,101 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { expect } from "@playwright/test";
+import { test } from "#app/test-utils/fixtures.ts";
+import { routePhotos } from "#app/test-utils/photos.ts";
+import { gotoAndSettle } from "#app/test-utils/preview.ts";
+
+test.beforeEach(({ page }) => routePhotos(page));
+
+// The server sends the end of the scene, and the script takes it back to the
+// place of the visitor. A slow page showed the end for a moment on the first
+// scroll to it.
+test("the chat on the page about Ariakit Plus shows its end only at the end", async ({
+  page,
+}) => {
+  // The scroll plays the scene only in a window with room for all of it.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    const read = () => {
+      requestAnimationFrame(read);
+      const scene = document.querySelector("[data-scene-content]");
+      if (!scene) return;
+      const { top, bottom } = scene.getBoundingClientRect();
+      if (top > window.innerHeight || bottom < 0) return;
+      if (Number(getComputedStyle(scene).opacity) < 0.05) return;
+      seen.add(scene.textContent.includes("New chat") ? "start" : "later");
+    };
+    requestAnimationFrame(read);
+    Object.assign(window, { seenScenes: seen });
+  });
+  await page.goto("/plus/");
+  // The script of the scene starts before the scene is in view, so this scroll
+  // must not wait for it.
+  const scene = page.locator("[data-scene-content]");
+  await scene.evaluate((element) => {
+    const { top } = element.getBoundingClientRect();
+    window.scrollBy({ top: top - 200, behavior: "instant" });
+  });
+  await expect(scene.getByText("New chat")).toBeVisible();
+  const getSeen = () =>
+    page.evaluate(() => {
+      return "seenScenes" in window && [...(window.seenScenes as Set<string>)];
+    });
+  await expect.poll(getSeen).toEqual(["start"]);
+
+  // The agent works as the visitor scrolls, and then the app works.
+  await page.locator("[data-scene-track]").evaluate((element) => {
+    element.scrollIntoView({ block: "end", behavior: "instant" });
+  });
+  await expect(scene.getByText(/^The tracker is ready/)).toBeVisible();
+  const menu = scene.getByRole("combobox", { name: "Commands for ORB-41" });
+  await menu.fill("done");
+  await menu.press("Enter");
+  await expect(menu).toHaveValue("");
+  await menu.fill("urgent");
+  await expect(scene.getByRole("option")).toHaveText(["Mark as urgent"]);
+});
+
+test("a visitor who wants less motion gets the finished app at once", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await gotoAndSettle(page, "/plus/");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Land and pick up the car")).toBeVisible();
+  await main.getByRole("button", { name: "Fewer travelers" }).click();
+  await expect(main.getByText("$930")).toBeVisible();
+  const day = main.getByRole("radio", { name: "Sun 15" });
+  await day.click();
+  await expect(day).toBeChecked();
+});
+
+test("a visitor can use the app when the agents are done, or take it before", async ({
+  page,
+}) => {
+  // The agents do not wait until the page settles.
+  await page.goto("/plus/");
+  const app = page.locator("[data-build]");
+  // The parts that the agents did not build yet.
+  const openParts = app.locator("[data-part-content][inert]");
+  await expect(app).toHaveAttribute("data-build", "running");
+  await expect(openParts).not.toHaveCount(0);
+  // The agents build the last part after seven seconds.
+  await expect(openParts).toHaveCount(0, { timeout: 15_000 });
+  await app.getByRole("button", { name: "Fewer travelers" }).click();
+  await expect(app.getByText("$930")).toBeVisible();
+
+  await page.reload();
+  await expect(app).toHaveAttribute("data-build", "running");
+  await app.click({ position: { x: 20, y: 20 } });
+  await expect(app).toHaveAttribute("data-build", "done");
+  await expect(openParts).toHaveCount(0, { timeout: 500 });
+});

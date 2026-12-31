@@ -56,7 +56,7 @@ import {
   formatGalleryNumber,
   getGalleryTiles,
 } from "#app/lib/gallery-tiles.ts";
-import { CHECKOUT_PATH, INSTALL_PATH } from "#app/lib/paths.ts";
+import { ACCOUNT_PATH, PRICING_PATH, SIGN_IN_PATH } from "#app/lib/paths.ts";
 import { getTocEntries, getTocRailLines } from "#app/lib/toc-entries.ts";
 import { serializeStructuredData } from "#app/lib/trail.ts";
 
@@ -99,9 +99,13 @@ const pathname = getLinkPathname(Astro.url.pathname);
 // The preview cards in the gallery are headings under the examples heading,
 // and the cards find their ids here.
 const { examplesId, exampleIds } = getGalleryIds(headings, examples);
-Astro.locals.galleryIds = exampleIds;
 const galleryTiles = getGalleryTiles(examples);
-Astro.locals.galleryTiles = galleryTiles;
+// The content of another page can have cards that it places itself, also before
+// this runs. See plus-landing/examples.astro.
+if (examples.length > 0) {
+  Astro.locals.galleryIds = exampleIds;
+  Astro.locals.galleryTiles = galleryTiles;
+}
 // A gallery of tiles fills main between its gutters.
 const tileGallery = galleryTiles.size > 0;
 const GalleryBand = tileGallery ? ShellFull : ShellWide;
@@ -121,25 +125,36 @@ const tocHeadings = [
 ];
 
 const navigation = await getAppNavigation(pathname);
-const installLink: AppLink = {
-  href: INSTALL_PATH,
-  label: "Install",
-  icon: "download",
-  current: isCurrentLink({ href: INSTALL_PATH }, pathname),
+const pricingLink: AppLink = {
+  href: PRICING_PATH,
+  label: "Pricing",
+  icon: "tag",
+  current: isCurrentLink({ href: PRICING_PATH }, pathname),
 };
 const siteLinks: AppLink[] = [
   ...navigation.map(({ groups, ...link }) => link),
-  installLink,
+  pricingLink,
 ];
 // The top bar has it at its end, apart from the links to the sections. A phone
 // has it in the menu.
 const plusLink: AppLink = {
-  href: CHECKOUT_PATH,
+  href: ACCOUNT_PATH,
   label: "Plus",
   icon: "plus",
+  current: isCurrentLink({ href: ACCOUNT_PATH }, pathname),
+};
+const signInLink: AppLink = {
+  href: SIGN_IN_PATH,
+  label: "Sign in",
+  icon: "circle-user",
   current: false,
 };
-const navigationLinks = [installLink, plusLink];
+const pageLinks = [pricingLink, plusLink];
+// Only a visitor sees this layout at the address of the account. The sign-in is
+// there in place of the link to the page itself in the top bar, and also in the
+// menu of a phone.
+const isPlusPage = plusLink.current;
+const menuLinks = isPlusPage ? [...pageLinks, signInLink] : pageLinks;
 // A page in a section has the site navigation beside it. Other pages have only
 // the header.
 const hasSidebar = !!section;
@@ -344,7 +359,7 @@ const railStyle = railLines.length
             client:load
             transition:persist="site-navigation"
             sections={navigation}
-            links={[installLink]}
+            links={[pricingLink]}
             {pathname}
           />
           {/* The navigation scrolls to the link of the page only once it
@@ -387,7 +402,7 @@ const railStyle = railLines.length
                 client:load
                 title={pathname === "/" ? undefined : title}
                 sections={navigation}
-                links={navigationLinks}
+                links={menuLinks}
                 {pathname}
               />
             </div>
@@ -395,7 +410,7 @@ const railStyle = railLines.length
           <ShellEnd>
             {/* A phone has it in the menu. */}
             <div class="ui-shell-max-4xl:hidden">
-              <AppPlusLink />
+              <AppPlusLink signIn={isPlusPage} />
             </div>
             {hasToc && (
               <div class="ui-shell-4xl:hidden">
@@ -465,7 +480,7 @@ const railStyle = railLines.length
                 client:load
                 {title}
                 sections={navigation}
-                links={navigationLinks}
+                links={menuLinks}
                 {pathname}
               />
             </ShellCenter>
@@ -514,7 +529,7 @@ const railStyle = railLines.length
         )}
         {/* A drawing can put lines over the whole body, which is the closest
             positioned element around it. See page-lines.react.tsx. */}
-        <ShellMainBody className="relative gap-y-8 pb-24">
+        <ShellMainBody className="relative gap-y-8 pb-(--app-end-space)">
           {/* The examples heading is out of the flow, so it doesn't add a gap.
               It sits a little above the gallery, where the table of contents
               scrolls, so it reaches the top of the page before the first row of
@@ -549,7 +564,7 @@ const railStyle = railLines.length
           <slot />
         </ShellMainBody>
       </ShellMain>
-      <AppFooter sections={navigation} links={navigationLinks} />
+      <AppFooter sections={navigation} links={pageLinks} />
     </Shell>
   </body>
 </html>
