@@ -14,17 +14,17 @@ import { ShellFull } from "@ariakit/ui/components/shell.ariakit.react";
 ---
 
 {/* Lays out the gallery tiles in a grid with lines between them and no gaps,
-    across the whole width of main. The layout places each tile for each column
-    count, and gallery.css picks the count from the width of main. */}
+    across main between its gutters. The layout places each tile for each column
+    count, and gallery.css picks the count from the width of the shell. */}
 <ShellFull>
   <Frame
     $p="none"
     className={[
-      "preview-grid grid",
+      "preview-grid mx-(--app-gutter) grid",
       // A tall example scrolls inside its tile, which fits on screen below the
       // sticky headers. The small viewport height does not change while mobile
       // browser toolbars collapse.
-      "[--preview-grid-top:calc(var(--shell-top)+var(--shell-head)+var(--shell-main-head,0px)+1rem)]",
+      "[--preview-grid-top:calc(var(--shell-top)+var(--shell-head)+var(--shell-main-head,0px)+1.5rem)]",
       "[--preview-card-max-height:calc(100svh-var(--preview-grid-top)-var(--shell-foot)-1rem)]",
     ].join(" ")}
   >

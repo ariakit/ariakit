@@ -13,31 +13,16 @@ import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import { AppBreadcrumb } from "#app/components/app-breadcrumb.react.tsx";
 import type { AppTrail } from "#app/lib/trail.ts";
-import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
 
 interface Props {
   title: string;
   /** The trail above the title. */
   trail?: AppTrail;
-  /** Puts dots in the empty corner of the intro. */
-  pattern?: boolean;
 }
 
-const { title, trail, pattern } = Astro.props;
+const { title, trail } = Astro.props;
 ---
 
-{pattern && (
-  // The dots fade out toward the text, and go behind it on a phone and on a
-  // page without a trail. The automatic column places them in the box of the
-  // intro, not in the column of its text.
-  <Pattern
-    $kind="dots"
-    $fade="bottom-start"
-    $fadeSize="100%"
-    aria-hidden
-    className="[.ui-shell-main-intro>&]:col-auto absolute end-0 top-0 -z-1 h-36 w-136 max-w-3/5 print:hidden"
-  />
-)}
 {/* The trail stays outside the Prose, which adds space above a heading that
     follows other content. It is navigation, so it stands apart from the
     title. */}

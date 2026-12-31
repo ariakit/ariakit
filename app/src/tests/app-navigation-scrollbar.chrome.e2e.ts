@@ -32,9 +32,7 @@ function getLink(page: Page, name: string) {
 function getScrollArea(page: Page) {
   return page
     .getByRole("navigation", { name: "Site" })
-    .locator(".ui-disclosure-content-body", {
-      has: page.locator("[aria-current='page']"),
-    });
+    .locator(".ui-shell-sidebar-body");
 }
 
 /**

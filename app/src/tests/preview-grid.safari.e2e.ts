@@ -68,18 +68,15 @@ function getChangedKeys(
 // WebKit resolves the style of every element inside an element where a custom
 // property that a style query names changes. Measurements show the same where a
 // registered custom property that inherits changes. When the body of main
-// changed such a column count and wide flag, each toggle of the site navigation
-// resolved all of it. With the navigation open, the gallery has 2 columns at
-// 1700px, and 3 without it. The link shows the style query case.
+// changed such a column count and wide flag, each new count resolved all of it.
+// The gallery has 2 columns at 1700px, and 3 at 1800px. The link shows the
+// style query case.
 // https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328
-test("changes no gallery value that resolves a whole subtree in WebKit when the site navigation toggles", async ({
+test("changes no gallery value that resolves a whole subtree in WebKit when the column count changes", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1700, height: 900 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
-  const toggle = page.getByRole("button", { name: "Toggle navigation" });
-  const sidebar = page.getByRole("navigation", { name: "Site" });
-  await expect(sidebar).toBeVisible();
   const getColumns = () =>
     page
       .locator(".preview-grid")
@@ -87,15 +84,9 @@ test("changes no gallery value that resolves a whole subtree in WebKit when the 
         getComputedStyle(grid).gridTemplateColumns.split(" "),
       );
   await expect.poll(getColumns).toHaveLength(2);
-  const open = await readTileValues(page);
-  await toggle.click();
-  await expect(sidebar).toBeHidden();
+  const narrow = await readTileValues(page);
+  await page.setViewportSize({ width: 1800, height: 900 });
   await expect.poll(getColumns).toHaveLength(3);
-  const closed = await readTileValues(page);
-  expect(getChangedKeys(open, closed)).toEqual([]);
-  await toggle.click();
-  await expect(sidebar).toBeVisible();
-  await expect.poll(getColumns).toHaveLength(2);
-  const reopened = await readTileValues(page);
-  expect(getChangedKeys(closed, reopened)).toEqual([]);
+  const wide = await readTileValues(page);
+  expect(getChangedKeys(narrow, wide)).toEqual([]);
 });

@@ -335,7 +335,7 @@ test("a private example can import it through the site", async () => {
 });
 
 test("the site gets the private styles after the free ones", () => {
-  const base = '@import "./base.css";\n@import "./rulers.css";\n';
+  const base = '@import "./base.css";\n@import "./app-shell.css";\n';
   const transform = (srcDir: string, code = base) => {
     const { transform } = plusStylesPlugin(srcDir);
     if (typeof transform !== "object") throw new TypeError("Expected a filter");
@@ -343,7 +343,7 @@ test("the site gets the private styles after the free ones", () => {
   };
   const { srcDir } = createCheckout({ "app/src/plus/ui/index.css": "" });
   expect(transform(srcDir)).toBe(
-    '@import "./base.css";\n@import "../plus/ui/index.css";\n@import "./rulers.css";\n',
+    '@import "./base.css";\n@import "../plus/ui/index.css";\n@import "./app-shell.css";\n',
   );
   expect(() => transform(srcDir, "")).toThrow("There is no @import");
   // A checkout without access has no such file.

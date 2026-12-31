@@ -11,18 +11,14 @@
 ---
 
 <script is:inline>
-  // Applies the theme saved by the site's Theme panel before first paint.
-  // Previews run in same-origin iframes, so they follow panel changes through
-  // storage events.
+  // Applies a saved theme before first paint. The site has no control for it now,
+  // but a theme from its former Theme panel still applies.
+  // Previews run in same-origin iframes, so they follow a change through storage
+  // events.
   (() => {
     const root = document.documentElement;
     /** @param {string} key */
     const read = (key) => {
-      // The theme options keep values here when storage is blocked.
-      const fallback = window.appThemeFallback;
-      if (fallback && key in fallback) {
-        return fallback[key] ?? null;
-      }
       try {
         return localStorage.getItem(key);
       } catch {
@@ -67,11 +63,7 @@
     document.addEventListener("astro:after-swap", apply);
     window.addEventListener("storage", (event) => {
       if (!event.key?.startsWith("app-theme:")) return;
-      // Another document stored this value, so a fallback from a failed write
-      // here must not hide it.
-      delete window.appThemeFallback?.[event.key];
       apply();
     });
-    window.addEventListener("app-theme-change", apply);
   })();
 </script>

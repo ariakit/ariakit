@@ -126,6 +126,8 @@ test("preview card frames follow content that wraps in a narrower card", async (
 test("preview card frames follow a margin that changes at a breakpoint", async ({
   page,
 }) => {
+  // The card has room for a frame above the breakpoint.
+  await page.setViewportSize({ width: 1440, height: 900 });
   const iframe = await gotoPreviewInCard(
     page,
     "/react/previews/preview-card-size-nextjs/",
@@ -374,7 +376,7 @@ test("fullscreen preview cards in a preview grid stop at the grid height", async
 }) => {
   // The fullscreen frame is 40rem tall, more than the grid limit on this
   // screen.
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1280, height: 640 });
   await gotoAndSettle(page, "/react/recipes/table-of-contents/");
   const iframe = await waitForShownFrame(page, "Table of Contents");
   const gridHeight = await getGridMaxHeight(iframe);
@@ -470,7 +472,8 @@ test("preview card frames stay at the minimum height of their example", async ({
 test("fullscreen preview card frames ignore the height that a Next.js page reports", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  // In a wider window, the 16:10 tile is taller than the frame.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/recipes/app-shell/");
   const iframe = await waitForShownFrame(page, "App Shell");
   // The Next.js root layout marks a wrapper around every route, so the page
@@ -487,7 +490,7 @@ test("fullscreen preview card frames ignore the height that a Next.js page repor
 test("preview card frames keep the fallback height of a page without a content height", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   // An app shell fills its frame.
   await gotoAndSettle(page, "/react/recipes/app-shell/");
   const shell = page.locator('iframe[title="App Shell"]');

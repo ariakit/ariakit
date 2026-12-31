@@ -10,10 +10,12 @@
 import { cx } from "clava";
 import type { CSSProperties, ReactNode } from "react";
 import { createContext, useContext, useRef, useState } from "react";
+import { CrosshairBox } from "#app/components/crosshair.react.tsx";
 import { getBand, usePageTracks } from "./page-tracks.react.ts";
 
 interface DrawingContextValue {
   full: boolean;
+  bleed: boolean;
   active: boolean;
   /** Tells the drawing that its stage scrolls instead of the page. */
   setActive: (active: boolean) => void;
@@ -21,6 +23,7 @@ interface DrawingContextValue {
 
 const DrawingContext = createContext<DrawingContextValue>({
   full: false,
+  bleed: false,
   active: false,
   setActive: () => {},
 });
@@ -37,8 +40,14 @@ interface PartProps {
 export interface DrawingProps {
   /** What the drawing shows, for a person who can't see it. */
   label: string;
-  /** Whether the drawing goes from one edge of main to the other. */
+  /** Whether the drawing goes from one gutter of main to the other. */
   full?: boolean;
+  /**
+   * Whether a full drawing covers the gutters too, such as to show the lines of
+   * the page in their places. It leaves only the room for its crosshairs, which
+   * main would clip.
+   */
+  bleed?: boolean;
   children?: ReactNode;
 }
 
@@ -46,7 +55,12 @@ export interface DrawingProps {
  * A measured drawing with everything that belongs to it: the box with its
  * stage, then its controls and its parts below the box.
  */
-export function Drawing({ label, full = false, children }: DrawingProps) {
+export function Drawing({
+  label,
+  full = false,
+  bleed = false,
+  children,
+}: DrawingProps) {
   const ref = useRef<HTMLElement>(null);
   const tracks = usePageTracks(ref, full);
   const [active, setActive] = useState(false);
@@ -56,11 +70,17 @@ export function Drawing({ label, full = false, children }: DrawingProps) {
     "--drawing-column-width": `${column.width}px`,
   };
   return (
-    <DrawingContext value={{ full, active, setActive }}>
+    <DrawingContext value={{ full, bleed, active, setActive }}>
       <figure
         ref={ref}
         aria-label={label}
-        className="m-0 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5"
+        className={cx(
+          "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5",
+          full ? "mx-(--drawing-margin) my-0" : "m-0",
+          bleed
+            ? "[--drawing-margin:calc(var(--crosshair-arm)+1px)]"
+            : "[--drawing-margin:var(--app-gutter)]",
+        )}
         style={tracks ? style : undefined}
       >
         {children}
@@ -75,39 +95,40 @@ export interface DrawingBoxProps extends PartProps {
 }
 
 /**
- * Holds the stage of a drawing, and what is beside it, with the corners of a
- * code block. A full drawing has no corners, because its ends are the edges of
- * main.
+ * Holds the stage of a drawing, and what is beside it, in a square box with a
+ * crosshair on each corner.
  */
 export function DrawingBox({ aside, className, children }: DrawingBoxProps) {
-  const { full, active } = useDrawing();
+  const { active } = useDrawing();
   return (
-    <div
-      className={cx(
-        "ak-layer ak-layer-canvas grid min-w-0 grid-cols-[minmax(0,1fr)]",
-        full ? "border-y" : "overflow-clip rounded-xl border",
-        // The brand edge shows that the drawing scrolls, not the page, as on a
-        // preview card.
-        active ? "border-brand" : "border-(--ak-edge)",
-        // On a narrower window, the navigation and the panels of the site can
-        // leave too little room for two columns.
-        aside && "xl:grid-cols-[21rem_minmax(0,1fr)]",
-        className,
-      )}
-    >
-      {aside && (
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-between gap-3 border-(--ak-edge) py-3 max-xl:border-b xl:border-e">
-          {aside}
-        </div>
-      )}
-      {children}
-    </div>
+    // The brand color shows that the drawing scrolls, not the page, as on a
+    // preview card.
+    <CrosshairBox active={active}>
+      <div
+        // The size of the shells in it. See app-shell.css.
+        data-drawing-box
+        className={cx(
+          "ak-layer ak-layer-canvas grid min-w-0 grid-cols-[minmax(0,1fr)] overflow-clip",
+          // On a narrower window, the navigation and the contents of the site
+          // can leave too little room for two columns.
+          aside && "xl:grid-cols-[21rem_minmax(0,1fr)]",
+          className,
+        )}
+      >
+        {aside && (
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-between gap-3 border-(--ak-edge) py-3 max-xl:border-b xl:border-e">
+            {aside}
+          </div>
+        )}
+        {children}
+      </div>
+    </CrosshairBox>
   );
 }
 
 /** The controls of a drawing and the sentence about what they change. */
 export function DrawingControls({ className, children }: PartProps) {
-  const { full } = useDrawing();
+  const { full, bleed } = useDrawing();
   return (
     <div
       className={cx(
@@ -115,7 +136,8 @@ export function DrawingControls({ className, children }: PartProps) {
         // The controls of a full drawing stay in the column of the text. Until
         // it's measured, they are in the middle, where the column usually is.
         full &&
-          "max-sm:px-4 sm:ms-(--drawing-column-start,auto) sm:me-auto sm:w-(--drawing-column-width,min(100%-2rem,42rem))",
+          "sm:ms-(--drawing-column-start,auto) sm:me-auto sm:w-(--drawing-column-width,min(100%-2rem,42rem))",
+        bleed && "max-sm:px-[calc(var(--app-gutter)-var(--drawing-margin))]",
         className,
       )}
     >

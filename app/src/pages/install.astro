@@ -9,7 +9,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
-import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { HeadingDescription } from "@ariakit/ui/components/heading.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import { ShellPopout } from "@ariakit/ui/components/shell.ariakit.react";
@@ -63,22 +62,18 @@ const headings = [...start, ...sections].map(({ id, title }) => {
   <Fragment slot="meta">
     <Meta title={guide.title} description={guide.description} />
   </Fragment>
-  <PageIntro slot="intro" title={guide.title} pattern>
+  <PageIntro slot="intro" title={guide.title}>
     <HeadingDescription>{guide.description}</HeadingDescription>
   </PageIntro>
   <Prose>
-    <ShellPopout>
-      <div class="grid gap-4 @2xl:grid-cols-2">
-        {start.map((part) => (
-          <Frame $layer $border $rounded="2xl" $p={5} className="min-w-0">
-            <Prose>
-              <InstallCardTitle id={part.id}>{part.title}</InstallCardTitle>
-              <InstallBlocks blocks={part.blocks} />
-            </Prose>
-          </Frame>
-        ))}
-      </div>
-    </ShellPopout>
+    <div class="grid gap-10 @2xl:grid-cols-2">
+      {start.map((part) => (
+        <Prose className="min-w-0">
+          <InstallCardTitle id={part.id}>{part.title}</InstallCardTitle>
+          <InstallBlocks blocks={part.blocks} />
+        </Prose>
+      ))}
+    </div>
     {sections.map((section) => (
       <>
         <H2 id={section.id}>{section.title}</H2>

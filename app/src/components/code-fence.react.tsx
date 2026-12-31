@@ -7,16 +7,22 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { useId } from "react";
+import { CopyButton } from "@ariakit/ui/components/copy-button.ariakit.react";
+import { useId, useState } from "react";
+import type { ReactNode } from "react";
+import useLocalStorageState from "use-local-storage-state";
+import { appNavLinkProps } from "#app/components/app-navigation.react.tsx";
+import { CrosshairBox } from "#app/components/crosshair.react.tsx";
 import { FileIcon } from "#app/components/file-icon.react.tsx";
 import type { FileIconData } from "#app/lib/file-icons.ts";
-import { InstallBlock } from "#app/plus/recipes/code-block/code-blocks-in-prose/install-block.react.tsx";
+import type { CodeBlockProps } from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 import {
   CodeBlock,
   CodeBlockCode,
   CodeBlockPanel,
   CodeBlockTab,
   CodeBlockTabList,
+  CodeBlockTitle,
 } from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 
 /** The code of one fence, highlighted at build time. */
@@ -47,18 +53,44 @@ export type CodeFenceProps =
   | { kind: "tabs"; files: CodeFenceFile[]; maxLines?: number }
   | { kind: "install"; commands: CodeFenceCommand[] };
 
-function getTitle(file: CodeFenceFile) {
-  if (!file.title) return;
-  return {
-    children: file.title,
-    icon: file.icon && <FileIcon icon={file.icon} />,
-  };
+export interface CodeBoxProps extends CodeBlockProps {
+  /**
+   * The button at the end of the header. Code without a header has its copy
+   * button in its corner instead.
+   */
+  action?: ReactNode;
+}
+
+/**
+ * A code block in a square box with a crosshair on each corner. The box is the
+ * edge of the code, so the block has none. Its header has no line. Code that
+ * scrolls fades out under it. See code-box.css.
+ */
+export function CodeBox({ action, children, ...props }: CodeBoxProps) {
+  return (
+    <CrosshairBox data-code-box className="w-full">
+      <CodeBlock $rounded="none" $border={false} $p="none" {...props}>
+        {children}
+        {action && <div data-code-action>{action}</div>}
+      </CodeBlock>
+    </CrosshairBox>
+  );
+}
+
+interface CodeBoxCopyProps {
+  value: string;
+  label: string;
+}
+
+function CodeBoxCopy(props: CodeBoxCopyProps) {
+  return <CopyButton $p={1.5} {...props} />;
 }
 
 function getCodeProps(file: CodeFenceFile) {
   return {
+    // The whole box has one surface, the one of the page.
+    $lighten: false,
     html: file.html,
-    copy: file.text,
     "aria-label": file.label,
     $lineNumbers: file.lineNumbers,
     $wrap: file.wrap,
@@ -66,35 +98,121 @@ function getCodeProps(file: CodeFenceFile) {
   };
 }
 
-function TabsFence({
-  files,
+// The tabs look like the links of the site: only the selected one has a
+// surface.
+const tabProps = {
+  ...appNavLinkProps,
+  $kind: "flat",
+  $selectedOffset: false,
+  $rounded: "lg",
+  $p: 1.5,
+} as const;
+
+interface CodeTab {
+  id: string;
+  label?: string;
+  icon?: FileIconData;
+  file: CodeFenceFile;
+}
+
+interface CodeTabsProps {
+  /** Names the list of tabs, such as `Files`. */
+  label: string;
+  tabs: CodeTab[];
+  selectedId?: string;
+  setSelectedId: (id: string) => void;
+  maxLines?: number;
+}
+
+function CodeTabs({
+  label,
+  tabs,
+  selectedId,
+  setSelectedId,
   maxLines,
-}: Extract<CodeFenceProps, { kind: "tabs" }>) {
+}: CodeTabsProps) {
   // Tab ids are element ids, so each block on the page needs its own.
   const prefix = useId();
-  const getTabId = (index: number) => `${prefix}-${index}`;
+  const getTabId = (id?: string) => `${prefix}-${id}`;
+  const selected = tabs.find((tab) => tab.id === selectedId) ?? tabs[0];
   return (
-    <CodeBlock defaultSelectedId={getTabId(0)} maxLines={maxLines}>
-      <CodeBlockTabList aria-label="Files">
-        {files.map((file, index) => (
+    <CodeBox
+      selectedId={getTabId(selected?.id)}
+      setSelectedId={(tabId) => {
+        const tab = tabs.find((tab) => getTabId(tab.id) === tabId);
+        if (!tab) return;
+        setSelectedId(tab.id);
+      }}
+      maxLines={maxLines}
+      action={
+        selected && (
+          <CodeBoxCopy
+            value={selected.file.text}
+            label={`Copy ${selected.label}`}
+          />
+        )
+      }
+    >
+      <CodeBlockTabList aria-label={label}>
+        {tabs.map((tab) => (
           <CodeBlockTab
-            key={index}
-            id={getTabId(index)}
-            icon={file.icon && <FileIcon icon={file.icon} />}
-            separator={!!index}
+            key={tab.id}
+            id={getTabId(tab.id)}
+            icon={tab.icon && <FileIcon icon={tab.icon} />}
+            {...tabProps}
           >
-            {file.title}
+            {tab.label}
           </CodeBlockTab>
         ))}
       </CodeBlockTabList>
-      {files.map((file, index) => (
+      {tabs.map((tab) => (
         <CodeBlockPanel
-          key={index}
-          tabId={getTabId(index)}
-          {...getCodeProps(file)}
+          key={tab.id}
+          tabId={getTabId(tab.id)}
+          {...getCodeProps(tab.file)}
         />
       ))}
-    </CodeBlock>
+    </CodeBox>
+  );
+}
+
+function FilesFence({
+  files,
+  maxLines,
+}: Extract<CodeFenceProps, { kind: "tabs" }>) {
+  const tabs = files.map((file, index) => {
+    return { id: `${index}`, label: file.title, icon: file.icon, file };
+  });
+  const [selectedId, setSelectedId] = useState("0");
+  return (
+    <CodeTabs
+      label="Files"
+      tabs={tabs}
+      selectedId={selectedId}
+      setSelectedId={setSelectedId}
+      maxLines={maxLines}
+    />
+  );
+}
+
+function InstallFence({
+  commands,
+}: Extract<CodeFenceProps, { kind: "install" }>) {
+  // All blocks on the site share the choice, and the browser keeps it.
+  const [selectedId, setSelectedId] = useLocalStorageState("package-manager", {
+    defaultValue: "npm",
+  });
+  const tabs = commands.map(({ packageManager, icon, html, text }) => {
+    const file = { html, text, prompt: true };
+    return { id: packageManager, label: packageManager, icon, file };
+  });
+  return (
+    <CodeTabs
+      label="Package manager"
+      tabs={tabs}
+      selectedId={selectedId}
+      setSelectedId={setSelectedId}
+    />
   );
 }
 
@@ -105,23 +223,36 @@ function TabsFence({
  * never loads the highlighter.
  */
 export function CodeFence(props: CodeFenceProps) {
-  // The app gives an island the display of its parent, so in a flex column,
-  // such as Prose, the island is a flex row, and the block would shrink to the
-  // width of its code. The wrapper fills the row instead.
-  return <div className="w-full min-w-0">{renderBlock(props)}</div>;
-}
-
-function renderBlock(props: CodeFenceProps) {
   if (props.kind === "install") {
-    return <InstallBlock commands={props.commands} />;
+    return <InstallFence {...props} />;
   }
   if (props.kind === "tabs") {
-    return <TabsFence {...props} />;
+    return <FilesFence {...props} />;
   }
   const { file, maxLines } = props;
+  if (!file.title) {
+    return (
+      <CodeBox maxLines={maxLines}>
+        <CodeBlockCode {...getCodeProps(file)} copy={file.text} />
+      </CodeBox>
+    );
+  }
   return (
-    <CodeBlock title={getTitle(file)} maxLines={maxLines}>
+    <CodeBox
+      maxLines={maxLines}
+      title={
+        <CodeBlockTitle
+          icon={file.icon && <FileIcon icon={file.icon} />}
+          {...tabProps}
+          // A title isn't one of several files, so it has no surface.
+          $selectedPush={false}
+        >
+          {file.title}
+        </CodeBlockTitle>
+      }
+      action={<CodeBoxCopy value={file.text} label={`Copy ${file.title}`} />}
+    >
       <CodeBlockCode {...getCodeProps(file)} />
-    </CodeBlock>
+    </CodeBox>
   );
 }

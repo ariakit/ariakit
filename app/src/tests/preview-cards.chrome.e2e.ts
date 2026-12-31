@@ -376,11 +376,11 @@ const containerExamples = [
 ];
 
 // The duration of a layout depends on the runner, so this test checks what
-// prevents the stall: at the start of each frame of a fold, before its layout,
-// the stage keeps the width of its card in pixels, which follows the card from
-// the frame before.
+// prevents the stall: at the start of each frame after the window resizes,
+// before its layout, the stage keeps the width of its card in pixels, which
+// follows the card from the frame before.
 for (const { path, title, plus } of containerExamples) {
-  test(`inline preview cards keep sidebar folds from stalling the layout on ${path}`, async ({
+  test(`inline preview cards keep a resize from stalling the layout on ${path}`, async ({
     page,
   }) => {
     if (plus) {
@@ -388,13 +388,6 @@ for (const { path, title, plus } of containerExamples) {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoAndSettle(page, path);
-    const navigationToggle = page.getByRole("button", {
-      name: "Toggle navigation",
-    });
-    const themeToggle = page.getByRole("button", {
-      name: "Theme",
-      exact: true,
-    });
     const tile = page.getByRole("region", { name: title });
     const card = tile.locator("[data-preview-card]");
     // The stage of the example gets a width in pixels, which must follow its
@@ -402,38 +395,19 @@ for (const { path, title, plus } of containerExamples) {
     const expectStageToFillTile = () =>
       expect.poll(() => getStageOverflow(card)).toBeCloseTo(0, 1);
     await expectStageToFillTile();
-    const fold = async (toggle: Locator, folded: () => Promise<void>) => {
+    // The narrower window has one column in place of two.
+    for (const width of [1280, 1440]) {
       const recording = await recordStage(card);
-      await toggle.click();
-      await folded();
-      await expectStageToFillTile();
-      // The fold must resize the card while the recording runs, or the
+      await page.setViewportSize({ width, height: 900 });
+      // The window must resize the card while the recording runs, or the
       // recording checks nothing. The observer reports a size only in the
-      // rendering steps of a frame, which can come after the checks above see
-      // the fold end.
+      // rendering steps of a frame.
       const getResizes = async () => (await recording.read()).resizes;
       await expect.poll(getResizes).toBeGreaterThan(0);
+      await expectStageToFillTile();
       const { states } = await recording.stop();
       expect(states).toBe("pixels");
-    };
-    // A closed sidebar leaves the accessibility tree when its fold ends, and an
-    // open one reaches its width.
-    await fold(navigationToggle, () =>
-      expect(page.getByRole("navigation", { name: "Site" })).toBeHidden(),
-    );
-    await fold(navigationToggle, () =>
-      expect(
-        page.getByRole("navigation", { name: "Site" }).locator(".."),
-      ).toHaveCSS("width", "256px"),
-    );
-    await fold(themeToggle, () =>
-      expect(
-        page.getByRole("complementary", { name: "Theme" }).locator(".."),
-      ).toHaveCSS("width", "320px"),
-    );
-    await fold(themeToggle, () =>
-      expect(page.getByRole("complementary", { name: "Theme" })).toBeHidden(),
-    );
+    }
   });
 }
 
@@ -617,7 +591,7 @@ test("inline preview cards give size containers their widths when the client rou
 test("inline preview cards keep their examples in place when heights change", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1322, height: 900 });
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const slots = page.getByRole("region", { name: "Slots" });
   const composer = page.getByRole("region", { name: "Auto-Growing Textarea" });
@@ -882,7 +856,7 @@ test("a preview card without room to resize fills the card once it's wider", asy
   const region = await getCard(page, "Combobox Group");
   const handle = region.getByRole("separator", { name: "Resize preview" });
   // The full width is less than the narrowest width that the handle sets.
-  await expect(handle).toHaveAttribute("aria-valuemax", "318");
+  await expect(handle).toHaveAttribute("aria-valuemax", "316");
   await handle.scrollIntoViewIfNeeded();
   const box = await handle.boundingBox();
   expect(box).not.toBeNull();
@@ -894,8 +868,8 @@ test("a preview card without room to resize fills the card once it's wider", asy
   await page.mouse.up();
 
   await page.setViewportSize({ width: 800, height: 900 });
-  await expect(handle).not.toHaveAttribute("aria-valuemax", "318");
-  // The sidebar changes the width of the card as it opens, so one read compares
+  await expect(handle).not.toHaveAttribute("aria-valuemax", "316");
+  // The card can still change its width after the resize, so one read compares
   // the width that the handle reports and the drawn width with the full width.
   const getMissingWidths = () =>
     handle.evaluate((element) => {

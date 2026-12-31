@@ -10,23 +10,29 @@
  */
 
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { ShellWide } from "@ariakit/ui/components/shell.ariakit.react";
+import {
+  ShellPopout,
+  ShellWide,
+} from "@ariakit/ui/components/shell.ariakit.react";
 import { highlight } from "@ariakit/ui/utils/highlight.server";
 import { invariant } from "@ariakit/utils";
 import { getEntry } from "astro:content";
 import { createElement } from "react";
+import { CodeFence } from "#app/components/code-fence.react.tsx";
 import {
   getPreviewCardTitleId,
   PreviewCard,
 } from "#app/components/preview-card.react.tsx";
 import { readOnlyExamples } from "#app/lib/cli-version-notes.ts";
 import { getCliCommand, isCliPublic } from "#app/lib/cli.ts";
+import { getFileIcon } from "#app/lib/file-icons.ts";
 import {
   formatGalleryNumber,
   getGalleryTileStyle,
 } from "#app/lib/gallery-tiles.ts";
 import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import {
+  getPreviewCodeLanguage,
   getPreviewCodeLines,
   getPreviewCodeUrl,
 } from "#app/lib/preview-code.ts";
@@ -51,6 +57,12 @@ interface Props {
    * between routes. Defaults to `true` for Next.js previews.
    */
   browser?: boolean;
+  /**
+   * Shows the code below the preview, as in the docs of a component, in a band
+   * that is a little wider than the text. The card then has no button for the
+   * code. Code that needs Ariakit Plus never shows here.
+   */
+  withCode?: boolean;
   /** Classes for the card band, such as `col-span-full` in a `PreviewGrid`. */
   class?: string;
   /**
@@ -110,8 +122,6 @@ const headingId = id + "-title";
 const browser =
   !inline && (Astro.props.browser ?? isNextjsPreviewId(source.name));
 const fullscreen = preview?.data.fullscreen;
-// A tile of a recipe gallery has a bounding box. See gallery.css.
-const boundingBox = !!tile && !!Astro.locals.galleryBoundingBoxes;
 // A tile that takes a whole row resizes its preview. A tile that shares a row
 // keeps its width, even when a narrow grid gives each tile its own row.
 const wide = className?.split(/\s+/).includes("col-span-full");
@@ -125,6 +135,15 @@ const isCliExample =
   framework === "react" &&
   (kind === RECIPES_PREVIEW_KIND || kind === COMPONENTS_PREVIEW_KIND);
 const cliName = isCliExample ? source.name : undefined;
+const withCode = !!Astro.props.withCode && source.plusLines == null;
+const codeFile = withCode
+  ? {
+      title: source.fileName,
+      icon: getFileIcon(source.fileName),
+      ...highlight(source.code, getPreviewCodeLanguage(source.fileName)),
+    }
+  : undefined;
+const Band = withCode ? ShellPopout : ShellWide;
 // The panel of the card loads the code from its partial page as it opens. The
 // command is one short line, so it comes with the card.
 const code = {
@@ -170,7 +189,7 @@ const commandHtml =
   });
 </script>
 
-<ShellWide
+<Band
   render={createElement("section", {
     id,
     "aria-labelledby": getPreviewCardTitleId(headingId),
@@ -186,7 +205,13 @@ const commandHtml =
   <Frame
     $p="var(--app-gutter)"
     data-tile-card
-    className="grid grid-cols-1 py-0! [.ui-prose>.ui-shell-wide>&]:px-0! [.preview-grid>.ui-shell-wide>&]:px-0!"
+    className={[
+      // The preview and its code share the line between them.
+      "grid grid-cols-1 gap-px py-0!",
+      withCode
+        ? "px-0!"
+        : "[.ui-prose>.ui-shell-wide>&]:px-0! [.preview-grid>.ui-shell-wide>&]:px-0!",
+    ].join(" ")}
   >
     {/* A card hydrates as it comes near the viewport, so an inline example,
         which hydrates after its card, starts as the person reaches it.
@@ -208,8 +233,8 @@ const commandHtml =
       tile={!!tile}
       number={tile && formatGalleryNumber(tile.number)}
       {resizable}
-      {boundingBox}
       {code}
+      {withCode}
       {cliName}
       {commandHtml}
     >
@@ -228,5 +253,8 @@ const commandHtml =
       }
     </PreviewCard>
     {inline && <script is:inline set:html={inlineWidthScript} />}
+    {codeFile && (
+      <CodeFence client:visible kind="code" file={codeFile} maxLines={16} />
+    )}
   </Frame>
-</ShellWide>
+</Band>

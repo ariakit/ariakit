@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
-import { getCard, getCode, openCode } from "./preview-card-panel.e2e-helper.ts";
 import {
   COMBOBOX_GROUP_GUIDE,
   routeExampleModules,
@@ -155,7 +154,9 @@ for (const framework of ["react", "solid"]) {
     await expect(
       card.getByRole("link", { name: "Open preview in a new tab" }),
     ).toHaveAttribute("href", `/${framework}/previews/components/separator/`);
-    await openCode(await getCard(page, "Separator"));
-    await expect(getCode(card)).toContainText(`@ariakit/${framework}`);
+    // The code of the component is below its preview.
+    await expect(card.getByRole("region", { name: "index.tsx" })).toContainText(
+      `@ariakit/${framework}`,
+    );
   });
 }

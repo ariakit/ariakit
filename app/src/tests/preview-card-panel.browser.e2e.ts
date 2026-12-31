@@ -16,6 +16,7 @@ import {
   getBackButton,
   getCard,
   getCode,
+  getPanelCode,
   getCodeButton,
   getCommand,
   openCode,
@@ -85,6 +86,21 @@ test("the bar keeps its buttons in place, and they go back to the preview", asyn
   await openCode(card);
   await expect(codeButton).toHaveAttribute("aria-pressed", "true");
   expect(await getBarPlaces(card)).toEqual(places);
+  // While the panel slides in, `hover` tries again with the button at another
+  // edge of the screen, which scrolls the page away from the card.
+  await expect(card.locator("[data-panel-slide]")).toHaveAttribute(
+    "data-enter",
+  );
+  await expect
+    .poll(() =>
+      card.evaluate(
+        (element) =>
+          element
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation instanceof CSSTransition).length,
+      ),
+    )
+    .toBe(0);
   // The scroll doesn't change the state of the button.
   await copyPrompt.hover();
   await page.mouse.wheel(0, -600);
@@ -187,6 +203,8 @@ test("the button in the panel shows the result of the copy", async ({
 });
 
 test("the code button opens the panel at the code", async ({ page }) => {
+  // The parts of the panel are below each other in a narrow card.
+  await page.setViewportSize({ width: 1000, height: 720 });
   await gotoAndSettle(page, "/react/recipes/badge/");
   const card = await getCard(page, "Badge");
   const heading = card.getByRole("heading", { name: "Code", exact: true });
@@ -217,12 +235,14 @@ for (const { path, name, place } of [
   }) => {
     await gotoAndSettle(page, path);
     const card = await getCard(page, name);
-    await openCode(card);
+    // A card with its code below it has no button for the code.
+    await card.getByRole("button", { name: "Copy prompt" }).click();
+    await getPanelCode(card).waitFor();
     const cardWindow = card.locator("[data-preview-card]");
     await expect.poll(() => hasBrandEdge(cardWindow)).toBe(true);
     await page.getByRole("heading", { level: 1 }).click();
     await expect.poll(() => hasBrandEdge(cardWindow)).toBe(false);
-    await getCode(card).click();
+    await getPanelCode(card).click();
     await expect.poll(() => hasBrandEdge(cardWindow)).toBe(true);
   });
 }
@@ -235,6 +255,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     // Safari skips links with Tab alone.
     const tabKey = browserName === "webkit" ? "Alt+Tab" : "Tab";
     await page.emulateMedia({ reducedMotion });
+    // The parts of the panel are below each other in a narrow card.
+    await page.setViewportSize({ width: 1000, height: 720 });
     await gotoAndSettle(page, "/react/recipes/badge/");
     const card = await getCard(page, "Badge");
     await card.getByRole("button", { name: "Copy prompt" }).click();
@@ -296,10 +318,24 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(rowCopy).toBeFocused();
     await flushFrames(page);
     expect(await getCode(card).boundingBox()).toEqual(codeBox);
+    // The button that copies the code comes before it.
+    await page.keyboard.press(tabKey);
+    await expect(card.getByRole("button", { name: "Copy code" })).toBeFocused();
     await page.keyboard.press(tabKey);
     await expect(getCode(card)).toBeFocused();
 
-    await rowCopy.focus();
+    // The focus of the button scrolled the panel up to it. Firefox doesn't
+    // scroll down again for the code, so the row can still be hidden.
+    await card
+      .locator(".ui-scroller")
+      .first()
+      .evaluate((panel) => {
+        panel.scrollTo({ top: panel.scrollHeight, behavior: "instant" });
+      });
+    await expect(async () => {
+      await rowCopy.focus();
+      await expect(rowCopy).toBeFocused({ timeout: 100 });
+    }).toPass();
     await copyPrompt.hover();
     await page.mouse.wheel(0, -600);
     await expect(blockCopy).toBeFocused();
@@ -367,17 +403,17 @@ test("the parts of a covered example take no focus", async ({
   await expect(card.getByRole("button", { name: "Copy prompt" })).toBeFocused();
 });
 
-test("Escape closes the drawer over the panel and keeps the panel", async ({
+test("Escape closes the menu over the panel and keeps the panel", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 700, height: 900 });
   await gotoAndSettle(page, "/react/recipes/badge/");
   const card = await getCard(page, "Badge");
   await openCode(card);
-  await page.getByRole("button", { name: "Open menu" }).click();
-  const drawer = page.getByRole("navigation", { name: "Menu" });
-  await expect(drawer).toBeVisible();
+  await page.getByRole("button", { name: "Menu, Badge" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
+  await expect(menu).toBeHidden();
   await expect(getCode(card)).toBeVisible();
 });

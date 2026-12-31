@@ -8,7 +8,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { expect } from "@playwright/test";
-import type { Locator } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
@@ -34,12 +33,18 @@ test("the main navigation lists Styles after Components", async ({ page }) => {
   );
 });
 
-test("the site navigation shows the Styles groups without disclosures", async ({
+test("the site navigation shows the Styles groups in their section", async ({
   page,
 }) => {
+  // The links need no scrollbar in this window, which would take room.
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await gotoAndSettle(page, "/tailwind/styles/getting-started/");
   const navigation = page.getByRole("navigation", { name: "Site" });
-  await expect(navigation.getByRole("button")).toHaveCount(0);
+  await expect(
+    navigation.getByRole("button", { name: "Styles" }),
+  ).toHaveAttribute("aria-expanded", "true");
+  // The groups are no disclosures.
+  await expect(navigation.getByRole("button")).toHaveCount(3);
   const guides = navigation.getByRole("group", { name: "Guides" });
   const utilities = navigation.getByRole("group", { name: "Utilities" });
   await expect(
@@ -70,16 +75,17 @@ test("the site navigation shows the Styles groups without disclosures", async ({
   ).not.toHaveAttribute("aria-current");
 });
 
-test("the phone menu shows the Styles groups without disclosures", async ({
+test("the phone menu opens the Styles groups on a Styles page", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
-  await page.getByRole("button", { name: "Open menu" }).click();
-  const menu = page.getByRole("navigation", { name: "Menu" });
-  // The only button in the menu closes it.
-  await expect(menu.getByRole("button")).toHaveCount(1);
-  await expect(menu.getByRole("button", { name: "Close menu" })).toBeVisible();
+  await page.getByRole("button", { name: "Menu, ak-layer" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu.getByRole("button", { name: "Styles" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   await expect(
     menu
       .getByRole("group", { name: "Guides" })
@@ -178,37 +184,6 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   const before = await getBackground();
   await header.hover();
   expect(await getBackground()).toEqual(before);
-});
-
-// A list row without a surface or a border has no corners, so the code blocks
-// in the setup steps don't match their radius to the invisible corners of the
-// row. Visual tests can miss a wrong radius, because the corners of a code
-// block differ little from the page around them.
-test("the code blocks in the setup steps have the corners of the setup prompt", async ({
-  page,
-}) => {
-  test.skip(...withoutPlus);
-  await gotoAndSettle(page, "/tailwind/styles/getting-started/");
-  const getBlock = (locator: Locator) =>
-    locator.evaluate((element) => {
-      const block = element.closest(".ui-code-block");
-      if (!block) throw new Error("The code has no code block");
-      return {
-        inList: !!element.closest("li"),
-        radius: getComputedStyle(block).borderBottomLeftRadius,
-      };
-    });
-  const prompt = await getBlock(page.getByText("Prompt for your agent"));
-  expect(prompt.inList).toBe(false);
-  expect(prompt.radius).not.toBe("0px");
-  const steps = await page.getByRole("region", { name: / code$/ }).all();
-  expect(steps.length).toBeGreaterThan(0);
-  for (const step of steps) {
-    expect(await getBlock(step)).toEqual({
-      inList: true,
-      radius: prompt.radius,
-    });
-  }
 });
 
 test("the setup prompt copies its text", async ({ context, page }) => {

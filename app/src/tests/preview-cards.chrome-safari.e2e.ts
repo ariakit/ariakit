@@ -61,8 +61,8 @@ test("Next.js preview cards apply the site theme to their frames", async ({
   page,
   baseURL,
 }) => {
-  // The site stores the Theme panel choice on its own origin, which the Next.js
-  // preview cannot read.
+  // The site stores a saved theme on its own origin, which the Next.js preview
+  // cannot read.
   await page.addInitScript(
     (origin) => {
       if (location.origin !== origin) return;

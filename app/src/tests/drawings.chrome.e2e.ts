@@ -13,6 +13,13 @@ import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import { getLabels, showDrawing } from "./drawings.e2e-helper.ts";
 
+function getRect(locator: Locator) {
+  return locator.evaluate((element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+}
+
 // Checks that a drawing has this many labels, and that none of them goes over
 // an edge of the drawing or covers another one.
 async function expectReadableLabels(
@@ -183,8 +190,8 @@ test("the values of the drawings stay in view on a narrow screen", async ({
   await expectReadableLabels(page, rowEnd, 2);
 });
 
-// On a tablet, the site navigation takes a third of the window, so nothing else
-// can be beside the stage.
+// In the narrowest window that shows the site navigation, the navigation takes
+// a third of it, so nothing else can be beside the stage.
 for (const { path, name, subject } of [
   {
     path: "/react/recipes/app-shell/",
@@ -200,7 +207,7 @@ for (const { path, name, subject } of [
   test(`the drawing of ${name} has room beside the site navigation`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.setViewportSize({ width: 896, height: 1024 });
     await gotoAndSettle(page, path);
     const drawing = page.getByRole("figure", { name });
     await drawing.scrollIntoViewIfNeeded();
@@ -217,6 +224,59 @@ for (const { path, name, subject } of [
         { timeout: 15_000 },
       )
       .toBeGreaterThan(0.6);
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`the drawing of the page widths follows the page at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, "/react/recipes/app-shell/");
+    const drawing = page.getByRole("figure", {
+      name: "The widths of this page",
+    });
+    await drawing.scrollIntoViewIfNeeded();
+    // The rows show once the drawing measured the page. On a phone, there is no
+    // room for its values, which the other tests wait for.
+    await expect(
+      drawing.getByRole("button", { name: "ShellFull" }),
+    ).toBeVisible({ timeout: 15_000 });
+    // The full width is the one of the band around the drawing. The examples of
+    // the page have shells too, inside the first body.
+    const main = page.locator(".ui-shell-main-body").first();
+    const band = page.locator(".ui-shell-full").filter({ has: drawing }).last();
+    const box = drawing.locator("[data-drawing-box]");
+    const bandRect = await getRect(band);
+    // It goes over the table of contents, to the end of the window.
+    expect(bandRect.right).toBeCloseTo(width, 0);
+    // The box leaves room for its crosshairs.
+    const boxRect = await getRect(box);
+    expect(boxRect.left - bandRect.left).toBeCloseTo(7, 0);
+    expect(bandRect.right - boxRect.right).toBeCloseTo(7, 0);
+    // The box cuts no text of the widest rows.
+    for (const name of ["ShellWide", "ShellFull"]) {
+      const row = drawing.getByRole("button", { name });
+      const partRect = await getRect(row.getByText(name));
+      const widthRect = await getRect(row.getByText(/^\d+px$/));
+      expect(partRect.left).toBeGreaterThan(boxRect.left + 8);
+      expect(widthRect.right).toBeLessThan(boxRect.right - 8);
+    }
+    await expect(
+      drawing.getByRole("button", { name: "ShellFull" }),
+    ).toContainText(`${Math.round(bandRect.right - bandRect.left)}px`);
+    // The lines over the page are the ones of the page, along all of main.
+    await drawing.getByRole("button", { name: "ShellFull" }).click();
+    await drawing
+      .getByRole("button", { name: "Draw them over the page" })
+      .click();
+    const linesRect = await getRect(drawing.locator("[data-page-lines] rect"));
+    const nextBandRect = await getRect(band);
+    const bodyRect = await getRect(main);
+    expect(linesRect.left).toBeCloseTo(nextBandRect.left, 0);
+    expect(linesRect.right).toBeCloseTo(nextBandRect.right, 0);
+    expect(linesRect.top).toBeCloseTo(bodyRect.top, 0);
+    expect(linesRect.bottom).toBeCloseTo(bodyRect.bottom, 0);
   });
 }
 

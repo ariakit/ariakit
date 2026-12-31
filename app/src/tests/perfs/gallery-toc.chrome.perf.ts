@@ -18,8 +18,8 @@ import { expectTocBarStill } from "#app/test-utils/toc.ts";
 const recipePath = "/react/recipes/checkbox/";
 
 // The first example of each gallery row at 1600px, which becomes the current
-// link, and then the first section after the gallery. Each step moves the rows
-// on screen, so the active part of the end ruler moves too.
+// link, and then the first section after the gallery. The line of each row
+// follows how much its section is the one being read.
 const steps = [
   { id: "select-all", link: "Select All" },
   { id: "floating-check", link: "Floating Check" },

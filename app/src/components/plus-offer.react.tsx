@@ -13,6 +13,7 @@ import { Scroller } from "@ariakit/ui/components/scroller.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { cx } from "clava";
 import type { Ref } from "react";
+import { CrosshairBox } from "#app/components/crosshair.react.tsx";
 import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
 import { PlusIcon } from "#app/icons/plus.react.tsx";
 import { newDocumentProps } from "#app/lib/paths.ts";
@@ -81,8 +82,6 @@ export function PlusOffer({
       className="@container-size/panel size-full outline-none"
       horizontalThumb={false}
       frame={{
-        // The surface is here, so it's also behind the scrollbar.
-        render: <Frame $lighten={0.6} $rounded="none" $p="none" />,
         className: "size-full",
       }}
       content={{
@@ -108,8 +107,11 @@ export function PlusOffer({
         aria-hidden
         className="relative -z-1 grid flex-1 place-items-center py-8"
       >
-        <div className="absolute top-1/2 left-1/2 h-112 w-160 -translate-1/2 bg-[radial-gradient(closest-side,oklch(from_var(--color-brand)_l_c_h/0.3),transparent)] opacity-60 @3xl/panel:h-160 @3xl/panel:w-240 dark:opacity-100" />
-        <PlusCard />
+        {/* The box is as wide as the card without its turn, so the corners of
+            the card pass its lines. */}
+        <CrosshairBox className="px-2 py-5">
+          <PlusCard />
+        </CrosshairBox>
       </div>
       <div className="flex flex-col gap-3 px-4 pb-4 @3xl/panel:px-8 @3xl/panel:pb-8 large-panel:gap-5 large-panel:px-12 large-panel:pb-12 large-panel:text-base">
         <div className="flex flex-col gap-1">

@@ -66,11 +66,13 @@ export default function PageLinesSpread() {
         ))}
       </Lines>
       {steps.map(([from = 0, to = 0], index) => {
+        // The part in the box, which can start a little after the widest bands.
+        const start = Math.max(from, 0);
         // On a narrow page, some bands are almost as wide as the next one, and
         // their values would cover each other.
-        if (to - from < 14) return null;
+        if (to - start < 14) return null;
         return (
-          <Tag key={index} x={(from + to) / 2} y={14}>
+          <Tag key={index} x={(start + to) / 2} y={14}>
             {Math.round(to - from)}
           </Tag>
         );
@@ -78,7 +80,7 @@ export default function PageLinesSpread() {
     </>
   );
   return (
-    <Drawing full label="The widths of this page">
+    <Drawing full bleed label="The widths of this page">
       <DrawingBox>
         <Stage ref={stageRef} overlay={overlay}>
           <div
@@ -86,7 +88,11 @@ export default function PageLinesSpread() {
             style={{ height: TOP + rows.length * ROW + 12 }}
           >
             {rows.map(({ band, part, use }, index) => {
-              const { from, width } = getRange(band);
+              const { from, to, width } = getRange(band);
+              // The widest bands end past the box, so their rows end at its
+              // edges, where the lines of the box take the place of theirs.
+              const start = Math.max(from, -1);
+              const end = Math.min(to, (tracks?.width ?? 0) + 1);
               return (
                 <button
                   key={band}
@@ -101,8 +107,8 @@ export default function PageLinesSpread() {
                     !tracks && "invisible",
                   )}
                   style={{
-                    left: from,
-                    width,
+                    left: start,
+                    width: end - start,
                     top: TOP + index * ROW,
                     height: ROW - 8,
                   }}
@@ -122,8 +128,8 @@ export default function PageLinesSpread() {
       </DrawingBox>
       <DrawingControls className="items-center sm:grid-cols-[minmax(0,1fr)_auto]">
         <p className="ak-ink-80 text-sm">
-          Now close the site navigation. On a wide window, only the full width
-          grows, and the text stays where it is.
+          Now make the window wider or narrower. The text keeps its size as long
+          as it fits, and the full width always takes all the room.
         </p>
         <Button
           $layer
@@ -152,7 +158,12 @@ function PageLines({ tracks, active }: { tracks: PageTracks; active: Band }) {
   const from = tracks.lines.get(`${active}-start`) ?? 0;
   const to = tracks.lines.get(`${active}-end`) ?? 0;
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 z-1">
+    <div
+      aria-hidden
+      data-page-lines
+      className="pointer-events-none absolute inset-y-0 inset-s-0 z-1"
+      style={{ width: tracks.lines.get("full-end") }}
+    >
       <Lines>
         <rect
           x={from}

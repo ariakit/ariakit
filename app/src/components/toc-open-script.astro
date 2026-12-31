@@ -1,0 +1,119 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+---
+
+<script is:inline>
+  // Opens the table of contents where the gallery or the end of the screen
+  // hides it: while a mouse is over it or its lines, while a row has a visible
+  // focus, and after a tap on its lines, because a finger and many pens don't
+  // hover. The column around it gets the attribute that the styles read. See
+  // toc.css.
+  //
+  // The `:hover` of the styles can't do this, because a tap leaves it on what
+  // it tapped, and the list would stay open over the text. The table of
+  // contents can't do it either, because it hydrates after the whole page
+  // loads, and its links work before that.
+  (() => {
+    const columnSelector = "[data-app-toc] > .ui-shell-sidebar--side-end";
+    // The lines at the end of the gallery, and the ones at the end of a narrow
+    // window.
+    const linesSelector = "[data-app-toc-strip], [data-app-toc-rail]";
+    // Whether a mouse is over the list, or a tap opened it.
+    let pointed = false;
+    // Not every browser tells the pointer type of a click.
+    let touched = false;
+    // Where the last pointer was.
+    let place = { x: Number.NaN, y: Number.NaN };
+
+    const update = () => {
+      const column = document.querySelector(columnSelector);
+      if (!column) return;
+      const focused = !!column.querySelector(":focus-visible");
+      column.toggleAttribute("data-app-toc-open", pointed || focused);
+    };
+    /** @param {boolean} value */
+    const setPointed = (value) => {
+      if (value === pointed) return;
+      pointed = value;
+      update();
+    };
+    /** @param {EventTarget | null} target */
+    const isOnLines = (target) =>
+      target instanceof Element && !!target.closest(linesSelector);
+    /** @param {EventTarget | null} target */
+    const isOnList = (target) =>
+      target instanceof Element && !!target.closest(columnSelector);
+
+    // After a scroll, the browser sends events for a mouse that didn't move.
+    // After a tap, such a mouse is at the whole pixel of the tap.
+    /** @param {PointerEvent} event */
+    const isSamePlace = ({ clientX, clientY }) =>
+      Math.abs(clientX - place.x) < 1 && Math.abs(clientY - place.y) < 1;
+
+    /** @param {PointerEvent} event */
+    const onMouse = (event) => {
+      if (event.pointerType !== "mouse") return;
+      if (isSamePlace(event)) return;
+      place = { x: event.clientX, y: event.clientY };
+      touched = false;
+      setPointed(isOnLines(event.target) || isOnList(event.target));
+    };
+
+    /** @param {PointerEvent} event */
+    const onPointerDown = ({ pointerType, target, clientX, clientY }) => {
+      place = { x: clientX, y: clientY };
+      touched = pointerType !== "mouse";
+      if (!touched) return;
+      if (isOnLines(target)) return;
+      if (isOnList(target)) return;
+      setPointed(false);
+    };
+
+    // The list opens as the finger leaves. Before that, the list would be under
+    // the finger, which would then tap a row, and a scroll would open it too.
+    /** @param {MouseEvent} event */
+    const onClick = ({ target }) => {
+      if (!touched) return;
+      if (isOnLines(target)) {
+        setPointed(true);
+        return;
+      }
+      // The row goes to its section, so the list has to leave the page.
+      if (!(target instanceof Element)) return;
+      if (!target.closest("a")) return;
+      if (!isOnList(target)) return;
+      setPointed(false);
+    };
+
+    /** @param {PointerEvent} event */
+    const onLeaveWindow = ({ pointerType }) => {
+      if (pointerType !== "mouse") return;
+      setPointed(false);
+    };
+
+    const options = { passive: true };
+    document.addEventListener("pointermove", onMouse, options);
+    // A mouse that goes into the frame of an example sends only this.
+    document.addEventListener("pointerover", onMouse, options);
+    document.addEventListener("pointerdown", onPointerDown, options);
+    document.addEventListener("click", onClick, options);
+    document.documentElement.addEventListener(
+      "pointerleave",
+      onLeaveWindow,
+      options,
+    );
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", update);
+    // The list stays across pages with its focus, but the column doesn't.
+    document.addEventListener("astro:after-swap", update);
+    document.addEventListener("astro:page-load", update);
+  })();
+</script>
