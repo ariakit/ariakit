@@ -32,6 +32,11 @@ test("the combobox focus drawing follows the focus", async ({ page }) => {
   await page.keyboard.press("ArrowLeft");
   await expect(getPart("Tag")).toHaveAttribute("aria-pressed", "true");
   await expect(figure.getByRole("option", { name: "Omar" })).toBeFocused();
+  // Up does nothing on the first tag, so the mark stays there too.
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await expect(figure.getByRole("option", { name: "Maya" })).toBeFocused();
+  await expect(getPart("Tag")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.type("t");
   await expect(getPart("Input")).toHaveAttribute("aria-pressed", "true");
   await expect(input).toBeFocused();

@@ -180,11 +180,6 @@ export default function FocusFigure() {
                 return part === "option" ? part : "input";
               });
             }}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                setPart("option");
-              }
-            }}
           >
             <TagProvider store={tag}>
               <ak.ComboboxProvider store={combobox}>
@@ -198,6 +193,14 @@ export default function FocusFigure() {
                     </TagList>
                     <ComboboxInput
                       placeholder="Add people"
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === "ArrowDown" ||
+                          event.key === "ArrowUp"
+                        ) {
+                          setPart("option");
+                        }
+                      }}
                       render={<TagInput />}
                     />
                   </TagControl>
