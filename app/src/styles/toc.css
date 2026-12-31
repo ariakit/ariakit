@@ -30,6 +30,9 @@
   --app-toc-close-time: 240ms;
   /* The space around the lines and around what slides in. */
   --app-toc-space: 1.25rem;
+  /* The label above the rows, with the space below it. The rows and not the
+     whole list are beside the lines. */
+  --app-toc-label-height: 1.390625rem;
   /* How thick a line is. On a screen without fractions of a pixel, a thicker
      one would take one or two pixels, by its place. */
   --app-toc-line-height: 1px;
@@ -189,6 +192,12 @@
 }
 
 @media (width < 76rem) {
+  /* The gallery doesn't go over the table of contents, so it has no lines. An
+     empty box would still add a gap to its grid. */
+  [data-app-toc-strip] {
+    display: none;
+  }
+
   [data-app-shell][data-app-toc] {
     --shell-end-1-width: 3.5rem;
 
@@ -246,7 +255,8 @@
         /* It starts below the top bar, so at the top of the page, its end is
            past the end of the screen by the height of the bar. */
         padding-block-end: calc(
-          var(--app-toc-space) + var(--shell-main-header-height)
+          var(--app-toc-space) + var(--shell-main-header-height) +
+            var(--app-toc-label-height)
         );
         overflow-y: auto;
         scrollbar-width: none;
@@ -299,6 +309,41 @@
         /* Below the link to Ariakit Plus. */
         top: var(--app-corner-height);
         max-height: calc(100dvh - var(--app-corner-height));
+      }
+    }
+  }
+
+  /* The gallery has the lines in the middle of the screen, so the rows behind
+     them are there too, and pointing at the lines moves nothing. */
+  [data-app-shell][data-app-toc="gallery"] {
+    /* At the top of the page, the gallery starts lower. This is how far below
+       its start the middle of the lines and of the rows is, with room above it
+       for half of the rows, the label, and a few labels that wrap. */
+    --app-toc-middle: calc(4rem + var(--app-toc-count) * 0.75rem);
+
+    & > .ui-shell-sidebar--side-end > .ui-shell-sidebar-panel {
+      /* The space between the corner and the same space at the bottom, so the
+         middle of this box is the middle of the screen. It grows with a list
+         without room in it, which then starts below the corner. */
+      --app-toc-room: calc(100dvh - 2 * var(--app-corner-height));
+      min-height: var(--app-toc-room);
+      max-height: none;
+      justify-content: center;
+      /* The box is higher than most lists, so it goes past the column at both
+         ends. The column starts 0.875rem above the gallery. In a low window,
+         the box starts and ends with the column, so a long list is on the
+         screen as long as it can be. */
+      margin-block: min(
+          0px,
+          0.875rem + var(--app-toc-middle) - var(--app-toc-room) / 2
+        )
+        min(0px, var(--app-toc-middle) - var(--app-toc-room) / 2);
+
+      & > .ui-shell-sidebar-body {
+        flex: none;
+        max-height: calc(100dvh - var(--app-corner-height));
+        /* As much as there is above the rows. */
+        margin-block-end: calc(0.875rem + var(--app-toc-label-height));
       }
     }
   }
@@ -357,10 +402,12 @@
     }
   }
 
-  /* The gallery starts with the table of contents, so nothing is above it. */
+  /* The gallery starts with the table of contents, so nothing is above it. The
+     mask cuts off what is past this part, so it has room for the line at the
+     top of the examples and its crosshairs. */
   [data-app-toc] > .ui-shell-main > .ui-shell-main-body > [data-tile-band] {
-    margin-block-start: 0;
-    padding-block-start: 0;
+    margin-block-start: -0.5rem;
+    padding-block-start: 0.5rem;
     /* The room for the lines. */
     padding-inline-end: 3.5rem;
     background-size:
@@ -462,12 +509,24 @@
     }
 
     & > [data-app-toc-rail] {
+      --app-toc-rail-half: calc(1.25rem + var(--app-toc-count) * 0.25rem);
       pointer-events: auto;
       position: sticky;
       /* The middle of the screen, until the gallery takes it away. */
       top: 50dvh;
       translate: 0 -50%;
       display: flex;
+      /* At the top of the page, the middle of the rows, or higher in a low
+         window, so the lines are on the screen. The title and the text above
+         the gallery take about 22rem. */
+      margin-block-start: calc(
+        0.5rem +
+          clamp(
+            var(--app-toc-rail-half),
+            100dvh - 22rem - var(--app-toc-rail-half),
+            var(--app-toc-middle)
+          )
+      );
     }
   }
 }

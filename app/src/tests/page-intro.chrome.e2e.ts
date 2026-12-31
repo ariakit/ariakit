@@ -43,7 +43,10 @@ for (const width of [390, 1440]) {
     const descriptionBox = await main
       .locator(".ui-shell-main-intro .ui-heading-description")
       .boundingBox();
-    const galleryBox = await main.locator("[data-tile-band]").boundingBox();
+    const galleryBox = await main
+      .locator(".preview-grid")
+      .first()
+      .boundingBox();
     if (!introBox || !trailBox) throw new Error("The intro has no trail");
     if (!descriptionBox) throw new Error("The intro has no description");
     if (!galleryBox) throw new Error("The page has no gallery");

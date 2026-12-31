@@ -27,6 +27,7 @@ import {
   ShellWide,
 } from "@ariakit/ui/components/shell.ariakit.react";
 import { ClientRouter } from "astro:transitions";
+import type { CSSProperties } from "react";
 import { AppFooter } from "#app/components/app-footer.react.tsx";
 import AppLogo from "#app/components/app-logo.astro";
 import { AppMenu, AppTocMenu } from "#app/components/app-menu.react.tsx";
@@ -148,6 +149,10 @@ const hasToc = tocHeadings.length > 0;
 const railLines = tileGallery
   ? getTocRailLines(getTocEntries({ title, headings: tocHeadings }))
   : [];
+// The styles take the place of the lines and the rows from their number.
+const railStyle = railLines.length
+  ? ({ "--app-toc-count": railLines.length } as CSSProperties)
+  : undefined;
 ---
 
 <!doctype html>
@@ -305,7 +310,10 @@ const railLines = tileGallery
       id={APP_TOP_ID}
       $size="lg"
       data-app-shell
-      data-app-toc={hasToc || undefined}
+      data-app-toc={
+        hasToc ? (railLines.length ? "gallery" : "text") : undefined
+      }
+      style={railStyle}
       className="[&>.ui-shell-sidebar--side-end:not(:has(~.ui-shell-main>.ui-shell-main-body))]:invisible"
     >
       {hasSidebar ? (
