@@ -24,6 +24,7 @@ import { ArrowLink, Marked } from "./parts.react.tsx";
 import type { PricesProps } from "./prices.ts";
 import { getCheckoutHref, getOffer } from "./prices.ts";
 import { PromoBadge } from "./promo.react.tsx";
+import { useCurrentPrices } from "./use-prices.react.ts";
 
 type PlanName = "free" | License;
 
@@ -195,7 +196,8 @@ function PlanBoxes({ prices, headingLevel }: PlanBoxesProps) {
 const terms = "One-time payment, lifetime updates";
 
 /** The prices as a part of the page about Ariakit Plus. */
-export function PriceSection({ prices }: PricesProps) {
+export function PriceSection(props: PricesProps) {
+  const prices = useCurrentPrices(props.prices);
   return (
     <Section
       id="pricing"
@@ -216,7 +218,8 @@ export function PriceSection({ prices }: PricesProps) {
 }
 
 /** The prices as the top of their own page. */
-export function PriceHero({ prices }: PricesProps) {
+export function PriceHero(props: PricesProps) {
+  const prices = useCurrentPrices(props.prices);
   return (
     <section className="min-w-0 px-(--app-gutter)">
       <div

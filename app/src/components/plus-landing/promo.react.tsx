@@ -57,7 +57,11 @@ export function PromoBadge({
         {hasDetail && (
           <>
             {" "}
-            <PromoDetail promotion={promotion} now={prices.now} />
+            <PromoDetail
+              promotion={promotion}
+              now={prices.now}
+              getNow={prices.getNow}
+            />
           </>
         )}
       </BadgeLabel>

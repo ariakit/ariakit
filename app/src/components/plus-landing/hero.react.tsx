@@ -17,9 +17,11 @@ import { ArrowLink, Marked } from "./parts.react.tsx";
 import type { PricesProps } from "./prices.ts";
 import { getCheckoutHref } from "./prices.ts";
 import { PromoLink } from "./promo.react.tsx";
+import { useCurrentPrices } from "./use-prices.react.ts";
 
 /** The top of the page about Ariakit Plus, where agents build an app. */
-export function Hero({ prices }: PricesProps) {
+export function Hero(props: PricesProps) {
+  const prices = useCurrentPrices(props.prices);
   return (
     <section className="min-w-0 px-(--app-gutter) pt-(--app-intro-space)">
       <div

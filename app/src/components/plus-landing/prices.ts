@@ -19,6 +19,8 @@ export interface Prices {
   code: string | null;
   /** The time at which the server rendered the page, in milliseconds. */
   now: number;
+  /** Reads the time now, from `useCurrentPrices`. */
+  getNow?: () => number;
 }
 
 export interface PricesProps {

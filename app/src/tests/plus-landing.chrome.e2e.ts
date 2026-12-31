@@ -164,6 +164,53 @@ test("a link with the code of a promotion keeps it until the checkout", async ({
   await expect(page.getByText("25% off")).toBeVisible();
 });
 
+const HOUR = 60 * 60 * 1000;
+
+test("a price is regular again when its promotion ends", async ({ page }) => {
+  test.slow();
+  const email = await createBuyer(page);
+  const code = `ENDS${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  await getSignOut(page).click();
+  await expect(page).toHaveURL("/sign-in/");
+  const expiresAt = Date.now() + HOUR;
+  await addPromotion(email, { percentOff: 25, code, expiresAt });
+  const response = await page.goto(`/pricing/?code=${code}`);
+  // After "Back", the browser must not show the lower price from an old copy.
+  expect(response?.headers()).toMatchObject({
+    "cache-control": "private, no-store",
+  });
+  const personal = getPlan(page, "Personal");
+  const timer = page.getByRole("timer");
+  await expect(personal).toContainText("$201");
+  // The seconds change only after the script of the page started.
+  await expect(timer).not.toHaveText((await timer.textContent()) ?? "");
+  // This fires no timer, as when a computer wakes up.
+  await page.clock.setSystemTime(Date.now() + 2 * HOUR);
+  await expect(personal).not.toContainText("Regular price");
+  await expect(personal).toContainText("$267");
+  await expect(timer).toHaveCount(0);
+});
+
+test("the countdown of a promotion is right on a computer with a wrong clock", async ({
+  page,
+}) => {
+  test.slow();
+  const email = await createBuyer(page);
+  const code = `CLOCK${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  await getSignOut(page).click();
+  await expect(page).toHaveURL("/sign-in/");
+  const expiresAt = Date.now() + 4.5 * HOUR;
+  await addPromotion(email, { percentOff: 25, code, expiresAt });
+  await page.clock.setSystemTime(Date.now() + 5 * HOUR);
+  await page.goto(`/pricing/?code=${code}`);
+  const timer = page.getByRole("timer");
+  await expect(timer).toHaveAccessibleName(/^Ends in 4 hours/);
+  // The seconds change only after the script of the page read its clock.
+  await expect(timer).not.toHaveText((await timer.textContent()) ?? "");
+  await expect(timer).toHaveAccessibleName(/^Ends in 4 hours/);
+  await expect(getPlan(page, "Personal")).toContainText("$201");
+});
+
 test("a sign-in from an example goes back to the same example", async ({
   page,
 }) => {

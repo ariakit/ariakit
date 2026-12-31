@@ -28,6 +28,7 @@ import type {
   ServedPage,
   SignInError,
 } from "./plus-page.ts";
+import { getPromotionEnd } from "./plus-page.ts";
 import type { PlusView, SignInStep, Visitor } from "./plus-place.ts";
 import {
   getOpenPlace,
@@ -155,10 +156,10 @@ export async function servePricingPage(astro: AstroGlobal): Promise<Prices> {
   const now = Date.now();
   const offers = await readLandingOffers(request, code);
   // As long as the other pages of the site. The country is not in the address,
-  // so only the browser may keep it.
-  const cacheControl = offers.length
-    ? "private, max-age=60"
-    : "private, no-store";
+  // so only the browser may keep the page. After "Back", a browser also shows a
+  // copy that is too old, so it must not keep a promotion that ends.
+  const canKeep = offers.length > 0 && getPromotionEnd(offers) == null;
+  const cacheControl = canKeep ? "private, max-age=60" : "private, no-store";
   response.headers.set("cache-control", cacheControl);
   setFrameHeaders(response.headers);
   return { offers, code, now };
