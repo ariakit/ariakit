@@ -18,7 +18,7 @@ import {
   TooltipText,
 } from "@ariakit/ui/components/tooltip.ariakit.react";
 import { BellIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
 import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
 import { Guide, Hatch, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
@@ -41,6 +41,15 @@ export default function TooltipEdgeDetail() {
   const tooltip = useTooltipStore();
   // The server can't place the tooltip, so it opens when the button is there.
   const open = useStoreState(tooltip, (state) => !!state.anchorElement);
+  const buttonRef = useCallback(
+    (button: HTMLButtonElement | null) => {
+      tooltip.setAnchorElement(button);
+      // Otherwise, Ariakit takes the focused element for the one that opens it,
+      // such as a link in the menu of the site.
+      tooltip.setDisclosureElement(button);
+    },
+    [tooltip],
+  );
 
   const drawing = useMeasure(stageRef, (stage) => {
     const button = stage.querySelector("button");
@@ -81,11 +90,7 @@ export default function TooltipEdgeDetail() {
                   translate: `${-across}%`,
                 }}
               >
-                <Button
-                  ref={tooltip.setAnchorElement}
-                  aria-label="Alerts"
-                  $lightnessPush
-                >
+                <Button ref={buttonRef} aria-label="Alerts" $lightnessPush>
                   <ButtonSlot>
                     <BellIcon />
                   </ButtonSlot>
@@ -101,6 +106,9 @@ export default function TooltipEdgeDetail() {
                 hideOnEscape={false}
                 hideOnHoverOutside={false}
                 hideOnInteractOutside={false}
+                // With the page as a part of it, it isn't above the menu of the
+                // site, which then closes on Escape.
+                getPersistentElements={() => [document.body]}
               >
                 <TooltipArrow />
                 <TooltipText>Show all alerts</TooltipText>

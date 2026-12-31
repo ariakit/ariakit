@@ -67,6 +67,21 @@ test("the tooltip of the drawing isn't the one that a person sees", async ({
   await expect(figure.getByText("Show all alerts")).toBeAttached();
 });
 
+test("the menu of the site closes on Escape with the tooltip of the drawing behind it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await gotoAndSettle(page, path);
+  await page.getByRole("button", { name: "Menu, Tooltip" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  const link = menu.getByRole("link").first();
+  await expect(link).toBeVisible();
+  const figure = await showDrawing(page, "A tooltip near the edges");
+  await link.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(figure.getByText("Show all alerts")).toBeAttached();
+});
+
 for (const fontSize of [16, 20]) {
   test(`the tooltip drawing has room for its value on a phone with ${fontSize}px text`, async ({
     page,

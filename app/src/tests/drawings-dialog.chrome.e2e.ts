@@ -83,6 +83,42 @@ test("the dialog of a drawing leaves the page alone until it's used", async ({
   await expect(dialog).toBeHidden();
 });
 
+// https://github.com/ariakit/ariakit/pull/9307#discussion_r5111350985
+test("each dialog of the drawings closes on its own Escape", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const close = await showDrawing(page, "close button");
+  const figure = await showDrawing(page, "A dialog in a window");
+  const first = close.getByRole("dialog", { name: "Edit" });
+  const last = figure.getByRole("dialog", { name: "Terms" });
+  await first.getByRole("button", { name: "Dismiss popup" }).press("Escape");
+  await expect(first).toBeHidden();
+  await expect(last).toHaveAttribute("data-open");
+  const disclosure = close.getByRole("button", { name: "Open" });
+  await expect(disclosure).toBeFocused();
+  await disclosure.press("Enter");
+  await expect(first).toHaveAttribute("data-open");
+  await last.getByRole("button", { name: "Dismiss popup" }).press("Escape");
+  await expect(last).toBeHidden();
+  await expect(first).toHaveAttribute("data-open");
+});
+
+test("the menu of the site closes on Escape with a dialog of a drawing behind it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await gotoAndSettle(page, path);
+  await page.getByRole("button", { name: "Menu, Dialog" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  const link = menu.getByRole("link").first();
+  await expect(link).toBeVisible();
+  const figure = await showDrawing(page, "close button");
+  await link.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(figure.getByRole("dialog")).toHaveAttribute("data-open");
+});
+
 test("the dialogs of the drawings add no heading to the page", async ({
   page,
 }) => {

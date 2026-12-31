@@ -77,6 +77,9 @@ export function SpecimenDialog({
         backdrop
         autoFocusOnShow={used}
         hideOnInteractOutside={false}
+        // With the page as a part of it, it isn't above the other dialogs, and
+        // each of them closes on its own Escape.
+        getPersistentElements={() => [document.body]}
         // The page has other dialogs, and Escape in them isn't for this one.
         hideOnEscape={(event) => {
           const { target } = event;
