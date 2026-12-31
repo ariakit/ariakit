@@ -76,6 +76,28 @@ test("moves the thumb back when a form that owns it after render resets", async 
   await expect.poll(() => getCenterX(thumb)).toBeCloseTo(initial, 0);
 });
 
+test("moves the thumb to the value that the app sets in onInput", async () => {
+  const slider = page
+    .getByRole("article", { name: "Snap" })
+    .getByRole("slider", { name: "Pan" });
+  await slider.fill("43");
+  await expect.element(slider).toHaveValue("50");
+  await expect
+    .poll(() => getCenterX(getThumb(slider)))
+    .toBeCloseTo(getCenterX(slider.element()), 0);
+});
+
+test("stops at the other thumb after the app sets a value in onInput", async () => {
+  const scope = page.getByRole("article", { name: "Snap" });
+  const start = scope.getByRole("slider", { name: "Snap start" });
+  const end = scope.getByRole("slider", { name: "Snap end" });
+  await start.fill("41");
+  await expect.element(start).toHaveValue("45");
+  await expect
+    .poll(() => getCenterX(getThumb(start)))
+    .toBeCloseTo(getCenterX(getThumb(end)), 0);
+});
+
 test("shows the native input in forced colors", async () => {
   const slider = page
     .getByRole("article", { name: "Default" })
@@ -141,12 +163,16 @@ test("stops a thumb of a range at the other one", async () => {
   start.element().focus();
   await userEvent.keyboard("{End}");
   await expect.element(scope.getByText("Open from 17 to 17")).toBeVisible();
+  await expect.element(scope.getByText("Last input 17")).toBeVisible();
   await userEvent.keyboard("{ArrowRight}");
   await expect.element(start).toHaveValue("17");
   await expect.element(end).toHaveValue("17");
   end.element().focus();
+  await userEvent.keyboard("{End}");
+  await expect.element(scope.getByText("Last input 24")).toBeVisible();
   await userEvent.keyboard("{Home}");
   await expect.element(end).toHaveValue("17");
+  await expect.element(scope.getByText("Last input 17")).toBeVisible();
   await userEvent.keyboard("{ArrowRight}");
   await expect.element(scope.getByText("Open from 17 to 18")).toBeVisible();
 });

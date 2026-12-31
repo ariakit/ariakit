@@ -166,7 +166,7 @@ function useSliderInput({
   limitInput,
 }: UseSliderInputParams) {
   const field = React.useContext(SliderFieldContext);
-  const { ref, onChange, onKeyDown, ...rest } = props;
+  const { ref, onInput, onChange, onKeyDown, ...rest } = props;
   const limits = field?.limits ?? getSliderLimits(rest);
   const { min, max, step } = limits;
   const fieldValue = field?.values[index];
@@ -224,6 +224,13 @@ function useSliderInput({
     setRatio(getInputRatio(input));
   });
 
+  // Limit the value in both events. React calls onInput first, and the app can
+  // set another value there. A script can also send only a change event.
+  const handleInput: NativeInputProps["onInput"] = (event) => {
+    limitInput?.(event.currentTarget);
+    onInput?.(event);
+  };
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     limitInput?.(input);
@@ -263,6 +270,7 @@ function useSliderInput({
     inputProps: {
       ...inputProps,
       ref: mergedRef,
+      onInput: handleInput,
       onChange: handleChange,
       onKeyDown: handleKeyDown,
     },

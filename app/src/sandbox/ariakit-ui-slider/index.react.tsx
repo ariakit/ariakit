@@ -101,6 +101,11 @@ function SliderNumberField() {
   );
 }
 
+function snapToMiddle(input: HTMLInputElement) {
+  if (Math.abs(input.valueAsNumber - 50) > 10) return;
+  input.value = "50";
+}
+
 function SliderForm() {
   const [submitted, setSubmitted] = useState<string>();
   return (
@@ -305,17 +310,22 @@ function SliderFieldOneOrRange() {
 // The parent has the values, so it also sees that a thumb stops at the other.
 function SliderRangeEvents() {
   const [hours, setHours] = useState([9, 17]);
+  const [lastInput, setLastInput] = useState<number>();
   const [start = 0, end = 24] = hours;
   return (
     <div className="grid gap-2">
       <output className="text-sm">
         Open from {start} to {end}
       </output>
+      <output className="text-sm">Last input {lastInput ?? "none"}</output>
       <SliderRange
         max={24}
         start={{
           "aria-label": "Opens",
           value: start,
+          onInput: (event) => {
+            setLastInput(event.currentTarget.valueAsNumber);
+          },
           onChange: (event) => {
             setHours([event.currentTarget.valueAsNumber, end]);
           },
@@ -323,6 +333,9 @@ function SliderRangeEvents() {
         end={{
           "aria-label": "Closes",
           value: end,
+          onInput: (event) => {
+            setLastInput(event.currentTarget.valueAsNumber);
+          },
           onChange: (event) => {
             setHours([start, event.currentTarget.valueAsNumber]);
           },
@@ -443,6 +456,29 @@ export default function SliderExamples() {
       </Example>
 
       <Example
+        title="Snap"
+        description="The app changes the input near the middle, and the thumb follows. A thumb of a range still stops at the other one."
+        stretch
+        code={`
+          <Slider onInput={(event) => snapToMiddle(event.currentTarget)} />
+        `}
+      >
+        <Slider
+          aria-label="Pan"
+          defaultValue={30}
+          onInput={(event) => snapToMiddle(event.currentTarget)}
+        />
+        <SliderRange
+          start={{
+            "aria-label": "Snap start",
+            defaultValue: 30,
+            onInput: (event) => snapToMiddle(event.currentTarget),
+          }}
+          end={{ "aria-label": "Snap end", defaultValue: 45 }}
+        />
+      </Example>
+
+      <Example
         title="Step"
         description="A fractional step. The thumb follows the rounded value."
         stretch
@@ -540,7 +576,7 @@ export default function SliderExamples() {
 
       <Example
         title="Range stop"
-        description="A thumb stops at the other one, and both can have the same value."
+        description="A thumb stops at the other one, and both can have the same value. Input and change events have the same value."
         stretch
         code={`
           <SliderRange start={{ value: start }} end={{ value: end }} />
