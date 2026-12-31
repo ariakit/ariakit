@@ -205,18 +205,22 @@ export function getSliderMarks(
     if (!interval) return false;
     return Number.isInteger(roundError(distance / interval));
   };
-  const decimals = Math.max(getDecimals(min), getDecimals(step));
+  // Whole units keep the range exact. `max - min` has an error on a scale with
+  // a large minimum, such as a time in seconds.
+  const decimals = Math.max(...[min, max, step].map(getDecimals));
   const minUnits = toUnits(min, decimals);
   const stepUnits = toUnits(step, decimals);
+  const rangeUnits = toUnits(max, decimals) - minUnits;
   const isWhole = Number.isInteger(min) && Number.isInteger(step);
-  const count = Math.floor(roundError((max - min) / step));
+  const range = fromUnits(rangeUnits, decimals, isWhole);
+  const count = Math.floor(roundError(range / step));
   for (let i = 0; i <= count; i++) {
     const value = fromUnits(
       minUnits + BigInt(i) * stepUnits,
       decimals,
       isWhole,
     );
-    const distance = value - min;
+    const distance = i * step;
     let size: SliderMarkValue["size"] = "small";
     if (isAt(distance, majorStep)) {
       size = "large";

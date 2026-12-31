@@ -179,3 +179,18 @@ test("getSliderMarks makes a scale with small, medium, and large marks", () => {
   const tiny = { min: 0, max: 1e-100, step: 1e-101 };
   expect(getSliderMarks(tiny, 1e-101).at(-1)?.value).toBe(1e-100);
 });
+
+// https://github.com/ariakit/ariakit/pull/9287#discussion_r5106794799
+test("a scale of decimals with a large minimum has all marks", () => {
+  // A tenth of a second in a time in seconds.
+  const limits = { min: 1700000000, max: 1700000000.1, step: 0.01 };
+  const marks = getSliderMarks(limits, 0.01, 0.05);
+  expect(marks).toHaveLength(11);
+  const large = marks.filter((mark) => mark.size === "large");
+  expect(large.map((mark) => mark.value)).toEqual([
+    1700000000, 1700000000.05, 1700000000.1,
+  ]);
+  // A minimum just above `0` has more than 300 decimals.
+  const positive = { min: Number.MIN_VALUE, max: 100, step: 1 };
+  expect(getSliderMarks(positive, 1)).toHaveLength(101);
+});
