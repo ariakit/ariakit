@@ -1,4 +1,4 @@
 {
   "title": "Hole in the Thumb",
-  "description": "Sets $hole on the thumb to draw a hole in the color of the fill and as high as the track, so the fill seems to run through the thumb. The hole follows the $fill color of its slider, as in the green one. Use it when the thumb needs more weight than the plain white one of the main Slider, for example when two sliders with different colors sit close together."
+  "description": "Sets $hole on the thumb to draw a hole in the color of the fill and as high as the track, so the fill seems to run through the thumb. The hole follows the $fill color of its slider, as in the green one. Use it when the thumb needs more weight than the plain white one of the main Slider, such as when two sliders with different colors sit close together."
 }

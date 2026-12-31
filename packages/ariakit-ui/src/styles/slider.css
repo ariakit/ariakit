@@ -249,13 +249,15 @@
   }
 
   &:where(.ui-slider-thumb--split) {
-    /* The gap is 3px wide next to the ring of 1px. The slider has no layer, so
-       the parent layer is the surface behind it. */
-    @apply shadow-[0_0_0_4px_var(--ak-layer-parent)];
+    /* The gap is 3px wide. The slider has no layer, so the parent layer is the
+       surface behind it. */
+    @apply shadow-[0_0_0_3px_var(--ak-layer-parent)];
 
-    &:where(.ui-slider-thumb--filled) {
-      /* This thumb has no ring. */
-      @apply shadow-[0_0_0_3px_var(--ak-layer-parent)];
+    &:where(:not(.ui-slider-thumb--filled)) {
+      @variant ak-light {
+        /* The thumb has a ring of 1px on a light surface. */
+        @apply shadow-[0_0_0_4px_var(--ak-layer-parent)];
+      }
     }
   }
 

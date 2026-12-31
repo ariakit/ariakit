@@ -250,8 +250,9 @@ export const sliderThumb = cv({
     $rounded: "full",
     $forceRounded: true,
     $p: "none",
-    // A ring keeps the size of the white part, also in light mode.
-    $borderType: "ring",
+    // On a dark surface, a light ring around the white thumb would blur its
+    // edge.
+    $borderType: "appearance",
     $border(defaultValue, variants) {
       return defaultValue ?? !variants.$filled;
     },

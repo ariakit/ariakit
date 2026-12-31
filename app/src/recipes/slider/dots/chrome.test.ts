@@ -6,9 +6,7 @@ test("names each step on the screen and for screen readers", async () => {
   await expect.element(slider).toHaveAttribute("aria-valuetext", "High");
   await expect
     .element(slider)
-    .toHaveAccessibleDescription(
-      "A higher effort takes longer and finds more.",
-    );
+    .toHaveAccessibleDescription("A higher effort takes more time.");
   slider.element().focus();
   await userEvent.keyboard("{ArrowRight}");
   await expect.element(slider).toHaveAttribute("aria-valuetext", "Extra high");

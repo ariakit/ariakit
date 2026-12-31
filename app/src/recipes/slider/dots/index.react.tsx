@@ -14,7 +14,7 @@ export default function Example() {
       max={efforts.length - 1}
       defaultValue={3}
       format={(value) => efforts[value] ?? ""}
-      className="w-[24rem] max-w-full"
+      className="w-[16rem] max-w-full"
     >
       <SliderLabel>Effort</SliderLabel>
       <SliderValue />
@@ -23,9 +23,7 @@ export default function Example() {
         track={{ $thickness: 6 }}
         marks={{ $kind: "dots" }}
       />
-      <SliderDescription>
-        A higher effort takes longer and finds more.
-      </SliderDescription>
+      <SliderDescription>A higher effort takes more time.</SliderDescription>
     </SliderField>
   );
 }

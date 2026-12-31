@@ -59,7 +59,7 @@ export function Range({
         aria-labelledby={id}
         aria-valuetext={format(value)}
         $thumbSize={THUMB}
-        track={{ className: "h-0.5" }}
+        track={{ $thickness: 0.5 }}
         min={min}
         max={max}
         step={step}

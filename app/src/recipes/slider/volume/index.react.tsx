@@ -26,7 +26,7 @@ export default function Example() {
   };
 
   return (
-    <div className="flex w-[20rem] max-w-full items-center gap-2">
+    <div className="flex w-[12rem] max-w-full items-center gap-2">
       <Button
         aria-label="Mute"
         aria-pressed={muted}
