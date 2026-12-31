@@ -1,30 +1,34 @@
 ---
 title: ak-state
-description: Interactive state adjustments, such as hover and press, relative to the current layer.
+description: The color of a surface while people hover or press it.
 order: 2
 ---
 
-`ak-state-*` utilities are companions to `ak-layer-*` that target interactive states (hover, active, focus). They shift the state layer's lightness, chroma, and hue separately from the idle layer setup. Descendant text and edges still respond to the resulting layer color.
-
-For routine hover feedback, prefer appearance-aware numeric `ak-state-*`. It chooses a useful lightness direction from the current material, so the response remains perceptible across light and dark scenes. Use `ak-state-lighten-*` or `ak-state-darken-*` when the direction itself is intentional.
-
-The static `ak-layer` class must be applied to the same element as `ak-state-*`. Keep `ak-layer` unprefixed, then add state utilities with variants such as `hover:` or `active:`.
+A state moves the color of a [layer](/tailwind/styles/ak-layer/) for a moment, on top of the color that it has. The text and the edge follow. Hover this button, and press it:
 
 ```html preview
 <button
-  class="ak-layer ak-layer-primary hover:ak-state-6 active:ak-state-darken-6 ak-frame ak-frame-xl/2"
+  class="ak-layer ak-layer-primary hover:ak-state-6 active:ak-state-12 ak-frame ak-frame-xl/2 px-4"
 >
-  Primary action
+  Save
 </button>
 ```
 
-| Utility                        | Description                                                                                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-state-<value>`             | Applies an appearance-aware lightness offset for interactive state (`0`–`100` for bare numbers), parallel to `ak-layer-<number>`. Custom properties can use `ak-state-(--depth)` with raw values. |
-| `ak-state-offset-<value>`      | Explicit lightness-offset alias for `ak-state-<value>`. Useful for custom properties (`ak-state-offset-(--depth)`). Arbitrary/custom-property values are raw. An unset property adds no offset.   |
-| `ak-state-lighten-<number>`    | Lightens in state context when that fixed direction is intentional.                                                                                                                               |
-| `ak-state-darken-<number>`     | Darkens in state context when that fixed direction is intentional.                                                                                                                                |
-| `ak-state-saturate-<number>`   | Increases chroma in state context.                                                                                                                                                                |
-| `ak-state-desaturate-<number>` | Decreases chroma in state context.                                                                                                                                                                |
-| `ak-state-push-<number>`       | Minimum lightness shift in state context.                                                                                                                                                         |
-| `ak-state-h-rotate-<number>`   | Rotates hue in state context.                                                                                                                                                                     |
+For hover, use a number, such as `hover:ak-state-6`. It picks the direction that shows on this surface, so it works on a light page and on a dark one. For a press, use a larger number, such as `active:ak-state-12`, because a mouse also hovers what it presses. Use `ak-state-lighten-*` and `ak-state-darken-*` only when the direction has a meaning.
+
+> [!NOTE]
+> Keep `ak-layer` without a variant, and add the variant only to the state: `ak-layer hover:ak-state-6`, not `hover:ak-layer hover:ak-state-6`.
+
+## All utilities
+
+`<number>` goes from 0 to 100, from 0 to 40 for chroma, and in degrees for a hue. Each one also takes [your own values](/tailwind/styles/theming/#your-own-values).
+
+| Utility                        | What it does                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| `ak-state-<number>`            | Moves the color to the side that shows. `ak-state-offset-(--x)` takes a custom property. |
+| `ak-state-lighten-<number>`    | Makes it lighter.                                                                        |
+| `ak-state-darken-<number>`     | Makes it darker.                                                                         |
+| `ak-state-push-<number>`       | Moves by at least this amount.                                                           |
+| `ak-state-saturate-<number>`   | Makes the color stronger.                                                                |
+| `ak-state-desaturate-<number>` | Makes the color calmer.                                                                  |
+| `ak-state-h-rotate-<number>`   | Turns the hue by degrees.                                                                |

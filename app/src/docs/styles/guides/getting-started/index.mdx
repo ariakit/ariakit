@@ -4,15 +4,16 @@ description: Install Ariakit Tailwind and set up the base layer of your app.
 order: 1
 ---
 
-**Important:** This package is experimental and does not follow semantic versioning, meaning breaking changes may occur in patch and minor versions.
+Ariakit Tailwind is a plugin for Tailwind CSS v4. You set a few colors and radii, and every surface, text, border, and corner is worked out from the ones around it. When a person changes your brand color or your page gets dark, all of them follow and stay easy to read.
 
-Ariakit Tailwind is a Tailwind CSS v4 plugin that brings Ariakit Styles to your projects. It enables developers to build accessible design systems with **relative colors and radii** instead of fixed values, giving end users full freedom to customize the theme without sacrificing visual consistency. Swap a brand color, radius, or spacing scale, and every derived surface, text, and border rebalances itself automatically.
+It works with any framework, such as React, Vue, Svelte, or Astro, and with any component library.
 
-Ariakit Tailwind is framework and library agnostic. It works with any frontend framework (React, Vue, Svelte, Astro, …) and any component library (Ariakit React, Radix UI, React Aria, …).
+> [!WARNING]
+> The package is experimental. Minor and patch versions can also have breaking changes.
 
 ## Set up with your agent
 
-Copy this prompt into your coding agent:
+Give this prompt to your coding agent:
 
 ````md title="Prompt for your agent" wrap
 Set up Ariakit Tailwind in this project.
@@ -41,21 +42,21 @@ Set up Ariakit Tailwind in this project.
    npm i @ariakit/tailwind
    ```
 
-3. Import it alongside Tailwind in your CSS file:
+3. Import it after Tailwind in your CSS file:
 
    ```css
    @import "tailwindcss";
    @import "@ariakit/tailwind";
    ```
 
-4. Apply the base layer to a container element (must **not** be `html` or `:root`):
+4. Make the page a layer. Use the `body` or another element around your app, and not `html` or `:root`:
 
    {/* prettier-ignore */}
    ```html
    <body class="ak-layer ak-layer-white dark:ak-layer-gray-950">
    ```
 
-   Or via `@apply`:
+   In CSS, use `@apply`:
 
    ```css
    body {
@@ -63,4 +64,4 @@ Set up Ariakit Tailwind in this project.
    }
    ```
 
-   These root colors establish one application canvas. The [Theming](/tailwind/styles/theming/) guide replaces them with a semantic canvas token, and the [Mental model](/tailwind/styles/mental-model/) guide explains how to choose descendant surfaces.
+Next, put your own colors and radii in the [theme](/tailwind/styles/theming/), and learn where a surface is needed in the [mental model](/tailwind/styles/mental-model/).

@@ -69,12 +69,17 @@ export function Drawing({ label, full = false, children }: DrawingProps) {
   );
 }
 
+export interface DrawingBoxProps extends PartProps {
+  /** What is beside the stage, or above it on a narrower window. */
+  aside?: ReactNode;
+}
+
 /**
  * Holds the stage of a drawing, and what is beside it, with the corners of a
  * code block. A full drawing has no corners, because its ends are the edges of
  * main.
  */
-export function DrawingBox({ className, children }: PartProps) {
+export function DrawingBox({ aside, className, children }: DrawingBoxProps) {
   const { full, active } = useDrawing();
   return (
     <div
@@ -84,9 +89,17 @@ export function DrawingBox({ className, children }: PartProps) {
         // The brand edge shows that the drawing scrolls, not the page, as on a
         // preview card.
         active ? "border-brand" : "border-(--ak-edge)",
+        // On a narrower window, the navigation and the panels of the site can
+        // leave too little room for two columns.
+        aside && "xl:grid-cols-[21rem_minmax(0,1fr)]",
         className,
       )}
     >
+      {aside && (
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-between gap-3 border-(--ak-edge) py-3 max-xl:border-b xl:border-e">
+          {aside}
+        </div>
+      )}
       {children}
     </div>
   );

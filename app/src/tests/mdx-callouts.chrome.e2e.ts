@@ -23,12 +23,10 @@ test("renders a GitHub alert as a warning callout", async ({ page }) => {
   await expect(note.getByRole("region", { name: "HTML code" })).toBeVisible();
   const readNotes = await createNoteAccessibilityReader(page);
   const notes = await readNotes();
-  const callouts = notes.filter((node) => node.text.includes("radius math"));
+  const callouts = notes.filter((node) => node.text.includes("corners inside"));
   expect(callouts).toHaveLength(1);
   expect(callouts[0]?.role).toBe("note");
-  expect(callouts[0]?.text).toMatch(
-    /^Warning Border widths affect radius math/,
-  );
+  expect(callouts[0]?.text).toMatch(/^Warning Only the utilities/);
 });
 
 test("renders the title of an alert after the type word", async ({ page }) => {

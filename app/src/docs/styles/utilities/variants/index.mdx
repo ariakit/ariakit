@@ -1,93 +1,70 @@
 ---
 title: Variants
-description: Apply utilities based on the appearance of the parent layer or on user preferences.
+description: Utilities that apply only on a dark surface, or when a person asks for more contrast.
 order: 10
 ---
 
-Variants apply utilities conditionally based on the parent layer or user preference. Use them like any Tailwind variant: `ak-dark:ak-ink-80`.
+Most of the time, you need no variant, because the colors adapt without one. Use a variant when something else has to change with the surface, such as the strength of an edge. Write it like any variant of Tailwind.
 
-## Layer appearance
+## The surface around the element
 
-These variants are scoped to an `ak-layer` container and match based on the layer's computed lightness.
-
-| Variant         | Matches when the parent layer is…    |
-| --------------- | ------------------------------------ |
-| `ak-dark`       | Dark (would render white-ish text).  |
-| `ak-light`      | Light (would render black-ish text). |
-| `ak-dark-high`  | The darkest tier.                    |
-| `ak-dark-low`   | A dark mid-tier.                     |
-| `ak-light-low`  | A light mid-tier.                    |
-| `ak-light-high` | The lightest tier.                   |
-
-Each layer appearance variant also has a `not-*` counterpart, such as
-`not-ak-dark`, `not-ak-light`, and `not-ak-dark-high`.
+`dark:` asks for the theme of the page. `ak-dark:` asks for the surface that the element is on, so it also works for a dark card on a light page:
 
 ```html preview
-<div class="ak-layer ak-layer-canvas">
-  <p class="ak-dark:ak-ink-80 ak-light:ak-ink-70">
-    Appearance-adjusted secondary text.
-  </p>
-
-  <div
-    class="ak-layer ak-frame ak-frame-xl/2 ak-frame-border ak-dark-high:ak-edge-20 ak-light-high:ak-edge-10"
-  >
-    Stronger edges on the darkest surfaces.
+<div class="flex flex-wrap gap-4">
+  <div class="ak-layer ak-layer-canvas ak-frame ak-frame-xl/4 ak-frame-border">
+    <span class="ak-dark:hidden">I’m on a light surface</span>
+    <span class="ak-light:hidden">I’m on a dark surface</span>
   </div>
-
-  <p class="not-ak-dark:ak-ink-60">
-    Subdued when the current layer is not dark.
-  </p>
+  <div class="ak-layer ak-layer-primary ak-frame ak-frame-xl/4">
+    <span class="ak-dark:hidden">I’m on a light surface</span>
+    <span class="ak-light:hidden">I’m on a dark surface</span>
+  </div>
 </div>
 ```
 
-> `ak-dark` / `ak-light` and their band variants require a parent `ak-layer`. They're implemented as `@container` style queries, so they silently fail to match outside a layer rather than falling back to a default. Negated variants match whenever the queried layer value is absent or different, so wrap them in an `ak-layer` when relying on layer appearance.
+| Variant         | The surface around the element is… |
+| --------------- | ---------------------------------- |
+| `ak-dark`       | Dark, so its text is light.        |
+| `ak-light`      | Light, so its text is dark.        |
+| `ak-dark-high`  | Very dark.                         |
+| `ak-dark-low`   | Dark, but closer to the middle.    |
+| `ak-light-low`  | Light, but closer to the middle.   |
+| `ak-light-high` | Very light.                        |
 
-For `::before` and `::after`, the originating element can be the query container. For example, `ak-light:before:border-t` on an `ak-layer` element draws a top border on its pseudo-element when that element's own layer is light. This also works when its layer is inverted relative to the parent.
+Add `not-` for the opposite, such as `not-ak-dark`. Without a layer around the element, `ak-dark` and `ak-light` both do nothing, and the `not-` variants always apply.
 
-## Outset layer appearance
+On an element with `ak-layer`, the variant looks at the surface around it, not at its own color. To look at its own color, use the variant on its `::before` or `::after`, such as `ak-light:before:border-t`.
 
-These variants are for an element with [`ak-outset`](/tailwind/styles/ak-outset/). They match the layer around the parent layer, in the same way as the layer appearance variants match on a direct child of that layer.
+## For a part that sticks out
 
-| Variant                | Matches when the layer around the parent layer is… |
-| ---------------------- | -------------------------------------------------- |
-| `ak-outset-dark`       | Dark.                                              |
-| `ak-outset-light`      | Light.                                             |
-| `ak-outset-dark-high`  | The darkest tier.                                  |
-| `ak-outset-dark-low`   | A dark mid-tier.                                   |
-| `ak-outset-light-low`  | A light mid-tier.                                  |
-| `ak-outset-light-high` | The lightest tier.                                 |
+A part with [`ak-outset`](/tailwind/styles/ak-outset/) takes its colors from the surface around its parent. These variants look at the same surface: `ak-outset-dark`, `ak-outset-light`, `ak-outset-dark-high`, `ak-outset-dark-low`, `ak-outset-light-low`, and `ak-outset-light-high`. They also have an opposite, such as `not-ak-outset-dark`.
 
-Each of these variants also has a `not-*` counterpart, such as `not-ak-outset-dark`.
+This bar is 3px high on a light page and 2px on a dark one, whatever the color of the tab is:
 
 ```html preview
-<div class="ak-layer ak-layer-canvas">
-  <button class="ak-layer ak-layer-primary relative ak-frame ak-frame-xl/2">
+<div class="ak-layer ak-layer-canvas pb-3">
+  <button
+    class="ak-layer ak-layer-primary relative ak-frame ak-frame-xl/2 px-4"
+  >
     Selected tab
     <span
-      class="ak-layer ak-layer-contrast ak-outset ak-outset-light:h-[3px] ak-outset-dark:h-[2px] absolute inset-x-0 -bottom-2"
+      class="ak-layer ak-layer-contrast ak-outset ak-outset-light:h-[3px] ak-outset-dark:h-[2px] absolute inset-x-0 -bottom-3"
     ></span>
   </button>
 </div>
 ```
 
-The bar is 3px thick on a light canvas and 2px thick on a dark canvas, whatever the color of the tab.
+They work on a direct child of a layer, with or without `ak-outset`. Everywhere else, they look at the nearest surface.
 
-On a direct child of a layer, these variants match the outer layer whether or not `ak-outset` applies to the element. For example, `[.ak-layer>&:not(.over)]:ak-outset` does not apply to an element with the `over` class, but these variants on it still match the outer layer. To match its parent layer instead, add the regular variants for that case, such as `[&.over]:ak-light:h-[3px] [&.over]:ak-dark:h-[2px]`.
+## What the person prefers
 
-When the parent of the element is not a layer, these variants match the nearest layer like the layer appearance variants.
-
-## Accessibility
-
-| Variant         | Matches when…                                                                                                                                                                                                    |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contrast-more` | The user has requested higher contrast (`@media (prefers-contrast: more)`). Automatically sets `--contrast: 100`, which pushes the lightness of `ak-text`, `ak-outline`, and layer edges farther from the layer. |
-
-You can opt extra utilities into high-contrast mode with `contrast-more:`:
+Some people ask their system for more contrast. Text, edges, and outlines then move further from their surface. Quiet surfaces turn white or black, like the page, so a selected row without an edge disappears. Give it one with `contrast-more:`:
 
 ```html preview
-<button
-  class="ak-layer ak-frame ak-frame-xl/2 ak-frame-ring contrast-more:ak-frame-border-2"
+<div
+  class="ak-layer ak-layer-6 ak-frame ak-frame-xl/2 contrast-more:ak-frame-border px-4"
 >
-  Extra border weight in high-contrast mode.
-</button>
+  With a border for more contrast
+</div>
 ```

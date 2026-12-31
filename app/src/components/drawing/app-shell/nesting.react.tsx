@@ -215,10 +215,10 @@ export default function NestingFigure() {
   );
   return (
     <Drawing label="A window with nested shells">
-      <DrawingBox className="md:grid-cols-[19rem_minmax(0,1fr)]">
+      <DrawingBox className="xl:grid-cols-[19rem_minmax(0,1fr)]">
         <ol
           aria-label="Structure"
-          className="grid content-start border-(--ak-edge) py-3 font-mono text-xs max-md:border-b md:border-e"
+          className="grid content-start border-(--ak-edge) py-3 font-mono text-xs max-xl:border-b xl:border-e"
           onPointerLeave={() => setHovered(null)}
         >
           {lines.map(({ depth, code, part, sticks }, index) => {
@@ -292,7 +292,7 @@ export default function NestingFigure() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center md:grid-cols-[auto_minmax(0,1fr)]">
+      <DrawingControls className="items-center xl:grid-cols-[auto_minmax(0,1fr)]">
         <Choice
           label="Layout"
           value={layout}

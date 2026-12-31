@@ -192,7 +192,7 @@ export default function BarSpaceDetail() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center sm:grid-cols-[minmax(0,1fr)_auto]">
+      <DrawingControls className="items-center xl:grid-cols-[minmax(0,1fr)_auto]">
         <Range
           label="Space around the controls"
           min={0}

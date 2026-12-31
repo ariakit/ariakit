@@ -16,7 +16,7 @@ import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
 import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
-import { Guide, Hatch, Lines, Span, Tag } from "../marks.react.tsx";
+import { Guide, Hatch, Ink, Lines, Span, Tag } from "../marks.react.tsx";
 import { getBox, useMeasure } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
 import { getCover, getScroller } from "./row.react.tsx";
@@ -175,9 +175,9 @@ export default function SlideWidthFigure() {
           ) : (
             <>
               ({Math.round(total)} −{" "}
-              <span className="ak-light:text-[oklch(from_var(--color-secondary)_0.52_c_h)] ak-dark:text-[oklch(from_var(--color-secondary)_0.78_c_h)]">
+              <Ink tone="space">
                 {count - 1} × {Math.round(drawing?.gap ?? gap * 4)}
-              </span>
+              </Ink>
               ) ÷ {count} = {Math.round(slide)}px
             </>
           )}
