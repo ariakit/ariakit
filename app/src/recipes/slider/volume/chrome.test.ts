@@ -26,16 +26,20 @@ test("brings the last volume back after the slider goes to zero", async () => {
   await expect.element(slider).toHaveValue("58");
 });
 
-// The drag passes the small volumes before zero.
+// The drag passes the small volumes before zero, also when a key goes down on
+// the way.
 test("brings back the volume before a drag to zero", async () => {
   const slider = page.getByRole("slider", { name: "Volume" });
   const box = slider.element().getBoundingClientRect();
   const y = box.y + box.height / 2;
   const from = { x: box.x + box.width * 0.58, y };
+  const middle = { x: box.x + box.width * 0.3, y };
   const to = { x: box.x, y };
   await userEvent.pointer({ coords: from });
   await userEvent.pointer("[MouseLeft>]");
-  await movePointer(from, to, 20);
+  await movePointer(from, middle, 10);
+  await userEvent.keyboard("{Shift}");
+  await movePointer(middle, to, 10);
   await userEvent.pointer("[/MouseLeft]");
   await expect.element(slider).toHaveValue("0");
   await page.getByRole("button", { name: "Mute" }).click();

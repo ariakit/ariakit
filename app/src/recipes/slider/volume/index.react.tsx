@@ -45,6 +45,8 @@ export default function Example() {
         onPointerDown={saveVolume}
         onKeyDown={(event) => {
           if (event.repeat) return;
+          // A key press during a drag is not the start of a change.
+          if (event.currentTarget.matches(":active")) return;
           saveVolume();
         }}
         onChange={(event) => setVolume(event.currentTarget.valueAsNumber)}
