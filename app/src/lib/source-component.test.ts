@@ -59,6 +59,7 @@ test("shows the elements that style components render", () => {
     "  return (",
     "    <DialogProvider defaultOpen>",
     '      <ak.Button {...button.jsx({})} type="submit" style={{ color: "red" }}>Save</ak.Button>',
+    '      <button {...button.jsx({})} type="button">Cancel</button>',
     '      <Dialog $rounded="xl" className="grid" modal={false} />',
     "      <Box $p={4} render={<section />}>Text</Box>",
     "    </DialogProvider>",
@@ -69,6 +70,7 @@ test("shows the elements that style components render", () => {
     [
       "<DialogProvider defaultOpen>",
       '      <Button type="submit">Save</Button>',
+      '      <button type="button">Cancel</button>',
       "      <Dialog modal={false} />",
       "      <Role.div render={<section />}>Text</Role.div>",
       "    </DialogProvider>",
@@ -140,6 +142,16 @@ for (const [name, file] of [
   });
 }
 
+test("keeps the variables in the names of properties", () => {
+  const code = getCode([
+    'const key = "title";',
+    "export default function Example() {",
+    '  return <div {...{ [key]: "Text" }} />;',
+    "}",
+  ]);
+  expect(code).toBe('const key = "title";\n\n<div {...{ [key]: "Text" }} />');
+});
+
 test("refuses an example that it can't simplify", () => {
   expect(() =>
     getCode([
@@ -147,6 +159,25 @@ test("refuses an example that it can't simplify", () => {
       "export default function Example() { return <a title={button.jsx()} />; }",
     ]),
   ).toThrow("uses button of @ariakit/ui");
+  // Without the whole spread, the code would lose the type.
+  expect(() =>
+    getCode([
+      'import { button } from "@ariakit/ui/styles/button";',
+      "export default function Example() {",
+      '  return <button {...{ ...button.jsx({}), type: "submit" }} />;',
+      "}",
+    ]),
+  ).toThrow("uses button of @ariakit/ui");
+  // The code has both names in one scope.
+  expect(() =>
+    getCode([
+      'const label = "Outer";',
+      "export default function Example() {",
+      '  const label = "Inner";',
+      "  return <div>{label}</div>;",
+      "}",
+    ]),
+  ).toThrow("it declares label inside and outside");
   expect(() => getCode(["export const Example = () => <div />;"])).toThrow(
     "its default export isn't a function",
   );

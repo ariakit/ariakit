@@ -166,7 +166,7 @@ export function getComponentCode({
   const file = parseCode(path, content);
   const { ui, namespaces } = readImports(file, imports);
   const example = getExampleFunction(file);
-  const body = example?.body?.statements ?? [];
+  const body: readonly ts.Statement[] = example?.body?.statements ?? [];
   const last = body.at(-1);
   if (!last || !ts.isReturnStatement(last) || !last.expression) {
     throw new Error(
@@ -182,31 +182,34 @@ export function getComponentCode({
   const edits: Edit[] = [];
   const usedNames = new Set<string>();
 
-  const isStyleRecipe = (node: ts.Node): boolean => {
-    if (ts.isIdentifier(node)) {
-      const target = ui.get(node.text);
-      return !!target && isInlinedStyleFile(target.file);
-    }
-    return ts.forEachChild(node, isStyleRecipe) ?? false;
+  // Whether an expression is only the call of a style recipe, such as
+  // `separator.jsx({ $my: 0 })`.
+  const isStyleCall = (node: ts.Expression) => {
+    if (!ts.isCallExpression(node)) return false;
+    if (!ts.isPropertyAccessExpression(node.expression)) return false;
+    const target = ui.get(node.expression.expression.getText());
+    return !!target && isInlinedStyleFile(target.file);
   };
 
   const isStyle = (node: ts.Node) => {
-    if (ts.isJsxSpreadAttribute(node)) return isStyleRecipe(node.expression);
+    if (ts.isJsxSpreadAttribute(node)) return isStyleCall(node.expression);
     if (!ts.isJsxAttribute(node)) return false;
     const name = node.name.getText();
     return name.startsWith("$") || STYLE_ATTRIBUTES.has(name);
   };
 
   const visitIdentifier = (node: ts.Identifier) => {
+    const tagElement = getTagElement(node);
+    // The tag of an element of HTML can have the name of a style recipe.
+    if (tagElement && /^[a-z]/.test(node.text)) return;
     const target = ui.get(node.text);
     if (!target) {
       usedNames.add(node.text);
       return;
     }
-    const tagElement = getTagElement(node);
     if (!tagElement) {
       throw new Error(
-        `A component page can't show ${path}, because it uses ${node.text} of @ariakit/ui outside of a tag or a spread.`,
+        `A component page can't show ${path}, because it uses ${node.text} of @ariakit/ui in another way than as a tag or as a spread of only its call, such as {...button.jsx({})}.`,
       );
     }
     const element = getRenderedElement(target);
@@ -235,8 +238,11 @@ export function getComponentCode({
       visitIdentifier(node);
       return;
     }
-    // The names of these aren't variables.
+    // The names of these aren't variables, except in brackets.
     if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) {
+      if (ts.isComputedPropertyName(node.name)) {
+        visit(node.name);
+      }
       if (node.initializer) {
         visit(node.initializer);
       }
@@ -279,6 +285,7 @@ export function getComponentCode({
     }),
     ...body.slice(0, -1),
   ].filter((statement) => !isDirective(statement));
+  const bodyNames = new Set(body.flatMap(getDeclaredNames));
   const shown = new Set<ts.Statement>();
   const showUsed = () => {
     const { size } = shown;
@@ -291,6 +298,14 @@ export function getComponentCode({
         );
       }
       if (names.length && !names.some((name) => usedNames.has(name))) continue;
+      // The code has the statements of the file and of the function together.
+      const outerNames = body.includes(statement) ? [] : names;
+      const shadowed = outerNames.find((name) => bodyNames.has(name));
+      if (shadowed) {
+        throw new Error(
+          `A component page can't show ${path}, because it declares ${shadowed} inside and outside of its default export.`,
+        );
+      }
       shown.add(statement);
       visit(statement);
     }
