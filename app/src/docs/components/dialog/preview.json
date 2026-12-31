@@ -1,4 +1,4 @@
 {
   "title": "Dialog",
-  "description": "A dialog with a heading and description asks before discarding a draft. It uses initialFocus to focus Cancel and finalFocus to move focus to the message field. Use it when the safest action comes second and the next step is to resume editing."
+  "description": "A button that opens a modal dialog with a DialogHeading, a DialogDescription, and a DialogDismiss button that closes it. A state holds whether the dialog is open, and the dialog gets it through the open and onClose props. Use it as the starting point for a dialog that shows a short message."
 }

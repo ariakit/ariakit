@@ -30,7 +30,13 @@ export interface BreadcrumbProps
 
 /**
  * A navigation landmark with a trail of steps, from the top level down to the
- * current page. Give it a name with `aria-label` or `aria-labelledby`.
+ * current page. Give it a name with `aria-label` or `aria-labelledby`. The
+ * steps share no state, so the trail also works without hydration, such as on
+ * an Astro page.
+ *
+ * The first step hangs by its side padding, so its content lines up with the
+ * text around the trail. The first step of a later row keeps its padding,
+ * because CSS can't select it.
  * @example
  * <Breadcrumb aria-label="Breadcrumb">
  *   <BreadcrumbLink href="/recipes">Recipes</BreadcrumbLink>
@@ -234,7 +240,10 @@ export interface BreadcrumbLabelProps
  * The text of a step. Use it beside a `BreadcrumbSlot`, because the gaps and
  * the slot margins need an element on each side, or to clip the text to one
  * line with `$truncate`. A clipped label stops the row from wrapping, so the
- * other steps stay whole.
+ * other steps stay whole. The longest labels clip first, and each one keeps
+ * room for a letter and an ellipsis. When the steps still don't fit, the row
+ * cuts off the last ones. An element around the trail that is a flex item needs
+ * `min-w-0`, or the trail pushes the other items out of the row at that point.
  * @example
  * <BreadcrumbLink href="/projects">
  *   <BreadcrumbLabel $truncate>Projects</BreadcrumbLabel>
@@ -277,9 +286,12 @@ export interface BreadcrumbSeparatorProps
 /**
  * A hidden list item with the mark between two steps. Set `$kind` to change the
  * mark, or `$kind="none"` to show custom content from the children. It hides
- * beside a control that paints a surface on hover or keyboard focus when the
- * gap leaves too little room. Set `$shy` to change this. Pass it, or its props,
- * to the `separator` prop of a step so it renders before the step.
+ * beside a control that paints a surface on hover or keyboard focus, or while
+ * its popup is open, when the gap leaves too little room. In an item with more
+ * than one control, only the control that faces the separator counts. Set
+ * `$shy` to change this. Pass it, or its props, to the `separator` prop of a
+ * step so it renders before the step. The steps share no state, so set `$kind`
+ * on the separator of each one.
  * @example
  * <Breadcrumb aria-label="Breadcrumb">
  *   <BreadcrumbLink href="/recipes">Recipes</BreadcrumbLink>

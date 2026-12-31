@@ -60,43 +60,41 @@ function findPurchase(
   database: Database,
   { userId, purchaseId }: FindPurchaseParams,
 ) {
-  return (
-    database
-      .select({
-        purchase,
-        email: user.email,
-        teamId: team.id,
-        creditPurchaseId: team.creditPurchaseId,
-        creditTeam: { id: creditTeam.id, name: creditTeam.name },
-      })
-      .from(purchase)
-      .innerJoin(user, eq(user.id, purchase.userId))
-      .leftJoin(team, eq(team.purchaseId, purchase.id))
-      // The active team that counts this license toward its price. When a team
-      // ends, the license is active again and can count toward another one.
-      .leftJoin(
-        creditTeam,
-        and(
-          eq(creditTeam.creditPurchaseId, purchase.id),
-          eq(purchase.status, "upgraded"),
-          sql`exists (
+  return database
+    .select({
+      purchase,
+      email: user.email,
+      teamId: team.id,
+      creditPurchaseId: team.creditPurchaseId,
+      creditTeam: { id: creditTeam.id, name: creditTeam.name },
+    })
+    .from(purchase)
+    .innerJoin(user, eq(user.id, purchase.userId))
+    .leftJoin(team, eq(team.purchaseId, purchase.id))
+    // The active team that counts this license toward its price. When a team
+    // ends, the license is active again and can count toward another one.
+    .leftJoin(
+      creditTeam,
+      and(
+        eq(creditTeam.creditPurchaseId, purchase.id),
+        eq(purchase.status, "upgraded"),
+        sql`exists (
             select 1 from "purchase" as "teamPurchase"
             where "teamPurchase"."id" = ${creditTeam.purchaseId}
             and "teamPurchase"."status" = 'active'
           )`,
-        ),
-      )
-      .where(and(eq(purchase.id, purchaseId), eq(purchase.userId, userId)))
-      // The team of the same account first, because a team of the person who had
-      // the license before can have it too.
-      .orderBy(
-        desc(sql`(
+      ),
+    )
+    .where(and(eq(purchase.id, purchaseId), eq(purchase.userId, userId)))
+    // The team of the same account first, because a team of the person who had
+    // the license before can have it too.
+    .orderBy(
+      desc(sql`(
           select "teamPurchase"."user_id" from "purchase" as "teamPurchase"
           where "teamPurchase"."id" = ${creditTeam.purchaseId}
         ) is ${purchase.userId}`),
-      )
-      .get()
-  );
+    )
+    .get();
 }
 
 /** A purchase of an account that staff can refund, as `findPurchase` reads. */

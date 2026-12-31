@@ -1,4 +1,4 @@
 {
   "title": "Combobox",
-  "description": "An editable destination field filters city names with the setInputValue callback of ComboboxProvider. Use it when people can choose a suggestion or enter their own value."
+  "description": "A labeled text field that opens a list of five fruits below it, built with ComboboxProvider, ComboboxPopover, and ComboboxItem and styled with the combobox style recipes. The list always shows every item, so autoComplete is none, and the field also accepts a text that is not in the list. Use it as the starting point for a text field with suggestions, and add filtering when the list is long."
 }

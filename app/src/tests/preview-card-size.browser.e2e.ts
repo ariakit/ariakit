@@ -487,7 +487,7 @@ test("fullscreen preview card frames ignore the height that a Next.js page repor
   expect(await getHeight(iframe)).toBe(40 * 16);
 });
 
-test("preview card frames keep the fallback height of a page without a content height", async ({
+test("fullscreen preview card frames keep the fallback height of a page without a content height", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -497,7 +497,12 @@ test("preview card frames keep the fallback height of a page without a content h
   await waitForFrameHydration(shell);
   await waitForShownFrame(page, "App Shell");
   expect(await getHeight(shell)).toBe(40 * 16);
+});
 
+test("preview card frames keep the fallback height of a page with an open popup", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   // An open popup needs its room before the frame can measure it.
   await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
   const combobox = await waitForShownFrame(page, "Combobox Group");

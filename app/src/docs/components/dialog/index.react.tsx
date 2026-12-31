@@ -1,67 +1,39 @@
+import { Button, DialogDismiss } from "@ariakit/react";
 import {
   Dialog,
   DialogDescription,
-  DialogDisclosure,
-  DialogDismiss,
   DialogHeading,
-  DialogProvider,
-} from "@ariakit/react";
+} from "@ariakit/ui/components/dialog.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
-import {
-  dialog,
-  dialogDescription,
-  dialogHeading,
-} from "@ariakit/ui/styles/dialog";
-import { input } from "@ariakit/ui/styles/input";
-import { useRef, useState } from "react";
+import { dialogDismiss } from "@ariakit/ui/styles/dialog";
+import { useState } from "react";
 
 export default function Example() {
-  const [draft, setDraft] = useState("Can we meet at noon tomorrow?");
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   return (
-    <DialogProvider>
-      <div className="grid w-80 max-w-full gap-3">
-        <label className="grid gap-1">
-          Message
-          <textarea
-            {...input.jsx()}
-            ref={editor}
-            value={draft}
-            onChange={(event) => setDraft(event.currentTarget.value)}
-          />
-        </label>
-        <DialogDisclosure
-          {...button.jsx({
-            $lightnessPush: true,
-            className: "justify-self-end",
-          })}
-          disabled={!draft}
-        >
-          Discard draft
-        </DialogDisclosure>
-      </div>
-      <Dialog
-        {...dialog.jsx({ className: "grid gap-2" })}
-        initialFocus={cancel}
-        finalFocus={editor}
+    <>
+      <Button
+        onClick={() => setOpen(true)}
+        {...button.jsx({ $lightnessPush: true })}
       >
-        <DialogHeading {...dialogHeading.jsx()}>Discard draft?</DialogHeading>
-        <DialogDescription {...dialogDescription.jsx()}>
-          You can’t recover this message once you discard it.
+        Show modal
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        className="flex flex-col gap-4"
+      >
+        <DialogHeading>Success</DialogHeading>
+        <DialogDescription>
+          Your payment has been successfully processed. We have emailed your
+          receipt.
         </DialogDescription>
-        <div className="mt-2 flex flex-wrap justify-end gap-2">
-          <DialogDismiss
-            {...button.jsx({ $layer: "danger" })}
-            onClick={() => setDraft("")}
-          >
-            Discard
-          </DialogDismiss>
-          <DialogDismiss {...button.jsx({ $lightnessPush: true })} ref={cancel}>
-            Cancel
-          </DialogDismiss>
-        </div>
+        <DialogDismiss
+          {...dialogDismiss.jsx({ $layer: "brand", className: "self-end" })}
+        >
+          OK
+        </DialogDismiss>
       </Dialog>
-    </DialogProvider>
+    </>
   );
 }
