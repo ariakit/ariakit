@@ -24,7 +24,7 @@ export function BuildPart({ there, className, children }: BuildPartProps) {
       <div
         aria-hidden
         className={cx(
-          "absolute inset-0 rounded-xl border border-current/10 transition-opacity duration-500",
+          "pointer-events-none absolute inset-0 rounded-xl border border-current/10 transition-opacity duration-500",
           there && "opacity-0",
         )}
       />

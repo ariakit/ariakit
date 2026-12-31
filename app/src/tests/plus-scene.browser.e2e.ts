@@ -55,13 +55,63 @@ test("the chat on the page about Ariakit Plus shows its end only at the end", as
   await page.locator("[data-scene-track]").evaluate((element) => {
     element.scrollIntoView({ block: "end", behavior: "instant" });
   });
-  await expect(scene.getByText(/^The tracker is ready/)).toBeVisible();
+  const ready = scene.getByText("Ready", { exact: true });
+  await expect(ready).toBeVisible();
   const menu = scene.getByRole("combobox", { name: "Commands for ORB-41" });
   await menu.fill("done");
   await menu.press("Enter");
   await expect(menu).toHaveValue("");
+  // The issue is urgent already.
   await menu.fill("urgent");
   await expect(scene.getByRole("option")).toHaveText(["Mark as urgent"]);
+  await menu.press("Enter");
+  const issue = scene.getByRole("button", { name: /^ORB-41/ });
+  await expect(issue).toContainText("Urgent");
+  // While a column fades in, it is above its outline. After that, the outline
+  // could catch the click, so the click has to wait for the end of all motion.
+  await expect
+    .poll(() =>
+      scene.evaluate((element) => {
+        return element.getAnimations({ subtree: true }).length;
+      }),
+    )
+    .toBe(0);
+  // The menu is for the issue that the visitor selects.
+  await scene.getByRole("button", { name: /^ORB-38/ }).click();
+  await expect(scene.getByRole("combobox")).toHaveAccessibleName(
+    "Commands for ORB-38",
+  );
+});
+
+test("the chat shows its end when the visitor asks for less motion", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/plus/");
+  const scene = page.locator("[data-scene-content]");
+  await scene.scrollIntoViewIfNeeded();
+  await expect(scene.getByText("New chat")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(scene.getByText("Ready", { exact: true })).toBeVisible();
+});
+
+test("an issue stays in view on a phone when it moves", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, "/plus/");
+  const scene = page.locator("[data-scene-content]");
+  await scene.scrollIntoViewIfNeeded();
+  // The menu works once its island has no such attribute.
+  await expect(
+    page.locator("astro-island:not([ssr])").filter({ has: scene }),
+  ).toHaveCount(1);
+  const menu = scene.getByRole("combobox", { name: "Commands for ORB-41" });
+  const issue = scene.getByRole("button", { name: /^ORB-41/ });
+  for (const command of ["progress", "done", "to do"]) {
+    await menu.fill(command);
+    await menu.press("Enter");
+    await expect(menu).toHaveValue("");
+    await expect(issue).toBeVisible();
+  }
 });
 
 test("a visitor who wants less motion gets the finished app at once", async ({

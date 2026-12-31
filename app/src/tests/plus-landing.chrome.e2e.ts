@@ -230,7 +230,7 @@ test.describe("without scripts", () => {
     await page.goto("/plus/");
     const main = page.getByRole("main");
     await expect(main.getByText("Land and pick up the car")).toBeVisible();
-    await expect(main.getByText(/^The tracker is ready/)).toBeVisible();
+    await expect(main.getByText("Ready", { exact: true })).toBeVisible();
     await expect(main.getByText("They have the MIT license.")).toBeVisible();
     // The scroll would play the scene in this window, and nothing plays now.
     const scene = await main.locator("[data-scene-track]").boundingBox();

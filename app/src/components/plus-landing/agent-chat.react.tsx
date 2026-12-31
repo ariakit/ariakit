@@ -37,6 +37,7 @@ function useTrackProgress() {
   const [progress, setProgress] = useState(1);
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    const pinnedQuery = matchMedia(pinned);
     let frame = 0;
     const read = () => {
       frame = 0;
@@ -45,7 +46,7 @@ function useTrackProgress() {
       const box = element.getBoundingClientRect();
       const room = box.height - window.innerHeight;
       // Without the scroll, the scene shows its end.
-      if (!matchMedia(pinned).matches || room <= 0) {
+      if (!pinnedQuery.matches || room <= 0) {
         setProgress(1);
         return;
       }
@@ -63,11 +64,14 @@ function useTrackProgress() {
     });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    // A visitor can ask for less motion while the page is open.
+    pinnedQuery.addEventListener("change", onScroll);
     return () => {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(readyFrame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      pinnedQuery.removeEventListener("change", onScroll);
     };
   }, []);
   return { ref, progress, ready };

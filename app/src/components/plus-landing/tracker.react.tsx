@@ -145,7 +145,7 @@ const commands: MenuCommand[] = [
   {
     name: "Mark as urgent",
     icon: <Flag />,
-    act: (issue) => ({ ...issue, urgent: !issue.urgent }),
+    act: (issue) => ({ ...issue, urgent: true }),
   },
   ...people.map(({ name }, person): MenuCommand => ({
     name: `Assign to ${name}`,
@@ -258,6 +258,9 @@ export function Tracker({ parts }: TrackerProps) {
   const [issues, setIssues] = useState(firstIssues);
   const [selected, setSelected] = useState("ORB-41");
   const issue = issues.find(({ id }) => id === selected);
+  // A phone has space for two columns: the one of the selected issue, and the
+  // last one, because the agent says to type "done".
+  const phoneHidden: Status = issue?.status === "doing" ? "todo" : "doing";
   return (
     <div className="flex h-full flex-col gap-4 p-5 text-sm max-sm:p-4">
       <BuildPart there={parts >= 1}>
@@ -292,10 +295,9 @@ export function Tracker({ parts }: TrackerProps) {
             <BuildPart
               key={status}
               there={parts >= (index < 2 ? 2 : 3)}
-              // A phone has space for two, and the agent says to type "done".
               className={cx(
                 "self-start",
-                status === "doing" && "max-sm:hidden",
+                status === phoneHidden && "max-sm:hidden",
               )}
             >
               <div className="grid content-start gap-2">
