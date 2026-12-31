@@ -25,9 +25,9 @@ Set `locales` when the server renders the page. The server and the browser can h
 
 A digit or a unit that comes or goes grows or shrinks in width. In the Compact Numbers that Change Units example, 980 changes to 12.4K, and what’s beside the number moves with it.
 
-## The digits roll in the direction of the change
+## The roll shows the direction
 
-They roll up when the number gets larger, and down when it gets smaller. The sign doesn’t count, so -9 to -10 rolls up.
+The digits roll up when the number gets larger, and down when it gets smaller. The sign doesn’t count, so -9 to -10 rolls up.
 
 A clock that counts down needs one more hint. From 1:00 to 0:59, the seconds get larger, but time goes down. Set `trend={-1}` to roll every digit down. The tens of seconds end at 5, so tell that place its largest digit. With at least two digits, 00 then rolls to 59 in one step:
 

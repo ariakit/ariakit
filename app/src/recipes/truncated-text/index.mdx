@@ -5,7 +5,7 @@ icon: ellipsis
 plus: true
 ---
 
-## The tooltip shows only for a text that’s cut off
+## Only cut-off text gets a tooltip
 
 A tooltip with the words that people already see is only in the way. Put a `TruncatedText` in the anchor of a `Tooltip`, and the tooltip shows only while the text is cut off. Drag the corner of a panel in the gallery to see it come and go.
 
@@ -33,9 +33,9 @@ An ellipsis takes the place of letters that would still fit. With `$fade`, the e
 
 Use it for text on one line. The fade covers everything that the element paints, so set it on the text in a control, such as a `ButtonLabel`. On the control itself, it would also fade the background and the focus ring.
 
-## The text can move in place of the tooltip
+## Text can move to show its end
 
-With `marquee`, the text moves until its end shows, and stays there. It moves once, while the tooltip would show, and goes back when the tooltip would hide. So it still needs a `Tooltip` around it.
+With `marquee`, the text moves in place of the tooltip. It stops when its end shows, and stays there. It moves once, while the tooltip would show, and goes back when the tooltip would hide. So it still needs a `Tooltip` around it.
 
 All the texts of one button move at the same speed, so the one with less to show stops first. When a text needs more than five seconds, they all move faster. A text with several lines can’t move, so it shows the tooltip.
 
