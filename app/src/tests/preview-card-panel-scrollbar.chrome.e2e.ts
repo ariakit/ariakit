@@ -63,32 +63,6 @@ test("the scrollbar of the panel goes over the content", async ({ page }) => {
   await expectScrollbarOverContent(getPanel(card));
 });
 
-test("the scrollbar of the column of a wide card goes over the content", async ({
-  page,
-}) => {
-  await routeAccess(page, "plus");
-  // The column is taller than a card in a low window.
-  await page.setViewportSize({ width: 1440, height: 400 });
-  await gotoAndSettle(page, "/react/recipes/dialog/");
-  const card = await getCard(page, "Settings with Section Navigation");
-  await openCode(card);
-  const heading = page.getByRole("heading", { name: "Ariakit MCP" });
-  const column = getPanel(card)
-    .locator(".ui-scroller")
-    .filter({ has: heading });
-  // In a narrow card, the column has no box, so it can't scroll.
-  const overflow = await column.evaluate(
-    (node) => node.scrollHeight - node.clientHeight,
-  );
-  expect(overflow).toBeGreaterThan(0);
-  await expectScrollbarOverContent(column);
-  // The scrollbar of the panel is at the same edge.
-  const thumb = await getThumb(column).boundingBox();
-  const panelThumb = await getThumb(getPanel(card)).boundingBox();
-  if (!thumb || !panelThumb) throw new Error("The scrollbars are not visible");
-  expect(thumb.x + thumb.width).toBeLessThanOrEqual(panelThumb.x);
-});
-
 test("the command in the row keeps no room for its hidden scrollbar", async ({
   page,
 }) => {

@@ -343,34 +343,69 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   });
 }
 
-test("the prompt and the command stay whole beside the code", async ({
+// A card in a low window is not taller than the window.
+for (const height of [900, 400]) {
+  test(`the prompt and the command stay whole beside the code in a window ${height}px tall`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height });
+    await gotoAndSettle(page, "/react/recipes/carousel/");
+    // A card of a full row has a column for them.
+    const card = await getCard(page, "Multiple Slides per View");
+    await openCode(card);
+    const code = getCode(card);
+    const heading = card.getByRole("heading", { name: "Ariakit MCP" });
+    const command = getCommand(card);
+    const parts = [
+      heading,
+      card.getByRole("button", { name: "Copy prompt" }),
+      card.getByRole("link", { name: "Set up the server" }),
+      command,
+    ];
+    // The page can still scroll to the card, so the places are from the card.
+    const getY = async (part: Locator) => {
+      const cardBox = await card.boundingBox();
+      const box = await part.boundingBox();
+      return Math.round((box?.y ?? 0) - (cardBox?.y ?? 0));
+    };
+    const getPlaces = () => Promise.all(parts.map(getY));
+    // The column has no scroll area of its own, so the wheel over it scrolls
+    // the code.
+    await heading.hover();
+    const places = await getPlaces();
+    const codeY = await getY(code);
+    const cardBox = await card.locator("[data-preview-card]").boundingBox();
+    const commandBox = await command.boundingBox();
+    if (!cardBox || !commandBox) throw new Error("The panel is not visible");
+    // The browser rounds the edges of each box.
+    expect(commandBox.y + commandBox.height).toBeLessThanOrEqual(
+      cardBox.y + cardBox.height + 0.5,
+    );
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => getY(code)).toBe(codeY - 600);
+    expect(await getPlaces()).toEqual(places);
+  });
+}
+
+test("the end of the parts beside the code comes first in a panel too low for them", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 300 });
   await gotoAndSettle(page, "/react/recipes/carousel/");
-  // A card of a full row has a column for them.
   const card = await getCard(page, "Multiple Slides per View");
   await openCode(card);
-  const code = getCode(card);
-  const parts = [
-    card.getByRole("heading", { name: "Ariakit MCP" }),
-    card.getByRole("button", { name: "Copy prompt" }),
-    card.getByRole("link", { name: "Set up the server" }),
-    getCommand(card),
-  ];
-  // The page can still scroll to the card, so the places are from the card.
-  const getY = async (part: Locator) => {
-    const cardBox = await card.boundingBox();
-    const box = await part.boundingBox();
-    return Math.round((box?.y ?? 0) - (cardBox?.y ?? 0));
+  await card.getByRole("heading", { name: "Ariakit MCP" }).hover();
+  // How far the command goes past the end of the card.
+  const getOverflow = async () => {
+    const cardBox = await card.locator("[data-preview-card]").boundingBox();
+    const box = await getCommand(card).boundingBox();
+    if (!cardBox || !box) throw new Error("The panel is not visible");
+    return Math.round(box.y + box.height - cardBox.y - cardBox.height);
   };
-  const getPlaces = () => Promise.all(parts.map(getY));
-  await card.getByRole("heading", { name: "Code", exact: true }).hover();
-  const places = await getPlaces();
-  const codeY = await getY(code);
-  await page.mouse.wheel(0, 600);
-  await expect.poll(() => getY(code)).toBe(codeY - 600);
-  expect(await getPlaces()).toEqual(places);
+  expect(await getOverflow()).toBeGreaterThan(0);
+  // Much less than the height of the code.
+  await page.mouse.wheel(0, 200);
+  await expect.poll(getOverflow).toBeLessThanOrEqual(0);
 });
 
 test("a card outside a gallery opens the same panel", async ({ page }) => {

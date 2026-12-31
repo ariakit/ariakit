@@ -294,11 +294,12 @@ function McpHeader({ released, locked, headingLevel }: McpHeaderProps) {
       )}
     >
       {/* The square is at the end of the part, or in the middle of the space
-          above the text in a column of its own. */}
-      <McpArt className="absolute -top-42 -right-42 -z-1 @3xl/panel:top-[calc(50%-18rem)] @3xl/panel:right-[calc(50%-15rem)]" />
+          above the text in a column of its own. That space gets smaller with
+          the panel, and a low panel has no room for the square. */}
+      <McpArt className="absolute -top-42 -right-42 -z-1 @3xl/panel:top-[calc(50%-18rem)] @3xl/panel:right-[calc(50%-15rem)] @3xl/panel:[@container_panel_(height<22rem)]:hidden" />
       <div
         className={cx(
-          "flex flex-col gap-1 px-4 pt-20 @3xl/panel:pt-40",
+          "flex flex-col gap-1 px-4 pt-20 @3xl/panel:pt-3",
           released && "pb-1",
         )}
       >
@@ -759,22 +760,9 @@ function PanelContent({
       {cliName && (
         // In one column, only the row stays at the top of the panel, so it
         // must not end with the parts around it. A column of its own stays
-        // whole, and scrolls when the panel is too short for it.
-        <Scroller
-          $scrollbar="overlay"
-          className="contents @3xl/panel:block @3xl/panel:size-full"
-          frame={{
-            className:
-              "contents @3xl/panel:sticky @3xl/panel:top-0 @3xl/panel:z-1 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:block @3xl/panel:h-[100cqh]",
-          }}
-          content={{
-            className:
-              "contents @3xl/panel:flex @3xl/panel:min-h-full @3xl/panel:flex-col @3xl/panel:border-s @3xl/panel:border-(--ak-edge)",
-          }}
-          // Beside the scrollbar of the panel, which is at the same edge.
-          verticalThumb={{ className: "@3xl/panel:inset-e-2.5" }}
-          horizontalThumb={false}
-        >
+        // whole without a scroll area. When the panel is too low for it, it
+        // scrolls with the code until its end shows, because it sticks there.
+        <div className="contents @3xl/panel:sticky @3xl/panel:bottom-0 @3xl/panel:z-1 @3xl/panel:col-start-2 @3xl/panel:row-start-1 @3xl/panel:flex @3xl/panel:min-h-[100cqh] @3xl/panel:flex-col @3xl/panel:self-end @3xl/panel:border-s @3xl/panel:border-(--ak-edge)">
           <div
             className={cx(
               "contents text-sm",
@@ -877,7 +865,7 @@ function PanelContent({
               </div>
             </Part>
           )}
-        </Scroller>
+        </div>
       )}
       <div
         ref={codeRef}
