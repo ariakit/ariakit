@@ -10,7 +10,8 @@
 import {
   Nav,
   NavDisclosure,
-  NavDisclosureGroup,
+  NavDisclosureButton,
+  NavDisclosureContent,
   NavGroup,
   NavGroupLabel,
   NavLink,
@@ -18,14 +19,28 @@ import {
   NavList,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
+import { Separator } from "@ariakit/ui/components/separator.ariakit.react";
+import { ShellSidebarBody } from "@ariakit/ui/components/shell.ariakit.react";
+import type { CSSProperties } from "react";
 import { useId, useState } from "react";
 import { PlusBadge } from "#app/components/plus-badge.react.tsx";
-import type { AppLink, AppNavigationGroup } from "#app/lib/app.ts";
-import { APP_SECTION_NAVIGATION_ID, isCurrentLink } from "#app/lib/app.ts";
+import type {
+  AppLink,
+  AppNavigationGroup,
+  AppNavigationSection,
+} from "#app/lib/app.ts";
+import { isCurrentLink } from "#app/lib/app.ts";
+import { navIcons } from "#app/lib/nav-icons.ts";
+import { CHECKOUT_PATH, newDocumentProps } from "#app/lib/paths.ts";
 import { recipeCategories } from "#app/lib/recipe-categories.ts";
 import type { RecipeCategory } from "#app/lib/recipe-categories.ts";
-import { recipeIcons } from "#app/lib/recipe-icons.ts";
 import { usePathname } from "#app/lib/use-page.react.ts";
+
+/**
+ * The look of every navigation link of the site. The current link has no bar,
+ * so its surface is two steps from the page, and the hover surface is one.
+ */
+export const appNavLinkProps = { $selectedPush: 2 } as const;
 
 // An island that stays across pages gets the props of the next page a little
 // after the client router shows that page. This returns the path of the page
@@ -38,9 +53,11 @@ function useNextPathname(pathname: string) {
 }
 
 // Until the props of the next page come, the links follow the path of that
-// page, so the current link changes with the page, and the active part of the
-// ruler beside it. See rulers.css.
-function getPageLinks(links: AppLink[], nextPathname: string | null) {
+// page, so the current link changes with the page.
+function getPageLinks<T extends AppLink>(
+  links: T[],
+  nextPathname: string | null,
+) {
   if (nextPathname == null) return links;
   return links.map((link) => {
     const current = isCurrentLink(link, nextPathname);
@@ -49,110 +66,221 @@ function getPageLinks(links: AppLink[], nextPathname: string | null) {
   });
 }
 
+// The pages of a section that opens in less space than this many rows would
+// look as if nothing opened.
+const MIN_VISIBLE_ROWS = 4;
+
+/**
+ * Brings the pages of a section into view as it opens, given its button. The
+ * button is always in view, but its pages can be far above or below it. Call it
+ * right before the section opens.
+ */
+function showSectionPages(button: HTMLElement) {
+  const row = button.closest<HTMLElement>("[data-app-section]");
+  const pages = row?.nextElementSibling;
+  const box = row?.closest<HTMLElement>("[data-app-navigation-box]");
+  if (!row || !pages || !box) return;
+  const boxRect = box.getBoundingClientRect();
+  const boxStyle = getComputedStyle(box);
+  const rowRect = row.getBoundingClientRect();
+  const rowStyle = getComputedStyle(row);
+  // Where the button is while it sticks at the top or at the bottom. In a low
+  // window, it doesn't stick at the bottom.
+  const start =
+    boxRect.top +
+    Number.parseFloat(boxStyle.paddingTop) +
+    Number.parseFloat(rowStyle.top);
+  const end =
+    boxRect.bottom -
+    Number.parseFloat(boxStyle.paddingBottom) -
+    (Number.parseFloat(rowStyle.bottom) || 0);
+  // Closed pages have no box, so the place of the button tells where they are.
+  const sticksAtStart = box.scrollTop > 0 && rowRect.top - start < 1;
+  const space = end - rowRect.bottom;
+  if (!sticksAtStart && space >= rowRect.height * MIN_VISIBLE_ROWS) return;
+  // The section opens at once, out of view, so the list has its full height to
+  // scroll in.
+  box.toggleAttribute("data-app-moves", true);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      box.scrollBy({
+        top: pages.getBoundingClientRect().top - (start + rowRect.height),
+        behavior: reduced ? "instant" : "smooth",
+      });
+      box.removeAttribute("data-app-moves");
+    });
+  });
+}
+
 export interface AppNavigationProps {
-  groups: AppNavigationGroup[];
+  sections: AppNavigationSection[];
+  /** The links after the sections, such as the one to the install page. */
+  links: AppLink[];
   /**
-   * The path of the page that the current links of the groups are for.
+   * The path of the page that the current links are for.
    */
   pathname: string;
   /**
-   * Links listed before the groups, such as the site sections. They are current
-   * only as their `current` says.
+   * Whether this is the menu of a phone, which scrolls with its sheet.
+   * Otherwise, the navigation has a scroll area of its own, where every section
+   * stays in view.
    */
-  links?: AppLink[];
-  /**
-   * Whether each group shows in a disclosure. When `false`, all groups show
-   * their links under their labels. Defaults to `true`.
-   */
-  collapsible?: boolean;
-  /**
-   * Whether the navigation fills the height of its flex column container. The
-   * open group then takes the space that the closed groups leave, and scrolls
-   * its links when they need more space. Use it only with collapsible groups.
-   */
-  fill?: boolean;
-  /**
-   * Whether the list scrolls to the link of the page. Defaults to `true`.
-   */
-  scrollToCurrent?: boolean;
+  menu?: boolean;
 }
 
 /**
- * The site's navigation links, with each group in a disclosure by default. Only
- * one group opens at a time, starting with the group of the current page.
- * Render it inside a labelled navigation landmark, such as a `ShellSidebar`
- * rendered as `nav`.
+ * The pages of the site, with each section in a disclosure. The section of the
+ * page starts open, and more than one can be open. Render it inside a labelled
+ * navigation landmark, such as a `ShellSidebar` rendered as `nav`.
  */
 export function AppNavigation({
-  groups: groupsProp,
+  sections: sectionsProp,
+  links: linksProp,
   pathname,
-  links,
-  collapsible = true,
-  fill,
-  scrollToCurrent,
+  menu = false,
 }: AppNavigationProps) {
   const nextPathname = useNextPathname(pathname);
-  const groups = groupsProp.map((group) => {
-    return { ...group, links: getPageLinks(group.links, nextPathname) };
-  });
-  const currentGroup = groups.find((group) =>
-    group.links.some((link) => link.current),
-  );
-  const currentLabel = currentGroup?.label;
-  const [openLabel, setOpenLabel] = useState(currentLabel ?? groups[0]?.label);
-  // The navigation stays across pages. The group of the next page opens when it
-  // differs from the group of the last page.
-  const [lastCurrentLabel, setLastCurrentLabel] = useState(currentLabel);
-  if (currentLabel !== lastCurrentLabel) {
-    setLastCurrentLabel(currentLabel);
-    setOpenLabel(currentLabel ?? groups[0]?.label);
+  const sections = getPageLinks(sectionsProp, nextPathname);
+  const links = getPageLinks(linksProp, nextPathname);
+  const currentLabel = sections.find((section) => section.current)?.label;
+  const [openLabels, setOpenLabels] = useState(() => new Set([currentLabel]));
+  const setOpen = (label: string | undefined, open: boolean) => {
+    setOpenLabels((labels) => {
+      const nextLabels = new Set(labels);
+      if (open) {
+        nextLabels.add(label);
+      } else {
+        nextLabels.delete(label);
+      }
+      return nextLabels;
+    });
+  };
+  // The section of the page opens as the page goes to another section. The
+  // other ones stay as they are.
+  const [lastLabel, setLastLabel] = useState(currentLabel);
+  if (currentLabel !== lastLabel) {
+    setLastLabel(currentLabel);
+    setOpen(currentLabel, true);
   }
-  return (
+  const renderSection = (section: AppNavigationSection, index: number) => {
+    const open = openLabels.has(section.label);
+    // The place of the button among the buttons and links that stay in view.
+    const style = { "--app-row": index } as CSSProperties;
+    return (
+      <NavList key={section.label}>
+        <NavDisclosure
+          open={open}
+          setOpen={(open) => setOpen(section.label, open)}
+          style={style}
+        >
+          <div data-app-section={open ? "open" : ""}>
+            {/* The arrow is in the column of the icons, so every label starts
+                at the same edge. */}
+            <NavDisclosureButton
+              onClick={(event) => {
+                if (open) return;
+                if (menu) return;
+                showSectionPages(event.currentTarget);
+              }}
+            >
+              {section.label}
+            </NavDisclosureButton>
+          </div>
+          <NavDisclosureContent
+            guide={false}
+            // The pages line up with the sections.
+            body={{ $p: 0, $gap: 0, className: "pt-2" }}
+          >
+            <AppNavigationGroups
+              groups={section.groups}
+              pathname={nextPathname}
+            />
+          </NavDisclosureContent>
+          {/* It ends the pages of the open section, so what follows doesn't look
+              like one of them. */}
+          <div data-app-section-end={open ? "open" : ""}>
+            <div>
+              <Separator
+                aria-hidden
+                $line="solid"
+                // As strong as the lines of the preview cards.
+                $edgeWeight="normal"
+                $my={5}
+                className="mx-2.5"
+              />
+            </div>
+          </div>
+        </NavDisclosure>
+      </NavList>
+    );
+  };
+  const navigation = (
     <Nav
       list={false}
       // Astro renders the surrounding sidebar, which is already the navigation
       // landmark, outside this island's React tree, so it can't skip it.
       landmark={false}
-      // Span the sidebar body padding, so the groups meet the sidebar edges.
-      $cover
-      $fill={fill}
-      scrollToCurrent={scrollToCurrent}
+      $p="none"
+      $gap={0}
+      $itemPadding={menu ? 1.5 : 1.25}
+      // Smaller than the space around the line after a section.
+      $groupGap={2}
+      scrollToCurrent={!menu}
+      data-app-navigation
     >
-      {!!links?.length && (
+      {sections.map(renderSection)}
+      <div data-app-section-links>
         <NavList>
           {links.map((link) => (
             <AppNavigationLink key={link.href} link={link} />
           ))}
         </NavList>
-      )}
-      {!collapsible &&
-        groups.map((group) => (
-          <NavGroup key={group.label}>
-            <NavGroupLabel>{group.label}</NavGroupLabel>
-            <AppNavigationLinks links={group.links} />
-          </NavGroup>
-        ))}
-      {collapsible && groups.length > 0 && (
-        <NavDisclosureGroup $fill={fill}>
-          {groups.map((group) => (
-            <NavDisclosure
-              key={group.label}
-              open={group.label === openLabel}
-              setOpen={(open) => setOpenLabel(open ? group.label : undefined)}
-              $split
-              button={{ children: group.label, indicator: "chevron-down-end" }}
-              content={{
-                guide: false,
-                body: { $darken: 0.25 },
-              }}
-            >
-              <AppNavigationLinks links={group.links} />
-            </NavDisclosure>
-          ))}
-        </NavDisclosureGroup>
-      )}
+      </div>
     </Nav>
   );
+  if (menu) return navigation;
+  const style = {
+    "--app-sections": sections.length,
+    "--app-rows": sections.length + links.length,
+  } as CSSProperties;
+  // The scroll area is in the island, which stays across pages, so it keeps its
+  // place.
+  return (
+    <ShellSidebarBody $scrollbar="hover" data-app-navigation-box style={style}>
+      {navigation}
+    </ShellSidebarBody>
+  );
+}
+
+interface AppNavigationGroupsProps {
+  groups: AppNavigationGroup[];
+  /** The path of the next page, until the links are for that page. */
+  pathname: string | null;
+}
+
+function AppNavigationGroups({ groups, pathname }: AppNavigationGroupsProps) {
+  return groups.flatMap((group) => {
+    const links = getPageLinks(group.links, pathname);
+    return getLinkCategories(links).map(({ category, links }) => {
+      const label = category ? recipeCategories[category] : group.label;
+      const list = (
+        <NavList key={links[0]?.href}>
+          {links.map((link) => (
+            <AppNavigationLink key={link.href} link={link} />
+          ))}
+        </NavList>
+      );
+      if (!label) return list;
+      return (
+        <NavGroup key={label}>
+          {/* It starts at the edge of the icons. */}
+          <NavGroupLabel $px="var(--nav-py)">{label}</NavGroupLabel>
+          {list}
+        </NavGroup>
+      );
+    });
+  });
 }
 
 export interface AppSectionNavigationProps {
@@ -163,10 +291,7 @@ export interface AppSectionNavigationProps {
   pathname: string;
 }
 
-/**
- * The links to the site sections in the header. The top ruler shows the current
- * one. See rulers.css.
- */
+/** The links to the site sections in the top bar. */
 export function AppSectionNavigation({
   links,
   pathname,
@@ -174,10 +299,10 @@ export function AppSectionNavigation({
   const pageLinks = getPageLinks(links, useNextPathname(pathname));
   return (
     <Nav
-      id={APP_SECTION_NAVIGATION_ID}
       $layout="horizontal"
       aria-label="Main"
       $p="none"
+      $itemPadding={1.5}
       buttons={false}
     >
       {pageLinks.map((link) => (
@@ -186,40 +311,11 @@ export function AppSectionNavigation({
           href={link.href}
           aria-current={link.current ? "page" : undefined}
           text={link.label}
+          {...appNavLinkProps}
         />
       ))}
     </Nav>
   );
-}
-
-interface AppNavigationLinksProps {
-  links: AppLink[];
-}
-
-/**
- * Renders the links of a navigation group. Adjacent links with the same
- * category show in a nav group under the category label.
- */
-function AppNavigationLinks({ links }: AppNavigationLinksProps) {
-  const categories = getLinkCategories(links);
-  return categories.map(({ category, links }) => {
-    const list = (
-      <NavList key={links[0]?.href}>
-        {links.map((link) => (
-          <AppNavigationLink key={link.href} link={link} />
-        ))}
-      </NavList>
-    );
-    if (!category) {
-      return list;
-    }
-    return (
-      <NavGroup key={category}>
-        <NavGroupLabel>{recipeCategories[category]}</NavGroupLabel>
-        {list}
-      </NavGroup>
-    );
-  });
 }
 
 interface AppLinkCategory {
@@ -247,12 +343,15 @@ interface AppNavigationLinkProps {
 
 function AppNavigationLink({ link }: AppNavigationLinkProps) {
   const endId = useId();
-  const Icon = link.icon ? recipeIcons[link.icon] : undefined;
+  const Icon = link.icon && navIcons[link.icon];
   return (
     <NavLink
       href={link.href}
       aria-current={link.current ? "page" : undefined}
       aria-describedby={link.plus || link.count != null ? endId : undefined}
+      {...appNavLinkProps}
+      // The pages of Ariakit Plus have a document of their own.
+      {...(link.href === CHECKOUT_PATH && newDocumentProps)}
     >
       {Icon && (
         <NavSlot>
@@ -263,13 +362,27 @@ function AppNavigationLink({ link }: AppNavigationLinkProps) {
       {/* The end of the link describes it, so it stays out of the name, which is
           the page title. A hidden element still describes the link. */}
       {link.plus ? (
-        <NavSlot $kind="box" id={endId} aria-hidden>
+        // The badge is as high as its slot. A text slot ends where the counts of
+        // the other links end.
+        <NavSlot
+          $kind="text"
+          $size="md"
+          id={endId}
+          aria-hidden
+          className="self-center"
+        >
           <PlusBadge />
         </NavSlot>
       ) : (
         link.count != null && (
           // A text slot keeps the count at the end of the first line.
-          <NavSlot $kind="text" $ink={50} id={endId} aria-hidden>
+          <NavSlot
+            $kind="text"
+            $ink={50}
+            id={endId}
+            aria-hidden
+            className="self-center text-sm tabular-nums"
+          >
             {link.count}
             <span className="sr-only">
               {link.count === 1 ? " example" : " examples"}

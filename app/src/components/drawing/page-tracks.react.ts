@@ -13,13 +13,17 @@ import type { RefObject } from "react";
 export interface PageTracks {
   /** Where each named line of the page grid is, from the start of its body. */
   lines: Map<string, number>;
+  /** Where the element that reads the grid is, from the same place. */
+  start: number;
+  /** The width of the element that reads the grid. */
+  width: number;
 }
 
 /**
  * Reads the grid that lays out the page. The computed style has the name and
  * the size of each track, such as `[content-start] 672px [content-end] 16px`.
  */
-function readTracks(body: HTMLElement): PageTracks {
+function readTracks(body: HTMLElement, element: HTMLElement): PageTracks {
   const style = getComputedStyle(body);
   const lines = new Map<string, number>();
   let position = Number.parseFloat(style.paddingLeft) || 0;
@@ -33,7 +37,16 @@ function readTracks(body: HTMLElement): PageTracks {
       lines.set(name, position);
     }
   }
-  return { lines };
+  const { left } = body.getBoundingClientRect();
+  // The full width can go past the grid, over the table of contents. See
+  // toc.css.
+  const full = element.closest(".ui-shell-full")?.getBoundingClientRect();
+  if (full) {
+    lines.set("full-start", full.left - left);
+    lines.set("full-end", full.right - left);
+  }
+  const rect = element.getBoundingClientRect();
+  return { lines, start: rect.left - left, width: rect.width };
 }
 
 /** Follows the lines of the page around an element, unless it's disabled. */
@@ -44,9 +57,10 @@ export function usePageTracks(
   const [tracks, setTracks] = useState<PageTracks | null>(null);
   useEffect(() => {
     if (!enabled) return;
-    const body = ref.current?.closest<HTMLElement>(".ui-shell-main-body");
-    if (!body) return;
-    const update = () => setTracks(readTracks(body));
+    const element = ref.current;
+    const body = element?.closest<HTMLElement>(".ui-shell-main-body");
+    if (!element || !body) return;
+    const update = () => setTracks(readTracks(body, element));
     update();
     const observer = new ResizeObserver(update);
     observer.observe(body);
@@ -62,11 +76,11 @@ export function usePageTracks(
 }
 
 /**
- * Returns the place of a band of the page, from the start of its widest one,
- * where a full drawing starts.
+ * Returns the place of a band of the page, from the start of the element that
+ * reads the tracks, such as a full drawing.
  */
 export function getBand(tracks: PageTracks | null, band: string) {
-  const origin = tracks?.lines.get("full-start") ?? 0;
+  const origin = tracks?.start ?? 0;
   const from = (tracks?.lines.get(`${band}-start`) ?? 0) - origin;
   const to = (tracks?.lines.get(`${band}-end`) ?? 0) - origin;
   return { from, to, width: to - from };

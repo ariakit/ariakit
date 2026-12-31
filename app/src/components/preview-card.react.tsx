@@ -12,7 +12,6 @@ import {
   useDisclosureStore,
   useStoreState,
 } from "@ariakit/react";
-import { BoundingBox } from "@ariakit/ui/components/bounding-box.ariakit.react";
 import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
@@ -48,6 +47,7 @@ import {
   copyPromptMessages,
   useCopyPrompt,
 } from "#app/components/copy-prompt-button.react.tsx";
+import { Crosshair } from "#app/components/crosshair.react.tsx";
 import { PlusBadge } from "#app/components/plus-badge.react.tsx";
 import type { PreviewCardPanelProps } from "#app/components/preview-card-panel.react.tsx";
 import {
@@ -142,8 +142,7 @@ export interface PreviewCardProps {
   browser?: boolean;
   /**
    * Whether the card is a tile of a gallery grid, whose lines are its edge. A
-   * card on its own, such as in a guide, has a border and round corners
-   * instead.
+   * card on its own, such as in a guide, has an outline of its own.
    */
   tile?: boolean;
   /**
@@ -157,17 +156,16 @@ export interface PreviewCardProps {
    */
   resizable?: boolean;
   /**
-   * Whether the tile has a bounding box: a square on each of its four outer
-   * corners, on the lines of the grid. It doesn't move or resize with the
-   * preview.
-   */
-  boundingBox?: boolean;
-  /**
    * The inline preview.
    */
   children?: ReactNode;
   /** The code of the entry file, which the panel of the card loads. */
   code: PreviewCode;
+  /**
+   * Whether the page shows the code below the card, which then has no button
+   * for it.
+   */
+  withCode?: boolean;
   /**
    * The name of the example in the CLI, such as `dialog/side-sheet`, for the
    * prompt and the command in the panel. A preview that never gets into the CLI
@@ -209,9 +207,9 @@ export function PreviewCard({
   tile,
   number,
   resizable = true,
-  boundingBox,
   children,
   code,
+  withCode,
   cliName,
   commandHtml,
 }: PreviewCardProps) {
@@ -238,7 +236,7 @@ export function PreviewCard({
     // from the wrapper, because the edge of an active card has the brand color.
     <div
       // Sets the values that the parts of the card share, and passes the ones
-      // of a tile to its bounding box. See gallery.css.
+      // of a tile to its crosshairs. See gallery.css.
       data-preview-card-root
       className="ui-spacing-em grid grid-cols-1 text-base"
       style={
@@ -256,9 +254,10 @@ export function PreviewCard({
         // bar, lets the preview scroll. A click on the window moves focus to
         // it, so focus stays in the window.
         data-preview-card
-        // Marks the active card for the outline in gallery.css and for the top
-        // ruler. See ruler-selection.ts.
+        // Marks the active card for the outline in gallery.css.
         data-preview-active={active || undefined}
+        // In forced colors, a card on its own draws a line. See crosshair.css.
+        data-crosshair-box={!tile || undefined}
         tabIndex={-1}
         onKeyDown={(event) => {
           if (!panel.wanted) return;
@@ -267,17 +266,8 @@ export function PreviewCard({
           event.preventDefault();
           panel.close();
         }}
-        // The lines of the grid are the edge of a tile. A card on its own has
-        // the corners of a code block, which it can follow in a guide.
-        $border={!tile}
-        // A ring takes no space, so the card would be shorter in light mode
-        // than in dark mode, and would grow as its panel opens.
-        $borderType="border"
-        $rounded={tile ? "none" : "xl"}
-        // The brand border shows that the preview scrolls, not the page. A tile
-        // has a ring for that below.
-        $edge={active && !tile ? "brand" : undefined}
-        $edgeRaw={active && !tile}
+        // The crosshair around the card draws its edge.
+        $rounded="none"
         $orientation="vertical"
         $p={0}
         className={cx(
@@ -285,11 +275,9 @@ export function PreviewCard({
           // TODO: Remove h-full once WebKit keeps a stretched grid item's
           // height when toggling an absolute child's display.
           "h-full",
-          // Keeps the preview and the panel inside the round corners.
-          !tile && "overflow-clip",
           // The preview of a card on its own can be shorter than a panel needs.
           // A tile always has the room.
-          panel.open && !tile && "min-h-[28rem]",
+          panel.open && !tile && "min-h-[calc(25rem+var(--tile-bar-height))]",
           getMaxHeight({ inline, popupRoom: frame.popupRoom }),
         )}
       >
@@ -305,9 +293,8 @@ export function PreviewCard({
           data-preview-bar={browser || undefined}
           data-tile-bar
           suppressHydrationWarning={browser}
-          // The parts of a card with round corners would follow them. They stay
-          // square instead, and the card clips them, so the line below the bar
-          // reaches both sides.
+          // As square as the card, so the line below the bar reaches both
+          // sides.
           $rounded="none"
           $forceRounded
           // The parts of the bar set their own space.
@@ -405,11 +392,12 @@ export function PreviewCard({
                   feedback={panel.wanted ? undefined : panel.promptFeedback}
                   // The address needs the room in narrow browser chrome.
                   // Without scripts, nothing marks a narrow bar, and nothing
-                  // can copy, so the label hides.
+                  // can copy, so the label hides. On a phone, the title needs
+                  // it in every card.
                   labelClassName={
                     browser
                       ? "group-data-narrow/bar:sr-only noscript:sr-only"
-                      : undefined
+                      : "max-[30rem]:sr-only"
                   }
                   onPointerEnter={panel.prepare}
                   onFocus={panel.prepare}
@@ -428,22 +416,24 @@ export function PreviewCard({
                   copyPromptMessages[panel.promptFeedback]}
               </span>
             )}
-            <Tooltip text="Code">
-              <Button
-                ref={panel.codeButtonRef}
-                aria-label="Code"
-                aria-pressed={panel.wanted && panel.start === "code"}
-                onPointerEnter={panel.prepare}
-                onFocus={panel.prepare}
-                onClick={panel.toggleCode}
-                $ink={80}
-                $selectedInvert
-              >
-                <ButtonSlot>
-                  <CodeIcon />
-                </ButtonSlot>
-              </Button>
-            </Tooltip>
+            {!withCode && (
+              <Tooltip text="Code">
+                <Button
+                  ref={panel.codeButtonRef}
+                  aria-label="Code"
+                  aria-pressed={panel.wanted && panel.start === "code"}
+                  onPointerEnter={panel.prepare}
+                  onFocus={panel.prepare}
+                  onClick={panel.toggleCode}
+                  $ink={80}
+                  $selectedInvert
+                >
+                  <ButtonSlot>
+                    <CodeIcon />
+                  </ButtonSlot>
+                </Button>
+              </Tooltip>
+            )}
             {/* Browser chrome has its own reload button. */}
             {!browser && (
               <Tooltip text="Reload preview">
@@ -531,31 +521,12 @@ export function PreviewCard({
             </DisclosureContent>
           </Frame>
         )}
-        {tile && boundingBox && (
-          // The squares mark the corners of the whole tile, and the lines of
-          // the grid are its outline. While the preview scrolls instead of the
-          // page, the bounding box is selected: it draws its outline in brand on the
-          // lines of the grid, with brand squares, in place of the ring below.
-          // It always renders, as the ring does. See gallery.css.
-          <BoundingBox
-            data-tile-bounding-box
-            data-selected={active || undefined}
-            $corners
-            $outline={false}
-          />
-        )}
-        {tile && (
-          // While the preview scrolls instead of the page, the brand edge
-          // rings the whole tile, above the bar and the preview. It stays in
-          // the tile, where the sidebars can't cover it. It always renders,
-          // so the page doesn't restyle as elements come and go.
-          <span
-            aria-hidden
-            data-preview-ring
-            data-active={active || undefined}
-            className="pointer-events-none absolute inset-0 z-2 not-data-active:hidden ring-1 ring-brand ring-inset"
-          />
-        )}
+        {/* The crosshairs mark the corners of the whole card. The lines of the
+            grid are the outline of a tile. While the preview scrolls instead of
+            the page, the outline and the crosshairs have the brand color. They
+            always render, so the page doesn't restyle as elements come and
+            go. See gallery.css. */}
+        <Crosshair data-tile-crosshair active={active} $outline={!tile} />
       </Frame>
     </div>
   );
@@ -696,9 +667,8 @@ function getMaxHeight({ inline, popupRoom }: GetMaxHeightParams) {
   // Content whose height follows the frame, such as an element with the height
   // of the viewport, would grow the frame with each height that its page
   // reports. Outside a preview grid, a window stops at the screen height. It
-  // still has room for its bar, its border, and the minimum height of the
-  // preview, because it clips the rest.
-  return "max-h-[var(--preview-card-max-height,max(100svh,var(--preview-card-min-height,0px)+var(--tile-bar-height)+2px))]";
+  // still has room for its bar and the minimum height of the preview.
+  return "max-h-[var(--preview-card-max-height,max(100svh,var(--preview-card-min-height,0px)+var(--tile-bar-height)))]";
 }
 
 type PreviewFrame = ReturnType<typeof usePreviewFrame>;

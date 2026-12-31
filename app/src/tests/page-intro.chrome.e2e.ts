@@ -34,7 +34,7 @@ for (const width of [390, 1440]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await gotoAndSettle(page, "/react/components/separator/");
+    await gotoAndSettle(page, "/react/recipes/table/");
     const main = page.locator("main");
     const introBox = await main.locator(".ui-shell-main-intro").boundingBox();
     const trailBox = await main
@@ -53,20 +53,6 @@ for (const width of [390, 1440]) {
     expect(spaceBelow).toBeCloseTo(spaceAbove);
   });
 }
-
-test("puts the dots of the intro in its empty corner", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, "/react/components/separator/");
-  const intro = page.locator(".ui-shell-main-intro");
-  const introBox = await intro.boundingBox();
-  // The element also renders without the private folder, but with no dots.
-  const dotsBox = await intro.locator("> [aria-hidden]").boundingBox();
-  if (!introBox || !dotsBox) throw new Error("The intro has no dots");
-  expect(dotsBox.y).toBe(introBox.y);
-  expect(dotsBox.x + dotsBox.width).toBeCloseTo(introBox.x + introBox.width);
-  // The dots leave the start of the title and the trail clear.
-  expect(dotsBox.x).toBeGreaterThan(introBox.x + introBox.width / 3);
-});
 
 // Returns whether the link has another color than the text around it, and the
 // place of its lines.

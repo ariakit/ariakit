@@ -88,8 +88,8 @@ test("the header and the footer link to the install page", async ({ page }) => {
 test("the phone menu links to the install page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoAndSettle(page, INSTALL_PATH);
-  await page.getByRole("button", { name: "Open menu" }).click();
-  const menu = page.getByRole("navigation", { name: "Menu" });
+  await page.getByRole("button", { name: "Menu, Install Ariakit" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
   const link = menu.getByRole("link", { name: "Install" });
   await expect(link).toHaveCount(1);
   await expect(link).toHaveAttribute("href", INSTALL_PATH);

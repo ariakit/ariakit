@@ -8,34 +8,28 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
-import { APP_PLUS_LINK_ID } from "#app/lib/app.ts";
+import { Crosshair } from "#app/components/crosshair.react.tsx";
 import { CHECKOUT_PATH, newDocumentProps } from "#app/lib/paths.ts";
 
-export interface AppPlusLinkProps {
-  current: boolean;
-}
-
 /**
- * The header link to Ariakit Plus. It is the same for everyone, since the pages
- * are static files that do not know who is signed in. The checkout shows the
- * prices to a visitor, and leads a person who is signed in to the account. The
- * top ruler shows the link while it's current. See rulers.css.
+ * The link to Ariakit Plus in the top corner of the page. It is the same for
+ * everyone, since the pages are static files that do not know who is signed in.
+ * The checkout shows the prices to a visitor, and leads a person who is signed
+ * in to the account.
  */
-export function AppPlusLink({ current }: AppPlusLinkProps) {
+export function AppPlusLink() {
   return (
     <Button
-      id={APP_PLUS_LINK_ID}
-      // The surface of the other links of the header.
-      $selectedPush
-      render={
-        <a
-          href={CHECKOUT_PATH}
-          aria-current={current ? "page" : undefined}
-          {...newDocumentProps}
-        />
-      }
+      data-app-plus-link
+      $p={1.25}
+      $rounded="none"
+      $forceRounded
+      // The brand color marks it on hover. See app-shell.css.
+      $hoverOffset={false}
+      render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
     >
       Plus
+      <Crosshair />
     </Button>
   );
 }

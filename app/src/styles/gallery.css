@@ -9,16 +9,16 @@
 
 /* The preview cards of a page. Most are in the gallery of a recipe or a
    component page: tiles in a grid, with lines of 1px between them and no gaps,
-   across main between its rulers. The layout places each tile for each column
-   count at build time, and the width of the shell and its open sidebars pick
-   the count, so the gallery needs no script. See gallery-tiles.ts and the
-   columns at the end of this file. */
+   across main between its gutters, with a crosshair on each corner of a tile.
+   The layout places each tile for each column count at build time, and the width
+   of the shell picks the count, so the gallery needs no script. See
+   gallery-tiles.ts and the columns at the end of this file. */
 
 /* The values that the grid and the parts of each card share. A card can also be
    on its own, without a grid, such as in a guide. */
 .preview-grid,
 [data-preview-card-root] {
-  /* The lines of the grid and of a card continue the edges of the shell. */
+  /* The lines of the grid and of a card. */
   --tile-edge: var(--ak-edge);
   /* The surface of the handle bar while it's in use. */
   --tile-push: color-mix(in oklab, var(--ak-text) 7%, var(--ak-layer));
@@ -59,6 +59,9 @@
      screen below the sticky headers, so its example scrolls in a short window.
      See preview-grid.astro. */
   --tile-max-height: var(--preview-card-max-height, 100svh);
+  /* The space above a tile that a link leads to, clear of the fade under the
+     sticky bar. */
+  --tile-scroll-space: 1.5rem;
   /* An inline example centers within this height below the bar, and the
      height that its row adds goes below it, so the example stays in place when
      it or its row grows. The narrowest tiles are about as wide.
@@ -72,12 +75,12 @@
   isolation: isolate;
 
   /* The lines are the background of the grid, which shows through the gaps
-     between the tiles, and above and below them. An edge over the surface
-     paints the same color as the edges of the shell. */
+     between the tiles, and around them. An edge over the surface paints the same
+     color as the edges of other boxes. */
   &::before {
     content: "";
     position: absolute;
-    inset: -1px 0;
+    inset: -1px;
     z-index: -1;
     background:
       linear-gradient(var(--tile-edge), var(--tile-edge)), var(--ak-layer);
@@ -92,8 +95,10 @@
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     background-color: var(--ak-layer);
-    /* A link to a tile scrolls its top line onto the line of the top ruler. */
-    scroll-margin-top: calc(var(--shell-head) + var(--shell-main-head));
+    /* A link to a tile leaves room for its crosshairs above it. */
+    scroll-margin-top: calc(
+      var(--shell-head) + var(--shell-main-head) + var(--tile-scroll-space)
+    );
     /* A tile is at least as tall as a column is wide, and grows to its
        content. A row is as tall as its tallest tile, which the others stretch
        to. The ratio follows the span, so a tile that spans the row is as tall
@@ -125,11 +130,12 @@
   }
 
   /* A page that fills its tile, such as an app shell, takes a whole row as a
-     16:10 window, up to the height of the screen below the top ruler. */
+     16:10 window, up to the height of the screen below the sticky bars. */
   & > section[data-fullscreen] {
     --tile-ratio: 16 / 10;
     --tile-max-height: calc(
-      100svh - var(--shell-head) - var(--shell-main-head) - 1rem
+      100svh - var(--shell-head) - var(--shell-main-head) - 2 *
+        var(--tile-scroll-space)
     );
     /* The window keeps its ratio in wide columns. */
     --tile-wide: 0;
@@ -165,49 +171,19 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/* Bounding boxes                                                             */
+/* Crosshairs                                                                 */
 /* -------------------------------------------------------------------------- */
 
-/* A tile of a recipe gallery has a square on each of its four outer corners,
-   centered on the lines of the grid, which are its outline. The bounding box
-   covers the whole tile, so it stays in place as the preview resizes. At the
-   start and the end of the gallery, the line of a ruler is the outline, and the
-   squares center on it, in the padding of main below. At the edge of the
-   screen, where main has no side rulers, the squares stick to it and show
-   whole. */
-[data-preview-card] > [data-tile-bounding-box] {
-  position: absolute;
-  inset: 0;
-}
+/* A tile has a crosshair on each of its corners, on the lines of the grid, which
+   are its outline. It covers the whole tile, so it stays in place as the preview
+   resizes. The crosshairs reach past the tile, over the lines and the tiles
+   beside it. The grid goes above what follows it, so nothing covers the ones at
+   its bottom.
 
-/* The squares at the start and the end of the gallery reach half a square and
-   half a line past it. The padding of main reaches as far over the side rulers,
-   so its clip shows them. Nothing in main passes its top or its bottom, where it
-   has room below its content. The grid paints above the side rulers and their
-   active parts, so the squares cover them. Nothing else of the grid reaches
-   the rulers.
-
-   Without side rulers, main reaches the edge of the screen. The squares stick
-   inside it, but they take their place past it first, which would let the page
-   scroll sideways without the clip. The shell can't clip them instead: a clip on
-   one axis around the sticky header and the top ruler hides their lines and
-   makes them shake in Safari. See shell.css. */
-[data-tile-bounding-boxes] > .ui-shell-main > .ui-shell-main-body {
-  overflow: clip;
-  --app-ruler-reach: min(4px, var(--app-ruler-side));
-  padding-inline: var(--app-ruler-reach);
-}
-
-[data-tile-bounding-boxes] .preview-grid {
-  z-index: 2;
-}
-
-/* The bounding box of an active tile is selected: its outline and its squares
-   take the brand edge on the lines of the grid, in place of the ring inside
-   the tile. Its own z-index raises it above the squares of the tiles around it,
-   which share its corners. A z-index on the tile would keep it in the tile. */
-[data-tile-bounding-boxes] [data-preview-ring] {
-  visibility: hidden;
+   The crosshair of an active tile is selected: its outline and its arms take the
+   brand edge on the lines of the grid. */
+.preview-grid {
+  z-index: 1;
 }
 
 /* The brand edge marks an active card, also while it has the focus, so the
@@ -276,134 +252,66 @@
 /* -------------------------------------------------------------------------- */
 
 /* The column count of the gallery grid follows the width of main between its
-   rulers, which the counts below compute from the width of the shell: the
-   shell, less the side rulers (2rem) from 48rem, less the table of contents
-   (16rem) from 72rem, and less the open site navigation (16rem) from 48rem. C
-   columns need C tiles of 27rem and C lines of 1px. A size container on the
-   gallery would be simpler, but the shell lays out its nested grids again for
-   each frame of a sidebar fold around a size container, which stalls the
-   layout in Chrome for seconds.
+   gutters, which the sizes below compute from the width of the shell: the shell
+   less both gutters (2rem) and, from 56rem, less the site navigation (19rem),
+   the lines of the table of contents (3.5rem), and the wider gutters (3.5rem in
+   place of 2rem).
+   C columns need C tiles of 27rem, and C + 1 lines of 1px.
+
+   A column that is wider than 32rem has tiles that are 32rem tall instead of
+   square, so wide columns don't make tall empty tiles.
+
+   A size container on the gallery would be simpler, but Chrome then lays out the
+   nested grids of the shell again and again, which stalls it for seconds.
    https://issues.chromium.org/issues/578117951
 
-   The body of main is a part of the shell, which tells it whether its first
-   start sidebar, the site navigation, is open and shows. It counts the columns
-   for both states and takes the count of the current one. A :has() that reads
-   the navigation from the elements after it, such as
-   `.ui-shell-sidebar:has(> #app-navigation[data-open]) ~ .ui-shell-main`,
-   anchors on the sidebars, and Chrome invalidates such an anchor with one set
-   for every :has() that isn't last in its selector, which restyles all of it.
-   Each sidebar that opened or closed, and each new current link of the table
-   of contents, restyled the other sidebars. Container units in place of the
-   queries would lay out the shell again for each frame of a fold around it. */
-
-/* The counts with the site navigation open and closed, and whether a column is
-   wider than 32rem then, where a tile is 32rem tall instead, so wide columns
-   don't make tall empty tiles. */
-@property --tile-count-open {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 1;
-}
-
-@property --tile-count-closed {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 1;
-}
-
-@property --tile-wide-open {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --tile-wide-closed {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 0;
-}
-
-/* The current count, and whether the columns are wide. As integers, they
-   change only when the count or the flag does, so a sidebar that opens or
-   closes changes them only then. */
-@property --tile-count-current {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 1;
-}
-
-@property --tile-wide-current {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 0;
-}
-
-/* The tiles inherit the current values as plain numbers in --tile-count and
-   --tile-wide, which aren't registered and which no style query reads. In
-   WebKit, a new value of a name that a style query reads resolves every element
-   inside the element where it changes. Measurements show the same for a
-   registered value that inherits, even where the children of the element reset
-   it. That would be all of the body of main for each new count. A value that
-   isn't registered resolves only the elements that it reaches, as in Chrome.
-   The link shows the style query case.
+   The tiles inherit both values as plain numbers, which aren't registered and
+   which no style query reads. In WebKit, a new value of a name that a style
+   query reads resolves every element inside the element where it changes.
+   Measurements show the same for a registered value that inherits, even where
+   the children of the element reset it. That would be all of the body of main
+   for each new count. A value that isn't registered resolves only the elements
+   that it reaches, as in Chrome. The link shows the style query case.
    https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328 */
 .ui-shell-main-body:has(> [data-tile-band]) {
-  --tile-count-current: calc(
-    var(--tile-count-open) * var(--shell-start-1-open) *
-      var(--shell-start-1-fit) +
-      var(--tile-count-closed) *
-      (1 - var(--shell-start-1-open) * var(--shell-start-1-fit))
-  );
-  --tile-count: var(--tile-count-current);
+  --tile-count: 1;
+  --tile-wide: 0;
 
-  /* The shell is directly inside the outer shell, so it isn't a size
-     container, and the counts read its width when the folds of the outer
-     sidebars end. Each step is 1 from its size on: sign() turns the test into
-     a number.
+  @container shell (34.125rem < width < 56rem) {
+    --tile-wide: 1;
+  }
 
-     With the site navigation closed, main is the shell less the rulers, and
-     less the table of contents from 72rem: 2 from 56.125rem to 72rem and from
-     72.125rem, 3 from 99.1875rem, and 4 from 126.25rem. */
-  --tile-count-closed: calc(
-    1 + clamp(0, sign(var(--shell-nest-width) - 56.125rem) + 1, 1) - clamp(0, sign(var(--shell-nest-width) - 72rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 72.125rem) + 1, 1) + clamp(0, sign(var(--shell-nest-width) - 99.1875rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 126.25rem) + 1, 1)
-  );
+  @container shell (width > 58.125rem) {
+    --tile-wide: 1;
+  }
 
-  /* With the site navigation open, main is 16rem narrower, from 48rem, where
-     the navigation shows: 2 from 88.125rem, 3 from 115.1875rem, and 4 from
-     142.25rem. */
-  --tile-count-open: calc(
-    1 + clamp(0, sign(var(--shell-nest-width) - 88.125rem) + 1, 1) + clamp(0, sign(var(--shell-nest-width) - 115.1875rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 142.25rem) + 1, 1)
-  );
+  /* 26rem beside the grid, 54rem of tiles, and the lines. */
+  @container shell (width >= 80.1875rem) {
+    --tile-count: 2;
+    --tile-wide: 0;
+  }
 
-  /* Below 48rem, where the navigation and the side rulers don't show, main is
-     the shell. */
-  --tile-wide-current: calc(
-    var(--tile-wide-open) * var(--shell-start-1-open) *
-      var(--shell-start-1-fit) +
-      var(--tile-wide-closed) *
-      (1 - var(--shell-start-1-open) * var(--shell-start-1-fit))
-  );
-  --tile-wide: var(--tile-wide-current);
+  @container shell (width > 90.1875rem) {
+    --tile-wide: 1;
+  }
 
-  /* Each range is 1 past its start, which the width must pass, and 0 from
-     its end on. */
-  --tile-wide-closed: calc(
-    clamp(0, sign(var(--shell-nest-width) - 32.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 56.125rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 66.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 72.125rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 82.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 99.1875rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 114.1875rem), 1) - clamp(0, sign(var(--shell-nest-width) - 126.25rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 146.25rem), 1)
-  );
-  --tile-wide-open: calc(
-    clamp(0, sign(var(--shell-nest-width) - 32.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 48rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 50.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 88.125rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 98.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 115.1875rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 130.1875rem), 1) - clamp(0, sign(var(--shell-nest-width) - 142.25rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 162.25rem), 1)
-  );
+  @container shell (width >= 107.25rem) {
+    --tile-count: 3;
+    --tile-wide: 0;
+  }
+
+  @container shell (width > 122.25rem) {
+    --tile-wide: 1;
+  }
+
+  @container shell (width >= 134.3125rem) {
+    --tile-count: 4;
+    --tile-wide: 0;
+  }
+
+  @container shell (width > 154.3125rem) {
+    --tile-wide: 1;
+  }
 }
 
 /* The values stop at the content of each tile and at the parts of the body of
@@ -423,63 +331,4 @@
       var(--tile-span-3, 1) * max(0, 1 - (var(--tile-count) - 3) * (var(--tile-count) - 3)) +
       var(--tile-span-4, 1) * max(0, 1 - (var(--tile-count) - 4) * (var(--tile-count) - 4))
   );
-}
-
-/* A browser without a clip margin clips the squares at the edges of the screen,
-   so there they move into the tile and show whole. Between the side rulers,
-   they have the room that they need. A section tells
-   its bounding box whether the tile starts or ends its row for the current
-   count. The flags don't inherit, so the parts of the tile around its bounding
-   box pass them down, and a new count restyles only them. */
-@property --tile-bounding-box-start {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --tile-bounding-box-end {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@supports not (overflow-clip-margin: 1px) {
-  [data-tile-bounding-boxes] .preview-grid > section {
-    --tile-column: calc(
-      max(0, 1 - (var(--tile-count) - 1) * (var(--tile-count) - 1)) +
-        var(--tile-column-2, 1) * max(0, 1 - (var(--tile-count) - 2) * (var(--tile-count) - 2)) +
-        var(--tile-column-3, 1) * max(0, 1 - (var(--tile-count) - 3) * (var(--tile-count) - 3)) +
-        var(--tile-column-4, 1) * max(0, 1 - (var(--tile-count) - 4) * (var(--tile-count) - 4))
-    );
-    --tile-bounding-box-start: max(
-      0,
-      1 - (var(--tile-column) - 1) * (var(--tile-column) - 1)
-    );
-    --tile-bounding-box-end: max(
-      0,
-      1 - (var(--tile-count) - var(--tile-column) - var(--tile-span) + 1) *
-        (var(--tile-count) - var(--tile-column) - var(--tile-span) + 1)
-    );
-
-    & > [data-tile-card],
-    & > [data-tile-card] > astro-island,
-    & [data-preview-card-root],
-    & [data-preview-card] {
-      --tile-bounding-box-start: inherit;
-      --tile-bounding-box-end: inherit;
-    }
-  }
-
-  [data-preview-card] > [data-tile-bounding-box] {
-    --tile-bounding-box-start: inherit;
-    --tile-bounding-box-end: inherit;
-    --bounding-box-room-start: max(
-      (1 - var(--tile-bounding-box-start)) * 4px,
-      min(4px, var(--app-ruler-side))
-    );
-    --bounding-box-room-end: max(
-      (1 - var(--tile-bounding-box-end)) * 4px,
-      min(4px, var(--app-ruler-side))
-    );
-  }
 }

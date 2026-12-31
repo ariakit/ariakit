@@ -12,6 +12,7 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { routePhotos } from "#app/test-utils/photos.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { openContents } from "./contents.e2e-helper.ts";
 
 // The client router moves the elements that stay with `moveBefore` where the
 // browser has it, and Safari doesn't, so these tests run in every desktop
@@ -95,6 +96,7 @@ test("Back after a link to a place on the page shows that page", async ({
   await gotoAndSettle(page, recipePath);
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
+  await openContents(page);
   await toc.getByRole("link", { name: "Photo with Initials Fallback" }).click();
   await expect(page).toHaveURL(/\/react\/recipes\/avatar\/#.+$/);
   const hashURL = page.url();
@@ -124,6 +126,7 @@ test("Back to a page marks the section of its hash", async ({ page }) => {
   // This section is too short to reach the top, so the last one is on screen
   // too.
   const overview = toc.getByRole("link", { name: "Overview" });
+  await openContents(page);
   await overview.click();
   await expect(overview).toHaveAttribute("aria-current", "location");
   await page
@@ -147,54 +150,4 @@ test("Back to a page marks the section of its hash", async ({ page }) => {
   await expect(
     toc.getByRole("link", { name: "Components" }),
   ).not.toHaveAttribute("aria-current");
-});
-
-test("saved panel states apply before the next page shows", async ({
-  page,
-}) => {
-  // A saved state that applies after the next page shows would animate the
-  // panel and move the content on each navigation. So the state must be in
-  // place when the router puts the next page in.
-  await page.addInitScript(() => {
-    localStorage.setItem("app-panel:app-navigation", "false");
-    localStorage.setItem("app-panel:app-theme", "true");
-    document.addEventListener("astro:after-swap", () => {
-      const getState = (id: string) => {
-        const panel = document.getElementById(id);
-        const selector = `[data-shell-toggle][aria-controls="${id}"]`;
-        const toggle = document.querySelector(selector);
-        return {
-          open: panel?.hasAttribute("data-open") ?? null,
-          expanded: toggle?.getAttribute("aria-expanded") ?? null,
-        };
-      };
-      const states = {
-        navigation: getState("app-navigation"),
-        theme: getState("app-theme"),
-      };
-      document.documentElement.dataset.swapPanelStates = JSON.stringify(states);
-    });
-  });
-  await gotoAndSettle(page, recipePath);
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Components" })
-    .click();
-  await expectNextPage(
-    page.getByRole("heading", { name: "Separator", level: 1 }),
-  );
-  await expect(
-    page.getByRole("button", { name: "Toggle navigation" }),
-  ).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    page.getByRole("navigation", { name: "Site" }),
-  ).not.toBeVisible();
-  await expect(page.getByRole("button", { name: "Close theme" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-swap-panel-states",
-    JSON.stringify({
-      navigation: { open: false, expanded: "false" },
-      theme: { open: true, expanded: "true" },
-    }),
-  );
 });

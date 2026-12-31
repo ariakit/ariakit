@@ -1,17 +1,17 @@
 import type { Page } from "@playwright/test";
 
-interface SquaresBox {
-  /** The left edge of the squares at the start of the box, in LTR. */
+interface CrosshairEdges {
+  /** The left edge of the crosshairs at the start of the box, in LTR. */
   left: number;
-  /** The right edge of the squares at the end of the box, in LTR. */
+  /** The right edge of the crosshairs at the end of the box, in LTR. */
   right: number;
 }
 
 // Returns, for each element that matches the selector, the extent of the
-// squares that its ::before and ::after paint. The squares stick to the edges
-// of the screen, and no DOM API returns the box of a pseudo-element, so the
-// boxes come from the layout in Chrome through the DevTools protocol.
-export async function getBoundingBoxSquares(page: Page, selector: string) {
+// crosshairs that its ::before and ::after paint. No DOM API returns the box of
+// a pseudo-element, so the boxes come from the layout in Chrome through the
+// DevTools protocol.
+export async function getCrosshairEdges(page: Page, selector: string) {
   const cdp = await page.context().newCDPSession(page);
   try {
     await cdp.send("DOM.enable");
@@ -21,12 +21,12 @@ export async function getBoundingBoxSquares(page: Page, selector: string) {
       selector,
     });
     const getEdges = async (backendNodeId?: number) => {
-      if (backendNodeId == null) throw new Error("The box has no squares");
+      if (backendNodeId == null) throw new Error("The box has no crosshairs");
       const { model } = await cdp.send("DOM.getBoxModel", { backendNodeId });
       const xs = model.border.filter((_, index) => index % 2 === 0);
       return { left: Math.min(...xs), right: Math.max(...xs) };
     };
-    const boxes: SquaresBox[] = [];
+    const boxes: CrosshairEdges[] = [];
     for (const nodeId of nodeIds) {
       const { node } = await cdp.send("DOM.describeNode", { nodeId, depth: 1 });
       const pseudos = node.pseudoElements ?? [];

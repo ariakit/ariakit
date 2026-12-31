@@ -1,0 +1,43 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
+import { cx } from "clava";
+import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
+
+interface Props {
+  /** Shows only the icon on a phone, where the bar needs the room. */
+  compact?: boolean;
+}
+
+const { compact } = Astro.props;
+const wideOnly = compact ? "@max-4xl/shell:hidden" : undefined;
+---
+
+{/* On a wide screen, the mark starts at the edge of the icons of the site
+    navigation, and the name at the edge of its labels. On a phone, the mark
+    starts at the edge of the page. */}
+<a
+  href="/"
+  aria-label="Ariakit Beta"
+  class="flex items-center px-[0.4375rem] @4xl/shell:ps-[1rem]"
+>
+  <LogoIcon size="1.5rem" />
+  <Logotype
+    size="1.375rem"
+    className={cx("ms-[0.78125rem] me-[0.625rem]", wideOnly)}
+  />
+  {/* Astro passes the text as an element, so Badge can't add the label
+      itself. */}
+  <Badge className={wideOnly}>
+    <BadgeLabel>Beta</BadgeLabel>
+  </Badge>
+</a>

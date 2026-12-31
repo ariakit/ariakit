@@ -22,7 +22,9 @@ function hasBrandEdge(box: Locator) {
     element.append(probe);
     const brand = getComputedStyle(probe).color;
     probe.remove();
-    return getComputedStyle(element).borderTopColor === brand;
+    const crosshair = element.querySelector(":scope > [data-crosshair]");
+    if (!crosshair) return null;
+    return getComputedStyle(crosshair).boxShadow.includes(brand);
   });
 }
 

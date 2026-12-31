@@ -10,58 +10,39 @@
  */
 
 import "#app/styles/global.css";
-import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
-import { BoundingBox } from "@ariakit/ui/components/bounding-box.ariakit.react";
-import {
-  Button,
-  ButtonLabel,
-  ButtonSlot,
-} from "@ariakit/ui/components/button.ariakit.react";
-import { Nav, NavLink } from "@ariakit/ui/components/nav.ariakit.react";
 import {
   Shell,
-  ShellFooter,
+  ShellCenter,
   ShellEnd,
-  ShellStart,
+  ShellFull,
   ShellHeader,
   ShellMain,
   ShellMainBody,
   ShellMainHeader,
   ShellMainIntro,
-  ShellFull,
-  ShellWide,
   ShellSidebar,
   ShellSidebarBody,
-  ShellSidebarFooter,
   ShellSidebarHeader,
+  ShellStart,
+  ShellWide,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import { getCollection } from "astro:content";
 import { ClientRouter } from "astro:transitions";
-import { Menu, PanelLeft, SwatchBook, X } from "lucide-react";
+import { AppFooter } from "#app/components/app-footer.react.tsx";
+import AppLogo from "#app/components/app-logo.astro";
+import { AppMenu, AppTocMenu } from "#app/components/app-menu.react.tsx";
 import {
   AppNavigation,
   AppSectionNavigation,
 } from "#app/components/app-navigation.react.tsx";
 import { AppPlusLink } from "#app/components/app-plus-link.react.tsx";
-import {
-  AppThemeOptions,
-  AppThemeReset,
-} from "#app/components/app-theme-options.react.tsx";
 import { AppToc } from "#app/components/app-toc.react.tsx";
 import GeistFont from "#app/components/geist-font.astro";
 import Meta from "#app/components/meta.astro";
-import PanelScript from "#app/components/panel-script.astro";
 import ThemeScript from "#app/components/theme-script.astro";
-import { TooltipButton } from "#app/components/tooltip-button.react.tsx";
-import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
-import type {
-  AppExample,
-  AppHeading,
-  AppLink,
-  AppNavigationGroup,
-} from "#app/lib/app.ts";
+import TocOpenScript from "#app/components/toc-open-script.astro";
+import { getAppNavigation } from "#app/lib/app-navigation.ts";
+import type { AppExample, AppHeading, AppLink } from "#app/lib/app.ts";
 import {
-  APP_DRAWER_ID,
   APP_NAVIGATION_ID,
   APP_TOC_DATA_ID,
   APP_TOC_ID,
@@ -69,24 +50,16 @@ import {
   getGalleryIds,
   getLinkPathname,
   isCurrentLink,
-  THEME_PANEL_ID,
 } from "#app/lib/app.ts";
-import { getCachedCollection } from "#app/lib/collection-cache.ts";
-import { compareNavigationOrder, getGuideDetail } from "#app/lib/content.ts";
 import {
   formatGalleryNumber,
   getGalleryTiles,
 } from "#app/lib/gallery-tiles.ts";
-import { getEntryExamples } from "#app/lib/gallery.ts";
-import { INSTALL_PATH } from "#app/lib/paths.ts";
-import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "#app/lib/styles.ts";
+import { CHECKOUT_PATH, INSTALL_PATH } from "#app/lib/paths.ts";
+import { getTocEntries, getTocRailLines } from "#app/lib/toc-entries.ts";
 import { serializeStructuredData } from "#app/lib/trail.ts";
-import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
 
 type Section = "components" | "recipes" | "styles";
-// The sections whose pages come from a collection with frameworks.
-type EntrySection = Exclude<Section, "styles">;
-
 export interface Props {
   title?: string;
   headings?: AppHeading[];
@@ -96,17 +69,10 @@ export interface Props {
    */
   examples?: AppExample[];
   /**
-   * The site section of the page. The site navigation lists the pages and
-   * guides of this section only. Pages without a section, such as the home
-   * page, render no site navigation.
+   * The site section of the page. The page then has the site navigation beside
+   * it. Pages without a section, such as the home page, have only the header.
    */
   section?: Section;
-  /**
-   * Whether the site navigation sidebar renders. Listing pages turn it off to
-   * use the full page width. The phone menu still renders.
-   * @default true
-   */
-  sidebar?: boolean;
   /**
    * The text size of the main content. The column follows it. When omitted,
    * `ShellMain` uses its default, `md`.
@@ -124,7 +90,6 @@ const {
   headings = [],
   examples = [],
   section,
-  sidebar = true,
   size,
   maxWidth,
 } = Astro.props;
@@ -136,12 +101,8 @@ const { examplesId, exampleIds } = getGalleryIds(headings, examples);
 Astro.locals.galleryIds = exampleIds;
 const galleryTiles = getGalleryTiles(examples);
 Astro.locals.galleryTiles = galleryTiles;
-// A gallery of tiles fills main between its rulers.
+// A gallery of tiles fills main between its gutters.
 const tileGallery = galleryTiles.size > 0;
-// The hero of a page in a section ends at a line. A gallery has its own.
-const heroLine = !!section && !tileGallery;
-// The tiles of a recipe gallery have bounding boxes. See gallery.css.
-const tileBoundingBoxes = tileGallery && !!Astro.locals.galleryBoundingBoxes;
 const GalleryBand = tileGallery ? ShellFull : ShellWide;
 // The table of contents shows the number that a tile shows.
 const exampleHeadings = examples.flatMap((example, index) => {
@@ -158,145 +119,40 @@ const tocHeadings = [
   ...headings.filter((heading) => heading.depth <= 3),
 ];
 
-// The site navigation lists React pages only. Solid pages still build, but
-// they are not part of the navigation yet.
-const navigationFramework = "react";
-
-const sectionTypes = [
-  { type: "components", label: "Components" },
-  { type: "styles", label: "Styles" },
-  { type: "recipes", label: "Recipes" },
-] as const;
-
-const getLink = (href: string, label: string): AppLink => ({
-  href,
-  label,
-  current: isCurrentLink({ href }, pathname),
-});
-
-const getEntryHref = (type: EntrySection, id: string) =>
-  `/${navigationFramework}/${type}/${id}/`;
-
-// Links of the same category stay together, so the navigation shows them under
-// one heading, in the order of the categories.
-const getSortedEntries = async (type: EntrySection) => {
-  const entries = await getCollection(type, (entry) =>
-    entry.data.frameworks.includes(navigationFramework),
-  );
-  return entries.toSorted((a, b) => compareNavigationOrder(a.data, b.data));
+const navigation = await getAppNavigation(pathname);
+const installLink: AppLink = {
+  href: INSTALL_PATH,
+  label: "Install",
+  icon: "download",
+  current: isCurrentLink({ href: INSTALL_PATH }, pathname),
 };
-
-// The Styles section documents @ariakit/tailwind, which has no framework, so
-// its pages sit under one path for all frameworks.
-const getSortedStylePages = async () =>
-  getStylePages(await getCollection("styles"));
-
-// A section has no page of its own, so it links to its first page. It is
-// current on every page under its path.
-const getSectionStart = async (type: Section) => {
-  if (type === "styles") {
-    const [first] = await getSortedStylePages();
-    if (!first) return;
-    return { href: first.path, currentPath: STYLES_PATH };
-  }
-  const [first] = await getSortedEntries(type);
-  if (!first) return;
-  const href = getEntryHref(type, first.id);
-  return { href, currentPath: `/${navigationFramework}/${type}/` };
+const siteLinks: AppLink[] = [
+  ...navigation.map(({ groups, ...link }) => link),
+  installLink,
+];
+// The top bar has it at its end, apart from the links to the sections. A phone
+// has it in the menu.
+const plusLink: AppLink = {
+  href: CHECKOUT_PATH,
+  label: "Plus",
+  icon: "plus",
+  current: false,
 };
-
-const sections = (
-  await Promise.all(
-    sectionTypes.map(async ({ type, label }): Promise<AppLink[]> => {
-      const start = await getSectionStart(type);
-      if (!start) return [];
-      const current = isCurrentLink(start, pathname);
-      return [{ ...start, label, current }];
-    }),
-  )
-).flat();
-
-// The drawer lists the sections with the entries, where the entry link marks
-// the page, so only one link in the menu is the page.
-const drawerSections = sections.map((link) => ({ ...link, current: false }));
-
-const installLink = getLink(INSTALL_PATH, "Install");
-const siteLinks = [...sections, installLink];
-
-const getEntryLinks = async (type: EntrySection) => {
-  const recipes = await getCachedCollection("recipes");
-  const sortedEntries = await getSortedEntries(type);
-  return Promise.all(
-    sortedEntries.map(async (entry): Promise<AppLink> => {
-      const examples = await getEntryExamples({
-        entry,
-        framework: navigationFramework,
-        recipes,
-      });
-      const href = getEntryHref(type, entry.id);
-      const recipe = entry.collection === "recipes" ? entry.data : undefined;
-      return {
-        ...getLink(href, entry.data.title),
-        category: recipe?.category,
-        icon: recipe?.icon,
-        count: examples.length,
-        plus: recipe?.plus,
-      };
-    }),
-  );
-};
-
-const getGuideLinks = async (type: EntrySection) => {
-  const entries = await getCollection("guides");
-  return entries.map(getGuideDetail).flatMap((guide) => {
-    if (guide.type !== type) return [];
-    if (guide.framework && guide.framework !== navigationFramework) return [];
-    return getLink(guide.path, guide.data.title);
-  });
-};
-
-// The Styles navigation lists its groups in order, guides first.
-const getStyleNavigation = async () => {
-  const pages = await getSortedStylePages();
-  return STYLE_GROUPS.map(({ id, label }): AppNavigationGroup => {
-    const links = pages.flatMap((page) => {
-      if (page.group !== id) return [];
-      return getLink(page.path, page.entry.data.title);
-    });
-    return { label, links };
-  });
-};
-
-// The site navigation lists the pages of the current section and its guides.
-const getNavigation = async () => {
-  if (section === "styles") {
-    const groups = await getStyleNavigation();
-    return groups.filter((group) => group.links.length > 0);
-  }
-  const sectionType = sectionTypes.find(({ type }) => type === section);
-  if (!sectionType) return [];
-  if (sectionType.type === "styles") return [];
-  const [entryLinks, guideLinks] = await Promise.all([
-    getEntryLinks(sectionType.type),
-    getGuideLinks(sectionType.type),
-  ]);
-  const groups: AppNavigationGroup[] = [
-    { label: sectionType.label, links: entryLinks },
-    { label: "Guides", links: guideLinks },
-  ];
-  return groups.filter((group) => group.links.length > 0);
-};
-
-const navigation = await getNavigation();
-// The Styles navigation is short, so it shows all its groups at once.
-const collapsibleNavigation = section !== "styles";
-const hasSidebar = sidebar && navigation.length > 0;
+const navigationLinks = [installLink, plusLink];
+// A page in a section has the site navigation beside it. Other pages have only
+// the header.
+const hasSidebar = !!section;
+const hasToc = tocHeadings.length > 0;
+// The gallery is over the table of contents, so it has the lines of its rows.
+// See toc.css.
+const railLines = tileGallery
+  ? getTocRailLines(getTocEntries({ title, headings: tocHeadings }))
+  : [];
 ---
 
 <!doctype html>
 {/* The client router loads the next page without a page animation. The
-    navigation islands stay across pages, and the active parts of the rulers
-    glide to the new current links. */}
+    navigation islands stay across pages. */}
 <html lang="en" transition:animate="none">
   <head>
     <slot name="meta">
@@ -305,6 +161,7 @@ const hasSidebar = sidebar && navigation.length > 0;
     <GeistFont />
     <ClientRouter />
     <ThemeScript />
+    <TocOpenScript />
     <script is:inline>
       // Links work while the page parses, before its scripts run. This records
       // the last click until then, so the scripts can do what they would have
@@ -368,8 +225,16 @@ const hasSidebar = sidebar && navigation.length > 0;
     <script is:inline>
       // The client router moves the elements that stay to the next page. The
       // move can reset their scroll positions, and always does in Safari, so
-      // the scroll positions go back after the move.
+      // the scroll positions go back after the move. For the browser, the
+      // elements are also new on the next page, so an open section of the
+      // navigation would open again from nothing. They get their styles without
+      // transitions first. See app-shell.css.
       document.addEventListener("astro:before-swap", () => {
+        const root = "[data-astro-transition-persist]";
+        const elements = document.querySelectorAll(root);
+        for (const element of elements) {
+          element.toggleAttribute("data-app-moves", true);
+        }
         /** @type {Map<Element, { left: number, top: number }>} */
         const scrolls = new Map();
         const selector = "[data-astro-transition-persist] *";
@@ -381,6 +246,11 @@ const hasSidebar = sidebar && navigation.length > 0;
         document.addEventListener(
           "astro:after-swap",
           () => {
+            for (const element of elements) {
+              // Reading a box applies the styles.
+              element.getBoundingClientRect();
+              element.removeAttribute("data-app-moves");
+            }
             for (const [element, { left, top }] of scrolls) {
               element.scrollTo({ left, top, behavior: "instant" });
               if (!top) continue;
@@ -403,13 +273,6 @@ const hasSidebar = sidebar && navigation.length > 0;
           { once: true },
         );
       });
-    </script>
-    <script>
-      import { setupRulerGlide } from "#app/lib/ruler-glide.ts";
-      import { setupRulerSelection } from "#app/lib/ruler-selection.ts";
-
-      setupRulerGlide();
-      setupRulerSelection();
     </script>
     <script>
       import { setupPreviewInlineWidths } from "#app/lib/preview-inline-widths.ts";
@@ -436,474 +299,240 @@ const hasSidebar = sidebar && navigation.length > 0;
     </script>
   </head>
   <body>
-    {/* The outer shell holds the page and a full-height theme panel at the
-        end. The panel comes first in the DOM, so its saved state applies
-        before the long page content parses. The inner shell holds the
-        header, the site navigation, the main content, a table of contents,
-        and the footer. */}
-    <Shell id={APP_TOP_ID}>
-      <ShellSidebar
-        id={THEME_PANEL_ID}
-        open={false}
-        $side="end"
-        $width="lg"
-        landmark="aside"
-        aria-label="Theme"
-        className="text-sm"
-      >
-        <PanelScript />
-        <ShellSidebarHeader $p={2} $px={3} className="justify-between">
-          <span class="font-medium">Theme</span>
-          <Button
-            tabIndex={0}
-            aria-label="Close theme"
-            aria-controls={THEME_PANEL_ID}
-            data-shell-close
-          >
-            <ButtonSlot>
-              <X />
-            </ButtonSlot>
-          </Button>
-        </ShellSidebarHeader>
-        <ShellSidebarBody>
-          <AppThemeOptions client:load idPrefix={THEME_PANEL_ID} />
-        </ShellSidebarBody>
-        <ShellSidebarFooter>
-          <AppThemeReset client:load />
-        </ShellSidebarFooter>
-      </ShellSidebar>
-      {/* The table of contents comes before the main content, but its list
-          starts below the intro. It shows once the main body starts, after the
-          intro, instead of moving down when the intro arrives. */}
-      <Shell
-        data-app-rulers
-        data-tile-bounding-boxes={tileBoundingBoxes || undefined}
-        className="[&>:is(.ui-shell-sidebar--side-end,[data-app-toc-stripes]):not(:has(~.ui-shell-main>.ui-shell-main-body))]:invisible"
-      >
-        {/* The navigation island takes the place of the center part, so the
-            header keeps the tracks that center it. */}
-        <ShellHeader
-          $p={2}
-          $blur
-          className="text-sm grid-cols-[1fr_auto_1fr]! [&>astro-island]:col-2 [&>astro-island]:self-stretch ui-shell-max-2xl:[&>astro-island]:hidden!"
+    {/* The table of contents shows once the main body starts, after the intro,
+        instead of moving down when the intro arrives. */}
+    <Shell
+      id={APP_TOP_ID}
+      $size="lg"
+      data-app-shell
+      data-app-toc={hasToc || undefined}
+      className="[&>.ui-shell-sidebar--side-end:not(:has(~.ui-shell-main>.ui-shell-main-body))]:invisible"
+    >
+      {hasSidebar ? (
+        <ShellSidebar
+          id={APP_NAVIGATION_ID}
+          landmark="nav"
+          aria-label="Site"
+          $show="4xl"
+          $layer="transparent"
+          $border={false}
+          className="[&>astro-island]:contents!"
         >
-          {/* The global styles give islands the display of their parent, so a
-              hidden button would leave an empty flex item and its gap. */}
-          <ShellStart className="[&>astro-island]:contents!">
-            {/* Tooltip buttons are islands, which the layout script wires before
-                they hydrate. The script restores aria-expanded, so hydration
-                ignores that difference. */}
-            <TooltipButton
-              client:load
-              tooltip="Open menu"
-              aria-label="Open menu"
-              aria-expanded="false"
-              aria-controls={APP_DRAWER_ID}
-              data-shell-toggle
-              suppressHydrationWarning
-              className="ui-shell-3xl:hidden"
-            >
-              <ButtonSlot>
-                <Menu />
-              </ButtonSlot>
-            </TooltipButton>
-            {hasSidebar && (
-              <TooltipButton
-                client:load
-                tooltip="Toggle navigation"
-                aria-label="Toggle navigation"
-                aria-expanded="true"
-                aria-controls={APP_NAVIGATION_ID}
-                data-shell-toggle
-                suppressHydrationWarning
-                className="ui-shell-max-3xl:hidden"
-              >
-                <ButtonSlot>
-                  <PanelLeft />
-                </ButtonSlot>
-              </TooltipButton>
-            )}
-            <a
-              href="/"
-              aria-label="Ariakit Beta"
-              class="flex items-center gap-2 px-1"
-            >
-              <LogoIcon size="1.5em" />
-              <Logotype size="1.25em" className="ui-shell-max-xl:hidden" />
-              {/* Astro passes the text as an element, so Badge can't add the
-                  label itself. */}
-              <Badge>
-                <BadgeLabel>Beta</BadgeLabel>
-              </Badge>
-            </a>
-          </ShellStart>
-          {/* The island stays across pages and takes the links of the next
-              page. The header sizes a navigation in an element directly inside
-              it, so the island takes the place of the center part. */}
-          <AppSectionNavigation
+          <ShellSidebarHeader $p={2} $border={false}>
+            <AppLogo />
+          </ShellSidebarHeader>
+          {/* The navigation stays across pages. Its body is a child of the
+              panel, so the island must have no box. */}
+          <AppNavigation
             client:load
-            transition:persist="section-navigation"
-            links={siteLinks}
+            transition:persist="site-navigation"
+            sections={navigation}
+            links={[installLink]}
             {pathname}
           />
-          <ShellEnd>
-            <AppPlusLink current={pathname === "/plus/"} />
-            {/* The phone menu holds the theme options below 48rem. A viewport
-                query matches the outer shell, which spans the viewport. */}
-            {/* The label hides when the open panel narrows the inner shell, so
-                the button names itself. The theme buttons don't hydrate, so
-                they set the tabindex that Safari needs to focus them on click. */}
-            <Button
-              tabIndex={0}
-              aria-label="Theme"
-              aria-expanded="false"
-              aria-controls={THEME_PANEL_ID}
-              data-shell-toggle
-              className="max-md:hidden"
-            >
-              <ButtonSlot>
-                <SwatchBook />
-              </ButtonSlot>
-              <ButtonLabel className="ui-shell-max-3xl:hidden">Theme</ButtonLabel>
-            </Button>
-          </ShellEnd>
-          <div data-app-ruler-part="top" aria-hidden="true" />
-          {tileBoundingBoxes && (
-            <div data-app-ruler-selection aria-hidden="true" hidden>
-              <BoundingBox data-selected $corners />
+          {/* The navigation scrolls to the link of the page only once it
+              hydrates. Until then, this script does it, so the list doesn't move
+              after the first paint. */}
+          <script is:inline data-astro-rerun>
+            (() => {
+              const panel = document.currentScript?.parentElement;
+              const island = panel?.querySelector("astro-island[ssr]");
+              const list = island?.firstElementChild;
+              const link = island?.querySelector("[aria-current='page']");
+              if (!list || !link) return;
+              const linkRect = link.getBoundingClientRect();
+              const rect = list.getBoundingClientRect();
+              const middle = linkRect.top + linkRect.height / 2;
+              // The buttons of the sections cover both ends of the list.
+              const style = getComputedStyle(list);
+              const start = rect.top + parseFloat(style.scrollPaddingTop);
+              const end = rect.bottom - parseFloat(style.scrollPaddingBottom);
+              if (middle < end) return;
+              // scrollIntoView would also scroll the page.
+              const top = middle - (start + end) / 2;
+              list.scrollBy({ top, behavior: "instant" });
+            })();
+          </script>
+        </ShellSidebar>
+      ) : (
+        <ShellHeader $p={2} $border={false} data-app-fade>
+          {/* The logo takes at least the width of the sidebar of the other
+              pages, so a narrow window has the links in the same place too. */}
+          <ShellStart className="ui-shell-4xl:min-w-(--app-start-width)">
+            <AppLogo compact />
+          </ShellStart>
+          <ShellCenter $shrink>
+            <div class="ui-shell-max-4xl:hidden">
+              <AppSectionNavigation client:load links={siteLinks} {pathname} />
             </div>
-          )}
-        </ShellHeader>
-        {/* The theme panel restores its state before the header parses, so
-            the header toggles sync with it here instead of at the end of the
-            body. Panels after the header sync their own toggles. The client
-            router runs the script again for the header of each page. */}
-        <script is:inline data-astro-rerun>
-          (() => {
-            const toggles = document.querySelectorAll("[data-shell-toggle]");
-            for (const toggle of toggles) {
-              const id = toggle.getAttribute("aria-controls");
-              const panel = id ? document.getElementById(id) : null;
-              if (!panel) continue;
-              const open = panel.hasAttribute("data-open");
-              toggle.setAttribute("aria-expanded", String(open));
-            }
-          })();
-        </script>
-        {hasSidebar && (
-          <ShellSidebar
-            id={APP_NAVIGATION_ID}
-            landmark="nav"
-            aria-label="Site"
-            className="text-sm"
-          >
-            <PanelScript />
-            {/* Collapsible navigation fills the body through its island
-                  wrapper, which takes the display of its parent. The wrapper
-                  must not grow past the body, so the open group scrolls its
-                  links. Other navigation lets the body scroll its links. */}
-            <ShellSidebarBody
-              className={
-                collapsibleNavigation
-                  ? "flex flex-col [&>astro-island]:min-h-0 [&>astro-island]:flex-1"
-                  : undefined
-              }
-            >
-              {/* The navigation stays across the pages of a section, which
-                    list the same links. */}
-              <AppNavigation
+            <div class="min-w-0 ui-shell-4xl:hidden">
+              <AppMenu
                 client:load
-                transition:persist={`site-navigation-${section}`}
-                groups={navigation}
-                collapsible={collapsibleNavigation}
+                title={pathname === "/" ? undefined : title}
+                sections={navigation}
+                links={navigationLinks}
                 {pathname}
-                fill={collapsibleNavigation}
               />
-              {/* The navigation scrolls to the link of the page only once it
-                    hydrates. Until then, this script does it, so the list
-                    doesn't move after the first paint. */}
-              <script is:inline data-astro-rerun>
-                (() => {
-                  const island =
-                    document.currentScript?.parentElement?.querySelector(
-                      "astro-island[ssr]",
-                    );
-                  const link = island?.querySelector("[aria-current='page']");
-                  if (!link) return;
-                  const linkRect = link.getBoundingClientRect();
-                  let list = link.parentElement;
-                  while (list && list !== document.body) {
-                    const { overflowY } = getComputedStyle(list);
-                    if (overflowY === "auto" || overflowY === "scroll") {
-                      // scrollIntoView would also scroll the page.
-                      const rect = list.getBoundingClientRect();
-                      const middle = linkRect.top + linkRect.height / 2;
-                      if (middle < rect.bottom) return;
-                      const top = middle - (rect.top + rect.height / 2);
-                      list.scrollBy({ top, behavior: "instant" });
-                      return;
-                    }
-                    list = list.parentElement;
-                  }
-                })();
-              </script>
-            </ShellSidebarBody>
-            <div data-app-ruler-part="start" aria-hidden="true" />
-          </ShellSidebar>
-        )}
-        {/* Below 48rem, a drawer replaces the sidebar and the header links. */}
+            </div>
+          </ShellCenter>
+          <ShellEnd>
+            {/* A phone has it in the menu. */}
+            <div class="ui-shell-max-4xl:hidden">
+              <AppPlusLink />
+            </div>
+            {hasToc && (
+              <div class="ui-shell-4xl:hidden">
+                <AppTocMenu client:load {title} headings={tocHeadings} />
+              </div>
+            )}
+          </ShellEnd>
+        </ShellHeader>
+      )}
+      {/* The browser can paint a long page before it parses the end. Before the
+          main content, the sidebar is in place at the first paint, so the
+          content doesn't narrow and shift when it arrives. The shell places it
+          in the end column either way. It starts with the text, or behind the
+          examples. */}
+      {hasToc && (
         <ShellSidebar
-          id={APP_DRAWER_ID}
-          open={false}
-          $show="max-3xl"
+          id={APP_TOC_ID}
+          $side="end"
+          $show="4xl"
+          $from="body"
+          $border={false}
+          $layer="transparent"
           landmark="nav"
-          aria-label="Menu"
-          data-shell-transient
+          aria-label="On this page"
           className="text-sm"
         >
-          <ShellSidebarHeader $p={2} $px={3} className="justify-between">
-            <span class="font-medium">Menu</span>
-            <TooltipButton
-              client:load
-              tooltip="Close menu"
-              aria-label="Close menu"
-              aria-controls={APP_DRAWER_ID}
-              data-shell-close
-            >
-              <ButtonSlot>
-                <X />
-              </ButtonSlot>
-            </TooltipButton>
-          </ShellSidebarHeader>
-          <ShellSidebarBody>
-            {/* The menu opens at its top, where the section links are. */}
-            <AppNavigation
-              client:load
-              transition:persist={`drawer-navigation-${section ?? "site"}`}
-              links={[...drawerSections, installLink]}
-              groups={navigation}
-              collapsible={collapsibleNavigation}
-              {pathname}
-              scrollToCurrent={false}
+          <ShellSidebarBody $scrollbar="hover">
+            {/* The island stays across pages, and reads the headings of the page
+                that shows here, before its props come. */}
+            <script
+              is:inline
+              type="application/json"
+              id={APP_TOC_DATA_ID}
+              set:html={serializeStructuredData({
+                title,
+                headings: tocHeadings,
+              })}
             />
-            <div class="grid gap-6 px-3 pt-6 pb-3">
-              <span class="ak-ink-70 text-xs font-medium">Theme</span>
-              <AppThemeOptions client:load idPrefix={APP_DRAWER_ID} />
-            </div>
+            {/* The island marks the link of the section being read. The server
+                renders the links before it hydrates. */}
+            <AppToc
+              client:load
+              transition:persist="toc"
+              {title}
+              headings={tocHeadings}
+            />
           </ShellSidebarBody>
         </ShellSidebar>
-        {/* The browser can paint a long page before it parses the end.
-            Before the main content, the sidebar is in place at the first
-            paint, so the content doesn't narrow and shift when it arrives.
-            The shell places it in the end column either way. */}
-        {tocHeadings.length > 0 && (
-          <Pattern $kind="stripes" $size={3} aria-hidden data-app-toc-stripes />
-        )}
-        {tocHeadings.length > 0 && (
-          <ShellSidebar
-            id={APP_TOC_ID}
-            $side="end"
-            $show="6xl"
+      )}
+      {/* The gutter stays in rem when main sets its own text size. Firefox
+          resolves a variable that reads --spacing() against the parent's text,
+          so the gutter would differ between browsers. */}
+      <ShellMain $size={size} $p="var(--app-gutter)" $maxWidth={maxWidth}>
+        {hasSidebar && (
+          <ShellMainHeader
+            $p={2}
+            $px="0.5625rem"
+            $show="max-4xl"
             $border={false}
-            $layer="transparent"
-            landmark="nav"
-            aria-label="On this page"
-            className="text-sm"
+            data-app-fade
           >
-            <ShellSidebarBody>
-              {/* The island marks the link of the section being read. The
-                    server renders the links before it hydrates. */}
-              {/* The island stays across pages, and reads the headings of
-                    the page that shows here, before its props come. */}
-              <script
-                is:inline
-                type="application/json"
-                id={APP_TOC_DATA_ID}
-                set:html={serializeStructuredData({
-                  title,
-                  headings: tocHeadings,
-                })}
-              />
-              <AppToc
+            <ShellStart>
+              <AppLogo compact />
+            </ShellStart>
+            <ShellCenter $shrink>
+              <AppMenu
                 client:load
-                transition:persist="toc"
                 {title}
-                headings={tocHeadings}
+                sections={navigation}
+                links={navigationLinks}
+                {pathname}
               />
-              <div data-app-ruler-part="end" aria-hidden="true" />
-            </ShellSidebarBody>
-          </ShellSidebar>
+            </ShellCenter>
+            <ShellEnd>
+              {hasToc && (
+                <AppTocMenu client:load {title} headings={tocHeadings} />
+              )}
+            </ShellEnd>
+          </ShellMainHeader>
         )}
-        {/* The gutter stays in rem when main sets its own text size. Firefox
-            resolves a variable that reads --spacing() against the parent's
-            text, so the gutter would differ between browsers. The space of the
-            intro is set here, and not on the intro, because `--app-wide`
-            doesn't inherit. */}
-        <ShellMain
-          $size={size}
-          $p="var(--app-gutter)"
-          $maxWidth={maxWidth}
-          className="[--app-gutter:calc(0.875rem*(1+var(--app-wide)))] [--app-intro-space:calc(1.75rem+1.25rem*var(--app-wide))]"
-        >
-          {/* The rulers around the content. Their active parts are in the header
-              and the sidebars, with the links that they follow. See
-              rulers.css. */}
-          <ShellMainHeader data-app-ruler="top" aria-hidden $border />
-          <div data-app-ruler="start" aria-hidden="true" />
-          <div data-app-ruler="end" aria-hidden="true" />
-          <div data-app-ruler="bottom" aria-hidden="true" />
-          {/* Page content renders as direct grid items, so preview cards can
-              use main bands. */}
-          {Astro.slots.has("intro") && (
-            // The pattern of a page intro sits in the box of the intro, behind
-            // its text.
-            <ShellMainIntro
-              $py="var(--app-intro-space)"
-              className="relative isolate"
-            >
-              <slot name="intro" />
-            </ShellMainIntro>
-          )}
-          <ShellMainBody
-            className="relative gap-y-8 pb-16"
-            data-app-hero-line={heroLine || undefined}
+        {hasSidebar && (
+          // The top bar scrolls away with the page, because the site navigation
+          // has its links too. The links are in the middle of the page, as on a
+          // page without the sidebar, so the end of the bar has the width of the
+          // sidebar too.
+          <ShellMainHeader
+            $p={2}
+            $show="4xl"
+            $sticky={false}
+            $border={false}
+            className="pe-[calc(var(--app-start-width)+var(--shell-track-gutter))]!"
           >
-            {/* The examples heading is out of the flow, so it doesn't add a
-                gap. It sits a little above the gallery, where the table of
-                contents scrolls, so it reaches the top of the page before the
-                first row of examples and doesn't tie with it. The body of
-                main counts the columns of a tile gallery in this band. See
-                gallery.css. The text after the gallery starts a new part of
-                the page, so the band has space below it. The first heading of
-                the text can't add this space, because the text is in a band of
-                its own, not right beside the gallery. */}
-            {examples.length > 0 ? (
-              <GalleryBand
-                data-tile-band={tileGallery || undefined}
-                className="relative gap-y-[1.75rem] not-last:mb-(--app-intro-space)"
-              >
-                <h2 id={examplesId} class="sr-only -top-4">
-                  Examples
-                </h2>
-                <slot name="gallery" />
-              </GalleryBand>
-            ) : (
-              <slot name="gallery" />
-            )}
-            <slot />
-          </ShellMainBody>
-        </ShellMain>
-        <ShellFooter className="text-sm">
-          <ShellStart>
-            <span class="ak-ink-70">© Ariakit FZ-LLC</span>
-          </ShellStart>
-          <ShellEnd>
-            {/* The Nav doesn't hydrate, so it leaves out the scroll buttons. */}
-            <Nav
-              $layout="horizontal"
-              aria-label="Footer"
-              $p="none"
-              buttons={false}
+            <ShellCenter className="min-w-max">
+              {/* The island stays across pages and takes the links of the next
+                  page. */}
+              <AppSectionNavigation
+                client:load
+                transition:persist="section-navigation"
+                links={siteLinks}
+                {pathname}
+              />
+            </ShellCenter>
+          </ShellMainHeader>
+        )}
+        {hasSidebar && (
+          <div data-app-plus>
+            <AppPlusLink />
+          </div>
+        )}
+        {/* Page content renders as direct grid items, so preview cards can use
+            main bands. */}
+        {Astro.slots.has("intro") && (
+          <ShellMainIntro $py="var(--app-intro-space)">
+            <slot name="intro" />
+          </ShellMainIntro>
+        )}
+        {/* A drawing can put lines over the whole body, which is the closest
+            positioned element around it. See page-lines.react.tsx. */}
+        <ShellMainBody className="relative gap-y-8 pb-24">
+          {/* The examples heading is out of the flow, so it doesn't add a gap.
+              It sits a little above the gallery, where the table of contents
+              scrolls, so it reaches the top of the page before the first row of
+              examples and doesn't tie with it. The body of main counts the
+              columns of a tile gallery in this band. See gallery.css. The text
+              after the gallery starts a new part of the page, so the band has
+              space below it. The first heading of the text can't add this
+              space, because the text is in a band of its own, not right beside
+              the gallery. */}
+          {examples.length > 0 ? (
+            <GalleryBand
+              data-tile-band={tileGallery || undefined}
+              className="relative gap-y-[1.75rem] not-last:mb-(--app-intro-space)"
             >
-              {siteLinks.map((link) => (
-                <NavLink href={link.href}>{link.label}</NavLink>
-              ))}
-            </Nav>
-          </ShellEnd>
-        </ShellFooter>
-      </Shell>
+              {railLines.length > 0 && (
+                <div aria-hidden="true" data-app-toc-strip>
+                  <div data-app-toc-rail>
+                    {railLines.map(({ level }) => (
+                      <span data-level={level} data-app-toc-amount />
+                    ))}
+                  </div>
+                </div>
+              )}
+              <h2 id={examplesId} class="sr-only -top-4">
+                Examples
+              </h2>
+              <slot name="gallery" />
+            </GalleryBand>
+          ) : (
+            <slot name="gallery" />
+          )}
+          <slot />
+        </ShellMainBody>
+      </ShellMain>
+      <AppFooter sections={navigation} links={navigationLinks} />
     </Shell>
-    <script is:inline data-astro-rerun>
-      // The shell renders without hydration. Panel scripts restore the saved
-      // panel choices earlier. This script syncs the toggles and wires the
-      // panels. The client router runs it again for the shell of each page.
-      (() => {
-        // The document outlives the page, so its listeners go with the page.
-        const page = new AbortController();
-        document.addEventListener("astro:before-swap", () => page.abort(), {
-          once: true,
-        });
-        /**
-         * @param {string} key
-         * @param {string | null} value
-         */
-        const write = (key, value) => {
-          try {
-            if (value == null) {
-              localStorage.removeItem(key);
-            } else {
-              localStorage.setItem(key, value);
-            }
-          } catch {}
-        };
-        // The worker Element type adds an append, so HTMLElement is not a
-        // ParentNode. Document and HTMLElement both have querySelectorAll.
-        /**
-         * @param {Document | HTMLElement} parent
-         * @param {string} selector
-         */
-        const queryAll = (parent, selector) =>
-          [...parent.querySelectorAll(selector)].filter(
-            (element) => element instanceof HTMLElement,
-          );
-        /** @param {Element} element */
-        const getControlled = (element) => {
-          const id = element.getAttribute("aria-controls");
-          return id ? document.getElementById(id) : null;
-        };
-
-        // Shell panels
-        /**
-         * @param {HTMLElement} panel
-         * @param {boolean} open
-         */
-        const setOpen = (panel, open) => {
-          panel.toggleAttribute("data-open", open);
-          const selector = `[data-shell-toggle][aria-controls="${panel.id}"]`;
-          const toggles = queryAll(document, selector);
-          for (const toggle of toggles) {
-            toggle.setAttribute("aria-expanded", String(open));
-          }
-          // A closing panel hides the focused element when it contains it, so
-          // focus moves back to the visible toggle.
-          if (!open && panel.contains(document.activeElement)) {
-            toggles.find((toggle) => toggle.checkVisibility())?.focus();
-          }
-          if (panel.hasAttribute("data-shell-transient")) return;
-          write(`app-panel:${panel.id}`, String(open));
-        };
-        document.addEventListener(
-          "keydown",
-          (event) => {
-            if (event.key !== "Escape") return;
-            if (event.defaultPrevented) return;
-            const selector = "[data-shell-transient][data-open]";
-            for (const panel of queryAll(document, selector)) {
-              setOpen(panel, false);
-            }
-          },
-          { signal: page.signal },
-        );
-        for (const toggle of queryAll(document, "[data-shell-toggle]")) {
-          const panel = getControlled(toggle);
-          if (!panel) continue;
-          const open = panel.hasAttribute("data-open");
-          toggle.setAttribute("aria-expanded", String(open));
-          toggle.addEventListener("click", () => {
-            const open = !panel.hasAttribute("data-open");
-            setOpen(panel, open);
-            // Focus moves to the close button of a panel that its toggle
-            // opens.
-            if (!open) return;
-            queryAll(panel, "[data-shell-close]")[0]?.focus();
-          });
-        }
-        for (const close of queryAll(document, "[data-shell-close]")) {
-          const panel = getControlled(close);
-          if (!panel) continue;
-          close.addEventListener("click", () => setOpen(panel, false));
-        }
-      })();
-    </script>
   </body>
 </html>

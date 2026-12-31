@@ -1,0 +1,53 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The crosshairs of the site: a bounding box with a crosshair on each corner in
+   place of its square. The box, its outline, and the place of the corners come
+   from bounding-box.css. See crosshair.react.tsx. */
+
+:root {
+  /* How far each arm of a crosshair reaches past the line that it's on. */
+  --crosshair-arm: 6px;
+}
+
+[data-crosshair] {
+  --bounding-box-corner: calc(
+    var(--bounding-box-line) + 2 * var(--crosshair-arm)
+  );
+  /* Stronger than the outline, so the corners stand out from the lines. */
+  --crosshair-color: color-mix(in oklab, var(--ak-text) 55%, var(--ak-layer));
+
+  &[data-selected] {
+    --crosshair-color: var(--ak-edge);
+  }
+
+  &::before,
+  &::after {
+    background: var(--crosshair-color);
+    /* The two arms of the crosshair at the top, and of the one at the bottom. */
+    mask:
+      linear-gradient(#000, #000) top / var(--bounding-box-line)
+        var(--bounding-box-corner) no-repeat,
+      linear-gradient(#000, #000) left 0 top var(--crosshair-arm) / 100%
+        var(--bounding-box-line) no-repeat,
+      linear-gradient(#000, #000) bottom / var(--bounding-box-line)
+        var(--bounding-box-corner) no-repeat,
+      linear-gradient(#000, #000) left 0 bottom var(--crosshair-arm) / 100%
+        var(--bounding-box-line) no-repeat;
+  }
+}
+
+/* The crosshairs hide in forced colors, so the box draws a line of its own in
+   the same place. */
+@media (forced-colors: active) {
+  /* The outline of the focus wins. */
+  [data-crosshair-box]:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+  }
+}

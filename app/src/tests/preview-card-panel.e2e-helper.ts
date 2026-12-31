@@ -43,6 +43,11 @@ export function getCode(card: Locator) {
   return card.getByRole("region", { name: "Code", exact: true });
 }
 
+/** The scroll area with the code of the panel, also in a card with its code. */
+export function getPanelCode(card: Locator) {
+  return getCode(card.locator("[data-preview-card]"));
+}
+
 /** Opens the panel of a card at its code, and waits for the code. */
 export async function openCode(card: Locator) {
   await getCodeButton(card).click();
