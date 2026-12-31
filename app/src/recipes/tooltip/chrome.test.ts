@@ -31,11 +31,10 @@ test("keeps the tooltip open while the pointer moves over it", async () => {
     12,
   );
   // Ariakit hides a tooltip in a 0ms timer after a move outside of it. A
-  // closing tooltip then stays displayed for its 250ms exit transition and for
-  // its 250ms display transition after Ariakit hides it. The wait crosses the
-  // frames of the timer and both transitions.
+  // closing tooltip then stays displayed for its 120ms exit transition. The
+  // wait crosses the frames of the timer and the transition.
   await flushFrames();
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  await new Promise((resolve) => setTimeout(resolve, 150));
   // A retrying assertion would also pass if the tooltip hid and showed again.
   expect(tooltip.element()).toBeVisible();
 });

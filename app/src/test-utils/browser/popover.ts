@@ -112,3 +112,36 @@ export function trackOpeningFocusMotion() {
     requestAnimationFrame(sample);
   });
 }
+
+/**
+ * Returns how much of its way a popup covers in the first frame of its next
+ * opening or closing, from `0` to `1`. Call it before the action that opens or
+ * closes the popup, and await the result after that action. It moves the
+ * transition to the end of a 60 Hz frame, so a slow runner doesn't change the
+ * result.
+ */
+export function trackFirstFrameProgress() {
+  return new Promise<number>((resolve) => {
+    const onTransitionRun = (event: TransitionEvent) => {
+      const popup = event.target;
+      if (event.propertyName !== "opacity") return;
+      if (!(popup instanceof HTMLElement)) return;
+      if (!popup.matches("[role='dialog']")) return;
+      const transition = popup
+        .getAnimations()
+        .find(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === "opacity",
+        );
+      if (!transition) return;
+      document.removeEventListener("transitionrun", onTransitionRun);
+      transition.currentTime = 0;
+      const start = Number(getComputedStyle(popup).opacity);
+      transition.currentTime = 1000 / 60;
+      const end = Number(getComputedStyle(popup).opacity);
+      resolve(Math.abs(end - start));
+    };
+    document.addEventListener("transitionrun", onTransitionRun);
+  });
+}

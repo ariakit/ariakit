@@ -17,6 +17,9 @@
   /* $maxWidth and $height set these channels inline, so they win over the
      defaults. */
   --dialog-max-width: --spacing(100);
+  /* Close with the backdrop, which covers the whole viewport and would seem to
+     jump in the time of a popover. */
+  --popover-close-duration: 200ms;
   position: fixed;
   inset: var(--dialog-inset);
   height: var(--dialog-height);
@@ -55,12 +58,15 @@
     }
   }
 
-  /* Slide side sheets by their width plus the inset. Use the popover opening
-     curve without scaling. */
+  /* Slide side sheets by their width plus the inset, without scaling. They
+     travel far, so in the time of a popover the first frame would show a
+     jump. */
   &:where(.ui-dialog--sheet) {
     --dialog-height: var(--dialog-max-height);
     --dialog-inset: --spacing(2);
     --popover-hidden-scale: 100%;
+    --popover-open-duration: 300ms;
+    --popover-close-duration: 240ms;
 
     @variant ui-open {
       @variant starting {

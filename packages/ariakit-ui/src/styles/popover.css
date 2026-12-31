@@ -41,8 +41,10 @@
   /* Use utilities so transition-none still works. Each state sets its duration.
      Include translate for sliding extensions such as side sheets. */
   @apply transition-[overlay,display,scale,translate,opacity];
-  /* Keep the browser easing curve when closing. */
-  @apply ease-[ease];
+  /* Start fast so opening and closing don't feel late. Slow to a stop without
+     overshoot so the focused field or button doesn't move after the popup
+     appears open. */
+  @apply ease-out;
   z-index: 10;
   transition-behavior: allow-discrete;
   /* Use the Ariakit anchor origin when supplied; native popovers retain the
@@ -59,15 +61,17 @@
     /* Reset the scale on each popup so nested ones don't inherit it. Zero
        specificity lets extenders set --popover-hidden-scale. */
     --popover-hidden-scale: 95%;
+    /* Zero specificity lets extenders that cover or travel a larger area set
+       longer durations. */
+    --popover-open-duration: 150ms;
+    --popover-close-duration: 120ms;
     /* Give content such as code blocks the height inside the padding and
        borders. Zero specificity lets dialogs supply their own height. */
     --scrollport-height: calc(var(--popover-available-height,100dvh) - 2 * (var(--ak-frame-padding,0px) + var(--ak-frame-border,0px)));
   }
 
   @variant ui-open {
-    /* Slow to a stop without overshoot so the focused field or button doesn't
-       move after the popup appears open. */
-    @apply duration-150 ease-out;
+    @apply duration-(--popover-open-duration);
 
     @variant starting {
       scale: var(--popover-hidden-scale);
@@ -83,7 +87,7 @@
   }
 
   @variant ui-closed {
-    @apply duration-250;
+    @apply duration-(--popover-close-duration);
     scale: var(--popover-hidden-scale);
     opacity: 0;
   }
@@ -98,6 +102,11 @@
 
   @variant ui-closed {
     @variant ui-backdrop {
+      /* A native backdrop leaves the page with its popup, so it fades in the
+         same time. An Ariakit backdrop is a sibling of the popup and can't read
+         its variable, so it takes the time of a dialog, unless a popup around
+         both sets another one. */
+      @apply duration-[var(--popover-close-duration,200ms)];
       opacity: 0;
     }
   }
