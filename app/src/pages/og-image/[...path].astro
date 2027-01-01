@@ -9,10 +9,23 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
-import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
-import { getFramework } from "#app/lib/framework.ts";
+// The page that _generate-images.ts takes a picture of. Only the development
+// server has it. Its styles are in this file and not in utilities, because the
+// stylesheet of the site would hold those.
+
 import "#app/styles/global.css";
-import "@fontsource-variable/geist";
+import { highlight } from "@ariakit/ui/utils/highlight.server";
+import { invariant } from "@ariakit/utils";
+import { getCollection } from "astro:content";
+import { CodeBox } from "#app/components/code-fence.react.tsx";
+import { CrosshairBox } from "#app/components/crosshair.react.tsx";
+import GeistFont from "#app/components/geist-font.astro";
+import { Marked } from "#app/components/plus-landing/parts.react.tsx";
+import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
+import { getEntryExamples } from "#app/lib/gallery.ts";
+import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
+import type { Source } from "#app/lib/source.ts";
+import { CodeBlockCode } from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 import { getOGImageItems } from "./api.ts";
 
 export async function getStaticPaths() {
@@ -23,36 +36,354 @@ export async function getStaticPaths() {
   }));
 }
 
-const { title, framework, type } = Astro.props;
+const {
+  look,
+  id = "",
+  framework = "react",
+  title = "Ariakit",
+  description,
+} = Astro.props;
+
+/** The recipes whose first examples show for the whole site. */
+const HOME_RECIPES = ["dialog", "tabs", "carousel", "slider"];
+const MAX_TILES = 4;
+
+/**
+ * The component pages whose example has a popup, and how it opens. Their
+ * previews have no `open` setting, because it would also open the popup in the
+ * navigation card.
+ */
+const POPUPS: Record<string, "click" | "hover"> = {
+  combobox: "click",
+  dialog: "click",
+  disclosure: "click",
+  hovercard: "hover",
+  menu: "click",
+  menubar: "click",
+  popover: "click",
+  select: "click",
+  tooltip: "hover",
+};
+
+async function getRecipeExamples(id: string) {
+  const recipes = await getCollection("recipes");
+  const entry = recipes.find((recipe) => recipe.id === id);
+  invariant(entry, `There is no recipe ${id}.`);
+  return getEntryExamples({ entry, framework, recipes });
+}
+
+type Example = Awaited<ReturnType<typeof getRecipeExamples>>[number];
+
+/** The examples that fill the tiles. */
+function getTileExamples(examples: Example[]) {
+  // The script can't measure a page from the origin of the Next.js app.
+  const pages = examples.filter(
+    (example) => !isNextjsPreviewId(example.previewId),
+  );
+  // A tile shows only the top of an example that fills the screen.
+  const parts = pages.filter((example) => !example.fullscreen);
+  const fitting = parts.length >= MAX_TILES - 1 ? parts : pages;
+  return fitting.slice(0, MAX_TILES);
+}
+
+async function getHomeExamples() {
+  const examples = await Promise.all(HOME_RECIPES.map(getRecipeExamples));
+  return examples.flatMap((examples) => getTileExamples(examples).slice(0, 1));
+}
+
+async function getComponentCode() {
+  const sources = import.meta.glob<Source>(
+    "/src/docs/components/*/index.{react,solid}.tsx",
+    { query: "?source", import: "default" },
+  );
+  const path = `/src/docs/components/${id}/index.${framework}.tsx`;
+  const source = await sources[path]?.();
+  invariant(source?.componentCode, `${path} has no code to show.`);
+  return highlight(source.componentCode, "tsx").html;
+}
+
+const examples = look === "recipe" ? await getRecipeExamples(id) : [];
+const tiles =
+  look === "home" ? await getHomeExamples() : getTileExamples(examples);
+const code = look === "component" ? await getComponentCode() : undefined;
+const previews = `/${framework}/previews`;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>{title ?? "Ariakit"}</title>
+    <title>{title}</title>
+    <GeistFont />
   </head>
   <body>
-    <div
-      data-og-image
-      style="
-        width: 600px;
-        height: 315px;
-        padding: 40px;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 16px;
-      "
-    >
-      <LogoIcon size="2em" />
-      <Logotype size="1.25em" />
-      {framework && (
-        <p>
-          {getFramework(framework).label} {type}
-        </p>
+    <div data-og-image class:list={["ak-layer ak-layer-canvas", look]}>
+      {(look === "home" || look === "recipe") && (
+        <>
+          <CrosshairBox>
+            <div class="intro">
+              <div class="logo">
+                <LogoIcon size="1.25em" />
+                <Logotype size="1em" />
+                {examples.length > 1 && (
+                  <span class="count">{examples.length} examples</span>
+                )}
+              </div>
+              {look === "home" ? (
+                <p class="tagline">
+                  Accessible components, styles, and recipes for your next web
+                  app
+                </p>
+              ) : (
+                <h1 data-fit="337">{title}</h1>
+              )}
+            </div>
+          </CrosshairBox>
+          {tiles.map((example) => (
+            <CrosshairBox>
+              <div class="tile" data-max-scale="0.75">
+                <iframe
+                  title={example.title}
+                  src={`${previews}/${example.previewId}/`}
+                  data-fullscreen={example.fullscreen || undefined}
+                />
+              </div>
+            </CrosshairBox>
+          ))}
+        </>
       )}
-      {title && <h1>{title}</h1>}
+
+      {code && (
+        <>
+          <CrosshairBox>
+            <div class="intro">
+              <div class="logo">
+                <LogoIcon size="1.25em" />
+                <Logotype size="1em" />
+              </div>
+              <h1 data-fit="195">{title}</h1>
+            </div>
+          </CrosshairBox>
+          <CrosshairBox>
+            <div class="tile">
+              <iframe
+                title={title}
+                src={`${previews}/components/${id}/`}
+                data-popup={POPUPS[id]}
+              />
+            </div>
+          </CrosshairBox>
+          <div class="code">
+            <CodeBox>
+              <CodeBlockCode $lighten={false} html={code} aria-label="Code" />
+            </CodeBox>
+          </div>
+        </>
+      )}
+
+      {(look === "plus" || look === "text") && (
+        <>
+          <div class="logo">
+            <LogoIcon size="1.2em" />
+            <Logotype size="1em" />
+          </div>
+          {look === "plus" ? (
+            <h1>
+              Let <Marked>your agent</Marked>
+              <br />
+              build it
+            </h1>
+          ) : (
+            <div class="band">
+              <CrosshairBox active>
+                <h1 data-fit="500">{title}</h1>
+              </CrosshairBox>
+            </div>
+          )}
+          {description && <p class="description">{description}</p>}
+        </>
+      )}
     </div>
   </body>
 </html>
+
+<style>
+  body {
+    overflow: hidden;
+  }
+
+  [data-og-image] {
+    position: relative;
+    width: 600px;
+    height: 315px;
+    overflow: clip;
+    font-size: 16px;
+  }
+
+  h1 {
+    width: max-content;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .tile {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+
+    /* The size of the page before the script scales it to the tile. An example
+       that is as wide as its page gets smaller in a wider one. */
+    & iframe {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 400px;
+      height: 640px;
+      border: 0;
+      transform-origin: 0 0;
+    }
+
+    /* A page that fills the screen, such as an app shell, has the shape of its
+       tile. */
+    & iframe[data-fullscreen] {
+      width: 600px;
+      height: calc(600px * 136 / 186);
+    }
+  }
+
+  .intro {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    padding: 16px 18px 15px;
+  }
+
+  /* The name over two cells, and one example in each other cell. The crosshair
+     boxes share the lines in the gaps between them. */
+  .home,
+  .recipe {
+    display: grid;
+    grid-template: repeat(2, 136px) / repeat(3, 186px);
+    gap: 1px;
+    place-content: center;
+
+    & > :global(:first-child) {
+      grid-column: span 2;
+    }
+
+    & h1 {
+      font-size: 56px;
+    }
+  }
+
+  .home .logo {
+    font-size: 36px;
+  }
+
+  .tagline {
+    font-size: 21px;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .count {
+    margin-inline-start: auto;
+    font-size: 15px;
+    opacity: 0.65;
+  }
+
+  /* The code goes out of the picture at the right, as its lines are long. */
+  .component {
+    display: grid;
+    grid-template: 119px 154px / 231px 400px;
+    gap: 1px;
+    align-content: center;
+    padding-inline-start: 21px;
+
+    & h1 {
+      font-size: 42px;
+    }
+  }
+
+  .code {
+    position: relative;
+    display: grid;
+    grid-area: 1 / 2 / span 2;
+    min-height: 0;
+
+    & :global(.ui-code-block) {
+      height: 274px;
+      padding-block-start: 8px;
+      overflow: clip;
+    }
+
+    /* Long code fades out at the bottom. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 40px;
+      background: linear-gradient(transparent, var(--ak-layer));
+    }
+
+    & :global(pre) {
+      font-size: 12px;
+      line-height: 19px;
+    }
+  }
+
+  .text,
+  .plus {
+    & .logo {
+      position: absolute;
+      inset: 28px auto auto 36px;
+      font-size: 20px;
+    }
+  }
+
+  .plus h1 {
+    position: absolute;
+    inset: 84px auto auto 36px;
+    font-size: 68px;
+    line-height: 1.14;
+  }
+
+  .text {
+    padding-block-start: 88px;
+  }
+
+  /* The lines of the box go to the edges of the picture. */
+  .band {
+    display: flex;
+    padding-inline-start: 36px;
+    box-shadow: 0 0 0 1px var(--ak-edge);
+
+    & h1 {
+      padding: 4px 12px 14px;
+      font-size: 92px;
+    }
+  }
+
+  /* The bottom 40 pixels stay empty under two lines, because X writes the title
+     of the page there. */
+  .description {
+    margin: 24px 60px 0 48px;
+    font-size: 17px;
+    line-height: 1.4;
+    text-wrap: balance;
+    opacity: 0.7;
+  }
+</style>
+
+<script>
+  import "./_show-examples.ts";
+</script>

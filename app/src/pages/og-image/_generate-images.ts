@@ -7,13 +7,15 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import pixelmatch from "pixelmatch";
-import type { Page, Response } from "playwright";
+import type { Page, Request, Response } from "playwright";
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
-import { getFramework } from "#app/lib/framework.ts";
+import sharp from "sharp";
 import type { OGImageItem } from "./api.ts";
 
 const BASE_URL = process.env.OG_IMAGE_BASE_URL ?? "http://localhost:4321";
@@ -26,19 +28,51 @@ const MAX_DIFF_PIXEL_RATIO = 0.001;
 const MAX_BLANK_PIXEL_RATIO = 0.995;
 const MAX_SCREENSHOT_ATTEMPTS = 3;
 const CONCURRENCY = 4;
+const VIEWPORT = { width: 600, height: 315 };
+const IMAGE_WIDTH = 1200;
+// Chrome leaves out the thin lines of an example that is scaled down to its
+// tile, so the screenshot is larger than the image.
+const DEVICE_SCALE_FACTOR = 4;
 
-function getServerError(response: Response) {
-  const status = response.status();
-  if (status < 500) return;
-  return `${status} ${response.request().method()} ${response.url()}`;
+function isImageRequest(request: Request) {
+  return request.resourceType() === "image";
 }
 
-function assertNoServerErrors(item: OGImageItem, serverErrors: string[]) {
-  if (!serverErrors.length) return;
+function getResponseError(response: Response) {
+  const status = response.status();
+  const request = response.request();
+  // An example without one of its photos still renders.
+  if (status < (isImageRequest(request) ? 400 : 500)) return;
+  return `${status} ${request.method()} ${response.url()}`;
+}
+
+/** Adds an error when an image arrives, but can't be drawn. */
+async function checkImage(response: Response, errors: string[]) {
+  if (!isImageRequest(response.request())) return;
+  // Some responses have no body, such as a redirect.
+  const body = await response.body().catch(() => null);
+  if (!body) return;
+  try {
+    // This reads all pixels, so it also fails when a part of the image is
+    // missing.
+    await sharp(body).stats();
+  } catch {
+    errors.push(`Broken image ${response.url()}`);
+  }
+}
+
+function getRequestError(request: Request) {
+  if (!isImageRequest(request)) return;
+  const errorText = request.failure()?.errorText;
+  // The page itself cancels a request, such as when it replaces a photo.
+  if (errorText === "net::ERR_ABORTED") return;
+  return `${errorText} ${request.method()} ${request.url()}`;
+}
+
+function assertNoErrors(item: OGImageItem, errors: string[]) {
+  if (!errors.length) return;
   throw new Error(
-    `Server errors while rendering ${item.path}:\n${[
-      ...new Set(serverErrors),
-    ].join("\n")}`,
+    `Errors while rendering ${item.path}:\n${[...new Set(errors)].join("\n")}`,
   );
 }
 
@@ -77,22 +111,20 @@ function isBlankImage(buffer: Buffer) {
   return matchingPixels / totalPixels >= MAX_BLANK_PIXEL_RATIO;
 }
 
-function getExpectedText(item: OGImageItem) {
-  if (item.title) {
-    return item.title;
-  }
-  if (item.framework) {
-    return getFramework(item.framework).label;
-  }
-  return undefined;
+async function hasSameText(newBuffer: Buffer, existingBuffer: Buffer) {
+  const newImage = await sharp(newBuffer).metadata();
+  const existingImage = await sharp(existingBuffer).metadata();
+  return isDeepStrictEqual(newImage.exif, existingImage.exif);
 }
 
-function isWithinTolerance(newBuffer: Buffer, existingPath: string) {
+async function isWithinTolerance(newBuffer: Buffer, existingPath: string) {
   if (!fs.existsSync(existingPath)) return false;
   try {
     const existingBuffer = fs.readFileSync(existingPath);
     // Byte-identical files need no further comparison.
     if (Buffer.compare(newBuffer, existingBuffer) === 0) return true;
+    // Another number of examples changes fewer pixels than the tolerance.
+    if (!(await hasSameText(newBuffer, existingBuffer))) return false;
     const existingPng = PNG.sync.read(existingBuffer);
     const newPng = PNG.sync.read(newBuffer);
     if (
@@ -158,8 +190,10 @@ async function assertNoErrorOverlay(page: Page, item: OGImageItem) {
 async function waitForImageReady(page: Page, item: OGImageItem) {
   await page.waitForLoadState("load");
   await assertNoErrorOverlay(page, item);
-  await page.waitForSelector("[data-og-image]");
-  const expectedText = getExpectedText(item);
+  // The page sets the attribute when its examples keep their size. See
+  // _show-examples.ts.
+  await page.waitForSelector("[data-og-image][data-ready]");
+  const expectedText = item.title;
   if (expectedText) {
     await page.waitForFunction(
       (text) => document.body.textContent?.includes(text) ?? false,
@@ -167,7 +201,6 @@ async function waitForImageReady(page: Page, item: OGImageItem) {
     );
   }
   await page.evaluate(async () => {
-    await document.fonts.ready;
     await new Promise((resolve) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(resolve);
@@ -180,31 +213,57 @@ async function waitForImageReady(page: Page, item: OGImageItem) {
 async function screenshotImage(page: Page, item: OGImageItem, url: string) {
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_SCREENSHOT_ATTEMPTS; attempt += 1) {
-    const serverErrors: string[] = [];
+    const errors: string[] = [];
+    const imageChecks: Promise<void>[] = [];
     const handleResponse = (response: Response) => {
-      const error = getServerError(response);
+      const error = getResponseError(response);
       if (error) {
-        serverErrors.push(error);
+        errors.push(error);
+        return;
+      }
+      imageChecks.push(checkImage(response, errors));
+    };
+    const handleRequestFailed = (request: Request) => {
+      const error = getRequestError(request);
+      if (error) {
+        errors.push(error);
       }
     };
     try {
       page.on("response", handleResponse);
+      page.on("requestfailed", handleRequestFailed);
       const response = await page.goto(url, { waitUntil: "load" });
       if (response) {
         handleResponse(response);
       }
-      assertNoServerErrors(item, serverErrors);
+      assertNoErrors(item, errors);
       await waitForImageReady(page, item);
-      const buffer = await page.screenshot({ type: "png", timeout: 60_000 });
-      assertNoServerErrors(item, serverErrors);
-      if (!isBlankImage(buffer)) {
-        return buffer;
-      }
+      const screenshot = await page.screenshot({
+        type: "png",
+        // An example that moves would give another image on each run.
+        animations: "disabled",
+        timeout: 60_000,
+      });
+      await Promise.all(imageChecks);
+      assertNoErrors(item, errors);
+      // The text leaves out the examples, because they are in frames.
+      const text = await page.locator("[data-og-image]").innerText();
+      // The metadata can hold only ASCII text, which a hash always is.
+      const textHash = createHash("sha256").update(text).digest("hex");
+      const buffer = await sharp(screenshot)
+        // Git keeps each version of an image. The softer edges of this kernel
+        // and fewer colors take less than a third of the space.
+        .resize({ width: IMAGE_WIDTH, kernel: "mitchell" })
+        .png({ palette: true, quality: 95 })
+        .withExif({ IFD0: { ImageDescription: textHash } })
+        .toBuffer();
+      if (!isBlankImage(buffer)) return buffer;
       lastError = undefined;
     } catch (error) {
       lastError = error;
     } finally {
       page.off("response", handleResponse);
+      page.off("requestfailed", handleRequestFailed);
     }
     if (attempt < MAX_SCREENSHOT_ATTEMPTS) {
       await page.waitForTimeout(500 * attempt);
@@ -224,7 +283,7 @@ async function generateImage(page: Page, item: OGImageItem) {
     const buffer = await screenshotImage(page, item, url);
     const relativePath = path.relative(PUBLIC_DIR, imagePath);
 
-    if (isWithinTolerance(buffer, imagePath)) {
+    if (await isWithinTolerance(buffer, imagePath)) {
       console.log(`⏭️  Skipped ${relativePath} (within tolerance)`);
     } else {
       fs.mkdirSync(path.dirname(imagePath), { recursive: true });
@@ -254,13 +313,19 @@ function removeStaleImages(items: OGImageItem[]) {
 
 async function main() {
   console.log("🔥 Generating OG images");
-  // Use the full Chromium channel because headless-shell produces incorrect OG
-  // image captures for the repeated thumbnail strip on newer Playwright.
-  const browser = await chromium.launch({ channel: "chromium" });
+  // Use the full Chromium channel, because headless-shell produced incorrect
+  // captures of images that repeat the same parts.
+  const browser = await chromium.launch({
+    channel: "chromium",
+    // With the scale of the context alone, the first text of a new tab is half
+    // a pixel lower in some runs.
+    args: [`--force-device-scale-factor=${DEVICE_SCALE_FACTOR}`],
+  });
   const context = await browser.newContext({
-    viewport: { width: 600, height: 315 },
-    deviceScaleFactor: 2,
+    viewport: VIEWPORT,
+    deviceScaleFactor: DEVICE_SCALE_FACTOR,
     colorScheme: "dark",
+    reducedMotion: "reduce",
   });
   try {
     const items = await getItemsToGenerate();
