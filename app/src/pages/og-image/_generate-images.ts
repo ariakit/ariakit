@@ -46,6 +46,21 @@ function getResponseError(response: Response) {
   return `${status} ${request.method()} ${response.url()}`;
 }
 
+/** Adds an error when an image arrives, but can't be drawn. */
+async function checkImage(response: Response, errors: string[]) {
+  if (!isImageRequest(response.request())) return;
+  // Some responses have no body, such as a redirect.
+  const body = await response.body().catch(() => null);
+  if (!body) return;
+  try {
+    // This reads all pixels, so it also fails when a part of the image is
+    // missing.
+    await sharp(body).stats();
+  } catch {
+    errors.push(`Broken image ${response.url()}`);
+  }
+}
+
 function getRequestError(request: Request) {
   if (!isImageRequest(request)) return;
   const errorText = request.failure()?.errorText;
@@ -199,11 +214,14 @@ async function screenshotImage(page: Page, item: OGImageItem, url: string) {
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_SCREENSHOT_ATTEMPTS; attempt += 1) {
     const errors: string[] = [];
+    const imageChecks: Promise<void>[] = [];
     const handleResponse = (response: Response) => {
       const error = getResponseError(response);
       if (error) {
         errors.push(error);
+        return;
       }
+      imageChecks.push(checkImage(response, errors));
     };
     const handleRequestFailed = (request: Request) => {
       const error = getRequestError(request);
@@ -226,6 +244,7 @@ async function screenshotImage(page: Page, item: OGImageItem, url: string) {
         animations: "disabled",
         timeout: 60_000,
       });
+      await Promise.all(imageChecks);
       assertNoErrors(item, errors);
       // The text leaves out the examples, because they are in frames.
       const text = await page.locator("[data-og-image]").innerText();
