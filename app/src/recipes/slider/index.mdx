@@ -4,6 +4,7 @@ category: forms
 icon: sliders-horizontal
 ---
 
+import KeysDetail from "#app/components/drawing/slider/keys-detail.react.tsx";
 import ThumbDetail from "#app/components/drawing/slider/thumb-detail.react.tsx";
 
 ## The thumb stays inside the track
@@ -62,9 +63,12 @@ People can’t set an exact number by feel. Use a `SliderValueInput` in place of
 
 ## Accessibility
 
+The arrow keys change the value by one step. Page Up and Page Down, or an arrow key with Shift, change it by a tenth of the range. Home and End go to the limits. The focus stays on the slider, as in the [slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/). Press the keys to see where the thumb goes and what people hear. Each screen reader has its own words and order.
+
+<KeysDetail client:visible />
+
 - **Name:** `SliderLabel` names the slider. Without a `SliderField`, set `aria-label`.
-- **Value:** screen readers read the text from `format`. They don’t read the text of a function in `SliderValue`, or the marks, so don’t put a meaning only there.
-- **Keys:** the arrow keys change the value by one step, and with Shift by a tenth of the range. Page Up and Page Down do the same as Shift, and Home and End go to the limits. This is the [slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
+- **Value:** with `format`, screen readers read the same text as people see, such as a number with its unit. They don’t read the text of a function in `SliderValue`, or the marks, so don’t put a meaning only there.
 - **Two thumbs:** a range has two inputs, and each one is a Tab stop. Their names are Minimum and Maximum. Give them names that fit, such as Lowest price, and translate them.
 - **Dragging:** a click on the track also moves the thumb, so nobody [has to drag](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html).
 - **Contrast:** the white thumb has a gray edge on a light surface, so it shows the value even when the fill has a light color. With text inside the track, no thumb shows at rest, so the fill has to stand out from the track.

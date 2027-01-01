@@ -667,7 +667,7 @@ While the packages are still in `v0`, mark minor and patch changes as `patch` an
 Added `MyComponent` component.
 ```
 
-Once the change lands on `main`, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
+Once the change lands on `main`, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR and the tests of the packages and the app pass for its commit on `main`, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
 
 The `ariakit` package in `packages/ariakit` is a beta. It gets changesets as every other package, but there, `patch` and `minor` both make the next beta, such as `3.0.0-beta.2`. A `major` changeset ends the beta and releases version `3.0.0`.
 

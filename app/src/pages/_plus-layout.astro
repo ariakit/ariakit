@@ -18,6 +18,7 @@ import { PlusPage } from "#app/components/plus-page/plus-page.react.tsx";
 import type { ServedPage } from "#app/lib/plus-page.ts";
 import type { Place } from "#app/lib/plus-place.ts";
 import { getSignInStep } from "#app/lib/plus-place.ts";
+import { sitePages } from "#app/lib/site-pages.ts";
 import Layout from "./_layout.astro";
 
 interface Props {
@@ -50,7 +51,7 @@ const { corner, license } = getServedFrame(served);
     question of a program. */}
 <Layout {title} {license} signInHref={corner.signInHref}>
   <Fragment slot="meta">
-    <Meta {title} />
+    <Meta {title} pagePath={isPublic ? sitePages.plus.pagePath : undefined} />
     {!isPublic && <meta name="robots" content="noindex" />}
   </Fragment>
   <PlusCorner slot="corner" client:load served={corner} />
