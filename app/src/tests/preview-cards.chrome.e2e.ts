@@ -6,7 +6,7 @@ import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import { getCard } from "./preview-card-panel.e2e-helper.ts";
 import {
-  COMBOBOX_GROUP_GUIDE,
+  GROUPED_OPTIONS_GUIDE,
   getExampleBox,
   getPreviewViewport,
   getViewportEdge,
@@ -219,12 +219,12 @@ test("inline previews judge the direction of a whole wheel gesture", async ({
 test("preview card frames judge the direction of a whole wheel gesture", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const frame = await waitForFrameHydration(iframe);
   // The card activates the frame for the page, so it waits for the card to
   // hydrate too, which can come after the frame.
-  await waitForShownFrame(page, "Combobox Group");
+  await waitForShownFrame(page, "Grouped Options");
   const html = frame.locator("html");
   await widenExample(frame.locator("body"));
   await expect
@@ -852,8 +852,8 @@ test("a preview card without room to resize fills the card once it's wider", asy
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 900 });
-  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
-  const region = await getCard(page, "Combobox Group");
+  await gotoAndSettle(page, GROUPED_OPTIONS_GUIDE);
+  const region = await getCard(page, "Grouped Options");
   const handle = region.getByRole("separator", { name: "Resize preview" });
   // The full width is less than the narrowest width that the handle sets.
   await expect(handle).toHaveAttribute("aria-valuemax", "316");

@@ -1,0 +1,4 @@
+{
+  "title": "Async Results",
+  "description": "An address search that asks a server while people type, with TanStack Query. It waits for a pause in the typing, cancels old requests, narrows the last results until the next ones arrive, and tells the state in a line with role=\"status\". A choice fills in the street, the city, and the postcode. Use it when the options come from a request, and use match-sorter as in the main Combobox when the browser has the whole list."
+}

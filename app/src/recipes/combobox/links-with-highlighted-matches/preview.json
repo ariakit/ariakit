@@ -1,0 +1,5 @@
+{
+  "title": "Links with Highlighted Matches",
+  "description": "A help center search where each ComboboxItem renders a link, so Enter opens the article and a modified click opens a new tab. ComboboxItemValue marks the letters that match the text, and a message tells when no article matches. Use it to search the pages of a site, where a choice goes somewhere and the text stays out of the input.",
+  "open": true
+}

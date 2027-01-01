@@ -1,0 +1,4 @@
+{
+  "title": "Options from Typed Text",
+  "description": "Start and end times of a meeting where the options come from the text and not from a list: 9 offers 9:00 AM and 9:00 PM, and 930p offers 9:30 PM. The end times show how long the meeting takes, a new start keeps that length, and a text that is no time goes back to the last one. Use it for values that people type in many forms, such as times, dates, durations, or amounts."
+}
