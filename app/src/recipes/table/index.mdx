@@ -7,6 +7,7 @@ icon: table
 import CellDetail from "#app/components/drawing/table/cell-detail.react.tsx";
 import ColumnsFigure from "#app/components/drawing/table/columns-figure.react.tsx";
 import GutterDetail from "#app/components/drawing/table/gutter-detail.react.tsx";
+import TableNumericDetail from "#app/components/drawing/table/numeric-detail.react.tsx";
 
 ## A slot gives an icon even space
 
@@ -54,6 +55,8 @@ First, the long texts end with an ellipsis. Then the column reaches its minimum 
 ```
 
 `numeric` puts the text of a cell at the end of the column and gives all digits the same width, so people can compare the numbers from row to row.
+
+<TableNumericDetail client:visible />
 
 ## The table lines up with its card
 
