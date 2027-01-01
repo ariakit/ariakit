@@ -1,0 +1,4 @@
+{
+  "title": "Checklist Rows",
+  "description": "Builds each row from a plain label with an icon at the start and a round Checkbox at the end, in a CheckboxList without a gap, so the whole row toggles the checkbox. A done row fades and gets a line through its label, and a role=\"status\" count tells how many are done. Use it for a list that stands on its own in an app screen or a panel, such as tasks or things to pack, rather than the small boxes of the main Checkbox, which suit options among the other fields of a form."
+}

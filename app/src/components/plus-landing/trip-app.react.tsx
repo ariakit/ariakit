@@ -20,8 +20,9 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import {
-  CheckboxField,
-  CheckboxLabel,
+  Checkbox,
+  CheckboxGroup,
+  CheckboxList,
 } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { Glider } from "@ariakit/ui/components/glider.ariakit.react";
 import {
@@ -472,31 +473,49 @@ export function TripApp({
                 {packed.length} of {packing.length}
               </Text>
             </div>
-            <div className="grid gap-2">
-              {packing.map((item) => (
-                <CheckboxField
-                  key={item}
-                  checked={packed.includes(item)}
-                  onChange={() =>
-                    setState({
-                      ...state,
-                      packed: packed.includes(item)
-                        ? packed.filter((name) => name !== item)
-                        : [...packed, item],
-                    })
-                  }
-                >
-                  <CheckboxLabel
-                    className={cx(
-                      "transition-opacity",
-                      packed.includes(item) && "line-through opacity-55",
-                    )}
-                  >
-                    {item}
-                  </CheckboxLabel>
-                </CheckboxField>
-              ))}
-            </div>
+            <CheckboxGroup aria-label="Packing list">
+              <CheckboxList $gap={0}>
+                {packing.map(({ name, icon: Icon }) => {
+                  const done = packed.includes(name);
+                  return (
+                    <label
+                      key={name}
+                      className="flex items-center gap-2.5 py-2 font-medium"
+                    >
+                      <Icon
+                        aria-hidden
+                        className={cx(
+                          "size-4 shrink-0 transition-opacity",
+                          done && "opacity-55",
+                        )}
+                        strokeWidth={1.6}
+                      />
+                      <span
+                        className={cx(
+                          "flex-1 transition-opacity",
+                          done && "line-through opacity-55",
+                        )}
+                      >
+                        {name}
+                      </span>
+                      <Checkbox
+                        checked={done}
+                        onChange={() =>
+                          setState({
+                            ...state,
+                            packed: done
+                              ? packed.filter((item) => item !== name)
+                              : [...packed, name],
+                          })
+                        }
+                        $rounded="full"
+                        $size="lg"
+                      />
+                    </label>
+                  );
+                })}
+              </CheckboxList>
+            </CheckboxGroup>
           </div>
         </Part>
       </div>

@@ -114,6 +114,7 @@ const tocSteps = [
   { id: "selection-limit", link: "Selection Limit" },
   { id: "error-message", link: "Error Message" },
   { id: "switch", link: "12 Switch" },
+  { id: "checklist-rows", link: "Checklist Rows" },
   { id: "accessibility", link: "Accessibility" },
 ];
 

@@ -100,8 +100,8 @@ const checks: {
     part: "packing",
     label: "Checks the list",
     act: (state) => {
-      const next = packing.find((item) => !state.packed.includes(item));
-      return { ...state, packed: next ? [...state.packed, next] : [] };
+      const next = packing.find(({ name }) => !state.packed.includes(name));
+      return { ...state, packed: next ? [...state.packed, next.name] : [] };
     },
   },
 ];

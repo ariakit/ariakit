@@ -7,6 +7,8 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Camera, CloudRain, Flashlight, Footprints } from "lucide-react";
+
 export interface Stop {
   time: string;
   name: string;
@@ -205,6 +207,11 @@ export const costs = [
   { name: "Tours", amount: 175, color: "bg-[oklch(0.65_0.2_340)]" },
 ];
 
-export const packing = ["Rain jacket", "Hiking boots", "Head lamp", "Camera"];
+export const packing = [
+  { name: "Rain jacket", icon: CloudRain },
+  { name: "Hiking boots", icon: Footprints },
+  { name: "Head lamp", icon: Flashlight },
+  { name: "Camera", icon: Camera },
+];
 
 export const cover = "1493246507139-91e8fad9978e";
