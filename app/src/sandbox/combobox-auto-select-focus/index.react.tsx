@@ -1,7 +1,14 @@
 import * as Ariakit from "@ariakit/react";
+import {
+  comboboxField,
+  comboboxInput,
+  comboboxItem,
+  comboboxLabel,
+  comboboxList,
+} from "@ariakit/ui/styles/combobox";
 import { useState } from "react";
 
-export default function Example() {
+function FruitCombobox() {
   const [counter, setCounter] = useState(0);
   const [searchValue, setSearchValue] = useState("");
 
@@ -49,6 +56,46 @@ export default function Example() {
         ) : null}
       </Ariakit.ComboboxPopover>
     </Ariakit.ComboboxProvider>
+  );
+}
+
+const actions = ["New file", "Open folder", "Share link"];
+
+// The list is always visible, so the input can get focus at any time after the
+// items are ready.
+function QuickActions() {
+  const [lastAction, setLastAction] = useState("none");
+  return (
+    <Ariakit.ComboboxProvider open>
+      <div {...comboboxField.jsx()}>
+        <Ariakit.ComboboxLabel {...comboboxLabel.jsx()}>
+          Quick actions
+        </Ariakit.ComboboxLabel>
+        <Ariakit.Combobox autoSelect="always" {...comboboxInput.jsx()} />
+      </div>
+      <Ariakit.ComboboxList {...comboboxList.jsx()}>
+        {actions.map((action) => (
+          <Ariakit.ComboboxItem
+            key={action}
+            focusOnHover
+            onClick={() => setLastAction(action)}
+            {...comboboxItem.jsx()}
+          >
+            {action}
+          </Ariakit.ComboboxItem>
+        ))}
+      </Ariakit.ComboboxList>
+      <p>Last action: {lastAction}</p>
+    </Ariakit.ComboboxProvider>
+  );
+}
+
+export default function Example() {
+  return (
+    <>
+      <FruitCombobox />
+      <QuickActions />
+    </>
   );
 }
 

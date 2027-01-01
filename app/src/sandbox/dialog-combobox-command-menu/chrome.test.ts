@@ -29,6 +29,32 @@ test("open dialog with click and hide with esc", async () => {
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 });
 
+// https://github.com/ariakit/ariakit/issues/8928
+test("run the first command with enter right after opening", async () => {
+  const button = page.getByRole("button", { name: "Open Command Menu" });
+  await button.click();
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "Search Contacts" }),
+  );
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/8928
+test("run the first command each time a mounted menu opens", async () => {
+  const button = page.getByRole("button", { name: "Open Settings" });
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  const option = page.getByRole("option", { name: "Appearance" });
+  await button.click();
+  await expectActiveDescendant(option);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
+  await button.click();
+  await expectActiveDescendant(option);
+});
+
 test("open dialog with click and hide by clicking outside", async () => {
   const disclosure = page.getByRole("button", { name: "Open Command Menu" });
   const dialog = page.getByRole("dialog", { name: "Command Menu" });
