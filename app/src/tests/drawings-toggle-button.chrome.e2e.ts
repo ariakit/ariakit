@@ -10,6 +10,7 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { getBrowserHeard, getHeard } from "./drawings-heard.e2e-helper.ts";
 import { getContrasts, showContrastDrawing } from "./drawings.e2e-helper.ts";
 
 const path = "/react/recipes/toggle-button/";
@@ -64,3 +65,72 @@ test("the names of the pressed buttons fit on a narrow screen", async ({
   );
   expect(cut).toHaveLength(0);
 });
+
+test("the drawing says what the browser gives for each toggle button", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const figure = page.getByRole("figure", { name: "What a screen reader" });
+  await figure.scrollIntoViewIfNeeded();
+  for (const { before, after } of [
+    {
+      before: ["Shuffle", "toggle button", "pressed"],
+      after: ["Shuffle", "toggle button", "not pressed"],
+    },
+    { before: ["Play", "button"], after: ["Pause", "button"] },
+    {
+      before: ["Menu", "button", "collapsed"],
+      after: ["Menu", "button", "expanded"],
+    },
+    {
+      before: ["Like", "toggle button", "pressed", "129 likes"],
+      after: ["Like", "toggle button", "not pressed", "128 likes"],
+    },
+  ]) {
+    const row = figure
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: before[0] }) });
+    // The row keeps its place when the name of its button changes.
+    const index = await row.evaluate((element) =>
+      Array.from(element.parentElement?.children ?? []).indexOf(element),
+    );
+    const item = figure.getByRole("listitem").nth(index);
+    const button = item.getByRole("button");
+    await expect
+      .poll(() => getHeard(item), { timeout: 15_000 })
+      .toEqual([before]);
+    await button.focus();
+    expect(await getBrowserHeard(page)).toEqual(before);
+    await button.click();
+    await expect.poll(() => getHeard(item)).toEqual([after]);
+    expect(await getBrowserHeard(page)).toEqual(after);
+  }
+});
+
+for (const width of [1280, 320]) {
+  test(`the rows of the toggle buttons keep their height at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    const figure = page.getByRole("figure", { name: "What a screen reader" });
+    await figure.scrollIntoViewIfNeeded();
+    const items = figure.getByRole("listitem");
+    await expect
+      .poll(async () => (await getHeard(figure)).length, { timeout: 15_000 })
+      .toBe(4);
+    for (const item of await items.all()) {
+      const getHeight = () =>
+        item.evaluate((element) => element.getBoundingClientRect().height);
+      const height = await getHeight();
+      const heard = await getHeard(item);
+      await item.getByRole("button").click();
+      await expect.poll(() => getHeard(item)).not.toEqual(heard);
+      expect(await getHeight()).toBe(height);
+      const overflow = await item.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+  });
+}
