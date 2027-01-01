@@ -94,7 +94,8 @@ test("site navigation shows the pages of a section that opens out of view", asyn
   // All pages of the first section are above the list.
   await site.list.evaluate((element) => element.scrollTo(0, 5000));
   await site.components.click();
-  const firstPage = site.getLink("Button");
+  // The recipes, further down, have a page with this name too.
+  const firstPage = site.getLink("Button").first();
   await expect
     .poll(() => isBetweenRows(firstPage, site.components, site.styles))
     .toBe(true);
