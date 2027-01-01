@@ -343,6 +343,12 @@ export const carouselTab = cv({
     // Use a separate class so reduced motion overrides caller transitions on
     // the dot.
     "motion-reduce:before:transition-none",
+    // Forced colors replace the fill of the dot with Canvas. Draw a ring in the
+    // text color, and fill only the selected dot. Separate classes override
+    // caller styles on the dot.
+    "forced-colors:before:border-2 forced-colors:before:opacity-100",
+    "ui-selected:not-ui-disabled:forced-colors:before:bg-[Highlight]",
+    "ui-selected:ui-disabled:forced-colors:before:bg-[GrayText]",
   ],
   defaultVariants: {
     $rounded: "full",
