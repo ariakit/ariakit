@@ -10,18 +10,12 @@ declare const text: State<string>;
 declare const literal: State<Fruit>;
 declare const literals: State<Fruit[]>;
 <SelectProvider value={text[0]} setValue={text[1]} />;
-<SelectProvider
-  value={literal[0]}
-  setValue={(value: Fruit) => literal[1](value)}
-/>;
+<SelectProvider value={literal[0]} setValue={literal[1]} />;
 <SelectProvider value={literals[0]} setValue={literals[1]} />;
-<SelectProvider
-  defaultValue={literal[0]}
-  setValue={(value: Fruit) => literal[1](value)}
-/>;
+<SelectProvider defaultValue={literal[0]} setValue={literal[1]} />;
 <SelectProvider
   value={literal[0]}
-  setValue={(value: Fruit) => {
+  setValue={(value) => {
     expectTypeOf(value).toEqualTypeOf<Fruit>();
   }}
 />;
@@ -35,14 +29,8 @@ declare const literals: State<Fruit[]>;
 />;
 
 export function useLiteralSelect() {
-  useSelectStore({
-    value: literal[0],
-    setValue: (value: Fruit) => literal[1](value),
-  });
-  useSelectStore({
-    defaultValue: literal[0],
-    setValue: (value: Fruit) => literal[1](value),
-  });
+  useSelectStore({ value: literal[0], setValue: literal[1] });
+  useSelectStore({ defaultValue: literal[0], setValue: literal[1] });
 }
 
 // https://github.com/ariakit/ariakit/pull/5577

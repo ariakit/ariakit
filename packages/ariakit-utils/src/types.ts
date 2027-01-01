@@ -73,6 +73,26 @@ export type ToPrimitive<T> = T extends string
         : T;
 
 /**
+ * Transforms a single literal type into its primitive type, but keeps a union
+ * of literals. TypeScript infers a single literal from an initial value, such
+ * as `defaultValue="a"`, although the value can change later. A union usually
+ * comes from a type that lists the possible values.
+ * @template T The type to transform.
+ * @example
+ * // string
+ * WidenSingleLiteral<"a">;
+ * // "a" | "b"
+ * WidenSingleLiteral<"a" | "b">;
+ */
+// The condition runs for each member of `T`, and `Union` is still the complete
+// type. It extends one of its members only when there is nothing else in it.
+export type WidenSingleLiteral<T, Union = T> = T extends unknown
+  ? [Union] extends [T]
+    ? ToPrimitive<T>
+    : T
+  : never;
+
+/**
  * Picks only the properties from a type that have a specific value.
  * @template T The type to pick from.
  * @template Value The value to pick.

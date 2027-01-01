@@ -10,18 +10,15 @@ declare const text: State<string>;
 declare const literal: State<Fruit>;
 declare const literals: State<Fruit[]>;
 <ComboboxProvider selectedValue={text[0]} setSelectedValue={text[1]} />;
-<ComboboxProvider
-  selectedValue={literal[0]}
-  setSelectedValue={(value: Fruit) => literal[1](value)}
-/>;
+<ComboboxProvider selectedValue={literal[0]} setSelectedValue={literal[1]} />;
 <ComboboxProvider selectedValue={literals[0]} setSelectedValue={literals[1]} />;
 <ComboboxProvider
   defaultSelectedValue={literal[0]}
-  setSelectedValue={(value: Fruit) => literal[1](value)}
+  setSelectedValue={literal[1]}
 />;
 <ComboboxProvider
   selectedValue={literal[0]}
-  setSelectedValue={(value: Fruit) => {
+  setSelectedValue={(value) => {
     expectTypeOf(value).toEqualTypeOf<Fruit>();
   }}
 />;
@@ -37,11 +34,11 @@ declare const literals: State<Fruit[]>;
 export function useLiteralCombobox() {
   useComboboxStore({
     selectedValue: literal[0],
-    setSelectedValue: (value: Fruit) => literal[1](value),
+    setSelectedValue: literal[1],
   });
   useComboboxStore({
     defaultSelectedValue: literal[0],
-    setSelectedValue: (value: Fruit) => literal[1](value),
+    setSelectedValue: literal[1],
   });
 }
 
