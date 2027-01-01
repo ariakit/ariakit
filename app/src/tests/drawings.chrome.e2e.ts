@@ -256,10 +256,11 @@ for (const width of [375, 1280, 1440]) {
         const { top } = await getRect(control);
         return { top: top - box.top, height: box.bottom - box.top };
       };
-      const text = await status.textContent();
+      let text = await status.textContent();
       const place = await getPlace();
       return async () => {
         await expect(status).not.toHaveText(text ?? "");
+        text = await status.textContent();
         expect(await getPlace()).toEqual(place);
       };
     };
