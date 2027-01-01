@@ -230,6 +230,55 @@ export function Span({ from, to, at, vertical, tone = "space" }: SpanProps) {
   return <path d={path} fill="none" className={strokes[tone]} />;
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
+export interface ArrowProps {
+  /** The corners of the line, from where it starts to where it points. */
+  points: Point[];
+  tone?: Tone;
+}
+
+/** Returns the point this far from one point on the way to another one. */
+function getPointToward(from: Point, to: Point, distance: number) {
+  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const part = Math.min(distance, length / 2) / length;
+  return {
+    x: from.x + (to.x - from.x) * part,
+    y: from.y + (to.y - from.y) * part,
+  };
+}
+
+/** A line with round corners that points to where something goes. */
+export function Arrow({ points, tone = "space" }: ArrowProps) {
+  const corners = points.map(({ x, y }) => ({ x: snap(x), y: snap(y) }));
+  const [start] = corners;
+  const end = corners.at(-1);
+  const beforeEnd = corners.at(-2);
+  if (!start || !end || !beforeEnd) return null;
+  const radius = 6;
+  let path = `M${start.x} ${start.y}`;
+  corners.forEach((corner, index) => {
+    const previous = corners[index - 1];
+    const next = corners[index + 1];
+    if (!previous || !next) return;
+    const from = getPointToward(corner, previous, radius);
+    const to = getPointToward(corner, next, radius);
+    path += `L${from.x} ${from.y}Q${corner.x} ${corner.y} ${to.x} ${to.y}`;
+  });
+  path += `L${end.x} ${end.y}`;
+  // The two short lines of the head, each at an angle to the last line.
+  const angle = Math.atan2(beforeEnd.y - end.y, beforeEnd.x - end.x);
+  for (const turn of [-0.6, 0.6]) {
+    const x = end.x + 6 * Math.cos(angle + turn);
+    const y = end.y + 6 * Math.sin(angle + turn);
+    path += `M${x} ${y}L${end.x} ${end.y}`;
+  }
+  return <path d={path} fill="none" className={strokes[tone]} />;
+}
+
 export interface CornerProps {
   /** The box whose top left corner the mark explains. */
   box: { left: number; top: number };
