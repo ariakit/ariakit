@@ -42,6 +42,13 @@ export const backgrounds: Record<Tone, string> = {
   quiet: "bg-current opacity-50",
 };
 
+/** The color of the line around an HTML element. */
+export const borders: Record<Tone, string> = {
+  guide: "border-brand",
+  space: "border-secondary",
+  quiet: "border-current opacity-50",
+};
+
 export interface InkProps {
   tone: Tone;
   children?: ReactNode;
