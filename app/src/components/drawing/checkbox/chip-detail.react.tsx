@@ -14,7 +14,12 @@ import {
 } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { useRef, useState } from "react";
 import { Choice, Switch } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Ink, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -144,7 +149,7 @@ export default function ChipDetail() {
           ]}
           onChange={setOff}
         />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && (
             <Result
               checked={checked}
@@ -152,7 +157,7 @@ export default function ChipDetail() {
               width={round(drawing.chip.width / scale)}
             />
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

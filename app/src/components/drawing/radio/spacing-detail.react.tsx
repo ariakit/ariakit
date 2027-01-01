@@ -18,7 +18,12 @@ import {
 import { Fragment, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Hatch, Ink, Lines, Tag } from "../marks.react.tsx";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
 import type { Box } from "../measure.ts";
@@ -150,7 +155,7 @@ export default function SpacingDetail() {
           format={(value) => gaps[value] ?? ""}
           onChange={setStep}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus>
           {drawing && (
             <>
               The radios are{" "}
@@ -162,7 +167,7 @@ export default function SpacingDetail() {
               theirs.
             </>
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

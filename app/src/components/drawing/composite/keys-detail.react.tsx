@@ -17,7 +17,12 @@ import {
 import { button } from "@ariakit/ui/styles/button";
 import { useRef, useState } from "react";
 import { Switch } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Arrow, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, useMeasure } from "../measure.ts";
@@ -149,9 +154,7 @@ export default function CompositeKeysDetail() {
             onChange={setFocusLoop}
           />
         </div>
-        <p role="status" className="ak-ink-80 min-h-10 text-sm">
-          {drawing && <Result {...drawing} />}
-        </p>
+        <DrawingStatus>{drawing && <Result {...drawing} />}</DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

@@ -10,7 +10,12 @@
 import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hatch, Ink, Lines, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
@@ -71,7 +76,7 @@ export default function BadgeCapitalsDetail() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="sm:grid-cols-2">
+      <DrawingControls className="items-start sm:grid-cols-2">
         <Range
           label="Badge size"
           min={0.5}
@@ -81,9 +86,9 @@ export default function BadgeCapitalsDetail() {
           format={(value) => `$size={${value}}`}
           onChange={setSize}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus lines={3}>
           {drawing && <Result {...drawing} scale={scale} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

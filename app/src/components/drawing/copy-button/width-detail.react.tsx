@@ -10,7 +10,12 @@
 import { CopyButton } from "@ariakit/ui/components/copy-button.ariakit.react";
 import { useRef, useState } from "react";
 import { Choice } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Hatch, Ink, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
@@ -104,7 +109,7 @@ export default function CopyButtonWidthDetail() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center sm:grid-cols-[auto_minmax(0,1fr)]">
+      <DrawingControls className="items-start sm:grid-cols-[auto_minmax(0,1fr)]">
         <Choice
           label="Text of the button"
           value={label}
@@ -114,9 +119,9 @@ export default function CopyButtonWidthDetail() {
           ]}
           onChange={setLabel}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus lines={3}>
           {drawing && <Result {...drawing} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

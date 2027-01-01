@@ -14,7 +14,12 @@ import {
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Hatch, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
@@ -103,7 +108,7 @@ export default function DialogCloseDetail() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="sm:grid-cols-2">
+      <DrawingControls className="items-start sm:grid-cols-2">
         <Range
           label="Padding of the dialog"
           min={PADDINGS[0]}
@@ -115,9 +120,9 @@ export default function DialogCloseDetail() {
             if (next != null) setPadding(next);
           }}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus lines={3}>
           {corner && <Result {...corner} scale={scale} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

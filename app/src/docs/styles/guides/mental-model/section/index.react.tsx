@@ -15,6 +15,7 @@ import {
   Drawing,
   DrawingBox,
   DrawingControls,
+  DrawingStatus,
 } from "#app/components/drawing/drawing.react.tsx";
 import {
   Guide,
@@ -190,7 +191,7 @@ export default function SurfaceSection() {
           />
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center xl:grid-cols-[auto_minmax(0,1fr)]">
+      <DrawingControls className="items-start xl:grid-cols-[auto_minmax(0,1fr)]">
         <div className="flex flex-wrap gap-3">
           <Choice
             label="What has a layer"
@@ -211,9 +212,9 @@ export default function SurfaceSection() {
             onChange={setScheme}
           />
         </div>
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus texts={Object.values(texts)}>
           {texts[scene]}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

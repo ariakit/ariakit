@@ -239,6 +239,141 @@ for (const width of [390, 1440]) {
   });
 }
 
+// The window is beside the structure and the text in the widest one, above them
+// in the narrowest one, and both wrap to the most lines in between.
+for (const width of [375, 1280, 1440]) {
+  test(`the app shell drawings keep their controls in place at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, "/react/recipes/app-shell/");
+
+    const expectSamePlace = async (figure: Locator, control: Locator) => {
+      const status = figure.getByRole("status");
+      const getPlace = async () => {
+        await flushFrames(page);
+        const box = await getRect(figure);
+        const { top } = await getRect(control);
+        return { top: top - box.top, height: box.bottom - box.top };
+      };
+      let text = await status.textContent();
+      const place = await getPlace();
+      return async () => {
+        await expect(status).not.toHaveText(text ?? "");
+        text = await status.textContent();
+        expect(await getPlace()).toEqual(place);
+      };
+    };
+
+    const lines = page.getByRole("figure", { name: "The widths of this page" });
+    const toggle = lines.getByRole("button", { name: "Draw them over" });
+    await lines.scrollIntoViewIfNeeded();
+    // The rows show once the drawing measured the page.
+    await expect(lines.getByRole("button", { name: "ShellFull" })).toBeVisible({
+      timeout: 15_000,
+    });
+    const linesRect = await getRect(lines);
+    const toggleRect = await getRect(toggle);
+    await toggle.click();
+    await expect(lines.locator("[data-page-lines]")).toBeVisible();
+    await flushFrames(page);
+    expect(await getRect(lines)).toEqual(linesRect);
+    expect(await getRect(toggle)).toEqual(toggleRect);
+
+    const bar = await showDrawing(page, "space around the controls");
+    const space = bar.getByRole("slider", { name: "Space around" });
+    const expectSameBar = await expectSamePlace(bar, space);
+    await space.fill("6");
+    await expectSameBar();
+
+    const nesting = await showDrawing(page, "nested shells");
+    const layouts = nesting.getByRole("radiogroup", { name: "Layout" });
+    const expectSameNesting = await expectSamePlace(nesting, layouts);
+    for (const name of ["Bar on top", "Banner on top"]) {
+      await layouts.getByRole("radio", { name, exact: true }).check();
+      await expectSameNesting();
+    }
+  });
+}
+
+// Each change ends with this text, which has another number of lines than the
+// first one at this width.
+const captionChanges = [
+  {
+    page: "popover",
+    name: "popover and its button",
+    text: "too little room for top-start",
+    width: 320,
+    change: async (figure: Locator) => {
+      await figure.getByRole("radio", { name: "Top" }).check();
+      await figure.getByRole("slider", { name: "before the button" }).fill("0");
+      await figure.getByRole("slider", { name: "above the button" }).fill("0");
+    },
+  },
+  {
+    page: "hovercard",
+    name: "keeps a hovercard open",
+    text: "while the mouse is on it",
+    width: 320,
+    change: async (figure: Locator) => {
+      await figure.getByRole("slider", { name: "Mouse across" }).fill("30");
+      await figure.getByRole("slider", { name: "Mouse down" }).fill("50");
+    },
+  },
+  {
+    page: "composite",
+    name: "each arrow key",
+    text: "Left stops here",
+    width: 320,
+    change: async (figure: Locator) => {
+      await figure.getByRole("switch", { name: "focusWrap" }).uncheck();
+      await figure.getByRole("gridcell").nth(4).click();
+    },
+  },
+  {
+    page: "portal",
+    name: "order of the Tab key",
+    text: "It follows the page",
+    width: 375,
+    change: async (figure: Locator) => {
+      await figure.getByRole("switch", { name: "preserveTabOrder" }).uncheck();
+    },
+  },
+];
+
+for (const { page: id, name, text, width, change } of captionChanges) {
+  test(`the ${id} drawing keeps its height on a phone when its caption changes`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, `/react/components/${id}/`);
+    const figure = page.getByRole("figure", { name });
+    await figure.scrollIntoViewIfNeeded();
+    // The marks show once the drawing measured it. The popover has no labels,
+    // so `showDrawing` can't wait for them.
+    await expect(figure.locator("[aria-hidden] svg > *").first()).toBeAttached({
+      timeout: 15_000,
+    });
+    const caption = figure.getByRole("status");
+    const getHeights = async () => {
+      await flushFrames(page);
+      const { top, bottom } = await getRect(figure);
+      const captionHeight = await caption.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().height;
+      });
+      return { figure: bottom - top, caption: captionHeight };
+    };
+    const before = await getHeights();
+    await change(figure);
+    await expect(caption).toContainText(text);
+    const after = await getHeights();
+    expect(after.caption).not.toBe(before.caption);
+    expect(after.figure).toBe(before.figure);
+  });
+}
+
 test("the end of a row has room for its values with a larger font", async ({
   page,
 }) => {
