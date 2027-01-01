@@ -884,11 +884,27 @@ test("keeps checks required by other files alongside private UI source", () => {
   );
 });
 
-test("runs app tests without treating them as performance inputs", () => {
-  const plan = createCIPlan(["app/src/lib/og-image-key.test.ts"]);
+test("runs only core checks for the unit tests of the app", () => {
+  for (const file of [
+    "app/src/lib/cli-version.test.ts",
+    "app/src/test-utils/test-files.test.ts",
+  ]) {
+    expectSelectedWorkflows(createCIPlan([file]), ["main"]);
+  }
+});
 
-  expect(plan.workflows.app).toBe(true);
-  expect(plan.workflows.perf).toBe(false);
+test("runs app checks for browser tests and the code of unit tests", () => {
+  for (const file of [
+    "app/src/docs/styles/utilities/ak-ink/contrast/browser.test.ts",
+    "app/src/lib/cli-version.ts",
+    "app/src/recipes/tooltip/avatars/chrome.test.ts",
+    "app/src/sandbox/dialog-scrollable-backdrop/chrome.e2e.ts",
+    "app/src/test-utils/browser/setup.ts",
+    "app/src/tests/app-shell.chrome.e2e.ts",
+  ]) {
+    const plan = createCIPlan(["app/src/lib/cli-version.test.ts", file]);
+    expect(plan.workflows.app, file).toBe(true);
+  }
 });
 
 test("runs only core checks for the dashboard", () => {

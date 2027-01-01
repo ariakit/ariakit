@@ -245,6 +245,12 @@ function isPlusPath(file: string) {
   return file === "app/src/plus" || file.startsWith("app/src/plus/");
 }
 
+// Main runs these tests in Node. The tests in other folders of the app, such as
+// the recipes, run in browsers.
+function isAppUnitTest(file: string) {
+  return /^app\/src\/(?:lib|test-utils)\/.+\.test\.tsx?$/.test(file);
+}
+
 // Only the CLI uses these commands, so a change to them needs no full CI.
 function isCLIScriptPath(file: string) {
   return file.startsWith("packages/ariakit-scripts/src/cli-");
@@ -599,6 +605,8 @@ function addFileReasons(plan: CIPlan, file: string) {
   if (file.startsWith("admin/") && file !== "admin/package.json") {
     return;
   }
+
+  if (isAppUnitTest(file)) return;
 
   if (isFullCIPath(file)) {
     addFullCIReason(plan, file);
