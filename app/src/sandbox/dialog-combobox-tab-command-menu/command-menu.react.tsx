@@ -94,6 +94,9 @@ export const CommandMenuInput = forwardRef<
     <div className="ak-popup-cover grid flex-none grid-cols-[auto_max-content] items-center border-[--border] border-b p-0 pe-[7px] sm:pe-[11px]">
       <Ariakit.Combobox
         ref={ref}
+        // TODO: Remove this workaround when the issue is fixed.
+        // https://github.com/ariakit/ariakit/issues/8928
+        render={<input autoFocus />}
         autoSelect="always"
         {...props}
         className={cx(

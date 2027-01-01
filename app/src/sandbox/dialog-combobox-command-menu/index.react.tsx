@@ -95,7 +95,9 @@ function MountedCommandMenu() {
         aria-label="Settings"
         open={open}
         onOpenChange={setOpen}
-        unmountOnHide={false}
+        // TODO: Remove this workaround when the issue is fixed.
+        // https://github.com/ariakit/ariakit/issues/8928
+        unmountOnHide
       >
         <CommandMenuInput placeholder="Search for settings..." />
         <CommandMenuList>
