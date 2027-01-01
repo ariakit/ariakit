@@ -623,7 +623,10 @@ function getFruitPopoverProps() {
     $p: 0,
     className:
       "flex max-h-(--popover-available-height) flex-col transition-none",
-    style: { width: 200 },
+    // TODO: Remove the height when this issue is fixed. Without it, the popover
+    // changes sides while it's open, and then stays too small.
+    // https://github.com/ariakit/ariakit/issues/9342
+    style: { width: 200, height: 280 },
   });
 }
 
