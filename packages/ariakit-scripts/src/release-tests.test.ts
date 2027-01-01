@@ -19,12 +19,9 @@ const success = { status: "completed", conclusion: "success" };
 const failure = { status: "completed", conclusion: "failure" };
 const cancelled = { status: "completed", conclusion: "cancelled" };
 
-function stubGitHub(runs: Runs, newestCommit = "release") {
+function stubGitHub(runs: Runs) {
   const fetchMock = vi.fn(async (url: string) => {
     const { pathname, searchParams } = new URL(url);
-    if (pathname.endsWith("/commits/main")) {
-      return Response.json({ sha: newestCommit });
-    }
     for (const [id, workflow] of TEST_WORKFLOWS.entries()) {
       const run = runs[workflow];
       if (pathname.endsWith(`/actions/runs/${id}/jobs`)) {
@@ -87,11 +84,6 @@ test("does not wait while changesets are pending", async () => {
   expect(await startRelease(["300-example.md"])).toBe("release=version\n");
 });
 
-test("leaves the pull request to the release of a newer push", async () => {
-  stubGitHub({ "ci.yml": null, "main.yml": null }, "newer");
-  expect(await startRelease(["300-example.md"])).toBe("release=skip\n");
-});
-
 test("waits when the folder has only files that are not changesets", async () => {
   stubGitHub({ "ci.yml": success, "main.yml": failure });
   const files = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".hidden.md"];
@@ -130,7 +122,7 @@ test("does not publish when the tests fail", async () => {
 
 test("skips a release whose tests a newer push replaced", async () => {
   const replaced = { ...cancelled, jobs: 0 };
-  stubGitHub({ "ci.yml": replaced, "main.yml": success }, "newer");
+  stubGitHub({ "ci.yml": replaced, "main.yml": success });
   expect(await startRelease()).toBe("release=skip\n");
 });
 
@@ -139,7 +131,7 @@ test("fails when someone cancels the tests, also after a newer push", async () =
   const message = "Publish (#1)\n\nDescription";
   const publish = { ...cancelled, jobs: 0, head_commit: { message } };
   for (const run of [stopped, publish]) {
-    stubGitHub({ "ci.yml": run, "main.yml": success }, "newer");
+    stubGitHub({ "ci.yml": run, "main.yml": success });
     await expect(startRelease()).rejects.toThrow("https://github.com/ci.yml");
   }
 });

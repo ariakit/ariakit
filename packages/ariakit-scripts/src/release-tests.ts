@@ -1,6 +1,7 @@
 import { appendFileSync, readdirSync } from "node:fs";
 import { fetchGitHubJSON, isRecord } from "./ci.ts";
 import type { GitHubOptions } from "./ci.ts";
+import { isPublishCommit } from "./release-order.ts";
 
 /** These workflows run the tests of the packages and the app on main. */
 export const TEST_WORKFLOWS = ["ci.yml", "main.yml"] as const;
@@ -52,8 +53,7 @@ async function fetchTestResult(options: WaitForTestsOptions, workflow: string) {
   if (run.conclusion === "cancelled") {
     // A newer push replaces only a run that still waits, which has no jobs, and
     // never the run of a "Publish" commit, which has its own concurrency group.
-    const commit = isRecord(run.head_commit) ? run.head_commit : {};
-    const isPublish = String(commit.message).startsWith("Publish (#");
+    const isPublish = isPublishCommit(run.head_commit);
     const jobs = await fetchGitHubJSON(
       options,
       `actions/runs/${Number(run.id)}/jobs`,
@@ -86,7 +86,7 @@ async function waitForTests(options: WaitForTestsOptions) {
     const failure = results.find(({ state }) => state === "failure");
     if (failure) {
       throw new Error(
-        `The tests of ${options.commit} did not pass, so nothing was published: ${failure.url}. Start the failed jobs of that run again. When they pass, start this job again, but not when a newer "Publish" is out already, because npm would then offer the older versions as the latest ones.`,
+        `The tests of ${options.commit} did not pass, so nothing was published: ${failure.url}. Start the failed jobs of that run again. When they pass, start this job again.`,
       );
     }
     const passed = results.filter(({ state }) => state === "success");
@@ -104,17 +104,6 @@ function hasChangesets(directory: string) {
   });
 }
 
-async function hasNewerPush({ commit, ...options }: WaitForTestsOptions) {
-  try {
-    const newest = await fetchGitHubJSON(options, "commits/main");
-    return isRecord(newest) && newest.sha !== commit;
-  } catch (error) {
-    // Without an answer, the release updates its pull request.
-    console.error(error);
-    return false;
-  }
-}
-
 /**
  * Returns what the release does: "version" updates its pull request, "publish"
  * publishes each version that npm does not have, and "skip" does nothing.
@@ -124,12 +113,6 @@ async function getRelease({ changesets, ...options }: GetReleaseOptions) {
     console.log(`Waiting for the tests of ${options.commit}.`);
     if (await waitForTests(options)) return "publish";
     console.log("A newer push replaced the tests before they started.");
-    return "skip";
-  }
-  // The releases of close pushes can end in another order, so an older one
-  // could remove the newest changesets from the pull request.
-  if (await hasNewerPush(options)) {
-    console.log("The release of a newer push updates the pull request.");
     return "skip";
   }
   console.log("There are changesets, so this publishes no packages.");

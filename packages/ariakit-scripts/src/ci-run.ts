@@ -16,6 +16,7 @@ import {
 } from "./plus-ci.ts";
 import { runWithLogFilter } from "./plus-log.ts";
 import { assertPreviewResources } from "./preview-resources.ts";
+import { runReleaseOrder } from "./release-order.ts";
 import { runReleaseTests } from "./release-tests.ts";
 import { getEnvironmentVariable } from "./utils.ts";
 
@@ -175,6 +176,17 @@ async function runCICommand(command: string | undefined, args: string[]) {
       changesets: ".changeset",
       commit: getEnvironmentVariable("GITHUB_SHA"),
       output: getEnvironmentVariable("GITHUB_OUTPUT"),
+      repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
+      token: getEnvironmentVariable("GITHUB_TOKEN"),
+    });
+    return;
+  }
+
+  if (command === "release-order") {
+    await runReleaseOrder({
+      commit: getEnvironmentVariable("GITHUB_SHA"),
+      output: getEnvironmentVariable("GITHUB_OUTPUT"),
+      release: getEnvironmentVariable("RELEASE"),
       repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
       token: getEnvironmentVariable("GITHUB_TOKEN"),
     });
