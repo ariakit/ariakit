@@ -117,23 +117,10 @@ export const comboboxGroupLabel = cv({
   },
 });
 
-/** A combobox option with focus and forced-colors highlights. */
+/** A combobox option that is also highlighted while the pointer focuses it. */
 export const comboboxItem = cv({
   extend: [option],
-  class: [
-    "ui-combobox-item",
-    // Keep these as classes so forced colors override caller styles. Disabling
-    // backplates requires HighlightText on all descendants. The pointer also
-    // focuses hovered options, so !important must beat hover ink.
-    "ui-focus:forced-colors:forced-color-adjust-none",
-    "ui-focus:forced-colors:bg-[Highlight]",
-    "ui-focus:forced-colors:text-[HighlightText]!",
-    "ui-focus:forced-colors:**:text-[HighlightText]",
-    // Disabled options can still receive focus. The extra selector beats the
-    // disabled color and separate classes preserve priority over caller styles.
-    "ui-focus:ui-disabled:forced-colors:text-[HighlightText]!",
-    "ui-focus:ui-disabled:forced-colors:**:text-[HighlightText]!",
-  ],
+  class: "ui-combobox-item",
   variants: {
     /**
      * Paints the highlighted appearance for static content, as when the item

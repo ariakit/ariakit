@@ -205,4 +205,34 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       },
     );
   });
+
+  // Forced colors remove the focus fill, so a ring marks the focus. On a
+  // pressed fill, which already has the highlight color, it has the color of
+  // the text.
+  // https://github.com/ariakit/ariakit/issues/9360
+  test("shows the focus of highlighted buttons in forced colors @visual", async ({
+    page,
+    visual,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await forEachColorSchemeOf(
+      page,
+      ["Highlighted focus"],
+      async (colorScheme) => {
+        await expectMedia(page, "(forced-colors: active)");
+        const box = page.getByRole("article", { name: "Highlighted focus" });
+        for (const name of ["Duplicate", "Pin"]) {
+          const button = box.getByRole("button", { name });
+          await tabTo(page, button);
+          await expectFocusVisible(button);
+          await captureInView({
+            visual,
+            box,
+            colorScheme,
+            item: `ariakit-ui-button/forced-colors/highlighted-focus/${name.toLowerCase()}`,
+          });
+        }
+      },
+    );
+  });
 });
