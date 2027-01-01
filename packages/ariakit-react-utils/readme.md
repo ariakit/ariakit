@@ -346,9 +346,11 @@ Example:
 
 ```ts
 function Component(props) {
-  const ref = React.useRef();
-  const role = useAttribute(ref, "role", props.role);
-  return <div ref={ref} {...props} />;
+  // A ref object isn't read again when its element mounts later, such as in a
+  // portal, so keep the element in a state.
+  const [element, setElement] = React.useState(null);
+  const role = useAttribute(element, "role", props.role);
+  return <div ref={setElement} {...props} />;
 }
 ```
 
