@@ -1,0 +1,73 @@
+/* For the style recipe in tag.ts, import these files in order after
+   Tailwind CSS.
+
+   @import "./ui.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./badge.css";
+   @import "./input.css";
+   @import "./tag.css"; */
+
+@utility ui-tag-control {
+  align-items: flex-start;
+}
+
+@utility ui-tag-control-content {
+  height: auto;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  /* The size of the slot leaves the same space around the tags. */
+  gap: calc(var(--py) / 2);
+  /* The input has an inset of its own, so pass the one of the field on, with the
+     half of the padding that the slot takes. */
+  --tag-input-inset: calc(var(--text-frame-inset) + var(--py) / 2);
+  --tag-input-gap: calc(var(--py) / 2);
+}
+
+@utility ui-tag-list {
+  display: contents;
+}
+
+@utility ui-tag {
+  /* A long value stays in the field. */
+  max-width: 100%;
+  /* The text box can round down to less than a line, which would move the icons
+     by a pixel on a line that has only tags. */
+  min-height: var(--slot-height);
+
+  @variant ui-focus {
+    @variant ui-text {
+      /* The text of a tinted tag has the color of the tint, which isn't made for
+         the brand color. */
+      color: inherit;
+    }
+  }
+}
+
+@utility ui-tag-remove {
+  position: relative;
+
+  @variant before {
+    /* Reach the edges of the tag, so the mark is easy to press. */
+    @apply content-[''];
+    position: absolute;
+    inset: calc((var(--my, 0px) + var(--py, 0px)) * -1);
+  }
+}
+
+@utility ui-tag-input {
+  /* Before this width, the input takes a line of its own. */
+  flex-basis: 4em;
+  /* A line with only the input is as tall as one with tags. */
+  min-height: var(--slot-height);
+  /* The text keeps the side padding of a field without tags. */
+  margin-inline-start: var(--tag-input-inset, 0px);
+
+  .ui-tag-list:not(:empty) + & {
+    /* The text is no tag, so it gets twice the gap between the tags. */
+    margin-inline-start: var(--tag-input-gap, 0px);
+  }
+}

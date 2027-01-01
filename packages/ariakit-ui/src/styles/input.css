@@ -122,6 +122,12 @@
     }
   }
 
+  &:where(.ak-frame-cover) {
+    /* A cover also takes the padding of its parent, so it's wider than the
+       content box that a percentage reads. */
+    max-width: none;
+  }
+
   &:where(.ui-input--fit-content-true) {
     /* Zero specificity lets callers set a width, such as a minimum. */
     field-sizing: content;

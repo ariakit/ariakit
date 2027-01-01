@@ -9,8 +9,8 @@ import { getCenter, swipe } from "./touch.e2e-helper.ts";
 const paddingPosition = { x: 8, y: 120 };
 
 async function getComboboxFrame(page: Page) {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await gotoAndSettle(page, "/react/recipes/combobox/");
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   await iframe.scrollIntoViewIfNeeded();
   // The frame scrolls to the popup that it opens before the card shows it.
   await expect(iframe.locator("xpath=..")).toHaveAttribute(
@@ -81,7 +81,7 @@ test("preview card frames pass touch scrolling to the page until activated", asy
 
   // The swipe is not an interaction, so the frame still ignores focus calls,
   // such as from a component that moves focus on hover.
-  const combobox = frame.getByRole("combobox", { name: "Find records" });
+  const combobox = frame.getByRole("combobox", { name: "Room" });
   await combobox.evaluate((element) => element.focus());
   await expect(combobox).not.toBeFocused();
 
@@ -102,8 +102,8 @@ test("preview card frames pass touch scrolling to the page until activated", asy
   // stays in it, so only a tap activates it again. The popup scrolled down, so
   // the next swipes move the finger down.
   const cardTitle = page
-    .getByRole("region", { name: "Combobox Group" })
-    .getByRole("heading", { name: "Combobox Group" });
+    .getByRole("region", { name: "Grouped Options" })
+    .getByRole("heading", { name: "Grouped Options" });
   await cardTitle.scrollIntoViewIfNeeded();
   const cardScroll = await getPageScroll(page);
   await swipe({ page, from: await getCenter(cardTitle), distance: 100 });
@@ -115,7 +115,7 @@ test("preview card frames pass touch scrolling to the page until activated", asy
   );
   // The frame still ignores focus calls, so an example that moves focus on its
   // own does not make it active again.
-  const option = frame.getByRole("option", { name: /Emma Johnson/ });
+  const option = frame.getByRole("option", { name: /Meadow/ });
   await option.evaluate((element) => element.focus());
   await expect(frame.locator("html")).not.toHaveAttribute(
     "data-preview-active",
@@ -239,7 +239,7 @@ test("preview card frames scroll vertically after a horizontal swipe", async ({
   page,
 }) => {
   const { frame, listbox } = await getComboboxFrame(page);
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const root = frame.locator("html");
   await widenExample(frame.locator("body"));
   await expect
@@ -315,7 +315,7 @@ test("preview card frames become active after a horizontal flick", async ({
   page,
 }) => {
   const { frame } = await getComboboxFrame(page);
-  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const iframe = page.locator('iframe[title="Grouped Options"]');
   const root = frame.locator("html");
   await widenExample(frame.locator("body"));
   await expect

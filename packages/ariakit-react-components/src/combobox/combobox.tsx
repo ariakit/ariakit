@@ -296,7 +296,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       // For some reason, this setSelectionRange may run before the value is
       // updated in the DOM. We're using a microtask to make sure it runs after
       // the value is updated so we don't lose the selection. See
-      // app/src/recipes/combobox-group/chrome.test.ts.
+      // app/src/recipes/combobox/chrome.test.ts.
       queueMicrotask(() => {
         const element = ref.current;
         if (!element) return;
@@ -576,7 +576,8 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
         const isSameValue = value === store.getState().inputValue;
         store.setInputValue(value);
         // When the value is not set synchronously, the selection range may be
-        // lost. See combobox-group "keep caret position when typing" test.
+        // lost. See combobox-group-basic "keep caret position when typing"
+        // test.
         queueMicrotask(() => {
           setSelectionRange(currentTarget, selectionStart, selectionEnd);
         });

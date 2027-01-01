@@ -1,0 +1,76 @@
+---
+title: Combobox
+category: forms
+icon: list-filter
+---
+
+import CompletionFigure from "#app/components/drawing/combobox/completion.react.tsx";
+import CornerDetail from "#app/components/drawing/combobox/corner.react.tsx";
+import FocusFigure from "#app/components/drawing/combobox/focus.react.tsx";
+
+## The focus stays where you type
+
+A combobox is a text field with a list, and people use both at the same time. So the field keeps the focus while the arrow keys move through the options, and it only points at the current one. Tags are the exception: they’re inside the field, and each one takes the focus itself. Use the field, or pick a part.
+
+<FocusFigure client:visible />
+
+## What you typed, and what it completes
+
+With `autoComplete="both"`, the field also shows the rest of the best match. The two parts never mix: your text is the value that you filter with, and the rest is only selected, so the next letter replaces it. A match on something else, such as the code of an airport, leaves your text alone.
+
+<CompletionFigure client:visible />
+
+## The popup gets its corners from the options
+
+The options keep their corners, and the popup adds its padding and its border to them. The two curves share one center, so the space between them is the same all the way around. Change the padding, and the popup follows.
+
+<CornerDetail client:visible />
+
+## You decide what the options are
+
+The combobox never filters. It gives you the text, and shows the options that you render. That’s why the same parts work for a list in the browser, a search on a server, and the times that “930” can mean.
+
+```tsx
+const [text, setText] = useState("");
+const matches = matchSorter(airports, text, { keys: ["city", "code"] });
+
+<Combobox label="To" autoSelect inputValue={text} setInputValue={setText}>
+  {matches.map((airport) => (
+    <ComboboxItem key={airport.code} value={airport.city} />
+  ))}
+</Combobox>;
+```
+
+When nothing matches, there are two good answers. If people can only choose, say that nothing was found, as in the Combobox example. If they can add a value, make it an option, as in the Create New Tags example.
+
+## Tags are experimental
+
+The tag components work, but their names and props can still change in any release. They aren’t in `@ariakit/react` yet, so the `Tag` component of Ariakit UI imports them from `@ariakit/react-components`. Install the version that your `@ariakit/react` uses, and update both together. With two versions, the tags and the combobox share nothing.
+
+Put the `ComboboxProvider` inside the `TagProvider`, and the two share their state. The text of the field filters the options, and a choice becomes a tag:
+
+```tsx
+<TagProvider values={keywords} setValues={setKeywords}>
+  <ComboboxProvider>
+    <TagControl>
+      <TagList>
+        {keywords.map((keyword) => (
+          <Tag key={keyword} value={keyword} />
+        ))}
+      </TagList>
+      <ComboboxInput render={<TagInput />} />
+    </TagControl>
+    <ComboboxPopover>…</ComboboxPopover>
+  </ComboboxProvider>
+</TagProvider>
+```
+
+## Accessibility
+
+- **Name:** give the field a visible label. A placeholder goes away with the first letter, so it can’t name the field.
+- **Keyboard:** Down opens the list and moves through it, Enter takes the active option, and Escape closes the list. With `autoSelect`, the first option is active while you type, so Enter is enough.
+- **Touch screens:** in Safari on iPhone and iPad, an option takes the focus when people press it, and `autoSelect` does nothing. So a blur of the field isn’t always the end.
+- **No results:** screen readers often skip a message that appears in the popup. Keep an element with `role="status"` in the page, and change its text.
+- **Groups:** screen readers read the label of a group with its first option, so a label can say why the options are there, such as “Busy at 2:00 PM”.
+- **Disabled options:** set `accessibleWhenDisabled`, so the arrow keys still reach the option and people can find out why it’s disabled.
+- **Tags:** the tags are a list with the name of the field. A press or the arrow keys select a tag, and its whole surface changes color, so it’s clear what Backspace removes. On a touch screen, each tag has a button that removes it, because there are no arrow keys to select one.

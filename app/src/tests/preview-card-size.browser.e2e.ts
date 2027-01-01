@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
-  COMBOBOX_GROUP_GUIDE,
+  GROUPED_OPTIONS_GUIDE,
   gotoPreviewInCard,
   loadInFrame,
   waitForFrameHydration,
@@ -104,7 +104,7 @@ test("preview card frames follow content that wraps in a narrower card", async (
     return (await getContentBottom(frame)) - (await getHeight(iframe));
   };
   await expect.poll(getOverflow).toBe(0);
-  const card = page.getByRole("region", { name: "Combobox Group" });
+  const card = page.getByRole("region", { name: "Grouped Options" });
   const handle = card.getByRole("separator", { name: "Resize preview" });
   // Below the sm breakpoint, so the footer margin stays the same below.
   await handle.press("Shift+ArrowLeft");
@@ -139,7 +139,7 @@ test("preview card frames follow a margin that changes at a breakpoint", async (
   };
   await expect.poll(getOverflow).toBe(0);
   const height = await getHeight(iframe);
-  const card = page.getByRole("region", { name: "Combobox Group" });
+  const card = page.getByRole("region", { name: "Grouped Options" });
   const handle = card.getByRole("separator", { name: "Resize preview" });
 
   // The frame gets narrower than the sm breakpoint, which shrinks the bottom
@@ -504,8 +504,8 @@ test("preview card frames keep the fallback height of a page with an open popup"
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   // An open popup needs its room before the frame can measure it.
-  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
-  const combobox = await waitForShownFrame(page, "Combobox Group");
+  await gotoAndSettle(page, GROUPED_OPTIONS_GUIDE);
+  const combobox = await waitForShownFrame(page, "Grouped Options");
   expect(await getHeight(combobox)).toBeGreaterThanOrEqual(25 * 16);
 });
 
@@ -517,7 +517,7 @@ test("preview card frames go back to the fallback height after a navigation", as
   // A preview with an open popup does not report a content height.
   await iframe.evaluate((element) => {
     if (element instanceof HTMLIFrameElement) {
-      element.src = "/react/previews/combobox-group/";
+      element.src = "/react/previews/combobox/grouped-options/";
     }
   });
   await expect.poll(() => getHeight(iframe)).toBe(FALLBACK_HEIGHT);

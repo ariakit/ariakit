@@ -28,19 +28,21 @@ export async function waitForShownFrame(page: Page, title: string) {
   return iframe;
 }
 
-// A page with the Combobox Group example in a card outside a gallery. The cards
-// of a gallery are tiles of a grid, and this card is on its own, with no
+// A page with the Grouped Options example in a card outside a gallery. The
+// cards of a gallery are tiles of a grid, and this card is on its own, with no
 // minimum height, so its frame has no floor and no grid row to fill.
-export const COMBOBOX_GROUP_GUIDE = "/react/components/getting-started/";
+export const GROUPED_OPTIONS_GUIDE = "/react/components/getting-started/";
 
-// The frame of the Combobox Group card loads another preview, as it does after
+// The frame of the Grouped Options card loads another preview, as it does after
 // a link in the page.
 export async function gotoPreviewInCard(page: Page, src: string) {
-  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
+  await gotoAndSettle(page, GROUPED_OPTIONS_GUIDE);
   // The card is below the start of the guide, and its frame loads lazily as it
   // comes near the viewport.
-  await page.locator('iframe[title="Combobox Group"]').scrollIntoViewIfNeeded();
-  const iframe = await waitForShownFrame(page, "Combobox Group");
+  await page
+    .locator('iframe[title="Grouped Options"]')
+    .scrollIntoViewIfNeeded();
+  const iframe = await waitForShownFrame(page, "Grouped Options");
   await loadInFrame(iframe, src);
   return iframe;
 }

@@ -139,7 +139,7 @@ test("joins the preview of a card with the code below it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gotoAndSettle(page, "/react/components/getting-started/");
   const example = page.getByRole("region", {
-    name: "Combobox Group",
+    name: "Grouped Options",
     exact: true,
   });
   const card = example.locator("[data-preview-card]");
