@@ -258,8 +258,8 @@ importers:
         specifier: 11.4.1
         version: 11.4.1
       glob:
-        specifier: 15.0.18
-        version: 15.0.18
+        specifier: 15.0.19
+        version: 15.0.19
       lefthook:
         specifier: 2.3.3
         version: 2.3.3
@@ -7961,12 +7961,8 @@ packages:
     resolution: {integrity: sha512-ob8P0VbyEjcLG2ycNYmzYhZj65kkcN5b7tt5moGhTq3rkXtuU8MB+i0GIzPtLnSHVF2DkK4M+nQRojDvsOGVJw==}
     engines: {node: 18 || 20 || >=22}
 
-  glob@15.0.18:
-    resolution: {integrity: sha512-H51vLx+XGHSwcERb13Q1eH43CDH/I9JvoP1w08Bpzz93O1S/EhtEA/ru7xIxWVT+UBcn8WWLA6KN4VV47eGLxA==}
-    engines: {node: 20 || >=22}
-
-  glob@15.0.20:
-    resolution: {integrity: sha512-zbhDoU5polLwHCs+HMtGxj9JmcOtIu/hZu1nJ2l5HPpG/63m5/RN+hxbbrkQ482YYTgcOLiU0XL8tTuHACVrzQ==}
+  glob@15.0.19:
+    resolution: {integrity: sha512-klfcn3NaIa3/5dgz/1N6tNPZM9MmJEM0i/zTgX1LELogMMDRN8vbWdeuJ8Z6kg2wrQHZ93nTOwvkTqciLPfuPw==}
     engines: {node: 20 || >=22}
 
   gopd@1.2.0:
@@ -17748,12 +17744,7 @@ snapshots:
       minipass: 7.1.3
       path-scurry: 3.0.0
 
-  glob@15.0.18:
-    dependencies:
-      minimatch: 11.0.31
-      path-scurry: 4.1.8
-
-  glob@15.0.20:
+  glob@15.0.19:
     dependencies:
       minimatch: 11.0.31
       path-scurry: 4.1.8
@@ -20301,7 +20292,7 @@ snapshots:
 
   rimraf@6.1.7:
     dependencies:
-      glob: 15.0.20
+      glob: 15.0.19
       package-json-from-dist: 1.0.1
 
   rolldown-plugin-dts@0.31.3(rolldown@1.6.0)(typescript@7.1.2):
