@@ -234,6 +234,32 @@ test("the pointer can go from the contents to the button at the end of the tiles
   expect(await isUncovered(next)).toBe(true);
 });
 
+test("the pointer reaches the whole height of the buttons above the tiles", async ({
+  page,
+}) => {
+  // The tiles only have a fade above them in a window with room for the table
+  // of contents.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/components/checkbox/");
+  const recipes = await getRecipes(page);
+  const targets = [
+    getPromptButton(recipes),
+    recipes.getByRole("link", { name: "All recipes" }),
+  ];
+  for (const target of targets) {
+    const box = await target.boundingBox();
+    expect(box).not.toBeNull();
+    const { width = 0, height = 0 } = box ?? {};
+    // A trial waits until the button itself gets the pointer at this place.
+    await target.click({
+      trial: true,
+      position: { x: width / 2, y: height - 0.5 },
+      // Otherwise, a covered button would only fail with the whole test.
+      timeout: 5_000,
+    });
+  }
+});
+
 test("Copy prompt copies a prompt for all examples of the recipe", async ({
   context,
   page,

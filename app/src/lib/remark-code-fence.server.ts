@@ -21,6 +21,7 @@ import {
   getInstallCommands,
   parseCodeFence,
 } from "./code-fence.ts";
+import { getCodeMarks } from "./code-marks.ts";
 import { getFileIcon } from "./file-icons.ts";
 import { parseCode } from "./source-inline.ts";
 
@@ -399,9 +400,10 @@ function removeElementSemicolon(code: string, language: string) {
 }
 
 function createFile({ code, options }: ParsedFence): CodeFenceFile {
-  const { title, language, lines, words } = options;
+  const { title, language } = options;
   const shownCode = removeElementSemicolon(code, language);
-  const { html, text } = highlight(shownCode, language, { lines, words });
+  const marks = getCodeMarks(shownCode, options);
+  const { html, text } = highlight(shownCode, language, marks);
   // The scroll area of the code is a tab stop that needs a name, which the
   // title gives. Wrapped code doesn't scroll, so it isn't one.
   const needsLabel = !title && !options.wrap;

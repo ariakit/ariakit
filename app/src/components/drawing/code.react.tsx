@@ -37,7 +37,10 @@ export function CodeLines({ lines }: { lines: CodeLine[] }) {
           {tone && (
             <span
               aria-hidden
-              className={cx("-ms-1 h-3.5 w-0.5 shrink-0", backgrounds[tone])}
+              className={cx(
+                "-ms-1 h-3.5 w-0.5 shrink-0 forced-color-adjust-none",
+                backgrounds[tone],
+              )}
             />
           )}
           <span className="truncate">{code}</span>

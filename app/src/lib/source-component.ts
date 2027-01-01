@@ -170,11 +170,9 @@ function isDirective(statement: ts.Statement) {
  * //   </Button>
  * // </Frame>
  * // becomes
- * // <div>
- * //   <Button>
- * //     <UndoIcon />
- * //   </Button>
- * // </div>
+ * // <Button>
+ * //   <UndoIcon />
+ * // </Button>
  */
 export function getComponentCode({
   file: path,

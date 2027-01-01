@@ -4,6 +4,8 @@ icon: grid-3x3
 abstract: true
 ---
 
+import CompositeKeysDetail from "#app/components/drawing/composite/keys-detail.react.tsx";
+
 ## When to use it
 
 Use a `Composite` when a widget has many controls and people shouldn’t have to press the Tab key for each one. In the example, the Tab key goes from the text field to the symbols, and the arrow keys go from symbol to symbol.
@@ -12,24 +14,16 @@ Most of the time, another component fits better. `Toolbar`, `Menu`, `TabList`, `
 
 ## Rows and columns
 
-The example puts the items of each row in a `CompositeRow`, so the Up and Down arrow keys stay in the same column. In a grid, the arrow keys stop at the edges. To let the Right arrow key go from the end of a row to the start of the next one, set `focusWrap` to `horizontal`:
+The example puts the items of each row in a `CompositeRow`, so the Up and Down arrow keys stay in the same column. At the edges, the arrow keys stop, unless you set one of these props on the provider:
 
-```tsx 'focusWrap="horizontal"'
-<CompositeProvider focusWrap="horizontal">
-  <Composite role="grid" aria-label="Currencies">
-    <CompositeRow role="row">
-      <CompositeItem role="gridcell">Euro</CompositeItem>
-      <CompositeItem role="gridcell">Pound</CompositeItem>
-    </CompositeRow>
-    <CompositeRow role="row">
-      <CompositeItem role="gridcell">Yen</CompositeItem>
-      <CompositeItem role="gridcell">Cent</CompositeItem>
-    </CompositeRow>
-  </Composite>
-</CompositeProvider>
-```
+- `focusWrap` goes on with the next row, so the Right arrow key goes from the end of a row to the start of the one below it.
+- `focusLoop` goes back to the other end, so the Right arrow key goes from the end of a row to its start.
 
-Without rows, the items are one list, and all four arrow keys move through it. To use only two of them, set `orientation` to `horizontal` or `vertical` on the provider. To go from the last item back to the first one, set `focusLoop`.
+Both also work for the other arrow keys. For example, with `focusWrap`, the Down arrow key goes from the end of a column to the start of the next one. To change only two of the keys, pass `horizontal` or `vertical`.
+
+<CompositeKeysDetail client:visible />
+
+Without rows, the items are one list, and all four arrow keys move through it. To use only two of them, set `orientation` to `horizontal` or `vertical` on the provider.
 
 ## The active item
 

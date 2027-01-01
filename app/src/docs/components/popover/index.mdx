@@ -4,6 +4,7 @@ icon: message-square-text
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import PopoverPositionDetail from "#app/components/drawing/popover/position-detail.react.tsx";
 import P1, { source as s1 } from "./form/preview.astro";
 import P2, { source as s2 } from "./anchor/preview.astro";
 
@@ -26,7 +27,9 @@ A popover is a dialog that finds its own position, so what the [Dialog](/react/c
 
 ## Position
 
-A popover opens below the button. To change the side or the alignment, set `placement` on the provider. When there isn’t enough room, the popover moves to the opposite side, or along the button.
+A popover opens below the middle of the button. To change the side and the alignment, set `placement` on the provider, such as `top` or `bottom-start`. When there isn’t enough room, the popover takes the other side or the other alignment, and then it moves along the button to stay in the window.
+
+<PopoverPositionDetail client:visible />
 
 To place the popover next to another element, put that element in a `PopoverAnchor`. Here, it opens below the input and the button together:
 

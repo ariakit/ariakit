@@ -63,7 +63,10 @@ export interface CodeFenceOptions {
   language: HighlightLanguage;
   /** The one-based numbers of the lines to mark. */
   lines: number[];
-  /** The text to mark, as the `words` option of `highlight`. */
+  /**
+   * The text to mark, as the `words` option of `highlight`. A text that is a
+   * complete line marks the line.
+   */
   words: HighlightWord[];
   lineNumbers: boolean;
   wrap: boolean;
