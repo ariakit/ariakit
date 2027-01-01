@@ -44,9 +44,11 @@ function getAvatarImageRoleProps(props: AvatarProps) {
  * because the name of the person usually follows it. Pass `aria-label` when the
  * avatar stands alone, and it becomes one image with that name. With `render`
  * or `role`, such as for a link, the avatar keeps the role and the name you
- * give it. In a control, put it in a `box` slot, which sets its size. In a
- * list, pass it as the `icon` of a `ListItem` in a list with `$marker="box"`,
- * which sets its size.
+ * give it. In a control, put it in a `box` slot, which sets its size. Without a
+ * label, it stays hidden there, so a control without text needs its own
+ * `aria-label`, which says what the control does and not only who is on the
+ * avatar. In a list, pass it as the `icon` of a `ListItem` in a list with
+ * `$marker="box"`, which sets its size.
  * @example
  * <Avatar>HK</Avatar>
  * @example
@@ -232,7 +234,8 @@ export interface AvatarGroupProps
  * A row of avatars where each one covers the end of the one before it. `$size`
  * sets the size of all its avatars. For a count of the people that it does not
  * show, add one more `Avatar`. With `aria-label` or `aria-labelledby`, it gets
- * the `group` role.
+ * the `group` role. Give each avatar in it an `aria-label` too when no names
+ * follow the group.
  * @example
  * <AvatarGroup aria-label="Project members">
  *   <Avatar aria-label="Hana Kobayashi">HK</Avatar>
