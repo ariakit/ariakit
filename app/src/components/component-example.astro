@@ -23,11 +23,13 @@ import { invariant } from "@ariakit/utils";
 import { CodeFence } from "#app/components/code-fence.react.tsx";
 import { ExampleCard } from "#app/components/example-card.react.tsx";
 import { getCodeLabel } from "#app/lib/code-fence.ts";
+import { getCodeMarks } from "#app/lib/code-marks.ts";
 import type { Framework } from "#app/lib/schemas.ts";
 import type { Source } from "#app/lib/source.ts";
 
 // `lines` and `words` mark the parts of the code that the text is about. Prefer
-// `words`, because the numbers of the lines change with the example.
+// `words`, because the numbers of the lines change with the example. A word that
+// is a complete line marks the line.
 interface Props {
   source: Partial<Record<Framework, Source>>;
   lines?: number[];
@@ -64,9 +66,10 @@ for (const line of lines) {
     `The code of ${name} has no line ${line}.`,
   );
 }
+const marks = getCodeMarks(componentCode, { lines, words });
 const file = {
   label: getCodeLabel("tsx"),
-  ...highlight(componentCode, "tsx", { lines, words }),
+  ...highlight(componentCode, "tsx", marks),
 };
 ---
 
