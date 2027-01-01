@@ -541,6 +541,41 @@ test("keeps the current link in view in zoomed rows", async () => {
   await expect.poll(() => isInList(link)).toBe(true);
 });
 
+test("keeps the current link in view in a list with content-box sizing", async () => {
+  const nav = page.getByRole("navigation", { name: "Zoomed parts" });
+  const article = page.getByRole("article", { name: "Zoomed article" });
+  const list = nav.getByRole("list").element();
+  if (!(list instanceof HTMLElement)) throw new Error("Missing list");
+  // The computed height of the list then leaves out its padding.
+  list.style.boxSizing = "content-box";
+  list.style.paddingBlock = "12px";
+  for (const name of ["Part 3", "Part 5", "Part 6", "Part 8"]) {
+    const link = nav.getByRole("link", { name });
+    article
+      .getByRole("heading", { name })
+      .element()
+      .scrollIntoView({ block: "start" });
+    await expect.element(link).toHaveAttribute("aria-current", "location");
+    await expect.poll(() => isInList(link)).toBe(true);
+  }
+});
+
+for (const label of ["Enlarged", "Reduced"]) {
+  test(`keeps the current link in view in ${label.toLowerCase()} rows`, async () => {
+    const nav = page.getByRole("navigation", { name: `${label} pages` });
+    const article = page.getByRole("article", { name: `${label} article` });
+    for (const name of ["Page 3", "Page 5", "Page 6", "Page 8"]) {
+      const link = nav.getByRole("link", { name });
+      article
+        .getByRole("heading", { name })
+        .element()
+        .scrollIntoView({ block: "start" });
+      await expect.element(link).toHaveAttribute("aria-current", "location");
+      await expect.poll(() => isInList(link)).toBe(true);
+    }
+  });
+}
+
 test("follows content that grows in a panel without a scroll", async () => {
   const nav = page.getByRole("navigation", { name: "Steps" });
   // Every step fits in the panel, which doesn't scroll, so the page is the
