@@ -112,6 +112,7 @@ async function runCICommand(command: string | undefined, args: string[]) {
       base: getEnvironmentVariable("BASE_SHA"),
       head: getEnvironmentVariable("HEAD_SHA"),
       baseRef: getEnvironmentVariable("BASE_REF"),
+      isFork: process.env.IS_FORK === "true",
       output: getEnvironmentVariable("GITHUB_OUTPUT"),
     });
     return;

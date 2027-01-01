@@ -26,6 +26,7 @@ import { getCodeLabel } from "#app/lib/code-fence.ts";
 import { getFileIcon } from "#app/lib/file-icons.ts";
 import type { InstallPart } from "#app/lib/install.ts";
 import { getInstallGuide } from "#app/lib/install.ts";
+import { CLI_GUIDE_PATH } from "#app/lib/paths.ts";
 import { getCollectionTrail } from "#app/lib/trail.ts";
 import Layout from "#app/pages/_layout.astro";
 
@@ -63,7 +64,7 @@ const headings = [...start, ...sections].map(({ id, title }) => {
 
 {/* The site navigation has it with the guides of the components. */}
 <Layout {title} {headings} section="components">
-  <Meta slot="meta" {title} {description} {trail} />
+  <Meta slot="meta" {title} pagePath={CLI_GUIDE_PATH} {description} {trail} />
   <PageIntro slot="intro" {title} {trail}>
     <HeadingDescription>{description}</HeadingDescription>
   </PageIntro>

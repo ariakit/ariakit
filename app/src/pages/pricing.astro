@@ -18,20 +18,17 @@ import { BuildSection } from "#app/components/plus-landing/hero.react.tsx";
 import { PriceHero } from "#app/components/plus-landing/pricing.react.tsx";
 import { Quotes } from "#app/components/plus-landing/quotes.react.tsx";
 import { servePricingPage } from "#app/lib/plus-page.server.ts";
+import { sitePages } from "#app/lib/site-pages.ts";
 import Layout from "./_layout.astro";
 
 export const prerender = false;
 
 const prices = await servePricingPage(Astro);
-const title = "Pricing";
+const page = sitePages.pricing;
 ---
 
-<Layout {title}>
-  <Meta
-    slot="meta"
-    {title}
-    description="Start with the free components, styles, and examples. Add Ariakit Plus for the rest, with one payment and lifetime updates."
-  />
+<Layout title={page.title}>
+  <Meta slot="meta" {...page} />
   <ShellFull
     data-tile-band
     className="flex! flex-col gap-40 pt-(--app-intro-space) pb-(--app-end-space) max-sm:gap-24"

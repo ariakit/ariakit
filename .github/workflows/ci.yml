@@ -65,6 +65,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             echo "app=true" >> "$GITHUB_OUTPUT"
