@@ -4,6 +4,7 @@ import {
   ComboboxPopover,
   ComboboxProvider,
   ComboboxSelect,
+  VisuallyHidden,
 } from "@ariakit/react";
 import {
   ComboboxInput,
@@ -16,6 +17,7 @@ import {
   comboboxPopover,
   comboboxSelect,
 } from "@ariakit/ui/styles/combobox";
+import { SearchXIcon } from "lucide-react";
 import { useState } from "react";
 
 const fruits = ["Apple", "Banana", "Grape", "Orange", "Peach", "Pear", "Plum"];
@@ -58,10 +60,22 @@ export default function Example() {
             <ComboboxItem key={fruit} value={fruit} {...comboboxItem.jsx()} />
           ))}
         </ComboboxList>
-        <p role="status" {...comboboxEmpty.jsx({ className: "empty:sr-only" })}>
-          {matches.length ? "" : "No fruits found"}
-        </p>
+        {!matches.length && (
+          <div
+            aria-hidden
+            {...comboboxEmpty.jsx({
+              className: "flex-col items-center gap-1 px-4 py-6 text-center",
+            })}
+          >
+            <SearchXIcon className="ak-ink-60 mb-1 size-6" />
+            <p className="font-medium">No fruits found</p>
+            <p className="ak-ink-70 text-sm">Try another name.</p>
+          </div>
+        )}
       </ComboboxPopover>
+      <VisuallyHidden role="status">
+        {matches.length ? "" : "No fruits found"}
+      </VisuallyHidden>
     </ComboboxProvider>
   );
 }

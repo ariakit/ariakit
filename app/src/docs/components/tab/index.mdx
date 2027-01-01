@@ -26,7 +26,7 @@ In the example, each `TabPanel` has the `id` of its tab in `tabId`. Without `tab
 
 The arrow keys select each tab that they reach. When a panel has to load first, set `selectOnMove` to `false`:
 
-```tsx
+```tsx "selectOnMove={false}"
 <TabProvider selectOnMove={false}>
 ```
 
@@ -38,7 +38,7 @@ A hidden panel stays in the page, so a form in it keeps its values. To render th
 
 When each tab has a URL, people can share it, and the Back button goes to the tab before. Render each tab as a link, and get the selected tab from the URL. This example uses React Router:
 
-```tsx
+```tsx "selectedId={pathname}" 'render={<Link to="/fruits" />}' 'render={<Link to="/meat" />}'
 const { pathname } = useLocation();
 
 <TabProvider selectedId={pathname} selectOnMove={false}>

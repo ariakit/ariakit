@@ -18,7 +18,10 @@ People who use a keyboard can’t hover a link. For them, `HovercardDisclosure` 
 
 Enter or Space on that button opens the hovercard and moves focus into it. Give the button a name that says what the details are about:
 
-<ComponentExample source={s1}>
+<ComponentExample
+  source={s1}
+  words={['aria-label="More details about Ariakit"']}
+>
   <P1 />
 </ComponentExample>
 
@@ -30,7 +33,7 @@ The hovercard opens when the mouse has been on the link for half a second, and c
 
 To change both times, set `timeout` on the provider. To change only one, set `showTimeout` or `hideTimeout`:
 
-```tsx
+```tsx "showTimeout={250}"
 <HovercardProvider showTimeout={250}>...</HovercardProvider>
 ```
 
@@ -38,7 +41,7 @@ To change both times, set `timeout` on the provider. To change only one, set `sh
 
 A hovercard is a `div`, which HTML doesn’t allow in a `p`. When the link is in a paragraph, set `portal`, which renders the hovercard at the end of the page:
 
-```tsx
+```tsx "portal"
 <p>
   Made by{" "}
   <HovercardProvider>

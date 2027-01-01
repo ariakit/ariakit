@@ -20,7 +20,7 @@ A `Button` does the same, and also adds the `button` role, unless the element is
 
 Some controls shouldn’t react to both keys. For example, Enter doesn’t change a native checkbox. To ignore Enter, set `clickOnEnter` to `false`:
 
-```tsx
+```tsx "clickOnEnter={false}"
 <Command
   role="switch"
   aria-checked={checked}

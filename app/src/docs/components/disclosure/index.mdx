@@ -18,7 +18,13 @@ People can miss closed content, and the search of the browser doesn’t find it.
 
 To control the state yourself, pass `open` and `setOpen`. For example, this list has only one section open at a time:
 
-<ComponentExample source={s1}>
+<ComponentExample
+  source={s1}
+  words={[
+    "open={openId === section.id}",
+    "setOpen={(open) => setOpenId(open ? section.id : null)}",
+  ]}
+>
   <P1 />
 </ComponentExample>
 

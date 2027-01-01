@@ -14,7 +14,13 @@ Use a `Toolbar` for three or more controls that belong together, such as the one
 
 A `ToolbarItem` is a button. To put another component in the toolbar, such as a `MenuButton` or a `ComboboxSelect`, pass a `ToolbarItem` to its `render` prop. For an HTML element, such as a text field, pass the element to the item instead:
 
-<ComponentExample source={s1}>
+<ComponentExample
+  source={s1}
+  words={[
+    "render={<ToolbarItem />}",
+    'render={<input aria-label="Font size" defaultValue="16" />}',
+  ]}
+>
   <P1 />
 </ComponentExample>
 
@@ -28,7 +34,7 @@ A toolbar is horizontal by default. When its controls are in a column, set `orie
 
 The arrow keys skip a disabled item, such as Redo in the main example. When people should know that the control exists, add `accessibleWhenDisabled`, as on a [Button](/react/components/button/#disabled-buttons):
 
-```tsx
+```tsx "accessibleWhenDisabled"
 <ToolbarItem disabled accessibleWhenDisabled>
   Redo
 </ToolbarItem>

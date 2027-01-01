@@ -913,7 +913,10 @@ A large card:
 
 A small card:
 
-<ComponentExample source={s2}>
+<ComponentExample
+  source={s2}
+  words={['size="small"']}
+>
   <P2 />
 </ComponentExample>
 

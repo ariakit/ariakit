@@ -11,7 +11,7 @@ Use `VisuallyHidden` for text that people get from the design when they see the 
 
 Screen readers can list the links of a page without the text around them. There, a few links named Learn more all sound the same. Add the rest of the name as hidden text:
 
-```tsx
+```tsx "<VisuallyHidden> about the Solar System</VisuallyHidden>"
 <a href="/solar-system">
   Learn more<VisuallyHidden> about the Solar System</VisuallyHidden>
 </a>
@@ -21,7 +21,7 @@ Screen readers can list the links of a page without the text around them. There,
 
 When something changes on the page, such as the number of results of a search, screen readers may not notice it. Say it in an element with the `status` role:
 
-```tsx
+```tsx 'role="status"'
 <VisuallyHidden role="status">{count} results</VisuallyHidden>
 ```
 

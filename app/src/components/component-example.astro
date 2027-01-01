@@ -26,11 +26,15 @@ import { getCodeLabel } from "#app/lib/code-fence.ts";
 import type { Framework } from "#app/lib/schemas.ts";
 import type { Source } from "#app/lib/source.ts";
 
+// `lines` and `words` mark the parts of the code that the text is about. Prefer
+// `words`, because the numbers of the lines change with the example.
 interface Props {
   source: Partial<Record<Framework, Source>>;
+  lines?: number[];
+  words?: string[];
 }
 
-const { source: sources } = Astro.props;
+const { source: sources, lines = [], words = [] } = Astro.props;
 const { framework } = Astro.locals;
 invariant(framework, "Framework is required");
 const source = sources[framework];
@@ -45,9 +49,24 @@ invariant(
   componentCode,
   `${name} has no code to show. It must be a free example of a component page.`,
 );
+// A mark without its text or its line shows nothing, so a change of the example
+// would remove it unnoticed.
+for (const word of words) {
+  invariant(
+    componentCode.includes(word),
+    `The code of ${name} has no ${word}.`,
+  );
+}
+const codeLines = componentCode.split("\n");
+for (const line of lines) {
+  invariant(
+    codeLines[line - 1] != null,
+    `The code of ${name} has no line ${line}.`,
+  );
+}
 const file = {
   label: getCodeLabel("tsx"),
-  ...highlight(componentCode, "tsx"),
+  ...highlight(componentCode, "tsx", { lines, words }),
 };
 ---
 

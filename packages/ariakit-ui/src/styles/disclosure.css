@@ -181,6 +181,12 @@
     --disclosure-border: 1px;
   }
 
+  & > :where(h1, h2, h3, h4, h5, h6) {
+    /* A heading around the button passes on the corners of a group member, which
+       the button inherits. */
+    border-radius: inherit;
+  }
+
   &:has(> :where(.ui-disclosure-button) > :where(.ui-disclosure-button-slot):where(:first-child, [data-disclosure-indicator]:first-child + *)) {
     --disclosure-icon: 1;
   }

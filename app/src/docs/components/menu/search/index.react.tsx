@@ -6,6 +6,7 @@ import {
   MenuButton,
   MenuButtonArrow,
   MenuProvider,
+  VisuallyHidden,
 } from "@ariakit/react";
 import { ComboboxInput } from "@ariakit/ui/components/combobox.ariakit.react";
 import { buttonSlot } from "@ariakit/ui/styles/button";
@@ -15,6 +16,7 @@ import {
   comboboxList,
 } from "@ariakit/ui/styles/combobox";
 import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
+import { SearchXIcon } from "lucide-react";
 import { useState } from "react";
 
 const blocks = ["Code", "Heading", "Image", "List", "Quote", "Table", "Video"];
@@ -61,13 +63,22 @@ export default function Example() {
               />
             ))}
           </ComboboxList>
-          <p
-            role="status"
-            {...comboboxEmpty.jsx({ className: "empty:sr-only" })}
-          >
-            {matches.length ? "" : "No blocks found"}
-          </p>
+          {!matches.length && (
+            <div
+              aria-hidden
+              {...comboboxEmpty.jsx({
+                className: "flex-col items-center gap-1 px-4 py-6 text-center",
+              })}
+            >
+              <SearchXIcon className="ak-ink-60 mb-1 size-6" />
+              <p className="font-medium">No blocks found</p>
+              <p className="ak-ink-70 text-sm">Try another name.</p>
+            </div>
+          )}
         </Menu>
+        <VisuallyHidden role="status">
+          {matches.length ? "" : "No blocks found"}
+        </VisuallyHidden>
       </MenuProvider>
     </ComboboxProvider>
   );

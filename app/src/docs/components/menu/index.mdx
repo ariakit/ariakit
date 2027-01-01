@@ -19,7 +19,7 @@ To let people choose a value, such as a size, use a [Select](/react/components/s
 
 `onClick` runs when people click an item, or press Enter or Space on it. The menu then closes. To keep it open, set `hideOnClick` to `false`. For a link, pass an `a` element to `render`:
 
-```tsx
+```tsx "hideOnClick={false}" 'render={<a href="/settings" />}'
 <Menu>
   <MenuItem onClick={() => duplicate()}>Duplicate</MenuItem>
   <MenuItem hideOnClick={false} onClick={() => zoomIn()}>
@@ -33,7 +33,10 @@ To let people choose a value, such as a size, use a [Select](/react/components/s
 
 People turn a `MenuItemCheckbox` on or off, and pick one `MenuItemRadio` of several. The menu stays open after each change, and `MenuItemCheck` marks the checked items:
 
-<ComponentExample source={s1}>
+<ComponentExample
+  source={s1}
+  words={['<MenuItemRadio name="sort"', '<MenuItemCheckbox name="show"']}
+>
   <P1 />
 </ComponentExample>
 
@@ -43,7 +46,7 @@ The `name` of an item says which of the values it changes. For a single setting 
 
 To open a menu from an item of another menu, put a second provider inside the first menu. The item that opens it is a `MenuItem` and a `MenuButton` at the same time:
 
-<ComponentExample source={s2}>
+<ComponentExample source={s2} words={["<MenuItem render={<MenuButton />}>"]}>
   <P2 />
 </ComponentExample>
 
@@ -53,7 +56,10 @@ The submenu opens when people rest the pointer on its item, click it, or press t
 
 To open a menu at the pointer with a right click, use a store in place of the provider and the button:
 
-<ComponentExample source={s3}>
+<ComponentExample
+  source={s3}
+  words={["useMenuStore()", "menu.show()", "store={menu}"]}
+>
   <P3 />
 </ComponentExample>
 
@@ -63,7 +69,7 @@ Not everyone can right-click, or knows that the menu is there, so offer its acti
 
 When a menu is long, put a `Combobox` in it, so people can type to find an item. As on the [Combobox](/react/components/combobox/#filtering) page, you filter the items:
 
-<ComponentExample source={s4}>
+<ComponentExample source={s4} lines={[18]}>
   <P4 />
 </ComponentExample>
 

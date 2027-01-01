@@ -20,7 +20,7 @@ For complete examples, such as cards or a segmented control, see the [Radio reci
 
 `RadioProvider` keeps the value of the checked radio. To start with one of them checked, set `defaultValue` to its value. When other parts of the page need the value, keep it in React:
 
-```tsx
+```tsx "value={fruit} setValue={setFruit}"
 const [fruit, setFruit] = useState<string | number | null>(null);
 
 <RadioProvider value={fruit} setValue={setFruit}>

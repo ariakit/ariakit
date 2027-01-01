@@ -1,4 +1,4 @@
 {
   "title": "Filtering",
-  "description": "A labeled text field that shows only the fruits whose name has the text that people type. The matches come from a state with the input value, autoSelect makes the first one active, and a status says when nothing matches. Use it when the list is too long to look through."
+  "description": "A labeled text field that shows only the fruits whose name has the text that people type. The matches come from a state with the input value, autoSelect makes the first one active, and a message with an icon takes the place of the list when nothing matches. A status element outside the popover announces it. Use it when the list is too long to look through."
 }

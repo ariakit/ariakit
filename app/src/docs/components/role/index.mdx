@@ -16,7 +16,7 @@ The second tag passes a link to `render`, so the `Tag` is an `a` element in plac
 
 The element can also be a component, such as the link of your router. That component has to pass its props and its `ref` to the element that it renders:
 
-```tsx
+```tsx 'render={<Link to="/releases" />}'
 <Tag render={<Link to="/releases" />}>Releases</Tag>
 ```
 

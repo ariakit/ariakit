@@ -1,13 +1,21 @@
 import {
   ComboboxItem,
+  ComboboxList,
   ComboboxPopover,
   ComboboxProvider,
+  VisuallyHidden,
 } from "@ariakit/react";
 import {
   ComboboxInput,
   ComboboxLabel,
 } from "@ariakit/ui/components/combobox.ariakit.react";
-import { comboboxItem, comboboxPopover } from "@ariakit/ui/styles/combobox";
+import {
+  comboboxEmpty,
+  comboboxItem,
+  comboboxList,
+  comboboxPopover,
+} from "@ariakit/ui/styles/combobox";
+import { SearchXIcon } from "lucide-react";
 import { useState } from "react";
 
 const fruits = ["Apple", "Banana", "Grape", "Orange", "Peach", "Pear", "Plum"];
@@ -22,24 +30,33 @@ export default function Example() {
       <div className="grid grid-cols-[minmax(0,16rem)] gap-2">
         <ComboboxLabel>Your favorite fruit</ComboboxLabel>
         <ComboboxInput autoSelect placeholder="e.g., Apple" />
-        <p role="status" className="text-sm empty:sr-only">
-          {matches.length ? "" : "No fruits found"}
-        </p>
       </div>
-      <ComboboxPopover
-        portal
-        sameWidth
-        gutter={8}
-        {...comboboxPopover.jsx({ className: "empty:hidden" })}
-      >
-        {matches.map((fruit) => (
-          <ComboboxItem
-            key={fruit}
-            value={fruit}
-            {...comboboxItem.jsx({ $hoverOffset: true })}
-          />
-        ))}
+      <ComboboxPopover portal sameWidth gutter={8} {...comboboxPopover.jsx()}>
+        <ComboboxList {...comboboxList.jsx()}>
+          {matches.map((fruit) => (
+            <ComboboxItem
+              key={fruit}
+              value={fruit}
+              {...comboboxItem.jsx({ $hoverOffset: true })}
+            />
+          ))}
+        </ComboboxList>
+        {!matches.length && (
+          <div
+            aria-hidden
+            {...comboboxEmpty.jsx({
+              className: "flex-col items-center gap-1 px-4 py-6 text-center",
+            })}
+          >
+            <SearchXIcon className="ak-ink-60 mb-1 size-6" />
+            <p className="font-medium">No fruits found</p>
+            <p className="ak-ink-70 text-sm">Try another name.</p>
+          </div>
+        )}
       </ComboboxPopover>
+      <VisuallyHidden role="status">
+        {matches.length ? "" : "No fruits found"}
+      </VisuallyHidden>
     </ComboboxProvider>
   );
 }

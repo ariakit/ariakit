@@ -11,7 +11,7 @@ Use a `Menubar` in an app with many actions, such as a text editor, and give eac
 
 Each menu has its own `MenuProvider`. The item that opens it is a `MenuItem` and a `MenuButton` at the same time, so it belongs to the bar and controls its menu. An item without a menu is only a `MenuItem`:
 
-```tsx
+```tsx "<MenuItem render={<MenuButton />}>"
 <Menubar aria-label="Editor">
   <MenuProvider>
     <MenuItem render={<MenuButton />}>File</MenuItem>
@@ -34,7 +34,7 @@ For the links of a site, use a `nav` element with a list of links, as in the [Na
 
 Use a menubar for navigation only when it works like one, and when people can see that. Then render its items as links, and set `tabbable` on them, because people expect to reach links with the Tab key:
 
-```tsx
+```tsx 'tabbable render={<a href="/pricing" />}' 'tabbable render={<a href="/blog" />}'
 <nav aria-label="Main">
   <Menubar aria-label="Main">
     <MenuItem tabbable render={<a href="/pricing" />}>

@@ -26,7 +26,7 @@ In a [Form](/react/components/form/), use a `FormCheckbox`, which is a checkbox 
 
 The checkbox in the example keeps its own state. To start with it checked, set `defaultChecked`. When other parts of the page need the state, keep it in React, and pass it to `checked`:
 
-```tsx
+```tsx "checked={agreed}"
 const [agreed, setAgreed] = useState(false);
 
 <label>
@@ -38,7 +38,15 @@ const [agreed, setAgreed] = useState(false);
 
 Checkboxes in a `CheckboxProvider` share its value. When that is an array, give each checkbox a `value`, and the array has the values of the checked ones:
 
-<ComponentExample source={s1}>
+<ComponentExample
+  source={s1}
+  words={[
+    "value={fruits} setValue={setFruits}",
+    'value="apple"',
+    'value="orange"',
+    'value="mango"',
+  ]}
+>
   <P1 />
 </ComponentExample>
 
@@ -48,7 +56,10 @@ If you don’t need the state yourself, set `defaultValue` on the provider, such
 
 A checkbox for a whole group shows that only some of its options are checked when you set `checked` to `mixed`:
 
-<ComponentExample source={s2}>
+<ComponentExample
+  source={s2}
+  words={['checked={allChecked || (fruits.length > 0 && "mixed")}']}
+>
   <P2 />
 </ComponentExample>
 
@@ -58,7 +69,7 @@ Put this checkbox in the `Group`, but outside the `CheckboxProvider`. Inside the
 
 A `Checkbox` is a native checkbox, which is the best choice in a form, because the browser sends its value when you set `name`. When you need an option that looks like a button, pass a `button` to `render`:
 
-<ComponentExample source={s3}>
+<ComponentExample source={s3} words={['render={<button type="button" />}']}>
   <P3 />
 </ComponentExample>
 

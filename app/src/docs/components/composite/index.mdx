@@ -14,7 +14,7 @@ Most of the time, another component fits better. `Toolbar`, `Menu`, `TabList`, `
 
 The example puts the items of each row in a `CompositeRow`, so the Up and Down arrow keys stay in the same column. In a grid, the arrow keys stop at the edges. To let the Right arrow key go from the end of a row to the start of the next one, set `focusWrap` to `horizontal`:
 
-```tsx
+```tsx 'focusWrap="horizontal"'
 <CompositeProvider focusWrap="horizontal">
   <Composite role="grid" aria-label="Currencies">
     <CompositeRow role="row">
@@ -37,7 +37,7 @@ One item is active at a time, and the Tab key goes to that one. At first, it’s
 
 To start on another item, give it an `id`, and pass the same `id` to `defaultActiveId`:
 
-```tsx
+```tsx 'defaultActiveId="pound"' 'id="pound"'
 <CompositeProvider defaultActiveId="pound">
   <Composite role="grid" aria-label="Currencies">
     <CompositeRow role="row">
