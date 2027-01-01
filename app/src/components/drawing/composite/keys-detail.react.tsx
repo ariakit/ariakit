@@ -23,6 +23,7 @@ import {
   DrawingControls,
   DrawingStatus,
 } from "../drawing.react.tsx";
+import { formatList } from "../format.ts";
 import { Arrow, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, useMeasure } from "../measure.ts";
@@ -158,10 +159,6 @@ export default function CompositeKeysDetail() {
       </DrawingControls>
     </Drawing>
   );
-}
-
-function formatList(words: string[]) {
-  return new Intl.ListFormat("en", { type: "conjunction" }).format(words);
 }
 
 function Result({ active, targets }: PlaceProps) {

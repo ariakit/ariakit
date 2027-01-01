@@ -4,6 +4,7 @@ category: forms
 icon: toggle-right
 ---
 
+import ToggleButtonHeardDetail from "#app/components/drawing/toggle-button/heard-detail.react.tsx";
 import PressedDetail from "#app/components/drawing/toggle-button/pressed-detail.react.tsx";
 
 ## The surface is the state
@@ -38,7 +39,6 @@ Put a few toggles in a `ButtonGroup` with an `aria-label`. The Tab key reaches e
 
 ## Accessibility
 
-- **State:** set `aria-pressed` to `true` or `false`, and keep the name of the button the same. A name such as “Shuffle on” tells the state a second time.
-- **A name that changes:** Play and Pause are two actions of one button, and not a toggle. Leave out `aria-pressed` there.
-- **What it opens:** a button with the name of what it opens, such as Menu, needs `aria-expanded` in place of `aria-pressed`. A button such as Show sidebar is a setting that’s on or off, so it takes `aria-pressed`. Don’t set both on one button.
-- **Numbers:** when a visible number changes with the state, such as the likes of a post, leave it out of the name, and give it in `aria-description`.
+A screen reader reads the name of a button, and then its state. Press each button to see what changes. Each screen reader has its own words and order.
+
+<ToggleButtonHeardDetail client:visible />
