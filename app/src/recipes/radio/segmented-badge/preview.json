@@ -1,4 +1,4 @@
 {
   "title": "Segmented Control with a Badge",
-  "description": "A RadioGroup with $kind=\"segmented\" and $rounded=\"full\", where one of the segments has a badge and $invert on each RadioCard inverts the selected surface, which slides between the options with a Glider. A Badge with $layer=\"success\" in a RadioCardSlot with $kind=\"box\" shows a discount with a tinted surface and colored text, and it is part of the name of the option. Use it when an option needs a short extra detail, such as the discount of a billing period."
+  "description": "The price of a plan by month or by year, with a RadioGroup with $kind=\"segmented\", $rounded=\"full\", and $forceRounded, where one of the segments has a badge and $invert on each RadioCard inverts the selected surface, which slides between the options with a Glider. A Badge with $layer=\"success\" in a RadioCardSlot with $kind=\"box\" shows a discount with a tinted surface and colored text, and it is part of the name of the option. Use it when an option needs a short extra detail, such as the discount of a billing period."
 }

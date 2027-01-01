@@ -316,15 +316,15 @@ test("preview card frames scroll after a resize with the handle", async ({
   // The card is wide enough to resize.
   await page.setViewportSize({ width: 1600, height: 900 });
   await gotoAndSettle(page, "/react/recipes/combobox/");
-  const iframe = page.locator('iframe[title="Grouped Options"]');
+  const iframe = page.locator('iframe[title="Links with Highlighted Matches"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
   // The frame scrolls to the popup that it opens before the card shows it.
-  await waitForShownFrame(page, "Grouped Options");
+  await waitForShownFrame(page, "Links with Highlighted Matches");
   const getPageScroll = () => page.evaluate(() => window.scrollY);
   const getFrameScroll = () => root.evaluate((html) => html.scrollTop);
   const handle = page
-    .getByRole("region", { name: "Grouped Options" })
+    .getByRole("region", { name: "Links with Highlighted Matches" })
     .getByRole("separator", { name: "Resize preview" });
 
   const handleBox = await handle.boundingBox();
@@ -382,9 +382,7 @@ test("preview card frames scroll after a resize with the handle", async ({
   // also makes the frame inactive, even after a click in the frame itself.
   await iframe.click({ position: { x: 8, y: 8 } });
   await expect(root).toHaveAttribute("data-preview-active", "");
-  const otherFrame = page.locator(
-    'iframe[title="Links with Highlighted Matches"]',
-  );
+  const otherFrame = page.locator('iframe[title="Grouped Options"]');
   await otherFrame.click({ position: { x: 8, y: 8 } });
   await expect(root).not.toHaveAttribute("data-preview-active", "");
 
@@ -834,7 +832,7 @@ test("preview cards resize their viewport from the end edge", async ({
 });
 
 test("gallery tiles fill their row and scroll with it", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.setViewportSize({ width: 1724, height: 520 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
   // Each tile region stretches to its grid row, and the card inside it fills
   // the tile. The card comes before the cell of the code of the tile.
@@ -856,10 +854,10 @@ test("gallery tiles fill their row and scroll with it", async ({ page }) => {
     .toBe(true);
 
   const articleCard = await getRect(getCard("Paragraph Lines"));
-  const thumbnailsCard = await getRect(getCard("Static Shapes"));
-  expect(thumbnailsCard.height).toBeCloseTo(articleCard.height, 0);
+  const filterCard = await getRect(getCard("Reload on Filter"));
+  expect(filterCard.height).toBeCloseTo(articleCard.height, 0);
   // The article tile fits on the screen, so its example scrolls instead.
-  expect(articleCard.height).toBeLessThanOrEqual(700);
+  expect(articleCard.height).toBeLessThanOrEqual(520);
   // A tile that takes the whole row fills its width.
   const fullRow = await getRect(getRow("Animations"));
   const fullRowCard = await getRect(getCard("Animations"));
@@ -872,7 +870,7 @@ test("gallery tiles fill their row and scroll with it", async ({ page }) => {
   await expect
     .poll(async () => (await getRect(getRow("Paragraph Lines"))).top)
     .toBeLessThan(0);
-  for (const title of ["Static Shapes", "Paragraph Lines"]) {
+  for (const title of ["Reload on Filter", "Paragraph Lines"]) {
     const row = await getRect(getRow(title));
     expect((await getRect(getCard(title))).top).toBeCloseTo(row.top, 0);
   }
@@ -939,7 +937,7 @@ test("a preview card outside a gallery shows a preview taller than the window", 
 test("inline previews scroll only after focus moves into them", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.setViewportSize({ width: 1440, height: 520 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
   const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);
@@ -1081,7 +1079,7 @@ test("inline previews scroll a trail that starts at its end horizontally", async
 });
 
 test("inline previews scroll after a click on their card", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.setViewportSize({ width: 1440, height: 520 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
   const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);

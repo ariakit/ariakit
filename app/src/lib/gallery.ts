@@ -25,7 +25,6 @@ export async function getGalleryExamples(
   if (!Array.isArray(examples)) return [];
   const getSet = (value: unknown) => new Set(Array.isArray(value) ? value : []);
   const tile = getSet(frontmatter?.tileExamples);
-  const wide = getSet(frontmatter?.wideExamples);
   const previews = await Promise.all(
     examples.map(async (previewId: unknown) => {
       if (typeof previewId !== "string") return;
@@ -43,7 +42,7 @@ export async function getGalleryExamples(
         plus: preview.data.plus,
         fullscreen: preview.data.fullscreen,
         tile: tile.has(preview.id),
-        wide: wide.has(preview.id),
+        width: preview.data.width,
       },
     ];
   });

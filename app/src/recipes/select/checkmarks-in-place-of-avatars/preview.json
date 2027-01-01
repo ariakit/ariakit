@@ -1,4 +1,5 @@
 {
   "title": "Checkmarks in Place of Avatars",
-  "description": "A select for the people who can see a photo album, where the photo of each chosen person turns into a checkmark in a circle of the same size. An array as the selected value lets people pick several persons, a slot with $stack holds the Avatar and the checkmark in one place and animates the change, and the button shows the first person and how many more there are. Use it to pick several people or other options with a picture, when a separate column for checkmarks would take room."
+  "description": "A select for the people who can see a photo album, where the photo of each chosen person turns into a checkmark in a circle of the same size. An array as the selected value lets people pick several persons, a slot with $stack holds the Avatar and the checkmark in one place and animates the change, and the button shows the first person and how many more there are. Use it to pick several people or other options with a picture, when a separate column for checkmarks would take room.",
+  "width": "42rem"
 }

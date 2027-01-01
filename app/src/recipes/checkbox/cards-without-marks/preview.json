@@ -1,4 +1,5 @@
 {
   "title": "Cards Without Marks",
-  "description": "Builds a grid of vertical icon tiles with CheckboxCardGrid and CheckboxCard but no CheckboxCardCheck, so the checked state shows through the brand fill and a second edge pixel, with decorative icons hidden and labels that wrap. Use it for compact icon pickers, such as amenities, where a check mark would crowd the tile, rather than the floating check that marks selected tiles."
+  "description": "A setup step that asks for the amenities of a place, with a grid of vertical icon tiles made of CheckboxCardGrid and CheckboxCard but no CheckboxCardCheck, so the checked state shows through the brand fill and a second edge pixel. The icons are hidden from screen readers, and long labels wrap. Use it for compact icon pickers where a check mark would crowd the tile, rather than the floating check that marks selected photos.",
+  "width": "26rem"
 }

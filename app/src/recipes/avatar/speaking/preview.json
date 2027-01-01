@@ -1,4 +1,5 @@
 {
   "title": "Speaking and Muted in a Call",
-  "description": "People in a call, where $ring draws a pulsing line around the Avatar of the person who speaks and an AvatarSlot at the bottom center shows a sound icon. A muted person has a microphone icon in the same place, and a button turns it on and off. Use it for calls and live rooms, where a state comes and goes and the photos must keep their size."
+  "description": "People in a call, where $ring draws a pulsing line around the Avatar of the person who speaks and an AvatarSlot at the bottom center shows a sound icon. A muted person has a microphone icon in the same place, and a button turns it on and off. Use it for calls and live rooms, where a state comes and goes and the photos must keep their size.",
+  "width": "20rem"
 }

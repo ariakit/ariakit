@@ -1,4 +1,5 @@
 {
   "title": "Status Icon on a Photo",
-  "description": "A team list where an AvatarSlot at the bottom corner of each photo shows a check, a clock, a line, or a cross for the status, with the same status in the text. A small Avatar in a sentence has an empty AvatarSlot, which is a dot. Use it to show who is available, away, busy, or offline without color alone."
+  "description": "A team list where an AvatarSlot at the bottom corner of each photo shows a check, a clock, a line, or a cross for the status, with the same status in the text. A small Avatar in a sentence has an empty AvatarSlot, which is a dot. Use it to show who is available, away, busy, or offline without color alone.",
+  "width": "16rem"
 }

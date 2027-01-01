@@ -1,5 +1,12 @@
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import {
   RadioCard,
   RadioCardGrid,
@@ -7,7 +14,8 @@ import {
   RadioCardSlot,
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { getPhoto } from "../../photos.ts";
 
 interface TimeSlot {
   time: string;
@@ -61,13 +69,33 @@ function countOpenTimes(day: Day) {
 }
 
 export default function Example() {
+  const headingId = useId();
   const [dayId, setDayId] = useState<string | number | null>("tue");
   const [time, setTime] = useState<string | number | null>(null);
   const day = days.find((item) => item.id === dayId);
   return (
     // The width fits three days and four times in a row, so the cards fill
     // their rows.
-    <div className="grid w-[24rem] max-w-full gap-6">
+    <Frame
+      $lighten
+      $border
+      $rounded="3xl"
+      $p={5}
+      render={<section aria-labelledby={headingId} />}
+      className="grid w-[26rem] max-w-full gap-6 shadow-lg"
+    >
+      <div className="flex items-center gap-3">
+        <Avatar $size={12}>
+          <AvatarImage {...getPhoto("1438761681033-6461ffad8d80", 48)} />
+          <AvatarFallback>IL</AvatarFallback>
+        </Avatar>
+        <div>
+          <Heading $level={5} id={headingId}>
+            Haircut with Ines Laurent
+          </Heading>
+          <p className="ak-ink-70 text-sm">45 minutes, $38</p>
+        </div>
+      </div>
       <RadioGroup
         label="Day"
         value={dayId}
@@ -135,15 +163,11 @@ export default function Example() {
           </RadioCardGrid>
         </RadioGroup>
       )}
-      <Button
-        $layer="brand"
-        disabled={!day || time == null}
-        className="justify-self-start"
-      >
+      <Button $layer="brand" disabled={!day || time == null}>
         {day && time != null
           ? `Book ${day.weekday} ${day.date} at ${time}`
-          : "Book"}
+          : "Pick a time"}
       </Button>
-    </div>
+    </Frame>
   );
 }
