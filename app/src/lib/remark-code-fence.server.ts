@@ -10,7 +10,6 @@
 import { highlight } from "@ariakit/ui/utils/highlight.server";
 import { isObject } from "@ariakit/utils";
 import { cx } from "clava";
-import { ts } from "ts-morph";
 import type {
   CodeFenceFile,
   CodeFenceProps,
@@ -22,8 +21,8 @@ import {
   parseCodeFence,
 } from "./code-fence.ts";
 import { getCodeMarks } from "./code-marks.ts";
+import { removeElementSemicolon } from "./element-semicolon.ts";
 import { getFileIcon } from "./file-icons.ts";
-import { parseCode } from "./source-inline.ts";
 
 interface MdastNode {
   type: string;
@@ -377,26 +376,6 @@ function createElement(props: CodeFenceProps, name: string): MdastNode {
     ],
     children: [],
   };
-}
-
-/**
- * Removes the semicolon after the elements that end a fence. The formatter adds
- * it when another statement comes before them, so the page can't leave it out.
- */
-function removeElementSemicolon(code: string, language: string) {
-  if (language !== "tsx" && language !== "jsx") return code;
-  const end = code.trimEnd();
-  if (!end.endsWith(";")) return code;
-  const statement = parseCode("fence.tsx", end).statements.at(-1);
-  // The text can end with a comment that has a semicolon of its own.
-  if (statement?.end !== end.length) return code;
-  if (!ts.isExpressionStatement(statement)) return code;
-  const { expression } = statement;
-  const isElement =
-    ts.isJsxElement(expression) ||
-    ts.isJsxSelfClosingElement(expression) ||
-    ts.isJsxFragment(expression);
-  return isElement ? end.slice(0, -1) : code;
 }
 
 function createFile({ code, options }: ParsedFence): CodeFenceFile {

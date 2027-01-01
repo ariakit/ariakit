@@ -11,6 +11,7 @@ import fs from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Name } from "ariakit/protocol";
 import { Project, ts } from "ts-morph";
+import { removeElementSemicolon } from "./element-semicolon.ts";
 import { toPosixPath } from "./path.ts";
 import { isInlinedFile } from "./source-inline.ts";
 
@@ -71,9 +72,21 @@ export function readPage(source: string, name: string): Page | null {
   };
 }
 
-// Joins with one empty line, and leaves out the parts without a text.
+// A fence in the page of a recipe can start with a file name, such as
+// `card.tsx`.
+const elementFencePattern =
+  /^(?<start>```(?:[^\s`]+\.)?(?<language>[jt]sx)\b.*\n)(?<code>[\s\S]*?)(?=\n```$)/gm;
+
+// Joins with one empty line, and leaves out the parts without a text. The code
+// of a fence ends without the semicolon that the site doesn't show either.
 function joinDocs(blocks: string[]) {
-  return `${blocks.filter(Boolean).join("\n\n").trim()}\n`;
+  const text = blocks.filter(Boolean).join("\n\n").trim();
+  const docs = text.replace(
+    elementFencePattern,
+    (_, start: string, language: string, code: string) =>
+      `${start}${removeElementSemicolon(code, language)}`,
+  );
+  return `${docs}\n`;
 }
 
 interface GetExampleDocsParams {
