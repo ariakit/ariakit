@@ -12,6 +12,7 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import CheckboxHeardDetail from "#app/components/drawing/checkbox/heard-detail.react.tsx";
 import P1, { source as s1 } from "./group/preview.astro";
 import P2, { source as s2 } from "./partly-checked/preview.astro";
 import P3, { source as s3 } from "./button/preview.astro";
@@ -77,8 +78,10 @@ The button gets the `checkbox` role, and people can change it with Enter as well
 
 ## Accessibility
 
-- **Name:** put the checkbox and its text in a `label`. The text is then the name of the checkbox, and a click on it works too. Without visible text, set `aria-label`.
-- **State:** a checkbox always has `aria-checked`, so screen readers can announce whether it’s checked, not checked, or partly checked.
-- **Group:** `Group` and `GroupLabel` tell screen readers what the checkboxes are for. `CheckboxProvider` only keeps the value.
-- **Keyboard:** people reach each checkbox with the Tab key, and change it with Space.
+People reach each checkbox with the Tab key, and change it with Space. This is the [checkbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/). A screen reader reads the name of the checkbox, and then whether it’s checked. Change the checkboxes to see it. Each screen reader has its own words and order.
+
+<CheckboxHeardDetail client:visible />
+
+- **Name:** put the checkbox and its text in a `label`, so the text is its name. Without visible text, set `aria-label`.
+- **Group:** `Group` and `GroupLabel` tell screen readers what the checkboxes are for, as the [Group](/react/components/group/) page shows. `CheckboxProvider` only keeps the value.
 - **Disabled:** the Tab key skips a disabled checkbox. To keep it within reach, add `accessibleWhenDisabled`.

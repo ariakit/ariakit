@@ -885,7 +885,7 @@ export interface NavSlotProps
  * such as a `Badge`; use `$round` on the badge to keep a count of one or two
  * digits round. A `box` slot before the label keeps the icon size. Put keyboard
  * keys in a `Kbd`: plain keys in a `text` slot, and flat keys or keycaps in a
- * `box` slot.
+ * `box` slot. A link with only an icon needs a name from `aria-label`.
  * @example
  * <Nav aria-label="Main">
  *   <NavLink href="/updates">

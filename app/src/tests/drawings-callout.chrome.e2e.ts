@@ -10,6 +10,13 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectRoomForHeard } from "./drawings-heard-room.e2e-helper.ts";
+import {
+  expectBrowserHeard,
+  expectHeard,
+  getHeard,
+  showHeardDrawing,
+} from "./drawings-heard.e2e-helper.ts";
 import {
   expectReadableLabels,
   getLabels,
@@ -82,5 +89,42 @@ for (const fontSize of [16, 20]) {
       await size.press(key);
       await expectReadableLabels(page, figure, 2);
     }
+  });
+}
+
+for (const { width, font } of [
+  { width: 1280, font: 16 },
+  { width: 320, font: 16 },
+  { width: 320, font: 20 },
+]) {
+  test(`the drawing says what the browser gives for each callout at ${width}px with ${font}px text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    await page.addStyleTag({
+      content: `html { font-size: ${font}px !important }`,
+    });
+    const figure = await showHeardDrawing(page, "reads for the titles");
+    const rows = figure.getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    await expectHeard(rows.nth(0), rows.nth(0).getByRole("note"), [
+      "note",
+      "Warning This key expires today.",
+    ]);
+    // The title doesn't show the word of the type.
+    const lines = [
+      ["note", "Caution: Delete the key This is final."],
+      ["Delete the key", "heading", "level 3"],
+    ];
+    await expect.poll(() => getHeard(rows.nth(1))).toEqual(lines);
+    const note = rows.nth(1).getByRole("note");
+    await expectBrowserHeard(note, lines[0] ?? []);
+    await expectBrowserHeard(note.getByRole("heading"), lines[1] ?? []);
+    await expectHeard(rows.nth(2), rows.nth(2).getByRole("note"), [
+      "note",
+      "Tip Press F to search.",
+    ]);
+    await expectRoomForHeard(figure, 4);
   });
 }

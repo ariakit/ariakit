@@ -11,6 +11,17 @@ import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import {
+  expectBrowserHeard,
+  getBrowserHeard,
+  getHeard,
+} from "./drawings-heard.e2e-helper.ts";
+import {
+  expectHeardLines,
+  expectRoomInStates,
+  getTargets,
+  pressKey,
+} from "./drawings-list-keys.e2e-helper.ts";
 import { expectReadableLabels, showDrawing } from "./drawings.e2e-helper.ts";
 
 const path = "/react/recipes/combobox/";
@@ -143,3 +154,123 @@ test("the combobox drawings keep their values in view on a narrow screen", async
   );
   await expectReadableLabels(page, corner, 2);
 });
+
+const componentPath = "/react/components/combobox/";
+const keysName = "each key goes in a combobox";
+
+test("the keys follow the combobox drawing", async ({ page }) => {
+  await gotoAndSettle(page, componentPath);
+  const figure = await showDrawing(page, keysName);
+  const caption = figure.getByRole("status");
+  const input = figure.getByRole("combobox", { name: "Fruit" });
+  const list = figure.getByRole("listbox");
+  const activeOption = figure.locator("[role=option][data-active-item]");
+  const options = ["Apple", "Banana", "Grape", "Mango", "Orange"];
+  const goTo = async (name: string) => {
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await pressKey(page, "Down");
+    await expect(list).toBeVisible();
+    for (let i = 0; i <= options.indexOf(name); i++) {
+      await pressKey(page, "Down");
+    }
+  };
+  await input.focus();
+  for (const key of ["Down", "Up", "a"]) {
+    await pressKey(page, key);
+    await expect(list, key).toBeVisible();
+    await expect(activeOption).toHaveCount(0);
+    await expect(caption).toContainText("From the input, Down goes to Apple");
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+  }
+  await expect(input).toHaveValue("a");
+  for (const from of ["the input", ...options]) {
+    await goTo(from);
+    await expect(caption).toContainText(`From ${from},`);
+    const targets = await getTargets(figure);
+    expect(targets).toHaveLength(2);
+    for (const { key, target } of targets) {
+      await goTo(from);
+      await expect(caption).toContainText(`From ${from},`);
+      await pressKey(page, key);
+      await expect(caption, `${key} from ${from}`).toContainText(
+        `From ${target},`,
+      );
+      if (target === "the input") {
+        await expect(activeOption).toHaveCount(0);
+      } else {
+        await expect(activeOption).toHaveText(target);
+      }
+      await expect(input).toBeFocused();
+    }
+  }
+  await goTo("Grape");
+  await expect(activeOption).toHaveText("Grape");
+  await expect(caption).toContainText(
+    "Enter puts Grape in the input, and Escape only closes the list.",
+  );
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(input).toHaveValue("a");
+  await goTo("Grape");
+  await expect(activeOption).toHaveText("Grape");
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveValue("Grape");
+  await expect(input).toBeFocused();
+  await expect(list).toBeHidden();
+});
+
+test("the combobox drawing reads what the browser gives to a screen reader", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, componentPath);
+  const figure = await showDrawing(page, keysName);
+  const input = figure.getByRole("combobox");
+  const banana = figure.getByRole("option", { name: "Banana" });
+  const label = figure.getByRole("switch", { name: "ComboboxLabel" });
+  for (const name of ["Fruit", "no name"]) {
+    await label.setChecked(name === "Fruit");
+    await input.fill("");
+    await page.keyboard.press("Escape");
+    // The placeholder isn't a name.
+    await expectHeardLines(figure, [
+      [input, [name, "combo box", "Search", "collapsed"]],
+    ]);
+    for (let i = 0; i < 3; i++) {
+      await pressKey(page, "Down");
+    }
+    const expanded = [name, "combo box", "Search", "expanded"];
+    await expect
+      .poll(() => getHeard(figure))
+      .toEqual([expanded, ["Banana", "option", "2 of 5"]]);
+    await expectBrowserHeard(input, expanded);
+    // Without `aria-selected`, Chrome also says that the active option is
+    // selected, but it isn't the value of the combobox.
+    expect(await getBrowserHeard(banana)).toEqual([
+      "Banana",
+      "option",
+      "selected",
+    ]);
+    await page.keyboard.press("Enter");
+    await expectHeardLines(figure, [
+      [input, [name, "combo box", "Banana", "collapsed"]],
+    ]);
+  }
+});
+
+for (const width of [1280, 320]) {
+  test(`the combobox keys drawing has room for its labels at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, componentPath);
+    await expectRoomInStates(page, keysName, [
+      { keys: [], labels: 2 },
+      { keys: ["Down"], labels: 2 },
+      { keys: ["Down", "Down"], labels: 4 },
+      { keys: ["Down", "Down", "Down"], labels: 4 },
+      { keys: ["Down", "Up"], labels: 4 },
+    ]);
+  });
+}

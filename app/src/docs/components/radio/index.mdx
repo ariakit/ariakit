@@ -11,6 +11,8 @@ examples:
   - radio/choice-per-row
 ---
 
+import RadioKeysDetail from "#app/components/drawing/radio/keys-detail.react.tsx";
+
 ## When to use it
 
 Use a group of `Radio` buttons when people pick one of a few options, and it helps to see all of them at once, such as the size of a shirt. When there are many options, a `ComboboxSelect` takes less space. When people can pick any number of them, use a [Checkbox](/react/components/checkbox/) for each one.
@@ -45,6 +47,9 @@ To send the value with a native form, set the same `name` on each `Radio`. In a 
 
 ## Accessibility
 
-- **Group name:** `RadioGroupLabel` names the group, so screen readers can announce what the options are for. Without a visible label, set `aria-label` on `RadioGroup`.
+The Tab key goes to the group once, to the checked radio, or to the first one when none is checked. The Up and Down arrow keys move to another radio and check it, and go from the last one to the first. They skip disabled ones. Left and Right do the same as Up and Down, and Home and End go to the first and the last radio. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<RadioKeysDetail client:visible />
+
+- **Group name:** `RadioGroupLabel` names the group, so screen readers can announce what the options are for. Text in another element doesn’t. Without a visible label, set `aria-label` on `RadioGroup`.
 - **Option name:** put each radio and its text in a `label`, so that a click on the text works too.
-- **Keyboard:** the group is one stop for the Tab key. The arrow keys move to another option and check it, and they skip disabled ones.

@@ -4,6 +4,8 @@ icon: code-xml
 abstract: true
 ---
 
+import RoleHeardDetail from "#app/components/drawing/role/heard-detail.react.tsx";
+
 ## When to use it
 
 The Ariakit components have a `render` prop that changes their element. Use `Role` to give the same prop to your own components, such as the `Tag` above.
@@ -26,5 +28,8 @@ The element can also be a component, such as the link of your router. That compo
 
 ## Accessibility
 
-- **Role:** in spite of its name, `Role` doesn’t set a role. The element gives it, such as the link role of an `a` element with an `href`. When no HTML element fits, set the `role` prop.
+In spite of its name, `Role` doesn’t set a role. The element gives it, such as the link role of an `a` element with an `href`. When no HTML element fits, set the `role` prop, and an `aria-label` when the role needs a name, such as `img`. See what a screen reader gets from each tag. Each screen reader has its own words and order.
+
+<RoleHeardDetail client:visible />
+
 - **Keyboard:** the element also decides what the keyboard does. An `a` element with an `href` works with the Tab key and Enter, but a `div` with `onClick` works only with the mouse.

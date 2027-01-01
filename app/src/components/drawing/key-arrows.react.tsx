@@ -77,9 +77,9 @@ export interface ReadKeyMovesParams {
   active?: Element | null;
   /**
    * The ID of the item that each key goes to, by the name of the key. Set it
-   * when the group has other keys, such as a combobox, where Home and End move
-   * the caret. By default, it has the two arrow keys of the orientation, Home,
-   * and End, from the store.
+   * when some of the keys do something else, such as in a combobox, where Home
+   * and End move the caret. By default, it has the two arrow keys of the
+   * orientation, Home, and End, from the store.
    */
   targets?: Record<string, string | null | undefined>;
   /**
@@ -192,13 +192,19 @@ function getWays({ orientation, active, moves, rem }: KeyMoves): KeyWay[] {
       // Beside a column, the next lane has to go around the label of this one.
       lane += isVertical ? width + SPACE * 2 : LANE_STEP;
       const center = (start + end) / 2;
-      // Above narrow items, a label can be wider than its way.
-      const aside = Math.max(Math.abs(center - middle), width / 2);
+      const getTag = (): KeyWay["tag"] => {
+        if (isVertical) return { x: out + SPACE, y: center, anchor: "start" };
+        // Above narrow items, a label can be wider than its way. Then it starts
+        // or ends at the active item, and it can move back from the edge of the
+        // stage.
+        if (Math.abs(center - middle) < width / 2) {
+          return { x: middle, y: -out, anchor: sign < 0 ? "end" : "start" };
+        }
+        return { x: center, y: -out };
+      };
       return {
         label,
-        tag: isVertical
-          ? { x: out + SPACE, y: center, anchor: "start" }
-          : { x: middle + sign * aside, y: -out },
+        tag: getTag(),
         points: [
           toPoint(start, getEdge(active, orientation) + SPACE),
           toPoint(start, out),
