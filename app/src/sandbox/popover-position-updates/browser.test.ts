@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 
@@ -231,4 +231,69 @@ test("opens while its content sends resize events in effects", async () => {
   await anchor.click();
   await expect.element(page.getByText("Item 4")).toBeVisible();
   await expectPopoverAt(400, 288);
+});
+
+// The next tests use an anchor that covers y 500 to 580. The popover can use
+// 484px above it, where it ends at y 492, and 124px below it. The popover is
+// 40px high without its fruits, and 280px high with its 8 fruits.
+const fruits = page.getByRole("dialog", { name: "Fruits" });
+const fruitOptions = fruits.getByRole("option");
+const fruitSearch = page.getByRole("combobox", { name: "Search fruits" });
+
+/** Checks the edges of the popover after the updates that can follow. */
+async function expectFruitsAt(edges: { top?: number; bottom?: number }) {
+  const getEdges = () => {
+    const { top, bottom } = getBox(fruits);
+    return { top, bottom };
+  };
+  await expect.poll(getEdges).toMatchObject(edges);
+  // The popover reads its size again in the next frame, and it can move once
+  // more then. No state tracks these updates.
+  await flushFrames(3);
+  expect(getEdges()).toMatchObject(edges);
+}
+
+// https://github.com/ariakit/ariakit/issues/9342
+test("stays above its anchor while a search filters its list", async () => {
+  await showScenario("Filtered list");
+  await page.getByRole("combobox", { name: "Fruit", exact: true }).click();
+  await expectFruitsAt({ top: 212, bottom: 492 });
+  await expect.element(fruitSearch).toHaveFocus();
+  await userEvent.keyboard("b");
+  await expect.element(fruitOptions).toHaveLength(1);
+  await expectFruitsAt({ bottom: 492 });
+  await userEvent.keyboard("{Backspace}");
+  await expect.element(fruitOptions).toHaveLength(8);
+  await expectFruitsAt({ top: 212, bottom: 492 });
+});
+
+// https://github.com/ariakit/ariakit/issues/9342
+test("opens with all of its list after a search", async () => {
+  await showScenario("Filtered list");
+  const select = page.getByRole("combobox", { name: "Fruit", exact: true });
+  await select.click();
+  await expectFruitsAt({ top: 212, bottom: 492 });
+  await expect.element(fruitSearch).toHaveFocus();
+  await userEvent.keyboard("b");
+  await expect.element(fruitOptions).toHaveLength(1);
+  // No state tracks the updates that follow the new size of the popover.
+  await flushFrames(3);
+  await userEvent.keyboard("{Backspace}");
+  await expect.element(fruitOptions).toHaveLength(8);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(fruits).not.toBeInTheDocument();
+  await select.click();
+  await expectFruitsAt({ top: 212, bottom: 492 });
+});
+
+// https://github.com/ariakit/ariakit/issues/9342
+test("moves to the side where all of its list fits when the list loads", async () => {
+  await showScenario("Loaded list");
+  await page.getByRole("button", { name: "Fruits" }).click();
+  await expect.element(fruits).toBeVisible();
+  // No state tracks the updates of the first frames.
+  await flushFrames(3);
+  await page.getByRole("button", { name: "Load fruits" }).click();
+  await expect.element(page.getByText("Peach")).toBeVisible();
+  await expectFruitsAt({ top: 212, bottom: 492 });
 });

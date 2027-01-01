@@ -1,5 +1,10 @@
 import * as ak from "@ariakit/react";
 import { button } from "@ariakit/ui/styles/button";
+import {
+  comboboxInput,
+  comboboxItem,
+  comboboxSelect,
+} from "@ariakit/ui/styles/combobox";
 import { popover } from "@ariakit/ui/styles/popover";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -598,6 +603,107 @@ function ResizeReport() {
   );
 }
 
+const fruits = [
+  "Apple",
+  "Banana",
+  "Cherry",
+  "Grape",
+  "Lemon",
+  "Mango",
+  "Orange",
+  "Peach",
+];
+
+// With all fruits, the popover is 280px high and fits only above this anchor.
+const fruitAnchorStyle = { position: "absolute", left: 400, top: 500 } as const;
+
+function getFruitPopoverProps() {
+  return popover.jsx({
+    $border: false,
+    $p: 0,
+    className:
+      "flex max-h-(--popover-available-height) flex-col transition-none",
+    style: { width: 200 },
+  });
+}
+
+function FilteredList() {
+  const [search, setSearch] = useState("");
+  const matches = fruits.filter((fruit) =>
+    fruit.toLowerCase().includes(search.toLowerCase()),
+  );
+  return (
+    <ak.ComboboxProvider
+      placement="bottom"
+      inputValue={search}
+      setInputValue={setSearch}
+      defaultSelectedValue="Apple"
+    >
+      <ak.ComboboxSelect
+        aria-label="Fruit"
+        {...comboboxSelect.jsx({
+          $active: false,
+          style: { ...anchorSize, ...fruitAnchorStyle },
+        })}
+      />
+      <ak.ComboboxPopover
+        aria-label="Fruits"
+        gutter={8}
+        {...getFruitPopoverProps()}
+      >
+        <ak.Combobox
+          autoSelect
+          aria-label="Search fruits"
+          {...comboboxInput.jsx({
+            style: { boxSizing: "border-box", height: 40 },
+          })}
+        />
+        <ak.ComboboxList className="overflow-y-auto">
+          {matches.map((fruit) => (
+            <ak.ComboboxItem
+              key={fruit}
+              value={fruit}
+              {...comboboxItem.jsx({ style: { height: 30 } })}
+            />
+          ))}
+        </ak.ComboboxList>
+      </ak.ComboboxPopover>
+    </ak.ComboboxProvider>
+  );
+}
+
+function LoadedList() {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure {...getAnchorProps(fruitAnchorStyle)}>
+        Fruits
+      </ak.PopoverDisclosure>
+      <ak.Popover aria-label="Fruits" gutter={8} {...getFruitPopoverProps()}>
+        <ak.Button
+          {...button.jsx({
+            $active: false,
+            className: "shrink-0",
+            style: { height: 40 },
+          })}
+          onClick={() => setLoaded(true)}
+        >
+          Load fruits
+        </ak.Button>
+        <ul className="overflow-y-auto">
+          {loaded
+            ? fruits.map((fruit) => (
+                <li key={fruit} style={{ height: 30 }}>
+                  {fruit}
+                </li>
+              ))
+            : null}
+        </ul>
+      </ak.Popover>
+    </ak.PopoverProvider>
+  );
+}
+
 const scenarios = {
   Carousel,
   Banner,
@@ -616,6 +722,8 @@ const scenarios = {
   "Round corners": RoundCorners,
   "Zoomed canvas": ZoomedCanvas,
   "Resize report": ResizeReport,
+  "Filtered list": FilteredList,
+  "Loaded list": LoadedList,
 };
 
 type ScenarioName = keyof typeof scenarios;
