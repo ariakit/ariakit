@@ -427,6 +427,145 @@ function LimitedSize() {
   );
 }
 
+interface InnerPopoverProps extends Pick<
+  ak.PopoverProps,
+  "children" | "getAnchorRect"
+> {
+  label: string;
+  left: number;
+  borderWidth: CSSProperties["borderWidth"];
+}
+
+/** A popover that starts and ends inside the border of its anchor. */
+function InnerPopover({
+  label,
+  left,
+  borderWidth,
+  children = "Details",
+  ...props
+}: InnerPopoverProps) {
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure
+        {...button.jsx({
+          $border: false,
+          $active: false,
+          className: "absolute",
+          style: { ...anchorSize, left, top: 300, borderWidth },
+        })}
+      >
+        {label}
+      </ak.PopoverDisclosure>
+      <ak.Popover
+        {...props}
+        aria-label={`${label} details`}
+        gutter={gutter}
+        sameWidth
+        {...popover.jsx({
+          $border: false,
+          $p: 0,
+          className: "transition-none",
+          style: {
+            height: popoverSize.height,
+            marginInline: "var(--popover-anchor-border-width)",
+          },
+        })}
+      >
+        {children}
+      </ak.Popover>
+    </ak.PopoverProvider>
+  );
+}
+
+function AnchorBorders() {
+  const [bordered, setBordered] = useState(false);
+  return (
+    <>
+      <InnerPopover
+        label="Optional border"
+        left={200}
+        borderWidth={bordered ? 3 : 0}
+      >
+        <label>
+          <input
+            type="checkbox"
+            checked={bordered}
+            onChange={(event) => setBordered(event.target.checked)}
+          />{" "}
+          Border
+        </label>
+      </InnerPopover>
+      <InnerPopover label="One side" left={500} borderWidth="0 5px 0 0" />
+      <InnerPopover
+        label="Custom rect"
+        left={800}
+        borderWidth={3}
+        getAnchorRect={(anchor) => anchor?.getBoundingClientRect() ?? null}
+      />
+    </>
+  );
+}
+
+interface ContentPopoverProps extends Pick<ak.PopoverProps, "sameWidth"> {
+  label: string;
+  left: number;
+  placement?: Placement;
+}
+
+/** A popover whose content lines up with what's inside the anchor's border. */
+function ContentPopover({
+  label,
+  left,
+  placement = "bottom-start",
+  sameWidth,
+}: ContentPopoverProps) {
+  return (
+    <ak.PopoverProvider placement={placement}>
+      <ak.PopoverDisclosure
+        {...button.jsx({
+          $border: false,
+          $active: false,
+          className: "absolute",
+          style: { ...anchorSize, left, top: 300, borderWidth: 3 },
+        })}
+      >
+        {label}
+      </ak.PopoverDisclosure>
+      <ak.Popover
+        aria-label={`${label} details`}
+        gutter={gutter}
+        shift="content"
+        sameWidth={sameWidth}
+        {...popover.jsx({
+          $border: false,
+          className: "transition-none",
+          style: {
+            ...popoverSize,
+            width: sameWidth ? undefined : popoverSize.width,
+            borderWidth: 2,
+            // Each side has its own padding, so a mixed up side shows.
+            padding: "10px 12px 14px 16px",
+          },
+        })}
+      >
+        Details
+      </ak.Popover>
+    </ak.PopoverProvider>
+  );
+}
+
+function ContentShift() {
+  const [placement, setPlacement] = useState<Placement>("bottom-start");
+  return (
+    <>
+      <PlacementSelect value={placement} onChange={setPlacement} />
+      <ContentPopover label="Anchor" left={400} placement={placement} />
+      <ContentPopover label="Near the edge" left={10} />
+      <ContentPopover label="Same width" left={800} sameWidth />
+    </>
+  );
+}
+
 function InlinePopover() {
   return (
     <ak.PopoverProvider placement="bottom">
@@ -784,6 +923,8 @@ const layouts = {
   Frame,
   "Growing content": GrowingContent,
   "Limited size": LimitedSize,
+  "Anchor borders": AnchorBorders,
+  "Content shift": ContentShift,
   "Inline popover": InlinePopover,
   "Moved wrapper": MovedWrapper,
   "Zoomed page": ZoomedPage,

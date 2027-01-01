@@ -195,6 +195,28 @@ This works across tooltips with separate stores. Use it to skip the exit transit
 
 The `:not([data-open])` selector keeps the enter transition of the tooltip that shows at once. If you shorten that enter transition too, use a short non-zero duration, such as `1ms`. When a tooltip enters with no transition, Ariakit treats it as not animated and doesn't wait for its later exit transitions.
 
+### `[data-placement]`
+
+The `data-placement` attribute is applied to the [Popover](/components/popover/) component and all components that use it underneath, such as [Menu](/components/menu/) and [Tooltip](/components/tooltip/). Its value is the current placement, such as `bottom-start`. It can be different from the [`placement`](/reference/popover-provider/#placement) that you set, because the popover can flip to another side when there's not enough space.
+
+Use the `^=` selector to match a side with any alignment. For example, a popover can slide away from its anchor on each side:
+
+```css
+.popover:is([data-enter], [data-leave]) {
+  transition: translate 150ms;
+}
+
+.popover[data-placement^="bottom"]:not([data-enter]) {
+  translate: 0 -8px;
+}
+
+.popover[data-placement^="top"]:not([data-enter]) {
+  translate: 0 8px;
+}
+```
+
+The popover can flip right after it's rendered. The transition is only on the popover while it enters or leaves, so it doesn't start from the side where the popover was before that.
+
 ### `[data-focus-visible]`
 
 The `data-focus-visible` attribute is applied to the [Focusable](/components/focusable/) component and all components that use it underneath when there's a keyboard interaction on a focusable element.
@@ -250,6 +272,27 @@ If the dialog has margins, use `calc()` to subtract the margin from the viewport
   --inset: 16px;
   inset: var(--inset);
   max-height: calc(var(--dialog-viewport-height, 100dvh) - var(--inset) * 2);
+}
+```
+
+### `--popover-anchor-border-width`
+
+The `--popover-anchor-border-width` variable exposes the width of the left and right borders of the anchor element. When they're different, the variable uses the larger one. Use it with [`shift="content"`](/reference/popover/#shift) to calculate the width that the popover element needs, so its content is as wide as what's inside the border of the anchor element.
+
+When the [`getAnchorRect`](/reference/popover/#getanchorrect) prop returns a rectangle, the variable is `0px`.
+
+```css
+.combobox-popover {
+  --padding: 4px;
+  --border: 1px;
+  box-sizing: border-box;
+  padding: var(--padding);
+  border: var(--border) solid;
+  /* The items are as wide as what's inside the border of the combobox input */
+  min-width: calc(
+    var(--popover-anchor-width) +
+      (var(--padding) + var(--border) - var(--popover-anchor-border-width)) * 2
+  );
 }
 ```
 
