@@ -3,6 +3,12 @@ title: Menu
 icon: ellipsis
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./settings/preview.astro";
+import P2, { source as s2 } from "./submenu/preview.astro";
+import P3, { source as s3 } from "./context-menu/preview.astro";
+import P4, { source as s4 } from "./search/preview.astro";
+
 ## When to use it
 
 Use a `Menu` for actions that don’t all need their own place on the page, such as to edit, share, or delete an item. People see them only after they open the menu, so give the action that they use most its own button.
@@ -27,33 +33,9 @@ To let people choose a value, such as a size, use a [Select](/react/components/s
 
 People turn a `MenuItemCheckbox` on or off, and pick one `MenuItemRadio` of several. The menu stays open after each change, and `MenuItemCheck` marks the checked items:
 
-```tsx
-const [view, setView] = useState({ sort: "newest", show: ["open"] });
-
-<MenuProvider values={view} setValues={(values) => setView(values)}>
-  <MenuButton>View</MenuButton>
-  <Menu>
-    <MenuGroup>
-      <MenuGroupLabel>Sort by</MenuGroupLabel>
-      <MenuItemRadio name="sort" value="newest">
-        <MenuItemCheck /> Newest
-      </MenuItemRadio>
-      <MenuItemRadio name="sort" value="oldest">
-        <MenuItemCheck /> Oldest
-      </MenuItemRadio>
-    </MenuGroup>
-    <MenuGroup>
-      <MenuGroupLabel>Show</MenuGroupLabel>
-      <MenuItemCheckbox name="show" value="open">
-        <MenuItemCheck /> Open
-      </MenuItemCheckbox>
-      <MenuItemCheckbox name="show" value="closed">
-        <MenuItemCheck /> Closed
-      </MenuItemCheckbox>
-    </MenuGroup>
-  </Menu>
-</MenuProvider>;
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 The `name` of an item says which of the values it changes. For a single setting that is on or off, leave out the `value` of the checkbox, and its state is `true` or `false`.
 
@@ -61,23 +43,9 @@ The `name` of an item says which of the values it changes. For a single setting 
 
 To open a menu from an item of another menu, put a second provider inside the first menu. The item that opens it is a `MenuItem` and a `MenuButton` at the same time:
 
-```tsx
-<MenuProvider>
-  <MenuButton>Edit</MenuButton>
-  <Menu>
-    <MenuItem>Undo</MenuItem>
-    <MenuProvider>
-      <MenuItem render={<MenuButton />}>
-        Find <MenuButtonArrow />
-      </MenuItem>
-      <Menu>
-        <MenuItem>Find next</MenuItem>
-        <MenuItem>Find previous</MenuItem>
-      </Menu>
-    </MenuProvider>
-  </Menu>
-</MenuProvider>
-```
+<ComponentExample source={s2}>
+  <P2 />
+</ComponentExample>
 
 The submenu opens when people rest the pointer on its item, click it, or press the Right arrow key. The Left arrow key goes back, and Escape closes all the menus.
 
@@ -85,24 +53,9 @@ The submenu opens when people rest the pointer on its item, click it, or press t
 
 To open a menu at the pointer with a right click, use a store in place of the provider and the button:
 
-```tsx
-const [anchorRect, setAnchorRect] = useState({ x: 0, y: 0 });
-const menu = useMenuStore();
-
-<div
-  onContextMenu={(event) => {
-    event.preventDefault();
-    setAnchorRect({ x: event.clientX, y: event.clientY });
-    menu.show();
-  }}
->
-  Right-click here
-  <Menu store={menu} modal getAnchorRect={() => anchorRect} aria-label="Page">
-    <MenuItem>Back</MenuItem>
-    <MenuItem>Reload</MenuItem>
-  </Menu>
-</div>;
-```
+<ComponentExample source={s3}>
+  <P3 />
+</ComponentExample>
 
 Not everyone can right-click, or knows that the menu is there, so offer its actions in another place too.
 
@@ -110,38 +63,11 @@ Not everyone can right-click, or knows that the menu is there, so offer its acti
 
 When a menu is long, put a `Combobox` in it, so people can type to find an item. As on the [Combobox](/react/components/combobox/#filtering) page, you filter the items:
 
-```tsx
-const [inputValue, setInputValue] = useState("");
-const matches = blocks.filter((block) =>
-  block.toLowerCase().includes(inputValue.toLowerCase()),
-);
+<ComponentExample source={s4}>
+  <P4 />
+</ComponentExample>
 
-<ComboboxProvider
-  resetValueOnHide
-  inputValue={inputValue}
-  setInputValue={setInputValue}
->
-  <MenuProvider>
-    <MenuButton>Add block</MenuButton>
-    <Menu>
-      <Combobox autoSelect aria-label="Search blocks" />
-      <ComboboxList aria-label="Blocks">
-        {matches.map((block) => (
-          <ComboboxItem
-            key={block}
-            value={block}
-            focusOnHover
-            setValueOnClick={false}
-            onClick={() => addBlock(block)}
-          />
-        ))}
-      </ComboboxList>
-    </Menu>
-  </MenuProvider>
-</ComboboxProvider>;
-```
-
-With `resetValueOnHide`, the text clears when the menu closes, so all the items are there the next time.
+Run the action of an item in its `onClick`. With `setValueOnClick` set to `false`, a click doesn’t put the text of the item in the input. With `resetValueOnHide`, the text clears when the menu closes, so all the items are there the next time.
 
 ## Accessibility
 

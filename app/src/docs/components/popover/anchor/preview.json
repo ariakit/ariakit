@@ -1,0 +1,4 @@
+{
+  "title": "Position Next to Another Element",
+  "description": "A search field with a button for filters, whose popover opens below both of them. The field and the button are in a PopoverAnchor, and placement is bottom-start, so the popover lines up with the start of the field. Use it when the button is only a part of the control that the popover belongs to."
+}

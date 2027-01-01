@@ -1,0 +1,4 @@
+{
+  "title": "Unsaved Changes Warning",
+  "description": "A dialog with a text field that opens a second dialog when people close it after they typed something. The onClose of the first dialog calls event.preventDefault(), and the second one, inside the first, asks whether to discard the text. Use it when a dialog holds work that people can lose."
+}

@@ -3,33 +3,20 @@ title: Toolbar
 icon: wrench
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./other-controls/preview.astro";
+
 ## When to use it
 
 Use a `Toolbar` for three or more controls that belong together, such as the ones of a text editor. The Tab key goes to the toolbar once, and the arrow keys move between its controls. So people who use a keyboard can get past it in one step.
 
 ## Other controls
 
-A `ToolbarItem` is a button. To put another component in the toolbar, such as a `MenuButton` or a `ComboboxSelect`, pass a `ToolbarItem` to its `render` prop:
+A `ToolbarItem` is a button. To put another component in the toolbar, such as a `MenuButton` or a `ComboboxSelect`, pass a `ToolbarItem` to its `render` prop. For an HTML element, such as a text field, pass the element to the item instead:
 
-```tsx
-<Toolbar aria-label="Text">
-  <ToolbarItem>Clear formatting</ToolbarItem>
-  <ComboboxProvider defaultSelectedValue="Left">
-    <ComboboxSelect aria-label="Alignment" render={<ToolbarItem />} />
-    <ComboboxPopover aria-label="Alignment">
-      <ComboboxItem value="Left" />
-      <ComboboxItem value="Center" />
-      <ComboboxItem value="Right" />
-    </ComboboxPopover>
-  </ComboboxProvider>
-</Toolbar>
-```
-
-For an HTML element, such as a text field, pass the element to the item instead:
-
-```tsx
-<ToolbarItem render={<input aria-label="Font size" />} />
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 When a text field gets the focus, all of its text is selected, and the Left and Right arrow keys go on to another control. Once people type or place the caret, these two keys move through the text first, and leave the field only from its start or its end.
 
@@ -39,7 +26,7 @@ A toolbar is horizontal by default. When its controls are in a column, set `orie
 
 ## Disabled items
 
-The arrow keys skip a disabled item, such as Redo in the example. When people should know that the control exists, add `accessibleWhenDisabled`, as on a [Button](/react/components/button/#disabled-buttons):
+The arrow keys skip a disabled item, such as Redo in the main example. When people should know that the control exists, add `accessibleWhenDisabled`, as on a [Button](/react/components/button/#disabled-buttons):
 
 ```tsx
 <ToolbarItem disabled accessibleWhenDisabled>

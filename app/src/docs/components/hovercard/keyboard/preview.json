@@ -1,0 +1,4 @@
+{
+  "title": "Button for the Keyboard",
+  "description": "A link with a hovercard and a HovercardDisclosure, a button that shows after the link only while the link has keyboard focus. The button opens the hovercard and moves the focus into it. Use it for every hovercard whose content people can't find in another place on the page."
+}

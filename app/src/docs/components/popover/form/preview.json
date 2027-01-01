@@ -1,0 +1,4 @@
+{
+  "title": "Popover That Closes on Submit",
+  "description": "A popover with a small form that closes when people submit it. A state holds whether the popover is open, and the onSubmit of the form sets it to false. Use it when the page has to close a popover by itself, and not only through a PopoverDismiss button."
+}

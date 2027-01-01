@@ -3,6 +3,9 @@ title: Button
 icon: mouse-pointer-click
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./disabled/preview.astro";
+
 ## When to use it
 
 Use a `Button` for an action on the page, such as saving a form or opening a dialog. To take people to another page, use a link instead, because they can open a link in a new tab or copy its address.
@@ -22,11 +25,9 @@ In HTML, a button inside a form submits it by default. A `Button` doesn’t, so 
 
 The Tab key skips a disabled button, so people who use a keyboard or a screen reader may not find it. To keep it within reach, add `accessibleWhenDisabled`:
 
-```tsx
-<Button disabled={saving} accessibleWhenDisabled>
-  Save
-</Button>
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 The button then has `aria-disabled` in place of the `disabled` attribute, and still ignores clicks, Enter, and Space. It also keeps the focus when it becomes disabled, such as while it saves.
 
@@ -47,4 +48,4 @@ An `a` element with an `href` stays a link, with the link role. Enter and Space 
 - **Role:** a button has the `button` role, so screen readers announce it as a button.
 - **Keyboard:** people reach a button with the Tab key, and press it with Enter or Space.
 - **Name:** the text of a button is its name. If it has only an icon, add an `aria-label`, such as Close.
-- **State:** the button in the example changes its name with its action, so it needs no other state. If the name stays the same, such as Mute, set `aria-pressed` to `true` or `false`, as in the [Toggle Button](/react/recipes/toggle-button/) recipe.
+- **State:** the button in the main example changes its name with its action, so it needs no other state. If the name stays the same, such as Mute, set `aria-pressed` to `true` or `false`, as in the [Toggle Button](/react/recipes/toggle-button/) recipe.

@@ -1,0 +1,4 @@
+{
+  "title": "Tooltip on a Disabled Button",
+  "description": "A disabled button with a tooltip that says why people can't use it. The button has accessibleWhenDisabled, so it gets hover and keyboard focus, and aria-describedby gives the reason to screen readers. Use it when the reason is short and the page has no better place for it."
+}

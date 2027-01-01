@@ -3,6 +3,11 @@ title: Checkbox
 icon: square-check
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./group/preview.astro";
+import P2, { source as s2 } from "./partly-checked/preview.astro";
+import P3, { source as s3 } from "./button/preview.astro";
+
 ## When to use it
 
 Use a `Checkbox` to turn one option on or off, such as agreeing to terms, or to let people pick any number of options from a list. When they have to pick exactly one, use a [Radio](/react/components/radio/) instead.
@@ -25,43 +30,19 @@ const [agreed, setAgreed] = useState(false);
 
 Checkboxes in a `CheckboxProvider` share its value. When that is an array, give each checkbox a `value`, and the array has the values of the checked ones:
 
-```tsx
-const [fruits, setFruits] = useState(["apple"]);
-
-<Group>
-  <GroupLabel>Your favorite fruits</GroupLabel>
-  <CheckboxProvider value={fruits} setValue={setFruits}>
-    <label>
-      <Checkbox value="apple" /> Apple
-    </label>
-    <label>
-      <Checkbox value="orange" /> Orange
-    </label>
-    <label>
-      <Checkbox value="mango" /> Mango
-    </label>
-  </CheckboxProvider>
-</Group>;
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 If you don’t need the state yourself, set `defaultValue` on the provider, such as to an empty array.
 
 ## Partly checked
 
-A checkbox for a whole group shows that only some of its options are checked when you set `checked` to `mixed`. This code uses the state from the group above:
+A checkbox for a whole group shows that only some of its options are checked when you set `checked` to `mixed`:
 
-```tsx
-const allFruits = ["apple", "orange", "mango"];
-const allChecked = fruits.length === allFruits.length;
-
-<label>
-  <Checkbox
-    checked={allChecked || (fruits.length > 0 && "mixed")}
-    onChange={() => setFruits(allChecked ? [] : allFruits)}
-  />{" "}
-  All fruits
-</label>;
-```
+<ComponentExample source={s2}>
+  <P2 />
+</ComponentExample>
 
 Put this checkbox in the `Group`, but outside the `CheckboxProvider`. Inside the provider, it would replace the array with its own state.
 
@@ -69,11 +50,9 @@ Put this checkbox in the `Group`, but outside the `CheckboxProvider`. Inside the
 
 A `Checkbox` is a native checkbox, which is the best choice in a form, because the browser sends its value when you set `name`. When you need an option that looks like a button, pass a `button` to `render`:
 
-```tsx
-<Checkbox defaultChecked render={<button type="button" />}>
-  <CheckboxCheck /> Wrap lines
-</Checkbox>
-```
+<ComponentExample source={s3}>
+  <P3 />
+</ComponentExample>
 
 The button gets the `checkbox` role, and people can change it with Enter as well as Space. `CheckboxCheck` shows a check mark while it’s checked. The browser doesn’t send the value of this button with a form.
 

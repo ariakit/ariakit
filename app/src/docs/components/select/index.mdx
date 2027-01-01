@@ -3,6 +3,10 @@ title: Select
 icon: list
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./no-value/preview.astro";
+import P2, { source as s2 } from "./multiple/preview.astro";
+
 ## When to use it
 
 Use a select when people have to choose one of a few options, such as a size or a sort order. Its button shows the value and opens the list, so there is nothing to type.
@@ -15,19 +19,9 @@ A select is a combobox without a text field, so its components have the Combobox
 
 The example starts with the value in `defaultSelectedValue`. Without it, the first item that isn’t disabled is selected. To start with no value, set it to an empty string, and show a prompt with `ComboboxSelectedValue`:
 
-```tsx
-<ComboboxProvider defaultSelectedValue="">
-  <ComboboxSelectLabel>Favorite fruit</ComboboxSelectLabel>
-  <ComboboxSelect>
-    <ComboboxSelectedValue fallback="Choose a fruit" />
-    <ComboboxSelectArrow />
-  </ComboboxSelect>
-  <ComboboxPopover>
-    <ComboboxItem value="Apple" />
-    <ComboboxItem value="Banana" />
-  </ComboboxPopover>
-</ComboboxProvider>
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 To keep the value in your own state, pass `selectedValue` and `setSelectedValue` in place of `defaultSelectedValue`.
 
@@ -61,25 +55,9 @@ The children can also have an image or a second line of text, but no controls, s
 
 To let people pick more than one item, use an array as the selected value, and mark the selected items with `ComboboxItemCheck`. The button shows the values without a space between them, so give it your own text:
 
-```tsx
-const [selected, setSelected] = useState(["Apple", "Cake"]);
-
-<ComboboxProvider selectedValue={selected} setSelectedValue={setSelected}>
-  <ComboboxSelectLabel>Favorite food</ComboboxSelectLabel>
-  <ComboboxSelect>
-    {selected.length === 1 ? selected[0] : `${selected.length} selected`}
-    <ComboboxSelectArrow />
-  </ComboboxSelect>
-  <ComboboxPopover>
-    <ComboboxItem value="Apple">
-      <ComboboxItemCheck /> Apple
-    </ComboboxItem>
-    <ComboboxItem value="Cake">
-      <ComboboxItemCheck /> Cake
-    </ComboboxItem>
-  </ComboboxPopover>
-</ComboboxProvider>;
-```
+<ComponentExample source={s2}>
+  <P2 />
+</ComponentExample>
 
 The list stays open after each pick.
 

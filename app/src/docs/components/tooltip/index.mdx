@@ -3,6 +3,9 @@ title: Tooltip
 icon: info
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./disabled-button/preview.astro";
+
 ## When to use it
 
 Use a `Tooltip` for a short hint that people can do without, such as the name of an icon button. Touch screens have no hover, so put everything that people need on the page instead.
@@ -25,22 +28,9 @@ With the keyboard, there’s no wait.
 
 A tooltip can say why a button is disabled. Add `accessibleWhenDisabled` to the button, because a disabled button gets no hover and no focus without it:
 
-```tsx
-<TooltipProvider>
-  <TooltipAnchor
-    render={
-      <Button
-        disabled
-        accessibleWhenDisabled
-        aria-describedby="delete-reason"
-      />
-    }
-  >
-    Delete
-  </TooltipAnchor>
-  <Tooltip id="delete-reason">Only the owner can delete this file</Tooltip>
-</TooltipProvider>
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 The reason isn’t the name of the button, so `aria-describedby` gives it to screen readers too.
 

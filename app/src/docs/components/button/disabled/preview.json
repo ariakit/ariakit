@@ -1,0 +1,4 @@
+{
+  "title": "Disabled Button",
+  "description": "A disabled button that people can still reach with the Tab key, because it has accessibleWhenDisabled. It gets aria-disabled in place of the disabled attribute, and ignores clicks, Enter, and Space. Use it when people should find an action that they can't use yet, or when a button becomes disabled while it has the focus."
+}

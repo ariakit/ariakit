@@ -1,0 +1,4 @@
+{
+  "title": "Context Menu",
+  "description": "An area that opens a menu at the pointer when people right-click in it. The onContextMenu of the area keeps the position in a state, which getAnchorRect gives to the menu, and a menu store opens it. Use it as a second way to reach actions that the page also has in another place."
+}

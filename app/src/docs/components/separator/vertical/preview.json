@@ -1,0 +1,4 @@
+{
+  "title": "Vertical Separator",
+  "description": "A card with two items side by side and a solid line between them. The Separator has orientation set to vertical, which tells assistive technologies the direction of the line, and its style puts the line on its side. Use it between content that is side by side, such as two groups of links in a row."
+}

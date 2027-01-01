@@ -1,0 +1,4 @@
+{
+  "title": "Select and Text Field in a Toolbar",
+  "description": "A toolbar with a button, a select, and a text field that the arrow keys move between. The ComboboxSelect renders a ToolbarItem, and the text field is an input element that a ToolbarItem renders. Use it when a toolbar needs more than buttons, and keep the number of text fields low, because the arrow keys also move through their text."
+}

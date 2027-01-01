@@ -1,0 +1,4 @@
+{
+  "title": "Groups of Items",
+  "description": "A labeled text field that opens a list with two groups of fruits, each a ComboboxGroup with a ComboboxGroupLabel that names it. The arrow keys move through the items of both groups and skip the labels. Use it when the items of a list belong to a few kinds."
+}

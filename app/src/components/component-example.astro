@@ -31,7 +31,12 @@ const { source: sources } = Astro.props;
 const { framework } = Astro.locals;
 invariant(framework, "Framework is required");
 const source = sources[framework];
-if (!source) return null;
+// Without this check, the page would show an empty space under the text that
+// introduces the example.
+invariant(
+  source,
+  `An example of this component page has no index.${framework}.tsx.`,
+);
 const { name, componentCode } = source;
 invariant(
   componentCode,

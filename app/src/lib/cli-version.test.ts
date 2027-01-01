@@ -227,6 +227,7 @@ describe("the version of this repository", () => {
       expect(text, name).not.toContain("(``)");
       // Only the site can show the drawings of a page.
       expect(text, name).not.toMatch(/#app\/|^<\w+ client:/m);
+      expect(text, name).not.toMatch(/^<ComponentExample|preview\.astro"/m);
       expect(text, name).not.toMatch(/^export type \w+ = .*\btypeof\b/m);
     }
     // The docs of `ui/slot-frame` have this variant.
@@ -887,6 +888,43 @@ import { photo } from "./photo.ts";
       /## Before\n\nBetween\n\n```tsx\nimport \{ photo \} from "\.\/photo\.ts";\n\n<Photo src=\{photo\} \/>\n```\n$/,
     );
     expect(docs.card).not.toContain("drawing");
+  });
+
+  test("names the examples that the text of a page shows", async () => {
+    const { docs } = await build({
+      files: {
+        "app/src/docs/components/card/index.mdx": `---
+title: Card
+---
+
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./large/preview.astro";
+import P2, {
+  source as s2,
+} from "./small/preview.astro";
+
+## Sizes
+
+A large card:
+
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
+
+A small card:
+
+<ComponentExample source={s2}>
+  <P2 />
+</ComponentExample>
+
+After
+`,
+      },
+    });
+    expect(docs["components/card"]).toMatch(
+      /\n\n## Sizes\n\nA large card:\n\nSee the example `components\/card\/large`\.\n\nA small card:\n\nSee the example `components\/card\/small`\.\n\nAfter\n$/,
+    );
+    expect(docs["components/card"]).not.toMatch(/import|ComponentExample/);
   });
 
   test("keeps a style recipe apart that our server code needs", async () => {

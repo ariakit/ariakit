@@ -1,0 +1,4 @@
+{
+  "title": "Custom Control in a Form",
+  "description": "A form with a select that is not a native input, connected through FormControl. The ComboboxProvider reads the value of the form with useFormValue and sets it with form.setValue, and the error shows after people submit without a fruit. Use it for any control that keeps its value in its own way."
+}

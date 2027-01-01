@@ -1,0 +1,4 @@
+{
+  "title": "Submenu",
+  "description": "A menu with an item that opens another menu beside it. A second MenuProvider is inside the first menu, and the item that opens it is a MenuItem that renders a MenuButton. Use it when a few actions of a menu belong together, and keep it to one level."
+}

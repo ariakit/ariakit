@@ -3,6 +3,9 @@ title: Hovercard
 icon: circle-user
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./keyboard/preview.astro";
+
 ## When to use it
 
 Use a `Hovercard` to show more about a link before people open it, such as the profile of a person or a summary of an article. It can have links and buttons of its own. When people need the content to go on, use a [Popover](/react/components/popover/), which opens with a click. To name an icon button, use a `Tooltip`.
@@ -15,15 +18,9 @@ People who use a keyboard can’t hover a link. For them, `HovercardDisclosure` 
 
 Enter or Space on that button opens the hovercard and moves focus into it. Give the button a name that says what the details are about:
 
-```tsx
-<HovercardProvider>
-  <HovercardAnchor href="/people/kai">Kai</HovercardAnchor>
-  <HovercardDisclosure aria-label="More details about Kai" />
-  <Hovercard>
-    <HovercardHeading>Kai Tanaka</HovercardHeading>
-  </Hovercard>
-</HovercardProvider>
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 On a touch screen, a tap follows the link, and the hovercard doesn’t open. So its content must also be in another place that people can reach, such as the page of the link.
 

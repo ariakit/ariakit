@@ -1,0 +1,4 @@
+{
+  "title": "Radio Group in a Form",
+  "description": "A form with two radios in a FormRadioGroup, named by a FormGroupLabel. Both have required, so when people submit without an answer, FormError shows the message of the browser under the group. Use it when a form asks for one of a few options that should all be in view."
+}
