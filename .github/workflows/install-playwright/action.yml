@@ -8,19 +8,28 @@ inputs:
   workspace:
     description: Workspace that declares Playwright
     required: true
+  install-deps:
+    description: Whether to install Linux system dependencies
+    default: "true"
 
 runs:
   using: "composite"
   steps:
-    - name: Normalize Playwright engines
-      id: engines
+    - name: Resolve Playwright cache key
+      id: playwright
       shell: bash
       env:
         ENGINES: ${{ inputs.engines }}
+        WORKSPACE: ${{ inputs.workspace }}
       run: |
-        read -r -a engines <<< "$ENGINES"
-        IFS=-
-        printf 'cache-key=%s\n' "${engines[*]}" >> "$GITHUB_OUTPUT"
+        engines_key="$(printf '%s\n' $ENGINES | sort -u | paste -sd- -)"
+        version="$(pnpm --filter "$WORKSPACE" exec playwright --version | tr -d '\r' | awk 'NF {print $NF; exit}')"
+        if [[ -z "$engines_key" || -z "$version" ]]; then
+          echo "::error::Could not resolve Playwright cache key for workspace $WORKSPACE"
+          exit 1
+        fi
+        printf 'engines=%s\n' "$engines_key" >> "$GITHUB_OUTPUT"
+        printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
     - name: Cache Playwright
       id: cache-playwright
@@ -28,11 +37,11 @@ runs:
       with:
         path: |
           ${{ runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || runner.os == 'Windows' && '~\\AppData\\Local\\ms-playwright' || '~/.cache/ms-playwright' }}
-        # Workspaces can require different Playwright browser revisions.
-        key: playwright-${{ runner.os }}-${{ inputs.workspace }}-${{ steps.engines.outputs.cache-key }}-${{ hashFiles('pnpm-lock.yaml') }}
-        restore-keys: |
-          playwright-${{ runner.os }}-${{ inputs.workspace }}-${{ steps.engines.outputs.cache-key }}-
-          playwright-${{ runner.os }}-${{ inputs.workspace }}-
+        # Key on OS, engines, and the resolved Playwright version so unrelated
+        # lockfile updates never bust browser caches and workspaces on the same
+        # Playwright version share one cache. Omit restore-keys so one engine
+        # never restores another engine's binaries.
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.engines }}-${{ steps.playwright.outputs.version }}
 
     # Some Azure apt mirror nodes serve packages at tens of kB/s, and apt
     # doesn't fail over from a slow mirror, only from a failing one. Keep the
@@ -40,7 +49,7 @@ runs:
     # TODO: Remove this step once the upstream issue is fixed:
     # https://github.com/actions/runner-images/issues/14823
     - name: Prefer the Ubuntu archive over the Azure apt mirror
-      if: runner.os == 'Linux'
+      if: runner.os == 'Linux' && inputs.install-deps == 'true'
       shell: bash
       run: |
         mirrors=/etc/apt/apt-mirrors.txt
@@ -55,7 +64,7 @@ runs:
     # TODO: Remove this step once the upstream issue is fixed:
     # https://github.com/actions/runner-images/issues/15501
     - name: Restore an empty Ubuntu apt source
-      if: runner.os == 'Linux'
+      if: runner.os == 'Linux' && inputs.install-deps == 'true'
       shell: bash
       run: |
         sources=/etc/apt/sources.list.d/ubuntu.sources
@@ -83,7 +92,7 @@ runs:
     # the Playwright system dependencies come only from the Ubuntu archive,
     # and no other step installs from that source.
     - name: Remove the Microsoft apt source
-      if: runner.os == 'Linux'
+      if: runner.os == 'Linux' && inputs.install-deps == 'true'
       shell: bash
       run: |
         shopt -s nullglob
@@ -99,13 +108,18 @@ runs:
       shell: bash
       env:
         ENGINES: ${{ inputs.engines }}
+        INSTALL_DEPS: ${{ inputs.install-deps }}
         WORKSPACE: ${{ inputs.workspace }}
       run: |
         read -r -a engines <<< "$ENGINES"
-        pnpm --filter "$WORKSPACE" exec playwright install --with-deps "${engines[@]}"
+        args=()
+        if [[ "$RUNNER_OS" == "Linux" && "$INSTALL_DEPS" == "true" ]]; then
+          args+=(--with-deps)
+        fi
+        pnpm --filter "$WORKSPACE" exec playwright install "${args[@]}" "${engines[@]}"
 
     - name: Install Playwright system dependencies
-      if: runner.os == 'Linux' && steps.cache-playwright.outputs.cache-hit == 'true'
+      if: runner.os == 'Linux' && inputs.install-deps == 'true' && steps.cache-playwright.outputs.cache-hit == 'true'
       shell: bash
       env:
         ENGINES: ${{ inputs.engines }}

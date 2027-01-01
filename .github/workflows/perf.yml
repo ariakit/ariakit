@@ -2,6 +2,15 @@ name: perf
 
 on:
   workflow_call:
+    inputs:
+      chrome:
+        description: Whether to run Chrome browser performance benchmarks
+        type: boolean
+        default: true
+      node:
+        description: Whether to run Node benchmarks
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -13,6 +22,7 @@ concurrency:
 jobs:
   build:
     name: Build app
+    if: inputs.chrome
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.matrix.outputs.include }}
@@ -48,6 +58,7 @@ jobs:
 
   build-nextjs:
     name: Build Next.js app
+    if: inputs.chrome
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -73,6 +84,7 @@ jobs:
 
   baseline-commit:
     name: Resolve baseline commit
+    if: inputs.chrome || inputs.node
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.baseline-commit.outputs.sha }}
@@ -104,12 +116,24 @@ jobs:
   chrome-baseline:
     name: Prepare Chrome baseline
     needs: baseline-commit
+    if: inputs.chrome
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     steps:
+      # The baseline archive contains no Plus files and depends only on the
+      # baseline commit, so repeated pushes on the same pull request sharing
+      # that baseline commit can skip rebuilding Astro and Next.js.
+      - name: Cache baseline artifacts
+        id: cache-baseline
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/perf-chrome-baseline-build.tar.gz
+          key: perf-chrome-baseline-v1-${{ needs.baseline-commit.outputs.sha }}
+
       - name: Checkout baseline repository
+        if: steps.cache-baseline.outputs.cache-hit != 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.baseline-commit.outputs.sha }}
@@ -118,6 +142,7 @@ jobs:
       # Keep the current setup action in a separate checkout while the
       # workspace root contains the source used to build the baseline.
       - name: Checkout workflow repository
+        if: steps.cache-baseline.outputs.cache-hit != 'true'
         uses: actions/checkout@v7
         with:
           path: .perf-workflow
@@ -126,6 +151,7 @@ jobs:
 
       - name: Find base app artifact
         id: find-base-artifact
+        if: steps.cache-baseline.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/github-script@v9
         env:
@@ -160,7 +186,7 @@ jobs:
 
       - name: Download base Next.js artifact
         id: base-nextjs-artifact
-        if: steps.find-base-artifact.outputs.run-id != ''
+        if: steps.cache-baseline.outputs.cache-hit != 'true' && steps.find-base-artifact.outputs.run-id != ''
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -170,10 +196,11 @@ jobs:
           run-id: ${{ steps.find-base-artifact.outputs.run-id }}
 
       - name: Clean base Next.js artifact
-        if: steps.base-nextjs-artifact.outcome != 'success'
+        if: steps.cache-baseline.outputs.cache-hit != 'true' && steps.base-nextjs-artifact.outcome != 'success'
         run: rm -rf nextjs/.open-next
 
       - name: Set up baseline environment
+        if: steps.cache-baseline.outputs.cache-hit != 'true'
         uses: ./.perf-workflow/.github/workflows/setup
         with:
           filters: app...
@@ -181,15 +208,17 @@ jobs:
       # Always build the base app here. The app-build artifact from ci.yml
       # has no client source maps, and readable script profiles need them.
       - name: Build base app
+        if: steps.cache-baseline.outputs.cache-hit != 'true'
         env:
           PERF_SOURCE_MAP: true
         run: pnpm -F app run build --mode preview
 
       - name: Build base Next.js app
-        if: steps.base-nextjs-artifact.outcome != 'success'
+        if: steps.cache-baseline.outputs.cache-hit != 'true' && steps.base-nextjs-artifact.outcome != 'success'
         run: pnpm -F nextjs run build
 
       - name: Pack baseline artifacts
+        if: steps.cache-baseline.outputs.cache-hit != 'true'
         run: |
           paths=(app/.cloudflare/output/v1 nextjs/.open-next)
           for path in "${paths[@]}"
@@ -213,6 +242,7 @@ jobs:
   node-baseline:
     name: Prepare Node baseline
     needs: baseline-commit
+    if: inputs.node
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -256,7 +286,7 @@ jobs:
   chrome:
     name: Chrome (${{ matrix.title }})
     needs: [baseline-commit, build, build-nextjs, chrome-baseline]
-    if: needs.build.outputs.matrix != '[]'
+    if: inputs.chrome && needs.build.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     strategy:
       # Let all jobs finish even if one fails, so each job's logs and uploaded
@@ -282,11 +312,11 @@ jobs:
       PERF_WARMUP: 1
       PERF_TIMINGS_ONLY: true
       PERF_SOURCE_BASE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}
-      # Each matrix job benchmarks one perf test file and runs its own
-      # interleaved baseline-vs-current rounds on this one runner, so the paired
-      # same-runner comparison is preserved. The post job runs perf-compare once
-      # over every job's raw round files.
-      PERF_FILE: ${{ matrix.file }}
+      # Each matrix job runs one or more perf test files and interleaves
+      # baseline-vs-current rounds on this single runner, preserving paired
+      # same-runner comparisons. The post job runs perf-compare once over every
+      # job's raw round files.
+      PERF_FILES: ${{ toJSON(matrix.files) }}
       PERF_JOB_INDEX: ${{ matrix.index }}
       PERF_JOB_TITLE: ${{ matrix.title }}
     steps:
@@ -305,6 +335,7 @@ jobs:
         with:
           engines: chromium
           workspace: app
+          install-deps: "false"
 
       - name: Set up baseline worktree
         env:
@@ -389,7 +420,7 @@ jobs:
           const manifest = {
             index: Number(process.env.PERF_JOB_INDEX),
             title: process.env.PERF_JOB_TITLE,
-            file: process.env.PERF_FILE,
+            files: JSON.parse(process.env.PERF_FILES ?? "[]"),
             status: process.env.PERF_JOB_STATUS,
             message: process.env.PERF_JOB_MESSAGE,
             roundFiles,
@@ -408,7 +439,7 @@ jobs:
 
           trap write_chrome_manifest EXIT
 
-          echo "Chrome perf file: ${PERF_FILE:-<none>}"
+          echo "Chrome perf files: ${PERF_FILES:-[]}"
 
           # Pass timeout on the CLI so old baseline configs get profile-test
           # headroom. Do not pass retries to baselines lacking retry-safe result
@@ -419,23 +450,26 @@ jobs:
 
           # Use the same titles on both sides, even if the base predates the
           # tag. Each checkout still runs its own benchmark definitions.
-          test_list="$RUNNER_TEMP/perf-tests.txt"
-          printf '%s\n' "$PERF_TEST_LIST" > "$test_list"
+          full_test_list="$RUNNER_TEMP/perf-tests.txt"
+          round_test_list="$RUNNER_TEMP/perf-tests-round.txt"
+          printf '%s\n' "$PERF_TEST_LIST" > "$full_test_list"
 
           baseline_perf_attempt() {
             local i="$1"
+            local list="$2"
             (
               cd "$BASELINE_DIR" || exit 1
               PERF_RESULTS_FILE=baseline-$i-j$PERF_JOB_INDEX.json \
               PERF_ITERATIONS="$PERF_ITERATIONS" \
               PERF_WARMUP="$PERF_WARMUP" \
               xvfb-run -a pnpm -F app run test-perf --pass-with-no-tests \
-                --timeout="$PLAYWRIGHT_TEST_TIMEOUT" --test-list "$test_list"
+                --timeout="$PLAYWRIGHT_TEST_TIMEOUT" --test-list "$list"
             )
           }
 
           run_baseline_perf_round() {
             local i="$1"
+            local list="$2"
 
             echo "::group::Round $i - baseline"
             # A perf invocation can fail for infra reasons unrelated to the
@@ -444,10 +478,10 @@ jobs:
             # invocation once with fresh servers and browsers, removing the
             # failed attempt's partial result files first so the retry cannot
             # double-count.
-            if ! baseline_perf_attempt "$i"; then
+            if ! baseline_perf_attempt "$i" "$list"; then
               echo "::warning::Baseline perf run failed for round $i; retrying once."
               rm -f "$BASELINE_DIR"/app/.perf-results/baseline-"$i"*.json
-              if ! baseline_perf_attempt "$i"; then
+              if ! baseline_perf_attempt "$i" "$list"; then
                 # The post job discards every job's rounds when any job fails,
                 # so fail fast instead of benchmarking output that is
                 # guaranteed to be thrown away.
@@ -476,23 +510,25 @@ jobs:
 
           current_perf_attempt() {
             local i="$1"
+            local list="$2"
             PERF_RESULTS_FILE=current-$i-j$PERF_JOB_INDEX.json \
             PERF_ITERATIONS="$PERF_ITERATIONS" \
             PERF_WARMUP="$PERF_WARMUP" \
             xvfb-run -a pnpm -F app run test-perf --pass-with-no-tests \
-              --timeout="$PLAYWRIGHT_TEST_TIMEOUT" --test-list "$test_list"
+              --timeout="$PLAYWRIGHT_TEST_TIMEOUT" --test-list "$list"
           }
 
           run_current_perf_round() {
             local i="$1"
+            local list="$2"
 
             echo "::group::Round $i - current"
             # See run_baseline_perf_round for why failed invocations get one
             # retry with fresh servers and browsers.
-            if ! current_perf_attempt "$i"; then
+            if ! current_perf_attempt "$i" "$list"; then
               echo "::warning::Current perf run failed for round $i; retrying once."
               rm -f app/.perf-results/current-"$i"*.json
-              if ! current_perf_attempt "$i"; then
+              if ! current_perf_attempt "$i" "$list"; then
                 manifest_status=failed
                 manifest_message="Current perf run failed for round $i."
                 exit 1
@@ -513,30 +549,31 @@ jobs:
 
           run_perf_round() {
             local i="$1"
+            local list="$2"
 
             # Alternate sides first so same-runner drift cannot consistently
             # favor the baseline or current run across every paired round.
             if [ "$(( i % 2 ))" -eq 1 ]; then
               echo "Round $i order: baseline -> current"
-              run_baseline_perf_round "$i"
-              run_current_perf_round "$i"
+              run_baseline_perf_round "$i" "$list"
+              run_current_perf_round "$i" "$list"
             else
               echo "Round $i order: current -> baseline"
-              run_current_perf_round "$i"
-              run_baseline_perf_round "$i"
+              run_current_perf_round "$i" "$list"
+              run_baseline_perf_round "$i" "$list"
             fi
           }
 
           for i in $(seq 1 "$PERF_INITIAL_ROUNDS"); do
-            run_perf_round "$i"
+            run_perf_round "$i" "$full_test_list"
           done
 
-          # These per-file comparisons only decide whether this job needs
-          # more confirmation rounds. The published comparison is produced
-          # once by the post job over every job's raw round files.
+          # These per-job comparisons only decide which files need more
+          # confirmation rounds. The published comparison is produced once by
+          # the post job over every job's raw round files.
           run_perf_compare() {
             local label="$1"
-            echo "::group::$label ($PERF_FILE)"
+            echo "::group::$label ($PERF_JOB_TITLE)"
             pnpm -F app run perf-compare
             echo "::endgroup::"
           }
@@ -544,15 +581,19 @@ jobs:
           run_perf_compare "Preliminary comparison"
 
           # perf-compare writes the flagged test files as a plain-text list,
-          # one per line, empty when the comparison is clean. This job
-          # benchmarks a single perf file, so the list is either empty or
-          # exactly that file.
+          # one per line, empty when the comparison is clean. Filter the packed
+          # test list before each confirmation round so clean files do not rerun.
           if [ -s app/.perf-results/confirmation-files.txt ]; then
-            echo "Significant or candidate changes detected; running confirmation rounds for: $PERF_FILE"
             start_round=$((PERF_INITIAL_ROUNDS + 1))
             end_round=$((PERF_INITIAL_ROUNDS + PERF_CONFIRMATION_ROUNDS))
             for i in $(seq "$start_round" "$end_round"); do
-              run_perf_round "$i"
+              echo "Significant or candidate changes detected; running confirmation round $i for:"
+              cat app/.perf-results/confirmation-files.txt
+              node packages/ariakit-scripts/src/ci-run.ts perf-filter-tests \
+                "$full_test_list" \
+                app/.perf-results/confirmation-files.txt \
+                "$round_test_list"
+              run_perf_round "$i" "$round_test_list"
               # Noise that triggered confirmation usually dies after one
               # extra round, so re-compare between rounds and stop early once
               # the report is clean. The last round needs no re-comparison
@@ -588,6 +629,7 @@ jobs:
   node:
     name: Node
     needs: [baseline-commit, node-baseline]
+    if: inputs.node
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -812,6 +854,7 @@ jobs:
     needs: [build, chrome, node]
     if: >
       always() &&
+      (inputs.chrome || inputs.node) &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
@@ -834,7 +877,7 @@ jobs:
         # Only publish Node results when the Node job fully succeeded. Its
         # artifact is uploaded with `if: always()` and may hold a stale
         # preliminary comparison if a later confirmation round failed.
-        if: needs.node.result == 'success'
+        if: inputs.node && needs.node.result == 'success'
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -842,7 +885,7 @@ jobs:
           path: ${{ runner.temp }}/perf-results/perf-results-node
 
       - name: Download Chrome round results
-        if: needs.build.outputs.matrix != '[]'
+        if: inputs.chrome && needs.build.outputs.matrix != '[]'
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -851,7 +894,7 @@ jobs:
           merge-multiple: true
 
       - name: Compare Chrome perf results
-        if: needs.build.outputs.matrix != '[]'
+        if: inputs.chrome && needs.build.outputs.matrix != '[]'
         # Never let a Chrome comparison failure abort the job before the Node
         # section is posted; on failure the Chrome section is marked
         # inconclusive instead.
@@ -881,107 +924,7 @@ jobs:
 
           manifests=("$RUNNER_TEMP"/perf-chrome-rounds/job-*-manifest.json)
           if ! validation_message="$(
-            node --input-type=module - "${manifests[@]}" <<'NODE'
-          import { existsSync, readFileSync } from "node:fs";
-          import path from "node:path";
-
-          const expectedJobs = JSON.parse(process.env.PERF_CHROME_MATRIX ?? "[]");
-          const manifests = process.argv.slice(2).map((file) => {
-            return {
-              file,
-              data: JSON.parse(readFileSync(file, "utf-8")),
-            };
-          });
-          if (manifests.length === 0) {
-            console.log("no job manifests found.");
-            process.exit(0);
-          }
-          const issues = [];
-          const expectedByIndex = new Map();
-          for (const job of expectedJobs) {
-            if (!Number.isInteger(job.index) || job.index < 1) {
-              issues.push(`invalid expected job index: ${job.index}`);
-              continue;
-            }
-            if (expectedByIndex.has(job.index)) {
-              issues.push(`duplicate expected job index: ${job.index}`);
-            }
-            expectedByIndex.set(job.index, job);
-          }
-          const byIndex = new Map();
-          for (const { data: manifest, file } of manifests) {
-            const index = manifest.index;
-            const label = manifest.title || manifest.file || `job ${index}`;
-            if (!Number.isInteger(index) || index < 1) {
-              issues.push(`invalid job manifest index: ${index}`);
-              continue;
-            }
-            if (byIndex.has(index)) {
-              issues.push(`duplicate job manifest: ${index}`);
-            }
-            byIndex.set(index, manifest);
-            const expected = expectedByIndex.get(index);
-            if (!expected) {
-              issues.push(`unexpected job manifest: ${index}`);
-            } else {
-              if (manifest.file !== expected.file) {
-                issues.push(
-                  `job ${index} file mismatch: ${manifest.file} !== ${expected.file}`,
-                );
-              }
-              if (manifest.title !== expected.title) {
-                issues.push(
-                  `job ${index} title mismatch: ${manifest.title} !== ${expected.title}`,
-                );
-              }
-            }
-            if (manifest.status !== "success" && manifest.status !== "skipped") {
-              const message = manifest.message ? ` (${manifest.message})` : "";
-              issues.push(`failed job: ${label}${message}`);
-            }
-            if (manifest.status === "success") {
-              const roundFiles = Array.isArray(manifest.roundFiles)
-                ? manifest.roundFiles
-                : [];
-              if (roundFiles.length === 0) {
-                issues.push(`missing round file list for job: ${label}`);
-              }
-              const seenRoundFiles = new Set();
-              for (const roundFile of roundFiles) {
-                if (typeof roundFile !== "string" || roundFile.includes("/")) {
-                  issues.push(
-                    `invalid round file for job ${label}: ${roundFile}`,
-                  );
-                  continue;
-                }
-                if (seenRoundFiles.has(roundFile)) {
-                  issues.push(
-                    `duplicate round file for job ${label}: ${roundFile}`,
-                  );
-                }
-                seenRoundFiles.add(roundFile);
-                const roundPath = path.join(path.dirname(file), roundFile);
-                if (!existsSync(roundPath)) {
-                  issues.push(
-                    `missing round file for job ${label}: ${roundFile}`,
-                  );
-                }
-              }
-            }
-          }
-          const missing = [];
-          for (const index of expectedByIndex.keys()) {
-            if (!byIndex.has(index)) {
-              missing.push(index);
-            }
-          }
-          if (missing.length > 0) {
-            issues.push(`missing job manifest(s): ${missing.join(", ")}`);
-          }
-          if (issues.length > 0) {
-            console.log(issues.join("; "));
-          }
-          NODE
+            node packages/ariakit-scripts/src/ci-run.ts perf-validate-manifests "${manifests[@]}"
           )"; then
             write_chrome_inconclusive "job manifest validation failed."
             exit 0

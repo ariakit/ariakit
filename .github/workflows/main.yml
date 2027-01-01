@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: main-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     name: Lint
@@ -91,6 +95,9 @@ jobs:
         with:
           workspace: app
           engines: chromium
+          # Ubuntu runners include Chromium's shared libraries, and non-visual
+          # tests do not need the extra apt font packages.
+          install-deps: "false"
 
       - name: Test
         run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-unit
@@ -132,25 +139,69 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Chrome
+          - id: chrome-1
+            name: Chrome (1/2)
             os: ubuntu-latest
             engine: chromium
-            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-chrome'
-          - name: Firefox
+            install-deps: "false"
+            filters: |
+              app...
+              root
+            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-chrome' --shard=1/2
+          - id: chrome-2
+            name: Chrome (2/2)
+            os: ubuntu-latest
+            engine: chromium
+            install-deps: "false"
+            filters: |
+              app...
+              root
+            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-chrome' --shard=2/2
+          - id: firefox
+            name: Firefox
             os: ubuntu-latest
             engine: firefox
+            install-deps: "true"
+            filters: |
+              app...
+              root
             test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-firefox'
-          - name: Safari
+          - id: safari
+            name: Safari
             os: macos-latest
             engine: webkit
+            install-deps: "true"
+            filters: |
+              app...
+              root
             test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-safari'
-          - name: React 18
+          - id: react-18-1
+            name: React 18 (1/2)
             os: ubuntu-latest
             engine: chromium
+            install-deps: "false"
+            filters: ""
             # Vite can only save screenshots inside the React 18 workspace.
-            test: TMPDIR="$RUNNER_TEMP" node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-react18
+            test: TMPDIR="$RUNNER_TEMP" node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-react18 --shard=1/2
+          - id: react-18-2
+            name: React 18 (2/2)
+            os: ubuntu-latest
+            engine: chromium
+            install-deps: "false"
+            filters: ""
+            # Vite can only save screenshots inside the React 18 workspace.
+            test: TMPDIR="$RUNNER_TEMP" node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-react18 --shard=2/2
 
     steps:
+      # Spotlight indexes the checkout and the `pnpm install` files on the macOS
+      # runners and adds CPU load. See https://github.com/ariakit/ariakit/pull/7937
+      - name: Turn off Spotlight indexing
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          sudo mdutil -a -i off
+          mdutil -sa
+
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
@@ -160,12 +211,14 @@ jobs:
         uses: ./.github/workflows/setup
         with:
           plus-key: ${{ secrets.PLUS_READ_KEY }}
+          filters: ${{ matrix.filters }}
 
       - name: Install Playwright
         uses: ./.github/workflows/install-playwright
         with:
           workspace: app
           engines: ${{ matrix.engine }}
+          install-deps: ${{ matrix.install-deps }}
 
       - name: Test
         id: test
@@ -175,9 +228,9 @@ jobs:
         if: failure() && steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: vitest-${{ matrix.name }}
+          name: vitest-${{ matrix.id }}
           path: >-
-            ${{ matrix.name == 'React 18'
+            ${{ startsWith(matrix.id, 'react-18-')
                 && format('{0}/ariakit-react18/*/workspace/test-results/vitest', runner.temp)
                 || 'test-results/vitest' }}
           retention-days: 7

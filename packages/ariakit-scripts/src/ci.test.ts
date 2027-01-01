@@ -151,6 +151,52 @@ test("selects CI from reviewed root dependency updates", () => {
   });
 
   expectSelectedWorkflows(plan, ["main", "app", "perf", "docs"]);
+  expect(plan.perf).toEqual({ chrome: false, node: true });
+});
+
+test("scopes reviewed root build, release, and lint dependency updates", () => {
+  const cases = [
+    {
+      dependencies: {
+        "oxlint-tailwindcss": "1.19.0",
+        "oxlint-plugin-comment-reflow": "0.3.0",
+      },
+      workflows: ["main"] as CIWorkflowName[],
+    },
+    {
+      dependencies: { rimraf: "6.1.8" },
+      workflows: ["main", "release_preview", "docs"] as CIWorkflowName[],
+    },
+    {
+      dependencies: { glob: "15.0.19" },
+      workflows: ["main", "app", "release_preview", "docs"] as CIWorkflowName[],
+    },
+    {
+      dependencies: { visonaut: "0.6.12" },
+      workflows: ["main", "app"] as CIWorkflowName[],
+    },
+    {
+      dependencies: { "@changesets/cli": "3.2.1" },
+      workflows: ["main", "release_preview"] as CIWorkflowName[],
+    },
+  ];
+  for (const { dependencies, workflows } of cases) {
+    const base = Object.fromEntries(
+      Object.keys(dependencies).map((name) => [name, "0.0.1"]),
+    );
+    const plan = createCIPlan(["package.json", "pnpm-lock.yaml"], {
+      changedLockfileImporters: ["."],
+      packageJSONChanges: [
+        getPackageJSONChange(
+          "package.json",
+          { devDependencies: base },
+          { devDependencies: dependencies },
+        ),
+      ],
+    });
+    expectSelectedWorkflows(plan, workflows);
+    expect(plan.perf).toEqual({ chrome: false, node: false });
+  }
 });
 
 test("keeps browser previews for updates to their console assertions", () => {
@@ -209,6 +255,10 @@ test.each([
   {
     file: "nextjs/package.json",
     workflows: ["main", "app", "perf"],
+  },
+  {
+    file: "packages/ariakit-ui/package.json",
+    workflows: ["main", "app", "perf", "og_images", "cli"],
   },
   {
     file: "templates/react/package.json",
@@ -272,9 +322,9 @@ test("selects consumer CI for public package runtime dependencies", () => {
     "plus",
     "release_preview",
     "docs",
-    "og_images",
     "cli",
   ]);
+  expect(plan.perf).toEqual({ chrome: true, node: false });
 });
 
 test("keeps public peer dependency metadata changes on full CI", () => {
@@ -547,8 +597,73 @@ test("runs app, performance, docs, release, and website checks for package code"
     plus: true,
     release_preview: true,
     docs: true,
-    og_images: true,
+    og_images: false,
   });
+  expect(plan.perf).toEqual({ chrome: true, node: true });
+});
+
+test("splits Chrome and Node performance checks by affected surface", () => {
+  const reactPlan = createCIPlan(["packages/ariakit-react/src/index.ts"]);
+  expect(reactPlan.perf).toEqual({ chrome: true, node: false });
+
+  const uiPlan = createCIPlan(["packages/ariakit-ui/src/styles/control.css"]);
+  expect(uiPlan.perf).toEqual({ chrome: true, node: false });
+
+  const benchmarkPlan = createCIPlan([
+    "packages/ariakit-components/benchmark/tab-store.bench.ts",
+  ]);
+  expectSelectedWorkflows(benchmarkPlan, ["main", "perf"]);
+  expect(benchmarkPlan.perf).toEqual({ chrome: false, node: true });
+
+  const benchConfigPlan = createCIPlan(["vitest.bench.config.ts"]);
+  expectSelectedWorkflows(benchConfigPlan, ["main", "perf"]);
+  expect(benchConfigPlan.perf).toEqual({ chrome: false, node: true });
+
+  const chromePerfPlan = createCIPlan([
+    "app/src/sandbox/dialog-perf/chrome.perf.ts",
+  ]);
+  expectSelectedWorkflows(chromePerfPlan, ["main", "app", "perf"]);
+  expect(chromePerfPlan.perf).toEqual({ chrome: true, node: false });
+});
+
+test("skips performance checks for non-perf app files and e2e tests", () => {
+  for (const file of [
+    "app/src/tests/app-shell.chrome.e2e.ts",
+    "app/src/tests/account.e2e-helper.ts",
+    "app/src/sandbox/dialog-nested/index.react.tsx",
+    "app/src/pages/api/plus/billing.ts",
+    "app/src/pages/og-image/api.ts",
+    "app/public/og-image/default.png",
+    "app/migrations/0009_device_code.sql",
+    "app/src/docs/styles/index.mdx",
+    "app/src/guides/ariakit-react/getting-started.mdx",
+    "app/src/components/plus-landing/tracker.react.tsx",
+    "app/src/lib/cli-version-gone.ts",
+  ]) {
+    const plan = createCIPlan([file]);
+    expect(plan.workflows.perf, file).toBe(false);
+    expect(plan.perf, file).toEqual({ chrome: false, node: false });
+  }
+});
+
+test("runs Chrome performance checks for benchmarked app runtime files", () => {
+  for (const file of [
+    "app/src/sandbox/dialog-perf/index.react.tsx",
+    "app/src/sandbox/ariakit-tailwind/index.react.tsx",
+    "app/src/recipes/checkbox/index.mdx",
+    "app/src/components/site-navigation.react.tsx",
+    "app/src/styles/global.css",
+    "app/src/content.config.ts",
+    "app/src/lib/cli.ts",
+    "app/src/lib/cli-version-notes.ts",
+    "app/src/lib/install.ts",
+    "app/src/lib/og-image.ts",
+    "nextjs/app/tabs/nextjs/page.tsx",
+  ]) {
+    const plan = createCIPlan([file]);
+    expect(plan.workflows.perf, file).toBe(true);
+    expect(plan.perf, file).toEqual({ chrome: true, node: false });
+  }
 });
 
 test("does not run performance checks for package tests", () => {
@@ -681,19 +796,14 @@ test("runs app and CLI checks for the Plus examples", () => {
   }
 });
 
-test("runs app, performance, and CLI checks for the scripts of the CLI", () => {
+test("runs app and CLI checks for the scripts of the CLI", () => {
   for (const file of [
     "packages/ariakit-scripts/src/cli-files-local.ts",
     "packages/ariakit-scripts/src/cli-files/index.ts",
     "packages/ariakit-scripts/src/cli-version.ts",
     "packages/ariakit-scripts/src/cli-version-test/index.ts",
   ]) {
-    expectSelectedWorkflows(createCIPlan([file]), [
-      "main",
-      "app",
-      "perf",
-      "cli",
-    ]);
+    expectSelectedWorkflows(createCIPlan([file]), ["main", "app", "cli"]);
   }
   expectSelectedWorkflows(
     createCIPlan(["packages/ariakit-scripts/src/cli-files/save.test.ts"]),
@@ -716,6 +826,10 @@ test("keeps checks required by other files alongside the CLI package", () => {
   ]);
   expectSelectedWorkflows(
     createCIPlan([source, "packages/ariakit-react/src/index.ts"]),
+    ["main", "app", "perf", "plus", "release_preview", "docs", "cli"],
+  );
+  expectSelectedWorkflows(
+    createCIPlan([source, "packages/ariakit-utils/src/misc.ts"]),
     ciWorkflowNames,
   );
 });
@@ -781,9 +895,18 @@ test("runs only core checks for the dashboard", () => {
   const plan = createCIPlan([
     "admin/src/index.tsx",
     "admin/tests/routes.test.ts",
+    "admin/astro.config.ts",
+    "admin/vitest.config.ts",
   ]);
 
   expectSelectedWorkflows(plan, ["main"]);
+});
+
+test("scopes app content collection config to app consumers", () => {
+  const plan = createCIPlan(["app/src/content.config.ts"]);
+
+  expectSelectedWorkflows(plan, ["main", "app", "perf", "og_images", "cli"]);
+  expect(plan.perf).toEqual({ chrome: true, node: false });
 });
 
 test("falls back to full CI for unknown non-documentation paths", () => {
@@ -805,17 +928,24 @@ test("runs generated asset workflows only for their inputs", () => {
 });
 
 test("runs OG generation for package runtime imported by the renderer", () => {
-  const plan = createCIPlan([
-    "packages/ariakit-react-components/src/popover/popover-arrow-path.ts",
-  ]);
-
-  expect(plan.workflows.og_images).toBe(true);
+  for (const file of [
+    "packages/ariakit-tailwind/src/output.css",
+    "packages/ariakit-ui/src/styles/ui.css",
+    "packages/ariakit-utils/src/misc.ts",
+  ]) {
+    expect(createCIPlan([file]).workflows.og_images, file).toBe(true);
+  }
 });
 
-test("skips OG generation for package tests and readmes", () => {
+test("skips OG generation for unrelated app and package files", () => {
   for (const file of [
+    "packages/ariakit-react-components/src/popover/popover-arrow-path.ts",
     "packages/ariakit-react-components/src/popover/popover.test.ts",
     "packages/ariakit-react-components/readme.md",
+    "app/src/sandbox/dialog-nested/index.react.tsx",
+    "app/src/tests/app-shell.chrome.e2e.ts",
+    "app/src/components/site-navigation.react.tsx",
+    "app/src/pages/api/plus/billing.ts",
   ]) {
     expect(createCIPlan([file]).workflows.og_images, file).toBe(false);
   }

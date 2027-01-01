@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: plus-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
@@ -37,6 +41,7 @@ jobs:
             with:
               engines: chromium
               workspace: website
+              install-deps: "false"
 
           - name: Build website
             run: pnpm run build-website-lite

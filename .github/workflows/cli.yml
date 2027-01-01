@@ -32,6 +32,7 @@ jobs:
         with:
           workspace: app
           engines: chromium
+          install-deps: "false"
 
       # Nothing saves this version, so its date only has to be valid.
       - name: Build a version of the files
@@ -58,6 +59,7 @@ jobs:
         with:
           workspace: ariakit
           engines: chromium
+          install-deps: "false"
 
       - name: Test the program with a local server
         id: test
@@ -101,17 +103,14 @@ jobs:
           retention-days: 1
 
   systems:
-    name: Run the program (${{ matrix.os }}, Node ${{ matrix.node }})
+    name: Run the program (${{ matrix.os }})
     needs: pack
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.all-systems && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
-        # The oldest one that the program supports, the one that many people
-        # have, and the newest one.
-        node: ["22", "24", latest]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -123,16 +122,36 @@ jobs:
         with:
           filters: ariakit...
 
-      - name: Set up Node ${{ matrix.node }}
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node }}
-
       - name: Download the package
         uses: actions/download-artifact@v8
         with:
           name: cli-package
 
-      - name: Run the program from an empty folder
+      # Test the oldest supported version, the active LTS, and the newest Node
+      # sequentially on one runner per OS so release PRs use one macOS slot.
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Run the program from an empty folder (Node 22)
+        timeout-minutes: 5
+        run: node packages/ariakit/src/test-package.ts ariakit.tgz
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Run the program from an empty folder (Node 24)
+        timeout-minutes: 5
+        run: node packages/ariakit/src/test-package.ts ariakit.tgz
+
+      - name: Set up Node latest
+        uses: actions/setup-node@v7
+        with:
+          node-version: latest
+
+      - name: Run the program from an empty folder (Node latest)
         timeout-minutes: 5
         run: node packages/ariakit/src/test-package.ts ariakit.tgz
