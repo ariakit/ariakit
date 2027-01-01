@@ -18,7 +18,7 @@ import {
   DialogProvider,
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import { cx } from "clava";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactElement } from "react";
 import { useRef, useState } from "react";
 
 /** Finds the dialog of a stage while it's open and doesn't move. */
@@ -31,17 +31,23 @@ export function getSpecimenDialog(stage: HTMLElement) {
 }
 
 export interface SpecimenDialogProps extends DialogProps {
-  /** The height of the window around the dialog, before its scale. */
-  windowHeight: number;
-  /** The name of the button that opens the dialog again. */
-  disclosure: string;
+  /**
+   * The height of the window around the dialog, before its scale. By default,
+   * it's the height of the closest size container.
+   */
+  windowHeight?: number;
+  /**
+   * The name of the button that opens the dialog again, or the page behind the
+   * dialog, with a `DialogDisclosure` of its own.
+   */
+  disclosure: string | ReactElement;
 }
 
 /**
  * A real dialog for a small window of its own, which is the closest element
- * with a transform. It's open from the start, and a person can close it and
- * open it again. It takes no focus until then, and leaves the rest of the site
- * usable.
+ * with a transform or with layout containment. It's open from the start, and a
+ * person can close it and open it again. It takes no focus until then, and
+ * leaves the rest of the site usable.
  */
 export function SpecimenDialog({
   windowHeight,
@@ -56,7 +62,7 @@ export function SpecimenDialog({
   const [used, setUsed] = useState(false);
   const dialogStyle: CSSProperties & Record<`--${string}`, string> = {
     ...style,
-    "--specimen-height": `${windowHeight}px`,
+    "--specimen-height": windowHeight == null ? "100cqh" : `${windowHeight}px`,
   };
   return (
     <DialogProvider
@@ -68,7 +74,11 @@ export function SpecimenDialog({
     >
       {/* The dialog covers the button, so the Tab key skips it until then. */}
       <div inert={open} className="absolute inset-0 grid place-items-center">
-        <DialogDisclosure $lightnessPush>{disclosure}</DialogDisclosure>
+        {typeof disclosure === "string" ? (
+          <DialogDisclosure $lightnessPush>{disclosure}</DialogDisclosure>
+        ) : (
+          disclosure
+        )}
       </div>
       <Dialog
         ref={dialogRef}
