@@ -12,7 +12,10 @@ import { stripTypeScriptTypes } from "node:module";
 import { expect } from "@playwright/test";
 import type { Heard, readHeard } from "#app/components/drawing/heard.ts";
 import { test } from "#app/test-utils/fixtures.ts";
-import { expectBrowserHeard } from "./drawings-heard.e2e-helper.ts";
+import {
+  expectBrowserHeard,
+  getBrowserHeard,
+} from "./drawings-heard.e2e-helper.ts";
 
 declare global {
   interface Window {
@@ -407,6 +410,23 @@ const cases: Record<string, Case[]> = {
     },
     { html: `<p data-t>Hello</p>`, heard: ["Hello", "text"] },
     {
+      // Chrome leaves out the span, but not its text.
+      html: `<div style="display: flex"><span data-t>Free</span><b>plan</b></div>`,
+      heard: ["Free", "text"],
+    },
+    {
+      html: `<p>Hi <span data-t>Free</span></p>`,
+      heard: ["Free", "text"],
+    },
+    {
+      html: `<div style="display: flex"><span data-t><b aria-hidden="true"><button>HK</button></b>Hana</span></div>`,
+      heard: ["Hana", "text"],
+    },
+    {
+      html: `<div data-t role="region" tabindex="0"><p>8:15 Lisbon</p><p>9:40 Porto</p></div>`,
+      heard: ["8:15 Lisbon 9:40 Porto", "text"],
+    },
+    {
       html: `<ul data-t><li>Figs</li><li>Pears</li></ul>`,
       heard: ["list", "2 items"],
     },
@@ -562,6 +582,15 @@ const cases: Record<string, Case[]> = {
     },
   ],
 };
+
+test("the line of a hidden element isn't what the browser gives", async ({
+  page,
+}) => {
+  const html = `<div aria-hidden="true"><p><span data-t>Free</span></p></div>`;
+  await page.setContent(`<!doctype html><body>${html}</body>`);
+  const heard = await getBrowserHeard(page.locator("[data-t]"));
+  expect(heard).toEqual(["no name", "none"]);
+});
 
 for (const [name, group] of Object.entries(cases)) {
   test(`the line of a screen reader is what the browser gives: ${name}`, async ({

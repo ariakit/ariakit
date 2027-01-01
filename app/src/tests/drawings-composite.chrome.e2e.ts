@@ -11,6 +11,7 @@ import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectBrowserHeard, getHeard } from "./drawings-heard.e2e-helper.ts";
 import { expectReadableLabels, showDrawing } from "./drawings.e2e-helper.ts";
 
 const url = "/react/components/composite/";
@@ -56,6 +57,21 @@ for (const focusWrap of [false, true]) {
     });
   }
 }
+
+test("the grid drawing says what the browser gives for each item", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, url);
+  const figure = await showDrawing(page, name);
+  const grid = ["Grid of symbols", "grid"];
+  for (const item of ["Degree", "Euro", "Divide"]) {
+    const cell = figure.getByRole("gridcell", { name: item });
+    await cell.click();
+    await expect.poll(() => getHeard(figure)).toEqual([grid, [item, "cell"]]);
+    await expectBrowserHeard(cell, [item, "cell"]);
+  }
+  await expectBrowserHeard(figure.getByRole("grid"), grid);
+});
 
 for (const width of [1280, 320]) {
   test(`the grid drawing has room for its labels at ${width}px`, async ({

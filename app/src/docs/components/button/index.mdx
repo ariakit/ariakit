@@ -11,6 +11,7 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import ButtonHeardDetail from "#app/components/drawing/button/heard-detail.react.tsx";
 import P1, { source as s1 } from "./disabled/preview.astro";
 
 ## When to use it
@@ -52,7 +53,9 @@ An `a` element with an `href` stays a link, with the link role. Enter and Space 
 
 ## Accessibility
 
-- **Role:** a button has the `button` role, so screen readers announce it as a button.
-- **Keyboard:** people reach a button with the Tab key, and press it with Enter or Space.
-- **Name:** the text of a button is its name. If it has only an icon, add an `aria-label`, such as Close.
-- **State:** the button in the main example changes its name with its action, so it needs no other state. If the name stays the same, such as Mute, set `aria-pressed` to `true` or `false`, as in the [Toggle Button](/react/recipes/toggle-button/) recipe.
+People reach a button with the Tab key, and press it with Enter or Space. A screen reader reads its name, that it’s a button, and then its state. Each screen reader has its own words and order.
+
+<ButtonHeardDetail client:visible />
+
+- **Icon-only buttons:** an icon isn’t a name, so add an `aria-label`, such as Close.
+- **On and off:** when the name stays the same, such as Mute, set `aria-pressed` to `true` or `false`, as in the [Toggle Button](/react/recipes/toggle-button/) recipe. When the name changes with the action, such as Follow and Unfollow, the button needs no other state.
