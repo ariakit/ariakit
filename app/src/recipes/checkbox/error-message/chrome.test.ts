@@ -20,7 +20,7 @@ test("hides the error without moving the button", async () => {
   const button = page.getByRole("button", { name: "Create account" });
   const { top } = button.element().getBoundingClientRect();
   await terms.click();
-  await expect.element(terms).not.toHaveAttribute("aria-invalid");
+  await expect.element(terms).toHaveAttribute("aria-invalid", "false");
   await expect.element(terms).not.toHaveAccessibleDescription();
   await expect
     .element(page.getByText("Check the box to create your account."))
@@ -42,7 +42,7 @@ test("keeps the button in place when the error takes two lines", async () => {
   const { top } = button.element().getBoundingClientRect();
   const terms = page.getByRole("checkbox");
   await terms.click();
-  await expect.element(terms).not.toHaveAttribute("aria-invalid");
+  await expect.element(terms).toHaveAttribute("aria-invalid", "false");
   expect(button.element().getBoundingClientRect().top).toBe(top);
 });
 

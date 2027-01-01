@@ -10,17 +10,31 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
 import { getGuideDetail } from "#app/lib/content.ts";
+import { CLI_GUIDE_DESCRIPTION, CLI_GUIDE_TITLE } from "#app/lib/install.ts";
 import { getOGImageItemKey, getOGImagePath } from "#app/lib/og-image.ts";
+import { CLI_GUIDE_PATH } from "#app/lib/paths.ts";
+import { sitePages } from "#app/lib/site-pages.ts";
 import { getStylePages } from "#app/lib/styles.ts";
 
 const types = ["pages", "recipes", "components", "styles"] as const;
 
 export interface OGImageItem {
+  /**
+   * What the image shows:
+   *
+   * - `home`: an example of each of a few recipes.
+   * - `recipe`: the first examples of the recipe.
+   * - `component`: the example of the component page and its code.
+   * - `plus`: the headline of the page about Ariakit Plus.
+   * - `text`: the title and the description of the page.
+   */
+  look: "home" | "recipe" | "component" | "plus" | "text";
   type: (typeof types)[number];
   path: string;
   imagePath: string;
   id?: string;
   title?: string;
+  description?: string;
   framework?: Framework;
 }
 
@@ -65,6 +79,7 @@ async function computeOGImageItems(): Promise<OGImageItem[]> {
     const path = `/${type}/${entry.id}`;
     return frameworks.map((framework) => {
       return {
+        look: type === "recipes" ? "recipe" : "component",
         path: `/${framework}${path}`,
         imagePath: getOGImagePath(`${framework}${path}`),
         type,
@@ -79,10 +94,12 @@ async function computeOGImageItems(): Promise<OGImageItem[]> {
   const guidePages = guides.map((guide) => {
     const { type, data, framework, id, path } = getGuideDetail(guide);
     return {
+      look: "text",
       path,
       type,
       imagePath: getOGImagePath(path),
       title: data.title,
+      description: data.description,
       framework,
       id,
     } as const;
@@ -91,21 +108,52 @@ async function computeOGImageItems(): Promise<OGImageItem[]> {
   const styles = await getCollection("styles");
   const stylePages = getStylePages(styles).map(({ entry, path }) => {
     return {
+      look: "text",
       path,
       type: "styles",
       imagePath: getOGImagePath(path),
       title: entry.data.title,
+      description: entry.data.description,
       id: entry.id,
     } as const;
   });
 
   const genericPages = [
     {
+      look: "home",
       path: "/",
       imagePath: getOGImagePath("/default"),
       type: "pages",
     },
     {
+      // The image shows the headline of the page, and not its title.
+      look: "plus",
+      path: sitePages.plus.pagePath,
+      imagePath: getOGImagePath(sitePages.plus.pagePath),
+      type: "pages",
+    },
+    ...[sitePages.license, sitePages.pricing].map(
+      ({ pagePath, title, description }) => {
+        return {
+          look: "text",
+          path: pagePath,
+          imagePath: getOGImagePath(pagePath),
+          type: "pages",
+          title,
+          description,
+        } as const;
+      },
+    ),
+    {
+      look: "text",
+      path: CLI_GUIDE_PATH,
+      imagePath: getOGImagePath(CLI_GUIDE_PATH),
+      type: "pages",
+      title: CLI_GUIDE_TITLE,
+      description: CLI_GUIDE_DESCRIPTION,
+    },
+    {
+      look: "text",
       path: "/changelog",
       imagePath: getOGImagePath("/changelog"),
       type: "pages",

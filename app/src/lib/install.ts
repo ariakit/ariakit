@@ -214,13 +214,15 @@ const problems: InstallPart[] = [
 /** The title of the guide, which the site navigation shows too. */
 export const CLI_GUIDE_TITLE = "CLI and MCP Server";
 
+export const CLI_GUIDE_DESCRIPTION =
+  "Add styled and accessible React components to your project, from the terminal or with your coding agent. The files are yours to change.";
+
 /** Returns the install guide of a site, such as `https://next.ariakit.com`. */
 export function getInstallGuide(site: string | URL): InstallGuide {
   const markdownUrl = new URL(INSTALL_MARKDOWN_PATH, site).href;
   return {
     title: CLI_GUIDE_TITLE,
-    description:
-      "Add styled and accessible React components to your project, from the terminal or with your coding agent. The files are yours to change.",
+    description: CLI_GUIDE_DESCRIPTION,
     start: {
       terminal: {
         id: "terminal",

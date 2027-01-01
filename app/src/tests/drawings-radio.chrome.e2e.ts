@@ -8,10 +8,13 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { expect } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  expectHeard,
   expectSameHeight,
+  showHeardDrawing,
   getBrowserHeard,
   getHeard,
 } from "./drawings-heard.e2e-helper.ts";
@@ -114,6 +117,76 @@ for (const viewport of [
     await expect(
       segments.getByRole("radio", { name: "List" }),
     ).toBeInViewport();
+  });
+}
+
+const heardName = "What a screen reader reads for four kinds of cards";
+
+/** Finds the card around a radio, which takes the click. */
+function getCard(figure: Locator, name: string) {
+  const radio = figure.page().getByRole("radio", { name, exact: true });
+  return figure.locator("label").filter({ has: radio });
+}
+
+test("the radio cards say what the browser gives for each one", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const figure = await showHeardDrawing(page, heardName);
+  const radios = {
+    Plan: [
+      ["Pro Popular", "radio button", "checked", "2 of 2", "20 projects"],
+      ["Hobby", "radio button", "checked", "1 of 2", "1 project"],
+    ],
+    Color: [
+      ["Sage", "radio button", "checked", "1 of 3"],
+      ["Navy", "radio button", "checked", "2 of 3"],
+      ["Rust", "radio button", "checked", "3 of 3"],
+    ],
+    View: [
+      ["Grid", "radio button", "checked", "2 of 2"],
+      ["List", "radio button", "checked", "1 of 2"],
+    ],
+  };
+  const rows = figure.getByRole("listitem");
+  for (const [group, lines] of Object.entries(radios)) {
+    const row = rows.filter({
+      has: page.getByRole("radiogroup", { name: group }),
+    });
+    for (const heard of lines) {
+      const [name = ""] = heard;
+      await getCard(figure, name).click();
+      await expectHeard(
+        row,
+        row.getByRole("radio", { name, exact: true }),
+        heard,
+      );
+    }
+  }
+  await expectHeard(
+    rows.last(),
+    figure.getByRole("radio", { name: "Same day" }),
+    [
+      "Same day",
+      "radio button",
+      "not checked",
+      "unavailable",
+      "1 of 1",
+      "Not available for 94107",
+    ],
+  );
+});
+
+for (const width of [1280, 320]) {
+  test(`the rows of the radio cards keep their height at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    const figure = await showHeardDrawing(page, heardName);
+    for (const name of ["Hobby", "Navy", "List"]) {
+      await expectSameHeight(figure, () => getCard(figure, name).click());
+    }
   });
 }
 

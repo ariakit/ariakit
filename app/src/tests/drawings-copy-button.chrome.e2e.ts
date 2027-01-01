@@ -10,6 +10,7 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectHeard, showHeardDrawing } from "./drawings-heard.e2e-helper.ts";
 import {
   expectReadableLabels,
   getLabels,
@@ -125,5 +126,37 @@ for (const fontSize of [16, 20]) {
     await expect(getLabels(figure).last()).toHaveText("Failed");
     await expectReadableLabels(page, figure, 4);
     await expect(button).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const width of [1280, 320]) {
+  test(`the drawing says what the browser gives for each copy button at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    const figure = await showHeardDrawing(page, "three copy buttons");
+    const items = figure.getByRole("listitem");
+    const getHeight = () =>
+      figure.evaluate((element) => element.getBoundingClientRect().height);
+    const height = await getHeight();
+    for (const [index, { before, after }] of [
+      { before: "Copy link", after: "Copied" },
+      { before: "Copy API key", after: "Copied" },
+      // The label of the app wins over the result.
+      { before: "Copy invite code", after: "Copy invite code" },
+    ].entries()) {
+      const item = items.nth(index);
+      const button = item.getByRole("button");
+      await expectHeard(item, button, [before, "button"]);
+      await button.click();
+      // The icon changes in each button, also when its name stays the same.
+      await expect(button.locator("svg").nth(1)).toHaveAttribute(
+        "data-show",
+        "true",
+      );
+      await expectHeard(item, button, [after, "button"]);
+      expect(await getHeight()).toBe(height);
+    }
   });
 }

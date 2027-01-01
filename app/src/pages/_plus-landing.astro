@@ -19,6 +19,7 @@ import { Hero } from "#app/components/plus-landing/hero.react.tsx";
 import type { Prices } from "#app/components/plus-landing/prices.ts";
 import { PriceSection } from "#app/components/plus-landing/pricing.react.tsx";
 import { Quotes } from "#app/components/plus-landing/quotes.react.tsx";
+import { sitePages } from "#app/lib/site-pages.ts";
 import Layout from "./_layout.astro";
 
 interface Props {
@@ -26,16 +27,12 @@ interface Props {
 }
 
 const { prices } = Astro.props;
-const title = "Ariakit Plus";
+const page = sitePages.plus;
 ---
 
 {/* What a visitor sees at the address of the account. */}
-<Layout {title}>
-  <Meta
-    slot="meta"
-    {title}
-    description="Let your agent build it. Plus gives it every example, every component, and our design rules."
-  />
+<Layout title={page.title}>
+  <Meta slot="meta" {...page} />
   {/* An island takes the display of its parent, so each one is in an element of
       its own. */}
   <ShellFull
