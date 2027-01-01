@@ -32,8 +32,9 @@ This guide covers more advanced topics. Pick the topics based on your needs.
 17. [Versioning](#versioning)
 18. [Writing end-to-end tests](#writing-end-to-end-tests)
 19. [Writing performance tests](#writing-performance-tests)
-20. [Reviewing visual changes](#reviewing-visual-changes)
-21. [Linting and formatting](#linting-and-formatting)
+20. [Choosing the slow tests of a pull request](#choosing-the-slow-tests-of-a-pull-request)
+21. [Reviewing visual changes](#reviewing-visual-changes)
+22. [Linting and formatting](#linting-and-formatting)
 
 <br>
 
@@ -768,6 +769,28 @@ pnpm -F app run test-perf src/sandbox/collection-renderer-measured-perf --list -
 ```
 
 For Node, put the benchmark in `packages/<package>/benchmark/*.bench.ts`. Vitest uses `{ tags: "@ci" }`. Run `pnpm bench` locally or `pnpm bench --tagsFilter '@ci'` for the CI selection.
+
+<div align="right">
+    <a href="#advanced-tutorial">&uarr; back to top</a></b>
+</div>
+
+## Choosing the slow tests of a pull request
+
+CI chooses the checks of a pull request from its changed files. Labels can narrow the slow tests further:
+
+| Label          | Tests                                                 |
+| -------------- | ----------------------------------------------------- |
+| `ci: chrome`   | Vitest and Playwright tests in Chrome, and on Android |
+| `ci: firefox`  | Vitest and Playwright tests in Firefox                |
+| `ci: safari`   | Vitest and Playwright tests in Safari, and on iOS     |
+| `ci: react-18` | Vitest tests with React 18                            |
+| `ci: perf`     | Performance tests                                     |
+
+With one or more of these labels, CI runs only the selected tests. Without them, it runs all tests that the changed files need. A label never adds a test that the changed files don't need, and it never skips the other checks, such as the types, the unit tests, and the screenshots.
+
+Each new or removed label starts CI again. Until the new run ends, GitHub still counts a `Gate` check that passed before. So before you change the labels of a pull request that passed, turn off auto-merge, and wait for the new run.
+
+After the merge, `main` runs the browser tests and the tests with React 18 again, but not the performance tests. So select `ci: perf` for a change that can make a page slower.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>

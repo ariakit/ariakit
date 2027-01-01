@@ -165,7 +165,7 @@ test("keeps the tests of a release when a newer push comes", () => {
   expect(readWorkflow("release.yml")).toContain("pr-title: Publish\n");
   for (const workflow of TEST_WORKFLOWS) {
     expect(readWorkflow(workflow), workflow).toContain(
-      "startsWith(github.event.head_commit.message, 'Publish (#') && github.sha || github.ref }}",
+      "startsWith(github.event.head_commit.message, 'Publish (#') && github.sha || ",
     );
   }
 });
