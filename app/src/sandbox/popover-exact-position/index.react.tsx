@@ -429,7 +429,7 @@ function LimitedSize() {
 
 interface InnerPopoverProps extends Pick<
   ak.PopoverProps,
-  "children" | "getAnchorRect"
+  "children" | "getAnchorRect" | "render"
 > {
   label: string;
   left: number;
@@ -495,12 +495,20 @@ function AnchorBorders() {
           Border
         </label>
       </InnerPopover>
-      <InnerPopover label="One side" left={500} borderWidth="0 5px 0 0" />
+      <InnerPopover
+        label="One side"
+        left={500}
+        borderWidth="0 5px 0 0"
+        render={<section data-placement="below" />}
+      />
       <InnerPopover
         label="Custom rect"
         left={800}
         borderWidth={3}
         getAnchorRect={(anchor) => anchor?.getBoundingClientRect() ?? null}
+        // An app can have its own value, such as from before Ariakit set one,
+        // here or on the element that it renders.
+        data-placement="below"
       />
     </>
   );

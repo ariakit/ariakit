@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { addStyle, flushFrames, setChecked } from "#app/test-utils/browser.ts";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
@@ -464,6 +464,16 @@ test.each([
   },
 );
 
+test.each(["Custom rect", "One side"])(
+  "keeps the placement attribute that the app sets: %s",
+  async (label) => {
+    await showLayout("Anchor borders");
+    await getAnchor(label).click();
+    await expect.element(getPopover(label)).toBeVisible();
+    await expectPlacement(getPopover(label), "below");
+  },
+);
+
 // The rect of these anchors doesn't tell the scale of their 3px border: it's a
 // bit smaller while people press a button, and a quarter turn swaps its sides.
 test.each(["Pressed", "Turned"])(
@@ -481,6 +491,23 @@ test.each(["Pressed", "Turned"])(
       .toBe("3px");
   },
 );
+
+// The window ends 20px below the anchor, so the popover is always above it.
+test("keeps the placement attribute right when the placement prop changes", async () => {
+  await page.viewport(1280, 400);
+  onTestFinished(() => page.viewport(1280, 720));
+  const popover = getPopover("Anchor");
+  for (const placement of ["bottom", "top", "bottom"]) {
+    await page
+      .getByRole("combobox", { name: "Placement" })
+      .selectOptions(placement);
+    await getAnchor("Anchor").click();
+    await expectPopoverAt(popover, [360, 192]);
+    await expectPlacement(popover, "top");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(popover).not.toBeInTheDocument();
+  }
+});
 
 // An inline element has no client size, so it doesn't tell how much space the
 // arrow has. The center of the anchor is at x 460.
