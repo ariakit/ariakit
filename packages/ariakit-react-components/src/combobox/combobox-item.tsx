@@ -9,7 +9,9 @@ import {
   memo,
 } from "@ariakit/react-utils";
 import type { Props } from "@ariakit/react-utils";
+import { subscribe } from "@ariakit/store";
 import {
+  contains,
   disabledFromProps,
   getItemRoleByPopupRole,
   getPopupItemRole,
@@ -64,6 +66,43 @@ function resolveBooleanCallback<E>(
     return booleanOrCallback(event);
   }
   return booleanOrCallback;
+}
+
+/**
+ * Whether the input is inside the popover, such as in a select with a search
+ * field. People then can't see it or type in it once the popover is closed.
+ */
+function isInputInPopover(store: ComboboxStore) {
+  const { contentElement, inputElement } = store.getState();
+  if (!contentElement) return false;
+  if (!inputElement) return false;
+  return contains(contentElement, inputElement);
+}
+
+/**
+ * Resets the input value, but not while the popover closes with an animation.
+ * The popover still shows the items then, and a list that filters them would
+ * grow back to all of them for a moment.
+ */
+function resetInputValueAfterHide(store: ComboboxStore, inputValue: string) {
+  const reset = () => {
+    // The app can set another value in the meantime, such as when it handles
+    // the selection.
+    if (store.getState().inputValue !== inputValue) return;
+    store.resetInputValue();
+  };
+  const { open, mounted } = store.getState();
+  if (open || !mounted) {
+    // A value that the app controls reaches the store only after it renders.
+    queueMicrotask(reset);
+    return;
+  }
+  const unsubscribe = subscribe(store, ["open", "mounted"], (state) => {
+    // It can also open again before it's gone.
+    if (!state.open && state.mounted) return;
+    unsubscribe();
+    reset();
+  });
 }
 
 /**
@@ -190,12 +229,24 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       if (event.defaultPrevented) return;
       if (isDownloading(event)) return;
       if (isOpeningInNewTab(event)) return;
+      let inputValueToReset: string | undefined;
       if (value != null) {
         if (resolveBooleanCallback(getClickProps().selectValueOnClick, event)) {
           if (
             resolveBooleanCallback(getClickProps().resetValueOnSelect, event)
           ) {
-            store?.resetInputValue();
+            // Usually, reset the value first. Then the app can set another one
+            // when it handles the selection, and people can type the next one
+            // right away.
+            const canWait =
+              store?.getState().animated &&
+              getClickProps().hideOnClick !== false &&
+              isInputInPopover(store);
+            if (canWait) {
+              inputValueToReset = store.getState().inputValue;
+            } else {
+              store?.resetInputValue();
+            }
           }
           store?.setSelectedValue((prevValue) => {
             if (!Array.isArray(prevValue)) return value;
@@ -206,11 +257,15 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
           });
         }
         if (resolveBooleanCallback(getClickProps().setValueOnClick, event)) {
+          inputValueToReset = undefined;
           store?.setInputValue(value);
         }
       }
       if (resolveBooleanCallback(getClickProps().hideOnClick, event)) {
         store?.hide();
+      }
+      if (store && inputValueToReset != null) {
+        resetInputValueAfterHide(store, inputValueToReset);
       }
     });
 
@@ -451,7 +506,9 @@ export interface ComboboxItemOptions<T extends ElementType = TagName>
   selectValueOnClick?: BooleanOrCallback<MouseEvent<HTMLElement>>;
   /**
    * Whether to reset the combobox input value when this item is selected or
-   * unselected by click. This prop is set to `true` by default when
+   * unselected by click. When the input is inside a popover that closes with an
+   * animation, the value is reset when the animation ends. This prop is set to
+   * `true` by default when
    * [`ComboboxSelect`](https://ariakit.com/reference/combobox-select) is
    * rendered, or when the combobox supports multiple selections, that is, when
    * the
