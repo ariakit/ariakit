@@ -638,6 +638,7 @@ test("skips performance checks for non-perf app files and e2e tests", () => {
     "app/src/docs/styles/index.mdx",
     "app/src/guides/ariakit-react/getting-started.mdx",
     "app/src/components/plus-landing/tracker.react.tsx",
+    "app/src/lib/cli-version-gone.ts",
   ]) {
     const plan = createCIPlan([file]);
     expect(plan.workflows.perf, file).toBe(false);
@@ -653,6 +654,10 @@ test("runs Chrome performance checks for benchmarked app runtime files", () => {
     "app/src/components/site-navigation.react.tsx",
     "app/src/styles/global.css",
     "app/src/content.config.ts",
+    "app/src/lib/cli.ts",
+    "app/src/lib/cli-version-notes.ts",
+    "app/src/lib/install.ts",
+    "app/src/lib/og-image.ts",
     "nextjs/app/tabs/nextjs/page.tsx",
   ]) {
     const plan = createCIPlan([file]);

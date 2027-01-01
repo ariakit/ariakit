@@ -325,6 +325,13 @@ function isNonPerfAppPath(file: string) {
   }
   if (file === "app/src/components/auth-emails.react.tsx") return true;
   if (file === "app/src/components/bot-check.react.tsx") return true;
+  // The measured recipe pages import these modules, and the pattern below
+  // matches their names.
+  if (
+    /^app\/src\/lib\/(?:cli|cli-version-notes|install|og-image)\.ts$/.test(file)
+  ) {
+    return false;
+  }
   if (
     /^app\/src\/lib\/(?:auth|bot-check|checkout|cli|db-|email|flash|fulfillment|install|license|log-error|logins|membership|offer|og-image|plus-check|plus-client|plus\.server|plus\.ts|private-route|sign-in-form|stripe|teams|versions)[^/]*$/.test(
       file,
