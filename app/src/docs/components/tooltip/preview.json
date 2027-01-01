@@ -1,0 +1,4 @@
+{
+  "title": "Tooltip",
+  "description": "An icon button with a tooltip that shows its name on hover and keyboard focus, built with TooltipAnchor and Tooltip and styled with the tooltip style recipe. The button has an aria-label with the same text, because the tooltip does not name it. Use it as the starting point for a short hint about a button or a link."
+}

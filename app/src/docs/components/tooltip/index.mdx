@@ -1,0 +1,51 @@
+---
+title: Tooltip
+icon: info
+---
+
+## When to use it
+
+Use a `Tooltip` for a short hint that people can do without, such as the name of an icon button. Touch screens have no hover, so put everything that people need on the page instead.
+
+People can’t reach a link or a button in a tooltip with the keyboard. For content with controls, use a `Hovercard` or a `Popover`.
+
+For more examples, such as a tooltip with a keyboard shortcut, see the [Tooltip](/react/recipes/tooltip/) recipe.
+
+## Anchor
+
+The anchor is the element that the tooltip is about. `TooltipAnchor` is a `div` by default, which screen readers don’t announce as a control. So pass a button or a link to `render`, as in the example.
+
+## Delay
+
+A tooltip waits for half a second of hover before it shows, so nothing flashes while the pointer only crosses the page. Once one shows, the next one shows at once, such as in a toolbar. To change the wait, set `showTimeout` on `TooltipProvider`, in milliseconds.
+
+With the keyboard, there’s no wait.
+
+## Disabled buttons
+
+A tooltip can say why a button is disabled. Add `accessibleWhenDisabled` to the button, because a disabled button gets no hover and no focus without it:
+
+```tsx
+<TooltipProvider>
+  <TooltipAnchor
+    render={
+      <Button
+        disabled
+        accessibleWhenDisabled
+        aria-describedby="delete-reason"
+      />
+    }
+  >
+    Delete
+  </TooltipAnchor>
+  <Tooltip id="delete-reason">Only the owner can delete this file</Tooltip>
+</TooltipProvider>
+```
+
+The reason isn’t the name of the button, so `aria-describedby` gives it to screen readers too.
+
+## Accessibility
+
+- **Name:** a tooltip doesn’t name its anchor. Give an icon button an `aria-label`, or text in [Visually Hidden](/react/components/visually-hidden/), also when the tooltip has the same text.
+- **Description:** when the tooltip says more than the name, set an `id` on it, and point the `aria-describedby` of the anchor to that `id`.
+- **Keyboard:** the tooltip shows when people reach the anchor with the Tab key. Escape hides it, and the focus stays on the anchor.
