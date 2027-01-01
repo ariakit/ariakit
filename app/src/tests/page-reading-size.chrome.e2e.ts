@@ -49,6 +49,40 @@ test("reading pages pop code fences out of the 42em column", async ({
   await expect(fence.locator("[data-crosshair]")).toHaveCount(1);
 });
 
+test("reading pages show long code after a click", async ({ page }) => {
+  test.skip(...withoutPlus);
+  await gotoAndSettle(page, "/react/components/menu/");
+  const box = page.locator("[data-code-box]").filter({ hasText: "matches" });
+  const expand = box.getByRole("button", { name: /^Show all \d+ lines$/ });
+  const collapse = box.getByRole("button", { name: "Show fewer lines" });
+  // The code hydrates as it comes into view, and loses an earlier click.
+  await box.scrollIntoViewIfNeeded();
+  const island = page.locator("astro-island[ssr]").filter({ has: box });
+  await expect(island).toHaveCount(0);
+  await expand.click();
+  await expect(collapse).toBeVisible();
+  // The block scrolls into view, so all the boxes are read at one time.
+  const boxes = await collapse.evaluate((button) => {
+    const box = button.closest("[data-code-box]");
+    const code = box?.querySelector(".ui-code-block-code");
+    if (!box || !code) return null;
+    return {
+      box: box.getBoundingClientRect().toJSON(),
+      code: code.getBoundingClientRect().toJSON(),
+      button: button.getBoundingClientRect().toJSON(),
+    };
+  });
+  if (!boxes) throw new Error("The collapse button is not in a code box");
+  // The button is a box as wide as the code, and shares a line of 1px with it.
+  expect(boxes.button.left).toBe(boxes.code.left);
+  expect(boxes.button.right).toBe(boxes.code.right);
+  expect(boxes.button.top - boxes.code.bottom).toBeCloseTo(1, 1);
+  expect(boxes.button.bottom).toBeCloseTo(boxes.box.bottom, 1);
+  // All of the box is the button, also far from its text.
+  await collapse.click({ position: { x: 4, y: 4 } });
+  await expect(expand).toBeFocused();
+});
+
 test("reading pages name the scroll area of untitled code", async ({
   page,
 }) => {

@@ -49,5 +49,7 @@
   /* The outline of the focus wins. */
   [data-crosshair-box]:not(:focus-visible) {
     outline: 1px solid CanvasText;
+    /* A button has an offset of its own. */
+    outline-offset: 0;
   }
 }
