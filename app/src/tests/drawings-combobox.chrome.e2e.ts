@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
@@ -40,6 +41,45 @@ test("the combobox focus drawing follows the focus", async ({ page }) => {
   await page.keyboard.type("t");
   await expect(getPart("Input")).toHaveAttribute("aria-pressed", "true");
   await expect(input).toBeFocused();
+});
+
+test("the parts of the combobox focus drawing have the color of their marks", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const figure = await showDrawing(page, "Where the focus is");
+  const marks = figure.locator("svg rect[class*=stroke-]");
+  const getStyle = (locator: Locator, property: string) =>
+    locator.evaluate(
+      (element, property) =>
+        getComputedStyle(element).getPropertyValue(property),
+      property,
+    );
+  for (const { name, count } of [
+    { name: "Input", count: 1 },
+    { name: "Option", count: 2 },
+    { name: "Tag", count: 1 },
+    { name: "Remove", count: 2 },
+  ]) {
+    const part = figure.getByRole("button", { name: new RegExp(`^${name}`) });
+    const dot = part.locator("[aria-hidden]");
+    const color = await getStyle(dot, "border-color");
+    await part.click();
+    await expect(part).toHaveAttribute("aria-pressed", "true");
+    // The mark of the focus comes first, and the one of the part is the last.
+    await expect(marks).toHaveCount(count);
+    await expect(marks.last()).toHaveCSS("stroke", color);
+    await expect(dot).toHaveCSS("background-color", color);
+  }
+  // The selected part, one under the pointer, and the others look different.
+  const input = figure.getByRole("button", { name: /^Input/ });
+  await input.hover();
+  const surfaces = await Promise.all(
+    [/^Remove/, /^Input/, /^Option/].map((name) =>
+      getStyle(figure.getByRole("button", { name }), "background-color"),
+    ),
+  );
+  expect(new Set(surfaces).size).toBe(3);
 });
 
 // The drawing is a picture of a combobox, so this compares it with a real one.
