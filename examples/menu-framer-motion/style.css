@@ -1,5 +1,6 @@
 @import url("../menu/style.css");
 
+/* Ariakit sets the data-placement attribute on the menu. */
 .menu {
   @apply
     max-h-max

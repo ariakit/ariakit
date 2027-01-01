@@ -338,7 +338,10 @@ export interface RadioFieldProps
  * `RadioDescription` lands under the `RadioLabel`. The label text names the
  * radio, and the description describes it before any `aria-describedby` passed
  * to the field. Variant props style the row; every other prop reaches the
- * input.
+ * input. The field suits a conventional form, between other fields. In a
+ * layout, such as for a view or a sort order, use a `RadioCard`, also as a
+ * segment of a segmented control. Cards and segments also work in a
+ * conventional form.
  * @example
  * <RadioGroup aria-label="Contact method">
  *   <RadioField value="email">Email</RadioField>
@@ -433,10 +436,12 @@ export interface RadioCardProps
  * `RadioCardDescription` describes it before any `aria-describedby` passed to
  * the card. Use it inside a `RadioGroup`, and lay out the cards with a
  * `RadioCardGrid` or a `RadioList`. Without a `RadioCardCheck`, the edge of the
- * checked card gets a second pixel. With `$kind="segmented"`, it is a segment
- * of a `RadioGroup` with the same kind, and a `Tooltip` around it anchors to
- * the whole segment. A segment takes `$invert` for an inverted thumb, `$layer`
- * for a colored one, and `$selectedOffset` for a shaded one without a shadow.
+ * checked card gets a second pixel. With `$kind="row"`, it has no edge and no
+ * surface at rest, so put a check in it. With `$kind="segmented"`, it is a
+ * segment of a `RadioGroup` with the same kind, and a `Tooltip` around it
+ * anchors to the whole segment. A segment takes `$invert` for an inverted
+ * thumb, `$layer` for a colored one, and `$selectedOffset` for a shaded one
+ * without a shadow.
  * @example
  * <RadioGroup aria-label="Contact method">
  *   <RadioCardGrid>

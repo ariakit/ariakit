@@ -4,6 +4,7 @@
   "prConcurrentLimit": 3,
   "commitHourlyLimit": 1,
   "minimumReleaseAge": "3 days",
+  "rebaseWhen": "conflicted",
   "semanticCommits": "disabled",
   "postUpdateOptions": ["pnpmDedupe"],
   "ignorePaths": [

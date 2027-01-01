@@ -20,7 +20,7 @@ export interface Box {
 }
 
 /** Reads the box of an element in pixels of the stage around it. */
-export function getBox(element: Element, stage: HTMLElement): Box {
+export function getBox(element: Element | Range, stage: HTMLElement): Box {
   const rect = element.getBoundingClientRect();
   const origin = stage.getBoundingClientRect();
   const left = rect.left - origin.left - stage.clientLeft;
@@ -33,6 +33,32 @@ export function getBox(element: Element, stage: HTMLElement): Box {
     width: rect.width,
     height: rect.height,
   };
+}
+
+/**
+ * Reads the box of the text in an element, which can be narrower than the
+ * element, in pixels of the stage around it.
+ */
+export function getTextBox(element: Element, stage: HTMLElement): Box {
+  const range = element.ownerDocument.createRange();
+  range.selectNodeContents(element);
+  return getBox(range, stage);
+}
+
+/** Returns the font size of the page in pixels. */
+export function getRem(stage: HTMLElement) {
+  const { fontSize } = getComputedStyle(stage.ownerDocument.documentElement);
+  return Number.parseFloat(fontSize);
+}
+
+/**
+ * Returns how much larger a specimen can show on a stage. It follows the font
+ * of the page too, because the specimen grows with it.
+ */
+export function getScale(width: number, specimenWidth: number, max: number) {
+  // The width can be 0 for a moment while the window gets smaller.
+  const steps = Math.floor((width / specimenWidth) * 4);
+  return Math.max(1, Math.min(max, steps / 4));
 }
 
 /**

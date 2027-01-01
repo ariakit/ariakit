@@ -1,0 +1,4 @@
+{
+  "title": "Full-Width Buttons",
+  "description": "A sign-in card with three Button components that fill its width, with the icons in one column at the start and each ButtonLabel in the middle of its button. An empty ButtonSlot at the end balances the icon, and $border gives the options the same weight. Use it for a few equal choices in a narrow card or dialog, such as sign-in methods."
+}

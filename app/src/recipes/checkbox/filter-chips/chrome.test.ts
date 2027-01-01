@@ -1,44 +1,66 @@
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
-function getRoles() {
+function getHikes() {
   return page
     .getByRole("listitem")
     .elements()
-    .map((item) => item.textContent);
+    .map((item) => item.querySelector("p")?.textContent);
 }
 
-test("shows the roles of the checked teams", async () => {
-  const group = page.getByRole("group", { name: "Filter by team" });
+function getChipBoxes() {
+  const group = page.getByRole("group", { name: "Filters" }).element();
+  return Array.from(group.querySelectorAll("label"), (chip) => {
+    const { x, y, width, height } = chip.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+}
+
+test("shows the hikes that match all checked chips", async () => {
+  const group = page.getByRole("group", { name: "Filters" });
+  const status = page.getByRole("status");
   await expect
-    .element(group.getByRole("checkbox", { name: "Engineering" }))
+    .element(group.getByRole("checkbox", { name: "Easy" }))
     .toBeChecked();
-  await expect
-    .element(page.getByRole("status"))
-    .toMatchTextContent("2 open roles");
-  expect(getRoles()).toEqual(["Frontend engineer", "Backend engineer"]);
-  await group.getByText("Design").click();
-  await expect
-    .element(page.getByRole("status"))
-    .toMatchTextContent("3 open roles");
-  expect(getRoles()).toEqual([
-    "Product designer",
-    "Frontend engineer",
-    "Backend engineer",
-  ]);
+  await expect.element(status).toMatchTextContent("3 hikes");
+  expect(getHikes()).toEqual(["Emerald Lake", "Tall Pines", "Old Jetty"]);
+  await group.getByText("Loop").click();
+  await expect.element(status).toMatchTextContent(/^1 hike$/);
+  expect(getHikes()).toEqual(["Emerald Lake"]);
 });
 
-test("shows all roles without a filter", async () => {
-  const group = page.getByRole("group", { name: "Filter by team" });
-  await group.getByText("Support").click();
-  await group.getByText("Engineering").click();
-  // The count of one takes the singular.
+test("keeps every chip in its place", async () => {
+  const group = page.getByRole("group", { name: "Filters" });
+  const status = page.getByRole("status");
+  const boxes = getChipBoxes();
+  expect(boxes).toHaveLength(4);
+  for (const [name, count] of [
+    ["Dogs", "2 hikes"],
+    ["Loop", "0 hikes"],
+    ["Easy", "1 hike"],
+    ["Dogs", "2 hikes"],
+    ["Loop", "4 hikes"],
+  ] as const) {
+    await group.getByText(name).click();
+    await expect.element(status).toMatchTextContent(count);
+    expect(getChipBoxes()).toEqual(boxes);
+  }
+});
+
+test("clears the filters when no hike matches", async () => {
+  const group = page.getByRole("group", { name: "Filters" });
+  await group.getByText("Loop").click();
+  await group.getByText("Dogs").click();
   await expect
-    .element(page.getByRole("status"))
-    .toMatchTextContent(/^1 open role$/);
-  await group.getByText("Support").click();
+    .element(page.getByText("No hike has all of this."))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect.element(page.getByRole("status")).toMatchTextContent("4 hikes");
   await expect
-    .element(page.getByRole("status"))
-    .toMatchTextContent("6 open roles");
-  expect(getRoles()).toHaveLength(6);
+    .element(group.getByRole("checkbox", { name: "Easy" }))
+    .not.toBeChecked();
+  // The button is gone, so the focus can't stay on it.
+  await expect
+    .element(group.getByRole("checkbox", { name: "Easy" }))
+    .toHaveFocus();
 });

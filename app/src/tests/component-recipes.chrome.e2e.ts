@@ -28,6 +28,7 @@ import {
 } from "./preview-card-panel.e2e-helper.ts";
 
 const recipePages = [
+  "button",
   "checkbox",
   "combobox",
   "dialog",
@@ -103,8 +104,8 @@ test("each example of a component page leads to its place on a recipe page", asy
 test("the page of a component without a recipe has no section for it", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/components/button/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Button");
+  await gotoAndSettle(page, "/react/components/separator/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Separator");
   await expect(page.locator("#recipes")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "All recipes" })).toHaveCount(0);
 });

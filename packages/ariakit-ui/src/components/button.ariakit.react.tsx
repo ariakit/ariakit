@@ -46,6 +46,14 @@ export type ButtonProps<
  * `$kind="segmented"`, it has no pressed look of its own, so a toggle button
  * with `aria-pressed` needs `$selectedInvert`, `$selectedLayer`, or
  * `$selectedOffset`.
+ *
+ * Set `aria-pressed` to `true` or `false`, and keep the name of a toggle button
+ * the same in both states, because `aria-pressed` already says the state. Leave
+ * out `aria-pressed` when the name changes, such as from Play to Pause. A
+ * button with the name of what it opens, such as Menu, takes `aria-expanded` in
+ * its place, and a setting, such as Show sidebar, takes `aria-pressed`. Don't
+ * set both. When a visible number changes with the state, such as the likes of
+ * a post, leave it out of the name, and give it in `aria-description`.
  * @example
  * <Button>Save changes</Button>
  * @example

@@ -705,6 +705,24 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       }
     });
 
+    const onFocusProp = props.onFocus;
+
+    const onFocus = useEvent((event: ReactFocusEvent<HTMLType>) => {
+      onFocusProp?.(event);
+      if (event.defaultPrevented) return;
+      if (autoSelect !== "always") return;
+      // The auto select effect skips its work while focus is outside the
+      // combobox. Run it again when focus arrives after the items are ready,
+      // such as in a dialog that stays mounted. Hovering an item moves focus
+      // here right before it activates the item, so wait for the event to end.
+      // https://github.com/ariakit/ariakit/issues/8928
+      queueMicrotask(() => {
+        if (!canAutoSelectRef.current) return;
+        if (store.getState().activeId !== null) return;
+        forceValueUpdate();
+      });
+    });
+
     const onBlurProp = props.onBlur;
 
     const onBlur = useEvent((event: ReactFocusEvent<HTMLType>) => {
@@ -795,6 +813,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       onMouseDown,
       onKeyDownCapture,
       onKeyDown,
+      onFocus,
       onBlur,
     };
     props = htmlProps;

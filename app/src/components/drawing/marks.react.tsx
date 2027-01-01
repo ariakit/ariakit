@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { cx } from "clava";
 import { useId } from "react";
 import type { ReactNode } from "react";
 
@@ -331,6 +332,11 @@ export interface TagProps {
   tone?: Tone;
   /** The side of the tag that the point is on. */
   anchor?: "center" | "start" | "end";
+  /**
+   * Whether it covers what is under it with the color of the stage. Without it,
+   * the tag can be beside its line on another surface, such as in a panel.
+   */
+  surface?: boolean;
   children?: ReactNode;
 }
 
@@ -344,6 +350,7 @@ export function Tag({
   y,
   tone = "space",
   anchor = "center",
+  surface = true,
   children,
 }: TagProps) {
   // A percentage is of the width of the tag, and `cqw` of the stage.
@@ -355,7 +362,10 @@ export function Tag({
   return (
     <span
       data-mark="text"
-      className="absolute w-max rounded-xs bg-(--ak-layer) px-1 font-mono text-[0.6875rem] leading-4 font-medium tabular-nums"
+      className={cx(
+        "absolute w-max rounded-xs px-1 font-mono text-[0.6875rem] leading-4 font-medium tabular-nums",
+        surface && "bg-(--ak-layer)",
+      )}
       style={{ left: x, top: y, translate: `${shifts[anchor]} -50%` }}
     >
       <Ink tone={tone}>{children}</Ink>

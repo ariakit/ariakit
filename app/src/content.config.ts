@@ -131,7 +131,6 @@ const galleries = defineCollection({
   schema: z.object({
     examples: z.array(z.string()),
     tileExamples: z.array(z.string()),
-    wideExamples: z.array(z.string()),
   }),
 });
 

@@ -21,6 +21,7 @@ describe.each(LABELS)("%s", (label) => {
       .toBeVisible();
   });
 
+  // https://github.com/ariakit/ariakit/issues/8928
   test("open command menu when button is clicked and focus on the first option", async () => {
     const firstOption = page.getByRole("option", { name: "Getting Started" });
     await expectActiveDescendant(firstOption);

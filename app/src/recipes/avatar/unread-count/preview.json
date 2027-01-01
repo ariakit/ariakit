@@ -1,4 +1,5 @@
 {
   "title": "Unread Count on an Avatar",
-  "description": "A list of conversations where an AvatarSlot with $kind=\"text\" shows the number of unread messages at the top corner of the Avatar, and the name of each link includes the count for screen readers. One digit stays round, and a longer count grows into the avatar. Use it when a number belongs to a person, instead of the icons of Status Icon on a Photo."
+  "description": "A list of conversations where an AvatarSlot with $kind=\"text\" shows the number of unread messages at the top corner of the Avatar, and the name of each link includes the count for screen readers. One digit stays round, and a longer count grows into the avatar. Use it when a number belongs to a person, instead of the icons of Status Icon on a Photo.",
+  "width": "18rem"
 }

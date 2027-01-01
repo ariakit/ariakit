@@ -94,6 +94,25 @@ const notifications = [
   { value: "sms", label: "SMS", description: "Security alerts only" },
 ];
 
+const taskRows = [
+  { label: "Open task", $strike: true },
+  { label: "Done task", $strike: true, defaultChecked: true },
+  {
+    label: "Done with details",
+    description: "All twelve of them",
+    $strike: true,
+    defaultChecked: true,
+  },
+  { label: "Checked, no line", defaultChecked: true },
+  { label: "Disabled task", $strike: true, disabled: true },
+  {
+    label: "Disabled done task",
+    $strike: true,
+    defaultChecked: true,
+    disabled: true,
+  },
+];
+
 // A drawn portrait instead of a network image, so the screenshots do not depend
 // on a remote service.
 const avatarSource = `data:image/svg+xml,${encodeURIComponent(
@@ -1376,6 +1395,48 @@ export default function CheckboxExamples() {
                     {notification.description}
                   </CheckboxCardDescription>
                 </CheckboxCardContent>
+              </CheckboxCard>
+            ))}
+          </CheckboxList>
+        </CheckboxGroup>
+      </Example>
+
+      <Example
+        title="Card rows"
+        description="Rows have no edge and no surface at rest. A done row gets a line through its label and fades, and its check keeps its color."
+        code={`
+          <CheckboxGroup aria-label="Tasks">
+            <CheckboxList $gap={0}>
+              <CheckboxCard value="chairs" defaultChecked $kind="row" $strike>
+                <CheckboxCardSlot aria-hidden>
+                  <ArmchairIcon />
+                </CheckboxCardSlot>
+                <CheckboxCardLabel>Set out the chairs</CheckboxCardLabel>
+                <CheckboxCardCheck />
+              </CheckboxCard>
+            </CheckboxList>
+          </CheckboxGroup>
+        `}
+      >
+        <CheckboxGroup aria-label="Tasks" className="w-full">
+          <CheckboxList $gap={0}>
+            {taskRows.map(({ label, description, ...props }) => (
+              <CheckboxCard key={label} value={label} $kind="row" {...props}>
+                <CheckboxCardSlot aria-hidden>
+                  <icons.Armchair />
+                </CheckboxCardSlot>
+                <CheckboxCardContent>
+                  <CheckboxCardLabel>{label}</CheckboxCardLabel>
+                  {description && (
+                    <CheckboxCardDescription>
+                      {description}
+                    </CheckboxCardDescription>
+                  )}
+                </CheckboxCardContent>
+                <CheckboxCardSlot $kind="text" $ink={70}>
+                  9:30
+                </CheckboxCardSlot>
+                <CheckboxCardCheck />
               </CheckboxCard>
             ))}
           </CheckboxList>
