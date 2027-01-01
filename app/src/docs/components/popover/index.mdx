@@ -5,6 +5,7 @@ icon: message-square-text
 
 import ComponentExample from "#app/components/component-example.astro";
 import PopoverPositionDetail from "#app/components/drawing/popover/position-detail.react.tsx";
+import PopoverScrollAreaDetail from "#app/components/drawing/popover/scroll-area-detail.react.tsx";
 import P1, { source as s1 } from "./form/preview.astro";
 import P2, { source as s2 } from "./anchor/preview.astro";
 
@@ -42,6 +43,8 @@ When there is no element to point to, such as for selected text, pass a function
 ## Portal
 
 A popover renders where you put it, so an element around it that scrolls or hides its overflow can cut it off. To render it at the end of the page, set `portal`, as in the example. People still reach it from the button with the Tab key.
+
+<PopoverScrollAreaDetail client:visible />
 
 ## Small screens
 
