@@ -1,6 +1,6 @@
 import * as Ariakit from "@ariakit/react";
 import { useCallback, useState } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const fruits = ["Apple", "Banana", "Orange"];
@@ -35,6 +35,8 @@ const raisedStyle = {
   position: "relative",
   zIndex: 1,
 } as const;
+
+type EscapeEvent = KeyboardEvent | ReactKeyboardEvent;
 
 // The popups that use this function close only on a click on their backdrop.
 function isBackdropEvent(event: Event) {
@@ -236,11 +238,21 @@ function useSearchablePopup() {
     }
     setOpenState(false);
   };
-  return { open, setOpen, search, setSearch, count };
+  // A `hideOnEscape` callback that hides the popup and returns false replaces
+  // the close on Escape of the popup, which hides it again two frames later.
+  // TODO: Remove when https://github.com/ariakit/ariakit/issues/8991 is fixed.
+  const hideOnEscape = (event: EscapeEvent) => {
+    // Keeps the popups under this one open.
+    event.preventDefault();
+    setOpen(false);
+    return false;
+  };
+  return { open, setOpen, search, setSearch, count, hideOnEscape };
 }
 
 function VegetablesMenu() {
-  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
+  const { open, setOpen, search, setSearch, count, hideOnEscape } =
+    useSearchablePopup();
   const items = vegetables.filter((value) =>
     value.toLowerCase().includes(search.toLowerCase()),
   );
@@ -249,7 +261,7 @@ function VegetablesMenu() {
       <CloseRequests label="Vegetables" count={count} />
       <Ariakit.MenuProvider open={open} setOpen={setOpen}>
         <Ariakit.MenuButton>Vegetables</Ariakit.MenuButton>
-        <Ariakit.Menu style={popupStyle}>
+        <Ariakit.Menu hideOnEscape={hideOnEscape} style={popupStyle}>
           <input
             aria-label="Search vegetables"
             value={search}
@@ -265,7 +277,8 @@ function VegetablesMenu() {
 }
 
 function TeamHovercard() {
-  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
+  const { open, setOpen, search, setSearch, count, hideOnEscape } =
+    useSearchablePopup();
   const items = teammates.filter((value) =>
     value.toLowerCase().includes(search.toLowerCase()),
   );
@@ -274,7 +287,7 @@ function TeamHovercard() {
       <CloseRequests label="Team" count={count} />
       <Ariakit.HovercardProvider open={open} setOpen={setOpen}>
         <Ariakit.HovercardAnchor href="#team">Team</Ariakit.HovercardAnchor>
-        <Ariakit.Hovercard style={popupStyle}>
+        <Ariakit.Hovercard hideOnEscape={hideOnEscape} style={popupStyle}>
           <Ariakit.HovercardHeading>Team members</Ariakit.HovercardHeading>
           <input
             aria-label="Search team"
@@ -293,11 +306,18 @@ function TeamHovercard() {
 }
 
 function SortMenu() {
+  const menu = Ariakit.useMenuStore();
+  // See useSearchablePopup.
+  const hideOnEscape = (event: EscapeEvent) => {
+    event.preventDefault();
+    menu.hide();
+    return false;
+  };
   return (
     <section>
-      <Ariakit.MenuProvider>
+      <Ariakit.MenuProvider store={menu}>
         <Ariakit.MenuButton>Sort</Ariakit.MenuButton>
-        <Ariakit.Menu style={popupStyle}>
+        <Ariakit.Menu hideOnEscape={hideOnEscape} style={popupStyle}>
           <Ariakit.MenuItem>Newest</Ariakit.MenuItem>
           <Ariakit.MenuItem>Oldest</Ariakit.MenuItem>
         </Ariakit.Menu>
