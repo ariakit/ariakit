@@ -28,13 +28,22 @@ import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { Layout, PositionAnchor } from "./__position-dom.ts";
 import {
+  getInsets,
   getRestingRect,
   getSize,
   isAnchorHidden,
   readLayout,
+  roundByDPR,
+  roundMeasure,
   watchLayout,
 } from "./__position-dom.ts";
-import type { ArrowGeometry, ArrowOffset, Rect, Size } from "./__position.ts";
+import type {
+  ArrowGeometry,
+  ArrowOffset,
+  Insets,
+  Rect,
+  Size,
+} from "./__position.ts";
 import { getDefaultFallbacks, getPosition } from "./__position.ts";
 import type { Placement } from "./__utils.ts";
 import { getBasePlacement } from "./__utils.ts";
@@ -109,40 +118,45 @@ function getAnchorElement(
   popoverElement: HTMLElement,
   anchorElement: HTMLElement | null,
   getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null,
-): PositionAnchor {
+) {
   const getRect = (getElementRect: (anchor: HTMLElement) => Rect) => {
     const anchorRect = getAnchorRect?.(anchorElement);
+    positionAnchor.hasCustomRect = !!anchorRect;
     if (anchorRect || !anchorElement) {
       return getDOMRect(anchorRect);
     }
     return getElementRect(anchorElement);
   };
-  return {
+  const positionAnchor: PositionAnchor = {
     contextElement: anchorElement || undefined,
+    hasCustomRect: false,
     getBoundingClientRect: () =>
       getRect((anchor) => anchor.getBoundingClientRect()),
     getRestingRect: () =>
       getRect((anchor) => getRestingRect(anchor, popoverElement)),
   };
+  return positionAnchor;
+}
+
+/**
+ * Returns the shift at each side that lines up the content of the popover with
+ * what's inside the border of its anchor.
+ */
+function getContentShift(
+  contentElement: HTMLElement | null | undefined,
+  anchorBorder: Insets,
+): Insets {
+  const inset = getInsets(contentElement, true);
+  return {
+    top: anchorBorder.top - inset.top,
+    right: anchorBorder.right - inset.right,
+    bottom: anchorBorder.bottom - inset.bottom,
+    left: anchorBorder.left - inset.left,
+  };
 }
 
 function isValidPlacement(flip: string): flip is Placement {
   return /^(?:top|bottom|left|right)(?:-(?:start|end))?$/.test(flip);
-}
-
-/**
- * Rounds to a whole pixel. Values at half a pixel are common, and measured ones
- * have small errors there, such as while the anchor scales. Firefox rounds them
- * to 1/60px. They always round up, so that the popover doesn't move between two
- * pixels.
- */
-function roundMeasure(value: number, pixelRatio = 1) {
-  return Math.round((value + 0.02) * pixelRatio) / pixelRatio;
-}
-
-/** Rounds to a whole device pixel, so the browser draws sharp text. */
-function roundByDPR(value: number) {
-  return roundMeasure(value, window.devicePixelRatio || 1);
 }
 
 function getOverflowPaddingValue(padding: OverflowPadding) {
@@ -202,8 +216,10 @@ function setStyle(element: HTMLElement, property: string, value: string) {
 interface SetSizeStylesParams {
   popover: HTMLElement;
   anchorWidth: number;
+  anchorBorderWidth: number;
   available: Size;
-  sameWidth: boolean;
+  /** The width of a popover that follows the one of its anchor. */
+  popoverWidth?: number;
   fitViewport: boolean;
 }
 
@@ -211,8 +227,9 @@ interface SetSizeStylesParams {
 function setSizeStyles({
   popover,
   anchorWidth,
+  anchorBorderWidth,
   available,
-  sameWidth,
+  popoverWidth,
   fitViewport,
 }: SetSizeStylesParams) {
   // The coordinates have tiny errors, so 99.9999 pixels are 100 pixels.
@@ -220,9 +237,14 @@ function setSizeStyles({
   const height = `${Math.floor(available.height + 0.001)}px`;
   const changes = [
     setStyle(popover, "--popover-anchor-width", `${anchorWidth}px`),
+    setStyle(
+      popover,
+      "--popover-anchor-border-width",
+      `${anchorBorderWidth}px`,
+    ),
     setStyle(popover, "--popover-available-width", width),
     setStyle(popover, "--popover-available-height", height),
-    sameWidth && setStyle(popover, "width", `${anchorWidth}px`),
+    popoverWidth != null && setStyle(popover, "width", `${popoverWidth}px`),
     fitViewport && setStyle(popover, "max-width", width),
     fitViewport && setStyle(popover, "max-height", height),
   ];
@@ -595,6 +617,15 @@ export const usePopover = createHook<TagName, PopoverOptions>(
 
       const setPosition = (layout: Layout, arrowSize: Size) => {
         const anchorWidth = roundMeasure(layout.anchor.width);
+        const { anchorBorder } = layout;
+        const content = store?.getState().contentElement;
+        const positionShift =
+          shift === "content" ? getContentShift(content, anchorBorder) : shift;
+        // When the content is what lines up, it also gets the width.
+        const extraWidth =
+          typeof positionShift === "number"
+            ? 0
+            : -positionShift.left - positionShift.right;
         let popoverSize = layout.popover;
         // Without an arrow, the arrow offset only places the transform origin,
         // so this geometry must not move the popover.
@@ -610,7 +641,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
           placement,
           fallbacks: getFallbackPlacements(placement, flip),
           gutter: (gutter ?? 0) + arrowSize.height / 2,
-          shift,
+          shift: positionShift,
           slide,
           overlap,
           arrow: arrowElement
@@ -618,7 +649,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
                 arrowElement,
                 popover: popoverElement,
                 arrowPadding,
-                cornerElement: store?.getState().contentElement,
+                cornerElement: content,
               })
             : noArrow,
           // The last call has the final values.
@@ -637,8 +668,12 @@ export const usePopover = createHook<TagName, PopoverOptions>(
             const resized = setSizeStyles({
               popover: popoverElement,
               anchorWidth,
+              anchorBorderWidth: Math.max(
+                anchorBorder.left,
+                anchorBorder.right,
+              ),
               available,
-              sameWidth,
+              popoverWidth: sameWidth ? anchorWidth + extraWidth : undefined,
               fitViewport,
             });
             if (resized) {
@@ -796,6 +831,17 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       hideWhenAnchorHidden,
     ]);
 
+    // The popover often flips right after it opens. Update the attribute here,
+    // because another render of the popover would make a long list open slower.
+    // This also runs when the `placement` changes, because React then writes
+    // that value.
+    useSafeLayoutEffect(() => {
+      if (!contentElement) return;
+      return sync(store, ["currentPlacement"], (state) => {
+        contentElement.setAttribute("data-placement", state.currentPlacement);
+      });
+    }, [store, contentElement, placement]);
+
     // Makes sure the wrapper element has the same z-index as the popover
     // element so users only need to set the z-index once.
     useSafeLayoutEffect(() => {
@@ -888,6 +934,9 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       // of the same name so the two can't disagree.
       "data-placing": placing || undefined,
       ...props,
+      // Ariakit owns this attribute, so it comes after the props of the app.
+      // The layout effect above updates it when the popover flips.
+      "data-placement": placement,
       style: {
         position: "relative",
         ...props.style,
@@ -987,6 +1036,14 @@ export interface PopoverOptions<
    * The skidding, in pixels, of the popover along the anchor element. Can be
    * set to negative values to make the popover shift to the opposite side.
    *
+   * Set it to `"content"` to line up the content of the popover with what's
+   * inside the border of the anchor element. The popover then reaches past the
+   * anchor by its own padding and border, so the first item of a submenu is
+   * right next to the item that opens it, for example. With
+   * [`sameWidth`](https://ariakit.com/reference/popover#samewidth), the content
+   * gets the width inside the border of the anchor. A popover without an
+   * aligned edge, such as with `placement="bottom"`, stays centered.
+   *
    * Live examples:
    * - [Combobox with Tabs](https://ariakit.com/examples/combobox-tabs)
    * - [Navigation Menubar](https://ariakit.com/examples/menubar-navigation)
@@ -996,7 +1053,7 @@ export interface PopoverOptions<
    *   Tabs](https://ariakit.com/examples/select-combobox-tab)
    * @default 0
    */
-  shift?: number;
+  shift?: number | "content";
   /**
    * Controls the behavior of the popover when it overflows the viewport:
    * - If a `boolean`, specifies whether the popover should flip to the opposite

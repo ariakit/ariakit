@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { addStyle, flushFrames, setChecked } from "#app/test-utils/browser.ts";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
@@ -54,6 +54,11 @@ async function expectAvailableSize(
       };
     })
     .toEqual({ width: `${size.width}px`, height: `${size.height}px` });
+}
+
+/** The side that the popover ended up on, which apps read in CSS. */
+async function expectPlacement(popover: Locator, placement: string) {
+  await expect.element(popover).toHaveAttribute("data-placement", placement);
 }
 
 /** The point of the viewport that the popover scales from when it opens. */
@@ -156,12 +161,14 @@ const edges = [
 ] as const;
 
 for (const { name, flip, anchor, popover, available } of edges) {
+  const [, placement = ""] = flip.split(" to ");
   test(`flips the popover from ${flip}`, async () => {
     await showLayout("Viewport edges");
     await getAnchor(name).click();
     await expectAnchorAt(getAnchor(name), anchor);
     await expectPopoverAt(getPopover(name), popover);
     await expectAvailableSize(getPopover(name), available);
+    await expectPlacement(getPopover(name), placement);
   });
 }
 
@@ -337,10 +344,12 @@ test("flips the popover when its content grows", async () => {
   await loadMore.click();
   await expectRect(popover, { x: 540, y: 488, width: 200, height: 220 });
   await expectAvailableSize(popover, { width: 1264, height: 224 });
+  await expectPlacement(popover, "bottom");
   await loadMore.click();
   // Above the anchor, the popover ends at y 392 and gets 384px.
   await expectRect(popover, { x: 540, y: 112, width: 200, height: 280 });
   await expectAvailableSize(popover, { width: 1264, height: 384 });
+  await expectPlacement(popover, "top");
   expect(errors).toEqual([]);
 });
 
@@ -357,6 +366,160 @@ test("keeps the gap for the arrow when the size of the popover is limited", asyn
     width: 200,
     height: 370,
   });
+});
+
+// The popover is as wide as its anchor, minus the border on both sides, which
+// it reads from a CSS variable. The anchors start at x 200, 500, and 800.
+test("tells the popover how wide the border of its anchor is", async () => {
+  await showLayout("Anchor borders");
+  await getAnchor("Optional border").click();
+  const popover = getPopover("Optional border");
+  await expectRect(popover, { x: 200, y: 388, width: 120, height: 100 });
+  // A theme can also add the border while the popover is open.
+  await setChecked(page.getByRole("checkbox", { name: "Border" }), true);
+  await expectRect(popover, { x: 203, y: 388, width: 114, height: 100 });
+  // With different borders, the larger one counts.
+  await getAnchor("One side").click();
+  await expectRect(getPopover("One side"), {
+    x: 505,
+    y: 388,
+    width: 110,
+    height: 100,
+  });
+});
+
+test("has no border width for a custom anchor rect", async () => {
+  await showLayout("Anchor borders");
+  await getAnchor("Custom rect").click();
+  await expectRect(getPopover("Custom rect"), {
+    x: 800,
+    y: 388,
+    width: 120,
+    height: 100,
+  });
+});
+
+// The anchor has a 3px border. The popover has a 2px border and its own padding
+// on each side, so it reaches past the anchor by 9px at the top, 11px on the
+// right, 13px at the bottom, and 15px on the left.
+const contentShifts = [
+  { placement: "top-start", ltr: [385, 192], rtl: [331, 192] },
+  { placement: "top-end", ltr: [331, 192], rtl: [385, 192] },
+  { placement: "right-start", ltr: [528, 291], rtl: [528, 291] },
+  { placement: "right-end", ltr: [528, 293], rtl: [528, 293] },
+  { placement: "bottom", ltr: [360, 388], rtl: [360, 388] },
+  { placement: "bottom-start", ltr: [385, 388], rtl: [331, 388] },
+  { placement: "bottom-end", ltr: [331, 388], rtl: [385, 388] },
+  { placement: "left-start", ltr: [192, 291], rtl: [192, 291] },
+  { placement: "left-end", ltr: [192, 293], rtl: [192, 293] },
+] as const;
+
+for (const dir of ["ltr", "rtl"] as const) {
+  for (const { placement, [dir]: position } of contentShifts) {
+    test(`lines up the content of the popover at ${placement} in ${dir} text`, async () => {
+      document.documentElement.dir = dir;
+      await showLayout("Content shift");
+      await page
+        .getByRole("combobox", { name: "Placement" })
+        .selectOptions(placement);
+      await getAnchor("Anchor").click();
+      await expectPopoverAt(getPopover("Anchor"), position);
+    });
+  }
+}
+
+// The anchor starts at x 10, so the popover would start at x -5.
+test("keeps a popover whose content lines up in view", async () => {
+  await showLayout("Content shift");
+  await getAnchor("Near the edge").click();
+  await expectPopoverAt(getPopover("Near the edge"), [8, 388]);
+});
+
+// The anchor covers x 800 to 920. The content gets the 114px inside its border.
+test("gives the content the width of its anchor", async () => {
+  await showLayout("Content shift");
+  await getAnchor("Same width").click();
+  await expectRect(getPopover("Same width"), {
+    x: 785,
+    y: 388,
+    width: 146,
+    height: 100,
+  });
+});
+
+// At rest, the anchor covers x 1050 to 1170 and has a 3px border. Its own scale
+// makes both smaller, but the popover ignores it.
+test("lines up the content with the anchor at rest", async () => {
+  await showLayout("Content shift");
+  await getAnchor("Shrunk").click();
+  await expectRect(getPopover("Shrunk"), {
+    x: 1035,
+    y: 388,
+    width: 146,
+    height: 100,
+  });
+});
+
+// The anchors are twice as large, from y 100 to 260, and so is their 3px
+// border. The popover in a portal keeps its size, so it reaches past the anchor
+// by 12px on the left and 8px on the right. The one in the canvas is as large
+// as the canvas, with the numbers from above.
+test.each([
+  { label: "Scaled", x: 188, y: 268, width: 260, height: 100 },
+  { label: "Zoomed", x: 688, y: 268, width: 260, height: 100 },
+  { label: "Inside", x: 970, y: 276, width: 292, height: 200 },
+])(
+  "lines up the content of a popover on a large canvas: $label",
+  async ({ label, ...rect }) => {
+    await showLayout("Large canvas");
+    await getAnchor(label).click();
+    await expectRect(getPopover(label), rect);
+  },
+);
+
+test.each(["Custom rect", "One side"])(
+  "sets the real placement over a value of the app: %s",
+  async (label) => {
+    await showLayout("Anchor borders");
+    await getAnchor(label).click();
+    await expect.element(getPopover(label)).toBeVisible();
+    await expectPlacement(getPopover(label), "bottom");
+  },
+);
+
+// The rect of these anchors doesn't tell the scale of their 3px border: it's a
+// bit smaller while people press a button, and a quarter turn swaps its sides.
+test.each(["Pressed", "Turned"])(
+  "keeps the border width of a transformed anchor: %s",
+  async (label) => {
+    await showLayout("Large canvas");
+    await getAnchor(label).click();
+    const popover = getPopover(label);
+    await expect.element(popover).toBeVisible();
+    await expect
+      .poll(() => {
+        const style = getComputedStyle(popover.element());
+        return style.getPropertyValue("--popover-anchor-border-width");
+      })
+      .toBe("3px");
+  },
+);
+
+// The window ends 20px below the anchor, so the popover is always above it.
+test("keeps the placement attribute right when the placement prop changes", async () => {
+  await page.viewport(1280, 400);
+  onTestFinished(() => page.viewport(1280, 720));
+  const popover = getPopover("Anchor");
+  for (const placement of ["bottom", "top", "bottom"]) {
+    await page
+      .getByRole("combobox", { name: "Placement" })
+      .selectOptions(placement);
+    await getAnchor("Anchor").click();
+    await expectPopoverAt(popover, [360, 192]);
+    await expectPlacement(popover, "top");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(popover).not.toBeInTheDocument();
+  }
 });
 
 // An inline element has no client size, so it doesn't tell how much space the

@@ -27,16 +27,20 @@ import { Drawing, DrawingBox } from "../drawing.react.tsx";
 import { Guide, Lines, Outline, Tag } from "../marks.react.tsx";
 import { getBox, getRadius, useMeasure } from "../measure.ts";
 import { Parts } from "../parts.react.tsx";
+import type { PartItem } from "../parts.react.tsx";
 import { Stage } from "../stage.react.tsx";
 
 type Part = "input" | "option" | "tag" | "remove";
 
 const people = ["Maya", "Omar", "Lina", "Tom"];
 
-const parts: { id: Part; name: string; text: string }[] = [
+// The mark of the focus is on the input and on the tag. The other two parts
+// have a mark of their own.
+const parts: PartItem<Part>[] = [
   {
     id: "input",
     name: "Input",
+    tone: "guide",
     text: "Has the focus from the first letter to the last, so you can type at any time, also after you moved through the options.",
   },
   {
@@ -47,6 +51,7 @@ const parts: { id: Part; name: string; text: string }[] = [
   {
     id: "tag",
     name: "Tag",
+    tone: "guide",
     text: "Takes the focus itself. Press Left at the start of the text to reach it, and Backspace to remove it. A letter goes back to the input.",
   },
   {

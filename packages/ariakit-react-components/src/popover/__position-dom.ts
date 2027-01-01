@@ -8,6 +8,7 @@
 import { getDocument, getWindow, isElement } from "@ariakit/utils";
 import type { Insets, Point, Rect, Size } from "./__position.ts";
 import { isFullyClipped } from "./__position.ts";
+import type { BasePlacement } from "./__utils.ts";
 
 export interface PositionAnchor {
   /** The element that the anchor rect belongs to, if any. */
@@ -16,11 +17,15 @@ export interface PositionAnchor {
   getBoundingClientRect: () => Rect;
   /** Returns the rect that the popover is placed next to. */
   getRestingRect: () => Rect;
+  /** Whether the last rect was a custom one and not the one of the element. */
+  hasCustomRect?: boolean;
 }
 
 export interface Layout {
   /** The anchor in the coordinate space of the popover. */
   anchor: Rect;
+  /** The border widths of the anchor in the coordinate space of the popover. */
+  anchorBorder: Insets;
   /** The visible area in the coordinate space of the popover. */
   clip: Rect;
   padding: Insets;
@@ -483,6 +488,66 @@ export interface ReadLayoutParams {
 }
 
 /**
+ * Rounds to a whole pixel. Values at half a pixel are common, and measured ones
+ * have small errors there, such as while the anchor scales. Firefox rounds them
+ * to 1/60px. They always round up, so that the popover doesn't move between two
+ * pixels.
+ */
+export function roundMeasure(value: number, pixelRatio = 1) {
+  return Math.round((value + 0.02) * pixelRatio) / pixelRatio;
+}
+
+/** Rounds to a whole device pixel, so the browser draws sharp text. */
+export function roundByDPR(value: number) {
+  return roundMeasure(value, window.devicePixelRatio || 1);
+}
+
+/** Returns the border widths of an element, plus its padding if it counts. */
+export function getInsets(element?: Element | null, padding = false): Insets {
+  if (!element) return { top: 0, right: 0, bottom: 0, left: 0 };
+  const style = getWindow(element).getComputedStyle(element);
+  const getPixels = (property: string) =>
+    Number.parseFloat(style.getPropertyValue(property)) || 0;
+  const getInset = (side: BasePlacement) => {
+    const borderWidth = getPixels(`border-${side}-width`);
+    if (!padding) return borderWidth;
+    return borderWidth + getPixels(`padding-${side}`);
+  };
+  return {
+    top: getInset("top"),
+    right: getInset("right"),
+    bottom: getInset("bottom"),
+    left: getInset("left"),
+  };
+}
+
+/**
+ * Returns the border widths of the anchor in the coordinate space of its rect,
+ * such as for a button in a scaled canvas. A custom rect has no border.
+ */
+function getAnchorBorder(anchor: PositionAnchor, anchorRect: Rect): Insets {
+  const element = anchor.hasCustomRect ? null : anchor.contextElement;
+  const border = getInsets(element);
+  if (!element) return border;
+  if (!Object.values(border).some(Boolean)) return border;
+  const rect = element.getBoundingClientRect();
+  const scale = getExactScale(element, rect);
+  const scaleX = scale.x * (anchorRect.width / rect.width || 1);
+  const scaleY = scale.y * (anchorRect.height / rect.height || 1);
+  // The rect of an anchor with a quarter turn has its width and height swapped,
+  // so each of these alone is wrong, but together they are right.
+  const borderScale = Math.sqrt(scaleX * scaleY);
+  // A button that gets a bit smaller while people press it keeps its border.
+  const getWidth = (width: number) => roundByDPR(width * borderScale);
+  return {
+    top: getWidth(border.top),
+    right: getWidth(border.right),
+    bottom: getWidth(border.bottom),
+    left: getWidth(border.left),
+  };
+}
+
+/**
  * Reads everything that a position needs in one go, so the layout is computed
  * once. It never reads where the popover is now, because styles and animations
  * of the popover itself can move it.
@@ -506,13 +571,16 @@ export function readLayout({
   const clip = getClippingAncestors(popover)
     .map(getInnerRect)
     .reduce(intersect, getViewport(popover));
-  const anchorRect = fromFrames(
-    anchor.getRestingRect(),
-    anchor.contextElement ?? popover,
-    popover,
+  const anchorRect = toLocal(
+    fromFrames(
+      anchor.getRestingRect(),
+      anchor.contextElement ?? popover,
+      popover,
+    ),
   );
   return {
-    anchor: toLocal(anchorRect),
+    anchor: anchorRect,
+    anchorBorder: getAnchorBorder(anchor, anchorRect),
     clip: toLocal(clip),
     padding: {
       top: padding.top / scale.y,

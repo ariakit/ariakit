@@ -59,7 +59,12 @@ export interface GetPositionParams {
   padding: Insets;
   rtl: boolean;
   gutter: number;
-  shift: number;
+  /**
+   * How far the popover moves away from its aligned edge. With a value for each
+   * side, only the one of the aligned edge counts, and a centered popover stays
+   * where it is.
+   */
+  shift: number | Insets;
   slide: boolean;
   overlap: boolean;
   arrow: ArrowGeometry;
@@ -186,6 +191,21 @@ export function getPosition({
   // placement is final once the popover moved.
   let arrowShift = 0;
 
+  /** Returns the side of the aligned edge. */
+  const getAlignedSide = () => {
+    const alignAxis = getAlignAxis(placement);
+    const minAlignment = alignAxis === "x" && rtl ? "end" : "start";
+    return getAlignment(placement) === minAlignment
+      ? getMinSide(alignAxis)
+      : getMaxSide(alignAxis);
+  };
+
+  const getShift = () => {
+    if (typeof shift === "number") return shift;
+    if (!getAlignment(placement)) return 0;
+    return shift[getAlignedSide()];
+  };
+
   const getBaseCoords = (): Point => {
     const sideAxis = getSideAxis(placement);
     const alignAxis = getAlignAxis(placement);
@@ -195,11 +215,11 @@ export function getPosition({
     const direction = alignAxis === "x" && rtl ? -1 : 1;
     const centerOffset = (anchor[alignLength] - popover[alignLength]) / 2;
     // The shift moves away from the aligned edge.
-    let alignOffset = shift;
+    let alignOffset = getShift();
     if (alignment === "start") {
-      alignOffset = shift - centerOffset;
+      alignOffset -= centerOffset;
     } else if (alignment === "end") {
-      alignOffset = centerOffset - shift;
+      alignOffset = centerOffset - alignOffset;
     }
     const coords = { x: 0, y: 0 };
     coords[sideAxis] = isBeforeAnchor(placement)
@@ -222,13 +242,9 @@ export function getPosition({
     const overflow = getOverflow(coords);
     const alignAxis = getAlignAxis(placement);
     const alignLength = getLength(alignAxis);
-    const minAlignment = alignAxis === "x" && rtl ? "end" : "start";
     // The side that another alignment can free: the one opposite to the aligned
     // edge, or the aligned edge itself when the anchor is the larger one.
-    let mainSide: BasePlacement =
-      getAlignment(placement) === minAlignment
-        ? getMaxSide(alignAxis)
-        : getMinSide(alignAxis);
+    let mainSide: BasePlacement = opposites[getAlignedSide()];
     if (anchor[alignLength] > popover[alignLength]) {
       mainSide = opposites[mainSide];
     }

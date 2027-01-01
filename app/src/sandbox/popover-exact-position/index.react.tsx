@@ -429,6 +429,207 @@ function LimitedSize() {
   );
 }
 
+interface InnerPopoverProps extends Pick<
+  ak.PopoverProps,
+  "children" | "getAnchorRect" | "render"
+> {
+  label: string;
+  left: number;
+  borderWidth: CSSProperties["borderWidth"];
+}
+
+/** A popover that starts and ends inside the border of its anchor. */
+function InnerPopover({
+  label,
+  left,
+  borderWidth,
+  children = "Details",
+  ...props
+}: InnerPopoverProps) {
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure
+        {...button.jsx({
+          $border: false,
+          $active: false,
+          className: "absolute",
+          style: { ...anchorSize, left, top: 300, borderWidth },
+        })}
+      >
+        {label}
+      </ak.PopoverDisclosure>
+      <ak.Popover
+        {...props}
+        aria-label={`${label} details`}
+        gutter={gutter}
+        sameWidth
+        {...popover.jsx({
+          $border: false,
+          $p: 0,
+          className: "transition-none",
+          style: {
+            height: popoverSize.height,
+            marginInline: "var(--popover-anchor-border-width)",
+          },
+        })}
+      >
+        {children}
+      </ak.Popover>
+    </ak.PopoverProvider>
+  );
+}
+
+function AnchorBorders() {
+  const [bordered, setBordered] = useState(false);
+  return (
+    <>
+      <InnerPopover
+        label="Optional border"
+        left={200}
+        borderWidth={bordered ? 3 : 0}
+      >
+        <label>
+          <input
+            type="checkbox"
+            checked={bordered}
+            onChange={(event) => setBordered(event.target.checked)}
+          />{" "}
+          Border
+        </label>
+      </InnerPopover>
+      <InnerPopover
+        label="One side"
+        left={500}
+        borderWidth="0 5px 0 0"
+        render={<section data-placement="below" />}
+      />
+      <InnerPopover
+        label="Custom rect"
+        left={800}
+        borderWidth={3}
+        getAnchorRect={(anchor) => anchor?.getBoundingClientRect() ?? null}
+        // The real placement replaces a value of the app, here and on the
+        // element of the popover above.
+        data-placement="below"
+      />
+    </>
+  );
+}
+
+interface ContentPopoverProps extends Pick<
+  ak.PopoverProps,
+  "portal" | "sameWidth"
+> {
+  label: string;
+  left: number;
+  top?: number;
+  /** React 18 adds a unit to a number. */
+  scale?: string;
+  placement?: Placement;
+}
+
+/** A popover whose content lines up with what's inside the anchor's border. */
+function ContentPopover({
+  label,
+  left,
+  top = 300,
+  scale,
+  placement = "bottom-start",
+  portal,
+  sameWidth,
+}: ContentPopoverProps) {
+  return (
+    <ak.PopoverProvider placement={placement}>
+      <ak.PopoverDisclosure
+        {...button.jsx({
+          $border: false,
+          $active: false,
+          className: "absolute",
+          style: { ...anchorSize, left, top, scale, borderWidth: 3 },
+        })}
+      >
+        {label}
+      </ak.PopoverDisclosure>
+      <ak.Popover
+        aria-label={`${label} details`}
+        gutter={gutter}
+        shift="content"
+        portal={portal}
+        sameWidth={sameWidth}
+        {...popover.jsx({
+          $border: false,
+          className: "transition-none",
+          style: {
+            ...popoverSize,
+            width: sameWidth ? undefined : popoverSize.width,
+            borderWidth: 2,
+            // Each side has its own padding, so a mixed up side shows.
+            padding: "10px 12px 14px 16px",
+          },
+        })}
+      >
+        Details
+      </ak.Popover>
+    </ak.PopoverProvider>
+  );
+}
+
+function ContentShift() {
+  const [placement, setPlacement] = useState<Placement>("bottom-start");
+  return (
+    <>
+      <PlacementSelect value={placement} onChange={setPlacement} />
+      <ContentPopover label="Anchor" left={400} placement={placement} />
+      <ContentPopover label="Near the edge" left={10} />
+      <ContentPopover label="Same width" left={800} sameWidth />
+      <ContentPopover label="Shrunk" left={1050} scale="0.5" sameWidth />
+    </>
+  );
+}
+
+/** A canvas at twice its size, such as in a design tool. */
+function LargeCanvas() {
+  const position: CSSProperties = {
+    ...anchorSize,
+    position: "absolute",
+    top: 100,
+  };
+  return (
+    <>
+      <div
+        style={{
+          ...position,
+          left: 200,
+          // React 18 adds a unit to a number.
+          scale: "2",
+          transformOrigin: "0 0",
+        }}
+      >
+        <ContentPopover label="Scaled" left={0} top={0} portal sameWidth />
+      </div>
+      <div style={{ ...position, left: 350, top: 50, zoom: 2 }}>
+        <ContentPopover label="Zoomed" left={0} top={0} portal sameWidth />
+      </div>
+      <div
+        style={{
+          ...position,
+          left: 1000,
+          scale: "2",
+          transformOrigin: "0 0",
+        }}
+      >
+        <ContentPopover label="Inside" left={0} top={0} sameWidth />
+      </div>
+      <div style={{ ...position, top: 500, left: 200, scale: "0.98" }}>
+        <ContentPopover label="Pressed" left={0} top={0} portal />
+      </div>
+      <div style={{ ...position, top: 500, left: 600, rotate: "90deg" }}>
+        <ContentPopover label="Turned" left={0} top={0} portal />
+      </div>
+    </>
+  );
+}
+
 function InlinePopover() {
   return (
     <ak.PopoverProvider placement="bottom">
@@ -869,6 +1070,9 @@ const layouts = {
   Frame,
   "Growing content": GrowingContent,
   "Limited size": LimitedSize,
+  "Anchor borders": AnchorBorders,
+  "Content shift": ContentShift,
+  "Large canvas": LargeCanvas,
   "Inline popover": InlinePopover,
   "Moved wrapper": MovedWrapper,
   "Zoomed page": ZoomedPage,
