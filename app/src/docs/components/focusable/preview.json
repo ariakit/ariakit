@@ -1,0 +1,4 @@
+{
+  "title": "Focusable",
+  "description": "A scrollable area that people can reach with the Tab key and scroll with the arrow keys. It is a Focusable with the region role and a label, and its onFocusVisible prop shows a hint about the arrow keys only to people who use the keyboard. Use it as the starting point for an element that takes the focus but isn't a control."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Command",
+  "description": "A switch that turns on and off, and shows its state in a badge. It is a Command that renders a div with the switch role and aria-checked, so people can reach it with the Tab key and press it with Enter or Space, as with a native button. Use it as the starting point for a clickable control with a role that no other component has."
+}

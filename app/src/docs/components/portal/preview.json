@@ -1,0 +1,4 @@
+{
+  "title": "Portal",
+  "description": "A button that shows and hides a message with a link in the corner of the window. The message is in a Portal, so it is at the end of the page and not inside the parent of the button, and preserveTabOrder keeps its link next to the button in the Tab order. Use it as the starting point for content that shows over the page and has no component of its own."
+}
