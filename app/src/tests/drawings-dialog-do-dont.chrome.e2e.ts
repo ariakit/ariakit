@@ -72,6 +72,16 @@ async function expectWholeDialogs(page: Page, scenes: Locator[]) {
   }
 }
 
+/** Checks that a dialog in a scene doesn't stop the scroll of the page. */
+async function expectPageScroll(page: Page, dialog: Locator) {
+  const getScroll = () => page.evaluate(() => window.scrollY);
+  await dialog.hover();
+  // The hover can scroll the page too, so the start comes after it.
+  const start = await getScroll();
+  await page.mouse.wheel(0, 40);
+  await expect.poll(getScroll).toBeGreaterThan(start);
+}
+
 test("the answers of both questions do what the page says", async ({
   page,
 }) => {
@@ -88,6 +98,8 @@ test("the answers of both questions do what the page says", async ({
     "Cancel trip",
   ]);
   await expect(badDialog.getByRole("button")).toHaveText(["Cancel", "OK"]);
+  await expectPageScroll(page, goodDialog);
+  await expectPageScroll(page, badDialog);
 
   const status = good.getByRole("status");
   await goodDialog.getByRole("button", { name: "Cancel trip" }).click();
@@ -137,6 +149,7 @@ test("only the message in the dialog stops people", async ({ page }) => {
   const dialog = bad.getByRole("dialog", { name: "Changes saved" });
   const save = bad.getByRole("button", { name: "Save" });
   await expect(dialog).toBeVisible();
+  await expectPageScroll(page, dialog);
   // The page behind the dialog doesn't work until the dialog closes.
   const badName = bad.getByRole("textbox", { name: "Name" });
   await badName.focus();
