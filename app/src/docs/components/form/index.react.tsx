@@ -25,7 +25,7 @@ export default function Example() {
     <Form
       store={form}
       aria-labelledby="add-participant"
-      className="flex w-full max-w-80 min-w-0 flex-col gap-4"
+      className="grid grid-cols-[minmax(0,20rem)] gap-4"
     >
       <h2 id="add-participant" {...heading.jsx({ $level: 4 })}>
         Add a participant
