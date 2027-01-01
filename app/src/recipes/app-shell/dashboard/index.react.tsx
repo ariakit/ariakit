@@ -157,10 +157,7 @@ export default function Example() {
                   Here is how Acme is doing across all channels.
                 </HeadingDescription>
               </Prose>
-              <ak.RadioProvider
-                value={range}
-                setValue={(value) => setRange(String(value))}
-              >
+              <ak.RadioProvider value={range} setValue={setRange}>
                 <ak.RadioGroup aria-label="Date range" render={<ButtonGroup />}>
                   {dateRanges.map((option) => (
                     <ak.Radio

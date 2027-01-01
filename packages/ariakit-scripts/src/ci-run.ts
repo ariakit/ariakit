@@ -16,6 +16,8 @@ import {
 } from "./plus-ci.ts";
 import { runWithLogFilter } from "./plus-log.ts";
 import { assertPreviewResources } from "./preview-resources.ts";
+import { runReleaseOrder } from "./release-order.ts";
+import { runReleaseTests } from "./release-tests.ts";
 import { getEnvironmentVariable } from "./utils.ts";
 
 /** The key of a run. Only a pull request from a fork has none. */
@@ -112,6 +114,7 @@ async function runCICommand(command: string | undefined, args: string[]) {
       base: getEnvironmentVariable("BASE_SHA"),
       head: getEnvironmentVariable("HEAD_SHA"),
       baseRef: getEnvironmentVariable("BASE_REF"),
+      isFork: process.env.IS_FORK === "true",
       output: getEnvironmentVariable("GITHUB_OUTPUT"),
     });
     return;
@@ -166,6 +169,28 @@ async function runCICommand(command: string | undefined, args: string[]) {
     if (issues.length > 0) {
       console.log(issues.join("; "));
     }
+    return;
+  }
+
+  if (command === "release-tests") {
+    await runReleaseTests({
+      changesets: ".changeset",
+      commit: getEnvironmentVariable("GITHUB_SHA"),
+      output: getEnvironmentVariable("GITHUB_OUTPUT"),
+      repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
+      token: getEnvironmentVariable("GITHUB_TOKEN"),
+    });
+    return;
+  }
+
+  if (command === "release-order") {
+    await runReleaseOrder({
+      commit: getEnvironmentVariable("GITHUB_SHA"),
+      output: getEnvironmentVariable("GITHUB_OUTPUT"),
+      release: getEnvironmentVariable("RELEASE"),
+      repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
+      token: getEnvironmentVariable("GITHUB_TOKEN"),
+    });
     return;
   }
 

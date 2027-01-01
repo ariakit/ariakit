@@ -1420,34 +1420,35 @@ describe("a name that is gone", () => {
     hint: "Write the name yourself.",
   };
 
-  test("needs an entry, and an old entry keeps its version", async () => {
+  test("needs an entry", async () => {
     const { manifest: previous } = await build({ files });
     expect(previous.gone).toEqual([]);
     await expect(build({ previous })).rejects.toThrow(
       /These names are gone\..*\n- cardName of components\/card\.tsx$/,
     );
-    // Without the last version, nothing can find it.
-    await expect(build()).resolves.toBeTruthy();
+    const { manifest } = await build({ previous, gone: [entry] });
+    expect(manifest.gone).toEqual([{ ...entry, since: version }]);
+  });
 
-    const next = await build({ previous, gone: [entry] });
-    expect(next.manifest.gone).toEqual([{ ...entry, since: version }]);
-    const older = {
-      ...next.manifest,
+  test("keeps the version of its old entry", async () => {
+    // Without the last version, nothing can find the name that is gone.
+    const { manifest } = await build();
+    expect(manifest.gone).toEqual([]);
+    const previous = {
+      ...manifest,
       gone: [{ ...entry, since: "2026-12-01" }],
     };
-    const later = await build({ previous: older, gone: [entry] });
+    const later = await build({ previous, gone: [entry] });
     expect(later.manifest.gone).toEqual([{ ...entry, since: "2026-12-01" }]);
     // The last version still had the second name.
     const names = ["cardName", "cardTitle"];
-    const last = await build({ previous: older, gone: [{ ...entry, names }] });
+    const last = await build({ previous, gone: [{ ...entry, names }] });
     expect(last.manifest.gone).toEqual([
       { ...entry, since: "2026-12-01" },
       { ...entry, names: ["cardTitle"], since: version },
     ]);
     // A project can come from a version before that one.
-    await expect(build({ previous: older })).rejects.toThrow(
-      "These names are gone.",
-    );
+    await expect(build({ previous })).rejects.toThrow("These names are gone.");
   });
 
   test("is not gone in another file, or in an example", async () => {
