@@ -1,0 +1,59 @@
+---
+title: Tab
+icon: folder-closed
+---
+
+## When to use it
+
+Use tabs to show one of several panels in the same place, such as the parts of a settings page. People see only one panel at a time, so when they have to compare the panels, show them all on the page instead.
+
+For complete examples, such as tabs that scroll or tabs that close, see the [Tabs](/react/recipes/tabs/) recipe.
+
+## Selected tab
+
+In the example, each `TabPanel` has the `id` of its tab in `tabId`. Without `tabId`, the first panel belongs to the first tab, the second panel to the second tab, and so on.
+
+`defaultSelectedId` sets the tab that starts selected. Without it, the first tab that isn’t disabled is selected, but only once your code runs in the browser, so the HTML from the server shows no panel. To keep the selected tab in your own state, use `selectedId` and `setSelectedId`.
+
+## Panels that take time to load
+
+The arrow keys select each tab that they reach. When a panel has to load first, set `selectOnMove` to `false`:
+
+```tsx
+<TabProvider selectOnMove={false}>
+```
+
+The arrow keys then only move the focus, and Enter or Space selects the tab.
+
+A hidden panel stays in the page, so a form in it keeps its values. To render the content of a panel only while its tab is selected, set `unmountOnHide` on the panel.
+
+## Tabs with a URL
+
+When each tab has a URL, people can share it, and the Back button goes to the tab before. Render each tab as a link, and get the selected tab from the URL. This example uses React Router:
+
+```tsx
+const { pathname } = useLocation();
+
+<TabProvider selectedId={pathname} selectOnMove={false}>
+  <TabList aria-label="Groceries">
+    <Tab id="/fruits" render={<Link to="/fruits" />}>
+      Fruits
+    </Tab>
+    <Tab id="/meat" render={<Link to="/meat" />}>
+      Meat
+    </Tab>
+  </TabList>
+  <TabPanel tabId={pathname}>
+    <Outlet />
+  </TabPanel>
+</TabProvider>;
+```
+
+One panel is enough here, because the router changes its content. With `selectOnMove` set to `false`, the arrow keys don’t change the page, and Enter follows the link.
+
+## Accessibility
+
+- **Name:** give `TabList` an `aria-label` that says what the tabs are about.
+- **Keyboard:** the Tab key goes to the selected tab, and then to the first control in its panel, or to the panel itself when it has none. The Left and Right arrow keys move between the tabs, and Home and End go to the first and the last one.
+- **Disabled tabs:** people can still reach a disabled tab with the arrow keys, but it doesn’t show its panel.
+- **Other controls:** a tab list can only hold tabs. Put other controls, such as a button that adds a tab, next to `TabList` and not in it.
