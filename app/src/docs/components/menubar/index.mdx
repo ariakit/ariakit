@@ -3,6 +3,8 @@ title: Menubar
 icon: panels-top-left
 ---
 
+import MenubarKeysDetail from "#app/components/drawing/menubar/keys-detail.react.tsx";
+
 ## When to use it
 
 Use a `Menubar` in an app with many actions, such as a text editor, and give each kind of action its own menu. When one button is enough, use a [Menu](/react/components/menu/). For buttons that act right away, such as Bold and Italic, use a `Toolbar`.
@@ -49,7 +51,9 @@ Use a menubar for navigation only when it works like one, and when people can se
 
 ## Accessibility
 
+People reach the bar with the Tab key as one control, unless its items have `tabbable`. The Left and Right arrow keys move through the bar, also while a menu is open. Home and End go to the first and the last item of the bar. The Down arrow key opens a menu at its first item. Escape closes the menu, and the focus goes back to its item in the bar. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<MenubarKeysDetail client:visible />
+
 - **Name:** set `aria-label` on the `Menubar`, such as Editor. Each menu gets its name from the item that opens it.
-- **Tab key:** people reach the bar with the Tab key as one control, unless its items have `tabbable`.
-- **Arrow keys:** the Left and Right arrow keys move through the bar, also while a menu is open. The Down arrow key opens a menu at its first item.
-- **Escape:** the open menu closes, and focus goes back to its item in the bar.
+- **In a menu:** Home and End go to the first and the last item of the menu, and the other keys work as in any [Menu](/react/components/menu/#accessibility).
