@@ -608,8 +608,8 @@ importers:
         specifier: 3.0.4
         version: 3.0.4
       '@visonaut/playwright':
-        specifier: 0.6.3
-        version: 0.6.3(@playwright/test@1.66.1)
+        specifier: 0.6.4
+        version: 0.6.4(@playwright/test@1.66.1)
       '@vitest/browser-playwright':
         specifier: 5.1.2
         version: 5.1.2(playwright@1.66.1)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
@@ -6241,8 +6241,8 @@ packages:
       vue-router:
         optional: true
 
-  '@visonaut/playwright@0.6.3':
-    resolution: {integrity: sha512-EyN/MncSwXXr/aedzPnQKYrAmDUqQoTK/MIJZ9dGJXAjgj8J5XuExFwTCv5mIgOv6kuCGeZFRg2Z6ceqP+WJfw==}
+  '@visonaut/playwright@0.6.4':
+    resolution: {integrity: sha512-oeghCXiFXWf2bM6N6adKkn80Kk72d7P301BAHoD9BNRhMSZhJcbUcGSpAaL/fPHCJn3kBIVvbvj/pkzZoyWXUQ==}
     engines: {node: '>=24.18.0'}
     peerDependencies:
       '@playwright/test': ^1.63.0
@@ -15887,7 +15887,7 @@ snapshots:
       next: 14.2.35(@babel/core@7.29.0(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.62.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react: 18.3.1
 
-  '@visonaut/playwright@0.6.3(@playwright/test@1.66.1)':
+  '@visonaut/playwright@0.6.4(@playwright/test@1.66.1)':
     dependencies:
       '@playwright/test': 1.66.1
       pngjs: 7.0.0
