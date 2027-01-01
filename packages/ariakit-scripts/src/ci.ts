@@ -15,6 +15,17 @@ export const ciWorkflowNames = [
 
 export type CIWorkflowName = (typeof ciWorkflowNames)[number];
 
+/** The slow tests. Each has a label, such as `ci: chrome`, that selects it. */
+export const ciTestGroups = [
+  "chrome",
+  "firefox",
+  "safari",
+  "react-18",
+  "perf",
+] as const;
+
+export type CITestGroup = (typeof ciTestGroups)[number];
+
 export interface CIPerfPlan {
   chrome: boolean;
   node: boolean;
@@ -26,6 +37,8 @@ export interface CIPlan {
   files: string[];
   workflows: Record<CIWorkflowName, boolean>;
   perf: CIPerfPlan;
+  /** The slow tests that the labels of the pull request leave out. */
+  skippedTests: CITestGroup[];
   reasons: Record<CIWorkflowName, string[]>;
 }
 
@@ -34,6 +47,7 @@ export interface CreateCIPlanOptions {
   /** Whether the pull request comes from a fork, which has no secrets. */
   isFork?: boolean;
   changedLockfileImporters?: string[];
+  labels?: string[];
   packageJSONChanges?: PackageJSONChange[];
 }
 
@@ -48,6 +62,7 @@ export interface RunCIPlanOptions {
   head: string;
   baseRef: string;
   isFork: boolean;
+  labels: string[];
   output: string;
 }
 
@@ -58,6 +73,10 @@ export interface CIGateResult {
 export interface GitHubOptions {
   repository: string;
   token: string;
+}
+
+export interface FetchCILabelsOptions extends GitHubOptions {
+  pullRequest: string;
 }
 
 export interface RunCIGateOptions extends GitHubOptions {
@@ -699,6 +718,17 @@ export function needsAllSystems(
   return base.version !== head.version || base.private !== head.private;
 }
 
+/**
+ * Without a label of a test group, no test is skipped. So labels can only make
+ * the plan smaller, and a missing or unknown label runs too many tests, not too
+ * few.
+ */
+function getSkippedTests(labels: string[]) {
+  const isSelected = (group: CITestGroup) => labels.includes(`ci: ${group}`);
+  if (!ciTestGroups.some(isSelected)) return [];
+  return ciTestGroups.filter((group) => !isSelected(group));
+}
+
 export function createCIPlan(
   changedFiles: string[],
   options: CreateCIPlanOptions = {},
@@ -755,6 +785,7 @@ export function createCIPlan(
     files,
     workflows,
     perf: { chrome: false, node: false },
+    skippedTests: getSkippedTests(options.labels ?? []),
     reasons,
   };
 
@@ -785,6 +816,12 @@ export function createCIPlan(
   if (plan.baseRef && plan.baseRef !== "main") {
     plan.workflows.release_preview = false;
     plan.reasons.release_preview = [];
+  }
+
+  if (plan.skippedTests.includes("perf")) {
+    plan.workflows.perf = false;
+    plan.perf = { chrome: false, node: false };
+    plan.reasons.perf = [];
   }
 
   // A fork has no key for the Plus examples that the images show, and the
@@ -1176,6 +1213,28 @@ export function serializeCIGatePlan(plan: CIPlan) {
   } satisfies CIGatePlan);
 }
 
+/**
+ * Reads the labels at the time of the plan. An agent adds them after it opens
+ * the pull request, and each one starts a new run, whose event may not have the
+ * other ones yet.
+ */
+export async function fetchCILabels({
+  pullRequest,
+  ...options
+}: FetchCILabelsOptions) {
+  try {
+    const labels = await fetchGitHubJSON(
+      options,
+      `issues/${pullRequest}/labels?per_page=100`,
+    );
+    if (!Array.isArray(labels)) return [];
+    return labels.filter(isRecord).map((label) => String(label.name));
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
 export function runCIPlan(options: RunCIPlanOptions) {
   const files = getChangedFiles(options.base, options.head);
   const packageJSONChanges = getPackageJSONChanges(
@@ -1186,6 +1245,7 @@ export function runCIPlan(options: RunCIPlanOptions) {
   const plan = createCIPlan(files, {
     baseRef: options.baseRef,
     isFork: options.isFork,
+    labels: options.labels,
     changedLockfileImporters: getLockfileImporterChanges(
       options.base,
       options.head,
@@ -1203,11 +1263,16 @@ export function runCIPlan(options: RunCIPlanOptions) {
   appendFileSync(options.output, `perf_chrome=${String(plan.perf.chrome)}\n`);
   appendFileSync(options.output, `perf_node=${String(plan.perf.node)}\n`);
   appendFileSync(options.output, `cli_all_systems=${allSystems}\n`);
+  const skippedTests = plan.skippedTests.join(" ");
+  appendFileSync(options.output, `skip_tests=${skippedTests}\n`);
   appendFileSync(options.output, `plan=${serializeCIGatePlan(plan)}\n`);
 
   console.log(`Changed files (${files.length}):`);
   for (const file of files) {
     console.log(`- ${file}`);
+  }
+  if (skippedTests) {
+    console.log(`Tests that the labels leave out: ${skippedTests}`);
   }
   console.log("CI plan:");
   for (const workflow of ciWorkflowNames) {

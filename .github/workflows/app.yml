@@ -2,6 +2,10 @@ name: app
 
 on:
   workflow_call:
+    inputs:
+      skip-tests:
+        description: The browsers to leave out, such as "firefox safari"
+        type: string
 
 permissions:
   contents: read
@@ -69,16 +73,19 @@ jobs:
           retention-days: 7
           include-hidden-files: true
 
-  test:
+  # Each browser has a job of its own, because a job can't read its matrix to
+  # decide whether it runs.
+  test-chrome:
+    # GitHub adds every matrix value to a fixed name, so read it from the matrix.
     name: Test ${{ matrix.name }}
     needs: [build, build-nextjs]
-    runs-on: ${{ matrix.os }}
+    if: ${{ !contains(inputs.skip-tests, 'chrome') }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - id: chrome-1
-            os: ubuntu-latest
             name: Chrome (1/2)
             engine: chromium
             install-deps: "false"
@@ -86,20 +93,11 @@ jobs:
             extra: --shard=1/2
             test: xvfb-run pnpm -F app run test
           - id: chrome-2
-            os: ubuntu-latest
             name: Chrome (2/2)
             engine: chromium
             install-deps: "false"
             project: chrome android
             extra: --shard=2/2
-            test: xvfb-run pnpm -F app run test
-          - id: firefox
-            os: ubuntu-latest
-            name: Firefox
-            engine: firefox
-            install-deps: "true"
-            project: firefox
-            extra: ""
             test: xvfb-run pnpm -F app run test
     steps: &test-steps
       # Spotlight indexes the checkout and the `pnpm install` files on the macOS
@@ -161,10 +159,28 @@ jobs:
             !app/test-results/**/plus-*/**
           retention-days: 7
 
-  test-safari:
-    # GitHub adds every matrix value to a fixed name, so read it from the matrix.
+  test-firefox:
     name: Test ${{ matrix.name }}
     needs: [build, build-nextjs]
+    if: ${{ !contains(inputs.skip-tests, 'firefox') }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The shared steps read these values.
+        include:
+          - id: firefox
+            name: Firefox
+            engine: firefox
+            install-deps: "true"
+            project: firefox
+            extra: ""
+            test: xvfb-run pnpm -F app run test
+    steps: *test-steps
+
+  test-safari:
+    name: Test ${{ matrix.name }}
+    needs: [build, build-nextjs]
+    if: ${{ !contains(inputs.skip-tests, 'safari') }}
     runs-on: macos-latest
     strategy:
       matrix:
