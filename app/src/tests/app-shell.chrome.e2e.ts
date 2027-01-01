@@ -216,7 +216,7 @@ for (const { name, from, entry } of [
     from: "/react/components/separator/",
     entry: "App Shell",
   },
-  { name: "Components", from: recipePath, entry: "Separator" },
+  { name: "Components", from: recipePath, entry: "Button" },
 ]) {
   test(`top bar links ${name} to its first entry`, async ({ page }) => {
     await routePhotos(page);
@@ -231,10 +231,9 @@ for (const { name, from, entry } of [
       "page",
     );
     const site = page.getByRole("navigation", { name: "Site" });
-    await expect(site.getByRole("link", { name: entry })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(
+      site.getByRole("link", { name: entry, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 }
 
@@ -717,9 +716,13 @@ test("site navigation ends the open section with a line", async ({ page }) => {
   // is around it.
   const guides = navigation.getByRole("group", { name: "Guides" });
   const labelBox = await guides.getByText("Guides").boundingBox();
-  const linkBox = await navigation
-    .getByRole("link", { name: "Separator" })
-    .boundingBox();
+  const lastPage = navigation
+    .getByRole("list")
+    .filter({ has: page.getByRole("link", { name: "Separator" }) })
+    .last()
+    .getByRole("link")
+    .last();
+  const linkBox = await lastPage.boundingBox();
   if (!labelBox || !linkBox) throw new Error("A box is missing");
   const groupSpace = labelBox.y - (linkBox.y + linkBox.height);
   expect(groupSpace).toBeLessThan(20);

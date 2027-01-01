@@ -9,9 +9,9 @@
  */
 import {
   Button,
+  ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import {
   Input,
   InputError,
@@ -22,12 +22,18 @@ import {
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import {
-  SlotFrame,
-  SlotFrameSlot,
-  SlotFrameText,
-} from "@ariakit/ui/components/slot-frame.ariakit.react";
+  Table,
+  TableCell,
+  TableCellContent,
+  TableCellFrame,
+  TableCellSlot,
+  TableCellText,
+  TableRow,
+  TableRowGroup,
+} from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { Check, Pencil, UsersRound } from "lucide-react";
+import { Pencil } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { TEAM_SIZE } from "#app/lib/license.ts";
 import type { Membership, Person } from "#app/lib/membership.ts";
@@ -35,62 +41,29 @@ import { countSeats, isTeamFull } from "#app/lib/membership.ts";
 import type { TeamAction } from "#app/lib/teams.ts";
 import { FormError, useErrorFocus } from "./fields.react.tsx";
 import { useFlow } from "./flow.react.tsx";
-import { PageLink, PersonAvatar } from "./parts.react.tsx";
-import {
-  Confirm,
-  Row,
-  RowMenu,
-  RowMenuItem,
-  Rows,
-  Section,
-} from "./section.react.tsx";
+import type { PersonAvatarProps } from "./parts.react.tsx";
+import { PageLink, PersonAvatar, Title, useIsReady } from "./parts.react.tsx";
+import { Confirm, MenuAction, Part, RowMenu } from "./section.react.tsx";
 
 interface TeamProps {
   team: Membership;
-  /** On a path, the person does this step now. */
-  current?: boolean;
 }
 
-/** The name, which becomes a field in the same place. */
-function TeamName({ team }: TeamProps) {
+interface RenameFormProps extends TeamProps {
+  onClose: () => void;
+}
+
+function RenameForm({ team, onClose }: RenameFormProps) {
   const { runAction } = useFlow();
-  const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const formRef = useErrorFocus(error);
   const id = useId();
-  const close = () => {
-    setEditing(false);
-    setError(null);
-    // The button comes back with the next render.
-    requestAnimationFrame(() => buttonRef.current?.focus());
-  };
-  if (!editing) {
-    return (
-      <div className="flex min-w-0 items-center gap-1.5">
-        <Heading $level={3} className="truncate">
-          {team.name}
-        </Heading>
-        <Button
-          ref={buttonRef}
-          $size="sm"
-          aria-label="Rename the team"
-          title="Rename the team"
-          onClick={() => setEditing(true)}
-        >
-          <ButtonSlot>
-            <Pencil />
-          </ButtonSlot>
-        </Button>
-      </div>
-    );
-  }
   return (
     <form
       ref={formRef}
       method="post"
-      className="w-full"
+      className="w-80 max-w-full"
       onSubmit={async (event) => {
         event.preventDefault();
         const name = new FormData(event.currentTarget).get("name");
@@ -107,11 +80,11 @@ function TeamName({ team }: TeamProps) {
           setError(text);
           return;
         }
-        close();
+        onClose();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
-        close();
+        onClose();
       }}
     >
       <InputField>
@@ -141,6 +114,48 @@ function TeamName({ team }: TeamProps) {
         {error && <InputError id={`${id}-error`}>{error}</InputError>}
       </InputField>
     </form>
+  );
+}
+
+interface TeamTitleProps extends TeamProps {
+  /** The line below the name. */
+  lead: string;
+}
+
+/** The name of a team as the title of the page. Its owner can change it. */
+export function TeamTitle({ team, lead }: TeamTitleProps) {
+  const isReady = useIsReady();
+  const [editing, setEditing] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const button = (
+    <Button
+      ref={buttonRef}
+      $lightnessPush
+      inert={!isReady}
+      onClick={() => setEditing(true)}
+    >
+      <ButtonSlot>
+        <Pencil />
+      </ButtonSlot>
+      <ButtonLabel>
+        Rename<span className="sr-only"> the team</span>
+      </ButtonLabel>
+    </Button>
+  );
+  const form = (
+    <RenameForm
+      team={team}
+      onClose={() => {
+        setEditing(false);
+        // The button comes back with the next render.
+        requestAnimationFrame(() => buttonRef.current?.focus());
+      }}
+    />
+  );
+  return (
+    <Title lead={lead} end={team.owner && (editing ? form : button)}>
+      {team.name}
+    </Title>
   );
 }
 
@@ -254,10 +269,56 @@ function useSent() {
 }
 
 const personStatus = {
-  member: null,
+  member: "Member",
   invited: "Invited",
   expired: "Invitation expired",
 };
+
+interface SeatRowProps {
+  email: string;
+  kind: PersonAvatarProps["kind"];
+  /** What the person is in the team, or what became of the last action. */
+  state: ReactNode;
+  /** The actions. */
+  children: ReactNode;
+}
+
+/** A person in the table. */
+function SeatRow({ email, kind, state, children }: SeatRowProps) {
+  return (
+    <TableRow>
+      <TableCell header="row" $truncate>
+        <TableCellFrame>
+          <TableCellSlot $kind="box" $size="md" $rowSpan={2}>
+            <PersonAvatar email={email} kind={kind} $size={8} />
+          </TableCellSlot>
+          {/* One line of text beside a slot as tall as two. */}
+          <TableCellContent className="row-span-2 justify-center">
+            <TableCellText $weight="medium" $truncate title={email}>
+              {email}
+            </TableCellText>
+            <TableCellText
+              $weight="normal"
+              $size="sm"
+              $ink={70}
+              className="sm:hidden"
+            >
+              {state}
+            </TableCellText>
+          </TableCellContent>
+        </TableCellFrame>
+      </TableCell>
+      <TableCell className="max-sm:hidden">
+        <Text $ink={70} className="whitespace-nowrap">
+          {state}
+        </Text>
+      </TableCell>
+      <TableCell $fit>
+        <div className="flex items-center justify-end gap-1">{children}</div>
+      </TableCell>
+    </TableRow>
+  );
+}
 
 /** Runs an action, and shows its error above the people. */
 type Act = (action: TeamAction) => Promise<string | null>;
@@ -266,15 +327,6 @@ interface PersonRowProps extends TeamProps {
   person: Person;
   act: Act;
 }
-
-const sentText = (
-  <SlotFrame $p="none" role="status" render={<span />}>
-    <SlotFrameSlot aria-hidden>
-      <Check />
-    </SlotFrameSlot>
-    <SlotFrameText>Sent</SlotFrameText>
-  </SlotFrame>
-);
 
 function PersonRow({ team, person, act }: PersonRowProps) {
   const { runAction } = useFlow();
@@ -287,37 +339,47 @@ function PersonRow({ team, person, act }: PersonRowProps) {
     setSent();
   };
   return (
-    <Row
-      icon={<PersonAvatar email={email} kind={status} $size={8} />}
-      title={email}
-      detail={sent ? sentText : personStatus[status]}
+    <SeatRow
+      email={email}
+      kind={status}
+      state={sent ? "Sent" : personStatus[status]}
     >
+      {/* The state is on the page twice, for a phone and for a wide screen. */}
+      <span role="status" className="sr-only">
+        {sent && `We sent the invitation to ${email}.`}
+      </span>
       {status === "expired" && (
-        <Button $size="sm" $lightnessPush onClick={sendAgain}>
+        // A phone has it in the menu.
+        <Button
+          $size="sm"
+          $lightnessPush
+          onClick={sendAgain}
+          className="max-sm:hidden"
+        >
           Send again<span className="sr-only"> to {email}</span>
         </Button>
       )}
       <RowMenu label={`Actions for ${email}`}>
         {status === "member" ? (
           <>
-            <RowMenuItem onClick={() => setAsking("pass")}>
+            <MenuAction onClick={() => setAsking("pass")}>
               Make owner…
-            </RowMenuItem>
-            <RowMenuItem danger onClick={() => setAsking("remove")}>
+            </MenuAction>
+            <MenuAction danger onClick={() => setAsking("remove")}>
               Remove…
-            </RowMenuItem>
+            </MenuAction>
           </>
         ) : (
           <>
-            <RowMenuItem onClick={sendAgain}>Send again</RowMenuItem>
-            <RowMenuItem
+            <MenuAction onClick={sendAgain}>Send again</MenuAction>
+            <MenuAction
               danger
               onClick={() =>
                 act({ action: "cancel", teamId, invitationId: id })
               }
             >
               Cancel the invitation
-            </RowMenuItem>
+            </MenuAction>
           </>
         )}
       </RowMenu>
@@ -342,7 +404,7 @@ function PersonRow({ team, person, act }: PersonRowProps) {
         confirm="Make owner"
         onConfirm={() => runAction({ action: "pass", teamId, userId: id })}
       />
-    </Row>
+    </SeatRow>
   );
 }
 
@@ -355,24 +417,18 @@ function OwnerRow({ team, act }: OwnerRowProps) {
   if (!user) return null;
   const teamId = team.id;
   return (
-    <Row
-      icon={
-        <PersonAvatar
-          email={user.email}
-          kind={team.seat ? "you" : "expired"}
-          $size={8}
-        />
-      }
-      title={user.email}
-      detail={team.seat ? "You" : "You, without a seat"}
+    <SeatRow
+      email={user.email}
+      kind={team.seat ? "you" : "expired"}
+      state={team.seat ? "Owner" : "Owner, without a seat"}
     >
       {team.seat ? (
         <RowMenu label="Actions for your seat">
-          <RowMenuItem
+          <MenuAction
             onClick={() => act({ action: "remove", teamId, userId: user.id })}
           >
             Free your seat
-          </RowMenuItem>
+          </MenuAction>
         </RowMenu>
       ) : (
         <Button
@@ -384,14 +440,15 @@ function OwnerRow({ team, act }: OwnerRowProps) {
           Take a seat
         </Button>
       )}
-    </Row>
+    </SeatRow>
   );
 }
 
 const order: Person["status"][] = ["invited", "expired", "member"];
 
-function OwnedTeam({ team, current }: TeamProps) {
-  const { mode, runAction } = useFlow();
+/** The people of a team, for its owner. */
+export function PeoplePart({ team }: TeamProps) {
+  const { runAction } = useFlow();
   const [error, setError] = useState<string | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const act: Act = async (action) => {
@@ -405,50 +462,52 @@ function OwnedTeam({ team, current }: TeamProps) {
     (a, b) => order.indexOf(a.status) - order.indexOf(b.status),
   );
   return (
-    <Section
-      step="team"
-      title="Team"
-      icon={<UsersRound />}
-      header={<TeamName team={team} />}
-      done={people.length > 0}
-      current={current}
-      end={
-        // On a path, the license above has the number.
-        mode === "home" && (
-          <Text $size="sm" $ink={70} className="flex-none tabular-nums">
-            {countSeats(team)} of {TEAM_SIZE} seats
-          </Text>
-        )
+    <Part
+      name="team"
+      title="People"
+      detail={
+        <span className="tabular-nums">
+          {countSeats(team)} of {TEAM_SIZE} seats
+        </span>
       }
     >
       <InviteForm team={team} error={inviteError} setError={setInviteError} />
       <FormError>{error}</FormError>
-      <Rows aria-label="People" className="-my-1.5">
-        <OwnerRow team={team} act={act} />
-        {people.map((person) => (
-          <PersonRow key={person.id} team={team} person={person} act={act} />
-        ))}
-      </Rows>
-    </Section>
+      <Table aria-label="People" $borderInline={false}>
+        <TableRowGroup group="head">
+          <TableRow>
+            <TableCell $grow>Person</TableCell>
+            <TableCell className="max-sm:hidden">State</TableCell>
+            <TableCell $fit>
+              <span className="sr-only">Actions</span>
+            </TableCell>
+          </TableRow>
+        </TableRowGroup>
+        <TableRowGroup>
+          <OwnerRow team={team} act={act} />
+          {people.map((person) => (
+            <PersonRow key={person.id} team={team} person={person} act={act} />
+          ))}
+        </TableRowGroup>
+      </Table>
+    </Part>
   );
 }
 
-/** A team of another person, where this one has a seat. */
-function JoinedTeam({ team }: TeamProps) {
+/** Gives up the seat in the team of another person. */
+export function LeaveButton({ team }: TeamProps) {
   const { user, runAction } = useFlow();
   const [asking, setAsking] = useState(false);
   if (!user) return null;
   return (
-    <Section
-      step="team"
-      title={team.name ?? "Team"}
-      icon={<UsersRound />}
-      end={
-        <Button $size="sm" $lightnessPush onClick={() => setAsking(true)}>
-          Leave the team…
-        </Button>
-      }
-    >
+    <>
+      <Button
+        $lightnessPush
+        onClick={() => setAsking(true)}
+        className="justify-center"
+      >
+        Leave the team…
+      </Button>
       <Confirm
         open={asking}
         onClose={() => setAsking(false)}
@@ -460,11 +519,6 @@ function JoinedTeam({ team }: TeamProps) {
           runAction({ action: "remove", teamId: team.id, userId: user.id })
         }
       />
-    </Section>
+    </>
   );
-}
-
-export function TeamSection({ team, current }: TeamProps) {
-  if (team.owner) return <OwnedTeam team={team} current={current} />;
-  return <JoinedTeam team={team} />;
 }

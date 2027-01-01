@@ -1,0 +1,4 @@
+{
+  "title": "Select",
+  "description": "A labeled button that shows the selected fruit and opens a list of four fruits below it, built with ComboboxProvider, ComboboxSelect, ComboboxPopover, and ComboboxItem and styled with the combobox style recipes. Apple is selected at the start, and one fruit is disabled. Use it as the starting point for a choice between a few options, and use a Combobox when typing is faster than looking through the list."
+}

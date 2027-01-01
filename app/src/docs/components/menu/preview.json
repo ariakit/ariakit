@@ -1,0 +1,4 @@
+{
+  "title": "Menu",
+  "description": "A button that opens a menu of four actions below it, built with MenuProvider, MenuButton, Menu, and MenuItem and styled with the popover and combobox item style recipes. One action is disabled, and a MenuSeparator sets the last one apart. Use it as the starting point for a list of actions, and pass an a element to the render prop of an item that is a link."
+}

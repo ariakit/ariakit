@@ -21,6 +21,7 @@ import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { cx } from "clava";
 import { CrosshairBox } from "#app/components/crosshair.react.tsx";
+import { LICENSE_PATH } from "#app/lib/paths.ts";
 import { contentClass } from "./layout.react.tsx";
 import { CONTACT_EMAIL, questions } from "./questions.ts";
 
@@ -59,7 +60,9 @@ export function Faq() {
               Questions
             </Heading>
             <HeadingDescription>
-              Something else? <Link href={contactHref}>Write to us</Link>
+              Something else? Read the{" "}
+              <Link href={LICENSE_PATH}>license agreement</Link>, or{" "}
+              <Link href={contactHref}>write to us</Link>
             </HeadingDescription>
           </div>
         </CrosshairBox>

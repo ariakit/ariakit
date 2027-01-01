@@ -22,6 +22,7 @@ import {
   Droplet,
   Ellipsis,
   Expand,
+  EyeOff,
   FolderClosed,
   Frame,
   GalleryHorizontal,
@@ -53,6 +54,7 @@ import {
   TextQuote,
   ToggleRight,
   Type,
+  Wrench,
 } from "lucide-react";
 
 /**
@@ -73,6 +75,7 @@ export const navIcons = {
   droplet: Droplet,
   ellipsis: Ellipsis,
   expand: Expand,
+  "eye-off": EyeOff,
   "folder-closed": FolderClosed,
   frame: Frame,
   "gallery-horizontal": GalleryHorizontal,
@@ -104,6 +107,7 @@ export const navIcons = {
   "text-quote": TextQuote,
   "toggle-right": ToggleRight,
   type: Type,
+  wrench: Wrench,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof navIcons;

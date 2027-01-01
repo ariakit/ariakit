@@ -20,9 +20,9 @@
   "dependencies": {
     "@ariakit/react": "workspace:*",
     "@ariakit/ui": "workspace:*",
-    "@astrojs/cloudflare": "15.0.0",
+    "@astrojs/cloudflare": "15.0.1",
     "@astrojs/react": "7.1.11",
-    "astro": "7.5.3",
+    "astro": "7.5.4",
     "drizzle-orm": "0.45.4",
     "jose": "6.3.1",
     "lucide-react": "1.96.0",

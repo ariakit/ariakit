@@ -54,10 +54,12 @@ test("the account shows its licenses, its active teams, and its billing", async 
   using client = new DatabaseSync(":memory:");
   const database = await createPeople(client);
   expect(await getPlusAccount(database, person("ada"))).toEqual(empty);
+  const createdAt = new Date("2026-01-02");
   await database.insert(purchase).values([
-    { id: "mine", userId: "ada", grantReason: "A gift" },
+    { id: "mine", userId: "ada", grantReason: "A gift", createdAt },
     {
       id: "active",
+      createdAt,
       userId: "ada",
       stripeAccount: "fz-llc",
       stripePaymentId: "pi_1",
@@ -96,6 +98,7 @@ test("the account shows its licenses, its active teams, and its billing", async 
     .values({ userId: "ada", stripeCustomerId: "cus_ada" });
 
   const adaTeam = { id: "a", license: "team", name: "Ada's team" };
+  const since = createdAt.getTime();
   expect(await getPlusAccount(database, person("ada"))).toEqual({
     ...empty,
     memberships: [
@@ -103,13 +106,14 @@ test("the account shows its licenses, its active teams, and its billing", async 
         ...adaTeam,
         owner: true,
         seat: false,
+        since,
         people: [
           { id: "new", email: "cid@example.com", status: "invited" },
           { id: "old", email: "dee@example.com", status: "expired" },
           { id: "bob", email: "bob@example.com", status: "member" },
         ],
       },
-      { id: "personal", license: "personal" },
+      { id: "personal", license: "personal", since },
     ],
     billing: true,
   });

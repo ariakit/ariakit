@@ -1,0 +1,67 @@
+---
+title: Popover
+icon: message-square-text
+---
+
+## When to use it
+
+Use a `Popover` for content or controls that people open from a button, such as filters or sharing options. It opens next to the button, and people can still use the rest of the page. When they have to finish something before they go on, use a [Dialog](/react/components/dialog/) instead. For a list of actions, use a `Menu`.
+
+A popover is a dialog that finds its own position, so what the [Dialog](/react/components/dialog/) page says about unsaved changes and focus is also true here.
+
+## Open state
+
+`PopoverProvider` keeps the open state, and `PopoverDisclosure` is the button. To control the state yourself, such as to close the popover after people send a form in it, pass `open` and `setOpen` to the provider:
+
+```tsx
+const [open, setOpen] = useState(false);
+
+<PopoverProvider open={open} setOpen={setOpen}>
+  <PopoverDisclosure>Rename</PopoverDisclosure>
+  <Popover>
+    <PopoverHeading>Rename file</PopoverHeading>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        setOpen(false);
+      }}
+    >
+      <input aria-label="Name" />
+      <Button type="submit">Save</Button>
+    </form>
+  </Popover>
+</PopoverProvider>;
+```
+
+## Position
+
+A popover opens below the button. To change the side or the alignment, set `placement` on the provider. When there isn’t enough room, the popover moves to the opposite side, or along the button.
+
+To place the popover next to another element, put that element in a `PopoverAnchor`. Here, it opens below the input and the button together:
+
+```tsx
+<PopoverProvider placement="bottom-start">
+  <PopoverAnchor>
+    <input aria-label="Date" />
+    <PopoverDisclosure>Choose date</PopoverDisclosure>
+  </PopoverAnchor>
+  <Popover aria-label="Calendar">...</Popover>
+</PopoverProvider>
+```
+
+When there is no element to point to, such as for selected text, pass a function to `getAnchorRect` on the popover. It returns the position and the size of the area to open next to.
+
+## Portal
+
+A popover renders where you put it, so an element around it that scrolls or hides its overflow can cut it off. To render it at the end of the page, set `portal`, as in the example. People still reach it from the button with the Tab key.
+
+## Small screens
+
+On a phone, a popover can cover most of the page. Set `modal` to `true` there, so people can’t scroll or use the page behind it.
+
+## Accessibility
+
+- **Name:** a popover has the `dialog` role, and `PopoverHeading` gives it its name. If it has no visible title, set `aria-label` on it. `PopoverDescription` adds a description.
+- **Button:** `PopoverDisclosure` tells assistive technologies that it opens a dialog, and whether the dialog is open.
+- **Focus:** when the popover opens, focus moves to the first control in it. The Escape key closes it and moves focus back to the button. When focus moves to another part of the page, the popover closes too.
+- **Close button:** put a `PopoverDismiss` in the popover, because not everyone has an Escape key or knows that a click outside works.

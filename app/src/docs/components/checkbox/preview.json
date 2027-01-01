@@ -1,0 +1,4 @@
+{
+  "title": "Checkbox",
+  "description": "A checkbox with a label beside it, for an option that people turn on or off. It is a Checkbox inside a native label, so a click on the text works too, and both take their look from the checkbox style recipes. The checkbox keeps its own state. Use it as the starting point for a single checkbox, such as agreeing to terms."
+}

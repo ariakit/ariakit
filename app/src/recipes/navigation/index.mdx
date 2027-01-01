@@ -4,44 +4,80 @@ category: navigation
 icon: compass
 ---
 
-## Overview
+import NavBarDetail from "#app/components/drawing/navigation/bar-detail.react.tsx";
 
-These examples build navigation with the Ariakit UI `Nav` components. Most examples show only the navigation, with placeholders where the rest of the page would be. The Accordion Sections and Top Bar examples use the `Shell` components to show full pages. Open them in a new tab and resize the window to see how they adapt.
+## The bar has a place of its own
 
-The gallery includes a list of links, a list with a brand selection, a top bar, course lessons, a workspace sidebar, a sidebar with collapsible sections and thumbnails, an API reference, a music library, repository tabs, settings tabs on a divider, a feed with links in a segmented control, numbered steps on a guide, a page tree on a guide, and a settings sidebar with compact rows.
+The current link has a surface and heavier text. In a long list, a `bar` makes it easier to find. By default, the bar is outside the link, on the edge of the navigation, where it can cover a line. Try the other places too.
 
-## Components
+<NavBarDetail client:visible />
 
-`Nav` renders a navigation landmark with a list of `NavLink` rows. Set `$layout="horizontal"` for a row that scrolls when the links need more room. The row hides its scrollbar, and its links fade at each end while more links lie that way. With a fine pointer, "Scroll backward" and "Scroll forward" buttons show beside the row, outside the navigation landmark, so the reading and Tab order of the links stay the same. A wrapper holds the navigation and the buttons, paints the surface and the edge of the navigation, and takes `className` and `style`. `buttons={false}` removes the buttons, and `previousButton` and `nextButton` take props, such as `$forceRounded` for round buttons in the Tabs with Counts example.
+Set the place with `$offset`, such as `bar={{ $offset: "inset" }}`. The line comes from `$divider` on `Nav`. In a column, the bar is at the start of the links, so set `$divider="start"` to put the line there too. In a row, both are below the links.
 
-The current link keeps its own surface. Pass `bar` to mark it with a thin bar, or `bar={{ $offset: "halfway" }}` to center the bar between the link and the navigation edge. Set `bar` on a `NavLink` to override the default for that link.
+A `ShellHeader` or a `ShellSidebar` already has a line, so leave `$divider` off there. In a sidebar, set `$cover` on the `Nav`, so it reaches that line. The bar covers the line when both are on the same side. When the line is at the end of the sidebar, use `bar={{ $side: "end" }}`.
 
-Use `bar={{ $offset: "inset" }}` to put the bar inside the current link. In a vertical `Nav`, the icon and label slide toward the inline end to make room for the bar at the inline start, as in the Custom Current Link example.
+When the page changes without a full load, such as with a client-side router, the bar travels from the old link to the new one.
 
-Set `$divider` to draw a line below a horizontal `Nav` or after a vertical one, or `$divider="start"` to draw it above or before the `Nav`. These are the sides of a `bar` with `$side="end"` or `$side="start"`, and a bar on that side covers the line at the default `edge` offset, as in the Section Tabs on a Divider example. The corners on that side turn square, so the line stays straight. A horizontal `Nav` draws the line on its wrapper, so the line runs under the scroll buttons and doesn't fade with the links. In a `ShellHeader`, or in a `ShellSidebar` body that a `Nav` covers, the shell part already draws the edge that the bars of the `Nav` cover, as in the Top Bar example, so leave `$divider` off there.
+## A row keeps its links in place
 
-When the current link changes without a page load, such as with a client-side router, the bar travels from the old link to the new one. The bar that travels is inside the `Nav`, so a horizontal `Nav` that scrolls clips it, and the links keep taking clicks. When a scroll area inside the `Nav`, such as the open section of a filled `NavDisclosureGroup`, hides the old or the new bar, the bar changes at once. With reduced motion or forced colors, the bar changes at once too.
+With `$layout="horizontal"`, the links are in a row, which scrolls when they don’t fit. They fade at its ends, and with a mouse, buttons show there.
 
-Set `aria-current="page"` on the current `NavLink`, or pass `currentUrl` to compare it with the `href`. Put an icon, badge, avatar, shortcut, or thumbnail in a `NavSlot`, and the text in a `NavLinkLabel`. In a horizontal row, the current link uses the normal weight unless it gets its plain text through `text`, as in `<NavLink text="Overview" />`, or through `<NavLinkLabel text="Issues" />` beside slots. The label then reserves the width of the heavier text, so the current link turns heavier without moving the links after it. Wrap a label and a `NavLinkDescription` in `NavLinkContent` to show secondary text below or beside the label.
+The heavier text of the current link is also wider. In a row, that would move all the links after it. So pass the text of each link as `text`, and the link has the width of its heavier text from the start:
 
-A long vertical `Nav` shows its current link. When the `Nav` first shows and when the current link changes, it scrolls the nearest scroll container around the link, such as a sidebar or the open section of a filled `NavDisclosureGroup`, to put the link in the middle. It never scrolls the page or a container with the main content, and a link that is already in view stays where it is. Set `scrollToCurrent={false}` to keep the list where it is, such as in a menu that has to open at its top, or in a list that renders only the rows in view. On a page from the server, the list scrolls once the page hydrates.
+```tsx
+<Nav aria-label="Project" $layout="horizontal" $divider bar>
+  <NavLink href="/overview" currentUrl={pathname} text="Overview" />
+  <NavLink href="/issues" currentUrl={pathname}>
+    <NavLinkLabel text="Issues" />
+    <NavSlot $kind="box">
+      <Badge $round>3</Badge>
+    </NavSlot>
+  </NavLink>
+</Nav>
+```
 
-Set `$kind="segmented"` on a horizontal `Nav` and on its `NavLink` elements to show the links as a segmented control, as in the Segmented Links with an Inverted Thumb example. The current link is the selected segment, and the links stay in a navigation landmark. Set `$invert` on the links to invert only the current one.
+Without `text`, the current link in a row keeps the normal weight.
 
-A `Nav` is a list of links, so it takes the row props of a `List`. `$itemPadding` sets the padding of every link and group label at once, as in the Compact Rows example. `$gap` sets the space between two rows, and `$groupGap` the space between two groups.
+A row can look like tabs, or like a segmented control, with `$kind="segmented"` on `Nav` and on each link. It’s still a navigation: each link opens a page, and the Tab key reaches all of them. When a click only swaps one part of a page, use [Tabs](/react/recipes/tabs/).
 
-Set `ordered` on the `Nav` to render an ordered list and number its top-level links, as in the Numbered Steps on a Guide example. The numbers are the counters of a `List`. They sit in a gutter before the links, so the surface of a link does not cover them. `$markerSize` sets their size, and the `marker` prop of `Nav` and `NavLink` takes `NavLinkMarker` props, such as a color.
+## Four ways to group links
 
-Set `$guide` to `smooth`, `diagonal`, or `rail` to join the links with a guide. For nested links that always show, put a `NavLink` and a `NavList` in a `NavItem`. The guide bends into the nested list, and `$indent` sets how far the nested links move in. The link after the `NavItem` bends out of the nested list. When the nested list ends with another `NavItem`, set `$deepEnd` on the outer one, and the next link bends out of both levels. Set `ordered` on a nested `NavList` to number its links, or `$marker="bullet"` to draw a dot on the guide at each of them, as in the Nested Links on a Bending Guide example. `$bulletSize` sets the size of the dots. The `guide` prop of `Nav` and `NavLink` takes `NavLinkGuide` props, such as an edge color or a line style. The markers and the guide need a vertical `Nav`, and they don't join the rows of a `NavDisclosure`.
+- **A heading:** `NavGroup` with a `NavGroupLabel`, for groups that are short enough to show all the time.
+- **Nested links:** a `NavLink` and a `NavList` in a `NavItem`, for a page with more pages below it. They also show all the time.
+- **A section that opens:** `NavDisclosure`, for links that people don’t always need. With `currentUrl` on its links, the section of the current page opens by itself.
+- **Sections that fill a sidebar:** `NavDisclosure` in a `NavDisclosureGroup`. With `$fill` on the group and on `Nav`, the open section takes the height that the closed ones leave, and its links scroll there.
 
-Set `$guide="tree"` to show the links like the rows of a file tree. The surface of every link has the full width. Only the content of a nested link moves in, after one line for each level above it. The indent and the lines stop at the third level. The lines take the edge color of the `Nav`, and the `bar` of a link stays off them, at the start of the links. The links on the guide have no room for markers, so put an icon or a number in a `NavSlot` instead. The links of a `NavDisclosure` are not on the guide, so they keep their markers. `$indent` takes a number or a length here, not a percentage, which would leave the links out of line. Inside an inline-size container, such as a `ShellSidebar`, a container unit, such as `$indent="10cqi"`, makes the indent follow the width of the container. The Tree Guide with Icons example of the Table of Contents recipe shows these rows.
+For nested links, set `$guide` on `Nav` to join the levels with a line. It can also hold numbers for steps, with `ordered`. The guide needs a vertical `Nav`, and it doesn’t go into a `NavDisclosure`. The [Table of Contents](/react/recipes/table-of-contents/) recipe shows its looks, which are the same here.
 
-With another guide, the `bar` of a link draws on the guide and follows its bends, and the marker of the link fills with the bar color. When the current link changes without a page load, the bar glides along the guide to the new current link. Set `$markerHighlight="ring"` to light up a ring around the marker instead, and `$barWidth` to set the thickness of the bar. A bar with `$side="end"` or `$offset="inset"` stays off the guide. A number or a CSS length as `$offset` also keeps the bar off the guide. For a bar that follows the scroll position of a page, use the `Toc` components, which make the same bar cover the rows of the sections on screen.
+## The current link stays in view
 
-`NavGroup` and `NavGroupLabel` put rows under a small heading. Set `$divider` on a group to draw a line before it, or `$uppercase` on a label to show it in small uppercase letters. `NavDisclosure` shows nested rows in a collapsible section. `NavDisclosureGroup` puts sections in a shared frame with dividers. Set `$fill` on the group and on the `Nav` in a sidebar, and the open section takes the height that the closed sections leave and scrolls its own rows.
+In a sidebar with many links, the current one can be out of view. So a vertical `Nav` scrolls the sidebar until that link is in the middle, when it first shows and each time the current link changes. The page doesn’t move, and a link that’s already in view stays where it is. On a page from the server, the sidebar scrolls once the page hydrates.
+
+Set `scrollToCurrent={false}` for a list that has to open at its top, such as in a menu, or for one that renders only the rows in view.
+
+## More links fit in the same height
+
+Set the space once on `Nav`, not on each link:
+
+```tsx
+<Nav
+  aria-label="Settings"
+  list={false}
+  $itemPadding={1}
+  $gap={0.5}
+  $groupGap={3}
+>
+  …
+</Nav>
+```
+
+`$itemPadding` is the padding of the links and the group labels, `$gap` is the space between two links, and `$groupGap` is the space between two groups. The space between two links belongs to the second one, so a click there works too.
 
 ## Accessibility
 
-Give each `Nav` a name with `aria-label` or `aria-labelledby`, because a page can have more than one navigation landmark. A `Nav` inside a `Nav` landmark or a `ShellSidebar` with `landmark="nav"` renders a `div`, so the rows don't repeat the landmark around them. Leave that `Nav` without a name, because a name keeps its own landmark. When the landmark around it renders outside the React tree, such as an Astro sidebar around an island, set `landmark={false}` on the `Nav`.
-
-A `NavLinkDescription` becomes the accessible description of its link, so the label and the slots name the link and the description adds detail. A link that shows only an icon still needs a name.
+- **Name:** give each `Nav` an `aria-label` that says what it’s for, such as “Docs”. A page often has more than one navigation, and screen readers list them by name.
+- **Current page:** pass the URL of the page as `currentUrl` to each link, or set `aria-current="page"` on the current one. The look of the current link follows it, so screen readers get the same information.
+- **A `Nav` in a navigation:** a `Nav` in another `Nav`, or in a `ShellSidebar` with `landmark="nav"`, renders a `div`, so screen readers don’t find two for the same links. Don’t name it, because a name brings its own `nav` element back. When the outer one is outside the React tree, such as around an Astro island, set `landmark={false}`.
+- **Description:** a `NavLinkDescription` describes its link, and the rest of the content names it. So put a detail there, such as the number of examples, to keep the name short.
+- **Icons:** a link with only an icon needs an `aria-label`.
+- **Motion:** for people who prefer reduced motion, the bar changes its place at once.

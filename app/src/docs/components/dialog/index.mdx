@@ -1,0 +1,113 @@
+---
+title: Dialog
+icon: app-window
+---
+
+## When to use it
+
+Use a `Dialog` for a short task or a question that people finish or close before they go on with the page, such as a small form or a confirmation. A dialog interrupts people, so when they can go on without an answer, show the content on the page instead.
+
+For complete examples, such as a form, a confirmation, or a side sheet, see the [Dialog recipe](/react/recipes/dialog/).
+
+## Open state
+
+The example keeps the open state in `useState`. `onClose` runs when something asks the dialog to close, such as the Escape key, a click outside, or a `DialogDismiss` button. The state can also come from another place, such as the URL.
+
+When only a button opens the dialog, `DialogProvider` can keep the state for you, and `DialogDisclosure` is the button:
+
+```tsx
+<DialogProvider>
+  <DialogDisclosure>Show modal</DialogDisclosure>
+  <Dialog>
+    <DialogHeading>Success</DialogHeading>
+    <DialogDismiss>OK</DialogDismiss>
+  </Dialog>
+</DialogProvider>
+```
+
+A closed dialog stays in the page, but hidden, so a form in it keeps its values. To start again each time, set `unmountOnHide` on the dialog.
+
+## Modal and non-modal
+
+A dialog is modal by default. While it’s open, people can’t use or scroll the page behind it, and a backdrop covers the page.
+
+When people need the page while the dialog is open, set `modal` to `false`. A click outside still closes the dialog, so set `hideOnInteractOutside` to `false` too:
+
+```tsx
+<Dialog
+  modal={false}
+  hideOnInteractOutside={false}
+  open={open}
+  onClose={() => setOpen(false)}
+>
+  <DialogHeading>Upload in progress</DialogHeading>
+  <DialogDismiss>Hide</DialogDismiss>
+</Dialog>
+```
+
+A modal dialog renders at the end of the page, so it shows above the other content, unless that content has a `z-index`. A non-modal dialog renders where you put it, unless you set `portal`.
+
+## Unsaved changes
+
+To keep the dialog open, call `event.preventDefault()` in `onClose`. For example, when a form has unsaved changes, you can open a second dialog that asks what to do with them:
+
+```tsx
+<Dialog
+  open={open}
+  autoFocusOnShow={!warningOpen}
+  onClose={(event) => {
+    if (value) {
+      event.preventDefault();
+      setWarningOpen(true);
+    } else {
+      setOpen(false);
+    }
+  }}
+>
+  <DialogHeading>New post</DialogHeading>
+  <textarea
+    aria-label="Post"
+    value={value}
+    onChange={(event) => setValue(event.target.value)}
+  />
+  <DialogDismiss>Cancel</DialogDismiss>
+
+  <Dialog open={warningOpen} onClose={() => setWarningOpen(false)}>
+    <DialogHeading>Discard this post?</DialogHeading>
+    <DialogDismiss>Keep editing</DialogDismiss>
+    <DialogDismiss
+      onClick={() => {
+        setValue("");
+        setOpen(false);
+      }}
+    >
+      Discard
+    </DialogDismiss>
+  </Dialog>
+</Dialog>
+```
+
+When the second dialog closes, `autoFocusOnShow` changes back to `true`, which moves focus to the post again.
+
+Put the second dialog inside the first one, so the first one stays open behind it. The same goes for other popups that open from a dialog, such as a `Menu`.
+
+## Focus
+
+When the dialog opens, focus moves to the first control in it. To start on another one, set `autoFocus` on an Ariakit component, such as `Button` or `Focusable`, or pass a ref to the `initialFocus` prop of the dialog:
+
+```tsx
+<Dialog open={open} onClose={() => setOpen(false)}>
+  <DialogHeading>New post</DialogHeading>
+  <DialogDismiss />
+  <Focusable autoFocus render={<textarea aria-label="Post" />} />
+</Dialog>
+```
+
+When the dialog closes with the Escape key or a `DialogDismiss` button, focus goes back to the element that opened it. When that element goes away, such as the button of a deleted item, pass a ref to another element to the `finalFocus` prop. Focus then goes there each time, so leave the prop unset when the person cancels.
+
+## Accessibility
+
+- **Name:** `DialogHeading` gives the dialog its name, which screen readers announce when it opens. If the dialog has no visible title, set `aria-label` on it.
+- **Description:** `DialogDescription` adds a description to the name. Keep it short, because screen readers read it all at once.
+- **Close button:** put a `DialogDismiss` in the dialog, because not everyone has an Escape key or knows that a click outside works. Without children, it shows an icon with the name “Dismiss popup”.
+- **Alert dialog:** when the dialog needs an answer before people go on, such as before a delete, set its `role` to `alertdialog` and `hideOnInteractOutside` to `false`.

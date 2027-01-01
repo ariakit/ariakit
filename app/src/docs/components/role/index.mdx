@@ -1,0 +1,29 @@
+---
+title: Role
+icon: code-xml
+---
+
+## When to use it
+
+The Ariakit components have a `render` prop that changes their element. Use `Role` to give the same prop to your own components, such as the `Tag` above.
+
+`Role` has no behavior of its own. For an element that people click, use [`Button`](/react/components/button/), and for a part of a widget, such as a dialog or a menu, use the component of that widget.
+
+## The render prop
+
+The second tag passes a link to `render`, so the `Tag` is an `a` element in place of a `span`. The element gets the props of the `Tag` too, such as its class names and its text. When both have an event handler, such as `onClick`, both run. For most other props, the one on the element wins.
+
+The element can also be a component, such as the link of your router. That component has to pass its props and its `ref` to the element that it renders:
+
+```tsx
+<Tag render={<Link to="/releases" />}>Releases</Tag>
+```
+
+## Default element
+
+`Role` renders a `div`. To start from another HTML element, add its name, as in `Role.span`, `Role.section`, or `Role.ul`.
+
+## Accessibility
+
+- **Role:** in spite of its name, `Role` doesn’t set a role. The element gives it, such as the link role of an `a` element with an `href`. When no HTML element fits, set the `role` prop.
+- **Keyboard:** the element also decides what the keyboard does. An `a` element with an `href` works with the Tab key and Enter, but a `div` with `onClick` works only with the mouse.

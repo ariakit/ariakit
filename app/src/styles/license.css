@@ -8,12 +8,13 @@
  */
 
 :root {
-  --color-team: oklch(from var(--color-brand) l c 293);
+  --color-team: oklch(from var(--color-brand) l 0.21 293);
 }
 
-/* Team is purple in the prices and in the checkout, so that the two licenses are
-   not the same at a glance. Everything in the element with the brand color
-   follows, such as a button. */
+/* Team is purple in the prices, and on the whole page of a purchase or an account
+   with that license, so that the two licenses are not the same at a glance.
+   Everything in the element with the brand color follows, such as a button or the
+   logo. */
 [data-license="team"] {
   --color-brand: var(--color-team);
 }

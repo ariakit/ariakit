@@ -90,12 +90,10 @@ const cssTextPattern =
 
 /** Without what a formatter can change in the value of a property. */
 function cleanCssValue(text: string) {
-  return (
-    text
-      // Prettier writes `size* 2` for `size * 2` in a function.
-      .replace(/ ?([*/]) ?/g, "$1")
-      .replace(/#[\da-f]{3,8}\b/gi, (color) => color.toLowerCase())
-  );
+  return text
+    // Prettier writes `size* 2` for `size * 2` in a function.
+    .replace(/ ?([*/]) ?/g, "$1")
+    .replace(/#[\da-f]{3,8}\b/gi, (color) => color.toLowerCase());
 }
 
 /** Without the spaces around the signs of a selector or a condition. */

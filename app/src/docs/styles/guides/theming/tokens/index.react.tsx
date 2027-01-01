@@ -22,7 +22,7 @@ import { Stage } from "#app/components/drawing/stage.react.tsx";
 
 interface ThemeStyle extends CSSProperties {
   "--color-canvas": string;
-  "--color-primary": string;
+  "--color-brand": string;
   "--radius-card": string;
 }
 
@@ -56,10 +56,10 @@ export default function ThemeTokens() {
     };
   }, [colors]);
   const canvasColor = `oklch(${canvas}% 0.01 ${hue})`;
-  const primaryColor = `oklch(60% 0.17 ${hue})`;
+  const brandColor = `oklch(60% 0.17 ${hue})`;
   const style: ThemeStyle = {
     "--color-canvas": canvasColor,
-    "--color-primary": primaryColor,
+    "--color-brand": brandColor,
     "--radius-card": `${radius}px`,
   };
   const values = [
@@ -77,7 +77,7 @@ export default function ThemeTokens() {
               lines={[
                 { code: "@theme {" },
                 { code: `--color-canvas: ${canvasColor};`, depth: 1 },
-                { code: `--color-primary: ${primaryColor};`, depth: 1 },
+                { code: `--color-brand: ${brandColor};`, depth: 1 },
                 { code: `--radius-card: ${radius}px;`, depth: 1 },
                 { code: "}" },
               ]}
@@ -110,7 +110,7 @@ export default function ThemeTokens() {
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="text-base font-medium">New project</span>
-                <span className="ak-layer ak-layer-primary ak-layer-mix-15 ak-frame ak-frame-full/1 px-2.5 text-xs">
+                <span className="ak-layer ak-layer-brand ak-layer-mix-15 ak-frame ak-frame-full/1 px-2.5 text-xs">
                   Beta
                 </span>
               </div>
@@ -120,13 +120,13 @@ export default function ThemeTokens() {
               <div className="flex items-center justify-between gap-3">
                 <span
                   data-link
-                  className="ak-text ak-text-primary underline underline-offset-4"
+                  className="ak-text ak-text-brand underline underline-offset-4"
                 >
                   Learn more
                 </span>
                 <span
                   data-button
-                  className="ak-layer ak-layer-primary ak-layer-contrast ak-frame ak-frame-(--radius-card) ak-frame-p-2 px-4 font-medium"
+                  className="ak-layer ak-layer-brand ak-layer-contrast ak-frame ak-frame-(--radius-card) ak-frame-p-2 px-4 font-medium"
                 >
                   Create
                 </span>

@@ -1,0 +1,4 @@
+{
+  "title": "Form",
+  "description": "A form with a name and an email address, built with useFormStore, Form, FormLabel, FormInput, FormError, and FormSubmit. Both fields are required, and the messages of the browser show under them in FormError. After a valid submit, the form resets, and a status text says who was added. Use it as the starting point for a form with validation."
+}

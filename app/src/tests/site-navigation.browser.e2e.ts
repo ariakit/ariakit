@@ -31,12 +31,17 @@ async function getBox(locator: Locator) {
 
 type SiteNavigation = Awaited<ReturnType<typeof openSiteNavigation>>;
 
+/** Whether a link is in full between the rows above and below its section. */
+async function isBetweenRows(link: Locator, above: Locator, below: Locator) {
+  const box = await getBox(link);
+  const start = await getBox(above);
+  const end = await getBox(below);
+  return box.top >= start.bottom && box.bottom <= end.top;
+}
+
 /** Whether the first page of the recipes is between the two stacks. */
-async function hasFirstRecipeInView(site: SiteNavigation) {
-  const row = await getBox(site.recipes);
-  const link = await getBox(site.getLink("App Shell"));
-  const pricing = await getBox(site.pricing);
-  return link.top >= row.bottom && link.bottom <= pricing.top;
+function hasFirstRecipeInView(site: SiteNavigation) {
+  return isBetweenRows(site.getLink("App Shell"), site.recipes, site.pricing);
 }
 
 /** Waits until no section opens or closes and the list does not scroll. */
@@ -89,8 +94,10 @@ test("site navigation shows the pages of a section that opens out of view", asyn
   // All pages of the first section are above the list.
   await site.list.evaluate((element) => element.scrollTo(0, 5000));
   await site.components.click();
-  const separator = site.getLink("Separator");
-  await expect(separator).toBeInViewport({ ratio: 1 });
+  const firstPage = site.getLink("Button");
+  await expect
+    .poll(() => isBetweenRows(firstPage, site.components, site.styles))
+    .toBe(true);
   // The button of the last section sticks at the end once the ones before it
   // are open, and its pages are below the list.
   await site.recipes.click();

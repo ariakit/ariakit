@@ -1,0 +1,4 @@
+{
+  "title": "Collection",
+  "description": "A list of fruits with the number of fruits above it, which changes when a button shows more of them. Each fruit is a CollectionItem, so it adds itself to the store of useCollectionStore, and useStoreState reads the number from renderedItems. Use it as the starting point for a parent that has to know which items its children render."
+}

@@ -1,0 +1,54 @@
+---
+title: Toolbar
+icon: wrench
+---
+
+## When to use it
+
+Use a `Toolbar` for three or more controls that belong together, such as the ones of a text editor. The Tab key goes to the toolbar once, and the arrow keys move between its controls. So people who use a keyboard can get past it in one step.
+
+## Other controls
+
+A `ToolbarItem` is a button. To put another component in the toolbar, such as a `MenuButton` or a `ComboboxSelect`, pass a `ToolbarItem` to its `render` prop:
+
+```tsx
+<Toolbar aria-label="Text">
+  <ToolbarItem>Clear formatting</ToolbarItem>
+  <ComboboxProvider defaultSelectedValue="Left">
+    <ComboboxSelect aria-label="Alignment" render={<ToolbarItem />} />
+    <ComboboxPopover aria-label="Alignment">
+      <ComboboxItem value="Left" />
+      <ComboboxItem value="Center" />
+      <ComboboxItem value="Right" />
+    </ComboboxPopover>
+  </ComboboxProvider>
+</Toolbar>
+```
+
+For an HTML element, such as a text field, pass the element to the item instead:
+
+```tsx
+<ToolbarItem render={<input aria-label="Font size" />} />
+```
+
+When a text field gets the focus, all of its text is selected, and the Left and Right arrow keys go on to another control. Once people type or place the caret, these two keys move through the text first, and leave the field only from its start or its end.
+
+## Orientation
+
+A toolbar is horizontal by default. When its controls are in a column, set `orientation` to `vertical`, so the Up and Down arrow keys move between them. Each `ToolbarSeparator` then becomes horizontal. The prop doesn’t change the layout, so your styles have to match it.
+
+## Disabled items
+
+The arrow keys skip a disabled item, such as Redo in the example. When people should know that the control exists, add `accessibleWhenDisabled`, as on a [Button](/react/components/button/#disabled-buttons):
+
+```tsx
+<ToolbarItem disabled accessibleWhenDisabled>
+  Redo
+</ToolbarItem>
+```
+
+## Accessibility
+
+- **Name:** give the toolbar an `aria-label` that says what its controls are for.
+- **Keyboard:** the Left and Right arrow keys move between the items, and go from the last one to the first. Home and End go to the first and the last item. When people come back with the Tab key, the focus goes to the item that they left.
+- **State:** when an item turns something on and off, such as Bold, set `aria-pressed` to `true` or `false`, as in the [Toggle Button](/react/recipes/toggle-button/) recipe.

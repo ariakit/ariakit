@@ -186,7 +186,7 @@ export function BotCheck() {
     };
 
     prepare();
-    takeToken = async () => {
+    const takeNextToken = async () => {
       if (Date.now() >= expiresAt) {
         prepare();
       }
@@ -199,8 +199,13 @@ export function BotCheck() {
         setWaitingRequests((count) => count - 1);
       }
     };
+    takeToken = takeNextToken;
     return () => {
-      takeToken = null;
+      // The next step of a form can have its own check already, while this one
+      // still fades out.
+      if (takeToken === takeNextToken) {
+        takeToken = null;
+      }
       controller.abort();
     };
   }, []);

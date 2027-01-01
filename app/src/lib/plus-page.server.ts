@@ -35,7 +35,7 @@ import {
   getPlaceHref,
   getPlacePath,
   getSignInStep,
-  getSitePath,
+  isFromSite,
   readPlace,
   readPlaceParams,
 } from "./plus-place.ts";
@@ -109,7 +109,6 @@ function getFailedPage(astro: AstroGlobal, view: PlusView): ServedPage {
   const { url } = astro;
   return {
     origin: url.origin,
-    sitePath: null,
     now: Date.now(),
     place: view === "account" ? { view } : { view: "signIn", step: "email" },
     params: {},
@@ -244,7 +243,6 @@ async function readPlusPage(
   // A visitor sees the page about Ariakit Plus at the address of the account.
   const isLanding = view === "account" && !user;
   const referrer = request.headers.get("referer");
-  const sitePath = getSitePath(referrer, url.origin, !!user);
   const signIn = readSignIn(cookies);
   let signInError: SignInError | null = null;
   const account = user && (await readPlusAccount(user));
@@ -256,7 +254,7 @@ async function readPlusPage(
     email: signIn.email || null,
     codeSent: signIn.sentAt != null,
     hasAccess: !!memberships.length || !!account?.invitations.length,
-    fromSite: !!sitePath,
+    fromSite: isFromSite(referrer, url.origin),
     owned: owned?.license ?? null,
   };
 
@@ -324,7 +322,6 @@ async function readPlusPage(
   }
   return {
     origin: url.origin,
-    sitePath,
     now: Date.now(),
     place: open.place,
     params,

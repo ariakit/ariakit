@@ -7,17 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import * as ak from "@ariakit/react";
-import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
-import {
-  Button,
-  ButtonLabel,
-  ButtonSlot,
-} from "@ariakit/ui/components/button.ariakit.react";
-import {
-  Disclosure,
-  DisclosureContent,
-} from "@ariakit/ui/components/disclosure.ariakit.react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Glider } from "@ariakit/ui/components/glider.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import {
@@ -29,9 +19,7 @@ import {
   TabSlot,
 } from "@ariakit/ui/components/tabs.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { ChevronDown, Laptop } from "lucide-react";
 import { useState } from "react";
-import { McpIcon } from "#app/icons/mcp.react.tsx";
 import { getClientNameOnSystem } from "#app/lib/cli.ts";
 import type { InstallPart } from "#app/lib/install.ts";
 import { getInstallGuide } from "#app/lib/install.ts";
@@ -44,9 +32,10 @@ import {
 } from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 import { AgentIcon } from "./agent-icons.react.tsx";
 import { FormError } from "./fields.react.tsx";
-import { restoreFocus, useFlow } from "./flow.react.tsx";
-import { useTimeZone } from "./parts.react.tsx";
-import { Row, Rows, Section } from "./section.react.tsx";
+import { useFlow } from "./flow.react.tsx";
+import { restoreFocus } from "./focus.ts";
+import { useDateFormat, useTimeZone } from "./parts.react.tsx";
+import { Part } from "./section.react.tsx";
 
 /** The first thing to copy or to open. The guide has the rest. */
 function getMainStep({ blocks }: InstallPart) {
@@ -91,7 +80,8 @@ function AgentStep({ agent }: { agent: InstallPart }) {
   );
 }
 
-function Agents() {
+/** The first step for each agent. */
+export function Agents() {
   const { page } = useFlow();
   const agents = getAgents(page.origin);
   return (
@@ -124,17 +114,8 @@ function Agents() {
 function useLoginTexts() {
   const { page } = useFlow();
   const zone = useTimeZone();
-  const timeZone = zone ?? "UTC";
-  const day = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    month: "short",
-    day: "numeric",
-  });
-  const time = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const day = useDateFormat({ month: "short", day: "numeric" });
+  const time = useDateFormat({ hour: "numeric", minute: "2-digit" });
   return ({ createdAt, lastUsedAt }: Login) => {
     const used = day.format(lastUsedAt);
     const signedIn = `Signed in on ${day.format(createdAt)}`;
@@ -147,13 +128,11 @@ function useLoginTexts() {
 }
 
 /**
- * Connects the agents of a person with the MCP server. All of them on one
- * machine share a sign-in, so the list has machines.
+ * The machines where a program uses the account. All agents on one machine
+ * share a sign-in.
  */
-export function ConnectSection({ current }: { current?: boolean }) {
+function Machines() {
   const { account, reload } = useFlow();
-  const { logins } = account;
-  const connected = logins.length > 0;
   const [error, setError] = useState<string | null>(null);
   const getLoginTexts = useLoginTexts();
   const signOut = async (id: string) => {
@@ -162,71 +141,58 @@ export function ConnectSection({ current }: { current?: boolean }) {
     await reload();
     restoreFocus("connect");
   };
-  if (!connected) {
-    return (
-      <Section
-        step="connect"
-        title="Connect your agent"
-        label="Agent"
-        current={current}
-        icon={<McpIcon />}
-      >
-        <Text $ink={70} render={<p />} className="-mt-3">
-          It gets our examples and components, and so does your terminal.
-        </Text>
-        <Agents />
-      </Section>
-    );
-  }
   return (
-    <Disclosure $p="none" $rounded="none" className="w-full">
-      <Section
-        step="connect"
-        title="Machines"
-        icon={<McpIcon />}
-        end={
-          <Button $size="sm" $lightnessPush render={<ak.Disclosure />}>
-            <ButtonLabel>Connect another</ButtonLabel>
-            <ButtonSlot className="transition-[rotate] duration-200 in-aria-expanded:rotate-180">
-              <ChevronDown />
-            </ButtonSlot>
-          </Button>
-        }
-      >
-        <div>
-          <DisclosureContent body={<div className="pb-5" />}>
-            <Agents />
-          </DisclosureContent>
-          <FormError>{error}</FormError>
-          <Rows aria-label="Machines" className="-my-1.5">
-            {logins.map((login) => {
-              const { id, system } = login;
-              const name = getClientNameOnSystem(system);
-              const { used, signedIn } = getLoginTexts(login);
-              return (
-                <Row
-                  key={id}
-                  icon={
-                    <Avatar $size={8} $rounded="lg">
-                      <Laptop />
-                    </Avatar>
-                  }
-                  title={<span title={signedIn}>{name}</span>}
-                  detail={used}
-                >
-                  <Button $size="sm" onClick={() => signOut(id)}>
-                    Sign out
-                    <span className="sr-only">
-                      {" "}
-                      {name}. {signedIn}
-                    </span>
-                  </Button>
-                </Row>
-              );
-            })}
-          </Rows>
-        </div>
-      </Section>
-    </Disclosure>
+    <div className="grid grid-cols-1 gap-4">
+      <FormError>{error}</FormError>
+      <ul aria-label="Machines" className="grid grid-cols-1">
+        {account.logins.map((login) => {
+          const name = getClientNameOnSystem(login.system);
+          const { used, signedIn } = getLoginTexts(login);
+          return (
+            <li
+              key={login.id}
+              className="flex items-center justify-between gap-4 py-3.5 shadow-[0_-1px_0_var(--ak-edge)] last:pb-0"
+            >
+              <span className="grid min-w-0">
+                <span title={signedIn} className="truncate font-medium">
+                  {name}
+                </span>
+                <Text $size="sm" $ink={70}>
+                  {used}
+                </Text>
+              </span>
+              <Button
+                $size="sm"
+                $lightnessPush
+                onClick={() => signOut(login.id)}
+              >
+                Sign out
+                <span className="sr-only">
+                  {" "}
+                  {name}. {signedIn}
+                </span>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Connects the agents of a person, and shows where they are connected. */
+export function ConnectPart() {
+  const { account } = useFlow();
+  const connected = account.logins.length > 0;
+  return (
+    <Part
+      name="connect"
+      title={connected ? "Your agent" : "Connect your agent"}
+      detail="It gets our examples and components."
+      className="flex-1"
+    >
+      <Agents />
+      {connected && <Machines />}
+    </Part>
   );
 }

@@ -1,0 +1,4 @@
+{
+  "title": "Radio",
+  "description": "A labeled group of three options of which people pick one, built with RadioProvider, RadioGroup, RadioGroupLabel, and Radio, and styled with the radio style recipes. No option is checked at first, and the provider keeps the value of the checked one. Use it as the starting point for a choice between a few options."
+}

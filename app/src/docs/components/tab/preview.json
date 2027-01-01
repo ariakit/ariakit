@@ -1,0 +1,4 @@
+{
+  "title": "Tab",
+  "description": "Three tabs in a TabList, and a TabPanel for each one, with the second tab selected at first. Each tab has an id, and its panel has the same id in tabId. The styles are the tabs, tabList, tab, and tabPanels style recipes, which join the selected tab and its panel. Use it as the starting point for a few panels in the same place."
+}

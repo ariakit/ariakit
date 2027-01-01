@@ -1,0 +1,36 @@
+---
+title: Focusable
+icon: scan
+---
+
+## When to use it
+
+Controls such as [`Button`](/react/components/button/) and `Checkbox` are already focusable, so use them first. Use `Focusable` for an element that needs the focus but has no component of its own, such as the scrollable area above. People who use a keyboard need the focus in it before they can scroll it with the arrow keys. `Focusable` doesn’t make the area scroll, so your styles have to limit its height and set its `overflow` to `auto`.
+
+If the element does something on a click, use `Button` instead, or [`Command`](/react/components/command/) when it isn’t a button.
+
+## Keyboard focus
+
+`onFocusVisible` runs when people move the focus to the element with the keyboard, or press a key while it has the focus. The example uses it to show a hint that people with a mouse don’t need, and `onBlur` to hide it again.
+
+In a text field, it also runs on a click, because people use the keyboard there next.
+
+## Focus on mount
+
+With `autoFocus`, the element takes the focus when it mounts. For example, when people press Edit and a field takes the place of a title, they can type at once:
+
+```tsx
+<Focusable autoFocus render={<input aria-label="Title" />} />
+```
+
+In a dialog, it sets [where the focus starts](/react/components/dialog/#focus).
+
+## Disabled state
+
+The `disabled` prop works on any element, also on one without a native `disabled` attribute, such as a link. To keep the element within reach of the Tab key, add `accessibleWhenDisabled`, as with [disabled buttons](/react/components/button/#disabled-buttons).
+
+## Accessibility
+
+- **Role and name:** `Focusable` is a `div` and adds neither. Set both, such as `role` and `aria-label` in the example, so that screen readers can say what has the focus.
+- **Keyboard:** people reach the element with the Tab key. What other keys do is up to you and the browser.
+- **Tab stops:** each focusable element is one more press of the Tab key. Don’t make text focusable if people only read it and don’t have to scroll it, because screen readers reach it without the focus.

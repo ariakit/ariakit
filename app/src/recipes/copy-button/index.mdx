@@ -4,23 +4,17 @@ category: content
 icon: copy
 ---
 
-## Overview
+import WidthDetail from "#app/components/drawing/copy-button/width-detail.react.tsx";
 
-These examples build copy-to-clipboard buttons with the Ariakit UI `CopyButton` component. A click copies a text and reports the result. After a short time, the button offers to copy again.
+## The button keeps its width
 
-The gallery starts with an icon button beside a code. Then it shows buttons with visible labels, color buttons with a swatch and a value, one color in several formats, and a split button that copies a table in several formats. After them come a button inside a read-only field and a button on a code block. The last two examples read the text at the moment of the click and change the feedback.
+“Copied” takes the place of the label for a moment. The two texts aren’t equally long, so the button would change its width and move what’s beside it. To prevent this, both texts are always in the button, and only one shows. The longer one sets the width. The icon stays still, and the spaces before and after the shorter text grow together. Press the button to see it.
 
-## Components
+<WidthDetail client:visible />
 
-`CopyButton` extends `Button` and has no style recipe of its own, so the `button` variants work. Set `$kind`, `$layer`, `$border`, or `$size` as you would on a `Button`. It replaces the native `value` attribute of the button, and it has no `recipe` prop.
+A failed copy shows a third text, “Couldn’t copy”. When it’s the longest one, the button gets wider, and it keeps that width until the next copy.
 
-Set the text to copy in `value`. A function runs on each click, for text that only exists at that moment, such as `location.href` or the content of an editor. It must return a string right away, because Safari rejects a copy that waits for a promise. If you need to load the text first, load it before the person can click the button.
-
-Without children, the button shows only an icon. `label` names it and goes in its tooltip, and it defaults to "Copy". Set `tooltip` to pass props to the `Tooltip`, such as `placement`.
-
-Children become a visible label, and the button has no tooltip. The feedback shows in place of the label. The `$stack` variant of `ButtonLabel` keeps both texts in one place, so the button keeps its width after a copy. A failed copy can change the width, because its text takes the place of the copied text. The button then keeps that width until the next copy.
-
-The shorter text has free space around it. `$stack` keeps the icon still, and the spaces on both sides of the text grow by the same factor. The button then keeps the proportions that it has around the longer text. When the gap is as wide as the icon, the space at the other side starts to grow twice as fast, so the text moves toward the middle of the button. In a much wider button, it stops there. Use `$stack` in your own buttons when the label or the icon changes. Put each text in an element, and set `data-show` on the text and the icon that apply now:
+This is the `$stack` variant of `ButtonLabel` and `ButtonSlot`. Use it in your own buttons when the label or the icon changes:
 
 ```tsx
 <Button onClick={save}>
@@ -35,18 +29,14 @@ The shorter text has free space around it. `$stack` keeps the icon still, and th
 </Button>
 ```
 
-The icon changes to a check after a copy and to an X after a failed copy. `$stack` also animates the change of the icon and of the text. If the person prefers reduced motion, they change at once. `copiedLabel` and `failedLabel` set the feedback text, and `feedbackDuration` sets how long it stays. Each copy restarts this time.
+## The result shows in the button
 
-To put the icon in another place, or to add other parts of a `Button`, set `parts={false}`. The button then renders its children as they are. Place `CopyButtonIcon` and `CopyButtonLabel` where the feedback belongs:
+The icon changes to a check, or to an X after a failed copy. A button without a label shows the text in its tooltip. After two seconds, it offers to copy again.
+
+Keep the value in view when you can, so people see what they copied. Set `parts={false}` to place the parts yourself. The result takes the place of `CopyButtonLabel` only, so the value below it stays:
 
 ```tsx
 <CopyButton value="#4f46e5" parts={false} $border>
-  <ButtonSlot $kind="thumbnail" $aspect="square" $rowSpan={2}>
-    <span
-      className="forced-color-adjust-none"
-      style={{ backgroundColor: "#4f46e5" }}
-    />
-  </ButtonSlot>
   <ButtonContent>
     <CopyButtonLabel>
       <span className="sr-only">Copy </span>
@@ -58,9 +48,19 @@ To put the icon in another place, or to add other parts of a `Button`, set `part
 </CopyButton>
 ```
 
-`CopyButtonLabel` is the text that the feedback replaces. Everything else stays, such as the value in the example above, so the button can tell what it copied. Always include a `CopyButtonLabel`. The children name the button, screen readers skip the icon, and `label` has no effect on a button with children.
+## The text can wait for the click
 
-To copy from another control, such as the list of a split button, press the copy button with its `ref`. The copy button then copies its own `value` and reports the result in one place. If the control also changes the value, render the change first with `flushSync`:
+The text of a field, or the address of the page, can change after the button shows. Pass a function as the `value`, and it runs on each click:
+
+```tsx
+<CopyButton value={() => ref.current?.value ?? ""}>Copy note</CopyButton>
+```
+
+The function has to return the text right away, because Safari rejects a copy that waits for a promise. If the text comes from a server, load it before people can press the button.
+
+## Another control can start the copy
+
+In a split button, a choice in the list changes the format and copies at once. Let the list press the copy button, so the result always shows in the same place:
 
 ```tsx
 flushSync(() => setFormat("JSON"));
@@ -68,12 +68,11 @@ copyRef.current?.focus();
 copyRef.current?.click();
 ```
 
+`flushSync` renders the new format first, so the button copies that one. Move the focus too. A list that closes returns the focus to the arrow, and the result would show in a button that the person isn’t on.
+
 ## Accessibility
 
-The feedback also becomes the accessible name of the button while it shows, so a screen reader can read the result on the focused button. Screen readers differ in how they announce a name change, so some may not read it. Touch screens don't show tooltips, so on an icon button the icon is the only visible feedback there.
-
-Name the button after what it copies when the page has more than one, such as "Copy link" or "Copy API key". A name of "Copy" alone tells a screen reader user nothing about the target. To keep a short visible label, put the rest of the name in visually hidden text, as in the Visible Labels example. A name from `aria-label` stays during the feedback, so screen readers don't get the result from it.
-
-When another control starts the copy, move the focus to the copy button, as the split button does. A screen reader then reads the name of the focused button, which has the result. A list that closes would return the focus to the arrow, and the result would show in a button that the person isn't on.
-
-The Clipboard API needs a secure context and permission from the browser. If the browser refuses, the button reports the failure. Keep the text visible and selectable when you can, so that people can still copy it by hand.
+- **Result:** while it shows, it’s also the name of the button, so a screen reader can read it on the focused button. Some screen readers may not read a name that changes.
+- **Name:** when a page has more than one copy button, name each one after what it copies, such as “Copy link” or “Copy API key”. To keep a short label, put the rest of the name in visually hidden text, as in the Visible Labels example. A name from `aria-label` stays the same after a copy, so screen readers don’t get the result from it.
+- **Touch screens:** they don’t show tooltips. On a button without a label, the icon is the only visible result there.
+- **Failed copies:** the browser allows a copy only on a secure page, such as one with HTTPS, and it can refuse it there too. The button then says so. Keep the text on the page, where people can select it and copy it by hand.

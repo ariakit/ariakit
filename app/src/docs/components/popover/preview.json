@@ -1,0 +1,4 @@
+{
+  "title": "Popover",
+  "description": "A button that opens an invite next to it, with a PopoverArrow, a PopoverHeading, a PopoverDescription, and a PopoverDismiss button that closes it. PopoverProvider keeps the open state, and the popover renders in a portal, so the elements around the button do not cut it off. Use it as the starting point for content that opens from a button while people can still use the page."
+}

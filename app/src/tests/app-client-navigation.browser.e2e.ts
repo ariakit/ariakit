@@ -86,16 +86,14 @@ test("a link that works before the navigations hydrate marks the next page", asy
   await expect(mainIsland).toHaveAttribute("ssr");
   await expect(siteIsland).toHaveAttribute("ssr");
   await main.getByRole("link", { name: "Components" }).click();
-  await expectNextPage(
-    page.getByRole("heading", { name: "Separator", level: 1 }),
-  );
+  await expectNextPage(page.getByRole("heading", { name: "Button", level: 1 }));
   expect(await page.evaluate(() => "appTestPage" in window)).toBe(true);
   script.resolve();
   // Like the next page, the script gets the time of the test.
   await expect(mainIsland).not.toHaveAttribute("ssr", { timeout: 0 });
   await expect(siteIsland).not.toHaveAttribute("ssr", { timeout: 0 });
   await expect(main.locator("[aria-current]")).toHaveText("Components");
-  await expect(site.locator("a[aria-current]")).toHaveText(/^Separator/);
+  await expect(site.locator("a[aria-current]")).toHaveText(/^Button/);
 });
 
 test("site navigation shows the link of the next page", async ({ page }) => {

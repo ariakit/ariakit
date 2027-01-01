@@ -18,8 +18,9 @@ export const blockquote = cv({
   variants: {
     /**
      * Draws the bar on the start side, so it moves to the right in
-     * right-to-left text. `false` removes the bar and the space after it, such
-     * as for a pull quote or an epigraph.
+     * right-to-left text. `$edge` sets its color, such as `brand`, which then
+     * shows in full, while the neutral bar stays light. `false` removes the bar
+     * and the space after it, such as for a pull quote or an epigraph.
      * @default true
      */
     $bar: {

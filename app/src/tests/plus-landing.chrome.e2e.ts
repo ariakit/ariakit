@@ -61,7 +61,8 @@ test("a visitor goes from the top bar to the payment of a team", async ({
   await expect(team).toContainText("once, plus tax");
   await team.getByRole("link", { name: "Get Team" }).click();
   await expect(page).toHaveURL("/plus/checkout/team/sign-in/");
-  await page.getByRole("link", { name: "Back to site" }).click();
+  // The top bar is the same there, and leads back.
+  await banner.getByRole("link", { name: "Plus", exact: true }).click();
   await expect(getTitle(page, "Let your agent build it")).toBeVisible();
 
   await page.getByRole("link", { name: "Get Ariakit Plus" }).click();
@@ -103,8 +104,7 @@ test("a person who is signed in sees the account in place of the page about Aria
     .click();
   await expect(page).toHaveURL("/plus/");
   await expect(getSignOut(page)).toBeVisible();
-  // The way back is the page before the account, and not the account itself.
-  await page.getByRole("link", { name: "Back to site" }).click();
+  await page.goBack();
   await expect(
     getTitle(page, "Start free. Add Plus for the rest."),
   ).toBeVisible();
@@ -120,26 +120,16 @@ test("a person who is signed in sees the account in place of the page about Aria
   ).toBeVisible();
 });
 
-test("a visitor who signs in goes back to the site, and not to the account", async ({
-  page,
-}) => {
-  test.slow();
-  const email = await createPricedVisitor(page);
-  await page.goto("/plus/");
-  await page.getByRole("link", { name: "Get Ariakit Plus" }).click();
-  const back = page.getByRole("link", { name: "Back to site" });
-  await expect(back).toHaveAttribute("href", "/plus/");
-  await signIn(page, email);
-  // Only a person who is signed in can change the account.
+test("everybody can read the license agreement", async ({ page }) => {
+  await createVisitor(page);
+  await page.goto("/pricing/");
+  await page.getByRole("link", { name: "license agreement" }).click();
+  await expect(page).toHaveURL("/plus/license/");
+  await expect(getTitle(page, "License agreement")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /use another account$/ }),
+    page.getByRole("heading", { level: 2, name: "What you cannot do" }),
   ).toBeVisible();
-  // The account has this address now.
-  await expect(back).toHaveAttribute("href", "/");
-  // The person keeps the account until the other one signs in.
-  await page.getByRole("link", { name: /use another account$/ }).click();
-  await expect(page.getByRole("link", { name: /^Continue as/ })).toBeVisible();
-  await expect(back).toHaveAttribute("href", "/");
+  await expect(page.locator("meta[name=robots]")).toHaveCount(0);
 });
 
 test("a link with the code of a promotion keeps it until the checkout", async ({

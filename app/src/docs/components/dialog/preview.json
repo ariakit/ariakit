@@ -1,0 +1,4 @@
+{
+  "title": "Dialog",
+  "description": "A button that opens a modal dialog with a DialogHeading, a DialogDescription, and a DialogDismiss button that closes it. A React state holds whether the dialog is open, and the dialog gets it through the open and onClose props. Use it as the starting point for a dialog that shows a short message."
+}

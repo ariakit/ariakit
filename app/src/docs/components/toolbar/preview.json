@@ -1,0 +1,4 @@
+{
+  "title": "Toolbar",
+  "description": "A bar with four text buttons for editing, built with Toolbar and ToolbarItem, and a ToolbarSeparator between the two groups. Redo is disabled, so the arrow keys skip it. The styles are the frame, button, and buttonSeparator style recipes. Use it as the starting point for a row of related buttons with one stop for the Tab key."
+}

@@ -105,6 +105,7 @@ export async function getTeams(
         seat: sql<boolean>`${hasSeat(sql`${team.id}`, userId)}`.mapWith(
           Boolean,
         ),
+        since: purchase.createdAt,
       })
       .from(team)
       .innerJoin(purchase, eq(purchase.id, team.purchaseId))
@@ -136,7 +137,7 @@ export async function getTeams(
       .where(inArray(invitation.teamId, ownedIds))
       .orderBy(asc(invitation.createdAt)),
   ]);
-  return teams.map((item): Membership => {
+  return teams.map(({ since, ...item }): Membership => {
     const membership: Membership = { ...item, license: "team" };
     if (!item.owner) return membership;
     const people: Person[] = [];
@@ -149,7 +150,7 @@ export async function getTeams(
       if (teamId !== item.id) continue;
       people.push({ id, email, status: "member" });
     }
-    return { ...membership, people };
+    return { ...membership, since: since.getTime(), people };
   });
 }
 

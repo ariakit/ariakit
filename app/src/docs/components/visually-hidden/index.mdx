@@ -1,0 +1,34 @@
+---
+title: Visually Hidden
+icon: eye-off
+---
+
+## When to use it
+
+Use `VisuallyHidden` for text that people get from the design when they see the page, such as the meaning of an icon. If the text can help everyone, show it instead.
+
+## Links with the same text
+
+Screen readers can list the links of a page without the text around them. There, a few links named Learn more all sound the same. Add the rest of the name as hidden text:
+
+```tsx
+<a href="/solar-system">
+  Learn more<VisuallyHidden> about the Solar System</VisuallyHidden>
+</a>
+```
+
+## Messages for screen readers
+
+When something changes on the page, such as the number of results of a search, screen readers may not notice it. Say it in an element with the `status` role:
+
+```tsx
+<VisuallyHidden role="status">{count} results</VisuallyHidden>
+```
+
+Keep the element on the page, and change only its text.
+
+## Accessibility
+
+- **Controls:** don’t put a link or a button in it. People can still reach it with the Tab key, but they can’t see where the focus is.
+- **Name:** hidden text adds to the visible text of a button or a link. An `aria-label` replaces all of it.
+- **Other ways to hide:** to hide something from everyone, use the `hidden` attribute. To hide it only from screen readers, such as an icon next to its name, set `aria-hidden` to `true`.
