@@ -55,6 +55,87 @@ const count = 1;
   expect(code).not.toContain("_components.pre");
 });
 
+/** Returns the text of each code block that the page shows. */
+function getShownCode(code: string) {
+  const blocks = code.matchAll(/"html": ("<span(?:\\.|[^"\\])*")/g);
+  return Array.from(blocks, ([, html = ""]) =>
+    JSON.parse(html)
+      .replace(/<[^>]*>/g, "")
+      .replaceAll("&#x3C;", "<"),
+  );
+}
+
+// The formatter ends JSX after another statement with a semicolon, and adds it
+// again when it is not in the page.
+test("drops the semicolon after the elements that end a fence", async () => {
+  const code = await compile(`
+\`\`\`tsx
+const [agreed, setAgreed] = useState(false);
+
+<label>I agree</label>;
+\`\`\`
+
+Text
+
+\`\`\`avatar.jsx
+const size = 1;
+
+<Avatar size={size} />;
+\`\`\`
+
+Text
+
+\`\`\`tsx
+const name = "Kai";
+
+<>{name}</>;
+\`\`\`
+`);
+  const blocks = [
+    "const [agreed, setAgreed] = useState(false);\n\n<label>I agree</label>",
+    "const size = 1;\n\n<Avatar size={size} />",
+    'const name = "Kai";\n\n<>{name}</>',
+  ];
+  expect(getShownCode(code)).toEqual(blocks);
+  for (const block of blocks) {
+    expect(code).toContain(`"text": ${JSON.stringify(block)}`);
+  }
+});
+
+test("keeps the semicolon after other statements that end a fence", async () => {
+  const code = await compile(`
+\`\`\`tsx
+const label = <label>I agree</label>;
+\`\`\`
+
+Text
+
+\`\`\`tsx
+items.map((item) => (
+  <li>{item}</li>
+));
+\`\`\`
+
+Text
+
+\`\`\`ts
+const total = a > b;
+\`\`\`
+
+Text
+
+\`\`\`tsx
+<Avatar />; // <img />;
+\`\`\`
+`);
+  expect(getShownCode(code)).toEqual([
+    "const label = <label>I agree</label>;",
+    "items.map((item) => (\n  <li>{item}</li>\n));",
+    "const total = a > b;",
+    "<Avatar />; // <img />;",
+  ]);
+});
+
 test("joins adjacent tab fences until another node", async () => {
   const code = await compile(`
 \`\`\`toggle.tsx tab
