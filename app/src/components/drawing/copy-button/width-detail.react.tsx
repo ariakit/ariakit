@@ -18,16 +18,10 @@ import {
 } from "../drawing.react.tsx";
 import { Hatch, Ink, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
-import { getBox, round, useMeasure, useWidth } from "../measure.ts";
+import { getBox, getRem, round, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
 
 type Label = "Copy" | "Copy link";
-
-/** Returns the font size of the page in pixels. */
-function getRem(stage: HTMLElement) {
-  const { fontSize } = getComputedStyle(stage.ownerDocument.documentElement);
-  return Number.parseFloat(fontSize);
-}
 
 export default function CopyButtonWidthDetail() {
   const stageRef = useRef<HTMLDivElement>(null);

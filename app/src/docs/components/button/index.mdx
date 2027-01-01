@@ -1,6 +1,13 @@
 ---
 title: Button
 icon: mouse-pointer-click
+examples:
+  - button/progress-fill
+  - button/icon-only
+  - button/loading-state
+  - button/second-press
+  - button/full-width
+  - badge/button-count
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
@@ -29,7 +36,7 @@ The Tab key skips a disabled button, so people who use a keyboard or a screen re
   <P1 />
 </ComponentExample>
 
-The button then has `aria-disabled` in place of the `disabled` attribute, and still ignores clicks, Enter, and Space. It also keeps the focus when it becomes disabled, such as while it saves.
+The button then has `aria-disabled` in place of the `disabled` attribute, and still ignores clicks, Enter, and Space. It also keeps the focus when it becomes disabled, such as while it saves, as in the Loading State example of the [Button recipe](/react/recipes/button/).
 
 ## Rendering another element
 

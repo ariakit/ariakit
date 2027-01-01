@@ -1,0 +1,4 @@
+{
+  "title": "Second Press to Confirm",
+  "description": "A trash with a button that turns red and asks Delete 3 files? after the first press, and deletes only after the second one. It goes back after 5 seconds, on blur, and on Escape, ignores double clicks and a held Enter key, and keeps its width with $stack while the text under the title, with role set to status, says what the next press does. Use it for a small destructive action that is easy to explain; use a confirmation dialog when people need more details before they decide."
+}

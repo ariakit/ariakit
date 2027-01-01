@@ -1,0 +1,4 @@
+{
+  "title": "Spinner in Place of the Label",
+  "description": "A newsletter form whose Subscribe button has only text, and shows a spinner in the middle of the button while the form is sent. The spinner and the text share a ButtonLabel with $stack, so the button and the field beside it keep their width, and visually hidden text names the button during the request. Use it for a loading button without an icon; when the button has one, use Loading State, which also keeps a visible text."
+}

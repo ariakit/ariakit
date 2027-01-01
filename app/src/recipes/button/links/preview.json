@@ -1,0 +1,4 @@
+{
+  "title": "Links That Look Like Buttons",
+  "description": "A docs page with five links in four button styles, each chosen by how important the link is: $layer set to brand for Open dashboard, $lightnessPush for API reference, no surface for All examples beside a heading, and $border for the large Previous and Next cards with a ButtonDescription and a ButtonLabel. They are Button components that render anchors, so they open in a new tab like any link. Use it when a control that looks like a button takes people to another page, and pick its style as for any other button."
+}
