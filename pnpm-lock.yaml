@@ -297,8 +297,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
       rimraf:
-        specifier: 6.1.6
-        version: 6.1.6
+        specifier: 6.1.7
+        version: 6.1.7
       rolldown-plugin-react-forward-ref:
         specifier: 0.2.1
         version: 0.2.1(rollup@4.64.7)
@@ -641,8 +641,8 @@ importers:
         specifier: 7.0.0
         version: 7.0.0
       rimraf:
-        specifier: 6.1.6
-        version: 6.1.6
+        specifier: 6.1.7
+        version: 6.1.7
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -7965,6 +7965,10 @@ packages:
     resolution: {integrity: sha512-H51vLx+XGHSwcERb13Q1eH43CDH/I9JvoP1w08Bpzz93O1S/EhtEA/ru7xIxWVT+UBcn8WWLA6KN4VV47eGLxA==}
     engines: {node: 20 || >=22}
 
+  glob@15.0.20:
+    resolution: {integrity: sha512-zbhDoU5polLwHCs+HMtGxj9JmcOtIu/hZu1nJ2l5HPpG/63m5/RN+hxbbrkQ482YYTgcOLiU0XL8tTuHACVrzQ==}
+    engines: {node: 20 || >=22}
+
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
@@ -10019,8 +10023,8 @@ packages:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
 
-  rimraf@6.1.6:
-    resolution: {integrity: sha512-pM3zwgzD1R0teSBwc/fPtyCmfdrU/xz6eS/3zK0obbTmDV1Pg50ep2qnSiXO4On71AMBgsSSrnET5U12OtYdlw==}
+  rimraf@6.1.7:
+    resolution: {integrity: sha512-8teZyUZp1sTo/leSqn0t5ok9SxRS7Lxrdsu5J0fwu5jw4kOyzYV1LOAkO+CqmEuwvVxJPBwYsq2FCM3SiehO3w==}
     engines: {node: 20 || >=22}
     hasBin: true
 
@@ -17749,6 +17753,11 @@ snapshots:
       minimatch: 11.0.31
       path-scurry: 4.1.8
 
+  glob@15.0.20:
+    dependencies:
+      minimatch: 11.0.31
+      path-scurry: 4.1.8
+
   gopd@1.2.0: {}
 
   graceful-fs@4.2.11: {}
@@ -20290,9 +20299,9 @@ snapshots:
 
   reusify@1.1.0: {}
 
-  rimraf@6.1.6:
+  rimraf@6.1.7:
     dependencies:
-      glob: 15.0.18
+      glob: 15.0.20
       package-json-from-dist: 1.0.1
 
   rolldown-plugin-dts@0.31.3(rolldown@1.6.0)(typescript@7.1.2):
