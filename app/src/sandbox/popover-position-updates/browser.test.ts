@@ -201,6 +201,28 @@ test("keeps its arrow off corners that get rounder in a small window", async () 
   await expectPopoverAt(462, 298);
 });
 
+// https://github.com/ariakit/ariakit/pull/9356#discussion_r5118753820
+test("keeps its place and its width when its arrow needs it to move in a narrow panel", async () => {
+  await showScenario("Help in a narrow panel");
+  await anchor.click();
+  const getLayout = () => {
+    const { x, width } = getBox(popover);
+    const arrow = getBox(popover.getByCss(".arrow"));
+    return { x, width, arrowCenter: arrow.x + arrow.width / 2 };
+  };
+  // The arrow is 20px wide, starts 20px after the edge of the popover, and
+  // points to the center of the anchor at x 512. The popover ends 8px before
+  // the edge of the panel at x 720.
+  const layout = { x: 482, width: 230, arrowCenter: 512 };
+  await expect.poll(getLayout).toEqual(layout);
+  for (let i = 0; i < 2; i += 1) {
+    window.dispatchEvent(new Event("resize"));
+    // Nothing tells that an update ended without a change.
+    await flushFrames();
+    expect(getLayout()).toEqual(layout);
+  }
+});
+
 test("keeps its distance to the edges of a zoomed canvas on the next update", async () => {
   await showScenario("Zoomed canvas");
   await anchor.click();

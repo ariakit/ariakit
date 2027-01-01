@@ -238,6 +238,8 @@ export function getPosition({
   );
   let placementIndex = 0;
   let attempts: Attempt[] = [];
+  // The size on the page. A round can start from another size of the popover.
+  let renderedPopover = popover;
   // How far the popover moved so that the arrow reaches the anchor. The
   // placement is final once the popover moved.
   let arrowShift = 0;
@@ -368,7 +370,9 @@ export function getPosition({
     const axis = getAlignAxis(placement);
     const length = getLength(axis);
     const arrowPadding = arrow.padding(placement);
-    const containerLength = arrow.container()[length];
+    // The container on the page has the rendered size of the popover.
+    const containerLength =
+      arrow.container()[length] + popover[length] - renderedPopover[length];
     const center = (containerLength - arrow[length]) / 2;
     // The padding can't push the arrow off the center of the popover.
     const maxPadding = center - 1;
@@ -492,7 +496,8 @@ export function getPosition({
     // Most popovers stay at this placement and keep this arrow offset, so they
     // don't get a new transform origin, which restyles all of the content.
     const { axis, offset } = getArrow(keepInView(getBaseCoords()));
-    return resize(mostRoom, placement, { [axis]: offset });
+    renderedPopover = resize(mostRoom, placement, { [axis]: offset });
+    return renderedPopover;
   };
 
   // The popover can still have the limits of its last position, where it always
@@ -529,12 +534,12 @@ export function getPosition({
     }
     arrowOffset = { [nextArrow.axis]: nextArrow.offset };
     available = getAvailableSize(coords);
-    const nextPopover = resize(available, placement, arrowOffset);
+    renderedPopover = resize(available, placement, arrowOffset);
     const sameSize =
-      nextPopover.width === popover.width &&
-      nextPopover.height === popover.height;
+      renderedPopover.width === popover.width &&
+      renderedPopover.height === popover.height;
     if (sameSize) break;
-    popover = nextPopover;
+    popover = renderedPopover;
   }
 
   return {

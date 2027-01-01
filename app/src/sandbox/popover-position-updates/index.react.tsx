@@ -524,6 +524,45 @@ function RoundCorners() {
   );
 }
 
+// The popover is as wide as the room that it has, and it moves so that its
+// arrow points to the small button.
+function HelpInNarrowPanel() {
+  return (
+    <ak.PopoverProvider placement="bottom-start">
+      <div
+        className="absolute overflow-hidden"
+        style={{ left: 400, top: 200, width: 320, height: 300 }}
+      >
+        <ak.PopoverDisclosure
+          {...getAnchorProps({
+            position: "absolute",
+            left: 100,
+            top: 0,
+            width: 24,
+            padding: 0,
+          })}
+          aria-label="Anchor"
+        >
+          ?
+        </ak.PopoverDisclosure>
+        <DetailsPopover
+          flip={false}
+          slide={false}
+          arrowPadding={20}
+          style={{
+            width: 300,
+            maxWidth: "var(--popover-available-width)",
+            borderWidth: 0,
+          }}
+        >
+          <ak.PopoverArrow className="arrow" size={20} />
+          Details
+        </DetailsPopover>
+      </div>
+    </ak.PopoverProvider>
+  );
+}
+
 function ZoomedCanvas() {
   const [zoom, setZoom] = useState(1);
   return (
@@ -1000,6 +1039,7 @@ const scenarios = {
   "Panned map": PannedMap,
   "Arrow size": ArrowSize,
   "Round corners": RoundCorners,
+  "Help in a narrow panel": HelpInNarrowPanel,
   "Zoomed canvas": ZoomedCanvas,
   "Resize report": ResizeReport,
   "Pressed button": PressedButton,

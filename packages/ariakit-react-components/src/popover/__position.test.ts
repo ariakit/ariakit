@@ -688,6 +688,60 @@ test("move the popover when the arrow can't reach a small anchor", () => {
   });
 });
 
+test("keep a popover that moved for the arrow in place when it has less room than content", () => {
+  let size = { width: 300, height: 40 };
+  const { update } = trackPosition(({ width }) => {
+    size = { width: Math.min(300, width), height: 40 };
+    return size;
+  });
+  const params: Partial<GetPositionParams> = {
+    placement: "bottom-start",
+    fallbacks: [],
+    anchor: { x: 100, y: 200, width: 0, height: 20 },
+    clip: { ...clip, width: 320 },
+    // The popover has a border of 2 pixels.
+    arrow: {
+      ...getArrow(10, getInsets(18)),
+      container: () => ({ width: size.width - 4, height: size.height - 4 }),
+    },
+  };
+  // The arrow center must be at 100, and it's 25 pixels from the edge. The
+  // padding of the visible area starts at 312.
+  const position = {
+    x: 75,
+    arrowOffset: { x: 18 },
+    measurement: { size: { width: 237 } },
+  };
+  expect(update(params)).toMatchObject(position);
+  // The next update starts from another size than the one on the page, because
+  // it remembers how wide the popover was before it moved for the arrow.
+  expect(update(params)).toMatchObject(position);
+  expect(update(params)).toMatchObject(position);
+});
+
+test("point the arrow at the anchor at once when the popover gets its full size back", () => {
+  let size = { width: 400, height: 180 };
+  const { update } = trackPosition(({ width }) => {
+    size = { width: Math.min(400, width), height: 180 };
+    return size;
+  });
+  const params: Partial<GetPositionParams> = {
+    placement: "bottom-start",
+    fallbacks: ["top-end"],
+    clip: { ...clip, height: 320 },
+    arrow: { ...getArrow(10), container: () => size },
+  };
+  const position = { placement: "bottom-start", arrowOffset: { x: 45 } };
+  // The popover only fits below the anchor, where it has 292 pixels from the
+  // left edge of the anchor. Above the anchor, it would be wide enough.
+  expect(
+    update({ ...params, anchor: { ...anchor, x: 700, y: 100 } }),
+  ).toMatchObject({ ...position, measurement: { size: { width: 292 } } });
+  expect(
+    update({ ...params, anchor: { ...anchor, x: 560, y: 100 } }),
+  ).toMatchObject({ ...position, measurement: { size: { width: 400 } } });
+});
+
 test("slide back into view after the popover moves for the arrow", () => {
   // The arrow needs the popover at 3, but the padding ends at 8.
   expect(
