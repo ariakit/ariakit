@@ -25,11 +25,13 @@ When people have to choose one of a few options, use a `ComboboxSelect` instead.
 
 The list above always shows the same items, so the input has `autoComplete` set to `none`. When a list is longer, show only the items that match the text. The components don’t filter, so you can use any function or library, or ask a server:
 
-<ComponentExample source={s1}>
+<ComponentExample source={s1} lines={[3, 4, 5]}>
   <P1 />
 </ComponentExample>
 
 Here, leave `autoComplete` out. Its default, `list`, tells assistive technologies that the suggestions depend on the text.
+
+When nothing matches, show a message in the popover, because an empty one looks like a mistake.
 
 With `autoSelect`, the first match becomes active while people type, so Enter picks it. Don’t use it when people can enter their own value, because Enter would replace their text with the first match.
 
@@ -39,7 +41,7 @@ A combobox accepts any text. An item only fills in the input, and people can sti
 
 When the value must be one of the items, use a `ComboboxSelect`, and put the input in the popover. The text then only filters the items, and the button shows the selected one. With `resetValueOnHide`, the text clears when the list closes, so all the items are there the next time.
 
-<ComponentExample source={s2}>
+<ComponentExample source={s2} lines={[8, 14, 16]}>
   <P2 />
 </ComponentExample>
 
@@ -47,7 +49,13 @@ When the value must be one of the items, use a `ComboboxSelect`, and put the inp
 
 To let people pick more than one item, use an array as the selected value, and mark the selected items with `ComboboxItemCheck`:
 
-<ComponentExample source={s3}>
+<ComponentExample
+  source={s3}
+  words={[
+    "selectedValue={selected} setSelectedValue={setSelected}",
+    "<ComboboxItemCheck />",
+  ]}
+>
   <P3 />
 </ComponentExample>
 
@@ -57,7 +65,7 @@ The list stays open after each pick, and the text in the input clears. The input
 
 Put related items in a `ComboboxGroup`, and name it with a `ComboboxGroupLabel`:
 
-<ComponentExample source={s4}>
+<ComponentExample source={s4} lines={[5, 6, 7, 8, 9]}>
   <P4 />
 </ComponentExample>
 
@@ -65,7 +73,7 @@ When you filter the items, leave out the groups without a match. The Grouped Opt
 
 ## Accessibility
 
-- **Label:** `ComboboxLabel` names the input and the list. Without a visible label, set `aria-label` on both `Combobox` and `ComboboxPopover`. A placeholder isn’t a label.
+- **Label:** `ComboboxLabel` names the input and the list. Without a visible label, set `aria-label` on `Combobox`, on `ComboboxPopover`, and on the `ComboboxList` if the popover has one. A placeholder isn’t a label.
 - **Focus:** the list doesn’t take the focus when it opens. The focus stays in the input while people move through the items, so they can keep typing. In Safari on a phone or tablet, it moves to the items, because VoiceOver needs that there, and `autoSelect` has no effect.
 - **Keyboard:** the Up and Down arrow keys open the list and move through the items. Enter picks the active item, and Escape closes the list.
-- **Screen readers:** they can announce whether the list is open, and each item that becomes active. They don’t notice an empty list, so when nothing matches, say it in an element with `role="status"`. Keep that element outside the popover and always on the page, and change only its text. When the input is in the popover, the element can be there too, because the popover stays open while people type.
+- **Screen readers:** they can announce whether the list is open, and each item that becomes active. They don’t notice an empty list, so when nothing matches, say it in an element with `role="status"`. Keep that element outside the popover and always on the page, and change only its text. The message in the popover says the same, so hide it from them with `aria-hidden`.

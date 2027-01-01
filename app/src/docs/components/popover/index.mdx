@@ -17,7 +17,10 @@ A popover is a dialog that finds its own position, so what the [Dialog](/react/c
 
 `PopoverProvider` keeps the open state, and `PopoverDisclosure` is the button. To control the state yourself, such as to close the popover after people send a form in it, pass `open` and `setOpen` to the provider:
 
-<ComponentExample source={s1}>
+<ComponentExample
+  source={s1}
+  words={["open={open} setOpen={setOpen}", "setOpen(false)"]}
+>
   <P1 />
 </ComponentExample>
 
@@ -27,7 +30,7 @@ A popover opens below the button. To change the side or the alignment, set `plac
 
 To place the popover next to another element, put that element in a `PopoverAnchor`. Here, it opens below the input and the button together:
 
-<ComponentExample source={s2}>
+<ComponentExample source={s2} words={["PopoverAnchor"]}>
   <P2 />
 </ComponentExample>
 

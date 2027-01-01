@@ -15,7 +15,7 @@ Use a `Form` when people fill in one or more fields and send them together, such
 
 `useFormStore` keeps the state of the form, and `form.names` has a name for each value, also for nested ones. Give the same name to all parts of a field, because that is how the label, the hint, and the error find the input:
 
-```tsx
+```tsx "form.names.address.city"
 const form = useFormStore({ defaultValues: { address: { city: "" } } });
 
 <Form store={form} aria-label="Delivery">
@@ -36,7 +36,7 @@ Use the attributes of native inputs, such as `required`, `minLength`, or the `em
 
 For another rule, call `setError` in `useFormValidate`. Your message replaces the one from the browser:
 
-```tsx
+```tsx {3}
 useFormValidate(form, ({ values }) => {
   if (values.end && values.end < values.start) {
     form.setError(form.names.end, "The end can’t be before the start.");
@@ -50,7 +50,7 @@ The form checks its values on each change, but an error only shows after people 
 
 The function in `useFormSubmit` runs only when all the values are valid. It can wait for a server, and set the errors that come back:
 
-```tsx
+```tsx {8}
 useFormSubmit(form, async (state) => {
   const response = await fetch("/api/participants", {
     method: "POST",
@@ -71,13 +71,20 @@ Without errors, the form then goes back to its default values. When people need 
 
 `FormInput` can also be a `textarea` or a native `select`, such as with `render={<textarea />}`. For checkboxes and radios, use `FormCheckbox` and `FormRadio`. Put a group of checkboxes in a `FormGroup`, and radios in a `FormRadioGroup`, and name the group with `FormGroupLabel`:
 
-<ComponentExample source={s1}>
+<ComponentExample source={s1} words={["FormRadioGroup", "FormGroupLabel"]}>
   <P1 />
 </ComponentExample>
 
 For a custom control, such as a `ComboboxSelect`, use `FormControl`, and connect the value yourself:
 
-<ComponentExample source={s2}>
+<ComponentExample
+  source={s2}
+  words={[
+    "selectedValue={fruit}",
+    "setSelectedValue={(value) => form.setValue(form.names.fruit, value)}",
+    "FormControl",
+  ]}
+>
   <P2 />
 </ComponentExample>
 

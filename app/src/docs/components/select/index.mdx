@@ -19,7 +19,13 @@ A select is a combobox without a text field, so its components have the Combobox
 
 The example starts with the value in `defaultSelectedValue`. Without it, the first item that isn’t disabled is selected. To start with no value, set it to an empty string, and show a prompt with `ComboboxSelectedValue`:
 
-<ComponentExample source={s1}>
+<ComponentExample
+  source={s1}
+  words={[
+    'defaultSelectedValue=""',
+    '<ComboboxSelectedValue fallback="Choose a fruit" />',
+  ]}
+>
   <P1 />
 </ComponentExample>
 
@@ -29,7 +35,7 @@ To keep the value in your own state, pass `selectedValue` and `setSelectedValue`
 
 An item and the button show the value as their text. When the value is only for your code, such as an ID, pass children to both:
 
-```tsx
+```tsx "{sizes[size]}" "{name}"
 const sizes: Record<string, string> = { s: "Small", m: "Medium", l: "Large" };
 const [size, setSize] = useState("m");
 
@@ -55,7 +61,13 @@ The children can also have an image or a second line of text, but no controls, s
 
 To let people pick more than one item, use an array as the selected value, and mark the selected items with `ComboboxItemCheck`. The button shows the values without a space between them, so give it your own text:
 
-<ComponentExample source={s2}>
+<ComponentExample
+  source={s2}
+  words={[
+    "selectedValue={selected} setSelectedValue={setSelected}",
+    "<ComboboxItemCheck />",
+  ]}
+>
   <P2 />
 </ComponentExample>
 
@@ -65,7 +77,7 @@ The list stays open after each pick.
 
 To send the value with a form, set `name` on `ComboboxSelect`. With several values, the form gets one entry for each. If the select starts with no value, `required` stops the form until people choose one:
 
-```tsx
+```tsx 'name="fruit" required'
 <ComboboxSelect name="fruit" required>
   <ComboboxSelectedValue fallback="Choose a fruit" />
   <ComboboxSelectArrow />

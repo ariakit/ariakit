@@ -14,7 +14,7 @@ Use a `Button` for an action on the page, such as saving a form or opening a dia
 
 In HTML, a button inside a form submits it by default. A `Button` doesn’t, so an action such as Show password can’t send the form by accident. For the button that submits the form, set `type` to `submit`:
 
-```tsx
+```tsx 'type="submit"'
 <form>
   <Button>Show password</Button>
   <Button type="submit">Sign in</Button>
@@ -25,7 +25,7 @@ In HTML, a button inside a form submits it by default. A `Button` doesn’t, so 
 
 The Tab key skips a disabled button, so people who use a keyboard or a screen reader may not find it. To keep it within reach, add `accessibleWhenDisabled`:
 
-<ComponentExample source={s1}>
+<ComponentExample source={s1} words={["accessibleWhenDisabled"]}>
   <P1 />
 </ComponentExample>
 
@@ -35,7 +35,7 @@ The button then has `aria-disabled` in place of the `disabled` attribute, and st
 
 A `Button` is a `button` element, which is the best choice when you can use it. When you need another element, pass it to `render`:
 
-```tsx
+```tsx "render={<div />}"
 <Button render={<div />}>Save</Button>
 ```
 

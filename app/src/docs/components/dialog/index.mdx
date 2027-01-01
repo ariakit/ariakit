@@ -26,7 +26,7 @@ The example keeps the open state in `useState`. `onClose` runs when something as
 
 When only a button opens the dialog, `DialogProvider` can keep the state for you, and `DialogDisclosure` is the button:
 
-```tsx
+```tsx "DialogProvider" "DialogDisclosure"
 <DialogProvider>
   <DialogDisclosure>Show modal</DialogDisclosure>
   <Dialog>
@@ -44,7 +44,10 @@ A dialog is modal by default. While it’s open, people can’t use or scroll th
 
 When people need the page while the dialog is open, set `modal` to `false`. A click outside still closes the dialog, so set `hideOnInteractOutside` to `false` too:
 
-<ComponentExample source={s1}>
+<ComponentExample
+  source={s1}
+  words={["modal={false}", "hideOnInteractOutside={false}"]}
+>
   <P1 />
 </ComponentExample>
 
@@ -54,7 +57,7 @@ A modal dialog renders at the end of the page, so it shows above the other conte
 
 To keep the dialog open, call `event.preventDefault()` in `onClose`. For example, when a form has unsaved changes, you can open a second dialog that asks what to do with them:
 
-<ComponentExample source={s2}>
+<ComponentExample source={s2} words={["event.preventDefault();"]}>
   <P2 />
 </ComponentExample>
 
@@ -66,7 +69,7 @@ Put the second dialog inside the first one, so the first one stays open behind i
 
 When the dialog opens, focus moves to the first control in it. To start on another one, set `autoFocus` on an Ariakit component, such as `Button` or `Focusable`, or pass a ref to the `initialFocus` prop of the dialog:
 
-```tsx
+```tsx "autoFocus"
 <Dialog open={open} onClose={() => setOpen(false)}>
   <DialogHeading>New post</DialogHeading>
   <DialogDismiss />

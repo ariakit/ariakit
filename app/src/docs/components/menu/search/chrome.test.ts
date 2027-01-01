@@ -25,6 +25,7 @@ test("says that nothing matches, and clears the text on close", async () => {
   await expect
     .element(page.getByRole("status"))
     .toHaveTextContent("No blocks found");
+  await expect.element(menu).toMatchTextContent(/^No blocks found/);
   await userEvent.keyboard("{Escape}");
   await expect.element(menu).not.toBeInTheDocument();
   await button.click();

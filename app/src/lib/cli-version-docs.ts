@@ -29,7 +29,7 @@ const frameImportPattern =
 const exampleImportPattern =
   /^import \w+, \{\s*source as (\w+),?\s*\} from "\.\/([^"]+)\/preview\.astro";\n+/gm;
 const examplePattern =
-  /^<ComponentExample source=\{(\w+)\}>\n[\s\S]*?\n<\/ComponentExample>$/gm;
+  /^<ComponentExample\s+source=\{(\w+)\}[\s\S]*?\n<\/ComponentExample>$/gm;
 
 /**
  * Names the examples that the text of a component page shows. Only the site can

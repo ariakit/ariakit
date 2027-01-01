@@ -18,7 +18,10 @@
 // one in the text is already in two, which is the limit that `mainBand` in
 // shell.ts explains.
 
-import { highlight } from "@ariakit/ui/utils/highlight.server";
+import {
+  highlight,
+  type HighlightOptions,
+} from "@ariakit/ui/utils/highlight.server";
 import { invariant } from "@ariakit/utils";
 import { CodeFence } from "#app/components/code-fence.react.tsx";
 import { ExampleCard } from "#app/components/example-card.react.tsx";
@@ -26,11 +29,13 @@ import { getCodeLabel } from "#app/lib/code-fence.ts";
 import type { Framework } from "#app/lib/schemas.ts";
 import type { Source } from "#app/lib/source.ts";
 
-interface Props {
+// `lines` and `words` mark the parts of the code that the text is about. Prefer
+// `words`, because the numbers of the lines change with the example.
+interface Props extends HighlightOptions {
   source: Partial<Record<Framework, Source>>;
 }
 
-const { source: sources } = Astro.props;
+const { source: sources, lines = [], words = [] } = Astro.props;
 const { framework } = Astro.locals;
 invariant(framework, "Framework is required");
 const source = sources[framework];
@@ -45,9 +50,22 @@ invariant(
   componentCode,
   `${name} has no code to show. It must be a free example of a component page.`,
 );
+// A mark without its text or its line shows nothing, so a change of the example
+// would remove it unnoticed.
+for (const word of words) {
+  const text = typeof word === "string" ? word : word[0];
+  invariant(
+    componentCode.includes(text),
+    `The code of ${name} has no ${text}.`,
+  );
+}
+const lineCount = componentCode.split("\n").length;
+for (const line of lines) {
+  invariant(line <= lineCount, `The code of ${name} has no line ${line}.`);
+}
 const file = {
   label: getCodeLabel("tsx"),
-  ...highlight(componentCode, "tsx"),
+  ...highlight(componentCode, "tsx", { lines, words }),
 };
 ---
 

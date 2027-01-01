@@ -5,6 +5,7 @@ import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 const select = page.getByRole("combobox", { name: "Your favorite fruit" });
 const input = page.getByRole("combobox", { name: "Search fruits" });
 const options = page.getByRole("option");
+const popover = page.getByRole("dialog", { name: "Your favorite fruit" });
 
 test("filters the items and selects one", async () => {
   await expect.element(select).toHaveTextContent("Apple");
@@ -26,6 +27,7 @@ test("keeps the value when nothing matches, and clears the text", async () => {
   await expect
     .element(page.getByRole("status"))
     .toHaveTextContent("No fruits found");
+  await expect.element(popover).toMatchTextContent(/^No fruits found/);
   await userEvent.keyboard("{Escape}");
   await expect.element(input).not.toBeInTheDocument();
   await expect.element(select).toHaveTextContent("Apple");

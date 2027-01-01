@@ -16,7 +16,7 @@ Each `CollectionItem` adds itself to the store when it appears on the page, and 
 
 For example, a button can scroll to the last item:
 
-```tsx
+```tsx {3}
 <Button
   onClick={() => {
     const { renderedItems } = collection.getState();
