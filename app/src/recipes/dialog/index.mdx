@@ -5,6 +5,7 @@ icon: app-window
 components: [dialog]
 ---
 
+import DialogAnswersDetail from "#app/components/drawing/dialog/answers-detail.react.tsx";
 import DialogCloseDetail from "#app/components/drawing/dialog/close-detail.react.tsx";
 import DialogWindowFigure from "#app/components/drawing/dialog/window-figure.react.tsx";
 
@@ -57,6 +58,10 @@ An [alert dialog](https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/) stops p
 - **A click outside:** set `hideOnInteractOutside={false}`, so a click by accident doesn’t answer the question. Escape still closes the dialog, the same as Cancel.
 - **The first focus:** pass a ref to Cancel as `initialFocus`, so Enter by accident changes nothing.
 - **The words:** say what’s lost, and name the button after the action, such as “Delete” in place of “OK”.
+
+“Cancel” is a good name for the safe button, unless the action itself cancels something. Then name both buttons after what they do, such as “Keep trip” and “Cancel trip”.
+
+<DialogAnswersDetail client:visible />
 
 A `DialogDismiss` can do the action in its `onClick`, which runs before the dialog closes. Nothing tells people that the action worked, so show the result on the page, in an element with `role="status"`.
 
