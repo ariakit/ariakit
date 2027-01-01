@@ -37,7 +37,7 @@ function TermsField() {
         required
         checked={agreed}
         onChange={(event) => setAgreed(event.currentTarget.checked)}
-        aria-invalid={!agreed || undefined}
+        aria-invalid={!agreed}
         aria-describedby={agreed ? undefined : "checkbox-drawing-error"}
       >
         I agree to the terms
@@ -115,8 +115,8 @@ export default function CheckboxCardHeardDetail() {
           states: ["not checked", "required", "invalid", error],
         }}
       >
-        <Code>aria-describedby</Code> adds the error, and it goes away together
-        with <Code>aria-invalid</Code>.
+        <Code>aria-describedby</Code> adds the error while{" "}
+        <Code>aria-invalid</Code> is <Code>true</Code>.
       </HeardRow>
       <HeardRow
         element={<ToppingCards />}
