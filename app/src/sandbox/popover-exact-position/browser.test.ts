@@ -465,12 +465,12 @@ test.each([
 );
 
 test.each(["Custom rect", "One side"])(
-  "keeps the placement attribute that the app sets: %s",
+  "sets the real placement over a value of the app: %s",
   async (label) => {
     await showLayout("Anchor borders");
     await getAnchor(label).click();
     await expect.element(getPopover(label)).toBeVisible();
-    await expectPlacement(getPopover(label), "below");
+    await expectPlacement(getPopover(label), "bottom");
   },
 );
 

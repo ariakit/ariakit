@@ -506,8 +506,8 @@ function AnchorBorders() {
         left={800}
         borderWidth={3}
         getAnchorRect={(anchor) => anchor?.getBoundingClientRect() ?? null}
-        // An app can have its own value, such as from before Ariakit set one,
-        // here or on the element that it renders.
+        // The real placement replaces a value of the app, here and on the
+        // element of the popover above.
         data-placement="below"
       />
     </>

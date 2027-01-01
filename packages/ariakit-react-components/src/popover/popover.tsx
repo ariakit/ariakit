@@ -19,13 +19,7 @@ import {
   invariant,
 } from "@ariakit/utils";
 import type { ElementType, HTMLAttributes } from "react";
-import {
-  isValidElement,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DialogOptions } from "../dialog/dialog.tsx";
 import { createDialogComponent, useDialog } from "../dialog/dialog.tsx";
@@ -820,24 +814,16 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       hideWhenAnchorHidden,
     ]);
 
-    // An app can set its own value, also on the element that it renders.
-    const { render } = props;
-    const hasPlacementAttribute =
-      "data-placement" in props ||
-      (isValidElement<Record<string, unknown>>(render) &&
-        render.props["data-placement"] !== undefined);
-
     // The popover often flips right after it opens. Update the attribute here,
     // because another render of the popover would make a long list open slower.
     // This also runs when the `placement` changes, because React then writes
     // that value.
     useSafeLayoutEffect(() => {
       if (!contentElement) return;
-      if (hasPlacementAttribute) return;
       return sync(store, ["currentPlacement"], (state) => {
         contentElement.setAttribute("data-placement", state.currentPlacement);
       });
-    }, [store, contentElement, hasPlacementAttribute, placement]);
+    }, [store, contentElement, placement]);
 
     // Makes sure the wrapper element has the same z-index as the popover
     // element so users only need to set the z-index once.
@@ -930,8 +916,10 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       // data-placing is not part of the public API. It mirrors the store state
       // of the same name so the two can't disagree.
       "data-placing": placing || undefined,
-      "data-placement": placement,
       ...props,
+      // Ariakit owns this attribute, so it comes after the props of the app.
+      // The layout effect above updates it when the popover flips.
+      "data-placement": placement,
       style: {
         position: "relative",
         ...props.style,

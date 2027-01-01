@@ -13,4 +13,6 @@
 }
 ```
 
+If your popovers already have a `data-placement` attribute with another value, such as only the side, give it another name, because Ariakit now sets this one.
+
 Thanks to [@DaniGuardiola](https://github.com/DaniGuardiola) and [@ciampo](https://github.com/ciampo) for proposing the feature, and [@benrodrs](https://github.com/benrodrs) for providing a workaround.
