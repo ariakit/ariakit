@@ -147,6 +147,7 @@ This package is ESM-only and exposes a single public entrypoint.
   - [`BooleanOrCallback`](#booleanorcallback)
   - [`StringWithValue`](#stringwithvalue)
   - [`ToPrimitive`](#toprimitive)
+  - [`WidenSingleLiteral`](#widensingleliteral)
   - [`PickByValue`](#pickbyvalue)
   - [`PickRequired`](#pickrequired)
   - [`AriaHasPopup`](#ariahaspopup)
@@ -1980,6 +1981,31 @@ Example:
 ToPrimitive<"a">;
 // number
 ToPrimitive<1>;
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `WidenSingleLiteral`
+
+```ts
+type WidenSingleLiteral<T, Union = T> = T extends unknown
+  ? [Union] extends [T]
+    ? ToPrimitive<T>
+    : T
+  : never;
+```
+
+Transforms a single literal type into its primitive type, but keeps a union of literals. TypeScript infers a single literal from an initial value, such as `defaultValue="a"`, although the value can change later. A union usually comes from a type that lists the possible values.
+
+Example:
+
+```ts
+// string
+WidenSingleLiteral<"a">;
+// "a" | "b"
+WidenSingleLiteral<"a" | "b">;
 ```
 
 <div align="right">

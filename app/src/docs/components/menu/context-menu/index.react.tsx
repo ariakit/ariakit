@@ -15,7 +15,6 @@ export default function Example() {
         menu.show();
       }}
       {...frame.jsx({
-        $lighten: true,
         $rounded: "xl",
         $border: true,
         $borderType: "dashed",

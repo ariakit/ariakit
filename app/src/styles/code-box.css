@@ -17,6 +17,17 @@
 
 [data-code-box] {
   --code-header-space: 0.375rem;
+  /* The box holds the layers of the block too, so the lines of the box can go
+     between the code and the collapse button. */
+  isolation: isolate;
+
+  & .ui-code-block {
+    isolation: auto;
+  }
+
+  & > [data-crosshair] {
+    z-index: 3;
+  }
 
   /* The title or the tabs stand on the surface of the code. The button at the
      end has room of its own. */
@@ -40,6 +51,16 @@
     border: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  /* The collapse button is a box under the code, with the line of 1px that
+     two boxes share between them. */
+  & .ui-code-block-collapse {
+    /* Above the lines of the box around both, which would cover the focus ring
+       and the crosshairs between the boxes. */
+    z-index: 4;
+    margin-block-start: 1px;
+    padding-block: 0;
   }
 
   /* The code fades out under the header, as the page does under a bar, once
