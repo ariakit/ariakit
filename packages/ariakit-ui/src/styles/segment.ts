@@ -195,29 +195,37 @@ export const carouselFrameClass = cx(
   "[.ui-carousel>&]:ak-outset",
 );
 
-type SegmentGroupVariants = VariantProps<typeof frame>;
+type GroupVariants = VariantProps<typeof frame>;
 
-/** Whether a segmented group paints a surface behind its segments. */
-function hasGroupSurface(variants: SegmentGroupVariants) {
+/** Whether a group paints a surface behind its items. */
+function hasGroupSurface(variants: GroupVariants) {
   // A tab list uses `$fade` for the ends of its row, not for its layer. Fading
   // alone paints no surface.
   return hasLayerBackground({ ...variants, $fade: undefined });
 }
 
-/** Whether a segmented group shows its box, with a surface or an edge. */
-function hasGroupBox(variants: SegmentGroupVariants) {
+/** Whether a group shows its box, with a surface or an edge. */
+function hasGroupBox(variants: GroupVariants) {
   if (variants.$border) return true;
   return hasGroupSurface(variants);
 }
 
+/** Whether a padding value is zero. Expressions, such as `calc()`, are not. */
+export function isZeroPadding(value: unknown) {
+  if (value === "none") return true;
+  if (typeof value === "string") return Number.parseFloat(value) === 0;
+  return value === 0;
+}
+
 /**
- * Whether the automatic gap of a segmented group would join its segments. It
- * follows the padding, which a group without a box doesn't have.
+ * Whether the automatic gap of a group, which follows its padding, would let
+ * the items touch with nothing around them that holds them together. Such a
+ * group needs a gap of its own.
  */
-function hasAutoSegmentGap(variants: SegmentGroupVariants) {
-  if (hasGroupBox(variants)) return false;
-  if (variants.$p !== "none") return false;
-  return variants.$gap == null || isAutoGap(variants.$gap);
+export function hasLooseItems(variants: GroupVariants) {
+  if (variants.$gap != null && !isAutoGap(variants.$gap)) return false;
+  if (!isZeroPadding(variants.$p)) return false;
+  return !hasGroupBox(variants);
 }
 
 /**
@@ -282,7 +290,7 @@ export const segmentGroup = cv({
   },
   refine({ variants, addClass, setVariants }) {
     if (variants.$kind !== "segmented") return;
-    if (hasAutoSegmentGap(variants)) {
+    if (hasLooseItems(variants)) {
       setVariants({ $gap: 1 });
     }
     // A group that doesn't fit scrolls, which clips the shadow of the thumb at

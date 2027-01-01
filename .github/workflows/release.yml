@@ -5,12 +5,47 @@ on:
     branches: [main]
 
 jobs:
+  # Without changesets, the release can publish packages, so it waits here. This
+  # is a job of its own, because the releases of later pushes must not wait for
+  # the same tests.
+  tests:
+    name: Wait for tests
+    runs-on: ubuntu-latest
+    # The tests can wait a long time for a macOS runner.
+    timeout-minutes: 240
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      release: ${{ steps.tests.outputs.release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+
+      - name: Wait for tests
+        id: tests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node packages/ariakit-scripts/src/ci-run.ts release-tests
+
   version:
     name: Version or publish
+    needs: tests
+    if: needs.tests.outputs.release != 'skip'
     runs-on: ubuntu-latest
     # Only for this job, because the deploy waits for an approval, and the next
-    # release must not wait with it.
-    concurrency: ${{ github.workflow }}-${{ github.ref }}
+    # release must not wait with it. A later push must not replace a release that
+    # waited for its tests, so all of them run, one at a time.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      queue: max
     outputs:
       published: ${{ steps.changesets.outputs.published }}
     permissions:
@@ -43,21 +78,33 @@ jobs:
           git config user.name "ariakito[bot]"
           git config user.email "283989922+ariakito[bot]@users.noreply.github.com"
 
+      # Releases can come here in another order than their commits, and a second
+      # try of this job can come much later.
+      - name: Check for a newer release
+        id: order
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.tests.outputs.release }}
+        run: node packages/ariakit-scripts/src/ci-run.ts release-order
+
       - name: Create PR or publish to npm
         id: changesets
+        if: steps.order.outputs.outdated == 'false'
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           pr-title: Publish
           commit-message: Publish
           version-script: pnpm run version
-          publish-script: pnpm run publish
+          # The command "false" fails, so nothing goes out without the tests. An
+          # empty text would change the description of the pull request.
+          publish-script: ${{ needs.tests.outputs.release == 'publish' && 'pnpm run publish' || 'false' }}
           push-with-git-cli: true
 
       # Without changesets, the step publishes, and does not only update the pull
       # request. A second try with nothing to publish starts no deploy.
       - name: Say what to do
-        if: failure() && steps.changesets.outcome == 'failure' && steps.changesets.outputs.has-changesets == 'false'
+        if: failure() && needs.tests.outputs.release == 'publish' && steps.changesets.outcome == 'failure' && steps.changesets.outputs.has-changesets == 'false'
         run: |
           cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           ### The release did not finish
@@ -67,6 +114,8 @@ jobs:
           Did npm refuse the package `ariakit`? Then the packages that depend on others wait too. Make this workflow a trusted publisher of `ariakit` on npm, and start this job again.
 
           If not, wait 5 minutes, because npm needs time to show a new version. Then start this job again. It publishes what npm does not have yet, and then the deploy starts. If npm has all versions already, no deploy starts. Then start the workflow "deploy" by hand, with the box "Also save the files for the CLI".
+
+          If `main` has a newer `Publish` commit, this job does nothing. The release of that commit publishes the packages and starts the deploy.
           EOF
 
   # The site goes out from the same commit as the packages, after the approval

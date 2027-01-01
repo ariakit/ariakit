@@ -660,7 +660,7 @@ export default function NavExamples() {
           <Nav>
             <NavLink>Calendar</NavLink>
             <NavItem>
-              <ButtonGroup aria-label="Period" $p="none">
+              <ButtonGroup aria-label="Period" $p="none" $gap={0}>
                 <Button $border $borderType="border">Day</Button>
                 <Button $border $borderType="border">Week</Button>
                 <Button $border $borderType="border">Month</Button>
@@ -672,7 +672,7 @@ export default function NavExamples() {
         <Nav aria-label="Button group in a list item" className="w-full">
           <NavLink href="#calendar">Calendar</NavLink>
           <NavItem>
-            <ButtonGroup aria-label="Period" $p="none">
+            <ButtonGroup aria-label="Period" $p="none" $gap={0}>
               <Button $border $borderType="border">
                 Day
               </Button>
