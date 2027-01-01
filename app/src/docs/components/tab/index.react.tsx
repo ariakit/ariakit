@@ -4,7 +4,7 @@ import { tab, tabList, tabPanels, tabs } from "@ariakit/ui/styles/tabs";
 export default function Example() {
   return (
     <TabProvider defaultSelectedId="vegetables">
-      <div {...tabs.jsx({ className: "w-80 max-w-full" })}>
+      <div {...tabs.jsx({ className: "w-full max-w-80" })}>
         <TabList aria-label="Groceries" {...tabList.jsx()}>
           <Tab id="fruits" {...tab.jsx()}>
             Fruits
