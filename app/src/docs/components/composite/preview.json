@@ -1,0 +1,4 @@
+{
+  "title": "Composite",
+  "description": "A text field with a grid of eight symbols below it, built with CompositeProvider, Composite, CompositeRow, and CompositeItem. The grid is one Tab stop, the arrow keys move through its rows and columns, and a click on a symbol adds it to the text. Use it as the starting point for a widget with many controls in rows, such as a picker, when no other component has the role that it needs."
+}

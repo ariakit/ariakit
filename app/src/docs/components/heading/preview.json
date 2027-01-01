@@ -1,0 +1,4 @@
+{
+  "title": "Heading",
+  "description": "A recipe with a title and two sections below it, whose headings get their level from the HeadingLevel around them. The first HeadingLevel has level set to 2, so the title is an h2 and the two sections are h3 elements. Use it as the starting point for headings that get the right level from their place on the page."
+}
