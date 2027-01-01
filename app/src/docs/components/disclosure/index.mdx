@@ -1,0 +1,41 @@
+---
+title: Disclosure
+icon: plus
+---
+
+## When to use it
+
+Use a `Disclosure` to show and hide a part of the page in place, such as the answer to a question, or settings that few people change. The content pushes down what is below it. To show content over the page instead, use a [Popover](/react/components/popover/) or a [Dialog](/react/components/dialog/).
+
+People can miss closed content, and the search of the browser doesn’t find it. When most people need the content, leave it open.
+
+## Open state
+
+`DisclosureProvider` keeps the open state, and the content starts closed. To start with it open, set `defaultOpen` on the provider.
+
+To control the state yourself, pass `open` and `setOpen`. For example, this list has only one section open at a time:
+
+```tsx
+const [openId, setOpenId] = useState<string | null>(null);
+
+sections.map((section) => (
+  <DisclosureProvider
+    key={section.id}
+    open={openId === section.id}
+    setOpen={(open) => setOpenId(open ? section.id : null)}
+  >
+    <h3>
+      <Disclosure>{section.title}</Disclosure>
+    </h3>
+    <DisclosureContent>{section.content}</DisclosureContent>
+  </DisclosureProvider>
+));
+```
+
+Closed content stays in the page, but hidden, so a form in it keeps its values. To start again each time, set `unmountOnHide` on `DisclosureContent`.
+
+## Accessibility
+
+- **State:** the button has `aria-expanded`, so screen readers can announce whether the content is open. Keep the same text on the button in both states. If it changes to Hide answer, people hear the state twice, and the two can seem to conflict.
+- **Keyboard:** people reach the button with the Tab key, and press it with Enter or Space. The focus stays on the button, so put the content right after it.
+- **Heading:** when the button is the title of a section, put it in a heading, as in the code above. Screen reader users can then find the section in the list of headings.
