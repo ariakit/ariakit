@@ -36,6 +36,7 @@ interface PositionedPopoverProps extends Pick<
   left: number;
   top: number;
   placement?: Placement;
+  anchorStyle?: CSSProperties;
 }
 
 /** A popover whose anchor is at a pixel of its containing block. */
@@ -44,6 +45,7 @@ function PositionedPopover({
   left,
   top,
   placement = "bottom",
+  anchorStyle,
   ...props
 }: PositionedPopoverProps) {
   return (
@@ -54,7 +56,7 @@ function PositionedPopover({
           // The press effect scales the button, and the anchor with it.
           $active: false,
           className: "absolute",
-          style: { ...anchorSize, left, top },
+          style: { ...anchorSize, left, top, ...anchorStyle },
         })}
       >
         {label}
@@ -521,6 +523,8 @@ interface ContentPopoverProps extends Pick<
   label: string;
   left: number;
   top?: number;
+  /** React 18 adds a unit to a number. */
+  scale?: string;
   placement?: Placement;
 }
 
@@ -529,6 +533,7 @@ function ContentPopover({
   label,
   left,
   top = 300,
+  scale,
   placement = "bottom-start",
   portal,
   sameWidth,
@@ -540,7 +545,7 @@ function ContentPopover({
           $border: false,
           $active: false,
           className: "absolute",
-          style: { ...anchorSize, left, top, borderWidth: 3 },
+          style: { ...anchorSize, left, top, scale, borderWidth: 3 },
         })}
       >
         {label}
@@ -577,6 +582,7 @@ function ContentShift() {
       <ContentPopover label="Anchor" left={400} placement={placement} />
       <ContentPopover label="Near the edge" left={10} />
       <ContentPopover label="Same width" left={800} sameWidth />
+      <ContentPopover label="Shrunk" left={1050} scale="0.5" sameWidth />
     </>
   );
 }
@@ -835,6 +841,89 @@ function TiltedBlock() {
   );
 }
 
+/** Anchors with a transform of their own, such as a card that shrinks. */
+function TransformedAnchors() {
+  return (
+    <>
+      <PositionedPopover
+        label="Shrunk"
+        left={100}
+        top={100}
+        anchorStyle={{ scale: "0.5 0.75", transformOrigin: "0 100%" }}
+      />
+      <PositionedPopover
+        label="Shrunk by transform"
+        left={400}
+        top={100}
+        anchorStyle={{ transform: "translate(20px, 10px) scale(0.5)" }}
+      />
+      <PositionedPopover
+        label="Enlarged"
+        left={700}
+        top={100}
+        anchorStyle={{ scale: "1.5" }}
+      />
+      <PositionedPopover
+        label="Moved"
+        left={1000}
+        top={100}
+        anchorStyle={{ translate: "20px 10px" }}
+      />
+      <div
+        className="absolute origin-top-left"
+        style={{ left: 100, top: 400, width: 300, height: 100, scale: "1.5" }}
+      >
+        <PositionedPopover
+          label="Shrunk in enlarged block"
+          left={100}
+          top={0}
+          anchorStyle={{ scale: "0.5" }}
+        />
+      </div>
+      <div className="absolute" style={{ left: 100, top: 250 }}>
+        <div className="relative" style={{ zoom: 1.25 }}>
+          <PositionedPopover
+            label="Shrunk in zoomed block"
+            left={0}
+            top={0}
+            anchorStyle={{ scale: "0.5" }}
+          />
+        </div>
+      </div>
+      <PositionedPopover
+        label="Shrunk with its translation"
+        left={500}
+        top={400}
+        anchorStyle={{ scale: "0.5", transform: "translate(20px, 10px)" }}
+      />
+      <PositionedPopover
+        label="Turned"
+        left={700}
+        top={400}
+        anchorStyle={{ rotate: "90deg", scale: "0.5" }}
+      />
+      <ak.PopoverProvider placement="bottom">
+        <div className="absolute" style={{ left: 1000, top: 400 }}>
+          {/* A transform has no effect on inline text. */}
+          <ak.PopoverDisclosure
+            render={<span />}
+            style={{ display: "inline", scale: "0.5" }}
+          >
+            Inline text
+          </ak.PopoverDisclosure>
+        </div>
+        <ak.Popover
+          aria-label="Inline text details"
+          gutter={gutter}
+          {...popover.jsx({ className: "transition-none", style: popoverSize })}
+        >
+          Details
+        </ak.Popover>
+      </ak.PopoverProvider>
+    </>
+  );
+}
+
 function Ruby() {
   return (
     <div
@@ -999,6 +1088,7 @@ const layouts = {
   "Empty blocks": EmptyBlocks,
   "Stretched blocks": StretchedBlocks,
   "Tilted block": TiltedBlock,
+  "Transformed anchors": TransformedAnchors,
   Ruby,
 };
 
