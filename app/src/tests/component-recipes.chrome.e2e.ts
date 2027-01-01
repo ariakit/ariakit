@@ -143,6 +143,19 @@ test("the preview of a tile loads once it shows, and moves nothing", async ({
   await expect(frames).toHaveCount(5);
 });
 
+test("a tile stops loading when its preview page fails", async ({ page }) => {
+  // The page of an error doesn't report its load, as a preview page does.
+  await page.route("**/react/previews/dialog/side-sheet/", (route) =>
+    route.fulfill({ status: 500, contentType: "text/html", body: "Error" }),
+  );
+  await gotoAndSettle(page, "/react/components/dialog/");
+  const recipes = await getRecipes(page);
+  const preview = recipes.locator("iframe").first();
+  await expect(preview).toHaveAttribute("src", /\/side-sheet\/$/);
+  await expect(preview).toHaveCSS("opacity", "1", { timeout: 15_000 });
+  await expect(getTileLinks(recipes).first()).toBeVisible();
+});
+
 test("the tiles go over the table of contents and fill the window", async ({
   page,
 }) => {

@@ -113,6 +113,14 @@ function RecipeTilePreview({ example }: RecipeTilePreviewProps) {
     };
   }, [seen, pageWidth]);
 
+  // A preview page reports its load by itself, after this event when it still
+  // opens its popup. Another page, such as an error, never does.
+  const onLoad = () => {
+    const doc = iframeRef.current?.contentDocument;
+    if (doc?.documentElement.hasAttribute("data-preview-embedded")) return;
+    setReady(true);
+  };
+
   return (
     // The loader lies over the preview in the same grid cell.
     <div
@@ -124,6 +132,7 @@ function RecipeTilePreview({ example }: RecipeTilePreviewProps) {
           ref={iframeRef}
           src={example.previewHref}
           title={example.title}
+          onLoad={onLoad}
           // The link of the tile is over the preview and has the same name.
           tabIndex={-1}
           aria-hidden
