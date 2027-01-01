@@ -20,7 +20,12 @@ import {
 import { BellIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hatch, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, px, useMeasure, useWidth } from "../measure.ts";
@@ -134,9 +139,9 @@ export default function TooltipEdgeDetail() {
           format={px}
           onChange={setAbove}
         />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && <Result {...drawing} width={width} scale={scale} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

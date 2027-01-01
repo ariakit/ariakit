@@ -14,7 +14,12 @@ import {
 } from "@ariakit/ui/components/blockquote.ariakit.react";
 import { useRef, useState } from "react";
 import { Range, Switch } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hatch, Ink, Lines, Span, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
@@ -87,7 +92,7 @@ export default function BlockquoteBarDetail() {
           onChange={setLeading}
         />
         <Switch label="Quotation marks" checked={marks} onChange={setMarks} />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && (
             <>
               The bar is <Ink tone="guide">{round(drawing.height)}px</Ink> tall.
@@ -97,7 +102,7 @@ export default function BlockquoteBarDetail() {
                 " The first mark hangs before the text, so the text stays in its place."}
             </>
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

@@ -20,7 +20,12 @@ import { cx } from "clava";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { Choice } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Lines, Outline, Tag } from "../marks.react.tsx";
 import { getBox, useMeasure } from "../measure.ts";
 import { Scaled, TextLines, getPart } from "../shell-specimen.react.tsx";
@@ -82,6 +87,17 @@ const layouts: Record<
     ],
   },
 };
+
+const layoutNames = ["flat", "sidebar", "banner"] as const;
+
+/** The list keeps its height when the layout changes. */
+const MAX_LINES = Math.max(
+  ...Object.values(layouts).map(({ lines }) => lines.length),
+);
+
+function getText(layout: Layout) {
+  return `${layouts[layout].text} Click the window, then scroll it to see what sticks.`;
+}
 
 const header = (
   <ShellHeader render={<div />} data-part="header">
@@ -157,7 +173,7 @@ export default function NestingFigure() {
   const [selected, setSelected] = useState<Part | null>(null);
   const [hovered, setHovered] = useState<Part | null>(null);
   const active = hovered ?? selected;
-  const { text, lines } = layouts[layout];
+  const { lines } = layouts[layout];
   const boxes = useMeasure(stageRef, (stage) => {
     if (!windowRef.current) return null;
     const view = getBox(windowRef.current, stage);
@@ -219,6 +235,7 @@ export default function NestingFigure() {
         <ol
           aria-label="Structure"
           className="grid content-start border-(--ak-edge) py-3 font-mono text-xs max-xl:border-b xl:border-e"
+          style={{ gridTemplateRows: `repeat(${MAX_LINES}, 1.75rem)` }}
           onPointerLeave={() => setHovered(null)}
         >
           {lines.map(({ depth, code, part, sticks }, index) => {
@@ -292,11 +309,11 @@ export default function NestingFigure() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center xl:grid-cols-[auto_minmax(0,1fr)]">
+      <DrawingControls className="items-start xl:grid-cols-[auto_minmax(0,1fr)]">
         <Choice
           label="Layout"
           value={layout}
-          options={(["flat", "sidebar", "banner"] as const).map((value) => ({
+          options={layoutNames.map((value) => ({
             value,
             label: layouts[value].label,
           }))}
@@ -305,9 +322,9 @@ export default function NestingFigure() {
             setSelected(null);
           }}
         />
-        <p role="status" className="ak-ink-80 text-sm">
-          {text} Click the window, then scroll it to see what sticks.
-        </p>
+        <DrawingStatus texts={layoutNames.map(getText)}>
+          {getText(layout)}
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

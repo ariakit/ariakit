@@ -11,7 +11,12 @@ import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { List, ListItem } from "@ariakit/ui/components/list.ariakit.react";
 import { useRef, useState } from "react";
 import { Choice, Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Ink, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import { getBox, px, round, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -151,9 +156,9 @@ export default function MarkerDetail() {
           ]}
           onChange={setLines}
         />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && <Result lines={lines} above={round(above)} size={size} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

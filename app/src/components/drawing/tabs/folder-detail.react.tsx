@@ -16,7 +16,12 @@ import {
 } from "@ariakit/ui/components/tabs.ariakit.react";
 import { useRef, useState } from "react";
 import { Choice, Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Corner, Guide, Ink, Lines, Span, Tag } from "../marks.react.tsx";
 import {
   getBox,
@@ -200,7 +205,7 @@ export default function FolderDetail() {
           ]}
           onChange={setCurve}
         />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && (
             <Result
               first={drawing.first}
@@ -210,7 +215,7 @@ export default function FolderDetail() {
               corner={drawing.corner}
             />
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

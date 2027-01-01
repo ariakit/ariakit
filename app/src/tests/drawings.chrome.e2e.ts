@@ -239,6 +239,62 @@ for (const width of [390, 1440]) {
   });
 }
 
+// The window is beside the structure and the text in the widest one, above them
+// in the narrowest one, and both wrap to the most lines in between.
+for (const width of [375, 1280, 1440]) {
+  test(`the app shell drawings keep their controls in place at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, "/react/recipes/app-shell/");
+
+    const expectSamePlace = async (figure: Locator, control: Locator) => {
+      const status = figure.getByRole("status");
+      const getPlace = async () => {
+        await flushFrames(page);
+        const box = await getRect(figure);
+        const { top } = await getRect(control);
+        return { top: top - box.top, height: box.bottom - box.top };
+      };
+      const text = await status.textContent();
+      const place = await getPlace();
+      return async () => {
+        await expect(status).not.toHaveText(text ?? "");
+        expect(await getPlace()).toEqual(place);
+      };
+    };
+
+    const lines = page.getByRole("figure", { name: "The widths of this page" });
+    const toggle = lines.getByRole("button", { name: "Draw them over" });
+    await lines.scrollIntoViewIfNeeded();
+    // The rows show once the drawing measured the page.
+    await expect(lines.getByRole("button", { name: "ShellFull" })).toBeVisible({
+      timeout: 15_000,
+    });
+    const linesRect = await getRect(lines);
+    const toggleRect = await getRect(toggle);
+    await toggle.click();
+    await expect(lines.locator("[data-page-lines]")).toBeVisible();
+    await flushFrames(page);
+    expect(await getRect(lines)).toEqual(linesRect);
+    expect(await getRect(toggle)).toEqual(toggleRect);
+
+    const bar = await showDrawing(page, "space around the controls");
+    const space = bar.getByRole("slider", { name: "Space around" });
+    const expectSameBar = await expectSamePlace(bar, space);
+    await space.fill("6");
+    await expectSameBar();
+
+    const nesting = await showDrawing(page, "nested shells");
+    const layouts = nesting.getByRole("radiogroup", { name: "Layout" });
+    const expectSameNesting = await expectSamePlace(nesting, layouts);
+    for (const name of ["Bar on top", "Banner on top"]) {
+      await layouts.getByRole("radio", { name, exact: true }).check();
+      await expectSameNesting();
+    }
+  });
+}
+
 test("the end of a row has room for its values with a larger font", async ({
   page,
 }) => {

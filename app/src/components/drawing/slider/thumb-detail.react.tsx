@@ -11,7 +11,12 @@ import { Slider } from "@ariakit/ui/components/slider.ariakit.react";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Ink, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import { getBox, px, round, useMeasure, useWidth } from "../measure.ts";
 import type { Box } from "../measure.ts";
@@ -121,7 +126,7 @@ export default function ThumbDetail() {
           format={px}
           onChange={setThickness}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus>
           {native &&
             "Your system colors show the native slider here, so the drawing has no values."}
           {drawing && (
@@ -130,7 +135,7 @@ export default function ThumbDetail() {
               space={round((drawing.track.height / scale - drawing.size) / 2)}
             />
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

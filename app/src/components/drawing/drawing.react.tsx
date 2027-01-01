@@ -150,3 +150,42 @@ export function DrawingControls({ className, children }: PartProps) {
     </div>
   );
 }
+
+export interface DrawingStatusProps extends PartProps {
+  /**
+   * All the texts that it can show, which keep room for the longest one at any
+   * width. Without them, it keeps room for a number of `lines`.
+   */
+  texts?: ReactNode[];
+  /** The lines of its longest text. On a phone, there's always room for 3. */
+  lines?: 2 | 3;
+}
+
+/**
+ * The sentence about what the controls change. It keeps its height when the
+ * text changes, so the control in use and the page below stay in place.
+ */
+export function DrawingStatus({
+  texts,
+  lines = 2,
+  className,
+  children,
+}: DrawingStatusProps) {
+  return (
+    <div
+      className={cx(
+        "ak-ink-80 grid text-sm *:[grid-area:1/1]",
+        !texts && "min-h-[3lh]",
+        !texts && lines === 2 && "sm:min-h-[2lh]",
+        className,
+      )}
+    >
+      <p role="status">{children}</p>
+      {texts?.map((text, index) => (
+        <p key={index} className="invisible">
+          {text}
+        </p>
+      ))}
+    </div>
+  );
+}

@@ -18,7 +18,12 @@ import { comboboxPopover } from "@ariakit/ui/styles/combobox";
 import { matchSorter } from "match-sorter";
 import { useRef, useState } from "react";
 import { Choice, Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Lines, Span, Tag } from "../marks.react.tsx";
 import { getBox, useMeasure } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -184,12 +189,9 @@ export default function CompletionFigure() {
           value={length}
           onChange={setLength}
         />
-        <p
-          role="status"
-          className="ak-ink-80 min-h-[2lh] text-sm sm:col-span-full"
-        >
+        <DrawingStatus className="sm:col-span-full">
           {getStatus()}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

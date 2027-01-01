@@ -16,7 +16,12 @@ import {
 } from "@ariakit/ui/components/table.ariakit.react";
 import { useRef, useState } from "react";
 import { Choice } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Ink, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -166,7 +171,7 @@ export default function GutterDetail() {
           ]}
           onChange={setEdges}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus>
           {drawing && (
             <Result
               edges={edges}
@@ -174,7 +179,7 @@ export default function GutterDetail() {
               distance={round(distance / scale)}
             />
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

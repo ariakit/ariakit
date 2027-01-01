@@ -16,7 +16,12 @@ import {
 } from "@ariakit/ui/components/input.ariakit.react";
 import { useRef, useState } from "react";
 import { Choice, Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hatch, Ink, Lines, Span, Tag } from "../marks.react.tsx";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -170,7 +175,7 @@ export default function LabelsDetail() {
           ]}
           onChange={setAlign}
         />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && stacked && (
             <>
               The grid is narrower than {STACK_WIDTH}rem, so each label is above
@@ -187,7 +192,7 @@ export default function LabelsDetail() {
               from the edge. The column fits its longest label, “Billing email”.
             </>
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

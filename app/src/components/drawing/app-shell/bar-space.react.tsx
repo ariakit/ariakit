@@ -28,7 +28,12 @@ import {
 import { BookOpen, Folder, Hexagon, PanelLeft, Route } from "lucide-react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hatch, Lines, Span, Tag } from "../marks.react.tsx";
 import { getBox, useMeasure, useWidth } from "../measure.ts";
 import { Scaled, getPart } from "../shell-specimen.react.tsx";
@@ -45,6 +50,13 @@ const links = [
   { title: "Structure", Icon: Folder },
   { title: "Routing", Icon: Route },
 ];
+
+const texts = {
+  aligned:
+    "At the default, the bar and the rows of the sidebar start on the same edge.",
+  moved:
+    "The bar left the edge of the sidebar’s rows. Set the same $p on the sidebar body to line them up again.",
+};
 
 export default function BarSpaceDetail() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -192,7 +204,7 @@ export default function BarSpaceDetail() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center xl:grid-cols-[minmax(0,1fr)_auto]">
+      <DrawingControls className="items-start xl:grid-cols-[minmax(0,1fr)_auto]">
         <Range
           label="Space around the controls"
           min={0}
@@ -204,11 +216,9 @@ export default function BarSpaceDetail() {
             if (next != null) setSpace(next);
           }}
         />
-        <p role="status" className="ak-ink-80 text-sm sm:w-64">
-          {space === 3
-            ? "At the default, the bar and the rows of the sidebar start on the same edge."
-            : "The bar left the edge of the sidebar’s rows. Set the same $p on the sidebar body to line them up again."}
-        </p>
+        <DrawingStatus className="sm:w-64" texts={Object.values(texts)}>
+          {space === 3 ? texts.aligned : texts.moved}
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

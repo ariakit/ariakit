@@ -15,7 +15,12 @@ import {
 } from "@ariakit/ui/components/radio.ariakit.react";
 import { useRef, useState } from "react";
 import { Range, Switch } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Corner, Guide, Ink, Lines, Span, Tag } from "../marks.react.tsx";
 import {
   getBox,
@@ -157,7 +162,7 @@ export default function SegmentsDetail() {
           onChange={setCorner}
         />
         <Switch label="Surface" checked={surface} onChange={setSurface} />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && (
             <Result
               padding={padding ?? 0}
@@ -167,7 +172,7 @@ export default function SegmentsDetail() {
               corner={round(drawing.groupCorner - drawing.segmentCorner)}
             />
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

@@ -17,7 +17,12 @@ import {
 import type { CSSProperties } from "react";
 import { useRef, useState } from "react";
 import { Choice, Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Hatch, Ink, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, px, useMeasure, useWidth } from "../measure.ts";
@@ -152,12 +157,9 @@ export default function DialogWindowFigure() {
           ]}
           onChange={setPlacement}
         />
-        <p
-          role="status"
-          className="ak-ink-80 min-h-10 text-sm sm:col-span-full"
-        >
+        <DrawingStatus className="sm:col-span-full">
           {drawing && <Result {...drawing} placement={placement} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

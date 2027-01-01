@@ -16,7 +16,12 @@ import {
 } from "@ariakit/ui/components/tabs.ariakit.react";
 import { useRef, useState } from "react";
 import { Choice, Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hidden, Lines, Tag } from "../marks.react.tsx";
 import { getBox, px, round, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -232,9 +237,9 @@ export default function StripSpread() {
           ]}
           onChange={selectPlace}
         />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && getResult({ place, ...drawing })}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

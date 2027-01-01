@@ -13,7 +13,12 @@ import {
 } from "@ariakit/ui/components/callout.ariakit.react";
 import { useRef, useState } from "react";
 import { Range, Switch } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hatch, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, px, round, useMeasure, useWidth } from "../measure.ts";
@@ -79,9 +84,9 @@ export default function CalloutIconDetail() {
           onChange={setSize}
         />
         <Switch label="Title" checked={title} onChange={setTitle} />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && <Result {...drawing} title={title} scale={scale} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

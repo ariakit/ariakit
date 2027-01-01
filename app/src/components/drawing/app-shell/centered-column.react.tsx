@@ -9,7 +9,12 @@
  */
 import { useRef, useState } from "react";
 import { Range, Switch } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hatch, Lines, Span, Tag } from "../marks.react.tsx";
 import { getBox, px, useMeasure, useWidth } from "../measure.ts";
 import { Scaled, ShellSpecimen, getPart } from "../shell-specimen.react.tsx";
@@ -71,6 +76,14 @@ function getZones(rem: number, start: number, end: number): Zone[] {
     },
   ];
   return zones.filter((zone) => zone.to > zone.from);
+}
+
+function getZoneText({ name, text }: Zone) {
+  return (
+    <>
+      <span className="ak-ink-100 font-medium">{name}.</span> {text}
+    </>
+  );
 }
 
 export default function CenteredColumnFigure() {
@@ -159,10 +172,12 @@ export default function CenteredColumnFigure() {
           />
           <Switch label="Contents" checked={contents} onChange={setContents} />
         </div>
-        <p role="status" className="max-w-2xl text-sm md:col-span-full">
-          <span className="font-medium">{zone?.name}.</span>{" "}
-          <span className="ak-ink-80">{zone?.text}</span>
-        </p>
+        <DrawingStatus
+          className="max-w-2xl md:col-span-full"
+          texts={zones.map(getZoneText)}
+        >
+          {zone && getZoneText(zone)}
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );
