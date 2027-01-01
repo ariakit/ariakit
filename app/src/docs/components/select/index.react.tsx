@@ -14,7 +14,7 @@ import {
 export default function Example() {
   return (
     <ComboboxProvider defaultSelectedValue="Apple">
-      <div className="grid w-64 max-w-full gap-2">
+      <div className="grid grid-cols-[minmax(0,16rem)] gap-2">
         <ComboboxSelectLabel>Favorite fruit</ComboboxSelectLabel>
         <ComboboxSelect
           {...comboboxSelect.jsx({
