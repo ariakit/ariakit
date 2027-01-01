@@ -78,6 +78,9 @@ const components = defineCollection({
     z.object({
       title: z.string(),
       icon,
+      // Whether people use the component mostly to build other components, such
+      // as Role. The site navigation shows these in a group of their own.
+      abstract: z.boolean().default(false),
     }),
   ),
 });

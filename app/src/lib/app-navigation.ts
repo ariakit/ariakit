@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import type { CollectionEntry } from "astro:content";
 import { getCollection } from "astro:content";
 import type { AppLink, AppNavigationSection } from "./app.ts";
 import { isCurrentLink } from "./app.ts";
@@ -30,11 +31,16 @@ function getEntryHref(type: EntrySection, id: string) {
   return `/${navigationFramework}/${type}/${id}/`;
 }
 
-async function getEntryLinks(type: EntrySection) {
+function isAbstractEntry(entry: CollectionEntry<EntrySection>) {
+  return entry.collection === "components" && entry.data.abstract;
+}
+
+async function getEntryLinks(type: EntrySection, abstract = false) {
   const recipes = await getCachedCollection("recipes");
-  const entries = await getCollection(type, (entry) =>
-    entry.data.frameworks.includes(navigationFramework),
-  );
+  const entries = await getCollection(type, (entry) => {
+    if (isAbstractEntry(entry) !== abstract) return false;
+    return entry.data.frameworks.includes(navigationFramework);
+  });
   // Links of the same category stay together, so the navigation shows them
   // under one heading, in the order of the categories.
   const sortedEntries = entries.toSorted((a, b) =>
@@ -84,14 +90,20 @@ async function getGuideLinks(type: EntrySection) {
 }
 
 async function getEntryNavigation(type: EntrySection) {
-  const [links, guides] = await Promise.all([
+  const [links, abstractLinks, guides] = await Promise.all([
     getEntryLinks(type),
+    getEntryLinks(type, true),
     getGuideLinks(type),
   ]);
   return {
     label: entryLabels[type],
     currentPath: `/${navigationFramework}/${type}/`,
-    groups: [{ links }, { label: "Guides", links: guides }],
+    groups: [
+      { links },
+      // Only components have these, and a group without links doesn't show.
+      { label: "Abstract components", links: abstractLinks },
+      { label: "Guides", links: guides },
+    ],
   };
 }
 

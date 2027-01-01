@@ -714,8 +714,8 @@ test("site navigation ends the open section with a line", async ({ page }) => {
   expect(stylesBox.y - lineBox.y).toBeGreaterThan(20);
   // Two groups of the section are closer to each other than the line is to what
   // is around it.
-  const guides = navigation.getByRole("group", { name: "Guides" });
-  const labelBox = await guides.getByText("Guides").boundingBox();
+  const label = navigation.getByText("Abstract components");
+  const labelBox = await label.boundingBox();
   const lastPage = navigation
     .getByRole("list")
     .filter({ has: page.getByRole("link", { name: "Separator" }) })
@@ -729,6 +729,23 @@ test("site navigation ends the open section with a line", async ({ page }) => {
   // No section is open, so nothing needs an end.
   await navigation.getByRole("button", { name: "Components" }).click();
   await expect(lines).toHaveCount(0);
+});
+
+test("site navigation shows the abstract components above the guides", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/components/separator/");
+  const navigation = getSiteNavigation(page);
+  const groups = navigation.getByRole("group");
+  await expect(groups).toHaveCount(2);
+  const abstract = groups.first();
+  await expect(abstract).toHaveAccessibleName("Abstract components");
+  await expect(groups.last()).toHaveAccessibleName("Guides");
+  const role = navigation.getByRole("link", { name: "Role" });
+  // The link isn't in the first list too.
+  await expect(role).toHaveCount(1);
+  await expect(abstract.getByRole("link", { name: "Role" })).toBeVisible();
+  await expect(abstract.getByRole("link", { name: "Separator" })).toBeHidden();
 });
 
 test("the pages of the open section stay in place on the next page", async ({

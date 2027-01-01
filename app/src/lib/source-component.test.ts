@@ -88,6 +88,78 @@ test("shows the elements that style components render", () => {
   );
 });
 
+test("leaves out the elements that are there only for styles", () => {
+  const code = getCode([
+    'import { Button, Portal } from "@ariakit/react";',
+    'import { ButtonSlot } from "@ariakit/ui/components/button.ariakit.react";',
+    'import { Frame } from "@ariakit/ui/components/frame.ariakit.react";',
+    'import { button } from "@ariakit/ui/styles/button";',
+    "",
+    "export default function Example() {",
+    "  return (",
+    '    <div className="grid">',
+    "      <Button {...button.jsx({})}>",
+    "        <ButtonSlot>",
+    "          <span {...button.jsx({})}>",
+    "            <svg />",
+    "          </span>",
+    "        </ButtonSlot>",
+    "        Undo",
+    "      </Button>",
+    "      <Frame $p={4}> Text</Frame>",
+    "      <ButtonSlot aria-hidden>On</ButtonSlot>",
+    "      <div>Plain</div>",
+    '      <p className="grid">Paragraph</p>',
+    "      <Portal>{open && <Frame>Message</Frame>}</Portal>",
+    "      <Portal>{open && <Frame><p>Message</p></Frame>}</Portal>",
+    "    </div>",
+    "  );",
+    "}",
+  ]);
+  expect(code).toBe(
+    [
+      // The function has to return one element.
+      "<div>",
+      "      <Button>",
+      "        <svg />",
+      "        Undo",
+      "      </Button>",
+      "       Text",
+      // An attribute can have a meaning.
+      "      <span aria-hidden>On</span>",
+      // This one has no styles, so it has another purpose.
+      "      <div>Plain</div>",
+      "      <p>Paragraph</p>",
+      // The expression has to give an element, not text.
+      "      <Portal>{open && <div>Message</div>}</Portal>",
+      "      <Portal>{open && <p>Message</p>}</Portal>",
+      "    </div>",
+    ].join("\n"),
+  );
+});
+
+test("leaves out style elements around the one element of an example", () => {
+  const getWrappedCode = (...lines: string[]) =>
+    getCode([
+      'import { Button } from "@ariakit/react";',
+      "",
+      "export default function Example() {",
+      "  return (",
+      '    <div className="grid">',
+      '      <div className="flex">',
+      ...lines,
+      "      </div>",
+      "    </div>",
+      "  );",
+      "}",
+    ]);
+  expect(getWrappedCode("<Button>Save</Button>")).toBe("<Button>Save</Button>");
+  // One of the two stays, because a function can't return two elements.
+  expect(getWrappedCode("<Button>Save</Button>", "<Button>Undo</Button>")).toBe(
+    "<div>\n<Button>Save</Button>\n<Button>Undo</Button>\n      </div>",
+  );
+});
+
 test("keeps the statements that the elements use", () => {
   const code = getCode([
     '"use client";',
