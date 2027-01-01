@@ -135,17 +135,20 @@ async function watch(
     }
     if (crashed) return;
     log(`Chromium stopped drawing a page for ${limit / 1000}s.`);
-    // A restart also frees the pages that stopped before it.
-    if (!restarts.current && restarts.time < start) {
-      if (restarts.count >= maxRestarts) {
-        log("Chromium had too many restarts of its GPU process.");
-        return;
+    // A restart also frees the pages that stopped before it. If the page that
+    // started it draws again first, the other pages still need one.
+    while (!(await settles(frame, 0)) && restarts.time < start) {
+      if (!restarts.current) {
+        if (restarts.count >= maxRestarts) {
+          log("Chromium had too many restarts of its GPU process.");
+          return;
+        }
+        restarts.current = restart(frame).finally(() => {
+          restarts.current = undefined;
+        });
       }
-      restarts.current = restart(frame).finally(() => {
-        restarts.current = undefined;
-      });
+      await restarts.current;
     }
-    await restarts.current;
     if (!(await settles(frame, limit))) continue;
     if (page.isClosed()) return;
     if (restarts.time < start) {

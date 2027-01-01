@@ -96,6 +96,24 @@ test("does not restart for a page that draws again in time", async () => {
   ]);
 });
 
+test("restarts for the other page when one of two pages draws again", async () => {
+  await using browser = await chromium.launch({ channel: "chromium" });
+  const busyPage = await browser.newPage();
+  const stuck = await openStuckPage(browser, 1500);
+  const busyLogs: string[] = [];
+  const log = (message: string) => busyLogs.push(message);
+  void watchFrames(busyPage, { limit: 1000, interval: 100, log });
+  // The busy page starts the restart, and draws again before it happens. The
+  // stuck page stops in between.
+  await busyPage.evaluate(() => {
+    const end = performance.now() + 2000;
+    while (performance.now() < end) {}
+  });
+  await expect.poll(() => stuck.logs, { timeout: 15_000 }).toHaveLength(2);
+  expect(busyLogs[1]).toBe("The page draws again without a restart.");
+  expect(stuck.logs[1]).toMatch(/^Restarted the GPU process of Chromium\./);
+});
+
 test("restarts for a later page after a restart failed", async () => {
   await using browser = await chromium.launch({ channel: "chromium" });
   vi.spyOn(browser, "newBrowserCDPSession").mockRejectedValueOnce(
