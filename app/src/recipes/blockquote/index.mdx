@@ -5,6 +5,7 @@ icon: text-quote
 ---
 
 import BarDetail from "#app/components/drawing/blockquote/bar-detail.react.tsx";
+import BlockquoteNameDetail from "#app/components/drawing/blockquote/name-detail.react.tsx";
 
 ## The bar and the marks follow the text
 
@@ -46,6 +47,8 @@ A name inside the quote reads as a part of the quoted words. So put the quote in
   </BlockquoteCaption>
 </BlockquoteFigure>
 ```
+
+<BlockquoteNameDetail client:visible />
 
 Use the `cite` element only for the title of a work, not for the name of a person.
 
