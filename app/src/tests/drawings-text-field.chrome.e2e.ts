@@ -11,6 +11,11 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  expectHeard,
+  expectSameHeight,
+  showHeardDrawing,
+} from "./drawings-heard.e2e-helper.ts";
+import {
   expectReadableLabels,
   getContrasts,
   getLabels,
@@ -103,3 +108,49 @@ test("the side of the labels keeps the edge of the fields", async ({
   await expect(column).toHaveText(`${width}`);
   expect(await getStarts()).toEqual(starts);
 });
+
+const heardName = "What a screen reader reads for four text fields";
+
+test("the drawing says what the browser gives for each text field", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const figure = await showHeardDrawing(page, heardName);
+  const items = figure.getByRole("listitem");
+  const fields = [
+    ["Email", "text field", "required", "We send the receipt here."],
+    [
+      "Door code",
+      "text field",
+      "52",
+      "invalid",
+      "Enter 4 digits. It opens the front door.",
+    ],
+    ["Username", "text field", "marta", "The name is available."],
+    ["Amount", "text field", "250", "In US dollars."],
+  ];
+  await expect(items).toHaveCount(fields.length);
+  for (const [index, heard] of fields.entries()) {
+    const item = items.nth(index);
+    await expectHeard(item, item.getByRole("textbox"), heard);
+  }
+});
+
+for (const width of [1280, 320]) {
+  test(`the line of the door code follows its error at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    const figure = await showHeardDrawing(page, heardName);
+    const item = figure.getByRole("listitem").nth(1);
+    const input = item.getByRole("textbox", { name: "Door code" });
+    await expectSameHeight(figure, () => input.fill("5208"));
+    await expectHeard(item, input, [
+      "Door code",
+      "text field",
+      "5208",
+      "It opens the front door.",
+    ]);
+  });
+}
