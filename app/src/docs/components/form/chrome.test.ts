@@ -12,10 +12,29 @@ test("adds a participant with the keyboard and resets", async () => {
   await userEvent.tab();
   await expect.element(name).toHaveFocus();
   await userEvent.keyboard("Marta{Tab}marta@example.com{Enter}");
-  await expect.element(status).toHaveTextContent("Marta was added.");
+  await expect
+    .element(status)
+    .toHaveTextContent("marta@example.com was added.");
   await expect.element(name).toHaveValue("");
   await expect.element(email).toHaveValue("");
   await expect.element(name).toHaveAttribute("aria-invalid", "false");
+});
+
+// https://github.com/ariakit/ariakit/pull/9326#discussion_r5113759659
+test("changes the status for a second participant with the same name", async () => {
+  await name.fill("Marta");
+  await email.fill("marta@example.com");
+  await submit.click();
+  await expect
+    .element(status)
+    .toHaveTextContent("marta@example.com was added.");
+  await expect.element(name).toHaveValue("");
+  await name.fill("Marta");
+  await email.fill("marta.silva@example.com");
+  await submit.click();
+  await expect
+    .element(status)
+    .toHaveTextContent("marta.silva@example.com was added.");
 });
 
 test("shows the errors on submit and moves focus to the first one", async () => {

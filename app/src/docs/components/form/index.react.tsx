@@ -18,7 +18,7 @@ export default function Example() {
   const form = useFormStore({ defaultValues: { name: "", email: "" } });
 
   useFormSubmit(form, (state) => {
-    setAdded(state.values.name);
+    setAdded(state.values.email);
   });
 
   return (
@@ -56,7 +56,7 @@ export default function Example() {
         />
       </InputField>
       <div className="flex items-center justify-between gap-4">
-        <p role="status" className="min-w-0 wrap-anywhere">
+        <p role="status" className="min-w-0 text-sm wrap-anywhere">
           {added && `${added} was added.`}
         </p>
         <FormSubmit {...button.jsx({ $layer: "brand", className: "min-w-20" })}>
