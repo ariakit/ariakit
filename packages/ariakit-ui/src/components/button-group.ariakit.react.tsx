@@ -39,6 +39,13 @@ export interface ButtonGroupProps
  *   <Button>Undo</Button>
  *   <Button>Redo</Button>
  * </ButtonGroup>
+ * @example
+ * // Without a surface, an edge, or padding, the buttons keep a gap. Remove it
+ * // to join buttons with borders into one shape.
+ * <ButtonGroup aria-label="Period" $p="none" $gap={0}>
+ *   <Button $border $borderType="border">Day</Button>
+ *   <Button $border $borderType="border">Week</Button>
+ * </ButtonGroup>
  */
 export function ButtonGroup({
   buttons,

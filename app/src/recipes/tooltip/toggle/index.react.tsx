@@ -13,13 +13,7 @@ export default function Example() {
   return (
     // A toggle button keeps its name, and aria-pressed tells its state. The
     // tooltip names the action that a click takes.
-    <ButtonGroup
-      aria-label="Call controls"
-      $joined={false}
-      $gap="sm"
-      $lighten
-      $border
-    >
+    <ButtonGroup aria-label="Call controls" $lighten $border>
       <Tooltip text={muted ? "Unmute" : "Mute"}>
         <Button
           aria-label="Mute"

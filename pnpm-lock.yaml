@@ -643,6 +643,9 @@ importers:
       rimraf:
         specifier: 6.1.7
         version: 6.1.7
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@24.19.5)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -20614,7 +20617,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
       '@types/node': 24.19.5
-    optional: true
 
   shebang-command@2.0.0:
     dependencies:
