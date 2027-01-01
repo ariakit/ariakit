@@ -1,0 +1,4 @@
+{
+  "title": "Menubar",
+  "description": "A bar with the File, Edit, and View menus of an editor, built with Menubar and one MenuProvider for each menu. Each item in the bar is a MenuItem that renders a MenuButton, so the arrow keys move through the bar, and the other menus open on hover once one is open. Use it as the starting point for an app with many actions, and use a single Menu when one button is enough."
+}
