@@ -40,7 +40,14 @@ function ToppingsSelect() {
           <ak.ComboboxSelectArrow />
         </ak.ComboboxSelect>
       </div>
-      <ak.ComboboxPopover portal gutter={4} {...comboboxPopover.jsx()}>
+      <ak.ComboboxPopover
+        portal
+        // TODO: Remove when the issue is fixed.
+        // https://github.com/ariakit/ariakit/issues/9336
+        role="listbox"
+        gutter={4}
+        {...comboboxPopover.jsx()}
+      >
         {toppings.map((topping) => (
           <ak.ComboboxItem
             key={topping}
@@ -63,6 +70,9 @@ function SidesCombobox() {
       </div>
       <ak.ComboboxPopover
         modal
+        // TODO: Remove when the issue is fixed.
+        // https://github.com/ariakit/ariakit/issues/9336
+        role="listbox"
         unmountOnHide
         gutter={4}
         {...comboboxPopover.jsx()}
@@ -91,6 +101,9 @@ function FilesSelect() {
       </div>
       <ak.ComboboxPopover
         portal
+        // TODO: Remove when the issue is fixed.
+        // https://github.com/ariakit/ariakit/issues/9336
+        role="tree"
         gutter={4}
         render={<div role="tree" />}
         {...comboboxPopover.jsx()}
