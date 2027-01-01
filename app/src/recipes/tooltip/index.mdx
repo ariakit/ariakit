@@ -55,10 +55,12 @@ This is for text that stays the same. When the label changes while the tooltip s
 
 ## Accessibility
 
-- **Name:** a tooltip is only visual, so screen readers skip it. Give an icon button its own `aria-label`. When the tooltip says more than the name, put the same text in the page, and point `aria-describedby` to it.
-- **Touch screens:** they show no tooltips. Never put something that people need only in a tooltip.
+The [Tooltip](/react/components/tooltip/) page explains how to name an icon button, its keys, and why a tooltip can’t hold a link or a button. The components and the examples of this recipe add these points:
+
+- **Description:** screen readers skip the `text` of a `Tooltip`. When it says more than the name, put the same text in the page, and point `aria-describedby` to it.
 - **Shortcuts:** a tooltip can show the keys, but it doesn’t handle them. Handle them in your app, and name them in `aria-keyshortcuts`.
 - **Disabled buttons:** set `accessibleWhenDisabled`, so the button still gets the pointer and the focus, and the tooltip can say why it’s off.
 - **Toggle buttons:** keep the name, and let `aria-pressed` say the state. The tooltip can name what a click does, such as “Mute” or “Unmute”.
-- **Links and buttons:** the keyboard can’t reach them in a tooltip. Use a popover for them, and for long help. A long text wraps at `20rem`.
-- **Escape:** it hides the tooltip, and the focus stays. The pointer can also move onto the tooltip without hiding it, as [WCAG 1.4.13](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html) asks.
+- **Touch screens:** they show no tooltips, so never put something that people need only in a tooltip.
+- **Long text:** it wraps at `20rem`. For long help, use a popover.
+- **Pointer:** it can move onto the tooltip without hiding it, as [WCAG 1.4.13](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html) asks.
