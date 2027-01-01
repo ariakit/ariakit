@@ -81,6 +81,10 @@ const components = defineCollection({
       // Whether people use the component mostly to build other components, such
       // as Role. The site navigation shows these in a group of their own.
       abstract: z.boolean().default(false),
+      // The examples that the page of a component with a recipe shows, in this
+      // order. They can be in any recipe. Without them, the page shows the ones
+      // of its own recipe.
+      examples: z.array(reference("previews")).default([]),
     }),
   ),
 });
@@ -95,6 +99,7 @@ const recipes = defineCollection({
       // The group of the recipe in the site navigation.
       category: z.enum(RECIPE_CATEGORIES),
       icon,
+      // The pages of these components show examples of the recipe.
       components: z.array(reference("components")).default([]),
       // Whether all examples of the recipe need Ariakit Plus. They are in
       // src/plus/recipes, and the page is here, because everybody can read it.

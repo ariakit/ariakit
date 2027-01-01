@@ -13,6 +13,7 @@ import { ShellPopout } from "@ariakit/ui/components/shell.ariakit.react";
 import type { GetStaticPaths } from "astro";
 import { getCollection, render } from "astro:content";
 import ApiReference from "#app/components/api-reference.astro";
+import ComponentRecipes from "#app/components/component-recipes.astro";
 import {
   descriptionComponents,
   mdxComponents,
@@ -40,6 +41,9 @@ export const getStaticPaths = (async () => {
       recipe.data.components.some((component) => component.id === entry.id),
     );
     return entry.data.frameworks.flatMap((framework) => {
+      const frameworkRecipes = componentRecipes.filter((recipe) =>
+        recipe.data.frameworks.includes(framework),
+      );
       const prefix = `${framework}/${entry.id}/`;
       const componentReferences = references.filter((reference) =>
         reference.id.startsWith(prefix),
@@ -49,7 +53,11 @@ export const getStaticPaths = (async () => {
         entry,
         gallery,
         description,
-        recipes: componentRecipes,
+        // The page is about one recipe. Its frontmatter can list examples of
+        // others.
+        recipe:
+          frameworkRecipes.find((recipe) => recipe.id === entry.id) ??
+          frameworkRecipes[0],
         references: componentReferences,
       } as const;
       const component = `${framework}/components/${entry.id}`;
@@ -76,7 +84,7 @@ const {
   entry,
   gallery,
   description,
-  recipes,
+  recipe,
   references,
   reference,
 } = Astro.props;
@@ -90,6 +98,10 @@ const { Content: Description } = description ? await render(description) : {};
 Astro.locals.framework = framework;
 const title = entry.data.title;
 const descriptionText = await descriptionToText(description?.body, framework);
+const pageHeadings =
+  main && recipe
+    ? [{ slug: "recipes", text: "Recipes", depth: 2 }, ...headings]
+    : headings;
 const trail: AppTrail = getCollectionTrail("components", title);
 // An API reference page sits one level under the page of its component. The
 // reference of the main component has the same name as the page.
@@ -103,7 +115,7 @@ if (reference) {
 }
 ---
 
-<Layout {title} {headings} {examples} section="components">
+<Layout {title} headings={pageHeadings} {examples} section="components">
   <Meta
     slot="meta"
     id={entry.id}
@@ -146,19 +158,8 @@ if (reference) {
       <ApiReference {reference} />
     </>
   )}
-  {main && recipes.length > 0 && (
-    <section>
-      <h2 id="recipes">Recipes</h2>
-      <ul>
-        {recipes.map((recipe) => (
-          <li>
-            <a href={"/" + framework + "/recipes/" + recipe.id + "/"}>
-              {recipe.data.title}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
+  {main && recipe && (
+    <ComponentRecipes {framework} component={entry} {recipe} />
   )}
   {/* The content renders in the grid of the body: its text in Prose columns,
       and its code fences in popouts, wider than the text. */}

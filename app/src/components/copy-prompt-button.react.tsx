@@ -14,7 +14,9 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { CheckIcon, CopyIcon, EyeIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import type { RefObject } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import type { PlayCopyPromptMotionParams } from "#app/components/copy-prompt-motion.ts";
 
 const FEEDBACK_DURATION = 2000;
 
@@ -90,6 +92,46 @@ export function useCopyPrompt(getPrompt: () => string, panelWanted: boolean) {
   };
 
   return { feedback: result?.feedback, travels, copy, arrive, reset };
+}
+
+export interface PromptArrivalParams {
+  /** The button that copied the prompt, while its result is on the way. */
+  sourceRef: RefObject<HTMLElement | null> | null;
+  /** The button that shows the result once it arrives. */
+  targetRef: RefObject<HTMLElement | null>;
+  feedback?: CopyPromptFeedback;
+  /** Shows the way of a prompt that was copied. */
+  play: (params: PlayCopyPromptMotionParams) => Promise<void>;
+  onArrive: () => void;
+}
+
+/**
+ * Brings the result of a copy from one button to another. A failed copy, or one
+ * without a button to go to, arrives at once.
+ */
+export function usePromptArrival({
+  sourceRef,
+  targetRef,
+  feedback,
+  play,
+  onArrive,
+}: PromptArrivalParams) {
+  const arrive = useEffectEvent(onArrive);
+  useEffect(() => {
+    if (!sourceRef) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const travel = async () => {
+      const [from, to] = [sourceRef.current, targetRef.current];
+      if (from && to && feedback === "copied") {
+        await play({ from, to, signal });
+      }
+      if (signal.aborted) return;
+      arrive();
+    };
+    void travel();
+    return () => controller.abort();
+  }, [sourceRef, targetRef, feedback, play]);
 }
 
 export interface CopyPromptButtonProps extends Omit<

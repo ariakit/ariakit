@@ -1,0 +1,65 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The section of a component page with the examples of its recipe. See
+   component-recipes.astro and component-recipes.react.tsx. */
+
+[data-recipes] {
+  /* On a phone, a part of the next tile shows too, so people see that there is
+     more. */
+  --recipes-tile: min(19rem, 76vw);
+  row-gap: 1.25rem;
+  /* More than the gap between the other parts of the page. */
+  margin-block-end: 1.5rem;
+}
+
+[data-recipes-tiles] {
+  grid-column: popout;
+  min-width: 0;
+}
+
+/* The tiles go over the table of contents to the end of the window. See toc.css
+   for the part that covers it. */
+@media (width >= 76rem) {
+  [data-recipes],
+  [data-recipes-tiles] {
+    grid-column: full;
+  }
+
+  [data-recipes-tiles] {
+    /* All tiles side by side. */
+    --recipes-row: calc(var(--recipes-count) * var(--recipes-tile));
+    /* The room from the site navigation to the end of the window. */
+    --recipes-room: calc(
+      100cqi - var(--app-start-width) - 2 * var(--app-gutter)
+    );
+    /* From the site navigation to the start of the popout column, where the
+       example above starts. The text is in the middle of the window. */
+    --recipes-start: calc(
+      50cqi - var(--app-start-width) - var(--shell-main-max-width) / 2 -
+        var(--shell-popout)
+    );
+
+    & > * {
+      /* Tiles that don't fill the room start with the example above. The others
+         also take the room before it. The factor turns the difference into one
+         end of the range or the other. */
+      margin-inline-start: clamp(
+        var(--app-gutter),
+        (var(--recipes-room) - var(--recipes-row)) * 999,
+        var(--recipes-start)
+      );
+      margin-inline-end: var(--app-gutter);
+      /* The box ends with the last tile. */
+      max-width: var(--recipes-row);
+      /* The tiles must not make the columns of the page wider. */
+      contain: inline-size;
+    }
+  }
+}
