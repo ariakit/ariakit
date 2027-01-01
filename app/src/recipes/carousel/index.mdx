@@ -4,6 +4,7 @@ category: content
 icon: gallery-horizontal
 ---
 
+import CarouselHeardDetail from "#app/components/drawing/carousel/heard-detail.react.tsx";
 import RowEndDetail from "#app/components/drawing/carousel/row-end.react.tsx";
 import RowSpread from "#app/components/drawing/carousel/row-spread.react.tsx";
 import SlideWidthFigure from "#app/components/drawing/carousel/slide-width.react.tsx";
@@ -32,7 +33,12 @@ In the Carousel example, the text sits on top of the photo. A black gradient bet
 
 ## Accessibility
 
-- **Slides:** screen readers announce a classic carousel as a carousel, so give it a name with `aria-label`. They read each slide by its position, such as “2 of 5”.
+Screen readers announce a classic carousel as a carousel, and each slide by its position. Press a button to see what changes. Each screen reader has its own words and order.
+
+<CarouselHeardDetail client:visible />
+
+- **Name:** give a classic carousel an `aria-label` that says what’s in it, such as “Trips”.
+- **Dots:** they’re tabs, so the Left and Right arrow keys move between them and show their slides, as in [Tab](/react/components/tab/#accessibility). The Tab key then leaves the carousel.
 - **Rows:** a row adds no carousel semantics, because a row of chips isn’t a carousel. Give `CarouselScroller` a role and a name that fit its content, such as a toolbar or a list.
-- **Keyboard:** the buttons come before and after the row in the Tab order. The dots are tabs, so the arrow keys move between them. The Tab key also reaches the items that are out of view, and the browser scrolls them clear of the fades and the buttons.
+- **Items out of view:** the Tab key also reaches them, and the browser scrolls them clear of the fades and the buttons.
 - **Motion:** there’s no autoplay and no loop.
