@@ -4,6 +4,7 @@ category: forms
 icon: sliders-horizontal
 ---
 
+import GapDetail from "#app/components/drawing/slider/gap-detail.react.tsx";
 import ThumbDetail from "#app/components/drawing/slider/thumb-detail.react.tsx";
 
 ## The thumb stays inside the track
@@ -37,6 +38,8 @@ Dots need a track that is thicker than they are.
 ## The gap has the color of the page
 
 With `$split`, there’s a gap around the thumb, and the track seems to end before it. The gap is a ring in the color of the surface behind the slider. So don’t use it over a picture or a gradient, where people would see the ring.
+
+<GapDetail client:visible />
 
 A `$filled` thumb has the color of the fill, so use it with `$split`, which sets the two apart. No white thumb shows the value then, so set `$contrast` on both parts. They get the same color, with a contrast of 3:1 or more with the surface behind the slider:
 

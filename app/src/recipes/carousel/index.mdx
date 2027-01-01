@@ -4,6 +4,7 @@ category: content
 icon: gallery-horizontal
 ---
 
+import PhotoTextDetail from "#app/components/drawing/carousel/photo-text-detail.react.tsx";
 import RowEndDetail from "#app/components/drawing/carousel/row-end.react.tsx";
 import RowSpread from "#app/components/drawing/carousel/row-spread.react.tsx";
 import SlideWidthFigure from "#app/components/drawing/carousel/slide-width.react.tsx";
@@ -28,7 +29,11 @@ To show several slides at once, divide the row. Take the gaps out first, or the 
 
 ## Text on a photo
 
-In the Carousel example, the text sits on top of the photo. A black gradient between them keeps the white text readable, also on a bright photo. The Multiple Slides per View and Thumbnail Row examples get the photos of later slides with `loading="lazy"`, so the browser loads them when they come near.
+In the Carousel example, the text sits on top of the photo. A black gradient between them keeps the white text readable, also on a bright photo.
+
+<PhotoTextDetail client:visible />
+
+The Multiple Slides per View and Thumbnail Row examples get the photos of later slides with `loading="lazy"`, so the browser loads them when they come near.
 
 ## Accessibility
 
