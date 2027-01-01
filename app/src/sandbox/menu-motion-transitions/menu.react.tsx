@@ -31,7 +31,6 @@ export const Menu = React.forwardRef<HTMLDivElement, MenuProps>(function Menu(
   ref,
 ) {
   const menu = Ariakit.useMenuStore({ open, setOpen });
-  const currentPlacement = Ariakit.useStoreState(menu, "currentPlacement");
   const mounted = Ariakit.useStoreState(menu, "mounted");
   return (
     <MotionConfig reducedMotion="user">
@@ -50,7 +49,6 @@ export const Menu = React.forwardRef<HTMLDivElement, MenuProps>(function Menu(
             store={menu}
             alwaysVisible
             className="menu"
-            data-placement={currentPlacement}
             render={
               <motion.div
                 initial={initial}

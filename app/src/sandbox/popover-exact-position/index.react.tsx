@@ -431,7 +431,7 @@ function LimitedSize() {
 
 interface InnerPopoverProps extends Pick<
   ak.PopoverProps,
-  "children" | "getAnchorRect" | "render"
+  "children" | "getAnchorRect"
 > {
   label: string;
   left: number;
@@ -497,20 +497,12 @@ function AnchorBorders() {
           Border
         </label>
       </InnerPopover>
-      <InnerPopover
-        label="One side"
-        left={500}
-        borderWidth="0 5px 0 0"
-        render={<section data-placement="below" />}
-      />
+      <InnerPopover label="One side" left={500} borderWidth="0 5px 0 0" />
       <InnerPopover
         label="Custom rect"
         left={800}
         borderWidth={3}
         getAnchorRect={(anchor) => anchor?.getBoundingClientRect() ?? null}
-        // The real placement replaces a value of the app, here and on the
-        // element of the popover above.
-        data-placement="below"
       />
     </>
   );

@@ -477,16 +477,6 @@ test.each([
   },
 );
 
-test.each(["Custom rect", "One side"])(
-  "sets the real placement over a value of the app: %s",
-  async (label) => {
-    await showLayout("Anchor borders");
-    await getAnchor(label).click();
-    await expect.element(getPopover(label)).toBeVisible();
-    await expectPlacement(getPopover(label), "bottom");
-  },
-);
-
 // The rect of these anchors doesn't tell the scale of their 3px border: it's a
 // bit smaller while people press a button, and a quarter turn swaps its sides.
 test.each(["Pressed", "Turned"])(
