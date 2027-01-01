@@ -24,6 +24,8 @@ import {
   DrawingStatus,
 } from "../drawing.react.tsx";
 import { formatList } from "../format.ts";
+import { HeardBar, HeardText } from "../heard.react.tsx";
+import { readHeard } from "../heard.ts";
 import { Arrow, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, useMeasure } from "../measure.ts";
@@ -76,7 +78,7 @@ export default function CompositeKeysDetail() {
     focusLoop,
   });
 
-  const drawing = useMeasure(stageRef, (stage): PlaceProps | null => {
+  const drawing = useMeasure(stageRef, (stage) => {
     const grid = stage.querySelector("[role=grid]");
     if (!grid) return null;
     const read = (id?: string | null) => {
@@ -84,9 +86,11 @@ export default function CompositeKeysDetail() {
       if (!item) return null;
       return { name: item.ariaLabel ?? "", box: getBox(item, stage) };
     };
-    const active = read(composite.getState().activeId);
-    if (!active) return null;
-    return {
+    const { activeId } = composite.getState();
+    const activeItem = composite.item(activeId)?.element;
+    const active = read(activeId);
+    if (!active || !activeItem) return null;
+    const place: PlaceProps = {
       grid: getBox(grid, stage),
       gap: Number.parseFloat(getComputedStyle(grid).rowGap) || 0,
       active,
@@ -97,12 +101,20 @@ export default function CompositeKeysDetail() {
         up: read(composite.up()),
       },
     };
+    return {
+      place,
+      heardGrid: readHeard(grid),
+      heard: readHeard(activeItem),
+    };
   });
 
   return (
-    <Drawing label="Where each arrow key goes in a grid">
+    <Drawing label="Where each arrow key goes in a grid, and what a screen reader gets">
       <DrawingBox>
-        <Stage ref={stageRef} overlay={drawing && <Overlay {...drawing} />}>
+        <Stage
+          ref={stageRef}
+          overlay={drawing && <Overlay {...drawing.place} />}
+        >
           <div className="@container">
             {/* The sizes follow the stage, so the arrows also have room on a
                 phone with a larger font. */}
@@ -141,6 +153,15 @@ export default function CompositeKeysDetail() {
             </div>
           </div>
         </Stage>
+        {/* On a phone, the grid and the item have a line each. */}
+        <HeardBar className="max-sm:min-h-[2lh]">
+          {drawing && (
+            <>
+              <HeardText heard={drawing.heardGrid} quiet />
+              <HeardText heard={drawing.heard} />
+            </>
+          )}
+        </HeardBar>
       </DrawingBox>
       <DrawingControls>
         <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -155,7 +176,9 @@ export default function CompositeKeysDetail() {
             onChange={setFocusLoop}
           />
         </div>
-        <DrawingStatus>{drawing && <Result {...drawing} />}</DrawingStatus>
+        <DrawingStatus>
+          {drawing && <Result {...drawing.place} />}
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );
