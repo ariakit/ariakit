@@ -79,7 +79,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.109.0",
     "@wordpress/components": "45.2.1",
-    "astro": "7.5.4",
+    "astro": "7.5.5",
     "better-auth": "1.7.32",
     "clava": "0.7.5",
     "drizzle-orm": "0.45.4",
