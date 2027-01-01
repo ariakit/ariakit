@@ -5,6 +5,7 @@ icon: square-chevron-down
 components: [select]
 ---
 
+import BorderDetail from "#app/components/drawing/select/border-detail.react.tsx";
 import SearchFieldDetail from "#app/components/drawing/select/search-field.react.tsx";
 import SizerFigure from "#app/components/drawing/select/sizer.react.tsx";
 import TextEdgeDetail from "#app/components/drawing/select/text-edge.react.tsx";
@@ -73,13 +74,15 @@ If people can also enter a text that isn’t in the list, use a [Combobox](/reac
 
 ## A select is as wide as its value
 
-Without a width, a select needs no border, because the value and the chevron are close together. Give it a border when you also give it a width, as in the Icons and Avatars example. Then the free space between the two still looks like a part of the select:
+Without a width, a select needs no border, because the value and the chevron are close together. When you give it a width, also give it a border, as in the Icons and Avatars example. Then the two still look like one control:
 
 ```tsx
 <ComboboxSelect aria-label="Status" $border className="w-40" />
 ```
 
-When the value changes, so does the width of the select, and a popup that stays open would follow it. A `ComboboxSelectSizer` in the popup prevents that. It’s an invisible copy of the select with its longest text, so the popup is never narrower than that:
+<BorderDetail client:visible />
+
+Without a width, the select gets wider or narrower when its value changes, and a popup that stays open would follow it. A `ComboboxSelectSizer` in the popup prevents that. It’s an invisible copy of the select with its longest text, so the popup is never narrower than that:
 
 ```tsx
 <ComboboxPopover>

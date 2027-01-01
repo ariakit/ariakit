@@ -4,11 +4,14 @@ icon: separator-horizontal
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import SeparatorGroupsDetail from "#app/components/drawing/separator/groups-detail.react.tsx";
 import P1, { source as s1 } from "./vertical/preview.astro";
 
 ## When to use it
 
 Put a `Separator` between two sections of content, or between two groups of items. Often, space or a heading is enough to show where a section starts, so use a separator only when the sections are hard to tell apart without it.
+
+<SeparatorGroupsDetail client:visible />
 
 ## Orientation
 
