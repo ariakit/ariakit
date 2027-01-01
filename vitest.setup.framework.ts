@@ -32,18 +32,13 @@ failOnConsole({
   },
 });
 
-declare const __ARIAKIT_CI_PHOTO_DIRS__: string[] | null | undefined;
-declare const __ARIAKIT_CI_SERVER_PROP_DIRS__: string[] | null | undefined;
+declare const __ARIAKIT_CI_PHOTO_DIRS__: string[] | null;
+declare const __ARIAKIT_CI_SERVER_PROP_DIRS__: string[] | null;
 
 const ciPhotoDirs =
-  typeof __ARIAKIT_CI_PHOTO_DIRS__ !== "undefined" && __ARIAKIT_CI_PHOTO_DIRS__
-    ? new Set(__ARIAKIT_CI_PHOTO_DIRS__)
-    : undefined;
+  __ARIAKIT_CI_PHOTO_DIRS__ && new Set(__ARIAKIT_CI_PHOTO_DIRS__);
 const ciServerPropDirs =
-  typeof __ARIAKIT_CI_SERVER_PROP_DIRS__ !== "undefined" &&
-  __ARIAKIT_CI_SERVER_PROP_DIRS__
-    ? new Set(__ARIAKIT_CI_SERVER_PROP_DIRS__)
-    : undefined;
+  __ARIAKIT_CI_SERVER_PROP_DIRS__ && new Set(__ARIAKIT_CI_SERVER_PROP_DIRS__);
 
 interface MountOptions<T> {
   Preview: T;
