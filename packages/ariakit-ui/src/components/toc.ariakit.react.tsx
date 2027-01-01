@@ -35,6 +35,7 @@ import {
   tocLinkMarker,
   tocList,
 } from "../styles/toc.ts";
+import { getElementScale } from "../utils/element-scale.ts";
 import {
   getScrollPadding,
   isScrollContainer,
@@ -191,10 +192,10 @@ function getSections({
   const win = getWindow(doc);
   const scroller = container ?? doc.scrollingElement ?? doc.documentElement;
   // Rects are in viewport pixels, like the scroll lengths of the page. An
-  // element scrolls in its own CSS pixels, which its CSS zoom scales.
-  const zoom = container?.currentCSSZoom || 1;
+  // element scrolls in its own CSS pixels, which CSS zoom and transforms scale.
+  const scale = container ? getElementScale(container).y : 1;
   const viewTop = container
-    ? container.getBoundingClientRect().top + container.clientTop * zoom
+    ? container.getBoundingClientRect().top + container.clientTop * scale
     : 0;
   const height = container
     ? container.clientHeight
@@ -215,10 +216,12 @@ function getSections({
     if (seen.has(target)) return null;
     seen.add(target);
     if (!isTargetVisible(target)) return null;
-    const top = (target.getBoundingClientRect().top - viewTop) / zoom;
+    const top = (target.getBoundingClientRect().top - viewTop) / scale;
     // Use the heading's own zoom for scroll margin. It can differ from the
-    // container's.
-    const targetZoom = (target.currentCSSZoom || 1) / zoom;
+    // container's. Transforms don't scale scroll margins, so this compares
+    // zooms, not scales.
+    const containerZoom = container?.currentCSSZoom || 1;
+    const targetZoom = (target.currentCSSZoom || 1) / containerZoom;
     const { scrollMarginTop } = win.getComputedStyle(target);
     const margin = Number.parseFloat(scrollMarginTop) || 0;
     const base = padding + margin * targetZoom;
@@ -401,15 +404,16 @@ function keepInView({ box, link, top, bottom }: KeepInViewParams) {
     SCROLL_MARGIN,
     getScrollPadding(style.scrollPaddingBottom, height),
   );
-  // Rects include the CSS zoom of the box, unlike its scroll position and
-  // lengths, so row positions divide by it.
-  const zoom = box.currentCSSZoom || 1;
-  const boxTop = box.getBoundingClientRect().top + box.clientTop * zoom;
+  // Rects include CSS zoom and transforms, such as on an enlarged preview,
+  // unlike the scroll position and lengths of the box, so row positions divide
+  // by the scale.
+  const scale = getElementScale(box).y;
+  const boxTop = box.getBoundingClientRect().top + box.clientTop * scale;
   const linkRect = link.getBoundingClientRect();
-  const linkTop = (linkRect.top - boxTop) / zoom;
-  const linkBottom = (linkRect.bottom - boxTop) / zoom;
-  const rowsTop = Math.min((top - boxTop) / zoom, linkTop);
-  const rowsBottom = Math.max((bottom - boxTop) / zoom, linkBottom);
+  const linkTop = (linkRect.top - boxTop) / scale;
+  const linkBottom = (linkRect.bottom - boxTop) / scale;
+  const rowsTop = Math.min((top - boxTop) / scale, linkTop);
+  const rowsBottom = Math.max((bottom - boxTop) / scale, linkBottom);
   let delta = 0;
   if (rowsTop < marginTop) {
     delta = rowsTop - marginTop;
