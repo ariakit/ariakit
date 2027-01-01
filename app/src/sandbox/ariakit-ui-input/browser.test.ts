@@ -43,3 +43,27 @@ test("preserves text selected by dragging across a group prefix", async () => {
   await prefix.click();
   await expect.element(field).toHaveFocus();
 });
+
+test("lines up the labels of horizontal fields with controls that start with a slot", async () => {
+  const example = page.getByRole("article", {
+    name: "Labels beside leading slots",
+  });
+  /** How far the label is below the top of its control. */
+  const getLabelOffset = (name: string) => {
+    const label = example.getByText(name, { exact: true });
+    const content = label.element().nextElementSibling;
+    if (!content) throw new Error(`The field ${name} has no content`);
+    return getBox(label).top - content.getBoundingClientRect().top;
+  };
+  await expect.element(example).toBeVisible();
+  for (const [plain, names] of [
+    ["Title", ["Place", "Guest"]],
+    ["Priority", ["Status", "Color"]],
+  ] as const) {
+    for (const name of names) {
+      const distance = getLabelOffset(name) - getLabelOffset(plain);
+      // Without the line of text in the slot, this is 2px or more.
+      expect(Math.abs(distance), name).toBeLessThan(0.5);
+    }
+  }
+});

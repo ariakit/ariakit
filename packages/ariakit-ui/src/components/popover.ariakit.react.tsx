@@ -60,12 +60,14 @@ export interface PopoverProps
 
 /**
  * Renders a popup anchored to its disclosure, with an 8px gutter by default. An
- * arrow adds its own offset to the gutter. With `portal`, or with `modal` by
- * default, it renders outside a `Shell`, so it doesn't take the text size of
- * the shell. Set the size on the popover, such as with `className="text-sm"`. A
- * hidden popover keeps its elements in the page, so set `unmountOnHide` when it
- * repeats, such as a menu in each row of a table, or when it holds much
- * content.
+ * arrow adds its own offset to the gutter. With a placement such as
+ * `bottom-start`, the content lines up with the edge of the disclosure, and the
+ * popup reaches past it by its own padding. Set `shift={0}` to line up the
+ * popup itself. With `portal`, or with `modal` by default, it renders outside a
+ * `Shell`, so it doesn't take the text size of the shell. Set the size on the
+ * popover, such as with `className="text-sm"`. A hidden popover keeps its
+ * elements in the page, so set `unmountOnHide` when it repeats, such as a menu
+ * in each row of a table, or when it holds much content.
  * @example
  * <PopoverProvider>
  *   <PopoverDisclosure>Details</PopoverDisclosure>
@@ -74,7 +76,12 @@ export interface PopoverProps
  *   </Popover>
  * </PopoverProvider>
  */
-export function Popover({ gutter = 8, wrapperProps, ...props }: PopoverProps) {
+export function Popover({
+  gutter = 8,
+  shift = "content",
+  wrapperProps,
+  ...props
+}: PopoverProps) {
   const [variantProps, positionerProps, rest] = splitProps(
     props,
     popover,
@@ -84,6 +91,7 @@ export function Popover({ gutter = 8, wrapperProps, ...props }: PopoverProps) {
   return (
     <ak.Popover
       gutter={gutter}
+      shift={shift}
       wrapperProps={positioner}
       {...popover.jsx(variantProps)}
       {...rest}

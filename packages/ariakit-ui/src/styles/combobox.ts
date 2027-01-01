@@ -24,8 +24,9 @@ import {
   optionLabel,
   optionSlot,
 } from "./option.ts";
-import { popover } from "./popover.ts";
+import { popover, popoverDisclosure } from "./popover.ts";
 import { scroller } from "./scroller.ts";
+import { hasSelectedSurface, paintsSurface } from "./selected.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
@@ -70,7 +71,12 @@ export const comboboxErrorIcon = controlFieldErrorIcon;
  */
 export const comboboxErrorText = controlFieldErrorText;
 
-/** A scrollable combobox popup constrained to its available space. */
+/**
+ * A scrollable combobox popup constrained to its available space. Its minimum
+ * width has room for its padding next to the field or the button that opens it,
+ * so set `shift="content"` on the Ariakit popup that takes these styles. The
+ * `ComboboxPopover` style component does that.
+ */
 export const comboboxPopover = cv({
   extend: [popover, scroller],
   class: "ui-combobox-popover",
@@ -103,6 +109,9 @@ export const comboboxGroupLabel = cv({
   class: "cursor-default font-medium",
   defaultVariants: {
     $p: 2,
+    // The text is smaller than the one of the options, so it needs more side
+    // padding to start at the same edge.
+    $px: "lg",
     $size: "sm",
     $ink: 50,
   },
@@ -171,7 +180,7 @@ function isSelectField(variants: { $kind?: unknown; $layer?: unknown }) {
  * color or `"transparent"` in `$layer` keeps the button look.
  */
 export const comboboxSelect = cv({
-  extend: [button],
+  extend: [popoverDisclosure],
   variants: {
     /**
      * Sets the select surface. `flat`, the default, looks like a button.
@@ -244,6 +253,14 @@ export const comboboxSelect = cv({
     },
   },
   refine({ variants, addClass }) {
+    // An open select keeps its hover surface while the pointer is on an option.
+    // A selected offset would also paint a closed select with `aria-current`.
+    if (!hasSelectedSurface(variants) && paintsSurface(variants.$hoverOffset)) {
+      addClass([
+        "ui-popover-disclosure--surface",
+        "aria-expanded:ak-state-(--hover-offset)",
+      ]);
+    }
     if (!isSelectField(variants)) return;
     if (!variants.$border) return;
     addClass(inputInvalidEdge);
@@ -251,6 +268,25 @@ export const comboboxSelect = cv({
     // Preserve the field boundary when button disabled styles clear its border.
     addClass("[--disabled-border:var(--ak-edge)]");
   },
+});
+
+/**
+ * An invisible copy of a select in its popup, with the longest text that the
+ * select can show. It has no height, and it keeps the popup at least as wide as
+ * the select with that text.
+ */
+export const comboboxSelectSizer = cv({
+  extend: [button],
+  class: "ui-combobox-select-sizer",
+});
+
+/**
+ * The text of a select. It fills the free space, so the arrow after it is at
+ * the end. Leave it empty for a select that shows only its arrow.
+ */
+export const comboboxSelectValue = cv({
+  extend: [optionLabel],
+  class: "ui-combobox-select-value",
 });
 
 /** A select arrow aligned at the end of the control. */

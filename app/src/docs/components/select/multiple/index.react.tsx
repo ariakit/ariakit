@@ -33,7 +33,13 @@ export default function Example() {
           <ComboboxSelectArrow />
         </ComboboxSelect>
       </div>
-      <ComboboxPopover portal sameWidth gutter={8} {...comboboxPopover.jsx()}>
+      <ComboboxPopover
+        portal
+        sameWidth
+        gutter={8}
+        shift="content"
+        {...comboboxPopover.jsx()}
+      >
         {foods.map((food) => (
           <ComboboxItem key={food} value={food} {...comboboxItem.jsx()}>
             <ComboboxItemCheck {...comboboxItemCheck.jsx()} /> {food}

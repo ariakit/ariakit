@@ -1,0 +1,4 @@
+{
+  "title": "Select",
+  "description": "The form of a coffee subscription with three labeled selects, for the bag, the grind, and the delivery. Each one is a ComboboxSelect with a ComboboxSelectLabel in a ComboboxField, so it looks like a text field, and its name sends the value with the form. A checkmark shows the selected option, and the price follows the choices. Use it as the starting point for a choice between a few options in a form, and use a Combobox when typing is faster than looking through the list."
+}

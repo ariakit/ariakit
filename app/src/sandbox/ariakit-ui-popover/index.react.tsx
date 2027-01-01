@@ -414,6 +414,26 @@ export default function PopoverExamples() {
       </Example>
 
       <Example
+        title="Aligned content"
+        description="With a placement such as bottom-start, the content starts at the edge of the disclosure, and the popover reaches past it by its own padding."
+        code={`
+          <PopoverProvider placement="bottom-start">
+            <PopoverDisclosure $lightnessPush>Travel dates</PopoverDisclosure>
+            <Popover>…</Popover>
+          </PopoverProvider>
+        `}
+      >
+        <PopoverProvider placement="bottom-start">
+          <PopoverDisclosure $lightnessPush>Travel dates</PopoverDisclosure>
+          {/* Portaled and unmounted on hide, like the live popover above. */}
+          <Popover portal unmountOnHide>
+            <PopoverHeading>June 12 to 19</PopoverHeading>
+            <PopoverDescription>Seven nights in Porto.</PopoverDescription>
+          </Popover>
+        </PopoverProvider>
+      </Example>
+
+      <Example
         title="Selected surface while open"
         description="The disclosure takes the surface of a selected button with the same props while the popover is open, and an explicit hover push doesn't replace it when the pointer returns."
         code={`

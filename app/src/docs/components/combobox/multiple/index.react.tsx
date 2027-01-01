@@ -26,7 +26,13 @@ export default function Example() {
         <ComboboxInput autoComplete="none" placeholder="e.g., Apple" />
         <p className="text-sm">Selected: {selected.join(", ") || "none"}</p>
       </div>
-      <ComboboxPopover portal sameWidth gutter={8} {...comboboxPopover.jsx()}>
+      <ComboboxPopover
+        portal
+        sameWidth
+        gutter={8}
+        shift="content"
+        {...comboboxPopover.jsx()}
+      >
         {fruits.map((fruit) => (
           <ComboboxItem
             key={fruit}

@@ -16,7 +16,13 @@ export default function Example() {
         <ComboboxLabel>Your favorite fruit</ComboboxLabel>
         <ComboboxInput autoComplete="none" placeholder="e.g., Apple" />
       </div>
-      <ComboboxPopover portal sameWidth gutter={8} {...comboboxPopover.jsx()}>
+      <ComboboxPopover
+        portal
+        sameWidth
+        gutter={8}
+        shift="content"
+        {...comboboxPopover.jsx()}
+      >
         <ComboboxItem
           value="Apple"
           {...comboboxItem.jsx({ $hoverOffset: true })}

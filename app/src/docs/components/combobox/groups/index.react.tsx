@@ -23,7 +23,13 @@ export default function Example() {
         <ComboboxLabel>Your favorite fruit</ComboboxLabel>
         <ComboboxInput autoComplete="none" placeholder="e.g., Lemon" />
       </div>
-      <ComboboxPopover portal sameWidth gutter={8} {...comboboxPopover.jsx()}>
+      <ComboboxPopover
+        portal
+        sameWidth
+        gutter={8}
+        shift="content"
+        {...comboboxPopover.jsx()}
+      >
         <ComboboxGroup {...comboboxGroup.jsx()}>
           <ComboboxGroupLabel {...comboboxGroupLabel.jsx()}>
             Citrus

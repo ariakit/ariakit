@@ -22,9 +22,11 @@
   overscroll-behavior: contain;
   /* The list can pass the scroll on to the popup. */
   --popover-overscroll: nested;
-  max-height: min(var(--popover-available-height), 20rem);
+  max-height: min(var(--popover-available-height), 22rem);
   max-width: var(--popover-available-width);
-  min-width: min(var(--popover-anchor-width), var(--popover-available-width));
+  /* The options are as wide as what's inside the border of the field or the
+     button that opens them, so the popup adds its own padding and border. */
+  min-width: min(calc(var(--popover-anchor-width) + (var(--ak-frame-padding,0px) + var(--ak-frame-border,0px) - var(--popover-anchor-border-width,0px)) * 2), var(--popover-available-width));
   inset-inline-start: calc(anchor(start) - var(--ak-frame-padding));
   /* Use native invoker anchors unless Ariakit supplies inline positioning. */
   top: calc(anchor(bottom) + (var(--spacing)));
@@ -76,6 +78,34 @@
          color further from the popup than its contrast needs. */
       @apply ak-state-5;
     }
+  }
+}
+
+@utility ui-combobox-select-sizer {
+  /* Only its width counts. The padding stays readable for the slots, which get
+     their margins from it. */
+  height: 0;
+  padding-block: 0 !important;
+  overflow: clip;
+  visibility: hidden;
+  pointer-events: none;
+
+  /* The part after the sizer is the first one that people see, so a group or a
+     search field that covers the top of the popup still gets its corners. */
+  &:first-child + * {
+    @apply ak-frame-start;
+  }
+}
+
+@utility ui-combobox-select-value {
+  flex: 1;
+  text-align: start;
+
+  &:empty:not(.ui-combobox-select-arrow + &) {
+    /* A select without a text shows only its arrow, such as in a split button.
+       This takes back the gap after the empty text, so the arrow stays in the
+       middle. An arrow before the text has no such gap. */
+    margin-inline-end: calc(var(--gap) * -1);
   }
 }
 

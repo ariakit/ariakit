@@ -11,6 +11,17 @@ export function getBox(locator: Locator) {
   return element.getBoundingClientRect();
 }
 
+/**
+ * Returns the size of an element and its place in a container. Unlike the box
+ * of `getBox`, it stays the same when a click scrolls the page, and `toEqual`
+ * compares its values.
+ */
+export function getPlace(locator: Locator, container: Locator) {
+  const { x, y, width, height } = getBox(locator);
+  const origin = getBox(container);
+  return { x: x - origin.x, y: y - origin.y, width, height };
+}
+
 export async function expectHovered(element: Locator) {
   await expect.poll(() => element.element().matches(":hover")).toBe(true);
 }
