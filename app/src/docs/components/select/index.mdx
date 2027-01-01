@@ -10,6 +10,7 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import ValueDetail from "#app/components/drawing/select/value-detail.react.tsx";
 import P1, { source as s1 } from "./no-value/preview.astro";
 import P2, { source as s2 } from "./multiple/preview.astro";
 
@@ -17,7 +18,11 @@ import P2, { source as s2 } from "./multiple/preview.astro";
 
 Use a select when people have to choose one of a few options, such as a size or a sort order. Its button shows the value and opens the list, so there is nothing to type.
 
-When typing is faster than looking through a list, such as to find a country, use a [Combobox](/react/components/combobox/) instead. For a list of actions, use a [Menu](/react/components/menu/).
+When typing is faster than looking through a list, such as to find a country, use a [Combobox](/react/components/combobox/) instead.
+
+For a list of actions, use a [Menu](/react/components/menu/). The text of its button only says what the menu is for, not what people chose.
+
+<ValueDetail client:visible />
 
 A select is a combobox without a text field, so its components have the Combobox name, and `ComboboxSelect` is the button. The components with the Select name, such as `Select` and `SelectItem`, are deprecated.
 
