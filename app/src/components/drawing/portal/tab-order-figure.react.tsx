@@ -14,7 +14,12 @@ import { useRef, useState } from "react";
 import { CodeLines } from "../code.react.tsx";
 import type { CodeLine } from "../code.react.tsx";
 import { Switch } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Arrow, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, getRadius, useMeasure } from "../measure.ts";
@@ -119,14 +124,14 @@ export default function PortalTabOrderFigure() {
           checked={preserveTabOrder}
           onChange={setPreserveTabOrder}
         />
-        <p role="status" className="ak-ink-80 min-h-10 text-sm">
+        <DrawingStatus>
           The <Ink tone="space">Tab key</Ink> goes to{" "}
           {getOrder(preserveTabOrder).slice(0, -1).join(", ")}, and then{" "}
           {getOrder(preserveTabOrder).at(-1)}.{" "}
           {preserveTabOrder
             ? "It follows the code, because Undo comes after Archive there."
             : "It follows the page, because the portal is at its end."}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );
