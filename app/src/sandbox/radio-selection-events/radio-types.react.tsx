@@ -9,16 +9,46 @@ declare const number: State<number>;
 declare const literal: State<Fruit>;
 declare const nullableText: State<string | null>;
 declare const nullableLiteral: State<Fruit | null>;
-<RadioProvider value={text[0]} setValue={text[1]} />;
-<RadioProvider value={number[0]} setValue={number[1]} />;
-<RadioProvider value={literal[0]} setValue={literal[1]} />;
-<RadioProvider value={nullableText[0]} setValue={nullableText[1]} />;
-<RadioProvider value={nullableLiteral[0]} setValue={nullableLiteral[1]} />;
-<RadioProvider defaultValue={literal[0]} setValue={literal[1]} />;
+<RadioProvider
+  value={text[0]}
+  setValue={(value) => text[1](value as string)}
+/>;
+<RadioProvider
+  value={number[0]}
+  setValue={(value) => number[1](value as number)}
+/>;
+<RadioProvider
+  value={literal[0]}
+  setValue={(value) => literal[1](value as Fruit)}
+/>;
+<RadioProvider
+  value={nullableText[0]}
+  setValue={(value) => nullableText[1](value as string | null)}
+/>;
+<RadioProvider
+  value={nullableLiteral[0]}
+  setValue={(value) => nullableLiteral[1](value as Fruit | null)}
+/>;
+<RadioProvider
+  defaultValue={literal[0]}
+  setValue={(value) => literal[1](value as Fruit)}
+/>;
 
 export function useRadioSetters() {
-  useRadioStore({ value: text[0], setValue: text[1] });
-  useRadioStore({ value: literal[0], setValue: literal[1] });
-  useRadioStore({ value: nullableText[0], setValue: nullableText[1] });
-  useRadioStore({ defaultValue: literal[0], setValue: literal[1] });
+  useRadioStore({
+    value: text[0],
+    setValue: (value) => text[1](value as string),
+  });
+  useRadioStore({
+    value: literal[0],
+    setValue: (value) => literal[1](value as Fruit),
+  });
+  useRadioStore({
+    value: nullableText[0],
+    setValue: (value) => nullableText[1](value as string | null),
+  });
+  useRadioStore({
+    defaultValue: literal[0],
+    setValue: (value) => literal[1](value as Fruit),
+  });
 }
