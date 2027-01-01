@@ -11,6 +11,7 @@ import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { showDoDont, testDoDontFit } from "./drawings-do-dont.e2e-helper.ts";
 import {
   expectReadableLabels,
   getLabels,
@@ -20,7 +21,6 @@ import {
 const path = "/react/recipes/button/";
 
 const names = {
-  emphasis: "A card with one filled button",
   stack: "A save button and the button beside it",
   padding: "The space around the icon and the text",
   roundEnd: "The space at the round ends",
@@ -60,6 +60,35 @@ async function expectWholeButtons(figure: Locator) {
   }
 }
 
+const emphasis = "A card with one filled button";
+
+testDoDontFit(path, {
+  [emphasis]: {
+    do: "Give the color to one action.",
+    dont: "Fill every button.",
+  },
+});
+
+test("the buttons of the two cards work", async ({ page }) => {
+  await gotoAndSettle(page, path);
+  const { good, bad } = await showDoDont(page, emphasis);
+  await good.getByRole("button", { name: "Publish" }).focus();
+  for (const scene of [good, bad]) {
+    for (const name of ["Publish", "Preview", "Discard"]) {
+      const button = scene.getByRole("button", { name });
+      await expect(button).toBeFocused();
+      await page.keyboard.press("Tab");
+    }
+  }
+  // A button answers the pointer as it does on a page.
+  const preview = bad.getByRole("button", { name: "Preview" });
+  const getSurface = () =>
+    preview.evaluate((button) => getComputedStyle(button).backgroundColor);
+  const surface = await getSurface();
+  await preview.hover();
+  await expect.poll(getSurface).not.toBe(surface);
+});
+
 for (const [width, fontSize] of [
   [1440, 16],
   [1440, 20],
@@ -74,47 +103,6 @@ for (const [width, fontSize] of [
       await page.addStyleTag({
         content: `html { font-size: ${fontSize}px !important }`,
       });
-    });
-
-    test("the two cards fit, and their buttons work", async ({ page }) => {
-      const figure = page.getByRole("figure", { name: names.emphasis });
-      await figure.scrollIntoViewIfNeeded();
-      const good = figure.getByRole("group", { name: "Do", exact: true });
-      const bad = figure.getByRole("group", { name: "Don’t", exact: true });
-      await expect(figure).toContainText("Do: Give the color to one action.");
-      await expect(figure).toContainText("Don’t: Fill every button.");
-
-      const goodBox = await good.boundingBox();
-      const badBox = await bad.boundingBox();
-      if (!goodBox || !badBox) throw new Error("Missing box");
-      // Larger text needs more room, so the cards stack on a wide screen too.
-      if (width < 640 || fontSize > 16) {
-        expect(badBox.y).toBeGreaterThan(goodBox.y + goodBox.height);
-      } else {
-        expect(badBox.y).toBe(goodBox.y);
-        // The line between them takes one pixel.
-        expect(Math.abs(badBox.width - goodBox.width)).toBeLessThanOrEqual(1);
-      }
-
-      await good.getByRole("button", { name: "Publish" }).focus();
-      for (const scene of [good, bad]) {
-        for (const name of ["Publish", "Preview", "Discard"]) {
-          const button = scene.getByRole("button", { name });
-          await expect(button).toBeFocused();
-          await page.keyboard.press("Tab");
-        }
-        const hidden = await scene.evaluate(
-          (element) => element.scrollWidth - element.clientWidth,
-        );
-        expect(hidden).toBe(0);
-      }
-      // A button answers the pointer as it does on a page.
-      const preview = bad.getByRole("button", { name: "Preview" });
-      const getSurface = () =>
-        preview.evaluate((button) => getComputedStyle(button).backgroundColor);
-      const surface = await getSurface();
-      await preview.hover();
-      await expect.poll(getSurface).not.toBe(surface);
     });
 
     test("the stack keeps the button and Cancel in place", async ({ page }) => {
