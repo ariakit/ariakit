@@ -6,7 +6,7 @@
 import * as Ariakit from "@ariakit/react";
 import { cx } from "clava";
 import type { ReactNode } from "react";
-import { forwardRef, startTransition, version } from "react";
+import { forwardRef, startTransition } from "react";
 
 export interface CommandMenuProps extends Ariakit.DialogProps {
   open?: Ariakit.DialogStoreProps["open"];
@@ -60,9 +60,6 @@ export const CommandMenuInput = forwardRef<
     <div className="combobox-wrapper">
       <Ariakit.Combobox
         ref={ref}
-        // React 18 registers the options before the dialog moves focus. On
-        // newer React versions the dialog must focus the input itself.
-        render={version.startsWith("18.") ? <input autoFocus /> : undefined}
         autoSelect="always"
         {...props}
         className={cx("combobox", props.className)}
