@@ -16,10 +16,8 @@ import {
   Carousel,
   CarouselScroller,
 } from "@ariakit/ui/components/carousel.ariakit.react";
-import {
-  Heading,
-  HeadingDescription,
-} from "@ariakit/ui/components/heading.ariakit.react";
+import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
+import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import { cx } from "clava";
 import { ArrowRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -229,27 +227,33 @@ export function ComponentRecipes({
   const { title } = props;
   return (
     <>
-      <div className="col-[content]">
+      <Prose className="col-[content]">
         <Heading render={<h2 />}>{title} recipes</Heading>
-        <HeadingDescription className="mt-2 text-base text-pretty">
+        <p className="ak-ink-70 text-pretty">
           Tell your agent what you need, and it adapts one of these to your app.
           Or add one yourself with a single command.
-        </HeadingDescription>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <ComponentRecipePrompt {...props} />
-          <Button
-            render={<a href={recipeHref} />}
-            $rounded="lg"
-            $forceRounded
-            // The button has no surface, so its arrow ends where the text ends.
-            className="ms-auto -me-2.5"
-          >
-            <ButtonLabel>All recipes</ButtonLabel>
-            <ButtonSlot>
-              <ArrowRightIcon />
-            </ButtonSlot>
-          </Button>
-        </div>
+        </p>
+      </Prose>
+      {/*
+       * With the gap of the grid, the same space as around a box in a Prose.
+       */}
+      <div
+        data-recipes-actions
+        className="col-[content] my-2 flex flex-wrap items-center gap-2"
+      >
+        <ComponentRecipePrompt {...props} />
+        <Button
+          render={<a href={recipeHref} />}
+          $rounded="lg"
+          $forceRounded
+          // The button has no surface, so its arrow ends where the text ends.
+          className="ms-auto -me-2.5"
+        >
+          <ButtonLabel>All recipes</ButtonLabel>
+          <ButtonSlot>
+            <ArrowRightIcon />
+          </ButtonSlot>
+        </Button>
       </div>
       <div data-recipes-tiles>
         <CrosshairBox>
