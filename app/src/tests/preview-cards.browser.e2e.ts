@@ -277,6 +277,9 @@ test("preview card frames scroll vertically after a horizontal scroll", async ({
 test("preview card frames pass the wheel to the page over contained scroll areas", async ({
   page,
 }) => {
+  // Playwright runs Safari without an HTTP cache, so the frames of this page
+  // download its scripts again, which takes long on a slow runner.
+  test.slow();
   // The example sidebar shows at this width.
   await page.setViewportSize({ width: 1600, height: 900 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
