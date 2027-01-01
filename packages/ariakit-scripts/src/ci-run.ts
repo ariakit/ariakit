@@ -1,7 +1,12 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { runCIGate, runCIPlan } from "./ci.ts";
 import { assertDeployOrder } from "./deploy-order.ts";
 import { runPerfBaselineCommit } from "./perf-baseline.ts";
+import {
+  filterChromePerfTestList,
+  validateChromePerfManifests,
+} from "./perf-matrix.ts";
+import type { ChromePerfManifest, ChromePerfMatrixJob } from "./perf-matrix.ts";
 import {
   checkPlusChange,
   fetchPlusFiles,
@@ -129,6 +134,38 @@ async function runCICommand(command: string | undefined, args: string[]) {
       head: getEnvironmentVariable("HEAD_SHA"),
       output: getEnvironmentVariable("GITHUB_OUTPUT"),
     });
+    return;
+  }
+
+  if (command === "perf-filter-tests") {
+    const [testListPath, confirmationFilesPath, outputPath] = args;
+    if (!testListPath || !confirmationFilesPath || !outputPath) {
+      throw new Error(
+        "Usage: ci-run.ts perf-filter-tests <test-list> <confirmation-files> <output>",
+      );
+    }
+    const testList = readFileSync(testListPath, "utf-8");
+    const confirmationFiles = readFileSync(confirmationFilesPath, "utf-8")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const filtered = filterChromePerfTestList(testList, confirmationFiles);
+    writeFileSync(outputPath, filtered ? `${filtered}\n` : "");
+    return;
+  }
+
+  if (command === "perf-validate-manifests") {
+    const expectedJobs = JSON.parse(
+      process.env.PERF_CHROME_MATRIX ?? "[]",
+    ) as ChromePerfMatrixJob[];
+    const manifests = args.map((file) => ({
+      file,
+      data: JSON.parse(readFileSync(file, "utf-8")) as ChromePerfManifest,
+    }));
+    const issues = validateChromePerfManifests(expectedJobs, manifests);
+    if (issues.length > 0) {
+      console.log(issues.join("; "));
+    }
     return;
   }
 

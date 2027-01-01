@@ -894,51 +894,65 @@ export async function visual(
     stylesEntries.push(["default", defaultStyle]);
   }
 
+  invariant(
+    testInfo.project.metadata.visonaut?.profile,
+    "The visual job must measure its Visonaut profile",
+  );
+  const browser = page.context().browser();
+  invariant(browser, "Visonaut requires a connected browser");
+  const browserName = browser.browserType().name();
+  if (
+    browserName !== "chromium" &&
+    browserName !== "firefox" &&
+    browserName !== "webkit"
+  ) {
+    throw new Error(`Unsupported browser: ${browserName}`);
+  }
+  const framework =
+    selectedFramework ??
+    testInfo.tags.map((tag) => tag.slice(1)).find(isFramework);
+  // Viewport resizes and custom CSS properties do not change emulated media.
+  const media = await page.evaluate(() => ({
+    colorScheme: matchMedia("(prefers-color-scheme: dark)").matches
+      ? ("dark" as const)
+      : ("light" as const),
+    contrast: matchMedia("(prefers-contrast: more)").matches
+      ? ("more" as const)
+      : ("no-preference" as const),
+    forcedColors: matchMedia("(forced-colors: active)").matches
+      ? ("active" as const)
+      : ("none" as const),
+  }));
+  // defaultStyles only changes --color-canvas, which never affects layout or
+  // font loading, so stabilization runs once per viewport instead of per theme.
+  const isColorOnlyStyles =
+    styles === defaultStyles && Object.keys(defaultStyle).length === 0;
+
+  const prepareCapture = async () => {
+    await page.waitForLoadState("domcontentloaded");
+    await waitForFonts(page);
+    if ((fullPage && element) || regions) {
+      // Sticky and fixed parts paint at the current scroll position, so a
+      // document capture taken while scrolled would draw them over the element.
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    await waitForStableScreenshotClip(page, {
+      element,
+      clipMargin,
+      fullPage,
+    });
+  };
+
   for (const [viewportName, viewport] of viewportEntries) {
     await withViewport(page, viewport, async () => {
+      if (isColorOnlyStyles) {
+        await prepareCapture();
+      }
       for (const [styleName, style] of stylesEntries) {
         await withStyles(page, { ...style, ...defaultStyle }, async () => {
-          await page.waitForLoadState("domcontentloaded");
-          await waitForFonts(page);
-          if ((fullPage && element) || regions) {
-            // Sticky and fixed parts paint at the current scroll position, so a
-            // document capture taken while scrolled would draw them over the
-            // element.
-            await page.evaluate(() => window.scrollTo(0, 0));
+          if (!isColorOnlyStyles) {
+            await prepareCapture();
           }
-          await waitForStableScreenshotClip(page, {
-            element,
-            clipMargin,
-            fullPage,
-          });
-          invariant(
-            testInfo.project.metadata.visonaut?.profile,
-            "The visual job must measure its Visonaut profile",
-          );
-          const browser = page.context().browser();
-          invariant(browser, "Visonaut requires a connected browser");
-          const browserName = browser.browserType().name();
-          if (
-            browserName !== "chromium" &&
-            browserName !== "firefox" &&
-            browserName !== "webkit"
-          ) {
-            throw new Error(`Unsupported browser: ${browserName}`);
-          }
-          const framework =
-            selectedFramework ??
-            testInfo.tags.map((tag) => tag.slice(1)).find(isFramework);
-          const media = await page.evaluate(() => ({
-            colorScheme: matchMedia("(prefers-color-scheme: dark)").matches
-              ? ("dark" as const)
-              : ("light" as const),
-            contrast: matchMedia("(prefers-contrast: more)").matches
-              ? ("more" as const)
-              : ("no-preference" as const),
-            forcedColors: matchMedia("(forced-colors: active)").matches
-              ? ("active" as const)
-              : ("none" as const),
-          }));
           const captureOptions = {
             variant: {
               key: [

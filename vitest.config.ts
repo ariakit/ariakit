@@ -46,6 +46,26 @@ hasPlusExamples(srcDir);
 const previewDirs = previewConfig.roots.map(({ dir }) => dir);
 const previews = `app/src/{${previewDirs.join(",")}}/**`;
 const isReact18 = reactVersion.startsWith("18.");
+const isCI = Boolean(process.env.CI);
+
+function toPreviewDir(file: string) {
+  return `/${dirname(file).replaceAll("\\", "/")}`;
+}
+
+// In CI, preview files do not change during a run, so pre-scanning once avoids
+// thousands of per-test IPC calls for previews without photos or server props.
+const ciServerPropDirs = isCI
+  ? globSync(`${previews}/index.server.ts`).map(toPreviewDir)
+  : null;
+const ciPhotoDirs = isCI
+  ? [
+      ...new Set(
+        globSync(`${previews}/index.*.tsx`)
+          .map(dirname)
+          .filter((dir) => hasPhotos(relative(srcDir, resolve(rootDir, dir)))),
+      ),
+    ].map((dir) => `/${dir.replaceAll("\\", "/")}`)
+  : null;
 
 const react19Tests = [
   // These previews use React 19 APIs or depend on React Router 8.
@@ -164,11 +184,17 @@ const setupFiles = ["./vitest.setup.ts"];
 // only tests that copy or paste. A closed page must give up its turn.
 let clipboardReady = Promise.resolve();
 const clipboardOwners = new Map<string, () => void>();
+const emulatedMediaPages = new WeakSet<object>();
+const photoRoutedContexts = new WeakSet<object>();
 
 export default defineConfig({
   root: rootDir,
   test: {
     watch: false,
+    // Match Playwright's CI worker count instead of Vitest's default of
+    // availableParallelism() - 1, which leaves one core idle on 3- and 4-core
+    // CI runners.
+    maxWorkers: isCI ? "100%" : undefined,
     reporters:
       process.env.GITHUB_ACTIONS === "true"
         ? [...configDefaults.reporters, browserStallReporter()]
@@ -246,6 +272,10 @@ export default defineConfig({
       })),
       ...frameworks.map((framework) => ({
         extends: true as const,
+        define: {
+          __ARIAKIT_CI_PHOTO_DIRS__: JSON.stringify(ciPhotoDirs),
+          __ARIAKIT_CI_SERVER_PROP_DIRS__: JSON.stringify(ciServerPropDirs),
+        },
         plugins: [
           ...frameworkPlugins(framework),
           missingPlusPlugin(srcDir),
@@ -307,12 +337,27 @@ export default defineConfig({
                 const { load } = await project.import<ServerModule>(moduleId);
                 return load(getPreviewLoadContext(id));
               },
-              emulateMedia: ({ page }, media) => page.emulateMedia(media),
+              emulateMedia: ({ page }, media) => {
+                emulatedMediaPages.add(page);
+                return page.emulateMedia(media);
+              },
+              async resetEmulatedMedia({ page }) {
+                if (!emulatedMediaPages.has(page)) return;
+                await page.emulateMedia({
+                  colorScheme: "light",
+                  reducedMotion: "no-preference",
+                  forcedColors: "none",
+                  contrast: "no-preference",
+                });
+                emulatedMediaPages.delete(page);
+              },
               lowerCss: (_, css: string) => lowerCss(css),
               async routePhotos({ testPath, context }) {
                 if (!testPath) throw new Error("Missing test path");
+                if (photoRoutedContexts.has(context)) return;
                 if (!hasPhotos(relative(srcDir, dirname(testPath)))) return;
                 await routePhotos(context);
+                photoRoutedContexts.add(context);
               },
               // Locator.wheel() would move the pointer before scrolling.
               wheel: ({ page }, x, y) => page.mouse.wheel(x, y),

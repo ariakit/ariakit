@@ -53,6 +53,7 @@ jobs:
         with:
           workspace: app
           engines: chromium
+          install-deps: "false"
 
       - name: Wait until npm has our packages
         run: pnpm -F app run cli-files wait 2>&1 | tee "$RUNNER_TEMP/files.log"

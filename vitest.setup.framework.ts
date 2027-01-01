@@ -32,6 +32,19 @@ failOnConsole({
   },
 });
 
+declare const __ARIAKIT_CI_PHOTO_DIRS__: string[] | null | undefined;
+declare const __ARIAKIT_CI_SERVER_PROP_DIRS__: string[] | null | undefined;
+
+const ciPhotoDirs =
+  typeof __ARIAKIT_CI_PHOTO_DIRS__ !== "undefined" && __ARIAKIT_CI_PHOTO_DIRS__
+    ? new Set(__ARIAKIT_CI_PHOTO_DIRS__)
+    : undefined;
+const ciServerPropDirs =
+  typeof __ARIAKIT_CI_SERVER_PROP_DIRS__ !== "undefined" &&
+  __ARIAKIT_CI_SERVER_PROP_DIRS__
+    ? new Set(__ARIAKIT_CI_SERVER_PROP_DIRS__)
+    : undefined;
+
 interface MountOptions<T> {
   Preview: T;
   root: HTMLElement;
@@ -51,12 +64,7 @@ async function resetPage() {
   if (innerWidth !== viewport.width || innerHeight !== viewport.height) {
     await page.viewport(viewport.width, viewport.height);
   }
-  await commands.emulateMedia({
-    colorScheme: "light",
-    reducedMotion: "no-preference",
-    forcedColors: "none",
-    contrast: "no-preference",
-  });
+  await commands.resetEmulatedMedia();
   await userEvent.pointer({ coords: { x: 0, y: 0 } });
 }
 
@@ -88,12 +96,16 @@ export function setupFrameworkTests<T>(
     onTestFailed(() => userEvent.pointer("[/MouseLeft]"));
 
     // The photos of an example come from another server.
-    await commands.routePhotos();
+    if (!ciPhotoDirs || ciPhotoDirs.has(dir)) {
+      await commands.routePhotos();
+    }
 
     // A server module can use Node APIs, so only its result crosses into the
     // browser.
     const [props, { root, container }] = await Promise.all([
-      commands.loadProps(),
+      !ciServerPropDirs || ciServerPropDirs.has(dir)
+        ? commands.loadProps()
+        : Promise.resolve({}),
       createPreviewContainer(dir),
     ]);
     const Preview = await load();

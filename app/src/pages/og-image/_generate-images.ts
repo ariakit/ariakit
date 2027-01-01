@@ -25,6 +25,7 @@ const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 const MAX_DIFF_PIXEL_RATIO = 0.001;
 const MAX_BLANK_PIXEL_RATIO = 0.995;
 const MAX_SCREENSHOT_ATTEMPTS = 3;
+const CONCURRENCY = 4;
 
 function getServerError(response: Response) {
   const status = response.status();
@@ -261,20 +262,44 @@ async function main() {
     deviceScaleFactor: 2,
     colorScheme: "dark",
   });
-  const page = await context.newPage();
   try {
     const items = await getItemsToGenerate();
-    if (!items.length) {
+    const [firstItem, ...remainingItems] = items;
+    if (!firstItem) {
       throw new Error("No OG image items found");
     }
     const failedPaths: string[] = [];
-    for (const item of items) {
-      try {
-        await generateImage(page, item);
-      } catch (_error) {
-        failedPaths.push(item.path);
-      }
+    // Warm up the Astro route on one page before fanning out across tabs.
+    const firstPage = await context.newPage();
+    try {
+      await generateImage(firstPage, firstItem);
+    } catch (_error) {
+      failedPaths.push(firstItem.path);
+    } finally {
+      await firstPage.close();
     }
+
+    let nextIndex = 0;
+    const workerCount = Math.min(CONCURRENCY, remainingItems.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        const page = await context.newPage();
+        try {
+          while (nextIndex < remainingItems.length) {
+            const item = remainingItems[nextIndex];
+            nextIndex += 1;
+            if (!item) continue;
+            try {
+              await generateImage(page, item);
+            } catch (_error) {
+              failedPaths.push(item.path);
+            }
+          }
+        } finally {
+          await page.close();
+        }
+      }),
+    );
     if (failedPaths.length) {
       throw new Error(
         `Failed to generate OG images for: ${failedPaths.join(", ")}`,

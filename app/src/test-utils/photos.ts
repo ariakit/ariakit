@@ -21,15 +21,25 @@ const landscape = [
   "</svg>",
 ].join("");
 
+const hasPhotosCache = new Map<string, boolean>();
+
 /**
  * Whether an example gets a photo with `getPhoto`. The pattern matches the
  * folders of the examples in `app/src`.
  */
 export function hasPhotos(pattern: string) {
+  if (process.env.CI) {
+    const cached = hasPhotosCache.get(pattern);
+    if (cached !== undefined) return cached;
+  }
   const files = globSync(`${pattern}/index.*.tsx`, { cwd: SRC_DIR });
-  return files.some((file) =>
+  const result = files.some((file) =>
     readFileSync(join(SRC_DIR, file), "utf-8").includes("/photos.ts"),
   );
+  if (process.env.CI) {
+    hasPhotosCache.set(pattern, result);
+  }
+  return result;
 }
 
 /**

@@ -15,11 +15,17 @@ export const ciWorkflowNames = [
 
 export type CIWorkflowName = (typeof ciWorkflowNames)[number];
 
+export interface CIPerfPlan {
+  chrome: boolean;
+  node: boolean;
+}
+
 export interface CIPlan {
   version: 1;
   baseRef: string;
   files: string[];
   workflows: Record<CIWorkflowName, boolean>;
+  perf: CIPerfPlan;
   reasons: Record<CIWorkflowName, string[]>;
 }
 
@@ -92,43 +98,69 @@ const runtimeDependencyFieldSet = new Set([
   "peerDependencies",
 ]);
 const publicPackageFields = new Set([...dependencyFieldSet, "version"]);
-const publicPackageWorkflows = [
+
+type DependencyTarget =
+  | Exclude<CIWorkflowName, "main" | "perf">
+  | "perf_chrome"
+  | "perf_node";
+
+const publicPackageBaseTargets = [
   "app",
-  "perf",
+  "perf_chrome",
   "plus",
   "release_preview",
   "docs",
-  "og_images",
   "cli",
-] as const satisfies readonly CIWorkflowName[];
+] as const satisfies readonly DependencyTarget[];
 
-// Root tools outside this reviewed set can affect any workspace, so they
+// Root tools outside this reviewed map can affect any workspace, so they
 // continue to fail closed to full CI.
-const rootMainDependencies = new Set([
-  "@types/fs-extra",
-  "@types/node",
-  "@types/react",
-  "@types/react-dom",
-  "@vitest/coverage-v8",
-  "lefthook",
-  "oxfmt",
-  "oxlint",
-  "oxlint-tsgolint",
-  "vitest",
-  "vitest-fail-on-console",
+const rootDependencyWorkflows = new Map<string, readonly DependencyTarget[]>([
+  ["@changesets/apply-release-plan", ["release_preview"]],
+  ["@changesets/cli", ["release_preview"]],
+  ["@changesets/types", ["release_preview"]],
+  ["@types/fs-extra", ["docs"]],
+  ["@types/node", ["docs"]],
+  ["@types/react", ["docs"]],
+  ["@types/react-dom", ["docs"]],
+  ["@vitest/browser-playwright", ["app"]],
+  ["@vitest/coverage-v8", []],
+  ["chalk", ["release_preview", "docs"]],
+  ["chokidar", ["app"]],
+  ["cross-env", ["app", "plus"]],
+  ["cross-spawn", ["release_preview", "docs"]],
+  ["fs-extra", ["release_preview", "docs"]],
+  ["glob", ["app", "release_preview", "docs"]],
+  ["lefthook", []],
+  ["open-cli", []],
+  ["oxfmt", ["docs"]],
+  ["oxlint", []],
+  ["oxlint-plugin-comment-reflow", []],
+  ["oxlint-tailwindcss", []],
+  ["oxlint-tsgolint", []],
+  ["pkg-pr-new", ["release_preview"]],
+  ["rimraf", ["release_preview", "docs"]],
+  ["visonaut", ["app"]],
+  ["vitest", ["app", "perf_node"]],
+  ["vitest-fail-on-console", ["app"]],
 ]);
 
-const workspaceDependencyWorkflows = new Map<string, readonly CIWorkflowName[]>(
+const workspaceDependencyWorkflows = new Map<
+  string,
+  readonly DependencyTarget[]
+>([
+  ["admin/package.json", []],
+  ["app/package.json", ["app", "perf_chrome", "og_images", "cli"]],
+  ["examples/package.json", []],
+  ["guide/package.json", ["plus"]],
+  ["nextjs/package.json", ["app", "perf_chrome"]],
   [
-    ["admin/package.json", []],
-    ["app/package.json", ["app", "perf", "og_images", "cli"]],
-    ["examples/package.json", []],
-    ["guide/package.json", ["plus"]],
-    ["nextjs/package.json", ["app", "perf"]],
-    ["templates/react/package.json", ["release_preview"]],
-    ["website/package.json", ["plus"]],
+    "packages/ariakit-ui/package.json",
+    ["app", "perf_chrome", "og_images", "cli"],
   ],
-);
+  ["templates/react/package.json", ["release_preview"]],
+  ["website/package.json", ["plus"]],
+]);
 
 function normalizeCIPath(file: string) {
   return file.replaceAll("\\", "/").replace(/^\.\/+/, "");
@@ -142,7 +174,20 @@ function isTestFile(file: string) {
   return (
     /(?:^|\/)__tests__\//.test(file) ||
     /(?:^|\/)__screenshots__\//.test(file) ||
-    /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)
+    /(?:^|\/)__snapshots__\//.test(file) ||
+    /\.(?:test|spec|e2e)\.[cm]?[jt]sx?$/.test(file) ||
+    /\.e2e-helper\.[cm]?[jt]sx?$/.test(file)
+  );
+}
+
+function isPerfTestFile(file: string) {
+  return /\.perf\.[cm]?[jt]sx?$/.test(file);
+}
+
+function isNodeBenchmarkPath(file: string) {
+  return (
+    file === "vitest.bench.config.ts" ||
+    /^packages\/[^/]+\/benchmark\//.test(file)
   );
 }
 
@@ -167,9 +212,11 @@ function isCLIFileInApp(file: string) {
 function isCLIServerPath(file: string) {
   if (isMarkdown(file)) return false;
   if (isTestFile(file)) return false;
+  if (isPerfTestFile(file)) return false;
   return (
     // The order of the styles.
     file === "app/src/styles/base.css" ||
+    file === "app/src/content.config.ts" ||
     /^app\/src\/pages\/api\/plus\/(?:access|account|logins)\.ts$/.test(file) ||
     // Each request goes through this file.
     file === "app/src/worker.ts" ||
@@ -204,6 +251,8 @@ function isCLIScriptPath(file: string) {
 }
 
 function isFullCIPath(file: string) {
+  // Astro content collections only affect the app and its consumers.
+  if (file === "app/src/content.config.ts") return false;
   if (
     file.startsWith(".github/") ||
     file.startsWith("packages/ariakit-scripts/") ||
@@ -222,14 +271,112 @@ function isFullCIPath(file: string) {
 
 function isPackageRuntimePath(file: string) {
   if (!file.startsWith("packages/")) return false;
-  if (isMarkdown(file) || isTestFile(file)) return false;
+  if (isMarkdown(file)) return false;
+  if (isTestFile(file)) return false;
+  if (isPerfTestFile(file)) return false;
+  if (isNodeBenchmarkPath(file)) return false;
   return true;
 }
 
-function isAppRuntimePath(file: string) {
+// Node benchmarks under packages/*/benchmark/ currently measure only
+// @ariakit/components, @ariakit/store, and their shared @ariakit/utils.
+function isNodePerfPackage(file: string) {
+  return /^packages\/ariakit-(?:components|store|utils)\//.test(file);
+}
+
+function isOGImagePackage(file: string) {
+  return /^packages\/ariakit-(?:tailwind|utils)\//.test(file);
+}
+
+function isPerfSandboxPath(file: string) {
+  return /^app\/src\/sandbox\/(?:[^/]*perf[^/]*|ariakit-tailwind|ariakit-ui-skeleton-shimmer)\//.test(
+    file,
+  );
+}
+
+// Files in app/ that no Chrome @ci perf benchmark loads or exercises.
+function isNonPerfAppPath(file: string) {
+  if (isTestFile(file)) return true;
+  if (file.startsWith("app/migrations/")) return true;
+  if (file.startsWith("app/public/")) return true;
+  if (file.startsWith("app/docs/")) return true;
+  if (file.startsWith("app/src/docs/")) return true;
+  if (file.startsWith("app/src/guides/")) return true;
+  if (
+    file.startsWith("app/src/tests/") &&
+    !file.startsWith("app/src/tests/perfs/")
+  ) {
+    return true;
+  }
+  if (file.startsWith("app/src/sandbox/") && !isPerfSandboxPath(file)) {
+    return true;
+  }
+  if (
+    /^app\/src\/pages\/(?:api|changelog|device|og-image|plus|sign-in)\//.test(
+      file,
+    )
+  ) {
+    return true;
+  }
+  if (file === "app/src/pages/index.astro") return true;
+  if (file === "app/src/pages/_plus-layout.astro") return true;
+  if (/^app\/src\/components\/(?:plus-landing|plus-page)\//.test(file)) {
+    return true;
+  }
+  if (file === "app/src/components/auth-emails.react.tsx") return true;
+  if (file === "app/src/components/bot-check.react.tsx") return true;
+  if (
+    /^app\/src\/lib\/(?:auth|bot-check|checkout|cli|db-|email|flash|fulfillment|install|license|log-error|logins|membership|offer|og-image|plus-check|plus-client|plus\.server|plus\.ts|private-route|sign-in-form|stripe|teams|versions)[^/]*$/.test(
+      file,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isChromePerfAppPath(file: string) {
+  if (isPerfTestFile(file)) return true;
   if (!/^(?:app|nextjs)\//.test(file)) return false;
-  if (isTestFile(file)) return false;
+  if (isNonPerfAppPath(file)) return false;
   return true;
+}
+
+// app/src/pages/og-image/[...path].astro and api.ts only read collection
+// titles/frameworks, the logo icon, global styles, and their helper modules.
+function isOGImageInputPath(file: string) {
+  if (isTestFile(file)) return false;
+  if (isPerfTestFile(file)) return false;
+  if (file.startsWith("app/public/og-image/")) return true;
+  if (file.startsWith("app/src/pages/og-image/")) return true;
+  if (file === "app/src/icons/logo.react.tsx") return true;
+  if (file === "app/src/content.config.ts") return true;
+  if (file.startsWith("app/src/styles/")) return true;
+  if (file.startsWith("app/src/guides/")) return true;
+  if (file.startsWith("app/src/docs/styles/") && isMarkdown(file)) return true;
+  if (
+    (file.startsWith("app/src/docs/components/") ||
+      file.startsWith("app/src/recipes/")) &&
+    (isMarkdown(file) || /\/(?:index\.[^/]+\.tsx|preview\.json)$/.test(file))
+  ) {
+    return true;
+  }
+  if (
+    /^app\/src\/lib\/(?:content|framework|mdx-loader|nav-icons|object|og-image|path|preview-config|preview-discovery|recipe-categories|remark-gallery|schemas|string|styles)\.ts$/.test(
+      file,
+    )
+  ) {
+    return true;
+  }
+  if (
+    isPackageRuntimePath(file) &&
+    (/^packages\/ariakit-tailwind\/src\//.test(file) ||
+      /^packages\/ariakit-ui\/src\/styles\//.test(file) ||
+      /^packages\/ariakit-utils\/src\//.test(file))
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function getChangedFields(
@@ -284,12 +431,43 @@ function hasOnlyFields(fields: string[], allowedFields: Set<string>) {
   return fields.every((field) => allowedFields.has(field));
 }
 
+function addPerfReason(
+  plan: CIPlan,
+  target: "chrome" | "node" | "both",
+  reason: string,
+) {
+  if (target === "chrome" || target === "both") {
+    plan.perf.chrome = true;
+  }
+  if (target === "node" || target === "both") {
+    plan.perf.node = true;
+  }
+  addReason(plan, "perf", reason);
+}
+
 function addDependencyReason(
   plan: CIPlan,
   workflow: CIWorkflowName,
   file: string,
 ) {
   addReason(plan, workflow, `Dependency metadata: ${file}`);
+}
+
+function addDependencyTarget(
+  plan: CIPlan,
+  target: DependencyTarget,
+  file: string,
+) {
+  const reason = `Dependency metadata: ${file}`;
+  if (target === "perf_chrome") {
+    addPerfReason(plan, "chrome", reason);
+    return;
+  }
+  if (target === "perf_node") {
+    addPerfReason(plan, "node", reason);
+    return;
+  }
+  addReason(plan, target, reason);
 }
 
 function addPackageJSONReasons(plan: CIPlan, change: PackageJSONChange) {
@@ -303,33 +481,25 @@ function addPackageJSONReasons(plan: CIPlan, change: PackageJSONChange) {
 
   if (file === "package.json") {
     if (!hasOnlyFields(fields, dependencyFieldSet)) return false;
-    if (dependencyNames.some((name) => !rootMainDependencies.has(name))) {
+    if (dependencyNames.some((name) => !rootDependencyWorkflows.has(name))) {
       return false;
     }
     addDependencyReason(plan, "main", file);
-    // Main skips browser previews when App is off. Both tools run in the
-    // preview setup.
-    if (
-      dependencyNames.includes("vitest") ||
-      dependencyNames.includes("vitest-fail-on-console")
-    ) {
-      addDependencyReason(plan, "app", file);
-    }
-    if (dependencyNames.includes("vitest")) {
-      addDependencyReason(plan, "perf", file);
-    }
-    if (dependencyNames.includes("oxfmt") || hasTypeDependencyChange) {
-      addDependencyReason(plan, "docs", file);
+    for (const name of dependencyNames) {
+      const targets = rootDependencyWorkflows.get(name) ?? [];
+      for (const target of targets) {
+        addDependencyTarget(plan, target, file);
+      }
     }
     return true;
   }
 
-  const workspaceWorkflows = workspaceDependencyWorkflows.get(file);
-  if (workspaceWorkflows) {
+  const workspaceTargets = workspaceDependencyWorkflows.get(file);
+  if (workspaceTargets) {
     if (!hasOnlyFields(fields, dependencyFieldSet)) return false;
     addDependencyReason(plan, "main", file);
-    for (const workflow of workspaceWorkflows) {
-      addDependencyReason(plan, workflow, file);
+    for (const target of workspaceTargets) {
+      addDependencyTarget(plan, target, file);
     }
     return true;
   }
@@ -350,8 +520,14 @@ function addPackageJSONReasons(plan: CIPlan, change: PackageJSONChange) {
     addDependencyReason(plan, "docs", file);
   }
   if (fields.some((field) => runtimeDependencyFieldSet.has(field))) {
-    for (const workflow of publicPackageWorkflows) {
-      addDependencyReason(plan, workflow, file);
+    for (const target of publicPackageBaseTargets) {
+      addDependencyTarget(plan, target, file);
+    }
+    if (isNodePerfPackage(file)) {
+      addDependencyTarget(plan, "perf_node", file);
+    }
+    if (isOGImagePackage(file)) {
+      addDependencyTarget(plan, "og_images", file);
     }
   }
   return true;
@@ -366,8 +542,13 @@ function addReason(plan: CIPlan, workflow: CIWorkflowName, reason: string) {
 }
 
 function addFullCIReason(plan: CIPlan, file: string) {
+  const reason = `Repository-wide CI input: ${file}`;
   for (const workflow of ciWorkflowNames) {
-    addReason(plan, workflow, `Repository-wide CI input: ${file}`);
+    if (workflow === "perf") {
+      addPerfReason(plan, "both", reason);
+      continue;
+    }
+    addReason(plan, workflow, reason);
   }
 }
 
@@ -381,7 +562,6 @@ function addCLIPackageReasons(plan: CIPlan, file: string) {
 function addCLIScriptReasons(plan: CIPlan, file: string) {
   addReason(plan, "app", `App input: ${file}`);
   if (isTestFile(file)) return;
-  addReason(plan, "perf", `Performance-sensitive runtime: ${file}`);
   addReason(plan, "cli", `CLI input: ${file}`);
 }
 
@@ -402,6 +582,17 @@ function addFileReasons(plan: CIPlan, file: string) {
     return;
   }
 
+  if (isNodeBenchmarkPath(file)) {
+    addPerfReason(plan, "node", `Node benchmark input: ${file}`);
+    return;
+  }
+
+  // Main runs the tests, type check, and build of the dashboard, and nothing
+  // else imports it. Only admin/package.json stays subject to manifest rules.
+  if (file.startsWith("admin/") && file !== "admin/package.json") {
+    return;
+  }
+
   if (isFullCIPath(file)) {
     addFullCIReason(plan, file);
     return;
@@ -418,8 +609,13 @@ function addFileReasons(plan: CIPlan, file: string) {
     matched = true;
   }
 
-  if (isAppRuntimePath(file) || packageRuntime) {
-    addReason(plan, "perf", `Performance-sensitive runtime: ${file}`);
+  if (isChromePerfAppPath(file) || packageRuntime) {
+    addPerfReason(plan, "chrome", `Performance-sensitive runtime: ${file}`);
+    matched = true;
+  }
+
+  if (packageRuntime && isNodePerfPackage(file)) {
+    addPerfReason(plan, "node", `Node benchmark runtime: ${file}`);
     matched = true;
   }
 
@@ -438,11 +634,7 @@ function addFileReasons(plan: CIPlan, file: string) {
     matched = true;
   }
 
-  if (
-    file.startsWith("app/public/og-image/") ||
-    (file.startsWith("app/src/") && !isTestFile(file)) ||
-    packageRuntime
-  ) {
+  if (isOGImageInputPath(file)) {
     addReason(plan, "og_images", `OG image input: ${file}`);
     matched = true;
   }
@@ -457,11 +649,8 @@ function addFileReasons(plan: CIPlan, file: string) {
     matched = true;
   }
 
-  // Main runs the tests and the build of the dashboard, and nothing else
-  // imports it.
   const safelyCoveredByMain =
     isMarkdown(file) ||
-    file.startsWith("admin/") ||
     file.startsWith("examples/") ||
     (file.startsWith("packages/") && isTestFile(file));
   if (!matched && !safelyCoveredByMain) {
@@ -543,6 +732,7 @@ export function createCIPlan(
     baseRef: options.baseRef ?? "",
     files,
     workflows,
+    perf: { chrome: false, node: false },
     reasons,
   };
 
@@ -980,6 +1170,8 @@ export function runCIPlan(options: RunCIPlanOptions) {
       `${workflow}=${String(plan.workflows[workflow])}\n`,
     );
   }
+  appendFileSync(options.output, `perf_chrome=${String(plan.perf.chrome)}\n`);
+  appendFileSync(options.output, `perf_node=${String(plan.perf.node)}\n`);
   appendFileSync(options.output, `cli_all_systems=${allSystems}\n`);
   appendFileSync(options.output, `plan=${serializeCIGatePlan(plan)}\n`);
 
@@ -990,8 +1182,14 @@ export function runCIPlan(options: RunCIPlanOptions) {
   console.log("CI plan:");
   for (const workflow of ciWorkflowNames) {
     const state = plan.workflows[workflow] ? "run" : "skip";
+    const perfEngines =
+      workflow === "perf" && plan.workflows.perf
+        ? ` [${[plan.perf.chrome && "chrome", plan.perf.node && "node"].filter(Boolean).join(", ")}]`
+        : "";
     const reason = plan.reasons[workflow].join("; ");
-    console.log(`- ${workflow}: ${state}${reason ? ` (${reason})` : ""}`);
+    console.log(
+      `- ${workflow}: ${state}${perfEngines}${reason ? ` (${reason})` : ""}`,
+    );
   }
 }
 

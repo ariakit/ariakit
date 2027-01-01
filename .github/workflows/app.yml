@@ -72,25 +72,45 @@ jobs:
   test:
     name: Test ${{ matrix.name }}
     needs: [build, build-nextjs]
+    # Pushes to main only run the jobs that produce artifacts, visual captures,
+    # or deployments; pull requests already ran these functional browser tests.
+    if: github.event_name != 'push'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            name: Chrome
+          - id: chrome-1
+            os: ubuntu-latest
+            name: Chrome (1/2)
             engine: chromium
+            install-deps: "false"
             project: chrome android
+            extra: --shard=1/2
             test: xvfb-run pnpm -F app run test
-          - os: ubuntu-latest
+          - id: chrome-2
+            os: ubuntu-latest
+            name: Chrome (2/2)
+            engine: chromium
+            install-deps: "false"
+            project: chrome android
+            extra: --shard=2/2
+            test: xvfb-run pnpm -F app run test
+          - id: firefox
+            os: ubuntu-latest
             name: Firefox
             engine: firefox
+            install-deps: "true"
             project: firefox
+            extra: ""
             test: xvfb-run pnpm -F app run test
-          - os: macos-latest
+          - id: safari
+            os: macos-latest
             name: Safari
             engine: webkit
+            install-deps: "true"
             project: safari ios
+            extra: ""
             test: pnpm -F app run test
     steps:
       # Spotlight indexes the checkout and the `pnpm install` files on the macOS
@@ -135,17 +155,18 @@ jobs:
         with:
           engines: ${{ matrix.engine }}
           workspace: app
+          install-deps: ${{ matrix.install-deps }}
 
       - name: Test
         id: test
-        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --pass-with-no-tests --grep-invert @visual
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} ${{ matrix.extra }} --pass-with-no-tests --grep-invert @visual
 
       # The results of a Plus example can have the code of its test.
       - name: Upload test results to GitHub
         if: failure() && steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: app-${{ matrix.name }}-test-results
+          name: app-${{ matrix.id }}-test-results
           path: |
             app/test-results
             !app/test-results/**/plus-*/**
