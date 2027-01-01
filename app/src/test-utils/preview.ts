@@ -15,32 +15,22 @@ import { test } from "./fixtures.ts";
 import { hasPhotos, routePhotos } from "./photos.ts";
 import { waitForFonts } from "./visual.ts";
 
-/** Whether the examples of the page at `url` have any photos. */
-function hasPagePhotos(url: string) {
-  const match = /\/(recipes|previews)\/([^?#]+?)\/?(?:[?#]|$)/.exec(url);
-  if (!match) return false;
-  const [, kind, id] = match;
-  // The page of a recipe shows all of its examples.
-  const examples = kind === "recipes" ? `${id}/**` : id;
-  return hasPhotos(`{recipes,plus/recipes}/${examples}`);
-}
-
 const photoRoutes = new WeakMap<Page, Disposable>();
 
 /**
  * Answers the photos of the page at `url` with a drawing, if its examples have
- * any. Otherwise, removes the route of an earlier page, because a route turns
- * off the HTTP cache, and a test can visit many pages.
+ * any. Removes the route of an earlier page first, because a route turns off
+ * the HTTP cache, and a visual test visits many previews.
  */
 async function routePagePhotos(page: Page, url: string) {
-  const route = photoRoutes.get(page);
-  if (!hasPagePhotos(url)) {
-    if (process.env.DIAG_KEEP_ROUTE) return;
-    photoRoutes.delete(page);
-    await route?.dispose();
-    return;
-  }
-  if (route) return;
+  const match = /\/(recipes|previews)\/([^?#]+?)\/?(?:[?#]|$)/.exec(url);
+  // Other pages may have photos too, so they keep the route.
+  if (!match) return;
+  const [, kind, id] = match;
+  // The page of a recipe shows all of its examples.
+  const examples = kind === "recipes" ? `${id}/**` : id;
+  await photoRoutes.get(page)?.dispose();
+  if (!hasPhotos(`{recipes,plus/recipes}/${examples}`)) return;
   photoRoutes.set(page, await routePhotos(page));
 }
 
