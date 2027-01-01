@@ -4,6 +4,7 @@ category: navigation
 icon: chevrons-right
 ---
 
+import BreadcrumbButtonDetail from "#app/components/drawing/breadcrumb/button-detail.react.tsx";
 import BreadcrumbClipDetail from "#app/components/drawing/breadcrumb/clip-detail.react.tsx";
 
 ## The first step lines up with the text
@@ -35,8 +36,12 @@ In a flex row, such as beside a button, also set `min-w-0` on the element around
 
 - **Wrap:** the default. All names show, but a second row moves the page down.
 - **Shorten:** `$truncate` on the labels. It’s for long names, such as the folders of a file path.
-- **Scroll:** `$scroll` on `Breadcrumb`. The names stay whole in one row, which starts at its end, so the current page shows first. `$truncate` does nothing here. When an element around the trail is a flex item, it needs `min-w-0`, or the trail never scrolls.
+- **Scroll:** `$scroll` on `Breadcrumb`. The names stay whole in one row, which starts at its end, so the current page shows first. `$truncate` does nothing here.
 - **Collapse:** put the steps in the middle in a popover, as in the Collapsed Items in a Popover example. It’s for deep trails. The hidden steps stay links, in a `Nav`.
+
+A trail with `$scroll` needs `min-w-0` around it too. In a flex row, such as beside a button, the trail never scrolls without `min-w-0` on the element around it, and a long trail pushes the button out of the row.
+
+<BreadcrumbButtonDetail client:visible />
 
 ## The marks make room
 
