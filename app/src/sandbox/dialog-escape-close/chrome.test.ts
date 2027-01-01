@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
+import { hoverOver } from "#app/test-utils/browser/ariakit-ui.ts";
 
 async function pressEscapeOnce(label: string) {
   const closeRequests = page.getByText(
@@ -12,6 +13,16 @@ async function pressEscapeOnce(label: string) {
   await userEvent.keyboard("{Escape}");
   await expect
     .element(closeRequests)
+    .toMatchTextContent(`${label} close requests: 1`);
+}
+
+async function expectNoOtherClose(label: string) {
+  // The first request is observable before this, but no state tracks another
+  // one that comes some frames after Escape, so this waits for more than the
+  // two frames that the second request took.
+  await flushFrames(4);
+  await expect
+    .element(page.getByText(new RegExp(`^${label} close requests: `)))
     .toMatchTextContent(`${label} close requests: 1`);
 }
 
@@ -115,6 +126,69 @@ test("Escape requests one close in Menu with Combobox", async () => {
   await expect
     .element(page.getByRole("dialog", { name: "Add block" }))
     .toBeVisible();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape requests one close in Menu when setOpen keeps it open", async () => {
+  const menu = page.getByRole("menu", { name: "Vegetables" });
+  const search = page.getByRole("textbox", { name: "Search vegetables" });
+
+  await page.getByRole("button", { name: "Vegetables" }).click();
+  await search.click();
+  await userEvent.keyboard("on");
+  await expect.element(search).toHaveValue("on");
+  await pressEscapeOnce("Vegetables");
+  await expect.element(search).toHaveValue("");
+  await expectNoOtherClose("Vegetables");
+  await expect.element(menu).toHaveAttribute("data-open");
+  await expect.element(search).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect
+    .element(page.getByText("Vegetables close requests: 2"))
+    .toBeVisible();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape requests one close in Hovercard when setOpen keeps it open", async () => {
+  const dialog = page.getByRole("dialog", { name: "Team members" });
+  const search = page.getByRole("textbox", { name: "Search team" });
+
+  await hoverOver(page.getByRole("link", { name: "Team" }));
+  await search.click();
+  await userEvent.keyboard("an");
+  await expect.element(search).toHaveValue("an");
+  await pressEscapeOnce("Team");
+  await expect.element(search).toHaveValue("");
+  await expectNoOtherClose("Team");
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await expect.element(search).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(page.getByText("Team close requests: 2")).toBeVisible();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Menu that opens again right after Escape stays open", async () => {
+  const button = page.getByRole("button", { name: "Sort" });
+  const menu = page.getByRole("menu", { name: "Sort" });
+
+  await button.click();
+  await expect.element(menu).toBeVisible();
+  const menuButton = button.element() as HTMLElement;
+  // A key press or a click from the test runner can take longer than a frame to
+  // reach the page, so this clicks on the button in the frame after Escape.
+  document.addEventListener(
+    "keydown",
+    () => requestAnimationFrame(() => menuButton.click()),
+    { capture: true, once: true },
+  );
+  await userEvent.keyboard("{Escape}");
+  // The menu has the same state before Escape and after it opens again, and no
+  // state tracks a later hide, so this waits for more frames than the two that
+  // the hide took.
+  await flushFrames(4);
+  await expect.element(menu).toHaveAttribute("data-open");
 });
 
 // A point in the corner of a backdrop. The controls and the popups that stay

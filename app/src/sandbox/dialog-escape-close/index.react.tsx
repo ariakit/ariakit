@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 
 const fruits = ["Apple", "Banana", "Orange"];
 const blocks = ["Paragraph", "Heading", "List"];
+const vegetables = ["Carrot", "Onion", "Potato"];
+const teammates = ["Ana", "Bruno", "Carla"];
 
 const popupStyle = {
   background: "white",
@@ -211,6 +213,95 @@ function BlockMenuCombobox() {
           </Ariakit.Menu>
         </Ariakit.MenuProvider>
       </Ariakit.ComboboxProvider>
+    </section>
+  );
+}
+
+// The popups that use this hook have a search input. Their `setOpen` counts the
+// close requests. The first Escape clears the search and keeps the popup open,
+// and the next one closes the popup.
+function useSearchablePopup() {
+  const [open, setOpenState] = useState(false);
+  const [search, setSearch] = useState("");
+  const [count, setCount] = useState(0);
+  const setOpen = (nextOpen: boolean) => {
+    if (nextOpen) {
+      setOpenState(true);
+      return;
+    }
+    setCount((count) => count + 1);
+    if (search) {
+      setSearch("");
+      return;
+    }
+    setOpenState(false);
+  };
+  return { open, setOpen, search, setSearch, count };
+}
+
+function VegetablesMenu() {
+  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
+  const items = vegetables.filter((value) =>
+    value.toLowerCase().includes(search.toLowerCase()),
+  );
+  return (
+    <section>
+      <CloseRequests label="Vegetables" count={count} />
+      <Ariakit.MenuProvider open={open} setOpen={setOpen}>
+        <Ariakit.MenuButton>Vegetables</Ariakit.MenuButton>
+        <Ariakit.Menu style={popupStyle}>
+          <input
+            aria-label="Search vegetables"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {items.map((value) => (
+            <Ariakit.MenuItem key={value}>{value}</Ariakit.MenuItem>
+          ))}
+        </Ariakit.Menu>
+      </Ariakit.MenuProvider>
+    </section>
+  );
+}
+
+function TeamHovercard() {
+  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
+  const items = teammates.filter((value) =>
+    value.toLowerCase().includes(search.toLowerCase()),
+  );
+  return (
+    <section>
+      <CloseRequests label="Team" count={count} />
+      <Ariakit.HovercardProvider open={open} setOpen={setOpen}>
+        <Ariakit.HovercardAnchor href="#team">Team</Ariakit.HovercardAnchor>
+        <Ariakit.Hovercard style={popupStyle}>
+          <Ariakit.HovercardHeading>Team members</Ariakit.HovercardHeading>
+          <input
+            aria-label="Search team"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <ul>
+            {items.map((value) => (
+              <li key={value}>{value}</li>
+            ))}
+          </ul>
+        </Ariakit.Hovercard>
+      </Ariakit.HovercardProvider>
+    </section>
+  );
+}
+
+function SortMenu() {
+  return (
+    <section>
+      <Ariakit.MenuProvider>
+        <Ariakit.MenuButton>Sort</Ariakit.MenuButton>
+        <Ariakit.Menu style={popupStyle}>
+          <Ariakit.MenuItem>Newest</Ariakit.MenuItem>
+          <Ariakit.MenuItem>Oldest</Ariakit.MenuItem>
+        </Ariakit.Menu>
+      </Ariakit.MenuProvider>
     </section>
   );
 }
@@ -1228,6 +1319,9 @@ export default function Example() {
       <FruitCombobox />
       <SearchableFruitComboboxSelect />
       <BlockMenuCombobox />
+      <VegetablesMenu />
+      <TeamHovercard />
+      <SortMenu />
       <OrderDialog />
       <NoticeDialog />
       <GarnishTooltipCombobox />
