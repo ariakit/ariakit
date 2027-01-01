@@ -1,0 +1,4 @@
+{
+  "title": "Group",
+  "description": "Three checkboxes in a Group, with a GroupLabel that gives the group its name. The elements take their look from the checkbox style recipes. Use it as the starting point for controls that belong together and need a name that they share."
+}

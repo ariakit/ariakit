@@ -1,0 +1,35 @@
+---
+title: Collection
+icon: layers
+---
+
+## When to use it
+
+Use a `Collection` when a component has to know which items are on the page, but other components render them. In the example, `MoreFruits` keeps its own state, and the number above still changes with it. When the items come from an array that you already have, use the array instead.
+
+Most of the time, you don’t need a `Collection` of your own. The components that move through items, such as [`Composite`](/react/components/composite/), `Menu`, and [`Combobox`](/react/components/combobox/), already have one in their store.
+
+## Items
+
+Each `CollectionItem` adds itself to the store when it appears on the page, and leaves the store when it goes away. The `renderedItems` state has the `id` and the `element` of each item, in the same order as on the page, also after the items move.
+
+For example, a button can scroll to the last item:
+
+```tsx
+<Button
+  onClick={() => {
+    const { renderedItems } = collection.getState();
+    renderedItems.at(-1)?.element?.scrollIntoView();
+  }}
+>
+  Go to the last fruit
+</Button>
+```
+
+The items need their elements, so the store is empty in the HTML from the server, and gets the items in the browser.
+
+## Accessibility
+
+- **Role:** a collection and its items are `div` elements without a role. When people should know that it’s a list, pass a `ul` and `li` elements to `render`.
+- **Keyboard:** a collection doesn’t move the focus. To let people move through the items with the arrow keys, use a `Composite`.
+- **Changes:** screen readers don’t notice that the number changes. The example shows it in an element with `role="status"`, so they announce it.

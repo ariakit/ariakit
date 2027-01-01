@@ -1,0 +1,27 @@
+---
+title: Group
+icon: square-dashed
+---
+
+## When to use it
+
+Use a `Group` when controls belong together and need a name that they share. In the example, Comments alone doesn’t say what the checkbox does, but Email me about does. When each control is clear by itself, you don’t need a group.
+
+Some components have a group of their own, which fits better inside them, such as `MenuGroup` in a menu, `ComboboxGroup` in a list of options, and `FormGroup` in a `Form`. For radio buttons, use a `RadioGroup`.
+
+## Name
+
+`GroupLabel` gives the group its name. When the page has no visible text for it, leave the label out, and set `aria-label` on the group:
+
+```tsx
+<Group aria-label="Zoom">
+  <Button>Smaller</Button>
+  <Button>Larger</Button>
+</Group>
+```
+
+## Accessibility
+
+- **Role:** a group is a `div` element with the `group` role. Screen readers can announce its name when people move into it, before the name of the control.
+- **Label:** screen readers don’t read the `GroupLabel` a second time as text, because it has `aria-hidden`.
+- **Keyboard:** a group doesn’t change the keyboard, so each control in it stays a Tab stop. To move between the controls with the arrow keys, use a `Toolbar` or a [`Composite`](/react/components/composite/).

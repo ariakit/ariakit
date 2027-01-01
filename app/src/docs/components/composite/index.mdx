@@ -1,0 +1,57 @@
+---
+title: Composite
+icon: grid-3x3
+---
+
+## When to use it
+
+Use a `Composite` when a widget has many controls and people shouldn’t have to press the Tab key for each one. In the example, the Tab key goes from the text field to the symbols, and the arrow keys go from symbol to symbol.
+
+Most of the time, another component fits better. `Toolbar`, `Menu`, `TabList`, `RadioGroup`, and [`Combobox`](/react/components/combobox/) already have keyboard support like this, and also the roles and the behavior of their widget. Use `Composite` when none of them is the widget that you need, such as the grid of symbols above.
+
+## Rows and columns
+
+The example puts the items of each row in a `CompositeRow`, so the Up and Down arrow keys stay in the same column. In a grid, the arrow keys stop at the edges. To let the Right arrow key go from the end of a row to the start of the next one, set `focusWrap` to `horizontal`:
+
+```tsx
+<CompositeProvider focusWrap="horizontal">
+  <Composite role="grid" aria-label="Currencies">
+    <CompositeRow role="row">
+      <CompositeItem role="gridcell">Euro</CompositeItem>
+      <CompositeItem role="gridcell">Pound</CompositeItem>
+    </CompositeRow>
+    <CompositeRow role="row">
+      <CompositeItem role="gridcell">Yen</CompositeItem>
+      <CompositeItem role="gridcell">Cent</CompositeItem>
+    </CompositeRow>
+  </Composite>
+</CompositeProvider>
+```
+
+Without rows, the items are one list, and all four arrow keys move through it. To use only two of them, set `orientation` to `horizontal` or `vertical` on the provider. To go from the last item back to the first one, set `focusLoop`.
+
+## The active item
+
+One item is active at a time, and the Tab key goes to that one. At first, it’s the first item. After that, it’s the last one that people used, so they come back to the same place.
+
+To start on another item, give it an `id`, and pass the same `id` to `defaultActiveId`:
+
+```tsx
+<CompositeProvider defaultActiveId="pound">
+  <Composite role="grid" aria-label="Currencies">
+    <CompositeRow role="row">
+      <CompositeItem role="gridcell">Euro</CompositeItem>
+      <CompositeItem role="gridcell" id="pound">
+        Pound
+      </CompositeItem>
+    </CompositeRow>
+  </Composite>
+</CompositeProvider>
+```
+
+## Accessibility
+
+- **Role:** a composite has no role of its own, so set one that fits the widget, and the roles that go with it on the rows and the items. The example uses `grid`, `row`, and `gridcell`.
+- **Name:** set `aria-label` on the composite. An item with only a symbol or an icon needs one too, such as Euro.
+- **Keyboard:** the arrow keys move through the items, and Enter and Space click the active one. Home and End go to the first and the last item, or to the ends of the row in a grid.
+- **Other controls:** a control that isn’t a `CompositeItem` stays a Tab stop of its own, and the arrow keys skip it. To make another element an item, such as a link, pass it to the `render` prop of `CompositeItem`.
