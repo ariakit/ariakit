@@ -6,7 +6,8 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 
 withCaptures(import.meta.dirname, async ({ test }) => {
-  // Forced colors replace the fill of the dots with the canvas color.
+  // In forced colors, Chromium replaces the fill of the dots with the canvas
+  // color, and Firefox keeps it. Each unselected dot must be a ring in both.
   test("shows the dots and the selected one in forced colors @visual", async ({
     page,
     visual,
