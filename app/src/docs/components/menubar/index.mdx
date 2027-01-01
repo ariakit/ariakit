@@ -1,0 +1,55 @@
+---
+title: Menubar
+icon: panels-top-left
+---
+
+## When to use it
+
+Use a `Menubar` in an app with many actions, such as a text editor, and give each kind of action its own menu. When one button is enough, use a [Menu](/react/components/menu/). For buttons that act right away, such as Bold and Italic, use a `Toolbar`.
+
+## Items
+
+Each menu has its own `MenuProvider`. The item that opens it is a `MenuItem` and a `MenuButton` at the same time, so it belongs to the bar and controls its menu. An item without a menu is only a `MenuItem`:
+
+```tsx
+<Menubar aria-label="Editor">
+  <MenuProvider>
+    <MenuItem render={<MenuButton />}>File</MenuItem>
+    <Menu>
+      <MenuItem>New tab</MenuItem>
+      <MenuItem>Print</MenuItem>
+    </Menu>
+  </MenuProvider>
+  <MenuItem onClick={() => openHelp()}>Help</MenuItem>
+</Menubar>
+```
+
+A click opens the first menu. After that, the other menus open as soon as people move to their items with the pointer or the arrow keys.
+
+The menus work like any other `Menu`, so they can have links, [settings](/react/components/menu/#settings), and [submenus](/react/components/menu/#submenus).
+
+## Site navigation
+
+For the links of a site, use a `nav` element with a list of links, as in the [Navigation](/react/recipes/navigation/) recipe. A menubar tells people who use a screen reader that the arrow keys move through the items.
+
+Use a menubar for navigation only when it works like one, and when people can see that. Then render its items as links, and set `tabbable` on them, because people expect to reach links with the Tab key:
+
+```tsx
+<nav aria-label="Main">
+  <Menubar aria-label="Main">
+    <MenuItem tabbable render={<a href="/pricing" />}>
+      Pricing
+    </MenuItem>
+    <MenuItem tabbable render={<a href="/blog" />}>
+      Blog
+    </MenuItem>
+  </Menubar>
+</nav>
+```
+
+## Accessibility
+
+- **Name:** set `aria-label` on the `Menubar`, such as Editor. Each menu gets its name from the item that opens it.
+- **Tab key:** people reach the bar with the Tab key as one control, unless its items have `tabbable`.
+- **Arrow keys:** the Left and Right arrow keys move through the bar, also while a menu is open. The Down arrow key opens a menu at its first item.
+- **Escape:** the open menu closes, and focus goes back to its item in the bar.
