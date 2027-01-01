@@ -10,13 +10,7 @@ interface FruitPopoverProps {
 
 function FruitPopover({ unmountOnHide }: FruitPopoverProps) {
   return (
-    // TODO: Remove the composite prop when this issue is fixed:
-    // https://github.com/ariakit/ariakit/issues/9072
-    <ak.SelectPopover
-      unmountOnHide={unmountOnHide}
-      composite={false}
-      {...popover.jsx()}
-    >
+    <ak.SelectPopover unmountOnHide={unmountOnHide} {...popover.jsx()}>
       <ak.SelectHeading>In season</ak.SelectHeading>
       <ak.SelectList>
         {fruits.map((fruit) => (

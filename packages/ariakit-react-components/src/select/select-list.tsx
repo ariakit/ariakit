@@ -5,6 +5,7 @@ import {
   useEvent,
   useId,
   useMergeRefs,
+  useSafeLayoutEffect,
   useTransactionState,
   useWrapElement,
   createElement,
@@ -122,7 +123,11 @@ export const useSelectList = createHook<TagName, SelectListOptions>(
     const [childStore, setChildStore] = useState<SelectStore | null>(null);
     const setStore = useContext(SelectListContext);
 
-    useEffect(() => {
+    // The dialog moves the focus in an effect when it opens. On React 18, a
+    // SelectPopover that mounts at that time would render the update from a
+    // passive effect after that, and would get the focus instead of this list.
+    // https://github.com/ariakit/ariakit/issues/9072
+    useSafeLayoutEffect(() => {
       if (!setStore) return;
       setStore(store);
       return () => setStore(null);
