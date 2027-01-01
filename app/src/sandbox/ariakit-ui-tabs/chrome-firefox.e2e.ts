@@ -1,7 +1,10 @@
 import {
   captureInView,
+  expectFocusVisible,
+  expectMedia,
   forEachColorSchemeOf,
   getCapture,
+  tabTo,
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
@@ -82,4 +85,36 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       },
     );
   });
+
+  // Forced colors remove the focus fill, so a ring marks an unselected tab with
+  // focus.
+  // https://github.com/ariakit/ariakit/issues/9360
+  for (const [key, title] of [
+    ["flat", "Flat tabs without select on move"],
+    ["folder", "Folder tabs"],
+  ] as const) {
+    test(`shows the focus of an unselected ${key} tab in forced colors @visual`, async ({
+      page,
+      visual,
+    }) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await forEachColorSchemeOf(page, [title], async (colorScheme) => {
+        await expectMedia(page, "(forced-colors: active)");
+        const box = page.getByRole("article", { name: title });
+        const usage = box.getByRole("tab", { name: "Usage" });
+        // Firefox leaves the modality of a click in place when an arrow key
+        // moves focus, so the strip is reached with the keyboard.
+        await tabTo(page, box.getByRole("tab", { name: "Code" }));
+        await page.keyboard.press("ArrowRight");
+        await expectFocusVisible(usage);
+        await test.expect(usage).toHaveAttribute("aria-selected", "false");
+        await captureInView({
+          visual,
+          box,
+          colorScheme,
+          item: `ariakit-ui-tabs/forced-colors/focused-tab/${key}`,
+        });
+      });
+    });
+  }
 });

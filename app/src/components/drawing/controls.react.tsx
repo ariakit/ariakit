@@ -51,7 +51,8 @@ export function Range({
   // can give the label room for one line less, which moves the slider.
   const valueLength = Math.max(format(min).length, format(max).length);
   return (
-    <div className="grid min-w-44 flex-1 gap-1.5">
+    // Next to a taller control, the track stays right under the label.
+    <div className="grid min-w-44 flex-1 content-start gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-sm leading-5">
         <span id={id}>{label}</span>
         <span
@@ -67,6 +68,9 @@ export function Range({
         aria-valuetext={format(value)}
         $thumbSize={THUMB}
         track={{ $thickness: 0.5 }}
+        // The stops have their own marks, which the ones of the steps would
+        // hide.
+        marks={stops.length > 0 ? false : undefined}
         min={min}
         max={max}
         step={step}

@@ -103,6 +103,16 @@ const zoomed: Entry[] = Array.from({ length: 8 }, (_, index) => ({
   text: `Part ${index + 1}`,
 }));
 
+// Sections of an article in an enlarged and in a reduced preview.
+const enlarged: Entry[] = Array.from({ length: 8 }, (_, index) => ({
+  slug: `enlarged-${index + 1}`,
+  text: `Page ${index + 1}`,
+}));
+const reduced: Entry[] = Array.from({ length: 8 }, (_, index) => ({
+  slug: `reduced-${index + 1}`,
+  text: `Page ${index + 1}`,
+}));
+
 // The middle sections are hidden and can't become current.
 const collapsed: Entry[] = [
   { slug: "collapsed-before", text: "Before" },
@@ -294,6 +304,43 @@ function Zoomed() {
       <Contents
         label="Zoomed parts"
         entries={zoomed}
+        list={{ className: "max-h-16 overflow-y-auto" }}
+      />
+    </div>
+  );
+}
+
+interface ScaledProps {
+  label: string;
+  entries: Entry[];
+  className: string;
+}
+
+// The article and the table of contents are in a preview that a transform
+// scales. Rects include the transform, but the lengths of the scroll boxes, and
+// the border, scroll padding, and scroll margins don't. The content of the
+// article also zooms, which scales its scroll margins, unlike the transform.
+function Scaled({ label, entries, className }: ScaledProps) {
+  return (
+    <div
+      className={`flex w-fit origin-top-left items-start gap-6 ${className}`}
+    >
+      <Frame
+        render={<article aria-label={`${label} article`} />}
+        $layer
+        $border
+        $rounded="xl"
+        $p={5}
+        className="h-48 w-64 flex-none overflow-auto scroll-pt-5"
+        style={{ borderTop: "12px solid transparent" }}
+      >
+        <Prose className="zoom-[1.2] [&>h2]:scroll-mt-4">
+          <Sections entries={entries} />
+        </Prose>
+      </Frame>
+      <Contents
+        label={`${label} pages`}
+        entries={entries}
         list={{ className: "max-h-16 overflow-y-auto" }}
       />
     </div>
@@ -522,6 +569,14 @@ export default function Example() {
       <CollapsedSection />
       <SideBySide />
       <UnevenMargins />
+      {/* A transform doesn't change the space of its element, so each box has
+          the height of its preview. */}
+      <div className="h-96">
+        <Scaled label="Enlarged" entries={enlarged} className="scale-200" />
+      </div>
+      <div className="h-24">
+        <Scaled label="Reduced" entries={reduced} className="scale-50" />
+      </div>
     </div>
   );
 }

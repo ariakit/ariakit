@@ -44,6 +44,8 @@ const matches = matchSorter(airports, text, { keys: ["city", "code"] });
 
 When nothing matches, there are two good answers. If people can only choose, say that nothing was found, as in the Combobox example. If they can add a value, make it an option, as in the Create New Tags example.
 
+For a few options that people know, there’s nothing to type, so use a [Select](/react/recipes/select/) instead.
+
 ## Tags are experimental
 
 The tag components work, but their names and props can still change in any release. They aren’t in `@ariakit/react` yet, so the `Tag` component of Ariakit UI imports them from `@ariakit/react-components`. Install the version that your `@ariakit/react` uses, and update both together. With two versions, the tags and the combobox share nothing.

@@ -3,23 +3,62 @@ import { page, userEvent } from "vitest/browser";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 import { trackFirstFrameProgress } from "#app/test-utils/browser/popover.ts";
 
+test("counts the tasks that match the filters", async () => {
+  await page.getByRole("button", { name: "Filter tasks" }).click();
+  const dialog = page.getByRole("dialog", { name: "Filters" });
+  const status = dialog.getByRole("group", { name: "Status" });
+  const assignee = dialog.getByRole("group", { name: "Assignee" });
+  const apply = dialog.getByRole("button", { name: /^Show \d+ tasks?$/ });
+  await expect.element(apply).toHaveTextContent("Show 8 tasks");
+  await expect.element(dialog.getByRole("status")).toHaveTextContent("8 tasks");
+  // Chips of one filter add up, and the filters narrow each other.
+  await assignee.getByText("Me").click();
+  await expect.element(apply).toHaveTextContent("Show 2 tasks");
+  await assignee.getByText("Unassigned").click();
+  await expect.element(apply).toHaveTextContent("Show 4 tasks");
+  await assignee.getByText("Unassigned").click();
+  await status.getByText("To do").click();
+  await expect.element(apply).toHaveTextContent("Show 1 task");
+  await expect.element(dialog.getByRole("status")).toHaveTextContent("1 task");
+});
+
+test("keeps everything in place when a filter changes", async () => {
+  await page.getByRole("button", { name: "Filter tasks" }).click();
+  const dialog = page.getByRole("dialog", { name: "Filters" });
+  const chips = dialog.getByCss("label");
+  await expect.element(chips).toHaveLength(19);
+  // The sheet slides in, and the boxes are final only after that.
+  await expect.element(dialog).toHaveAttribute("data-enter");
+  await expect.poll(() => dialog.element().getAnimations().length).toBe(0);
+  const apply = dialog.getByRole("button", { name: /^Show \d+ tasks?$/ });
+  const getBoxes = () =>
+    [...chips.elements(), apply.element()].map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+  const boxes = getBoxes();
+  await dialog.getByText("Nadia").click();
+  await expect.element(apply).toHaveTextContent("Show 2 tasks");
+  expect(getBoxes()).toEqual(boxes);
+  // The longest count also fits the button.
+  await dialog.getByRole("button", { name: "Reset" }).click();
+  await expect.element(apply).toHaveTextContent("Show 12 tasks");
+  expect(getBoxes()).toEqual(boxes);
+});
+
 test("resets the filters and closes", async () => {
   const disclosure = page.getByRole("button", { name: "Filter tasks" });
   await disclosure.click();
   const dialog = page.getByRole("dialog", { name: "Filters" });
-  const status = dialog.getByRole("group", { name: "Status" });
-  await status.getByRole("checkbox", { name: "Mine" }).click();
-  await expect
-    .element(status.getByRole("checkbox", { name: "Mine" }))
-    .toBeChecked();
+  const todo = dialog.getByRole("checkbox", { name: "To do" });
+  const high = dialog.getByRole("checkbox", { name: "High" });
+  await expect.element(todo).toBeChecked();
+  await dialog.getByText("High").click();
+  await expect.element(high).toBeChecked();
   await dialog.getByRole("button", { name: "Reset" }).click();
-  await expect
-    .element(status.getByRole("checkbox", { name: "Mine" }))
-    .not.toBeChecked();
-  await expect
-    .element(status.getByRole("checkbox", { name: "Any" }))
-    .toBeChecked();
-  await dialog.getByRole("button", { name: "Show 24 tasks" }).click();
+  await expect.element(todo).not.toBeChecked();
+  await expect.element(high).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Show 12 tasks" }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(disclosure).toHaveFocus();
 });

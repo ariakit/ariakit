@@ -930,6 +930,19 @@ export default function SliderExamples() {
             <SliderValue />
             <Slider />
           </SliderField>
+          <div className="grid grid-cols-2 gap-3">
+            <SliderField $inside max={10} defaultValue={6}>
+              <SliderLabel>Quality</SliderLabel>
+              <SliderValue />
+              <Slider />
+            </SliderField>
+            <SliderField $inside max={10} defaultValue={3}>
+              <SliderLabel>Grain</SliderLabel>
+              <SliderValue />
+              <Slider />
+              <SliderDescription>Adds noise to the image.</SliderDescription>
+            </SliderField>
+          </div>
         </div>
       </Example>
 
@@ -1049,6 +1062,39 @@ export default function SliderExamples() {
             track={{ $thickness: 6 }}
             marks={{ $kind: "dots" }}
           />
+        </div>
+      </Example>
+
+      <Example
+        title="Default marks"
+        description="A slider with 20 steps or fewer has a line for each step. One with more steps, without steps, or with marks set to false has none."
+        stretch
+        code={`
+          <Slider max={20} />
+          <Slider max={21} />
+          <Slider max={5} step="any" />
+          <Slider max={5} marks={false} />
+        `}
+      >
+        <div className="grid gap-5">
+          <Slider aria-label="Few steps" max={20} />
+          <Slider aria-label="Many steps" max={21} />
+          <Slider aria-label="No steps" max={5} step="any" />
+          <Slider aria-label="Marks turned off" max={5} marks={false} />
+          <div className="flex gap-4">
+            <Slider aria-label="Columns" min={1} max={12} />
+            <Button onClick={() => {}}>Apply</Button>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <SliderField>
+              <SliderLabel>Opacity</SliderLabel>
+              <Slider />
+            </SliderField>
+            <SliderField max={10}>
+              <SliderLabel>Blur</SliderLabel>
+              <Slider />
+            </SliderField>
+          </div>
         </div>
       </Example>
 

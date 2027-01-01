@@ -7,7 +7,12 @@ import { page, userEvent, commands } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
 import { tabTo } from "#app/test-utils/browser/ariakit-ui.ts";
 import { SliderLimit, SliderValueInputForm } from "./index.react.tsx";
-import { getCenterX, getThumb, getTrack } from "./slider.test-helper.ts";
+import {
+  getCenterX,
+  getMarks,
+  getThumb,
+  getTrack,
+} from "./slider.test-helper.ts";
 
 /**
  * Shows the server markup of a component, which `hydrate` makes interactive.
@@ -590,4 +595,88 @@ test("resets a field when a second reset in the same task is canceled", async ()
   form?.reset();
   await expect.element(scope.getByText("$120 – $480")).toBeVisible();
   await expect.element(start).toHaveValue("120");
+});
+
+test("marks each step by default when there are 20 or fewer", async () => {
+  const scope = page.getByRole("article", { name: "Default marks" });
+  const fewSteps = scope.getByRole("slider", { name: "Few steps" });
+  await expect.element(fewSteps).toBeVisible();
+  expect(getMarks(fewSteps)).toHaveLength(21);
+  for (const name of ["Many steps", "No steps", "Marks turned off"]) {
+    const slider = scope.getByRole("slider", { name });
+    await expect.element(slider).toBeVisible();
+    expect(getMarks(slider)).toHaveLength(0);
+  }
+});
+
+test("lines up the tracks of two fields when only one has marks", async () => {
+  const scope = page.getByRole("article", { name: "Default marks" });
+  const blur = scope.getByRole("slider", { name: "Blur" });
+  await expect.element(blur).toBeVisible();
+  expect(getMarks(blur)).toHaveLength(11);
+  const opacity = scope.getByRole("slider", { name: "Opacity" });
+  expect(getMarks(opacity)).toHaveLength(0);
+  const { top } = getTrack(blur).getBoundingClientRect();
+  expect(getTrack(opacity).getBoundingClientRect().top).toBeCloseTo(top, 0);
+});
+
+test("keeps the marks at the track next to a taller control", async () => {
+  const scope = page.getByRole("article", { name: "Default marks" });
+  const getDistance = (name: string) => {
+    const slider = scope.getByRole("slider", { name });
+    const [mark] = getMarks(slider);
+    if (!mark) throw new Error("Missing mark");
+    const track = getTrack(slider).getBoundingClientRect();
+    return mark.getBoundingClientRect().top - track.bottom;
+  };
+  await expect
+    .element(scope.getByRole("slider", { name: "Columns" }))
+    .toBeVisible();
+  expect(getDistance("Columns")).toBeCloseTo(getDistance("Few steps"), 0);
+});
+
+test("marks the steps of a range under its thumbs", async () => {
+  const scope = page.getByRole("article", { name: "Range steps" });
+  const longest = scope.getByRole("slider", { name: "Longest" });
+  await expect.element(longest).toHaveValue("50");
+  const marks = getMarks(longest);
+  expect(marks).toHaveLength(11);
+  const mark = marks[5];
+  if (!mark) throw new Error("Missing mark");
+  await expect
+    .poll(() => getCenterX(getThumb(longest)))
+    .toBeCloseTo(getCenterX(mark), 0);
+});
+
+test("keeps the text and the marks next to a track with text inside", async () => {
+  const scope = page.getByRole("article", { name: "Text inside" });
+  const getBox = (element: Element) => element.getBoundingClientRect();
+  const getMiddle = (element: Element) => {
+    const { top, height } = getBox(element);
+    return top + height / 2;
+  };
+  // The description makes the second field taller, which stretches the first.
+  const description = scope.getByText("Adds noise to the image.");
+  await expect.element(description).toBeVisible();
+  for (const [name, value] of [
+    ["Quality", "6"],
+    ["Grain", "3"],
+  ] as const) {
+    const slider = scope.getByRole("slider", { name });
+    await expect.element(slider).toHaveValue(value);
+    const track = getTrack(slider);
+    // The limits come from the field.
+    const marks = getMarks(slider);
+    expect(marks).toHaveLength(11);
+    const [mark] = marks;
+    if (!mark) throw new Error("Missing mark");
+    expect(getBox(mark).top - getBox(track).bottom).toBeCloseTo(2, 0);
+    // The box of the label also covers the gap below it, so measure the value.
+    const text = scope.getByText(value, { exact: true }).element();
+    expect(getMiddle(text)).toBeCloseTo(getMiddle(track), 0);
+  }
+  const [mark] = getMarks(scope.getByRole("slider", { name: "Grain" }));
+  if (!mark) throw new Error("Missing mark");
+  const gap = getBox(description.element()).top - getBox(mark).bottom;
+  expect(gap).toBeCloseTo(6, 0);
 });

@@ -115,6 +115,9 @@ export default function PopoverPositionDetail() {
                 store={popover}
                 open={open}
                 portal={false}
+                // The edges of the popover line up with the edges of the
+                // button.
+                shift={0}
                 aria-label="Popover in a window"
                 autoFocusOnShow={false}
                 hideOnEscape={false}

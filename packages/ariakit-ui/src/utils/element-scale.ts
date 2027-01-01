@@ -9,16 +9,24 @@ function getRatio(screenSize: number, size: number) {
 /**
  * How many screen pixels a CSS pixel takes in an element, from CSS zoom or a
  * transform on the element or its ancestors. Divide a distance between two
- * boxes from `getBoundingClientRect()` by it to get a length for CSS. The
- * element needs `box-sizing: border-box`.
+ * boxes from `getBoundingClientRect()` by it to get a length for CSS.
  */
 export function getElementScale(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
   // Transforms don't change the computed size. Unlike offsetWidth, it also
   // keeps the fraction of a pixel, which a scale makes visible.
   const style = getWindow(element).getComputedStyle(element);
+  // With content-box, the computed size leaves out the padding and the border,
+  // so this uses the offset size, which rounds to whole pixels.
+  const isBorderBox = style.boxSizing === "border-box";
+  const width = isBorderBox
+    ? Number.parseFloat(style.width)
+    : element.offsetWidth;
+  const height = isBorderBox
+    ? Number.parseFloat(style.height)
+    : element.offsetHeight;
   return {
-    x: getRatio(rect.width, Number.parseFloat(style.width)),
-    y: getRatio(rect.height, Number.parseFloat(style.height)),
+    x: getRatio(rect.width, width),
+    y: getRatio(rect.height, height),
   };
 }

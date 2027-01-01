@@ -41,6 +41,7 @@ export default function Example() {
           aria-label="Alignment"
           portal
           gutter={8}
+          shift="content"
           {...comboboxPopover.jsx()}
         >
           <ComboboxItem value="Left" {...comboboxItem.jsx()} />

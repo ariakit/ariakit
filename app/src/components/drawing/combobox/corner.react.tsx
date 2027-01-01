@@ -99,9 +99,7 @@ export default function CornerDetail() {
                   data-open=""
                   {...comboboxPopover.jsx({ $p: padding })}
                 >
-                  <ComboboxItem value="" $highlighted>
-                    {" "}
-                  </ComboboxItem>
+                  <ComboboxItem value="Lisbon" $highlighted />
                   <ComboboxItem value="Porto" />
                 </ak.ComboboxList>
               </ak.ComboboxProvider>

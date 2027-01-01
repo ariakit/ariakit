@@ -173,6 +173,19 @@ describe("a new project", () => {
     ]);
   });
 
+  test("its stylesheet is the same after one add or two", async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    using other = createProject("vite");
+    // The button takes code out of the file of the dialog, which then comes
+    // after the one of the input.
+    await add(project, ["ui/dialog", "ui/input"]);
+    await add(project, ["ui/button"]);
+    await add(other, ["ui/dialog", "ui/input", "ui/button"]);
+    const path = "src/index.css";
+    expect(project.read(path)).toBe(other.read(path));
+  });
+
   test("the theme has the format of the project, and comes once", async () => {
     await using _context = await startSignedInServer();
     using project = createProject("vite");

@@ -17,6 +17,8 @@ You can give the edge a color, such as `$edge="warning"`. The color gets darker 
 
 On a dark page, the field is a little lighter than the page, so its edge can have less than 3:1 with the inside of the field. If something else shows where to type, you can turn the check off with `$edgeContrast={false}`. The edge can then have less contrast, also when the user asks for more.
 
+A [select](/react/recipes/select/) in a form has the same edge, so it looks at home next to text fields, as in the Controls example.
+
 ## Labels share one column
 
 In a wide form, labels beside the fields make the form shorter, and people can look down one column to find a field. Set `$orientation="horizontal"` on each `InputField`, and put them in an `InputFieldGrid`. The column of the labels fits the longest one, so all fields start at the same edge. The labels align to the end of the column, so each one is close to its field.

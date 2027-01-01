@@ -29,13 +29,21 @@ import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { Layout, PositionAnchor } from "./__position-dom.ts";
 import {
   getInsets,
+  getRestingRect,
   getSize,
   isAnchorHidden,
   readLayout,
   roundByDPR,
+  roundMeasure,
   watchLayout,
 } from "./__position-dom.ts";
-import type { ArrowGeometry, ArrowOffset, Insets, Size } from "./__position.ts";
+import type {
+  ArrowGeometry,
+  ArrowOffset,
+  Insets,
+  Rect,
+  Size,
+} from "./__position.ts";
 import { getDefaultFallbacks, getPosition } from "./__position.ts";
 import type { Placement } from "./__utils.ts";
 import { getBasePlacement } from "./__utils.ts";
@@ -107,20 +115,25 @@ function getDOMRect(anchorRect?: AnchorRect | null) {
 }
 
 function getAnchorElement(
+  popoverElement: HTMLElement,
   anchorElement: HTMLElement | null,
   getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null,
 ) {
+  const getRect = (getElementRect: (anchor: HTMLElement) => Rect) => {
+    const anchorRect = getAnchorRect?.(anchorElement);
+    positionAnchor.hasCustomRect = !!anchorRect;
+    if (anchorRect || !anchorElement) {
+      return getDOMRect(anchorRect);
+    }
+    return getElementRect(anchorElement);
+  };
   const positionAnchor: PositionAnchor = {
     contextElement: anchorElement || undefined,
     hasCustomRect: false,
-    getBoundingClientRect: () => {
-      const anchorRect = getAnchorRect?.(anchorElement);
-      positionAnchor.hasCustomRect = !!anchorRect;
-      if (anchorRect || !anchorElement) {
-        return getDOMRect(anchorRect);
-      }
-      return anchorElement.getBoundingClientRect();
-    },
+    getBoundingClientRect: () =>
+      getRect((anchor) => anchor.getBoundingClientRect()),
+    getRestingRect: () =>
+      getRect((anchor) => getRestingRect(anchor, popoverElement)),
   };
   return positionAnchor;
 }
@@ -530,7 +543,11 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       // the popover in ways that don't depend on the open state.
       if (hiddenWhileUnmounted && !hasCustomUpdatePosition) return;
 
-      const anchor = getAnchorElement(anchorElement, getAnchorRectProp);
+      const anchor = getAnchorElement(
+        popoverElement,
+        anchorElement,
+        getAnchorRectProp,
+      );
 
       // Each effect run owns this flag. Cleanup marks stale runs so in-flight
       // async positioning work can skip state and style writes.
@@ -599,7 +616,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       };
 
       const setPosition = (layout: Layout, arrowSize: Size) => {
-        const anchorWidth = Math.round(layout.anchor.width);
+        const anchorWidth = roundMeasure(layout.anchor.width);
         const { anchorBorder } = layout;
         const content = store?.getState().contentElement;
         const positionShift =
@@ -1111,6 +1128,10 @@ export interface PopoverOptions<
   /**
    * Function that returns the anchor element's DOMRect. If this is explicitly
    * passed, it will override the anchor `getBoundingClientRect` method.
+   *
+   * By default, the popover ignores a CSS scale that makes the anchor itself
+   * smaller, so it stays in place when a button shrinks while it's pressed. To
+   * follow that scale, return the result of `getBoundingClientRect`.
    *
    * Live examples:
    *  - [Textarea with inline combobox](https://ariakit.com/examples/combobox-textarea)

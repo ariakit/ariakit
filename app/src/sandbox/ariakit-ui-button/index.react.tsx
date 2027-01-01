@@ -2026,12 +2026,15 @@ export default function ButtonExamples() {
 
       <Example
         title="Highlighted focus"
-        description="Keyboard focus fills the button with the brand color instead of a ring. Tab into the group to see it."
+        description="Keyboard focus fills the button with the brand color instead of a ring. Tab into the group to see it. The last button is pressed."
         code={`
           <ButtonGroup $border $layout="vertical">
             <Button $focusHighlight>Open</Button>
             <Button $focusHighlight>Duplicate</Button>
             <Button $focusHighlight>Download</Button>
+            <Button $focusHighlight $selectedLayer="brand" aria-pressed>
+              Pin
+            </Button>
           </ButtonGroup>
         `}
       >
@@ -2039,6 +2042,9 @@ export default function ButtonExamples() {
           <Button $focusHighlight>Open</Button>
           <Button $focusHighlight>Duplicate</Button>
           <Button $focusHighlight>Download</Button>
+          <Button $focusHighlight $selectedLayer="brand" aria-pressed>
+            Pin
+          </Button>
         </ButtonGroup>
       </Example>
 

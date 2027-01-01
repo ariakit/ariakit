@@ -240,6 +240,17 @@
 }
 
 @utility ui-control-slot {
+  .ui-control-field--orientation-horizontal > .ui-control-field-content > .ui-control > &:first-child:not(.ui-slot-frame-slot--kind-text)::before {
+    /* A control takes its baseline from its first item, which is the bottom of
+       an icon here. This empty line of text is where the line of the label is,
+       so the label of the field lines up with the text. */
+    content: "\200b" / "";
+    grid-area: 1 / 1;
+    align-self: flex-start;
+    width: 0;
+    margin-top: calc(var(--my) * -1);
+  }
+
   @variant group-ui-disabled/control {
     & kbd {
       /* Fade flat keys and keycaps. Set the ink directly because plain keys
