@@ -2,7 +2,11 @@ import * as Core from "@ariakit/components/checkbox/checkbox-store";
 import { useStore, useStoreProps } from "@ariakit/react-store";
 import type { Store } from "@ariakit/react-store";
 import { useUpdateEffect } from "@ariakit/react-utils";
-import type { BivariantCallback, PickRequired } from "@ariakit/utils";
+import type {
+  BivariantCallback,
+  PickRequired,
+  WidenSingleLiteral,
+} from "@ariakit/utils";
 
 export function useCheckboxStoreProps<T extends Core.CheckboxStore>(
   store: T,
@@ -62,7 +66,13 @@ export interface CheckboxStoreOptions<
    *   const checkbox = useCheckboxStore({ value, setValue: onChange });
    * }
    */
-  setValue?: BivariantCallback<(value: CheckboxStoreState<T>["value"]) => void>;
+  // `Extract` keeps the callback compatible with generic components that use
+  // the state type for their own callback.
+  setValue?: BivariantCallback<
+    (
+      value: Extract<WidenSingleLiteral<T>, CheckboxStoreState<T>["value"]>,
+    ) => void
+  >;
 }
 
 export interface CheckboxStoreProps<
