@@ -55,14 +55,10 @@ const count = 1;
   expect(code).not.toContain("_components.pre");
 });
 
-/** Returns the text of each code block that the page shows. */
-function getShownCode(code: string) {
-  const blocks = code.matchAll(/"html": ("<span(?:\\.|[^"\\])*")/g);
-  return Array.from(blocks, ([, html = ""]) =>
-    JSON.parse(html)
-      .replace(/<[^>]*>/g, "")
-      .replaceAll("&#x3C;", "<"),
-  );
+/** Returns the text of each code block of a compiled page. */
+function getCodeTexts(code: string): string[] {
+  const texts = code.matchAll(/"text": ("(?:\\.|[^"\\])*")/g);
+  return Array.from(texts, ([, text = ""]) => JSON.parse(text));
 }
 
 // The formatter ends JSX after another statement with a semicolon, and adds it
@@ -91,15 +87,11 @@ const name = "Kai";
 <>{name}</>;
 \`\`\`
 `);
-  const blocks = [
+  expect(getCodeTexts(code)).toEqual([
     "const [agreed, setAgreed] = useState(false);\n\n<label>I agree</label>",
     "const size = 1;\n\n<Avatar size={size} />",
     'const name = "Kai";\n\n<>{name}</>',
-  ];
-  expect(getShownCode(code)).toEqual(blocks);
-  for (const block of blocks) {
-    expect(code).toContain(`"text": ${JSON.stringify(block)}`);
-  }
+  ]);
 });
 
 test("keeps the semicolon after other statements that end a fence", async () => {
@@ -128,7 +120,7 @@ Text
 <Avatar />; // <img />;
 \`\`\`
 `);
-  expect(getShownCode(code)).toEqual([
+  expect(getCodeTexts(code)).toEqual([
     "const label = <label>I agree</label>;",
     "items.map((item) => (\n  <li>{item}</li>\n));",
     "const total = a > b;",
