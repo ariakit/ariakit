@@ -10,11 +10,14 @@ examples:
   - tabs/scrolling
 ---
 
+import TabCompareDetail from "#app/components/drawing/tab/compare-detail.react.tsx";
 import TabKeysDetail from "#app/components/drawing/tab/keys-detail.react.tsx";
 
 ## When to use it
 
-Use tabs to show one of several panels in the same place, such as the parts of a settings page. People see only one panel at a time, so when they have to compare the panels, show them all on the page instead.
+Use tabs to show one of several panels in the same place, such as the parts of a settings page. People see only one panel at a time, so when they have to compare the panels, show them side by side instead.
+
+<TabCompareDetail client:visible />
 
 For complete examples, such as tabs that scroll or tabs that close, see the [Tabs](/react/recipes/tabs/) recipe.
 
