@@ -9,9 +9,12 @@ on:
 permissions:
   contents: read
 
+# On main, a run always ends, and only the newest push waits for it. Otherwise,
+# the next merge cancels most runs. The commit of the pull request "Publish" has
+# its own group, because release.yml waits for its tests.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish (#') && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
