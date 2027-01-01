@@ -48,6 +48,7 @@ export function hasPhotos(pattern: string) {
  * photos, because a route turns off the HTTP cache of the browser.
  */
 export function routePhotos(target: Pick<Page | BrowserContext, "route">) {
+  if (process.env.DIAG_NOROUTE) return Promise.resolve();
   return target.route(PHOTO_URL, (route) => {
     const { searchParams } = new URL(route.request().url());
     const isSquare = searchParams.get("w") === searchParams.get("h");

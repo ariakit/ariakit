@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { appendFileSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
@@ -9,6 +9,7 @@ import {
 import { globSync } from "glob";
 import { version as reactVersion } from "react";
 import reactForwardRef from "rolldown-plugin-react-forward-ref";
+import type { ViteDevServer } from "vite";
 import solidPlugin from "vite-plugin-solid";
 import { configDefaults, defineConfig } from "vitest/config";
 import type { BrowserConfigOptions, BrowserProviderOption } from "vitest/node";
@@ -176,6 +177,33 @@ function browserInstances(framework: Framework) {
   });
 }
 
+function diagPlugin() {
+  return {
+    name: "diag",
+    enforce: "pre" as const,
+    configureServer(server: ViteDevServer) {
+      const log = process.env.DIAG_LOG;
+      if (!log) return;
+      server.middlewares.use((req, res, next) => {
+        const t = performance.now();
+        let size = 0;
+        const end = res.end.bind(res);
+        res.end = ((chunk: any, ...rest: any[]) => {
+          size = chunk?.length ?? 0;
+          return (end as any)(chunk, ...rest);
+        }) as any;
+        res.on("finish", () =>
+          appendFileSync(
+            log,
+            `${res.statusCode}\t${(performance.now() - t).toFixed(1)}\t${String(res.getHeader("cache-control") ?? "-")}\t${size}\t${req.url}\n`,
+          ),
+        );
+        next();
+      });
+    },
+  };
+}
+
 interface ServerModule {
   load: (context: PreviewLoadContext) => object | Promise<object>;
 }
@@ -290,6 +318,7 @@ export default defineConfig({
           __ARIAKIT_CI_SERVER_PROP_DIRS__: JSON.stringify(ciServerPropDirs),
         },
         plugins: [
+          diagPlugin(),
           ...frameworkPlugins(framework),
           missingPlusPlugin(srcDir),
           plusStylesPlugin(srcDir),
@@ -312,7 +341,46 @@ export default defineConfig({
           // reloads the browser while its tests are running.
           entries: [`${previews}/index.${framework}.tsx`],
           // Match the WordPress dependency workaround in app/astro.config.ts.
-          exclude: ["@ariakit/react"],
+          ...(process.env.DIAG_PREBUNDLE && framework === "react"
+            ? {
+                extensions: [".tsx"],
+                include: [
+                  "@ariakit/react",
+                  ...Object.keys(
+                    JSON.parse(
+                      readFileSync(
+                        join(
+                          rootDir,
+                          "packages/ariakit-react-components/package.json",
+                        ),
+                        "utf8",
+                      ),
+                    ).exports,
+                  )
+                    .filter((k) => k.split("/").length === 3)
+                    .map((k) => `@ariakit/react-components${k.slice(1)}`),
+                  ...["components"].flatMap((name) =>
+                    Object.keys(
+                      JSON.parse(
+                        readFileSync(
+                          join(
+                            rootDir,
+                            `packages/ariakit-${name}/package.json`,
+                          ),
+                          "utf8",
+                        ),
+                      ).exports,
+                    )
+                      .filter((k) => !k.endsWith(".json"))
+                      .map((k) => `@ariakit/${name}${k.slice(1)}`),
+                  ),
+                  "@ariakit/react-utils",
+                  "@ariakit/react-store",
+                  "@ariakit/store",
+                  "@ariakit/utils",
+                ],
+              }
+            : { exclude: ["@ariakit/react"] }),
         },
         test: {
           name: `previews-${framework}`,
