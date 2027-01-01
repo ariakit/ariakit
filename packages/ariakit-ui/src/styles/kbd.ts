@@ -34,6 +34,9 @@ export const kbd = cv({
         // Dark surfaces need a deeper lip and lifted ring. This class sorts
         // after the `frameBase` border style.
         "ak-dark:border-b-[max(1px,0.2em)]",
+        // Forced colors remove the gradient of the face, but not in a control
+        // that turns them off to paint its highlight.
+        "forced-colors:bg-none",
       ],
       flat: [
         "ui-kbd--kind-flat",
