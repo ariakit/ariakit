@@ -112,9 +112,6 @@ export type {
   ComboboxStoreProps,
   ComboboxStoreState,
 } from "@ariakit/solid-components/combobox/combobox-store";
-export {
-  createComboboxStore,
-  useComboboxStore,
-} from "@ariakit/solid-components/combobox/combobox-store";
+export { createComboboxStore } from "@ariakit/solid-components/combobox/combobox-store";
 export type { ComboboxValueProps } from "@ariakit/solid-components/combobox/combobox-value";
 export { ComboboxValue } from "@ariakit/solid-components/combobox/combobox-value";

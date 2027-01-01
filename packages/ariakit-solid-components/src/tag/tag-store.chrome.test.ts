@@ -1,6 +1,6 @@
 import { createRoot, createSignal, flush } from "solid-js";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { useTagStore } from "./tag-store.ts";
+import { createTagStore } from "./tag-store.ts";
 
 test("controlled drafts and values can decline changes without echoing external updates", () => {
   const [value, setValue] = createSignal("draft");
@@ -11,7 +11,7 @@ test("controlled drafts and values can decline changes without echoing external 
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
 
-    return useTagStore({
+    return createTagStore({
       get value() {
         return value();
       },

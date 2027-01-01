@@ -11,7 +11,4 @@ export type {
   MenubarStoreProps,
   MenubarStoreState,
 } from "@ariakit/solid-components/menubar/menubar-store";
-export {
-  createMenubarStore,
-  useMenubarStore,
-} from "@ariakit/solid-components/menubar/menubar-store";
+export { createMenubarStore } from "@ariakit/solid-components/menubar/menubar-store";

@@ -197,5 +197,3 @@ export function useDisclosureStoreProps<T extends Core.DisclosureStore>(
   createStoreProps(store, props, "animated");
   return store;
 }
-
-export const useDisclosureStore = createDisclosureStore;

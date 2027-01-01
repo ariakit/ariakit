@@ -49,5 +49,3 @@ export function createDialogStore(
   bindings.set(store, props);
   return store;
 }
-
-export const useDialogStore = createDialogStore;

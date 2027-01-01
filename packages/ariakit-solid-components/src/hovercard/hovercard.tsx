@@ -193,9 +193,8 @@ export interface HovercardOptions<
   T extends ValidComponent = TagName,
 > extends PopoverOptions<T> {
   /**
-   * Object returned by the
-   * [`useHovercardStore`](https://ariakit.com/reference/use-hovercard-store)
-   * hook. If not provided, the closest
+   * Object returned by the `createHovercardStore` function. If not provided,
+   * the closest
    * [`HovercardProvider`](https://ariakit.com/reference/hovercard-provider)
    * component's context will be used.
    */

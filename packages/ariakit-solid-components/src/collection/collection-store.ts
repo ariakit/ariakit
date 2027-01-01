@@ -109,5 +109,3 @@ export function useCollectionStoreProps<T extends Core.CollectionStore>(
   createStoreProps(store, props, "items", "setItems");
   return store;
 }
-
-export const useCollectionStore = createCollectionStore;

@@ -114,8 +114,6 @@ export function createComboboxStore(props: ComboboxStoreProps = {}) {
   return useComboboxStoreProps(store, props);
 }
 
-export const useComboboxStore = createComboboxStore;
-
 export interface ComboboxStoreOptions<
   T extends Core.ComboboxStoreSelectedValue = Core.ComboboxStoreSelectedValue,
 >

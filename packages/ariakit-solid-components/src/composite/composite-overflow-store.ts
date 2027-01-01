@@ -23,8 +23,6 @@ export function createCompositeOverflowStore(
   return useCompositeOverflowStoreProps(store, props);
 }
 
-export const useCompositeOverflowStore = createCompositeOverflowStore;
-
 export interface CompositeOverflowStoreOptions
   extends Core.CompositeOverflowStoreOptions, PopoverStoreOptions {}
 

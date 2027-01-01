@@ -97,5 +97,3 @@ export function createTabStore(props: TabStoreProps = {}): TabStore {
   linkedStores.set(store, current);
   return store;
 }
-
-export const useTabStore = createTabStore;

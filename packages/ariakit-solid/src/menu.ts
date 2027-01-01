@@ -25,10 +25,7 @@ export type {
   MenuBarStoreProps,
   MenuBarStoreState,
 } from "@ariakit/solid-components/menu/menu-bar-store";
-export {
-  createMenuBarStore,
-  useMenuBarStore,
-} from "@ariakit/solid-components/menu/menu-bar-store";
+export { createMenuBarStore } from "@ariakit/solid-components/menu/menu-bar-store";
 export type {
   MenuButtonOptions,
   MenuButtonProps,
@@ -105,7 +102,4 @@ export type {
   MenuStoreProps,
   MenuStoreState,
 } from "@ariakit/solid-components/menu/menu-store";
-export {
-  createMenuStore,
-  useMenuStore,
-} from "@ariakit/solid-components/menu/menu-store";
+export { createMenuStore } from "@ariakit/solid-components/menu/menu-store";

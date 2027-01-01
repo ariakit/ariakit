@@ -190,8 +190,6 @@ export function createPopoverStore(props: PopoverStoreProps = {}) {
   return usePopoverStoreProps(store, props);
 }
 
-export const usePopoverStore = createPopoverStore;
-
 export interface PopoverStoreOptions
   extends Core.PopoverStoreOptions, DialogStoreOptions {}
 

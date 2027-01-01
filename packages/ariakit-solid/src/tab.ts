@@ -18,7 +18,4 @@ export type {
   TabStoreProps,
   TabStoreState,
 } from "@ariakit/solid-components/tab/tab-store";
-export {
-  createTabStore,
-  useTabStore,
-} from "@ariakit/solid-components/tab/tab-store";
+export { createTabStore } from "@ariakit/solid-components/tab/tab-store";

@@ -146,9 +146,7 @@ export interface ComboboxRendererOptions<T extends Item = any> extends Omit<
   "store"
 > {
   /**
-   * Object returned by the
-   * [`useComboboxStore`](https://ariakit.com/reference/use-combobox-store)
-   * hook.
+   * Object returned by the `createComboboxStore` function.
    */
   store?: ComboboxStore;
   /**

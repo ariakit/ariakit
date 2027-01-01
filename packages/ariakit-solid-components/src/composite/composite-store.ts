@@ -77,8 +77,6 @@ export function createCompositeStore(props: CompositeStoreProps = {}) {
   return useCompositeStoreProps(store, props);
 }
 
-export const useCompositeStore = createCompositeStore;
-
 export interface CompositeStoreOptions<
   T extends Core.CompositeStoreItem = Core.CompositeStoreItem,
 >

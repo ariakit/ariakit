@@ -66,8 +66,6 @@ export function createMenuStore(props: MenuStoreProps = {}) {
   return useMenuStoreProps(store, props);
 }
 
-export const useMenuStore = createMenuStore;
-
 export interface MenuStoreOptions<
   T extends Core.MenuStoreValues = Core.MenuStoreValues,
 >

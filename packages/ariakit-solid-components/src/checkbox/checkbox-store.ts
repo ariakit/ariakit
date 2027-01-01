@@ -84,5 +84,3 @@ export function useCheckboxStoreProps<T extends Core.CheckboxStore>(
   createStoreProps(store, props, "value", "setValue");
   return store;
 }
-
-export const useCheckboxStore = createCheckboxStore;

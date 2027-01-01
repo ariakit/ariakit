@@ -933,10 +933,8 @@ export interface PopoverOptions<
   T extends ValidComponent = TagName,
 > extends DialogOptions<T> {
   /**
-   * Object returned by the
-   * [`usePopoverStore`](https://ariakit.com/reference/use-popover-store) hook.
-   * If not provided, the closest
-   * [`PopoverProvider`](https://ariakit.com/reference/popover-provider)
+   * Object returned by the `createPopoverStore` function. If not provided, the
+   * closest [`PopoverProvider`](https://ariakit.com/reference/popover-provider)
    * component's context will be used.
    */
   store?: PopoverStore;

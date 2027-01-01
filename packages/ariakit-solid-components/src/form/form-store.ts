@@ -181,5 +181,3 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
   const store = createStore(Core.createFormStore, props);
   return useFormStoreProps(store, props);
 }
-
-export const useFormStore = createFormStore;

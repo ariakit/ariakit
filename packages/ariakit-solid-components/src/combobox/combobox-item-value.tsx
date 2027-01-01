@@ -182,7 +182,7 @@ function splitValue(itemValue?: string | null, userValue?: string | string[]) {
  * @see https://ariakit.com/components/combobox
  * @example
  * ```jsx
- * const store = useComboboxStore({ inputValue: "p" });
+ * const store = createComboboxStore({ inputValue: "p" });
  * const props = useComboboxItemValue({ store, value: "Apple" });
  * <Role {...props} />
  * // This will result in the following DOM:

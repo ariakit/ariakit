@@ -30,8 +30,6 @@ export function createTagStore(props: TagStoreProps = {}) {
   return useTagStoreProps(store, props);
 }
 
-export const useTagStore = createTagStore;
-
 export interface TagStoreOptions
   extends Core.TagStoreOptions, CompositeStoreOptions<Core.TagStoreItem> {
   /** Called when the input draft changes. */

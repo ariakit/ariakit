@@ -21,7 +21,4 @@ export type {
   RadioStoreProps,
   RadioStoreState,
 } from "@ariakit/solid-components/radio/radio-store";
-export {
-  createRadioStore,
-  useRadioStore,
-} from "@ariakit/solid-components/radio/radio-store";
+export { createRadioStore } from "@ariakit/solid-components/radio/radio-store";

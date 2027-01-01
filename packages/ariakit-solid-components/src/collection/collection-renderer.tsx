@@ -1670,11 +1670,9 @@ export interface CollectionRendererOptions<
   T extends Item = any,
 > extends Options<TagName> {
   /**
-   * Object returned by the
-   * [`useCollectionStore`](https://ariakit.com/reference/use-collection-store)
-   * hook. If not provided, the closest
-   * [Collection](https://ariakit.com/components/collection) component's context
-   * will be used.
+   * Object returned by the `createCollectionStore` function. If not provided,
+   * the closest [Collection](https://ariakit.com/components/collection)
+   * component's context will be used.
    *
    * The store
    * [`items`](https://ariakit.com/reference/use-collection-store#items) state

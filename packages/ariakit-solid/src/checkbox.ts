@@ -16,7 +16,4 @@ export type {
   CheckboxStoreProps,
   CheckboxStoreState,
 } from "@ariakit/solid-components/checkbox/checkbox-store";
-export {
-  createCheckboxStore,
-  useCheckboxStore,
-} from "@ariakit/solid-components/checkbox/checkbox-store";
+export { createCheckboxStore } from "@ariakit/solid-components/checkbox/checkbox-store";

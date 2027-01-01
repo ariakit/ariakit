@@ -1,6 +1,6 @@
 import { createRoot, createSignal, flush } from "solid-js";
 import { expect, onTestFinished, test } from "vitest";
-import { createHovercardStore, useHovercardStore } from "./hovercard-store.ts";
+import { createHovercardStore } from "./hovercard-store.ts";
 
 test("controlled timeout, placement and visibility follow a new parent store", () => {
   const [second, setSecond] = createSignal(false);
@@ -12,7 +12,7 @@ test("controlled timeout, placement and visibility follow a new parent store", (
     const first = createHovercardStore({ showTimeout: 10 });
     const next = createHovercardStore({ showTimeout: 30, placement: "right" });
 
-    const store = useHovercardStore({
+    const store = createHovercardStore({
       get store() {
         return second() ? next : first;
       },

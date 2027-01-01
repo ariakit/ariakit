@@ -1,6 +1,6 @@
 import { createRoot, createSignal, flush } from "solid-js";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { useSelectStore } from "./select-store.ts";
+import { createSelectStore } from "./select-store.ts";
 
 test("controlled values reconcile declined requests and follow new props", () => {
   const [value, setValue] = createSignal("A");
@@ -8,7 +8,7 @@ test("controlled values reconcile declined requests and follow new props", () =>
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
 
-    return useSelectStore({
+    return createSelectStore({
       get value() {
         return value();
       },

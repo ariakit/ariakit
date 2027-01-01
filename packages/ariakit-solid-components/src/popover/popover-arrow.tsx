@@ -310,10 +310,8 @@ export interface PopoverArrowOptions<
   T extends ValidComponent = TagName,
 > extends Options<T> {
   /**
-   * Object returned by the
-   * [`usePopoverStore`](https://ariakit.com/reference/use-popover-store) hook.
-   * If not provided, the closest
-   * [`Popover`](https://ariakit.com/reference/popover) or
+   * Object returned by the `createPopoverStore` function. If not provided, the
+   * closest [`Popover`](https://ariakit.com/reference/popover) or
    * [`PopoverProvider`](https://ariakit.com/reference/popover-provider)
    * components' context will be used.
    */

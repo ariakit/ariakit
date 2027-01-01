@@ -28,8 +28,6 @@ export function createRadioStore(props: RadioStoreProps = {}) {
   return useRadioStoreProps(store, props);
 }
 
-export const useRadioStore = createRadioStore;
-
 export interface RadioStoreOptions
   extends Core.RadioStoreOptions, CompositeStoreOptions {
   /** Called when the selected radio changes. */

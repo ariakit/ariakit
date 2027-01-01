@@ -1,6 +1,6 @@
 import { createRoot, createSignal, flush } from "solid-js";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { useTabStore } from "./tab-store.ts";
+import { createTabStore } from "./tab-store.ts";
 
 test("controlled selection can be declined without echoing external updates", () => {
   const [id, setId] = createSignal("first");
@@ -10,7 +10,7 @@ test("controlled selection can be declined without echoing external updates", ()
   const tab = createRoot((dispose) => {
     onTestFinished(dispose);
 
-    return useTabStore({
+    return createTabStore({
       get selectedId() {
         return id();
       },

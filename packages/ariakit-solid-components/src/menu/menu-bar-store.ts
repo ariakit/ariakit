@@ -1,7 +1,6 @@
 /** @deprecated Use createMenubarStore. */
 export {
   createMenubarStore as createMenuBarStore,
-  useMenubarStore as useMenuBarStore,
   useMenubarStoreProps as useMenuBarStoreProps,
   type MenubarStore as MenuBarStore,
   type MenubarStoreFunctions as MenuBarStoreFunctions,

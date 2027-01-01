@@ -16,7 +16,4 @@ export type {
   DisclosureStoreProps,
   DisclosureStoreState,
 } from "@ariakit/solid-components/disclosure/disclosure-store";
-export {
-  createDisclosureStore,
-  useDisclosureStore,
-} from "@ariakit/solid-components/disclosure/disclosure-store";
+export { createDisclosureStore } from "@ariakit/solid-components/disclosure/disclosure-store";

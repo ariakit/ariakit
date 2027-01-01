@@ -41,7 +41,4 @@ export type {
   HovercardStoreProps,
   HovercardStoreState,
 } from "@ariakit/solid-components/hovercard/hovercard-store";
-export {
-  createHovercardStore,
-  useHovercardStore,
-} from "@ariakit/solid-components/hovercard/hovercard-store";
+export { createHovercardStore } from "@ariakit/solid-components/hovercard/hovercard-store";

@@ -41,10 +41,7 @@ export type {
   CompositeStoreProps,
   CompositeStoreState,
 } from "@ariakit/solid-components/composite/composite-store";
-export {
-  createCompositeStore,
-  useCompositeStore,
-} from "@ariakit/solid-components/composite/composite-store";
+export { createCompositeStore } from "@ariakit/solid-components/composite/composite-store";
 export type {
   CompositeTypeaheadOptions,
   CompositeTypeaheadProps,

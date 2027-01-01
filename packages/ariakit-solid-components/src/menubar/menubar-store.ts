@@ -28,8 +28,6 @@ export function createMenubarStore(props: MenubarStoreProps = {}) {
   return useMenubarStoreProps(store, props);
 }
 
-export const useMenubarStore = createMenubarStore;
-
 export interface MenubarStoreOptions
   extends Core.MenubarStoreOptions, CompositeStoreOptions {}
 

@@ -85,7 +85,6 @@ export type {
 } from "@ariakit/solid-components/form/form-store";
 export {
   createFormStore,
-  useFormStore,
   useFormSubmit,
   useFormValidate,
   useFormValue,

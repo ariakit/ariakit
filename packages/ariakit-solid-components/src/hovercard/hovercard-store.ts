@@ -36,5 +36,3 @@ export function createHovercardStore(
     props,
   );
 }
-
-export const useHovercardStore = createHovercardStore;

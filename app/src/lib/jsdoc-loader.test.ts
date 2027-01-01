@@ -528,3 +528,22 @@ testReact("loads Select deprecation metadata", ({ entries }) => {
     expect(reference.deprecated).toEqual(expect.stringContaining(replacement));
   }
 });
+
+test("loads the options of Solid stores", async () => {
+  const { context, entries } = getLoaderContext();
+  const loader = jsdoc({
+    corePath: join(process.cwd(), "packages/ariakit-solid-components"),
+    framework: "solid",
+    packagePath: join(process.cwd(), "packages/ariakit-solid"),
+  });
+  await loader.load(context);
+
+  for (const [id, option] of [
+    ["solid/dialog/create-dialog-store", "setOpen"],
+    ["solid/menu/create-menu-store", "setValues"],
+  ] as const) {
+    const store = getReference(entries, id);
+    expect(store.kind).toBe("store");
+    getParamProp(store, option);
+  }
+});

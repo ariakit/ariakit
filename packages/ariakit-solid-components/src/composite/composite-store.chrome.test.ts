@@ -1,6 +1,6 @@
 import { createRoot, createSignal, flush } from "solid-js";
 import { expect, onTestFinished, test } from "vitest";
-import { createCompositeStore, useCompositeStore } from "./composite-store.ts";
+import { createCompositeStore } from "./composite-store.ts";
 
 test("controlled active item changes can be declined without echoing prop writes", () => {
   const [active, setActive] = createSignal("first");
@@ -41,7 +41,7 @@ test("a linked store inherits its source ID and shares moves", () => {
   const { source, linked } = createRoot((dispose) => {
     onTestFinished(dispose);
     const source = createCompositeStore({ id: "grid", defaultActiveId: null });
-    return { source, linked: useCompositeStore({ store: source }) };
+    return { source, linked: createCompositeStore({ store: source }) };
   });
 
   flush();

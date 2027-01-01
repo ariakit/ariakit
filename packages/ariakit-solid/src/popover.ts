@@ -46,7 +46,4 @@ export type {
   PopoverStoreProps,
   PopoverStoreState,
 } from "@ariakit/solid-components/popover/popover-store";
-export {
-  createPopoverStore,
-  usePopoverStore,
-} from "@ariakit/solid-components/popover/popover-store";
+export { createPopoverStore } from "@ariakit/solid-components/popover/popover-store";

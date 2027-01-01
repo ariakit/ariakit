@@ -58,8 +58,6 @@ export function createSelectStore(props: SelectStoreProps = {}) {
   return useSelectStoreProps(store, props);
 }
 
-export const useSelectStore = createSelectStore;
-
 export interface SelectStoreOptions<
   T extends Core.SelectStoreValue = Core.SelectStoreValue,
 >

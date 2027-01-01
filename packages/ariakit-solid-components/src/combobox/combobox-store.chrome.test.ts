@@ -1,6 +1,6 @@
 import { createRoot, createSignal, flush } from "solid-js";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { useComboboxStore } from "./combobox-store.ts";
+import { createComboboxStore } from "./combobox-store.ts";
 
 test("controlled input and selection requests can be declined without echoing props", () => {
   const [value, setValue] = createSignal("one");
@@ -10,7 +10,7 @@ test("controlled input and selection requests can be declined without echoing pr
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
 
-    return useComboboxStore({
+    return createComboboxStore({
       get value() {
         return value();
       },

@@ -2,7 +2,7 @@ import { createRoot, createSignal, flush } from "solid-js";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { createComboboxStore } from "../combobox/combobox-store.ts";
 import { createMenubarStore } from "../menubar/menubar-store.ts";
-import { createMenuStore, useMenuStore } from "./menu-store.ts";
+import { createMenuStore } from "./menu-store.ts";
 
 test("controlled menu values revert declined changes without echoing prop updates", () => {
   const [values, setValues] = createSignal({ view: "list" });
@@ -33,7 +33,7 @@ test("menus share values and close ancestors without sharing placement", () => {
   const { parent, child } = createRoot((dispose) => {
     onTestFinished(dispose);
     const menubar = createMenubarStore();
-    const parent = useMenuStore({ menubar, defaultOpen: true });
+    const parent = createMenuStore({ menubar, defaultOpen: true });
     const child = createMenuStore({ parent, menubar, defaultOpen: true });
     return { parent, child };
   });

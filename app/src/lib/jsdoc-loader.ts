@@ -821,7 +821,8 @@ function getExportKind(name: string, node: Node) {
   if (Node.isInterfaceDeclaration(node) || Node.isTypeAliasDeclaration(node)) {
     return null;
   }
-  if (name.startsWith("use") && name.endsWith("Store")) {
+  // React stores start with "use", and Solid stores with "create".
+  if (/^(use|create).+Store$/.test(name)) {
     return "store";
   }
   // Classify components before functions because component exports are
@@ -1111,7 +1112,7 @@ function getFunctionParams(
 function getStoreState(name: string, node: Node) {
   if (!name.endsWith("Store")) return [];
   const stateTypeName = name
-    .replace(/^use/, "")
+    .replace(/^(use|create)/, "")
     .replace(/Store$/, "StoreState");
   const sourceFile = node.getSourceFile();
   const stateDecl = getLocalSourceDeclaration(sourceFile, stateTypeName).at(0);
@@ -1237,7 +1238,8 @@ function createReference({
       returnValue = getReturnValue(fn, kind);
     }
   } else if (kind === "store") {
-    // Store hooks expose undocumented parameters and their StoreState shape.
+    // Store functions expose undocumented parameters and their StoreState
+    // shape.
     if (fn) {
       params = getFunctionParams(fn, true);
       returnValue = getReturnValue(fn, kind);

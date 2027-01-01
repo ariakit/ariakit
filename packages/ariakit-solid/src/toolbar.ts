@@ -31,7 +31,4 @@ export type {
   ToolbarStoreProps,
   ToolbarStoreState,
 } from "@ariakit/solid-components/toolbar/toolbar-store";
-export {
-  createToolbarStore,
-  useToolbarStore,
-} from "@ariakit/solid-components/toolbar/toolbar-store";
+export { createToolbarStore } from "@ariakit/solid-components/toolbar/toolbar-store";

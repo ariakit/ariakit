@@ -28,8 +28,6 @@ export function createToolbarStore(props: ToolbarStoreProps = {}) {
   return useToolbarStoreProps(store, props);
 }
 
-export const useToolbarStore = createToolbarStore;
-
 export interface ToolbarStoreOptions
   extends Core.ToolbarStoreOptions, CompositeStoreOptions {}
 

@@ -78,9 +78,6 @@ export type {
   SelectStoreProps,
   SelectStoreState,
 } from "@ariakit/solid-components/select/select-store";
-export {
-  createSelectStore,
-  useSelectStore,
-} from "@ariakit/solid-components/select/select-store";
+export { createSelectStore } from "@ariakit/solid-components/select/select-store";
 export type { SelectValueProps } from "@ariakit/solid-components/select/select-value";
 export { SelectValue } from "@ariakit/solid-components/select/select-value";

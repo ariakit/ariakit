@@ -31,7 +31,4 @@ export type {
   DialogStoreProps,
   DialogStoreState,
 } from "@ariakit/solid-components/dialog/dialog-store";
-export {
-  createDialogStore,
-  useDialogStore,
-} from "@ariakit/solid-components/dialog/dialog-store";
+export { createDialogStore } from "@ariakit/solid-components/dialog/dialog-store";

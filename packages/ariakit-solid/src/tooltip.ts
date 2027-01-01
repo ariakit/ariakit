@@ -21,7 +21,4 @@ export type {
   TooltipStoreProps,
   TooltipStoreState,
 } from "@ariakit/solid-components/tooltip/tooltip-store";
-export {
-  createTooltipStore,
-  useTooltipStore,
-} from "@ariakit/solid-components/tooltip/tooltip-store";
+export { createTooltipStore } from "@ariakit/solid-components/tooltip/tooltip-store";

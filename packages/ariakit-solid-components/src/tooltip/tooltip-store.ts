@@ -35,5 +35,3 @@ export function createTooltipStore(
     props,
   );
 }
-
-export const useTooltipStore = createTooltipStore;

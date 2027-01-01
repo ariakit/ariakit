@@ -1,13 +1,13 @@
 import { createRoot, createSignal, flush } from "solid-js";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { createPopoverStore, usePopoverStore } from "./popover-store.ts";
+import { createPopoverStore } from "./popover-store.ts";
 
 test("placement stays controlled and the disclosure is a fallback anchor", () => {
   const [placement, setPlacement] = createSignal<"right" | "top">("right");
   const store = createRoot((dispose) => {
     onTestFinished(dispose);
 
-    return usePopoverStore({
+    return createPopoverStore({
       get placement() {
         return placement();
       },

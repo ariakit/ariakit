@@ -16,7 +16,4 @@ export type {
   CollectionStoreProps,
   CollectionStoreState,
 } from "@ariakit/solid-components/collection/collection-store";
-export {
-  createCollectionStore,
-  useCollectionStore,
-} from "@ariakit/solid-components/collection/collection-store";
+export { createCollectionStore } from "@ariakit/solid-components/collection/collection-store";

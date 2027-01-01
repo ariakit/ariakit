@@ -283,11 +283,9 @@ export interface CompositeRendererOptions<T extends Item = any> extends Omit<
   "store" | "children"
 > {
   /**
-   * Object returned by the
-   * [`useCompositeStore`](https://ariakit.com/reference/use-composite-store)
-   * hook. If not provided, the closest
-   * [Composite](https://ariakit.com/components/composite) component's context
-   * will be used.
+   * Object returned by the `createCompositeStore` function. If not provided,
+   * the closest [Composite](https://ariakit.com/components/composite)
+   * component's context will be used.
    *
    * The store
    * [`items`](https://ariakit.com/reference/use-composite-store#items) state

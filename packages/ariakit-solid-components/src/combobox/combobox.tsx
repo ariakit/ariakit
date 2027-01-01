@@ -111,7 +111,7 @@ function getDefaultAutoSelectId(items: ComboboxStoreState["items"]) {
  * @see https://ariakit.com/components/combobox
  * @example
  * ```jsx
- * const store = useComboboxStore();
+ * const store = createComboboxStore();
  * const props = useCombobox({ store });
  * <Role {...props} />
  * <ComboboxPopover store={store}>
