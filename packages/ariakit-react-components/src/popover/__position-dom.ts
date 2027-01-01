@@ -194,7 +194,7 @@ function getExactScale(element: Element, rect: Rect): Point {
  * move with that effect. An element that grows, such as on hover, keeps its
  * scale, so its popover doesn't cover it. The scale of its ancestors stays too.
  */
-export function getRestingRect(element: HTMLElement): Rect {
+export function getRestingRect(element: HTMLElement, popover: Element): Rect {
   const rect = element.getBoundingClientRect();
   const style = getWindow(element).getComputedStyle(element);
   const { display, rotate, scale, transform, transformOrigin } = style;
@@ -208,6 +208,8 @@ export function getRestingRect(element: HTMLElement): Rect {
   if (!matrix.is2D || matrix.b || matrix.c) return rect;
   // SVG elements have no offset size.
   if (!element.offsetWidth || !element.offsetHeight) return rect;
+  // The scale of the element also applies to a popover inside it.
+  if (isInside(element, popover)) return rect;
 
   const [scaleX = 1, scaleY = scaleX] =
     scale === "none" ? [] : scale.split(" ").map(Number);

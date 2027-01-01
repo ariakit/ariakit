@@ -4,7 +4,7 @@ import { button } from "@ariakit/ui/styles/button";
 import { popover } from "@ariakit/ui/styles/popover";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 // The tests compute each position from the pixels in this file, so no size or
 // offset here depends on a font or on the root font size.
@@ -648,27 +648,58 @@ function PressedOddButtonInScaledBlock() {
   return <PressedOddButton scale="0.9" />;
 }
 
+const pressedCardProps = active.jsx({
+  $active: true,
+  $activeDepth: 10,
+  className: "absolute",
+  style: { left: 400, top: 200, width: 300, height: 80 },
+});
+
 /** The card shrinks while the user presses anything in it. */
 function PressedCard() {
   return (
     <ak.PopoverProvider placement="bottom">
+      <ak.PopoverAnchor role="group" aria-label="Card" {...pressedCardProps}>
+        <ak.PopoverDisclosure {...getAnchorProps()}>
+          Anchor
+        </ak.PopoverDisclosure>
+        <DetailsPopover sameWidth style={{ width: "auto" }} />
+      </ak.PopoverAnchor>
+    </ak.PopoverProvider>
+  );
+}
+
+/**
+ * A card that is a web component and renders the popover in its shadow tree.
+ */
+function PressedWebComponent() {
+  const [shadowRoot, setShadowRoot] = useState<ShadowRoot | null>(null);
+  const attach = (element: HTMLElement | null) => {
+    if (!element) return;
+    const root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
+    setShadowRoot(root);
+  };
+  return (
+    <ak.PopoverProvider placement="bottom">
       <ak.PopoverAnchor
+        ref={attach}
         role="group"
         aria-label="Card"
-        {...active.jsx({
-          $active: true,
-          $activeDepth: 10,
-          className: "absolute",
-          style: { left: 400, top: 200, width: 300, height: 80 },
-        })}
+        {...pressedCardProps}
       >
         <ak.PopoverDisclosure {...getAnchorProps()}>
           Anchor
         </ak.PopoverDisclosure>
-        <DetailsPopover sameWidth style={{ width: "auto" }}>
-          <ak.Button>Save</ak.Button>
-        </DetailsPopover>
       </ak.PopoverAnchor>
+      {shadowRoot
+        ? createPortal(
+            <>
+              <slot />
+              <DetailsPopover sameWidth style={{ width: "auto" }} />
+            </>,
+            shadowRoot,
+          )
+        : null}
     </ak.PopoverProvider>
   );
 }
@@ -695,6 +726,7 @@ const scenarios = {
   "Pressed odd button": PressedOddButton,
   "Pressed odd button in a scaled block": PressedOddButtonInScaledBlock,
   "Pressed card": PressedCard,
+  "Pressed web component": PressedWebComponent,
 };
 
 type ScenarioName = keyof typeof scenarios;

@@ -119,11 +119,7 @@ function getAnchorElement(
       if (anchorRect || !anchor) {
         return getDOMRect(anchorRect);
       }
-      // The scale of the anchor also applies to a popover inside it.
-      if (contains(anchor, popoverElement)) {
-        return anchor.getBoundingClientRect();
-      }
-      return getRestingRect(anchor);
+      return getRestingRect(anchor, popoverElement);
     },
   };
 }

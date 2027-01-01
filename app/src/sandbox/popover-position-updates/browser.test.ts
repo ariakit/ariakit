@@ -300,22 +300,22 @@ test.each([
 
 // The scale of the card also applies to the popover, so the popover keeps its
 // size in the card.
-test("keeps its size in an anchor that shrinks with it", async () => {
-  await showScenario("Pressed card");
-  const card = page.getByRole("group", { name: "Card" });
-  await anchor.click();
-  await expect.element(popover).toBeVisible();
-  await expect.poll(() => getBox(card).width).toBe(300);
-  const getWidth = () => popover.element().parentElement?.offsetWidth;
-  await expect.poll(getWidth).toBe(300);
-  await userEvent.pointer({
-    target: page.getByRole("button", { name: "Save" }),
-    keys: "[MouseLeft>]",
-  });
-  onTestFinished(() => userEvent.pointer("[/MouseLeft]"));
-  // 98% of 300px.
-  await expect.poll(() => getBox(card).width).toBeCloseTo(294, 1);
-  // No state tracks the updates that follow the last size of the card.
-  await flushFrames();
-  expect(getWidth()).toBe(300);
-});
+test.each(["Pressed card", "Pressed web component"])(
+  "keeps its size in an anchor that shrinks with it: %s",
+  async (scenario) => {
+    await showScenario(scenario);
+    const card = page.getByRole("group", { name: "Card" });
+    await anchor.click();
+    await expect.element(popover).toBeVisible();
+    await expect.poll(() => getBox(card).width).toBe(300);
+    const getWidth = () => popover.element().parentElement?.offsetWidth;
+    await expect.poll(getWidth).toBe(300);
+    await userEvent.pointer({ target: anchor, keys: "[MouseLeft>]" });
+    onTestFinished(() => userEvent.pointer("[/MouseLeft]"));
+    // 98% of 300px.
+    await expect.poll(() => getBox(card).width).toBeCloseTo(294, 1);
+    // No state tracks the updates that follow the last size of the card.
+    await flushFrames();
+    expect(getWidth()).toBe(300);
+  },
+);
