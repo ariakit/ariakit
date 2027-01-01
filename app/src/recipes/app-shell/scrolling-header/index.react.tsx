@@ -173,7 +173,7 @@ export default function Example() {
             </Breadcrumb>
           </ShellStart>
           <ShellEnd>
-            <ButtonGroup aria-label="Account actions" $p={0} $gap="sm">
+            <ButtonGroup aria-label="Account actions" $p={0}>
               <Button>
                 <ButtonSlot>
                   <LifeBuoy />

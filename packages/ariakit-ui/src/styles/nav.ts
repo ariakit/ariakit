@@ -37,7 +37,7 @@ import {
   listItemMarker,
   listMarkerClasses,
 } from "./list.ts";
-import { carouselFrameClass, segmentGroup } from "./segment.ts";
+import { carouselFrameClass, isZeroPadding, segmentGroup } from "./segment.ts";
 import type { SlotSize } from "./slot-frame.ts";
 import { getSlotSizeClass, isSlotSize } from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
@@ -58,7 +58,7 @@ function getNavBarWidthStyle(value?: number | (string & {})) {
 function getNavGap(variants: { $kind?: unknown; $p?: unknown }) {
   if (variants.$kind !== "segmented") return 1;
   // A navigation has no joined corners, so its cells can't touch.
-  if (variants.$p === "none") return 1;
+  if (isZeroPadding(variants.$p)) return 1;
   return "var(--ak-frame-padding)";
 }
 

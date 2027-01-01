@@ -136,7 +136,7 @@ export interface InputSlotProps
  * <InputGroup>
  *   <Input aria-label="API key" readOnly />
  *   <InputSlot $kind="box" $size="2xl">
- *     <ButtonGroup aria-label="API key actions" $p="none" $gap="sm">
+ *     <ButtonGroup aria-label="API key actions" $p="none">
  *       <Button $size="sm" aria-label="Show API key">…</Button>
  *       <CopyButton $size="sm" value={apiKey} label="Copy API key" />
  *     </ButtonGroup>

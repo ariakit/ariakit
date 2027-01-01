@@ -99,7 +99,6 @@ export default function Example() {
       <ButtonGroup
         aria-label="Post actions"
         $p="none"
-        $gap="sm"
         $rounded="full"
         $forceRounded
       >

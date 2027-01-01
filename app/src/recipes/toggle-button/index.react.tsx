@@ -115,7 +115,6 @@ export default function Example() {
       <ButtonGroup
         aria-label="Playback"
         $p="none"
-        $joined={false}
         $rounded="full"
         $forceRounded
         className="items-center justify-between"
