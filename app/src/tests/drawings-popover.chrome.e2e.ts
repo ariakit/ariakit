@@ -14,7 +14,9 @@ import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
 const url = "/react/components/popover/";
 const sides = ["top", "right", "bottom", "left"];
-const alignments = ["start", "center", "end"];
+// The drawing shows `start` first, so this order changes the alignment each
+// time.
+const alignments = ["center", "end", "start"];
 
 async function showPopoverDrawing(page: Page) {
   const figure = page.getByRole("figure", { name: "popover and its button" });
@@ -93,10 +95,11 @@ for (const side of sides) {
     const capitalize = (word: string) => word[0]?.toUpperCase() + word.slice(1);
     await check(capitalize(side));
     for (const alignment of alignments) {
-      await check(capitalize(alignment));
       const wanted = alignment === "center" ? side : `${side}-${alignment}`;
-      // In the middle, each placement has enough room.
+      // In the middle, each placement has enough room. The open popover starts
+      // from its placement again only when that changes.
       await placeButton({ page, figure, across: 50, above: 50 });
+      await check(capitalize(alignment));
       await expect(caption).toHaveText(`The popover opens at ${wanted}.`);
       const middle = await getPlaces(figure);
       expect(middle).toMatchObject({ placement: wanted, ghost: undefined });
@@ -106,13 +109,14 @@ for (const side of sides) {
           const places = await getPlaces(figure);
           const message = `${wanted} at ${across}, ${above}`;
           expect(places.space, message).toBeGreaterThan(7);
-          await expect(caption, message).toContainText(
-            `opens at ${places.placement}.`,
-          );
           const isOther = places.placement !== wanted;
           expect(!!places.ghost, message).toBe(isOther);
+          await expect(caption, message).toContainText(
+            isOther
+              ? `too little room for ${wanted}, so the popover took ${places.placement}.`
+              : `The popover opens at ${wanted}.`,
+          );
           if (isOther) {
-            await expect(caption).toContainText(`little room for ${wanted},`);
             expect(getDistance(places.ghost, middle.popover)).toBeLessThan(1);
             continue;
           }
