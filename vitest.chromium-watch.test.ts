@@ -17,7 +17,7 @@ const slowPage = `
   </svg>
 `;
 
-async function openStuckPage(browser: Browser) {
+async function openStuckPage(browser: Browser, limit = 1000) {
   const page = await browser.newPage();
   await page.setContent(slowPage);
   await page.evaluate(() => {
@@ -33,7 +33,7 @@ async function openStuckPage(browser: Browser) {
   });
   const logs: string[] = [];
   const log = (message: string) => logs.push(message);
-  void watchFrames(page, { limit: 1000, interval: 100, log });
+  void watchFrames(page, { limit, interval: 100, log });
   return { page, logs };
 }
 
@@ -64,6 +64,49 @@ test("restarts the GPU process once for two pages", async () => {
   expect(restarts).toHaveLength(1);
   // A second restart at the same time would break the report of the first one.
   expect(restarts[0]?.match(/"has_pending_tree":true/g)).toHaveLength(2);
+});
+
+test("does not restart again for a page that stopped before the restart", async () => {
+  await using browser = await chromium.launch({ channel: "chromium" });
+  const first = await openStuckPage(browser);
+  const second = await openStuckPage(browser, 2000);
+  await expect.poll(() => first.logs, { timeout: 15_000 }).toHaveLength(2);
+  expect(second.logs).toHaveLength(0);
+  await expect.poll(() => second.logs, { timeout: 15_000 }).toHaveLength(1);
+  // Reading the state before a second restart takes less than a second.
+  await sleep(1000);
+  expect(second.logs).toEqual(["Chromium stopped drawing a page for 2s."]);
+});
+
+test("does not restart for a page that draws again in time", async () => {
+  await using browser = await chromium.launch({ channel: "chromium" });
+  const page = await browser.newPage();
+  const logs: string[] = [];
+  const log = (message: string) => logs.push(message);
+  void watchFrames(page, { limit: 1000, interval: 100, log });
+  // The main thread is free again before the watcher stops reading the state.
+  await page.evaluate(() => {
+    const end = performance.now() + 2000;
+    while (performance.now() < end) {}
+  });
+  await expect.poll(() => logs).toHaveLength(2);
+  expect(logs).toEqual([
+    "Chromium stopped drawing a page for 1s.",
+    "The page draws again without a restart.",
+  ]);
+});
+
+test("restarts for a later page after a restart failed", async () => {
+  await using browser = await chromium.launch({ channel: "chromium" });
+  vi.spyOn(browser, "newBrowserCDPSession").mockRejectedValueOnce(
+    new Error("No session"),
+  );
+  const first = await openStuckPage(browser);
+  await expect.poll(() => first.logs, { timeout: 15_000 }).toHaveLength(2);
+  expect(first.logs[1]).toContain("No session");
+  const second = await openStuckPage(browser);
+  await expect.poll(() => second.logs, { timeout: 15_000 }).toHaveLength(2);
+  expect(second.logs[1]).toMatch(/^Restarted the GPU process of Chromium\./);
 });
 
 test("does not count as a click of the user", async () => {

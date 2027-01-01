@@ -6,6 +6,8 @@ const maxRestarts = 3;
 
 interface Restarts {
   count: number;
+  /** When the last restart happened. */
+  time: number;
   current?: Promise<void>;
 }
 
@@ -90,16 +92,11 @@ async function readWaitingFrames(session: CDPSession) {
   return JSON.stringify(waiting);
 }
 
-async function restartGpuProcess(browser: Browser) {
-  const session = await browser.newBrowserCDPSession();
+async function readState(session: CDPSession) {
   const reading = readWaitingFrames(session).catch(String);
   // No page can start a trace while its main thread is blocked.
-  const state = (await settles(reading, 2000))
-    ? await reading
-    : "unknown, a main thread is blocked";
-  await session.send("Browser.crashGpuProcess");
-  await session.detach();
-  return state;
+  if (await settles(reading, 2000)) return reading;
+  return "unknown, a main thread is blocked";
 }
 
 async function watch(
@@ -112,18 +109,25 @@ async function watch(
   page.once("crash", () => {
     crashed = true;
   });
-  const restarts = restartsByBrowser.get(browser) ?? { count: 0 };
+  const restarts = restartsByBrowser.get(browser) ?? { count: 0, time: 0 };
   restartsByBrowser.set(browser, restarts);
 
-  const restart = async () => {
-    restarts.count++;
-    const state = await restartGpuProcess(browser);
-    log(`Restarted the GPU process of Chromium. Waiting frames: ${state}`);
-    restarts.current = undefined;
+  const restart = async (frame: Promise<unknown>) => {
+    const session = await browser.newBrowserCDPSession();
+    const state = await readState(session);
+    // The page can draw again, or close, while Chromium records the state.
+    if (!(await settles(frame, 0))) {
+      restarts.count++;
+      await session.send("Browser.crashGpuProcess");
+      restarts.time = performance.now();
+      log(`Restarted the GPU process of Chromium. Waiting frames: ${state}`);
+    }
+    await session.detach();
   };
 
   const session = await page.context().newCDPSession(page);
   while (!page.isClosed()) {
+    const start = performance.now();
     const frame = requestFrame(session);
     if (await settles(frame, limit)) {
       await sleep(interval, undefined, { ref: false });
@@ -131,20 +135,25 @@ async function watch(
     }
     if (crashed) return;
     log(`Chromium stopped drawing a page for ${limit / 1000}s.`);
-    if (!restarts.current) {
+    // A restart also frees the pages that stopped before it.
+    if (!restarts.current && restarts.time < start) {
       if (restarts.count >= maxRestarts) {
         log("Chromium had too many restarts of its GPU process.");
         return;
       }
-      restarts.current = restart();
+      restarts.current = restart(frame).finally(() => {
+        restarts.current = undefined;
+      });
     }
     await restarts.current;
-    const start = performance.now();
-    if (await settles(frame, limit)) {
-      if (page.isClosed()) return;
-      const time = Math.round(performance.now() - start);
-      log(`The page draws again ${time}ms after the restart.`);
+    if (!(await settles(frame, limit))) continue;
+    if (page.isClosed()) return;
+    if (restarts.time < start) {
+      log("The page draws again without a restart.");
+      continue;
     }
+    const time = Math.round(performance.now() - restarts.time);
+    log(`The page draws again ${time}ms after the restart.`);
   }
 }
 
