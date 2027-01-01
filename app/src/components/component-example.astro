@@ -13,8 +13,11 @@
 // elements that it renders below, without imports and styles. It has none of
 // the controls of a preview card, and never renders in a frame, so a popup
 // opens when the person uses the component.
+//
+// The page puts it in a band of main. It has no band of its own, because the
+// one in the text is already in two, which is the limit that `mainBand` in
+// shell.ts explains.
 
-import { ShellPopout } from "@ariakit/ui/components/shell.ariakit.react";
 import { highlight } from "@ariakit/ui/utils/highlight.server";
 import { invariant } from "@ariakit/utils";
 import { CodeFence } from "#app/components/code-fence.react.tsx";
@@ -48,13 +51,9 @@ const file = {
 };
 ---
 
-{/* The first heading of the text can't add its space above, because the text is
-    in a band of its own, not right beside the example. */}
-<ShellPopout className="not-last:mb-6">
-  <ExampleCard>
-    <Fragment slot="preview">
-      <slot />
-    </Fragment>
-    <CodeFence client:visible kind="code" {file} />
-  </ExampleCard>
-</ShellPopout>
+<ExampleCard>
+  <Fragment slot="preview">
+    <slot />
+  </Fragment>
+  <CodeFence client:visible kind="code" {file} />
+</ExampleCard>
