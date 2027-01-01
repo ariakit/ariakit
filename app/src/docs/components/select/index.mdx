@@ -10,6 +10,7 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import SelectKeysDetail from "#app/components/drawing/select/keys-detail.react.tsx";
 import P1, { source as s1 } from "./no-value/preview.astro";
 import P2, { source as s2 } from "./multiple/preview.astro";
 
@@ -96,6 +97,9 @@ The Combobox page shows how to put a [search field](/react/components/combobox/#
 
 ## Accessibility
 
-- **Label:** `ComboboxSelectLabel` names the button and the list. Without a visible label, set `aria-label` on both `ComboboxSelect` and `ComboboxPopover`. A prompt isn’t a label.
-- **Keyboard:** Enter, Space, and the Up and Down arrow keys open the list at the selected item. The arrow keys move through the items, and a letter moves to an item that starts with it. Enter or Space picks the active item, and Escape closes the list and keeps the value.
+Enter, Space, and the Up and Down arrow keys open the list at the selected item. In the list, the arrow keys move through the items, and a letter moves to an item that starts with it. Enter or Space picks the active item, and Escape closes the list and keeps the value. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<SelectKeysDetail client:visible />
+
+- **Label:** `ComboboxSelectLabel` names the button and the list. Without a visible label, set `aria-label` on both `ComboboxSelect` and `ComboboxPopover`. The value and a prompt aren’t labels.
 - **Closed list:** when the button has the focus and the select has one value, a letter picks an item that starts with it, like in a native `select`. So don’t open a page or send a form as soon as the value changes.
