@@ -11,12 +11,15 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import DialogMessageDetail from "#app/components/drawing/dialog/message-detail.react.tsx";
 import P1, { source as s1 } from "./non-modal/preview.astro";
 import P2, { source as s2 } from "./unsaved-changes/preview.astro";
 
 ## When to use it
 
-Use a `Dialog` for a short task or a question that people finish or close before they go on with the page, such as a small form or a confirmation. A dialog interrupts people, so when they can go on without an answer, show the content on the page instead.
+Use a `Dialog` for a short task or a question that people finish or close before they go on with the page, such as a small form or a confirmation. A dialog interrupts people, so when they can go on without an answer, show the content on the page instead, such as a message that their changes are saved.
+
+<DialogMessageDetail client:visible />
 
 For complete examples, such as a form, a confirmation, or a side sheet, see the [Dialog recipe](/react/recipes/dialog/).
 
