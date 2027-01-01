@@ -81,9 +81,8 @@ The Next.js example works in the same way. Each tab is a page that renders on th
 
 ## Accessibility
 
-- **Name:** give `TabList` an `aria-label` that says what the tabs are about.
-- **Selected tab:** pass `defaultSelectedId` or `selectedId`. Without one, the HTML from the server has no selected tab.
-- **Slow panels:** the arrow keys select each tab that they reach. When a selection starts a request, set `selectOnMove={false}`, so a person can pass a tab without loading it.
+The [Tab](/react/components/tab/) page explains the name of a tab list, its keys, and how to keep the arrow keys from loading a slow panel. The components and the examples of this recipe add these points:
+
 - **Buttons beside the tabs:** a tab list can only hold tabs. Put other controls in a `TabRow`, next to the list, where the Tab key reaches them.
 - **Disabled tabs:** they still take the focus, so a tooltip can say why a tab is off. Touch screens don’t show the tooltip, so also write the reason on the page, and point `aria-describedby` to it.
 - **Closing a tab:** a tab can’t hold a button, so screen readers skip the close mark. The Delete and Backspace keys close the tab, but nothing says so, so name them in the help of your app. A screen reader on a phone has no such keys. Give people another way there, such as a button in the panel.
