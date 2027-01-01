@@ -1,0 +1,39 @@
+---
+title: Portal
+icon: layers
+---
+
+## When to use it
+
+Use a `Portal` for content that has to show over the page, such as a message in the corner of the window. Inside its parent, the content could be cut off, or other content could cover it.
+
+Most popups don’t need it. A modal [`Dialog`](/react/components/dialog/) is in a portal by default, and other popups, such as `Menu` and `Popover`, have a `portal` prop.
+
+## Where the content goes
+
+By default, the content goes in a `div` at the end of the `body`:
+
+```html
+<body>
+  <main>
+    <button>Hide message</button>
+  </main>
+  <div>
+    <div role="status">This message is at the end of the page.</div>
+  </div>
+</body>
+```
+
+In React, the content stays where you put it. It gets the same context, and its events go to the same parents. For example, a click in the message also runs the `onClick` of an element around the `Portal`.
+
+To use another place, pass an element to `portalElement`. The content isn’t in the HTML from the server, because the portal needs the page first.
+
+## Tab order
+
+The Tab key follows the order of the page, so people would reach the link in the message only after everything else. With `preserveTabOrder`, the link comes right after the button, because that is where the `Portal` is in React. The next Tab goes back to the rest of the page.
+
+## Accessibility
+
+- **Screen readers:** without `preserveTabOrder`, they read the content at the end of the page. With it, `aria-owns` tells them where the content belongs.
+- **Focus:** a portal doesn’t move the focus when its content shows. If people have to answer first, use a `Dialog`.
+- **Status:** a portal has no role. The message in the example has the `status` role, so screen readers can announce it. That `Portal` is always on the page, and only its content changes.

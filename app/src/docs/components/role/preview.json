@@ -1,0 +1,4 @@
+{
+  "title": "Role",
+  "description": "Two tags from one Tag component. The first is a span, and the second is a link, because it gets an a element in its render prop. Tag renders Role.span, which merges its props with the props of that element. Use it as the starting point for your own component without behavior that can render another element."
+}

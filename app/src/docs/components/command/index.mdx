@@ -1,0 +1,44 @@
+---
+title: Command
+icon: square-terminal
+---
+
+## When to use it
+
+Most elements that people click have a component of their own, such as [`Button`](/react/components/button/), `Checkbox`, or `MenuItem`. They all build on `Command`, so use them first. Use `Command` to build a control with another role, such as the switch above.
+
+In a form, use a `Checkbox` with the `switch` role instead, because the form then sends its value. The [Checkbox recipe](/react/recipes/checkbox/) has an example.
+
+## Rendering another element
+
+A `Command` is a `button` element, which is the best choice when you can use it. When you need another element, pass it to `render`. The switch is a `div`, and by itself a `div` doesn’t work with the keyboard. `Command` lets people reach it with the Tab key, and runs `onClick` for a click, Enter, and Space.
+
+A `Button` does the same, and also adds the `button` role, unless the element is a link. `Command` leaves the role to you.
+
+## Keys
+
+Some controls shouldn’t react to both keys. For example, Enter doesn’t change a native checkbox. To ignore Enter, set `clickOnEnter` to `false`:
+
+```tsx
+<Command
+  role="switch"
+  aria-checked={checked}
+  clickOnEnter={false}
+  onClick={() => setChecked(!checked)}
+>
+  Airplane mode
+</Command>
+```
+
+The `clickOnSpace` prop does the same for Space.
+
+## Disabled state
+
+The `disabled` prop works on any element, also on a `div`. With `accessibleWhenDisabled`, people can still reach the control with the Tab key, as with [disabled buttons](/react/components/button/#disabled-buttons).
+
+## Accessibility
+
+- **Role:** set the `role` when the element doesn’t have the right one by itself, because screen readers use it to say what the element is.
+- **State:** set the state that the role needs, such as `aria-checked` for a switch.
+- **Keyboard:** people reach the element with the Tab key, and press it with Enter or Space. If the role needs other keys, such as the arrow keys, they are up to you.
+- **Name:** the text of the element is its name. If it has only an icon, add an `aria-label`.
