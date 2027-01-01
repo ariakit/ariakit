@@ -236,6 +236,39 @@ a {}
   );
 });
 
+test("sorts our imports, and leaves the lines of the person", () => {
+  const css = `@import "tailwindcss";
+@import url(components/ui/button.css) layer(ui);
+@import "./mine.css";
+${getImport("ui")}
+
+a {}
+`;
+  const result = placeStylesheet({ css, path, styles });
+  expect(result).toBe(
+    `@import "tailwindcss";
+${getImport("ui")}
+${getImport("control")}
+@import "./mine.css";
+@import url(components/ui/button.css) layer(ui);
+
+a {}
+`,
+  );
+  expect(placeStylesheet({ css: result, path, styles })).toBe(result);
+});
+
+test("sorts a last import without a semicolon", () => {
+  const names = ["button", "control", "ui"];
+  const css = names.map(getImport).join("\n");
+  for (const end of ["", "\n"]) {
+    const text = css.slice(0, -1) + end;
+    expect(placeStylesheet({ css: text, path, styles })).toBe(
+      names.toReversed().map(getImport).join("\n") + end,
+    );
+  }
+});
+
 test("our imports have the quotes of the stylesheet", () => {
   const css = "@import 'tailwindcss';\n";
   const [ui = ""] = styles;
