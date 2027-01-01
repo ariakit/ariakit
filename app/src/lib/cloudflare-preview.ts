@@ -87,29 +87,30 @@ function isSameOriginGet({ method, headers }: IncomingMessage) {
  * request from another origin, which needs CORS headers.
  */
 export function attachPreviewAssets(server: Server, assetsDir: string) {
-  const files = new Map<string, string>();
+  // A request only selects one of these paths, so it can't read another file.
+  const files = new Map<string, { path: string; type: string }>();
   for (const file of globSync("_astro/**/*", { cwd: assetsDir })) {
     const type = assetTypes.get(extname(file));
     if (!type) continue;
-    files.set(`/${file.replaceAll("\\", "/")}`, type);
+    const url = `/${file.replaceAll("\\", "/")}`;
+    files.set(url, { path: join(assetsDir, file), type });
   }
   interceptRequests(server, async (request, response, forward) => {
-    const url = request.url ?? "";
-    const type = files.get(url);
-    if (!type || !isSameOriginGet(request)) {
+    const file = files.get(request.url ?? "");
+    if (!file || !isSameOriginGet(request)) {
       forward();
       return;
     }
     let body: Buffer;
     try {
-      body = await readFile(join(assetsDir, url));
+      body = await readFile(file.path);
     } catch {
       // A new build can remove the file while the server runs.
       forward();
       return;
     }
     response.writeHead(200, {
-      "content-type": type,
+      "content-type": file.type,
       "content-length": body.byteLength,
       // The same value as in public/_headers.
       "cache-control": "public, max-age=31536000, immutable",
