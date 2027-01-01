@@ -1,0 +1,4 @@
+{
+  "title": "Select with a Search Field",
+  "description": "A button that shows the selected fruit and opens a popover with a text field and a list. The text only filters the list and clears when the popover closes, so the value is always one of the items. Use it in place of a plain combobox when people can't enter a value of their own."
+}

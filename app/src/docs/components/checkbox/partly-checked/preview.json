@@ -1,0 +1,4 @@
+{
+  "title": "Partly Checked Group",
+  "description": "A group of three checkboxes with one more that checks or clears all of them. That one has checked set to mixed while only some of the others are checked. Use it when people often want all the options of a group, or none of them."
+}

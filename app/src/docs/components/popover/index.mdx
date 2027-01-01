@@ -3,6 +3,10 @@ title: Popover
 icon: message-square-text
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./form/preview.astro";
+import P2, { source as s2 } from "./anchor/preview.astro";
+
 ## When to use it
 
 Use a `Popover` for content or controls that people open from a button, such as filters or sharing options. It opens next to the button, and people can still use the rest of the page. When they have to finish something before they go on, use a [Dialog](/react/components/dialog/) instead. For a list of actions, use a `Menu`.
@@ -13,25 +17,9 @@ A popover is a dialog that finds its own position, so what the [Dialog](/react/c
 
 `PopoverProvider` keeps the open state, and `PopoverDisclosure` is the button. To control the state yourself, such as to close the popover after people send a form in it, pass `open` and `setOpen` to the provider:
 
-```tsx
-const [open, setOpen] = useState(false);
-
-<PopoverProvider open={open} setOpen={setOpen}>
-  <PopoverDisclosure>Rename</PopoverDisclosure>
-  <Popover>
-    <PopoverHeading>Rename file</PopoverHeading>
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        setOpen(false);
-      }}
-    >
-      <input aria-label="Name" />
-      <Button type="submit">Save</Button>
-    </form>
-  </Popover>
-</PopoverProvider>;
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 ## Position
 
@@ -39,15 +27,9 @@ A popover opens below the button. To change the side or the alignment, set `plac
 
 To place the popover next to another element, put that element in a `PopoverAnchor`. Here, it opens below the input and the button together:
 
-```tsx
-<PopoverProvider placement="bottom-start">
-  <PopoverAnchor>
-    <input aria-label="Date" />
-    <PopoverDisclosure>Choose date</PopoverDisclosure>
-  </PopoverAnchor>
-  <Popover aria-label="Calendar">...</Popover>
-</PopoverProvider>
-```
+<ComponentExample source={s2}>
+  <P2 />
+</ComponentExample>
 
 When there is no element to point to, such as for selected text, pass a function to `getAnchorRect` on the popover. It returns the position and the size of the area to open next to.
 

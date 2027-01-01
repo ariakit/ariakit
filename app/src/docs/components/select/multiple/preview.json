@@ -1,0 +1,4 @@
+{
+  "title": "Several Values",
+  "description": "A labeled button that opens a list in which people can pick more than one item, because the selected value is an array. ComboboxItemCheck marks the selected items, the list stays open after each pick, and the button shows one value or how many are selected. Use it when people can pick several of a few options."
+}

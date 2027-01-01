@@ -1,0 +1,4 @@
+{
+  "title": "Group with a Shared Value",
+  "description": "A labeled group of three checkboxes that share one array through a CheckboxProvider. The array has the values of the checked ones, and a state holds it. Use it when people can pick any number of options from a short list."
+}

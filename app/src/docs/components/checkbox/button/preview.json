@@ -1,0 +1,4 @@
+{
+  "title": "Checkbox That Looks Like a Button",
+  "description": "A checkbox that renders a button element and takes its look from the button style recipe. CheckboxCheck shows a check mark in it while it is checked, and Enter works as well as Space. Use it for an option in a row of buttons, such as in a toolbar, and not in a form that sends the value."
+}

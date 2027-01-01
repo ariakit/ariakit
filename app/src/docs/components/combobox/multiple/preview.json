@@ -1,0 +1,4 @@
+{
+  "title": "Several Values",
+  "description": "A labeled text field that lets people pick more than one fruit, because the selected value is an array. ComboboxItemCheck marks the selected items, the list stays open after each pick, and the selected values show below the field. Use it when people can pick several items of a list that they can also type in."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Non-Modal Dialog",
+  "description": "A button that opens a dialog in a corner of the window while people go on with the page. The dialog has modal and hideOnInteractOutside set to false, so the page still scrolls and a click outside does not close it. Use it for content that people keep an eye on, such as the progress of an upload."
+}

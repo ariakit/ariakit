@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
+import { ShellPopout } from "@ariakit/ui/components/shell.ariakit.react";
 import type { GetStaticPaths } from "astro";
 import { getCollection, render } from "astro:content";
 import ApiReference from "#app/components/api-reference.astro";
@@ -117,7 +118,15 @@ if (reference) {
       <Description {framework} components={descriptionComponents} />
     )}
   </PageIntro>
-  {Gallery && <Gallery slot="gallery" {framework} />}
+  {/* The first heading of the text can't add its space above, because the text
+      is in a band of its own, not right beside the example. */}
+  {Gallery && (
+    <Fragment slot="gallery">
+      <ShellPopout className="not-last:mb-6">
+        <Gallery {framework} />
+      </ShellPopout>
+    </Fragment>
+  )}
   {reference && (
     <>
       <nav aria-label="API reference">

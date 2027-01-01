@@ -174,7 +174,7 @@ export default defineConfig({
           remarkCodeFences,
           {
             isBodyContent,
-            popouts: ["ExampleCard", /Detail$/],
+            popouts: ["ExampleCard", "ComponentExample", /Detail$/],
             features: [/Figure$/],
             spreads: [/Spread$/],
           },

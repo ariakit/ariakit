@@ -3,6 +3,10 @@ title: Dialog
 icon: app-window
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./non-modal/preview.astro";
+import P2, { source as s2 } from "./unsaved-changes/preview.astro";
+
 ## When to use it
 
 Use a `Dialog` for a short task or a question that people finish or close before they go on with the page, such as a small form or a confirmation. A dialog interrupts people, so when they can go on without an answer, show the content on the page instead.
@@ -33,17 +37,9 @@ A dialog is modal by default. While it’s open, people can’t use or scroll th
 
 When people need the page while the dialog is open, set `modal` to `false`. A click outside still closes the dialog, so set `hideOnInteractOutside` to `false` too:
 
-```tsx
-<Dialog
-  modal={false}
-  hideOnInteractOutside={false}
-  open={open}
-  onClose={() => setOpen(false)}
->
-  <DialogHeading>Upload in progress</DialogHeading>
-  <DialogDismiss>Hide</DialogDismiss>
-</Dialog>
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 A modal dialog renders at the end of the page, so it shows above the other content, unless that content has a `z-index`. A non-modal dialog renders where you put it, unless you set `portal`.
 
@@ -51,41 +47,9 @@ A modal dialog renders at the end of the page, so it shows above the other conte
 
 To keep the dialog open, call `event.preventDefault()` in `onClose`. For example, when a form has unsaved changes, you can open a second dialog that asks what to do with them:
 
-```tsx
-<Dialog
-  open={open}
-  autoFocusOnShow={!warningOpen}
-  onClose={(event) => {
-    if (value) {
-      event.preventDefault();
-      setWarningOpen(true);
-    } else {
-      setOpen(false);
-    }
-  }}
->
-  <DialogHeading>New post</DialogHeading>
-  <textarea
-    aria-label="Post"
-    value={value}
-    onChange={(event) => setValue(event.target.value)}
-  />
-  <DialogDismiss>Cancel</DialogDismiss>
-
-  <Dialog open={warningOpen} onClose={() => setWarningOpen(false)}>
-    <DialogHeading>Discard this post?</DialogHeading>
-    <DialogDismiss>Keep editing</DialogDismiss>
-    <DialogDismiss
-      onClick={() => {
-        setValue("");
-        setOpen(false);
-      }}
-    >
-      Discard
-    </DialogDismiss>
-  </Dialog>
-</Dialog>
-```
+<ComponentExample source={s2}>
+  <P2 />
+</ComponentExample>
 
 When the second dialog closes, `autoFocusOnShow` changes back to `true`, which moves focus to the post again.
 

@@ -1,0 +1,4 @@
+{
+  "title": "One Section Open at a Time",
+  "description": "Three questions whose answers open below them, where opening one answer closes the other. One state holds the open section, and each DisclosureProvider gets it through open and setOpen. Use it when the page should stay short, and leave the sections independent when people compare them."
+}

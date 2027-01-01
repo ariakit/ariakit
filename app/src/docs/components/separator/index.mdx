@@ -3,6 +3,9 @@ title: Separator
 icon: separator-horizontal
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./vertical/preview.astro";
+
 ## When to use it
 
 Put a `Separator` between two sections of content, or between two groups of items. Often, space or a heading is enough to show where a section starts, so use a separator only when the sections are hard to tell apart without it.
@@ -11,13 +14,9 @@ Put a `Separator` between two sections of content, or between two groups of item
 
 A separator is horizontal by default, with content above and below it. When the content is side by side, set `orientation` to `vertical`:
 
-```tsx
-<div>
-  Item
-  <Separator orientation="vertical" />
-  Item
-</div>
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 The prop sets `aria-orientation`, which tells assistive technologies the direction of the line. It doesn’t draw the line, so your styles have to match it.
 

@@ -1,0 +1,4 @@
+{
+  "title": "Menu with a Search Field",
+  "description": "A menu with a text field that filters its items while people type. A ComboboxProvider around the MenuProvider keeps the text and clears it when the menu closes, and the items are in a ComboboxList. Use it for a menu with so many actions that people want to type the name of one."
+}

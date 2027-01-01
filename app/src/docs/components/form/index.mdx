@@ -3,6 +3,10 @@ title: Form
 icon: text-cursor-input
 ---
 
+import ComponentExample from "#app/components/component-example.astro";
+import P1, { source as s1 } from "./radio-group/preview.astro";
+import P2, { source as s2 } from "./custom-control/preview.astro";
+
 ## When to use it
 
 Use a `Form` when people fill in one or more fields and send them together, such as to sign up or to book a room. It keeps the values, checks them, and connects each field with its label and its error. For one field without a check, such as a search, a native `form` is enough.
@@ -67,47 +71,15 @@ Without errors, the form then goes back to its default values. When people need 
 
 `FormInput` can also be a `textarea` or a native `select`, such as with `render={<textarea />}`. For checkboxes and radios, use `FormCheckbox` and `FormRadio`. Put a group of checkboxes in a `FormGroup`, and radios in a `FormRadioGroup`, and name the group with `FormGroupLabel`:
 
-```tsx
-<FormRadioGroup>
-  <FormGroupLabel>Favorite color</FormGroupLabel>
-  <label>
-    <FormRadio name={form.names.color} value="red" required /> Red
-  </label>
-  <label>
-    <FormRadio name={form.names.color} value="blue" required /> Blue
-  </label>
-  <FormError name={form.names.color} />
-</FormRadioGroup>
-```
+<ComponentExample source={s1}>
+  <P1 />
+</ComponentExample>
 
 For a custom control, such as a `ComboboxSelect`, use `FormControl`, and connect the value yourself:
 
-```tsx
-const fruit = useFormValue(form, form.names.fruit);
-
-<ComboboxProvider
-  selectedValue={fruit}
-  setSelectedValue={(value) => form.setValue(form.names.fruit, value)}
->
-  <FormLabel name={form.names.fruit}>Favorite fruit</FormLabel>
-  <FormControl
-    name={form.names.fruit}
-    required
-    touchOnBlur={false}
-    render={
-      <ComboboxSelect>
-        <ComboboxSelectedValue fallback="Select a fruit" />
-        <ComboboxSelectArrow />
-      </ComboboxSelect>
-    }
-  />
-  <ComboboxPopover aria-label="Favorite fruit">
-    <ComboboxItem value="Apple" />
-    <ComboboxItem value="Grape" />
-  </ComboboxPopover>
-  <FormError name={form.names.fruit} />
-</ComboboxProvider>;
-```
+<ComponentExample source={s2}>
+  <P2 />
+</ComponentExample>
 
 With `touchOnBlur` set to `false`, the error waits until people submit the form. Otherwise, it would show as soon as they open the list.
 
@@ -117,4 +89,4 @@ With `touchOnBlur` set to `false`, the error waits until people submit the form.
 - **Labels:** `FormLabel` names the field, also when it’s a custom control. A placeholder isn’t a label.
 - **Errors:** `FormError` has the `alert` role, so screen readers can announce a new error. It also describes the field, whose `aria-invalid` is `true` while the error shows.
 - **Focus:** when people submit a form with errors, the focus moves to the first field that has one.
-- **Result:** when the page stays the same after a submit, say that it worked in an element with `role="status"`, as in the example.
+- **Result:** when the page stays the same after a submit, say that it worked in an element with `role="status"`, as in the main example.

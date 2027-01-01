@@ -1,0 +1,4 @@
+{
+  "title": "No Value at First",
+  "description": "A labeled button that shows a prompt until people choose a fruit from its list. The defaultSelectedValue is an empty string, so no item is selected, and ComboboxSelectedValue shows its fallback in place of a value. Use it when no option is a good default, or when people have to choose on purpose."
+}

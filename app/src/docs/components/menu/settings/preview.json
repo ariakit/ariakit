@@ -1,0 +1,4 @@
+{
+  "title": "Checkbox and Radio Items",
+  "description": "A menu with two groups of settings that stays open while people change them. The radio items pick one sort order, the checkbox items turn on any number of states, and a state holds the values of both by name. Use it for a few settings of a view, such as its order and its filters."
+}

@@ -24,6 +24,34 @@ export interface Page {
 const drawingPattern =
   /^(?:import .+ from "#app\/components\/drawing\/.+";|<\w+ client:\w+ \/>)\n+/gm;
 
+const frameImportPattern =
+  /^import ComponentExample from "#app\/components\/component-example\.astro";\n+/gm;
+const exampleImportPattern =
+  /^import \w+, \{\s*source as (\w+),?\s*\} from "\.\/([^"]+)\/preview\.astro";\n+/gm;
+const examplePattern =
+  /^<ComponentExample source=\{(\w+)\}>\n[\s\S]*?\n<\/ComponentExample>$/gm;
+
+/**
+ * Names the examples that the text of a component page shows. Only the site can
+ * show them, and their code is not in the text.
+ */
+function nameExamples(content: string, name: string) {
+  const folders = new Map<string, string>();
+  const text = content
+    .replace(frameImportPattern, "")
+    .replace(exampleImportPattern, (_, source: string, folder: string) => {
+      folders.set(source, folder);
+      return "";
+    });
+  return text.replace(examplePattern, (_, source: string) => {
+    const folder = folders.get(source);
+    if (!folder) {
+      throw new Error(`The page ${name} has no import for ${source}`);
+    }
+    return `See the example \`${name}/${folder}\`.`;
+  });
+}
+
 /** Reads the page of a recipe, or of a component for `components/<name>`. */
 export function readPage(source: string, name: string): Page | null {
   const dir = name.startsWith("components/") ? "docs" : "recipes";
@@ -36,8 +64,11 @@ export function readPage(source: string, name: string): Page | null {
     throw new Error(`${path} has no title`);
   }
   // Only the site can show the drawings.
-  const content = parts.groups.content.replace(drawingPattern, "").trim();
-  return { title: title.groups.title, content };
+  const content = parts.groups.content.replace(drawingPattern, "");
+  return {
+    title: title.groups.title,
+    content: nameExamples(content, name).trim(),
+  };
 }
 
 // Joins with one empty line, and leaves out the parts without a text.

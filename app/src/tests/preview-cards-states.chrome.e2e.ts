@@ -157,4 +157,24 @@ for (const framework of ["react", "solid"]) {
     // The API reference has pages of its own.
     await expect(page.getByText("Optional Props")).toHaveCount(0);
   });
+
+  test(`${framework} separator page shows a second example in its text`, async ({
+    page,
+  }) => {
+    test.skip(...withoutPlus);
+    await gotoAndSettle(page, `/${framework}/components/separator/`);
+    await expect(page.locator("[data-example-card]")).toHaveCount(2);
+    const example = page.locator("[data-example-card]").nth(1);
+    const separator = example.getByRole("separator");
+    await expect(separator).toBeVisible();
+    await expect(separator).toHaveAttribute("aria-orientation", "vertical");
+    await expect(
+      example.getByRole("region", { name: "TSX code" }),
+    ).toContainText('<Separator orientation="vertical" />');
+    // WebKit can hang when a band of main is inside more than one other band.
+    // https://bugs.webkit.org/show_bug.cgi?id=268595
+    const band = ".ui-shell-main-band";
+    await expect(page.locator(`${band} ${band}`)).not.toHaveCount(0);
+    await expect(page.locator(`${band} ${band} ${band}`)).toHaveCount(0);
+  });
 }
