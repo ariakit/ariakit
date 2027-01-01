@@ -132,7 +132,7 @@ jobs:
       - name: Set up Node 22
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "26"
 
       - name: Run the program from an empty folder (Node 22)
         timeout-minutes: 5
@@ -141,7 +141,7 @@ jobs:
       - name: Set up Node 24
         uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: "26"
 
       - name: Run the program from an empty folder (Node 24)
         timeout-minutes: 5
