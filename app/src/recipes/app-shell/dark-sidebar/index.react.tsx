@@ -386,7 +386,7 @@ export default function Example() {
             </span>
           </ShellStart>
           <ShellEnd>
-            <ButtonGroup aria-label="Project actions" $p={0} $gap="sm">
+            <ButtonGroup aria-label="Project actions" $p={0}>
               <Button aria-label="Favorite">
                 <ButtonSlot>
                   <Star />
@@ -415,7 +415,7 @@ export default function Example() {
             >
               <ak.RadioGroup
                 aria-label="Filter issues"
-                render={<ButtonGroup $p={0} $gap="sm" />}
+                render={<ButtonGroup $p={0} />}
               >
                 {filters.map((item) => (
                   <ak.Radio
