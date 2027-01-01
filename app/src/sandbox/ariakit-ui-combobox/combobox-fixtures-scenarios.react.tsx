@@ -10,6 +10,7 @@
 import * as Ariakit from "@ariakit/react";
 import {
   Combobox,
+  ComboboxGroup,
   ComboboxItem,
   ComboboxItemCheck,
   ComboboxItemLabel,
@@ -17,6 +18,7 @@ import {
   ComboboxSelectArrow,
   ComboboxSelectedValue,
   ComboboxSelectLabel,
+  ComboboxSelectSizer,
   ComboboxPopover,
   ComboboxProvider,
 } from "@ariakit/ui/components/combobox.ariakit.react";
@@ -239,6 +241,29 @@ export function OptionalProps() {
         </ComboboxPopover>
       </ComboboxProvider>
     </section>
+  );
+}
+
+/** A filter as wide as its value, with a group that covers the popup's top. */
+export function GroupsWithSizer() {
+  const [topics, setTopics] = React.useState<string[]>([]);
+  return (
+    <ComboboxProvider selectedValue={topics} setSelectedValue={setTopics}>
+      <ComboboxSelect
+        aria-label="Topics"
+        displayValue={topics.join(", ") || "All topics"}
+      />
+      <ComboboxPopover aria-label="Topics">
+        <ComboboxSelectSizer>Ceramics, Poetry, Weaving</ComboboxSelectSizer>
+        <ComboboxGroup label="Crafts">
+          <ComboboxItem value="Ceramics" checkmark="after" />
+          <ComboboxItem value="Weaving" checkmark="after" />
+        </ComboboxGroup>
+        <ComboboxGroup label="Writing">
+          <ComboboxItem value="Poetry" checkmark="after" />
+        </ComboboxGroup>
+      </ComboboxPopover>
+    </ComboboxProvider>
   );
 }
 

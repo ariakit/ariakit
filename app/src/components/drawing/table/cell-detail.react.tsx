@@ -22,7 +22,12 @@ import {
 import { FileText, Pencil } from "lucide-react";
 import { useRef, useState } from "react";
 import { Choice, Switch } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Ink, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
 import type { Box } from "../measure.ts";
@@ -173,7 +178,7 @@ export default function CellDetail() {
           onChange={setContent}
         />
         <Switch label="In a slot" checked={slot} onChange={setSlot} />
-        <p role="status" className="ak-ink-80 text-sm sm:col-span-full">
+        <DrawingStatus className="sm:col-span-full">
           {drawing && (
             <Result
               name={contents[content].label.toLowerCase()}
@@ -183,7 +188,7 @@ export default function CellDetail() {
               taller={Math.round(drawing.taller)}
             />
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

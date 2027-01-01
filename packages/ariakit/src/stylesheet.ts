@@ -92,6 +92,34 @@ function getImportEnd(css: string) {
   return end;
 }
 
+interface PlacedImport extends StylesheetImport {
+  /** The path of the file from the project folder. */
+  target: string;
+}
+
+/**
+ * Puts our imports in the order of `styles`. Each one takes the place of
+ * another one, so the lines of the person between them stay where they are.
+ */
+function sortImports(css: string, imports: PlacedImport[], styles: string[]) {
+  const order = styles.map((style) => posix.normalize(style));
+  const own = imports.filter(({ target }) => order.includes(target));
+  const sorted = own.toSorted(
+    (a, b) => order.indexOf(a.target) - order.indexOf(b.target),
+  );
+  let text = css;
+  // From the last one, so that the places of the others stay right.
+  for (const [index, place] of [...own.entries()].toReversed()) {
+    const moved = sorted[index];
+    if (!moved || moved === place) continue;
+    const statement = css.slice(moved.start, moved.end);
+    // The last one of the file can miss its semicolon.
+    const end = statement.endsWith(";") ? "" : ";";
+    text = text.slice(0, place.start) + statement + end + text.slice(place.end);
+  }
+  return text;
+}
+
 export interface PlaceStylesheetParams {
   /** The text of the stylesheet of the person. */
   css: string;
@@ -112,8 +140,8 @@ export interface PlaceStylesheetParams {
 
 /**
  * Puts our imports and our theme at the start of the stylesheet of the person,
- * so that their own rules win. An import that is there already stays where it
- * is, and the others go to their place between our own ones.
+ * so that their own rules win. Our imports that are there already get the order
+ * of a new project, and the others go to their place between them.
  */
 export function placeStylesheet({
   css,
@@ -148,10 +176,11 @@ export function placeStylesheet({
     // Only the mark for the byte order can be there without a statement.
     return start.length < 2 || start.endsWith(";") ? start : `${start};`;
   };
-  const addLine = (newText: string) => {
+  const setText = (newText: string) => {
     text = newText;
     imports = readImports(text);
   };
+  setText(sortImports(text, imports, styles));
   for (const [index, style] of styles.entries()) {
     const find = (paths: string[]) => {
       const targets = new Set(paths.map((path) => posix.normalize(path)));
@@ -167,13 +196,13 @@ export function placeStylesheet({
     const line = `@import ${quote}${importPath}${quote};`;
     if (!before && after) {
       const { start } = after;
-      addLine(text.slice(0, start) + line + eol + text.slice(start));
+      setText(text.slice(0, start) + line + eol + text.slice(start));
       continue;
     }
     const end = before?.end ?? getImportEnd(text);
     const start = getStart(end);
     const rest = text.slice(end);
-    addLine(
+    setText(
       start.length < 2 ? start + line + eol + rest : start + eol + line + rest,
     );
   }

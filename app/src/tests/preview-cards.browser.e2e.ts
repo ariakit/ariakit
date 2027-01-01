@@ -94,8 +94,9 @@ async function addNativePopups(container: Locator) {
   return { dialog, popover, showDialog, showPopover };
 }
 
-test("combobox preview cards work in their iframes", async ({ page }) => {
-  test.skip(...withoutPlus);
+test("a combobox with groups works in the frame of its preview card", async ({
+  page,
+}) => {
   await gotoAndSettle(page, "/react/recipes/combobox/");
 
   const rooms = await waitForFrameHydration(
@@ -114,6 +115,12 @@ test("combobox preview cards work in their iframes", async ({ page }) => {
   await room.fill("No matching room");
   await expect(rooms.getByRole("status")).toHaveText("No rooms found");
   await expect(rooms.getByRole("option")).toHaveCount(0);
+});
+
+test("a combobox with links works in the frame of its preview card", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/combobox/");
 
   const help = await waitForFrameHydration(
     page.locator('iframe[title="Links with Highlighted Matches"]'),
@@ -126,6 +133,13 @@ test("combobox preview cards work in their iframes", async ({ page }) => {
     help.getByRole("heading", { name: "Find your past invoices" }),
   ).toBeVisible();
   await expect(help.getByRole("listbox")).not.toBeVisible();
+});
+
+test("a preview card with a frame shows the code of its example", async ({
+  page,
+}) => {
+  test.skip(...withoutPlus);
+  await gotoAndSettle(page, "/react/recipes/combobox/");
 
   const card = await getCard(page, "Grouped Options");
   await getCodeButton(card).click();
@@ -263,6 +277,9 @@ test("preview card frames scroll vertically after a horizontal scroll", async ({
 test("preview card frames pass the wheel to the page over contained scroll areas", async ({
   page,
 }) => {
+  // Playwright runs Safari without an HTTP cache, so the frames of this page
+  // download its scripts again, which takes long on a slow runner.
+  test.slow();
   // The example sidebar shows at this width.
   await page.setViewportSize({ width: 1600, height: 900 });
   await gotoAndSettle(page, "/react/recipes/navigation/");

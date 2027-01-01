@@ -48,6 +48,7 @@ export default function Example() {
         portal
         sameWidth
         gutter={8}
+        shift="content"
         {...comboboxPopover.jsx({ className: "flex flex-col gap-1" })}
       >
         <ComboboxInput

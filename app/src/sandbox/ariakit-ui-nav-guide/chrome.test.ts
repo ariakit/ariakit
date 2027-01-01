@@ -148,6 +148,41 @@ test("draws the bar along the current link on the guide", async () => {
   expect(theme.end).toBeCloseTo(theme.lineEnd, 1);
 });
 
+test("draws the bar along the current link on the guide of a scaled navigation", async () => {
+  const nav = page.getByRole("navigation", { name: "Bar on the guide" });
+  const element = nav.element();
+  // The new width makes the navigation measure its pieces again, which a
+  // transform alone doesn't.
+  element.style.width = "200.4px";
+  element.style.transformOrigin = "top left";
+  element.style.transform = "scale(3)";
+  // The scaled navigation goes over the examples beside it.
+  element.style.zIndex = "100";
+  element.style.position = "relative";
+  const theme = nav.getByRole("link", { name: "Theme" });
+  await theme.click();
+  // The range of the bar is in lengths before the scale.
+  const getRange = () => {
+    const bar = theme.getByCss(".ui-nav-link-guide-bar").element();
+    const style = getComputedStyle(bar);
+    const origin = element.getBoundingClientRect().top + element.clientTop * 3;
+    return {
+      start: Number.parseFloat(style.getPropertyValue("--nav-bar-start")) * 3,
+      end: Number.parseFloat(style.getPropertyValue("--nav-bar-end")) * 3,
+      linkTop: theme.element().getBoundingClientRect().top - origin,
+      linkBottom: theme.element().getBoundingClientRect().bottom - origin,
+    };
+  };
+  await expect
+    .poll(() => {
+      const { start, end, linkTop, linkBottom } = getRange();
+      if (start < linkTop - 1) return false;
+      if (end > linkBottom + 1) return false;
+      return end - start > (linkBottom - linkTop) / 2;
+    })
+    .toBe(true);
+});
+
 test("glides the bar along the guide to the next current link", async () => {
   const nav = page.getByRole("navigation", { name: "Bar on the guide" });
   await expect.poll(() => getShown(getBars(nav))).toEqual(["Guides"]);

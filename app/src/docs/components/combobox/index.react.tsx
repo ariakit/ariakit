@@ -12,11 +12,17 @@ import { comboboxItem, comboboxPopover } from "@ariakit/ui/styles/combobox";
 export default function Example() {
   return (
     <ComboboxProvider>
-      <div className="grid w-64 max-w-full gap-2">
+      <div className="grid grid-cols-[minmax(0,16rem)] gap-2">
         <ComboboxLabel>Your favorite fruit</ComboboxLabel>
         <ComboboxInput autoComplete="none" placeholder="e.g., Apple" />
       </div>
-      <ComboboxPopover portal sameWidth gutter={8} {...comboboxPopover.jsx()}>
+      <ComboboxPopover
+        portal
+        sameWidth
+        gutter={8}
+        shift="content"
+        {...comboboxPopover.jsx()}
+      >
         <ComboboxItem
           value="Apple"
           {...comboboxItem.jsx({ $hoverOffset: true })}

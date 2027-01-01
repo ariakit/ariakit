@@ -18,11 +18,16 @@ import {
   ButtonSeparator,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
+import type { ComboboxSelectProps } from "@ariakit/ui/components/combobox.ariakit.react";
 import {
+  ComboboxDescription,
+  ComboboxField,
+  ComboboxFieldContent,
   ComboboxItem,
   ComboboxPopover,
   ComboboxProvider,
   ComboboxSelect,
+  ComboboxSelectLabel,
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import type { InputErrorProps } from "@ariakit/ui/components/input.ariakit.react";
@@ -54,14 +59,16 @@ import {
 import {
   ArrowUp,
   CircleAlert,
+  CircleDot,
   ExternalLink,
   ListFilter,
   Lock,
+  MapPin,
   Mic,
   Search,
   Share,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   Example,
   ExampleGrid,
@@ -196,6 +203,40 @@ function MessageComposer({
         </ButtonGroup>
       </InputSlot>
     </InputGroup>
+  );
+}
+
+interface LeadingSlotSelectProps extends Pick<
+  ComboboxSelectProps,
+  "icon" | "chevron"
+> {
+  label: string;
+  values: string[];
+  hint?: string;
+}
+
+function LeadingSlotSelect({
+  label,
+  values,
+  hint,
+  ...props
+}: LeadingSlotSelectProps) {
+  const id = useId();
+  return (
+    <ComboboxProvider defaultSelectedValue={values[0]}>
+      <ComboboxField $orientation="horizontal">
+        <ComboboxSelectLabel>{label}</ComboboxSelectLabel>
+        <ComboboxFieldContent>
+          <ComboboxSelect {...props} aria-describedby={hint && id} />
+          {hint && <ComboboxDescription id={id}>{hint}</ComboboxDescription>}
+        </ComboboxFieldContent>
+      </ComboboxField>
+      <ComboboxPopover unmountOnHide>
+        {values.map((value) => (
+          <ComboboxItem key={value} value={value} />
+        ))}
+      </ComboboxPopover>
+    </ComboboxProvider>
   );
 }
 
@@ -1140,6 +1181,72 @@ export default function InputExamples() {
             </fieldset>
           </InputFieldGrid>
         </div>
+      </Example>
+
+      <Example
+        title="Labels beside leading slots"
+        description="Each label of a horizontal field lines up with the text of its control, also when the control starts with an icon, an avatar, or an arrow, and with a hint or an error below it."
+        code={`
+          <InputFieldGrid>
+            <ComboboxField $orientation="horizontal">
+              <ComboboxSelectLabel>Status</ComboboxSelectLabel>
+              <ComboboxFieldContent>
+                <ComboboxSelect icon={<CircleDot />} />
+                <ComboboxDescription>…</ComboboxDescription>
+              </ComboboxFieldContent>
+            </ComboboxField>
+          </InputFieldGrid>
+        `}
+      >
+        <InputFieldGrid className="gap-y-4">
+          <InputField $orientation="horizontal">
+            <InputLabel htmlFor="input-leading-title">Title</InputLabel>
+            <InputFieldContent>
+              <Input id="input-leading-title" defaultValue="Summer menu" />
+            </InputFieldContent>
+          </InputField>
+          <InputField $orientation="horizontal">
+            <InputLabel htmlFor="input-leading-place">Place</InputLabel>
+            <InputFieldContent>
+              <InputGroup>
+                <InputSlot aria-hidden>
+                  <MapPin />
+                </InputSlot>
+                <Input
+                  id="input-leading-place"
+                  aria-invalid
+                  aria-describedby="input-leading-place-error"
+                />
+              </InputGroup>
+              <InputError id="input-leading-place-error">
+                Enter a place.
+              </InputError>
+            </InputFieldContent>
+          </InputField>
+          <InputField $orientation="horizontal">
+            <InputLabel htmlFor="input-leading-guest">Guest</InputLabel>
+            <InputFieldContent>
+              <InputGroup>
+                <InputSlot $kind="box" aria-hidden>
+                  <Avatar>LO</Avatar>
+                </InputSlot>
+                <Input id="input-leading-guest" defaultValue="Lina Osei" />
+              </InputGroup>
+            </InputFieldContent>
+          </InputField>
+          <LeadingSlotSelect label="Priority" values={["High", "Low"]} />
+          <LeadingSlotSelect
+            label="Status"
+            values={["In progress", "Done"]}
+            icon={<CircleDot />}
+            hint="Everybody can change it."
+          />
+          <LeadingSlotSelect
+            label="Color"
+            values={["Blue", "Green"]}
+            chevron="before"
+          />
+        </InputFieldGrid>
       </Example>
 
       {/*

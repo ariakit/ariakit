@@ -138,7 +138,8 @@ export default function GliderRadius() {
           format={px}
           onChange={setPadding}
         />
-        <p className="font-mono text-xs leading-5">
+        {/* As wide as its longest text, so the slider keeps its width. */}
+        <p className="min-w-[23ch] font-mono text-xs leading-5">
           <Ink tone="space">
             tab {round(drawing?.selected.radius ?? TAB_RADIUS)}
           </Ink>{" "}

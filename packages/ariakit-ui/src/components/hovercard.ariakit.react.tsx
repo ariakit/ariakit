@@ -58,9 +58,11 @@ export interface HovercardProps
 
 /**
  * Renders the hovercard popup next to its anchor, with an 8px gutter by
- * default. People can move the pointer onto it, and it stays while they hover
- * it. Escape closes it. Several anchors in one `HovercardProvider` can share
- * it; `$slide` makes it slide from one anchor to the next.
+ * default. With a placement such as `bottom-start`, the content lines up with
+ * the edge of the anchor. Set `shift={0}` to line up the popup itself. People
+ * can move the pointer onto it, and it stays while they hover it. Escape closes
+ * it. Several anchors in one `HovercardProvider` can share it; `$slide` makes
+ * it slide from one anchor to the next.
  * @example
  * <HovercardProvider>
  *   <HovercardAnchor href="/profile/kai">Kai</HovercardAnchor>
@@ -82,6 +84,7 @@ export interface HovercardProps
  */
 export function Hovercard({
   gutter = 8,
+  shift = "content",
   wrapperProps,
   ...props
 }: HovercardProps) {
@@ -94,6 +97,7 @@ export function Hovercard({
   return (
     <ak.Hovercard
       gutter={gutter}
+      shift={shift}
       wrapperProps={positioner}
       {...hovercard.jsx(variantProps)}
       {...rest}

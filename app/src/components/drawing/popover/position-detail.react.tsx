@@ -13,7 +13,12 @@ import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Popover } from "@ariakit/ui/components/popover.ariakit.react";
 import { useCallback, useRef, useState } from "react";
 import { Choice, Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hidden, Ink, Lines, Outline } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, useMeasure } from "../measure.ts";
@@ -110,6 +115,9 @@ export default function PopoverPositionDetail() {
                 store={popover}
                 open={open}
                 portal={false}
+                // The edges of the popover line up with the edges of the
+                // button.
+                shift={0}
                 aria-label="Popover in a window"
                 autoFocusOnShow={false}
                 hideOnEscape={false}
@@ -168,12 +176,9 @@ export default function PopoverPositionDetail() {
           format={(value) => `${value}%`}
           onChange={setAbove}
         />
-        <p
-          role="status"
-          className="ak-ink-80 min-h-10 text-sm sm:col-span-full"
-        >
+        <DrawingStatus className="sm:col-span-full">
           {drawing && <Result {...drawing} wanted={placement} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

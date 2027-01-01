@@ -21,7 +21,12 @@ import {
 import type { CSSProperties } from "react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Ink, Lines, Span, Tag } from "../marks.react.tsx";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -120,7 +125,7 @@ export default function PlaceholderDetail() {
           format={(value) => `${value}%`}
           onChange={setShown}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus>
           {drawing && (
             <Result
               same={
@@ -131,7 +136,7 @@ export default function PlaceholderDetail() {
               bar={round(drawing.bar)}
             />
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

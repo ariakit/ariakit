@@ -14,8 +14,9 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import {
-  CheckboxField,
-  CheckboxLabel,
+  Checkbox,
+  CheckboxGroup,
+  CheckboxList,
 } from "@ariakit/ui/components/checkbox.ariakit.react";
 import {
   Heading,
@@ -72,17 +73,28 @@ export default function Example() {
   const [contextOpen, setContextOpen] = useState(true);
   const pagesId = useId();
   const contextId = useId();
+  const tasksId = useId();
 
   // Treat checklist rows as text to avoid the extra space Prose adds around
-  // boxes.
+  // boxes. The negative margin takes back the padding of the outer rows.
   const renderChecklist = (items: typeof tasks) => (
-    <div className="my-0 grid gap-2">
-      {items.map((item) => (
-        <CheckboxField key={item.text} defaultChecked={item.done}>
-          <CheckboxLabel>{item.text}</CheckboxLabel>
-        </CheckboxField>
-      ))}
-    </div>
+    <CheckboxGroup aria-labelledby={tasksId} className="-my-1">
+      {/* The padding of the rows makes the space between them, so a click
+          there also reaches a row. */}
+      <CheckboxList $gap={0}>
+        {items.map((item) => (
+          <label
+            key={item.text}
+            className="group/task flex items-start gap-2.5 py-1"
+          >
+            <Checkbox defaultChecked={item.done} $rounded="full" $size="lg" />
+            <span className="flex-1 group-has-checked/task:line-through group-has-checked/task:opacity-60">
+              {item.text}
+            </span>
+          </label>
+        ))}
+      </CheckboxList>
+    </CheckboxGroup>
   );
 
   return (
@@ -273,7 +285,7 @@ export default function Example() {
               open tickets.
             </p>
             <HeadingLevel level={2}>
-              <Heading>Tasks</Heading>
+              <Heading id={tasksId}>Tasks</Heading>
             </HeadingLevel>
             {renderChecklist(tasks)}
           </Prose>

@@ -13,7 +13,12 @@ import {
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import { useRef, useState } from "react";
 import { Choice } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hidden, Lines, Outline, Span, Tag } from "../marks.react.tsx";
 import { getBox, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -28,6 +33,11 @@ import {
 } from "./row.react.tsx";
 
 const TOP = 56;
+
+const texts = {
+  item: "A press brings the start of the next card to the edge of the clear part.",
+  view: "A press moves the row by the clear part, so you never miss a card.",
+};
 
 export default function RowSpread() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -169,7 +179,7 @@ export default function RowSpread() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center sm:grid-cols-[auto_minmax(0,1fr)]">
+      <DrawingControls className="items-start sm:grid-cols-[auto_minmax(0,1fr)]">
         {/* The row shows its buttons under the same conditions. Without them,
             there's no press to explain. */}
         <div className="hidden any-pointer-fine:supports-[animation-timeline:scroll()]:contents">
@@ -182,11 +192,9 @@ export default function RowSpread() {
             ]}
             onChange={setStep}
           />
-          <p role="status" className="ak-ink-80 text-sm">
-            {step === "item"
-              ? "A press brings the start of the next card to the edge of the clear part."
-              : "A press moves the row by the clear part, so you never miss a card."}
-          </p>
+          <DrawingStatus texts={Object.values(texts)}>
+            {texts[step]}
+          </DrawingStatus>
         </div>
         <p className="ak-ink-80 text-sm sm:col-span-full any-pointer-fine:supports-[animation-timeline:scroll()]:hidden">
           The buttons need a mouse, and a browser that can move them with the

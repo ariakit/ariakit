@@ -13,7 +13,6 @@ export const option = cv({
   class: "justify-start",
   defaultVariants: {
     $rounded: "lg",
-    $p: 1.5,
     $lightnessOffset: false,
     $focusHighlight: true,
   },

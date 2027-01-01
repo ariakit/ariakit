@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   expectFocusVisible,
+  getBox,
   tabTo,
 } from "#app/test-utils/browser/ariakit-ui.ts";
 import {
@@ -75,4 +76,18 @@ test("starts to close fast", async () => {
     userEvent.keyboard("{Escape}"),
   ]);
   expect(progress).toBeGreaterThan(0.15);
+});
+
+// The popover reaches past the button by its own padding. The button has no
+// border, so the heading starts right at its edge.
+test("lines up the content of an aligned popover with its button", async () => {
+  const button = page.getByRole("button", { name: "Travel dates" });
+  await button.click();
+  const heading = page.getByRole("heading", { name: "June 12 to 19" });
+  await expect.element(heading).toBeVisible();
+  await expect
+    .poll(() => Math.abs(getBox(heading).x - getBox(button).x))
+    .toBeLessThan(0.6);
+  const popover = page.getByRole("dialog", { name: "June 12 to 19" });
+  expect(getBox(popover).x).toBeLessThan(getBox(button).x - 10);
 });

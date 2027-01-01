@@ -15,7 +15,12 @@ import {
 } from "@ariakit/ui/components/table.ariakit.react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Hidden, Ink, Lines, Span, Tag } from "../marks.react.tsx";
 import { getBox, px, useMeasure, useWidth } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -152,14 +157,14 @@ export default function ColumnsFigure() {
           format={px}
           onChange={setTableWidth}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus>
           {drawing && (
             <Result
               description={Math.round((drawing.columns[1]?.width ?? 0) / scale)}
               hidden={drawing.hidden}
             />
           )}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

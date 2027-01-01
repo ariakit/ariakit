@@ -70,3 +70,13 @@ test("lists the neighbors and marks the current one", async () => {
     .element(page.getByRole("option", { name: "Reading list" }))
     .toHaveAttribute("href", "#reading-list");
 });
+
+test("shows a surface on the current step only while it's open", async () => {
+  const trigger = page.getByRole("combobox", { name: "Switch section" });
+  const getSurface = () => getComputedStyle(trigger.element()).backgroundColor;
+  const transparent = /\/ 0\)$/;
+  expect(getSurface()).toMatch(transparent);
+  await trigger.click();
+  await page.getByRole("option", { name: "Areas" }).hover();
+  await expect.poll(getSurface).not.toMatch(transparent);
+});

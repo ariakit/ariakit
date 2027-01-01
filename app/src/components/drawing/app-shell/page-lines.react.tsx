@@ -126,7 +126,7 @@ export default function PageLinesSpread() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center sm:grid-cols-[minmax(0,1fr)_auto]">
+      <DrawingControls className="items-start sm:grid-cols-[minmax(0,1fr)_auto]">
         <p className="ak-ink-80 text-sm">
           Now make the window wider or narrower. The text keeps its size as long
           as it fits, and the full width always takes all the room.
@@ -134,15 +134,14 @@ export default function PageLinesSpread() {
         <Button
           $layer
           $border
+          $selectedInvert
           aria-pressed={shown}
           onClick={() => setShown(!shown)}
         >
           <ButtonSlot>
             <Columns4 />
           </ButtonSlot>
-          <ButtonLabel>
-            {shown ? "Hide the lines" : "Draw them over the page"}
-          </ButtonLabel>
+          <ButtonLabel>Draw them over the page</ButtonLabel>
         </Button>
       </DrawingControls>
       {shown && tracks && <PageLines tracks={tracks} active={active} />}

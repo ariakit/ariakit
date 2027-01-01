@@ -890,6 +890,66 @@ import { photo } from "./photo.ts";
     expect(docs.card).not.toContain("drawing");
   });
 
+  // The formatter adds it when another statement comes before the elements, and
+  // the site doesn't show it.
+  test("leaves out the semicolon after the elements that end a fence", async () => {
+    const { docs } = await build({
+      files: {
+        "app/src/recipes/card/index.mdx": `---
+title: Card
+---
+
+\`\`\`tsx "tone={tone}"
+const tone = "calm";
+
+<Card tone={tone} />;
+\`\`\`
+
+\`\`\`card.tsx
+const tone = "loud";
+
+<Card tone={tone}>Text</Card>;
+\`\`\`
+
+\`\`\`tsx
+const card = <Card />;
+\`\`\`
+`,
+        [card]:
+          repository[card]?.replace(
+            ` * <Card tone="loud">
+ *   Text
+ * </Card>`,
+            ` * const tone = "loud";
+ *
+ * <Card tone={tone} />;`,
+          ) ?? "",
+      },
+    });
+    expect(docs.card).toContain(`\`\`\`tsx "tone={tone}"
+const tone = "calm";
+
+<Card tone={tone} />
+\`\`\`
+
+\`\`\`card.tsx
+const tone = "loud";
+
+<Card tone={tone}>Text</Card>
+\`\`\`
+
+\`\`\`tsx
+const card = <Card />;
+\`\`\`
+`);
+    expect(docs["ui/card"]).toContain(`\`\`\`tsx
+const tone = "loud";
+
+<Card tone={tone} />
+\`\`\`
+`);
+  });
+
   test("names the examples that the text of a page shows", async () => {
     const { docs } = await build({
       files: {

@@ -21,6 +21,7 @@ export default function Example() {
       <Menu
         portal
         gutter={8}
+        shift="content"
         {...popover.jsx({
           $rounded: "lg",
           $innerRounded: true,

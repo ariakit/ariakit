@@ -47,11 +47,18 @@ export function Range({
   onChange,
 }: RangeProps) {
   const id = useId();
+  // The value keeps room for the one at either end. Otherwise, a shorter value
+  // can give the label room for one line less, which moves the slider.
+  const valueLength = Math.max(format(min).length, format(max).length);
   return (
     <div className="grid min-w-44 flex-1 gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-sm leading-5">
         <span id={id}>{label}</span>
-        <span aria-hidden className="ak-ink-70 font-mono text-xs tabular-nums">
+        <span
+          aria-hidden
+          className="ak-ink-70 text-end font-mono text-xs tabular-nums"
+          style={{ minWidth: `${valueLength}ch` }}
+        >
           {format(value)}
         </span>
       </div>

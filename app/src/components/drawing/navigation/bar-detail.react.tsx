@@ -16,7 +16,12 @@ import {
 import { FolderIcon, ListTodoIcon, UsersIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { Choice } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Hatch, Ink, Lines, Span, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, round, useMeasure, useWidth } from "../measure.ts";
@@ -107,7 +112,7 @@ export default function NavBarDetail() {
           </div>
         </Stage>
       </DrawingBox>
-      <DrawingControls className="items-center sm:grid-cols-[auto_minmax(0,1fr)]">
+      <DrawingControls className="items-start sm:grid-cols-[auto_minmax(0,1fr)]">
         <Choice
           label="Place of the bar"
           value={offset}
@@ -118,9 +123,9 @@ export default function NavBarDetail() {
           ]}
           onChange={setOffset}
         />
-        <p role="status" className="ak-ink-80 text-sm">
+        <DrawingStatus>
           {drawing && <Result {...drawing} offset={offset} scale={scale} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

@@ -16,7 +16,12 @@ import {
 import type { MouseEvent } from "react";
 import { useRef } from "react";
 import { Range } from "../controls.react.tsx";
-import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
+import {
+  Drawing,
+  DrawingBox,
+  DrawingControls,
+  DrawingStatus,
+} from "../drawing.react.tsx";
 import { Guide, Ink, Lines, Tag } from "../marks.react.tsx";
 import type { Box } from "../measure.ts";
 import { getBox, px, useMeasure } from "../measure.ts";
@@ -199,9 +204,9 @@ export default function TocReadingFigure() {
             });
           }}
         />
-        <p role="status" className="ak-ink-80 min-h-10 text-sm">
+        <DrawingStatus lines={3}>
           {drawing && <Result {...drawing} />}
-        </p>
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );
