@@ -7,6 +7,7 @@ import {
   getSliderLimits,
   getSliderMarks,
   getSliderRatio,
+  getSliderStepCount,
   getSliderValueAt,
 } from "./slider-value.ts";
 
@@ -131,6 +132,22 @@ test("getDefaultSliderFormat shows the difference between two steps", () => {
   expect(write(1 / 3, "any", 0, 0.5)).toBe("0.333");
   expect(write(1.0005, "any", 0.0005)).toBe("1.0005");
   expect(write(0, 1e-101)).toBe("0");
+});
+
+test("getSliderStepCount counts the steps that fit in the range", () => {
+  const count = (min: number, max: number, step: number | "any") =>
+    getSliderStepCount({ min, max, step });
+  expect(count(0, 100, 1)).toBe(100);
+  expect(count(0.5, 1, 0.0625)).toBe(8);
+  // In JavaScript, 0.3 / 0.1 is a little less than 3.
+  expect(count(0, 0.3, 0.1)).toBe(3);
+  expect(count(1700000000, 1700000000.2, 0.01)).toBe(20);
+  // The last value is 8.
+  expect(count(0, 10, 4)).toBe(2);
+  expect(count(0, 1, 5)).toBe(0);
+  expect(count(0, 5, "any")).toBe(0);
+  expect(count(5, 5, 1)).toBe(0);
+  expect(count(5, 0, 1)).toBe(0);
 });
 
 test("getSliderRatio stays between 0 and 1", () => {

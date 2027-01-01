@@ -20,6 +20,20 @@ When the track is thicker than a round thumb, the thumb moves inside it and keep
 
 A native range input is on top of the drawn parts, and its thumb covers the drawn one. So people grab the thumb that they see. Leave enough room for the marks: a ruler with a hundred lines needs a slider of about 25rem.
 
+## A few steps show their marks
+
+With 20 steps or fewer, a slider has a line under the track for each step. So people see how many values there are, and where the thumb will stop. With more steps, the lines would be too close to each other to help, so a slider has none until you ask for them.
+
+`marks` changes the look of the marks, removes them, or adds them to a slider with many steps:
+
+```tsx
+<Slider max={5} marks={{ $kind: "dots" }} />
+<Slider max={5} marks={false} />
+<Slider max={100} marks={{ step: 10 }} />
+```
+
+Dots need a track that is thicker than they are.
+
 ## The gap has the color of the page
 
 With `$split`, there’s a gap around the thumb, and the track seems to end before it. The gap is a ring in the color of the surface behind the slider. So don’t use it over a picture or a gradient, where people would see the ring.

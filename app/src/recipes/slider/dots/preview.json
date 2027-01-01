@@ -1,4 +1,4 @@
 {
   "title": "Dots in the Track",
-  "description": "Draws a dot in the track for each step with $kind set to dots in the marks prop, and the dots on the fill change their color so they stay visible. A format function gives each number a name, so people see and hear a word such as High. Use it for a few named steps, such as an effort or a quality, rather than a ruler, which is for many steps with numbers."
+  "description": "Draws a dot in the track for each step with $kind set to dots in the marks prop, and the dots on the fill change their color so they stay visible. A format function gives each number a name, so people see and hear a word such as High. Use it for a few named steps, such as an effort or a quality, rather than the lines under the track that a slider with few steps has by default."
 }

@@ -281,7 +281,7 @@ export const sliderMarks = cv({
       ruler: "ui-slider-marks--kind-ruler",
       dots: "ui-slider-marks--kind-dots",
     },
-    /** Keeps space for the text under the lines of a ruler. */
+    /** Keeps space for long lines in a ruler, and for the text under them. */
     $labels: "ui-slider-marks--labels",
   },
   defaultVariants: {
