@@ -1,0 +1,4 @@
+{
+  "title": "Icon-Only Buttons with Tooltips",
+  "description": "An inbox with round Button components in its top bar and square ones on a message, each with only an icon in a ButtonSlot, an aria-label, and a Tooltip with the same text. Notifications has an unread count in a floating ButtonSlot on its corner, and includes that count in its name. Use it for common actions in a small space, such as the bar of an app or a row of a list; prefer a visible label when the icon is not clear by itself."
+}

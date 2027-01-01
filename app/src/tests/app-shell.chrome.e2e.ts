@@ -230,10 +230,12 @@ for (const { name, from, entry } of [
       "aria-current",
       "page",
     );
+    // Sections can have pages with the same name, so find the entry by its
+    // state.
     const site = page.getByRole("navigation", { name: "Site" });
-    await expect(
-      site.getByRole("link", { name: entry, exact: true }),
-    ).toHaveAttribute("aria-current", "page");
+    await expect(site.locator("[aria-current='page']")).toHaveAccessibleName(
+      entry,
+    );
   });
 }
 

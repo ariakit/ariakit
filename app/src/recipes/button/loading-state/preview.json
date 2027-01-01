@@ -1,0 +1,4 @@
+{
+  "title": "Loading State",
+  "description": "A profile form whose Save button shows a spinner and Saving… during the request, and a check and Saved after it. $stack on ButtonSlot and ButtonLabel keeps all the icons and texts in one place, so the button keeps its width, accessibleWhenDisabled keeps the focus while a second press does nothing, and a status region announces the result. Use it for a button with an icon that waits for a server; without an icon, use Spinner in Place of the Label."
+}

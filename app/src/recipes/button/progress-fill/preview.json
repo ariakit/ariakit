@@ -1,0 +1,4 @@
+{
+  "title": "Progress That Fills the Button",
+  "description": "An app update card whose wide button fills from the start to the end while the update downloads. The button gets darker with $darken, and a Frame behind the text grows in width and brings the color back, so the text stays readable over both parts, a press cancels, and aria-description tells screen readers each quarter. Use it when the button is the main thing on a card or a screen; in a row of files, use Progress in the Button."
+}
