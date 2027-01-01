@@ -1,6 +1,7 @@
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
 import { getDocument, getWindow, isNode } from "@ariakit/utils";
 import * as React from "react";
+import { getElementScale } from "../utils/element-scale.ts";
 import { isVisible } from "../utils/scroll-container.ts";
 
 /**
@@ -216,12 +217,13 @@ export function useNavBarRange({
     // Measure from the root's content origin so page and root scrolling don't
     // change positions.
     const measure = () => {
-      // Rects include the CSS zoom of the root, unlike the lengths the pieces
-      // compare in CSS.
-      const zoom = root.currentCSSZoom || 1;
+      // Rects include CSS zoom and transforms, such as on an enlarged preview,
+      // unlike the lengths the pieces compare in CSS.
+      const scale = getElementScale(root).y;
       const rootRect = root.getBoundingClientRect();
-      const originTop = rootRect.top + (root.clientTop - root.scrollTop) * zoom;
-      const getOffset = (y: number) => (y - originTop) / zoom;
+      const originTop =
+        rootRect.top + (root.clientTop - root.scrollTop) * scale;
+      const getOffset = (y: number) => (y - originTop) / scale;
       rows = new Map();
       markers = [];
       barTops = new Map();

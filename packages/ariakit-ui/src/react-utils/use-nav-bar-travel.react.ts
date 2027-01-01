@@ -1,5 +1,6 @@
 import { getWindow } from "@ariakit/utils";
 import * as React from "react";
+import { getElementScale } from "../utils/element-scale.ts";
 
 type NavBarRef = React.RefObject<HTMLElement | null>;
 
@@ -41,16 +42,17 @@ function isSamePlace(a: NavBarPlace, b: NavBarPlace) {
  */
 function getPlace(root: HTMLElement, bar: HTMLElement): NavBarPlace | null {
   if (!bar.getClientRects().length) return null;
-  // Rects include the CSS zoom of the root, unlike the lengths that place the
-  // bar that travels in CSS.
-  const zoom = root.currentCSSZoom || 1;
+  // Rects include CSS zoom and transforms, such as on an enlarged preview,
+  // unlike the lengths that place the bar that travels in CSS.
+  const scale = getElementScale(root);
   const rootRect = root.getBoundingClientRect();
   const rect = bar.getBoundingClientRect();
   return {
-    x: (rect.left - rootRect.left) / zoom - root.clientLeft + root.scrollLeft,
-    y: (rect.top - rootRect.top) / zoom - root.clientTop + root.scrollTop,
-    width: rect.width / zoom,
-    height: rect.height / zoom,
+    x:
+      (rect.left - rootRect.left) / scale.x - root.clientLeft + root.scrollLeft,
+    y: (rect.top - rootRect.top) / scale.y - root.clientTop + root.scrollTop,
+    width: rect.width / scale.x,
+    height: rect.height / scale.y,
   };
 }
 

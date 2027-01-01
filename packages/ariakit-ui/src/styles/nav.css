@@ -118,6 +118,9 @@
   --nav-px: calc(var(--nav-py) + (1lh - 1cap) * 0.5);
   position: relative;
   isolation: isolate;
+  /* Nav compares this size with the box on the screen to find the scale of its
+     bar. */
+  box-sizing: border-box;
   /* Bars in top-level rows reach the navigation padding edge. */
   --nav-bar-gap: var(--ak-frame-padding);
   /* A navigation that covers a scroll area ends at its scrollbar. */
