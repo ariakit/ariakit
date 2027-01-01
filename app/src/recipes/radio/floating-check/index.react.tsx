@@ -1,3 +1,8 @@
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import {
+  Heading,
+  HeadingDescription,
+} from "@ariakit/ui/components/heading.ariakit.react";
 import {
   RadioCard,
   RadioCardCheck,
@@ -6,61 +11,72 @@ import {
   RadioCardLabel,
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
+import { useId } from "react";
+
+const light = { page: "bg-white", bar: "bg-gray-200", text: "bg-gray-300" };
+const dark = { page: "bg-gray-900", bar: "bg-gray-700", text: "bg-gray-600" };
 
 const themes = [
-  {
-    value: "system",
-    label: "System",
-    sidebar: "bg-gray-300",
-    content: "bg-linear-to-r from-white from-50% to-gray-900 to-50%",
-  },
-  {
-    value: "light",
-    label: "Light",
-    sidebar: "bg-gray-300",
-    content: "bg-white",
-  },
-  {
-    value: "dark",
-    label: "Dark",
-    sidebar: "bg-gray-700",
-    content: "bg-gray-900",
-  },
+  { value: "system", label: "System", halves: [light, dark] },
+  { value: "light", label: "Light", halves: [light] },
+  { value: "dark", label: "Dark", halves: [dark] },
 ];
 
 export default function Example() {
+  const headingId = useId();
   return (
-    // The width fits three columns, so the cards fill the row.
-    <RadioGroup
-      label="Theme"
-      defaultValue="system"
-      className="w-[24rem] max-w-full"
+    <Frame
+      $lighten
+      $border
+      $rounded="3xl"
+      $p={5}
+      render={<section aria-labelledby={headingId} />}
+      className="grid w-[26rem] max-w-full gap-5 shadow-lg"
     >
-      {/* The checks hang over the top of each card, so the rows take a larger
-          gap when the cards wrap. */}
-      <RadioCardGrid $minItemSize="6rem" $gap="lg">
-        {themes.map((theme) => (
-          <RadioCard
-            key={theme.value}
-            value={theme.value}
-            $orientation="vertical"
-            $p={2}
-          >
-            <RadioCardCheck $floating />
-            <RadioCardContent className="gap-2">
-              {/* A drawing of the theme. The label names it. */}
-              <span
-                aria-hidden
-                className="ak-edge-10 grid aspect-video grid-cols-[1fr_3fr] overflow-clip rounded-md border"
-              >
-                <span className={theme.sidebar} />
-                <span className={theme.content} />
-              </span>
-              <RadioCardLabel>{theme.label}</RadioCardLabel>
-            </RadioCardContent>
-          </RadioCard>
-        ))}
-      </RadioCardGrid>
-    </RadioGroup>
+      <div className="grid gap-1">
+        <Heading $level={4} id={headingId}>
+          Appearance
+        </Heading>
+        <HeadingDescription className="text-sm">
+          System follows the setting of your device.
+        </HeadingDescription>
+      </div>
+      <RadioGroup aria-label="Theme" defaultValue="system">
+        {/* The width fits three columns, so the cards fill the row. The checks
+            hang over the top of each card, so the rows take a larger gap when
+            the cards wrap. */}
+        <RadioCardGrid $minItemSize="6rem" $gap="lg">
+          {themes.map((theme) => (
+            <RadioCard
+              key={theme.value}
+              value={theme.value}
+              $orientation="vertical"
+              $p={2}
+            >
+              <RadioCardCheck $floating />
+              <RadioCardContent className="gap-2">
+                {/* A drawing of the theme. The label names it. */}
+                <span
+                  aria-hidden
+                  className="flex aspect-4/3 overflow-clip rounded-md border border-gray-500/40"
+                >
+                  {theme.halves.map((half) => (
+                    <span
+                      key={half.page}
+                      className={`${half.page} grid flex-1 content-start gap-1.5 p-2`}
+                    >
+                      <span className={`${half.bar} h-3 rounded-xs`} />
+                      <span className={`${half.text} h-1 rounded-full`} />
+                      <span className={`${half.text} h-1 w-2/3 rounded-full`} />
+                    </span>
+                  ))}
+                </span>
+                <RadioCardLabel>{theme.label}</RadioCardLabel>
+              </RadioCardContent>
+            </RadioCard>
+          ))}
+        </RadioCardGrid>
+      </RadioGroup>
+    </Frame>
   );
 }

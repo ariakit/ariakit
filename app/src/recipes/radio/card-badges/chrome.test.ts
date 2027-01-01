@@ -7,9 +7,12 @@ test("reads the badge after the plan name and the price as a description", async
   await expect.element(pro).toBeChecked();
   await expect
     .element(pro)
-    .toHaveAccessibleDescription("$12 per month. For growing teams.");
+    .toHaveAccessibleDescription("$12 per month 20 projects, 50 GB");
   await group.getByText("Team").click();
   await expect
     .element(group.getByRole("radio", { name: "Team" }))
     .toBeChecked();
+  await expect
+    .element(page.getByRole("button", { name: "Continue with Team" }))
+    .toBeVisible();
 });

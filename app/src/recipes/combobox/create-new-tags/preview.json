@@ -1,4 +1,5 @@
 {
   "title": "Create New Tags",
-  "description": "The keywords of a blog post as tags, with popular keywords as suggestions and an option that creates a new one from the text. A comma ends a keyword, letters become lowercase so that a keyword is never there twice, and the field stops at five. Use it when people can make up their own values, and use Recipients as Tags when a value has to be an address or a person."
+  "description": "The keywords of a blog post as tags, with popular keywords as suggestions and an option that creates a new one from the text. A comma ends a keyword, letters become lowercase so that a keyword is never there twice, and the field stops at five. Use it when people can make up their own values, and use Recipients as Tags when a value has to be an address or a person.",
+  "width": "26rem"
 }

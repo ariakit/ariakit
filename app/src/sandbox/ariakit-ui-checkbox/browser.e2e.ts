@@ -37,6 +37,19 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     });
   });
 
+  // A row has no surface at rest, so only its hover shows the whole row.
+  test("shows hover on a done row @visual", async ({ page, visual }) => {
+    await forEachColorSchemeOf(page, ["Card rows"], async (colorScheme) => {
+      const box = page.getByRole("article", { name: "Card rows" });
+      await hoverOver(box.getByText("Done task", { exact: true }));
+      await visual(
+        getCapture(box, colorScheme, {
+          item: "ariakit-ui-checkbox/row-hover",
+        }),
+      );
+    });
+  });
+
   // High contrast raises the edge floor, and hover still darkens the fill.
   test("shows hover on a checked box in high contrast @visual", async ({
     page,

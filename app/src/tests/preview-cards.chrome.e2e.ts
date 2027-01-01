@@ -591,7 +591,7 @@ test("inline preview cards give size containers their widths when the client rou
 test("inline preview cards keep their examples in place when heights change", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1322, height: 900 });
+  await page.setViewportSize({ width: 1480, height: 900 });
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const slots = page.getByRole("region", { name: "Slots" });
   const composer = page.getByRole("region", { name: "Auto-Growing Textarea" });
@@ -622,6 +622,18 @@ test("inline preview cards keep their examples in place when heights change", as
   const getComposer = () => measure(composer, messages);
   const getSlots = () =>
     measure(slots, slots.getByRole("textbox", { name: "Email" }));
+
+  // Both examples are about as tall, so give the Slots example more height.
+  const slotsViewport = await getPreviewViewport(slots);
+  await slotsViewport.evaluate((element) => {
+    // Islands and slots wrap the example without boxes, next to styles.
+    const example = [...element.querySelectorAll("*")].find((child) => {
+      const { display } = getComputedStyle(child);
+      return display !== "contents" && display !== "none";
+    });
+    if (!(example instanceof HTMLElement)) throw new Error("No example");
+    example.style.minHeight = "38rem";
+  });
 
   // The new messages bring the composer card to the height of the row, which
   // the Slots card sets.

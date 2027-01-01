@@ -1,4 +1,4 @@
 {
   "title": "Switch Cards",
-  "description": "Sets $mark=\"switch\" on each CheckboxCard, which gives the input the switch role and the CheckboxCardCheck after the content its switch mark, so that a switch shows at the end of a row with an icon and a description, and the whole card toggles it. Use it for a list of settings that needs more emphasis than the plain rows of Switch."
+  "description": "Tiles that control the devices of a room, made of vertical CheckboxCard elements in a CheckboxCardGrid. $mark=\"switch\" on each card gives the input the switch role and its CheckboxCardCheck the switch mark, which sits across from an icon, and the whole tile toggles it. Each CheckboxCardDescription tells the state of its device, and a role=\"status\" count tells how many are on. Use it for a few controls that people scan and press often, and use the plain rows of Switch for a longer list of settings."
 }

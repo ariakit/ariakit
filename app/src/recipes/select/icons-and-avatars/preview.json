@@ -1,4 +1,5 @@
 {
   "title": "Icons and Avatars",
-  "description": "The status and the assignee of a task as two selects with a picture in the button and in each option: a status icon in its color, and a photo or initials in a box slot. The people also have a second line, such as their open tasks, that only shows in the list. Use it when a picture helps people find an option, or when they need a detail to choose between options."
+  "description": "The status and the assignee of a task as two selects with a picture in the button and in each option: a status icon in its color, and a photo or initials in a box slot. The people also have a second line, such as their open tasks, that only shows in the list. Use it when a picture helps people find an option, or when they need a detail to choose between options.",
+  "width": "26rem"
 }

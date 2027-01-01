@@ -78,7 +78,10 @@ export interface CheckboxFieldProps
  * `CheckboxDescription` lands under the `CheckboxLabel`. The label text names
  * the checkbox, and the description describes it before any `aria-describedby`
  * passed to the field. Variant props style the row; every other prop reaches
- * the input, such as `$mark="switch"` to make a switch.
+ * the input, such as `$mark="switch"` to make a switch. With its check mark,
+ * the field suits a conventional form, between other fields. In a layout, such
+ * as for filters or a list of tasks, use a `CheckboxCard`, also with
+ * `$kind="row"`, or a switch. These also work in a conventional form.
  * @example
  * <CheckboxField name="updates">
  *   <CheckboxLabel>Email updates</CheckboxLabel>
@@ -173,13 +176,22 @@ const CheckboxCardMarkContext = React.createContext<CheckboxMark>(undefined);
  * `CheckboxCardCheck`, and `$mark="switch"` also sets the `switch` role on the
  * input by default. A checked card gets a tinted surface, so it looks selected.
  * Without a `CheckboxCardCheck`, the edge of the checked card gets a second
- * pixel. For rows of settings inside a card, use `CheckboxField` with
+ * pixel. With `$kind="row"`, the card has no edge and no surface at rest, for a
+ * list that people tick off, and `$strike` draws a line through a done label.
+ * For rows of settings inside a card, use `CheckboxField` with
  * `$mark="switch"`.
  * @example
  * <CheckboxCard name="updates">
  *   <CheckboxCardCheck />
  *   <CheckboxCardLabel>Email updates</CheckboxCardLabel>
  * </CheckboxCard>
+ * @example
+ * <CheckboxList $gap={0}>
+ *   <CheckboxCard name="tasks" value="chairs" $kind="row" $strike>
+ *     <CheckboxCardCheck />
+ *     <CheckboxCardLabel>Set out the chairs</CheckboxCardLabel>
+ *   </CheckboxCard>
+ * </CheckboxList>
  */
 export function CheckboxCard({ children, $mark, ...props }: CheckboxCardProps) {
   const [variantProps, rest] = splitProps(props, checkboxCard);

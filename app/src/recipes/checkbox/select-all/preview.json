@@ -1,4 +1,5 @@
 {
-  "title": "Select All",
-  "description": "Builds a parent All data checkbox that controls child CheckboxField items kept in one array with CheckboxProvider, showing checked=\"mixed\" when only some items are checked and listing the items in aria-controls. A click in the mixed state checks all items, and the next click clears them. Use it when one checkbox must check or clear a whole list and reflect its partial state."
+  "title": "Select All in a Table",
+  "description": "A table of activity notifications with a row for each event and a column of checkboxes for each channel. The All events row checks or clears its whole column, shows checked=\"mixed\" while only some events are checked, and lists the checkboxes that it changes in aria-controls. One CheckboxProvider keeps the values of all rows in one array, aria-labelledby names each Checkbox after its row and its column, and a label covers each cell, so a click anywhere in the cell works. Use it for settings that cross two lists, and use Row Selection with Bulk Actions when people pick rows to act on them.",
+  "width": "28rem"
 }
