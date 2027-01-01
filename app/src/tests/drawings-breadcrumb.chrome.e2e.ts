@@ -11,6 +11,7 @@ import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectHeard } from "./drawings-heard.e2e-helper.ts";
 import {
   expectReadableLabels,
   getLabels,
@@ -102,5 +103,49 @@ for (const fontSize of [16, 20]) {
       await room.press(key);
       await expectReadableLabels(page, figure, 2);
     }
+  });
+}
+
+const heardName = "What a screen reader reads for each step";
+
+test("the breadcrumb drawing says what the browser gives for each step", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const figure = await showDrawing(page, heardName);
+  const line = figure
+    .getByRole("list", { name: "Steps" })
+    .getByRole("listitem");
+  const workspace = figure.locator("[href$=workspace]");
+  const category = figure.getByText("Teams", { exact: true }).first();
+  const link = figure.locator("[href$=marketing]");
+  const current = figure.locator("[aria-current=page]");
+  await expect(line).toHaveCount(4);
+  await expectHeard(line.nth(0), workspace, ["Workspace", "link"]);
+  await expectHeard(line.nth(1), category, ["Teams", "text"]);
+  await expectHeard(line.nth(2), link, ["Marketing and communication", "link"]);
+  await expectHeard(line.nth(3), current, ["Budget", "text", "current page"]);
+  await expect(current).toHaveAttribute("aria-current", "page");
+  // The page cuts the name that the line has in full.
+  const isCut = await link
+    .locator(".ui-breadcrumb-label--truncate")
+    .evaluate((label) => label.scrollHeight > label.clientHeight);
+  expect(isCut).toBe(true);
+  // Without a label, the icon has no name.
+  await figure.getByRole("switch", { name: "aria-label" }).uncheck();
+  await expectHeard(line.nth(0), workspace, ["no name", "link"]);
+  // The drawing adds no landmark to the page.
+  await expect(figure.getByRole("navigation")).toHaveCount(0);
+});
+
+for (const width of [1280, 320]) {
+  test(`each step of the breadcrumb drawing has a number at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    const figure = await showDrawing(page, heardName);
+    await expectReadableLabels(page, figure, 4);
+    await expect(getLabels(figure)).toHaveText(["1", "2", "3", "4"]);
   });
 }

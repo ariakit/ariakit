@@ -4,6 +4,7 @@ icon: plus
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import DisclosureFocusDetail from "#app/components/drawing/disclosure/focus-detail.react.tsx";
 import P1, { source as s1 } from "./one-open/preview.astro";
 
 ## When to use it
@@ -32,6 +33,10 @@ Closed content stays in the page, but hidden, so a form in it keeps its values. 
 
 ## Accessibility
 
-- **State:** the button has `aria-expanded`, so screen readers can announce whether the content is open. Keep the same text on the button in both states. If it changes to Hide answer, people hear the state twice, and the two can seem to conflict.
-- **Keyboard:** people reach the button with the Tab key, and press it with Enter or Space. The focus stays on the button, so put the content right after it.
+Enter and Space open and close the content, and the focus stays on the button. The button has `aria-expanded`, so screen readers can announce whether the content is open. Try the keys to see where they go and what people hear. Each screen reader has its own words and order.
+
+<DisclosureFocusDetail client:visible />
+
 - **Heading:** when the button is the title of a section, put it in a heading, as in the code above. Screen reader users can then find the section in the list of headings.
+- **Text of the button:** keep it the same in both states. If it changes to Hide answer, people hear the state twice, and the two can seem to conflict.
+- **Place of the content:** the focus stays on the button, and nothing tells people where the content is, so put it right after the button.

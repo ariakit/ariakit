@@ -12,6 +12,11 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  expectBrowserHeard,
+  getHeard,
+  showHeardDrawing,
+} from "./drawings-heard.e2e-helper.ts";
+import {
   expectReadableLabels,
   getLabels,
   showDrawing,
@@ -170,3 +175,45 @@ for (const fontSize of [16, 20]) {
     expect(await getSpaceBelowRows(guide)).toBeGreaterThan(0);
   });
 }
+
+test("the list drawing says what the browser gives for each row", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/list/");
+  const figure = await showHeardDrawing(page, "What a screen reader reads");
+  const images = figure.getByRole("img");
+  // The marker with an icon isn't an image for a screen reader.
+  await expect(images).toHaveCount(2);
+  const getText = (text: string) =>
+    figure.locator("[data-part=text]").filter({ hasText: text });
+  const lines = [
+    { element: images.nth(0), heard: ["Checked", "image"] },
+    { element: getText("Run the tests"), heard: ["Run the tests", "text"] },
+    {
+      element: images.nth(1),
+      heard: ["Unchecked", "image", "40% complete"],
+    },
+    { element: getText("Build the app"), heard: ["Build the app", "text"] },
+    { element: getText("Publish it"), heard: ["Publish it", "text"] },
+  ];
+  expect(await getHeard(figure)).toEqual(lines.map(({ heard }) => heard));
+  for (const { element, heard } of lines) {
+    await expectBrowserHeard(element, heard);
+  }
+});
+
+test("the rows of the list drawing fit on a narrow screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/list/");
+  const figure = await showHeardDrawing(page, "What a screen reader reads");
+  const parts = figure.locator("[data-heard]:visible, [data-part=text], p");
+  await expect(parts).toHaveCount(11);
+  for (const part of await parts.all()) {
+    const box = await part.boundingBox();
+    if (!box) throw new Error("The part doesn't show");
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+});
