@@ -2,18 +2,18 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 test("hides the separator before a segment while it is checked", async () => {
-  // Day is checked at first, so the separator after it already hides.
-  const month = page.getByRole("radio", { name: "Month" });
+  // Week is checked at first, so the separators on its sides already hide.
+  const year = page.getByRole("radio", { name: "Year" });
   // The input fills its card, which follows the separator.
-  const mark = month.element().parentElement?.previousElementSibling;
+  const mark = year.element().parentElement?.previousElementSibling;
   if (!(mark instanceof HTMLElement))
-    throw new Error("Missing separator before Month");
+    throw new Error("Missing separator before Year");
   await expect.element(mark).toHaveAttribute("aria-hidden", "true");
   await expect.element(mark).toHaveStyle("opacity: 1");
-  await month.click();
-  await expect.element(month).toBeChecked();
+  await page.getByRole("radio", { name: "Month" }).click();
+  await expect.element(mark).toHaveStyle("opacity: 0");
   // The click leaves the pointer on Month, which would also hide the mark, so
-  // hover another segment. Day is no longer checked, so the mark after it
+  // hover another segment. Week is no longer checked, so the mark before it
   // shows, and hiding it again on hover crosses its whole transition.
   const day = page.getByRole("radio", { name: "Day" });
   const dayMark = day.element().parentElement?.nextElementSibling;
@@ -30,7 +30,6 @@ test("skips the disabled segment with the arrow keys", async () => {
     .element(page.getByRole("radio", { name: "Year" }))
     .toBeDisabled();
   await userEvent.tab();
-  await userEvent.keyboard("{ArrowRight}");
   await userEvent.keyboard("{ArrowRight}");
   await expect
     .element(page.getByRole("radio", { name: "Month" }))
@@ -52,4 +51,11 @@ test("puts a hidden separator before each segment after the first", () => {
       "true",
     );
   }
+});
+
+test("shows the distance of the checked range", async () => {
+  const status = page.getByRole("status");
+  await expect.element(status).toMatchTextContent("24.6 km");
+  await page.getByRole("radio", { name: "Month" }).click();
+  await expect.element(status).toMatchTextContent("88.1 km");
 });

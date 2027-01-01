@@ -1,4 +1,5 @@
 {
   "title": "With Avatars",
-  "description": "Two reviewer badges with an Avatar in a box BadgeSlot beside each name. The slot sizes the initials and BadgeLabel holds the name. Use it to show who took part in a task in a small space."
+  "description": "Two reviewer badges with an Avatar in a box BadgeSlot beside each name. The slot sizes the initials and BadgeLabel holds the name. Use it to show who took part in a task in a small space.",
+  "width": "16rem"
 }

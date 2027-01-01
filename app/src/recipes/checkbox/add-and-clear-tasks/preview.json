@@ -1,0 +1,4 @@
+{
+  "title": "Add and Clear Tasks",
+  "description": "A to-do list with a field that adds tasks and a button that clears the done ones and then offers Undo. Each task is a CheckboxCard with $kind=\"row\" and $strike, with a CheckboxCardCheck at the start and an optional time in a text CheckboxCardSlot at the end, so the whole row takes the click and shows the hover, and a done task fades with a line through it. The list keeps room for six rows, so the card keeps its size while tasks come and go. Use it when people write their own list, and use Checklist Rows for a fixed list that they only tick off."
+}

@@ -1,4 +1,5 @@
 {
   "title": "Photo Change with Preview",
-  "description": "A profile photo with a camera icon in an AvatarSlot, where a click on the photo or on the button opens the file picker. AvatarImage shows the chosen file from an object URL before any upload, and a status message says its name. Use it in account settings and profile forms, where people replace their own photo."
+  "description": "A profile photo with a camera icon in an AvatarSlot, where a click on the photo or on the button opens the file picker. AvatarImage shows the chosen file from an object URL before any upload, and a status message says its name. Use it in account settings and profile forms, where people replace their own photo.",
+  "width": "16rem"
 }

@@ -100,20 +100,17 @@ export interface AppHeading {
   plus?: boolean;
 }
 
-/** A column count of the gallery grid with more than one column. */
-export type AppGalleryColumns = 2 | 3 | 4;
-
-/**
- * The place of a tile in the gallery grid for each column count with more than
- * one column. With one column, each tile takes its own row.
- */
+/** The place of a tile in the gallery grid. See `gallery-tiles.ts`. */
 export interface AppGalleryTile {
   /** The number of the tile in the gallery, from 1. */
   number: number;
-  /** The number of columns that the tile spans. */
-  spans: Record<AppGalleryColumns, number>;
-  /** The column that the tile starts in, from 1. */
-  columns: Record<AppGalleryColumns, number>;
+  /**
+   * The number of columns that the tile spans at each step of the width of the
+   * gallery, by the step. In a narrower gallery, each tile takes its own row.
+   */
+  spans: Map<number, number>;
+  /** Whether people can resize the preview in the tile. */
+  resizable: boolean;
 }
 
 /**
@@ -151,8 +148,8 @@ export interface AppExample {
   fullscreen?: boolean;
   /** Whether the card is a tile of a gallery grid. */
   tile?: boolean;
-  /** Whether the card takes a whole row, with `class="col-span-full"`. */
-  wide?: boolean;
+  /** The width at which the example looks best, such as `28rem`. */
+  width?: string;
 }
 
 /**

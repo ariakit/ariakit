@@ -18,17 +18,14 @@ test("tells why the necessary cookies stay on", async () => {
   await expect.element(necessary).toBeChecked();
 });
 
-test("toggles the other categories", async () => {
+test("toggles the other categories and allows all of them", async () => {
   const group = page.getByRole("group", { name: "Cookies" });
-  await expect
-    .element(group.getByRole("checkbox", { name: "Analytics" }))
-    .toBeChecked();
-  await group.getByText("Marketing").click();
-  await expect
-    .element(group.getByRole("checkbox", { name: "Marketing" }))
-    .toBeChecked();
-  await group.getByText("Analytics").click();
-  await expect
-    .element(group.getByRole("checkbox", { name: "Analytics" }))
-    .not.toBeChecked();
+  const preferences = group.getByRole("checkbox", { name: "Preferences" });
+  const analytics = group.getByRole("checkbox", { name: "Analytics" });
+  await group.getByText("Preferences").click();
+  await expect.element(preferences).not.toBeChecked();
+  await expect.element(analytics).not.toBeChecked();
+  await page.getByRole("button", { name: "Allow all" }).click();
+  await expect.element(preferences).toBeChecked();
+  await expect.element(analytics).toBeChecked();
 });

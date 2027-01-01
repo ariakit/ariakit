@@ -490,14 +490,36 @@
     }
   }
 
+  /* Finished content fades. The mark keeps its color to show the state. */
+  &:where(.ui-choice-card--strike) {
+    @variant ui-checked-within {
+      --choice-strike: 1;
+    }
+
+    /* Query the card's flag, as for a centered $off box, so a :has() doesn't
+       come before the child selector. */
+    & > :not(.ui-choice, input) {
+      @container style(--choice-strike: 1) {
+        @apply ak-ink-60;
+      }
+    }
+  }
+
+  &:where(.ui-choice-card--box) {
+    align-content: flex-start;
+
+    & input {
+      @apply sr-only;
+    }
+  }
+
   /* The surface of a card. The segmented kind paints the thumb of its group
-     instead. */
+     instead, and a row has no surface. */
   &:where(.ui-choice-card--surface) {
     /* Without a mark, an inset ring adds a second edge pixel to the selected
        card, so its state doesn't rest on color alone. The ring takes no
        space. */
     @apply inset-ring-(--ak-edge);
-    align-content: flex-start;
 
     &:not(:has(:is(.ui-choice-card-check))) {
       @variant ui-checked-within {
@@ -520,15 +542,18 @@
         @apply ak-edge-brand ak-edge-raw;
       }
     }
+  }
+}
 
-    & input {
-      @apply sr-only;
-    }
+@utility ui-choice-card-label {
+  /* The card sets the flag with $strike. See ui-choice-card. */
+  @container style(--choice-strike: 1) {
+    text-decoration-line: line-through;
   }
 }
 
 @utility ui-choice-card-label--grow {
-  .ui-choice-card--surface > & {
+  .ui-choice-card--box > & {
     @variant ui-base {
       /* The row wraps to fit a direct description. Flex wraps before shrinking,
          so a zero basis keeps the label with its slots while its text wraps or

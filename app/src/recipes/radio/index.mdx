@@ -8,6 +8,15 @@ components: [radio]
 import SegmentsDetail from "#app/components/drawing/radio/segments-detail.react.tsx";
 import SpacingDetail from "#app/components/drawing/radio/spacing-detail.react.tsx";
 
+## The look depends on the place
+
+A `RadioField` is a small circle with text. It looks right in a conventional form, such as the reply to an invitation, between fields with labels of their own. The cells of a table also give a small circle its place. Anywhere else, such as in a panel or a toolbar, it looks lost, because nothing in it fills the space. Use one of these there:
+
+- **Segments** for a few short options that change what shows next to them, such as a view, a range, or a sort order.
+- **Cards** for options that people compare, such as plans, or that show better than they read, such as colors.
+
+What counts is how the screen looks, and not the `form` element. The sort order of a list is still a segmented control when a `form` holds it. It also doesn’t work the other way around: segments and cards look right in a conventional form too, so use them there when they help, such as cards for the ways to ship an order.
+
 ## The label keeps its distance
 
 A radio group has two spaces. The space below the label is larger than the space between the radios, so people see that the label belongs to all of them. `$gap` on `RadioGroup` sets both: the radios in a `RadioList` or a `RadioCardGrid` take two thirds of it. Cards and radios with descriptions are heavier, so a size such as `md` gives them one step more.
@@ -41,6 +50,8 @@ With `$kind="segmented"` on the group and on each `RadioCard`, the options are s
 
 The text of the checked segment is heavier. `RadioCardLabel` keeps enough room for the heavy text in each segment, so nothing moves when the pick changes.
 
+In a card with padding, the corners of the control follow the corners of the card. To keep round ends there, set `$forceRounded` next to `$rounded="full"`.
+
 A control that doesn’t fit scrolls like a row of the [Carousel](/react/recipes/carousel/) recipe. The segments fade at its ends, and with a mouse, buttons show there. To fill the container instead, set `$layout="stretch"`. Then all segments have the same width, and a label that’s too long is cut off.
 
 ## Accessibility
@@ -50,6 +61,7 @@ A control that doesn’t fit scrolls like a row of the [Carousel](/react/recipes
 - **Text in a card:** all of it is the name of the radio, also a badge or a price. Only a `RadioCardDescription` is read after the name. Hide a picture that shows the same as the label, and give a card with only a color or an icon an `aria-label`.
 - **Icon-only segments:** also show the name in a tooltip, on hover and on keyboard focus.
 - **More states:** the mark or the wider edge shows only the pick. Tell every other state in words, such as a wrong answer or the reason why an option is disabled.
-- **A field for one option:** put it after the group, and not inside it, because the arrow keys would skip it. Make its option the last one, so the field is next to it. Leave the focus on the radio when the field shows, because a move of the focus [can confuse people](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html).
+- **In a table:** give the radios of a row the same `name`, and leave out the `RadioGroup`. The browser then checks one of them, and the arrow keys stay in the row. Put the `id` of the row header and of the column header in the `aria-labelledby` of each radio, such as for “Orders View”. A `label` that covers the cell makes the small circle easy to hit.
+- **A field about the choice:** put it after the group, and not inside it, because the arrow keys would skip it. Keep it in its place and change only its label, as the Follow-Up Field example does, so nothing moves. If it shows for one option only, make that option the last one, and leave the focus on the radio, because a move of the focus [can confuse people](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html).
 - **Questions in steps:** when Next replaces the question together with the button, move the focus into the new question. Otherwise, it goes back to the start of the page.
 - **Results:** show the result of a poll or a quiz in an element with `role="status"`, so a screen reader reads it. Keep the button that sends the answer focusable while it’s disabled.

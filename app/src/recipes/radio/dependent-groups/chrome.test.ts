@@ -26,7 +26,7 @@ test("books a time and clears it when the day changes", async () => {
     name: "Time on Tuesday, 3 November",
   });
   await expect
-    .element(page.getByRole("button", { name: "Book" }))
+    .element(page.getByRole("button", { name: "Pick a time" }))
     .toBeDisabled();
   await times.getByText("14:00").click();
   await expect
@@ -43,6 +43,6 @@ test("books a time and clears it when the day changes", async () => {
     .element(wednesday.getByRole("radio", { name: "11:00" }))
     .not.toBeChecked();
   await expect
-    .element(page.getByRole("button", { name: "Book" }))
+    .element(page.getByRole("button", { name: "Pick a time" }))
     .toBeDisabled();
 });

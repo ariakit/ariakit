@@ -1,4 +1,5 @@
 {
   "title": "Filter and Sort a List",
-  "description": "Two selects above a list, outside of a form: one filters the rows by several values at once, and the other one sorts them. Without a ComboboxField, a ComboboxSelect looks like a button, and aria-label names it. An array as the selected value keeps the popup open while people pick, and each option shows how many rows it has. Use it for filters, sorting, or view options in a toolbar, and use the main Select for a field in a form."
+  "description": "Two selects above a list, outside of a form: one filters the rows by several values at once, and the other one sorts them. Without a ComboboxField, a ComboboxSelect looks like a button, and aria-label names it. An array as the selected value keeps the popup open while people pick, and each option shows how many rows it has. Use it for filters, sorting, or view options in a toolbar, and use the main Select for a field in a form.",
+  "width": "36rem"
 }

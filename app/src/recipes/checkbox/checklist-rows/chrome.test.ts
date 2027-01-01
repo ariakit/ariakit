@@ -19,3 +19,14 @@ test("checks a task with a click on its row and counts it", async () => {
   await expect.element(chairs).not.toBeChecked();
   await expect.element(status).toHaveTextContent("1 of 4 done");
 });
+
+test("takes a click anywhere on the row and strikes a done task", async () => {
+  const cash = page.getByRole("checkbox", { name: "Count the cash drawer" });
+  const label = page.getByText("Count the cash drawer");
+  const row = page.elementLocator(label.element().closest("label")!);
+  await expect.element(label).toHaveStyle("text-decoration-line: none");
+  // The space above the text, near the corner.
+  await row.click({ position: { x: 60, y: 3 } });
+  await expect.element(cash).toBeChecked();
+  await expect.element(label).toHaveStyle("text-decoration-line: line-through");
+});

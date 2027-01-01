@@ -67,13 +67,12 @@ import s3 from "nextjs/pages/tabs/nextjs?source";
   expect(getFrontmatter(code)).toEqual({
     examples,
     tileExamples: examples,
-    wideExamples: [],
   });
   expect(code.match(/gallery: true/g)).toHaveLength(4);
   expect(code.match(/tile: true/g)).toHaveLength(4);
 });
 
-test("lists the tiles of a grid and the cards that take a whole row", async () => {
+test("lists the tiles of a grid", async () => {
   const code = await compile(`
 import PreviewCard from "#app/components/preview-card.astro";
 import PreviewGrid from "#app/components/preview-grid.astro";
@@ -84,14 +83,13 @@ import { source as s2 } from "#app/recipes/combobox-group/preview.astro";
 <PreviewCard source={s0} />
 
 <PreviewGrid>
-  <PreviewCard source={s1} class="col-span-full" />
+  <PreviewCard source={s1} />
   <PreviewCard source={s2} />
 </PreviewGrid>
 `);
   expect(getFrontmatter(code)).toEqual({
     examples: ["tooltip", "tooltip/shortcuts", "combobox-group"],
     tileExamples: ["tooltip/shortcuts", "combobox-group"],
-    wideExamples: ["tooltip/shortcuts"],
   });
   expect(code.match(/gallery: true/g)).toHaveLength(3);
   expect(code.match(/tile: true/g)).toHaveLength(2);
@@ -104,7 +102,7 @@ import { source as s0 } from "./preview.astro";
 import P1, { source as s1 } from "../../plus/recipes/tooltip/steps/preview.astro";
 import { source as s2 } from "#app/plus/recipes/tooltip/wide/preview.astro";
 
-<PreviewCard source={s2} class="col-span-full" />
+<PreviewCard source={s2} />
 
 <PreviewGrid>
   <PreviewCard source={s0} />
@@ -119,7 +117,6 @@ test("lists the examples of the Plus folder with their recipe", async () => {
   expect(getFrontmatter(code)).toEqual({
     examples: ["tooltip/wide", "tooltip", "tooltip/steps"],
     tileExamples: ["tooltip", "tooltip/steps"],
-    wideExamples: ["tooltip/wide"],
   });
 });
 
@@ -128,7 +125,6 @@ test("leaves out the examples of the Plus folder without access", async () => {
   expect(getFrontmatter(code)).toEqual({
     examples: ["tooltip"],
     tileExamples: ["tooltip"],
-    wideExamples: [],
   });
   // Without the imports too, because nothing can resolve them.
   expect(code).not.toContain("plus/");
@@ -149,7 +145,6 @@ import s0 from "nextjs/pages/tabs/nextjs?source";
   expect(getFrontmatter(code)).toEqual({
     examples: ["tabs/nextjs"],
     tileExamples: [],
-    wideExamples: [],
   });
 });
 
