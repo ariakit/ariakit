@@ -103,14 +103,18 @@ jobs:
           retention-days: 1
 
   systems:
-    name: Run the program (${{ matrix.os }})
+    name: Run the program (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: pack
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.all-systems && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
+        # The oldest version that the program supports, the newest LTS, and the
+        # newest version. Renovate does not read a matrix, so "22" changes only
+        # by hand, together with `engines` in packages/ariakit/package.json.
+        node: ["22", "lts/*", latest]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -127,31 +131,11 @@ jobs:
         with:
           name: cli-package
 
-      # Test the oldest supported version, the active LTS, and the newest Node
-      # sequentially on one runner per OS so release PRs use one macOS slot.
-      - name: Set up Node 22
+      - name: Set up Node ${{ matrix.node }}
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: ${{ matrix.node }}
 
-      - name: Run the program from an empty folder (Node 22)
-        timeout-minutes: 5
-        run: node packages/ariakit/src/test-package.ts ariakit.tgz
-
-      - name: Set up Node 24
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-
-      - name: Run the program from an empty folder (Node 24)
-        timeout-minutes: 5
-        run: node packages/ariakit/src/test-package.ts ariakit.tgz
-
-      - name: Set up Node latest
-        uses: actions/setup-node@v7
-        with:
-          node-version: latest
-
-      - name: Run the program from an empty folder (Node latest)
+      - name: Run the program from an empty folder
         timeout-minutes: 5
         run: node packages/ariakit/src/test-package.ts ariakit.tgz
