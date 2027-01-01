@@ -65,14 +65,20 @@ function getTargets(store: KeyStore, orientation: KeyOrientation) {
 }
 
 export interface ReadKeyMovesParams {
-  /** The store of the group, such as the one of a tab list or a toolbar. */
+  /** The store of the group, such as the one of a tab list or a menu. */
   store: KeyStore;
   stage: HTMLElement;
   orientation: KeyOrientation;
   /**
+   * The element that the keys start from. Set it when it's not the active item
+   * of the store, such as the input of a combobox. By default, it's the active
+   * item.
+   */
+  active?: Element | null;
+  /**
    * The ID of the item that each key goes to, by the name of the key. Set it
-   * when some of the keys do something else, such as Home and End in the open
-   * menu of a menubar. By default, it has the two arrow keys of the
+   * when some of the keys do something else, such as in a combobox, where Home
+   * and End move the caret. By default, it has the two arrow keys of the
    * orientation, Home, and End, from the store.
    */
   targets?: Record<string, string | null | undefined>;
@@ -85,18 +91,20 @@ export interface ReadKeyMovesParams {
 
 /**
  * Reads where the keys go from the active item of a group. Keys that go to the
- * same item share a move, and a key that stays on the active item has none. All
- * the targets have to be in view, because an arrow can't follow a scroll. Call
- * it in `useMeasure`, and pass the result to `KeyArrows` and `KeyCaption`.
+ * same item share a move. A key that stays on the active item has none, and
+ * neither has one that leaves the items, such as from the first option to the
+ * input of a combobox. Pass that one to `KeyCaption` in `others`. All the
+ * targets have to be in view, because an arrow can't follow a scroll. Call it
+ * in `useMeasure`, and pass the result to `KeyArrows` and `KeyCaption`.
  */
 export function readKeyMoves({
   store,
   stage,
   orientation,
+  active = store.item(store.getState().activeId)?.element,
   targets = getTargets(store, orientation),
   getPart = (item) => item,
 }: ReadKeyMovesParams): KeyMoves | null {
-  const active = store.item(store.getState().activeId)?.element;
   const activePart = active && getPart(active);
   if (!activePart) return null;
   const moves = new Map<Element, KeyMove>();
