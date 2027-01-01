@@ -11,7 +11,14 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import TooltipAnatomyFigure from "#app/components/drawing/tooltip/anatomy-figure.react.tsx";
 import P1, { source as s1 } from "./disabled-button/preview.astro";
+
+## Anatomy
+
+The `TooltipProvider` holds the state, and connects the anchor to the tooltip. The arrow is optional. Pick a part to see what it’s for.
+
+<TooltipAnatomyFigure client:visible />
 
 ## When to use it
 

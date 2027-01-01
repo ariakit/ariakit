@@ -217,6 +217,8 @@ function RecipeTiles({ label, examples }: RecipeTilesProps) {
 }
 
 export interface ComponentRecipesProps extends ComponentRecipePromptProps {
+  /** The title of the section, which the table of contents also shows. */
+  heading: string;
   /** The path of the recipe page. */
   recipeHref: string;
   examples: RecipeExample[];
@@ -227,6 +229,7 @@ export interface ComponentRecipesProps extends ComponentRecipePromptProps {
  * prompt for an agent, and a command. See component-recipes.css for the layout.
  */
 export function ComponentRecipes({
+  heading,
   recipeHref,
   examples,
   ...props
@@ -235,7 +238,7 @@ export function ComponentRecipes({
   return (
     <>
       <Prose className="col-[content]">
-        <Heading render={<h2 />}>{title} recipes</Heading>
+        <Heading render={<h2 />}>{heading}</Heading>
         <p className="ak-ink-70 text-pretty">
           Tell your agent what you need, and it adapts one of these to your app.
           Or add one yourself with a single command.

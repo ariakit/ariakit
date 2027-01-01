@@ -4,7 +4,14 @@ icon: grid-3x3
 abstract: true
 ---
 
+import CompositeAnatomyFigure from "#app/components/drawing/composite/anatomy-figure.react.tsx";
 import CompositeKeysDetail from "#app/components/drawing/composite/keys-detail.react.tsx";
+
+## Anatomy
+
+The `CompositeProvider` holds the items, and the `Composite` is the element around them. Rows are only for a grid. Pick a part to see what it’s for.
+
+<CompositeAnatomyFigure client:visible />
 
 ## When to use it
 
