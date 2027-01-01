@@ -1,0 +1,86 @@
+---
+title: Checkbox
+icon: square-check
+---
+
+## When to use it
+
+Use a `Checkbox` to turn one option on or off, such as agreeing to terms, or to let people pick any number of options from a list. When they have to pick exactly one, use a [Radio](/react/components/radio/) instead.
+
+In a [Form](/react/components/form/), use a `FormCheckbox`, which is a checkbox that keeps its value in the form. For complete examples, such as cards, a selection limit, or a switch, see the [Checkbox recipe](/react/recipes/checkbox/).
+
+## Checked state
+
+The checkbox in the example keeps its own state. To start with it checked, set `defaultChecked`. When other parts of the page need the state, keep it in React, and pass it to `checked`:
+
+```tsx
+const [agreed, setAgreed] = useState(false);
+
+<label>
+  <Checkbox checked={agreed} onChange={() => setAgreed(!agreed)} /> I agree
+</label>;
+```
+
+## Groups of checkboxes
+
+Checkboxes in a `CheckboxProvider` share its value. When that is an array, give each checkbox a `value`, and the array has the values of the checked ones:
+
+```tsx
+const [fruits, setFruits] = useState(["apple"]);
+
+<Group>
+  <GroupLabel>Your favorite fruits</GroupLabel>
+  <CheckboxProvider value={fruits} setValue={setFruits}>
+    <label>
+      <Checkbox value="apple" /> Apple
+    </label>
+    <label>
+      <Checkbox value="orange" /> Orange
+    </label>
+    <label>
+      <Checkbox value="mango" /> Mango
+    </label>
+  </CheckboxProvider>
+</Group>;
+```
+
+If you don’t need the state yourself, set `defaultValue` on the provider, such as to an empty array.
+
+## Partly checked
+
+A checkbox for a whole group shows that only some of its options are checked when you set `checked` to `mixed`. This code uses the state from the group above:
+
+```tsx
+const allFruits = ["apple", "orange", "mango"];
+const allChecked = fruits.length === allFruits.length;
+
+<label>
+  <Checkbox
+    checked={allChecked || (fruits.length > 0 && "mixed")}
+    onChange={() => setFruits(allChecked ? [] : allFruits)}
+  />{" "}
+  All fruits
+</label>;
+```
+
+Put this checkbox in the `Group`, but outside the `CheckboxProvider`. Inside the provider, it would replace the array with its own state.
+
+## Rendering another element
+
+A `Checkbox` is a native checkbox, which is the best choice in a form, because the browser sends its value when you set `name`. When you need an option that looks like a button, pass a `button` to `render`:
+
+```tsx
+<Checkbox defaultChecked render={<button type="button" />}>
+  <CheckboxCheck /> Wrap lines
+</Checkbox>
+```
+
+The button gets the `checkbox` role, and people can change it with Enter as well as Space. `CheckboxCheck` shows a check mark while it’s checked. The browser doesn’t send the value of this button with a form.
+
+## Accessibility
+
+- **Name:** put the checkbox and its text in a `label`. The text is then the name of the checkbox, and a click on it works too. Without visible text, set `aria-label`.
+- **State:** a checkbox always has `aria-checked`, so screen readers can announce whether it’s checked, not checked, or partly checked.
+- **Group:** `Group` and `GroupLabel` tell screen readers what the checkboxes are for. `CheckboxProvider` only keeps the value.
+- **Keyboard:** people reach each checkbox with the Tab key, and change it with Space.
+- **Disabled:** the Tab key skips a disabled checkbox. To keep it within reach, add `accessibleWhenDisabled`.

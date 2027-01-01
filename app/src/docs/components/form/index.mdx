@@ -1,0 +1,120 @@
+---
+title: Form
+icon: text-cursor-input
+---
+
+## When to use it
+
+Use a `Form` when people fill in one or more fields and send them together, such as to sign up or to book a room. It keeps the values, checks them, and connects each field with its label and its error. For one field without a check, such as a search, a native `form` is enough.
+
+## Names of fields
+
+`useFormStore` keeps the state of the form, and `form.names` has a name for each value, also for nested ones. Give the same name to all parts of a field, because that is how the label, the hint, and the error find the input:
+
+```tsx
+const form = useFormStore({ defaultValues: { address: { city: "" } } });
+
+<Form store={form} aria-label="Delivery">
+  <FormLabel name={form.names.address.city}>City</FormLabel>
+  <FormInput name={form.names.address.city} />
+  <FormDescription name={form.names.address.city}>
+    We deliver to cities in Europe.
+  </FormDescription>
+  <FormError name={form.names.address.city} />
+</Form>;
+```
+
+Add each field to `defaultValues`, also when it starts empty. Otherwise, its error doesn’t show when people submit the form.
+
+## Validation
+
+Use the attributes of native inputs, such as `required`, `minLength`, or the `email` type in the example. The browser checks them and writes the message, and `FormError` shows it under the field.
+
+For another rule, call `setError` in `useFormValidate`. Your message replaces the one from the browser:
+
+```tsx
+useFormValidate(form, ({ values }) => {
+  if (values.end && values.end < values.start) {
+    form.setError(form.names.end, "The end can’t be before the start.");
+  }
+});
+```
+
+The form checks its values on each change, but an error only shows after people leave the field or submit the form. It goes away when the value is right.
+
+## Submitting
+
+The function in `useFormSubmit` runs only when all the values are valid. It can wait for a server, and set the errors that come back:
+
+```tsx
+useFormSubmit(form, async (state) => {
+  const response = await fetch("/api/participants", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state.values),
+  });
+  if (!response.ok) {
+    form.setErrors(await response.json());
+  }
+});
+```
+
+Here, the server answers with a message for each wrong field, such as `{ "email": "This address is already on the list." }`. `FormSubmit` is disabled until the function ends.
+
+Without errors, the form then goes back to its default values. When people need to keep what they typed, such as in settings, set `resetOnSubmit` to `false` on `Form`.
+
+## Other controls
+
+`FormInput` can also be a `textarea` or a native `select`, such as with `render={<textarea />}`. For checkboxes and radios, use `FormCheckbox` and `FormRadio`. Put a group of checkboxes in a `FormGroup`, and radios in a `FormRadioGroup`, and name the group with `FormGroupLabel`:
+
+```tsx
+<FormRadioGroup>
+  <FormGroupLabel>Favorite color</FormGroupLabel>
+  <label>
+    <FormRadio name={form.names.color} value="red" required /> Red
+  </label>
+  <label>
+    <FormRadio name={form.names.color} value="blue" required /> Blue
+  </label>
+  <FormError name={form.names.color} />
+</FormRadioGroup>
+```
+
+For a custom control, such as a `ComboboxSelect`, use `FormControl`, and connect the value yourself:
+
+```tsx
+const fruit = useFormValue(form, form.names.fruit);
+
+<ComboboxProvider
+  selectedValue={fruit}
+  setSelectedValue={(value) => form.setValue(form.names.fruit, value)}
+>
+  <FormLabel name={form.names.fruit}>Favorite fruit</FormLabel>
+  <FormControl
+    name={form.names.fruit}
+    required
+    touchOnBlur={false}
+    render={
+      <ComboboxSelect>
+        <ComboboxSelectedValue fallback="Select a fruit" />
+        <ComboboxSelectArrow />
+      </ComboboxSelect>
+    }
+  />
+  <ComboboxPopover aria-label="Favorite fruit">
+    <ComboboxItem value="Apple" />
+    <ComboboxItem value="Grape" />
+  </ComboboxPopover>
+  <FormError name={form.names.fruit} />
+</ComboboxProvider>;
+```
+
+With `touchOnBlur` set to `false`, the error waits until people submit the form. Otherwise, it would show as soon as they open the list.
+
+## Accessibility
+
+- **Name:** point `aria-labelledby` at the heading of the form, or set `aria-label`. Screen readers can then list the form as a landmark, so people can jump to it.
+- **Labels:** `FormLabel` names the field, also when it’s a custom control. A placeholder isn’t a label.
+- **Errors:** `FormError` has the `alert` role, so screen readers can announce a new error. It also describes the field, whose `aria-invalid` is `true` while the error shows.
+- **Focus:** when people submit a form with errors, the focus moves to the first field that has one.
+- **Result:** when the page stays the same after a submit, say that it worked in an element with `role="status"`, as in the example.
