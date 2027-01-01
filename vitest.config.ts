@@ -434,6 +434,7 @@ export default defineConfig({
               },
               lowerCss: (_, css: string) => lowerCss(css),
               async routePhotos({ testPath, context }) {
+                if (process.env.DIAG_NOROUTE) return;
                 if (!testPath) throw new Error("Missing test path");
                 if (photoRoutedContexts.has(context)) return;
                 if (!hasPhotos(relative(srcDir, dirname(testPath)))) return;
