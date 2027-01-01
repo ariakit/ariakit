@@ -119,6 +119,10 @@
       "matchPackageNames": ["/^oxlint/", "/^oxfmt/"]
     },
     {
+      "groupName": "visonaut",
+      "matchPackageNames": ["visonaut", "/^@visonaut\\//"]
+    },
+    {
       "matchPackageNames": ["@types/node"],
       "allowedVersions": "/^24\\./"
     },
