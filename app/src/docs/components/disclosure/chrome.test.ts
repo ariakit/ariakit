@@ -25,3 +25,14 @@ test("opens with Enter and closes with Space, and keeps the focus", async () => 
   await expect.element(content).not.toBeVisible();
   await expect.element(disclosure).toHaveFocus();
 });
+
+test("keeps its width and position when it opens", async () => {
+  const getBox = () => {
+    const { x, width } = disclosure.element().getBoundingClientRect();
+    return { x, width };
+  };
+  const box = getBox();
+  await disclosure.click();
+  await expect.element(content).toBeVisible();
+  expect(getBox()).toEqual(box);
+});

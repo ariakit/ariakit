@@ -10,7 +10,12 @@ import { ChevronDownIcon } from "lucide-react";
 export default function Example() {
   return (
     <DisclosureProvider>
-      <Frame $rounded="xl" $p={1} $lighten className="w-full max-w-96 shadow">
+      <Frame
+        $rounded="xl"
+        $p={1}
+        $lighten
+        className="grid w-fit grid-cols-[minmax(0,24rem)] shadow"
+      >
         <Disclosure
           {...button.jsx({
             $p: 3,
