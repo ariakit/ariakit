@@ -312,8 +312,8 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
       visonaut:
-        specifier: 0.6.11
-        version: 0.6.11
+        specifier: 0.6.12
+        version: 0.6.12
       vite:
         specifier: 8.4.6
         version: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1)
@@ -608,8 +608,8 @@ importers:
         specifier: 3.0.4
         version: 3.0.4
       '@visonaut/playwright':
-        specifier: 0.6.3
-        version: 0.6.3(@playwright/test@1.66.1)
+        specifier: 0.6.4
+        version: 0.6.4(@playwright/test@1.66.1)
       '@vitest/browser-playwright':
         specifier: 5.1.2
         version: 5.1.2(playwright@1.66.1)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
@@ -6241,8 +6241,8 @@ packages:
       vue-router:
         optional: true
 
-  '@visonaut/playwright@0.6.3':
-    resolution: {integrity: sha512-EyN/MncSwXXr/aedzPnQKYrAmDUqQoTK/MIJZ9dGJXAjgj8J5XuExFwTCv5mIgOv6kuCGeZFRg2Z6ceqP+WJfw==}
+  '@visonaut/playwright@0.6.4':
+    resolution: {integrity: sha512-oeghCXiFXWf2bM6N6adKkn80Kk72d7P301BAHoD9BNRhMSZhJcbUcGSpAaL/fPHCJn3kBIVvbvj/pkzZoyWXUQ==}
     engines: {node: '>=24.18.0'}
     peerDependencies:
       '@playwright/test': ^1.63.0
@@ -11000,8 +11000,8 @@ packages:
   vfile@6.0.3:
     resolution: {integrity: sha512-KzIbH/9tXat2u30jf+smMwFCsno4wHVdNmzFyL+T/L3UGqqk6JKfVqOFOZEpZSHADH1k40ab6NUIXZq422ov3Q==}
 
-  visonaut@0.6.11:
-    resolution: {integrity: sha512-o9b7H3qzeqZMyOqu+IQBYQGqT8UtIjgwUWJjrSLVM6iMKm/444v6HmM1vebn8Snauh01NqVm7mVMSuc/npVGug==}
+  visonaut@0.6.12:
+    resolution: {integrity: sha512-Zo2WoiI0lS3vL5Its3vduBmelUm5yl2+MD/n5i0PuoZLMVSf1/t9fEME0mdch0mp3vRsGL1Piz3C6FsU/iaICw==}
     engines: {node: '>=24.18.0'}
     hasBin: true
 
@@ -15887,7 +15887,7 @@ snapshots:
       next: 14.2.35(@babel/core@7.29.0(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.62.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react: 18.3.1
 
-  '@visonaut/playwright@0.6.3(@playwright/test@1.66.1)':
+  '@visonaut/playwright@0.6.4(@playwright/test@1.66.1)':
     dependencies:
       '@playwright/test': 1.66.1
       pngjs: 7.0.0
@@ -21448,7 +21448,7 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  visonaut@0.6.11: {}
+  visonaut@0.6.12: {}
 
   vite-plugin-solid@2.11.17(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
