@@ -70,15 +70,11 @@ export default function Example() {
         >
           I agree to the terms of service
         </CheckboxField>
-        {/* The line stays when the error goes away, so the button doesn't
+        {/* The error keeps its place while it's hidden, so the button doesn't
             move. */}
-        <div className="min-h-lh text-sm">
-          {invalid && (
-            <InputError id={errorId}>
-              Check the box to create your account.
-            </InputError>
-          )}
-        </div>
+        <InputError id={errorId} className={invalid ? undefined : "invisible"}>
+          Check the box to create your account.
+        </InputError>
       </div>
       <Button type="submit" $layer="brand">
         Create account
