@@ -28,14 +28,16 @@ import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { Layout, PositionAnchor } from "./__position-dom.ts";
 import {
+  getInsets,
   getSize,
   isAnchorHidden,
   readLayout,
+  roundByDPR,
   watchLayout,
 } from "./__position-dom.ts";
 import type { ArrowGeometry, ArrowOffset, Insets, Size } from "./__position.ts";
 import { getDefaultFallbacks, getPosition } from "./__position.ts";
-import type { BasePlacement, Placement } from "./__utils.ts";
+import type { Placement } from "./__utils.ts";
 import { getBasePlacement } from "./__utils.ts";
 import {
   PopoverScopedContextProvider,
@@ -104,47 +106,23 @@ function getDOMRect(anchorRect?: AnchorRect | null) {
   return new DOMRect(x, y, width, height);
 }
 
-interface PopoverAnchor extends PositionAnchor {
-  /** Whether the last rect was a custom one and not the one of the element. */
-  hasCustomRect: boolean;
-}
-
 function getAnchorElement(
   anchorElement: HTMLElement | null,
   getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null,
 ) {
-  const popoverAnchor: PopoverAnchor = {
+  const positionAnchor: PositionAnchor = {
     contextElement: anchorElement || undefined,
     hasCustomRect: false,
     getBoundingClientRect: () => {
       const anchorRect = getAnchorRect?.(anchorElement);
-      popoverAnchor.hasCustomRect = !!anchorRect;
+      positionAnchor.hasCustomRect = !!anchorRect;
       if (anchorRect || !anchorElement) {
         return getDOMRect(anchorRect);
       }
       return anchorElement.getBoundingClientRect();
     },
   };
-  return popoverAnchor;
-}
-
-/** Returns the border widths of an element, and its padding if it counts. */
-function getInsets(element?: HTMLElement | null, padding = false): Insets {
-  if (!element) return { top: 0, right: 0, bottom: 0, left: 0 };
-  const style = getWindow(element).getComputedStyle(element);
-  const getPixels = (property: string) =>
-    Number.parseFloat(style.getPropertyValue(property)) || 0;
-  const getInset = (side: BasePlacement) => {
-    const borderWidth = getPixels(`border-${side}-width`);
-    if (!padding) return borderWidth;
-    return borderWidth + getPixels(`padding-${side}`);
-  };
-  return {
-    top: getInset("top"),
-    right: getInset("right"),
-    bottom: getInset("bottom"),
-    left: getInset("left"),
-  };
+  return positionAnchor;
 }
 
 /**
@@ -166,12 +144,6 @@ function getContentShift(
 
 function isValidPlacement(flip: string): flip is Placement {
   return /^(?:top|bottom|left|right)(?:-(?:start|end))?$/.test(flip);
-}
-
-/** Rounds to a whole device pixel, so the browser draws sharp text. */
-function roundByDPR(value: number) {
-  const dpr = window.devicePixelRatio || 1;
-  return Math.round(value * dpr) / dpr;
 }
 
 function getOverflowPaddingValue(padding: OverflowPadding) {
@@ -629,12 +601,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
 
       const setPosition = (layout: Layout, arrowSize: Size) => {
         const anchorWidth = Math.round(layout.anchor.width);
-        // A custom rect has no border. The layout already asked for the rect,
-        // so don't call the prop again, because apps can measure the page in
-        // it.
-        const anchorBorder = getInsets(
-          anchor.hasCustomRect ? null : anchorElement,
-        );
+        const { anchorBorder } = layout;
         const content = store?.getState().contentElement;
         const positionShift =
           shift === "content" ? getContentShift(content, anchorBorder) : shift;

@@ -506,9 +506,13 @@ function AnchorBorders() {
   );
 }
 
-interface ContentPopoverProps extends Pick<ak.PopoverProps, "sameWidth"> {
+interface ContentPopoverProps extends Pick<
+  ak.PopoverProps,
+  "portal" | "sameWidth"
+> {
   label: string;
   left: number;
+  top?: number;
   placement?: Placement;
 }
 
@@ -516,7 +520,9 @@ interface ContentPopoverProps extends Pick<ak.PopoverProps, "sameWidth"> {
 function ContentPopover({
   label,
   left,
+  top = 300,
   placement = "bottom-start",
+  portal,
   sameWidth,
 }: ContentPopoverProps) {
   return (
@@ -526,7 +532,7 @@ function ContentPopover({
           $border: false,
           $active: false,
           className: "absolute",
-          style: { ...anchorSize, left, top: 300, borderWidth: 3 },
+          style: { ...anchorSize, left, top, borderWidth: 3 },
         })}
       >
         {label}
@@ -535,6 +541,7 @@ function ContentPopover({
         aria-label={`${label} details`}
         gutter={gutter}
         shift="content"
+        portal={portal}
         sameWidth={sameWidth}
         {...popover.jsx({
           $border: false,
@@ -562,6 +569,49 @@ function ContentShift() {
       <ContentPopover label="Anchor" left={400} placement={placement} />
       <ContentPopover label="Near the edge" left={10} />
       <ContentPopover label="Same width" left={800} sameWidth />
+    </>
+  );
+}
+
+/** A canvas at twice its size, such as in a design tool. */
+function LargeCanvas() {
+  const position: CSSProperties = {
+    ...anchorSize,
+    position: "absolute",
+    top: 100,
+  };
+  return (
+    <>
+      <div
+        style={{
+          ...position,
+          left: 200,
+          // React 18 adds a unit to a number.
+          scale: "2",
+          transformOrigin: "0 0",
+        }}
+      >
+        <ContentPopover label="Scaled" left={0} top={0} portal sameWidth />
+      </div>
+      <div style={{ ...position, left: 350, top: 50, zoom: 2 }}>
+        <ContentPopover label="Zoomed" left={0} top={0} portal sameWidth />
+      </div>
+      <div
+        style={{
+          ...position,
+          left: 1000,
+          scale: "2",
+          transformOrigin: "0 0",
+        }}
+      >
+        <ContentPopover label="Inside" left={0} top={0} sameWidth />
+      </div>
+      <div style={{ ...position, top: 500, left: 200, scale: "0.98" }}>
+        <ContentPopover label="Pressed" left={0} top={0} portal />
+      </div>
+      <div style={{ ...position, top: 500, left: 600, rotate: "90deg" }}>
+        <ContentPopover label="Turned" left={0} top={0} portal />
+      </div>
     </>
   );
 }
@@ -925,6 +975,7 @@ const layouts = {
   "Limited size": LimitedSize,
   "Anchor borders": AnchorBorders,
   "Content shift": ContentShift,
+  "Large canvas": LargeCanvas,
   "Inline popover": InlinePopover,
   "Moved wrapper": MovedWrapper,
   "Zoomed page": ZoomedPage,

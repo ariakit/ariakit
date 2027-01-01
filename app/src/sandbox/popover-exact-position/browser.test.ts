@@ -447,6 +447,41 @@ test("gives the content the width of its anchor", async () => {
   });
 });
 
+// The anchors are twice as large, from y 100 to 260, and so is their 3px
+// border. The popover in a portal keeps its size, so it reaches past the anchor
+// by 12px on the left and 8px on the right. The one in the canvas is as large
+// as the canvas, with the numbers from above.
+test.each([
+  { label: "Scaled", x: 188, y: 268, width: 260, height: 100 },
+  { label: "Zoomed", x: 688, y: 268, width: 260, height: 100 },
+  { label: "Inside", x: 970, y: 276, width: 292, height: 200 },
+])(
+  "lines up the content of a popover on a large canvas: $label",
+  async ({ label, ...rect }) => {
+    await showLayout("Large canvas");
+    await getAnchor(label).click();
+    await expectRect(getPopover(label), rect);
+  },
+);
+
+// The rect of these anchors doesn't tell the scale of their 3px border: it's a
+// bit smaller while people press a button, and a quarter turn swaps its sides.
+test.each(["Pressed", "Turned"])(
+  "keeps the border width of a transformed anchor: %s",
+  async (label) => {
+    await showLayout("Large canvas");
+    await getAnchor(label).click();
+    const popover = getPopover(label);
+    await expect.element(popover).toBeVisible();
+    await expect
+      .poll(() => {
+        const style = getComputedStyle(popover.element());
+        return style.getPropertyValue("--popover-anchor-border-width");
+      })
+      .toBe("3px");
+  },
+);
+
 // An inline element has no client size, so it doesn't tell how much space the
 // arrow has. The center of the anchor is at x 460.
 test("centers the arrow of a popover that renders as an inline element", async () => {
