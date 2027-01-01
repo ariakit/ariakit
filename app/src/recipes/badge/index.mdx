@@ -5,6 +5,7 @@ icon: tag
 ---
 
 import BadgeCapitalsDetail from "#app/components/drawing/badge/capitals-detail.react.tsx";
+import BadgeTagsDetail from "#app/components/drawing/badge/tags-detail.react.tsx";
 
 ## The capitals share one middle line
 
@@ -22,7 +23,9 @@ A badge is a gray pill by default, for a status that needs no attention, such as
 - **Fill:** `$kind="solid"` is the strongest one, such as for “Beta” beside a title, or for a count.
 - **Outline:** `$border` draws a line inside a tinted badge, so its size stays the same. For a badge with only a line, also set `$layer="transparent"` and `$edgeWeight="normal"`.
 
-For tags, such as the topics of a page, `$rounded="md"` makes the corners smaller, so a tag doesn’t look like a status.
+For tags, such as the topics of a page, `$rounded="md"` makes the corners smaller, so a tag doesn’t look like a status. Beside a status, also keep the tags gray.
+
+<BadgeTagsDetail client:visible />
 
 ## A slot sets the height
 
