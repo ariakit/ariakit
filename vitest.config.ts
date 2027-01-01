@@ -2,7 +2,10 @@ import { statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
-import { playwright } from "@vitest/browser-playwright";
+import {
+  playwright,
+  PlaywrightBrowserProvider,
+} from "@vitest/browser-playwright";
 import { globSync } from "glob";
 import { version as reactVersion } from "react";
 import reactForwardRef from "rolldown-plugin-react-forward-ref";
@@ -31,6 +34,7 @@ import {
 } from "./app/src/test-utils/test-files.ts";
 import type { Framework } from "./app/src/test-utils/test-files.ts";
 import { browserStallReporter } from "./vitest.browser-stall.ts";
+import { watchFrames } from "./vitest.chromium-watch.ts";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -134,6 +138,15 @@ function chromium(): BrowserProviderOption {
           );
         },
       );
+      // The page can also stop for another reason. Only CI restarts it, because
+      // a page that someone pauses in the debugger looks the same.
+      if (isCI && instance instanceof PlaywrightBrowserProvider) {
+        const openPage = instance.openPage.bind(instance);
+        instance.openPage = async (sessionId, url, options) => {
+          await openPage(sessionId, url, options);
+          void watchFrames(instance.getPage(sessionId));
+        };
+      }
       return instance;
     },
   };
