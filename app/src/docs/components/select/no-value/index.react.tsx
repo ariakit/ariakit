@@ -28,7 +28,13 @@ export default function Example() {
           <ComboboxSelectArrow />
         </ComboboxSelect>
       </div>
-      <ComboboxPopover portal sameWidth gutter={8} {...comboboxPopover.jsx()}>
+      <ComboboxPopover
+        portal
+        sameWidth
+        gutter={8}
+        shift="content"
+        {...comboboxPopover.jsx()}
+      >
         <ComboboxItem value="Apple" {...comboboxItem.jsx()} />
         <ComboboxItem value="Banana" {...comboboxItem.jsx()} />
         <ComboboxItem value="Orange" {...comboboxItem.jsx()} />

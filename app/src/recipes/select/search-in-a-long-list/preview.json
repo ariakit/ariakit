@@ -1,0 +1,4 @@
+{
+  "title": "Search in a Long List",
+  "description": "A time zone select whose popup starts with a search field, so people find a city by its name, its country, or its offset. ComboboxInput and ComboboxList share the store of the select, match-sorter filters the options, and the text starts empty each time the popup opens. Use it when a list is too long to look through but the value has to come from it, and use a Combobox when the field itself should take the text."
+}

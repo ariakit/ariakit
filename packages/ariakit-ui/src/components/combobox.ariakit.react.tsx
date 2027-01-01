@@ -1,6 +1,6 @@
 import * as ak from "@ariakit/react";
 import type { VariantProps } from "clava";
-import { cx, splitProps } from "clava";
+import { splitProps } from "clava";
 import { CheckIcon, CircleAlertIcon } from "lucide-react";
 import * as React from "react";
 import {
@@ -31,6 +31,8 @@ import {
   comboboxItemCheck,
   comboboxSelectLabel,
   comboboxSelectPlaceholder,
+  comboboxSelectSizer,
+  comboboxSelectValue,
   comboboxLabel,
   comboboxPopover,
 } from "../styles/combobox.ts";
@@ -265,11 +267,15 @@ export interface ComboboxPopoverProps
 
 /**
  * The popup that contains combobox suggestions. Uses a portal and an 8px gap
- * from the input by default. The portal puts it outside a `Shell`, so it
- * doesn't take the text size of the shell. Set the size on the popup, such as
- * with `className="text-sm"`. A hidden popup keeps its elements in the page, so
- * set `unmountOnHide` when it holds many items. Then a `ComboboxSelect` without
- * a selected value selects its first item only when the popup opens.
+ * from the input by default. Its options line up with the text of the input or
+ * the select, so the popup reaches past them by its own padding. To line up the
+ * popup itself, set `shift={0}` and
+ * `className="min-w-(--popover-anchor-width)"`. The portal puts it outside a
+ * `Shell`, so it doesn't take the text size of the shell. Set the size on the
+ * popup, such as with `className="text-sm"`. A hidden popup keeps its elements
+ * in the page, so set `unmountOnHide` when it holds many items. Then a
+ * `ComboboxSelect` without a selected value selects its first item only when
+ * the popup opens.
  * @example
  * <Combobox label="Fruit" popover={<ComboboxPopover gutter={4} />}>
  *   <ComboboxItem value="Apple" />
@@ -278,6 +284,7 @@ export interface ComboboxPopoverProps
 export function ComboboxPopover({
   portal = true,
   gutter = 8,
+  shift = "content",
   wrapperProps,
   ...props
 }: ComboboxPopoverProps) {
@@ -291,6 +298,7 @@ export function ComboboxPopover({
     <ak.ComboboxPopover
       portal={portal}
       gutter={gutter}
+      shift={shift}
       wrapperProps={positioner}
       {...comboboxPopover.jsx(variantProps)}
       {...rest}
@@ -651,9 +659,11 @@ export interface ComboboxSelectProps
   extends ak.ComboboxSelectProps, VariantProps<typeof comboboxSelect> {
   /**
    * Icon beside the display value, opposite the chevron when one is shown.
-   * Renders before the value when `chevron` is `false`.
+   * Renders before the value when `chevron` is `false`. For other content, such
+   * as an avatar, pass `ComboboxItemSlot` props: `{ $kind: "box", children:
+   * <Avatar>LO</Avatar> }`.
    */
-  icon?: React.ReactNode;
+  icon?: React.ReactNode | ComboboxItemSlotProps;
   /**
    * Places the chevron before or after the display value. Defaults to `after`.
    * Set `false` to hide it.
@@ -673,13 +683,43 @@ export interface ComboboxSelectProps
   placeholder?: React.ReactNode;
 }
 
+interface ComboboxSelectContentProps extends Pick<
+  ComboboxSelectProps,
+  "icon" | "chevron" | "children"
+> {}
+
+/** The icon, the text, and the chevron of a select, in their order. */
+function ComboboxSelectContent({
+  icon,
+  chevron,
+  children,
+}: ComboboxSelectContentProps) {
+  const arrow = chevron !== false && <ComboboxSelectArrow $mx="closeGap" />;
+  // An element, such as an icon, goes inside the slot and doesn't replace it.
+  const iconElement = createOptionalRender(
+    ComboboxItemSlot,
+    React.isValidElement(icon) ? <>{icon}</> : icon,
+  );
+  return (
+    <>
+      {chevron === "before" && arrow}
+      {chevron !== "before" && iconElement}
+      <span {...comboboxSelectValue.jsx()}>{children}</span>
+      {chevron === "before" && iconElement}
+      {chevron === "after" && arrow}
+    </>
+  );
+}
+
 /**
  * A button that shows the selected value and opens the suggestion list. It
  * looks like a `Button` by default, such as for a filter in a toolbar. In a
  * `ComboboxField`, it looks like a text field, with the invalid and disabled
  * styles of an `Input`. Set `$kind="field"` for that look without a
  * `ComboboxField`, or `$kind="flat"` for the button look in one. A select with
- * a color or `"transparent"` in `$layer` always keeps the button look.
+ * a color or `"transparent"` in `$layer` always keeps the button look. While
+ * its popup is open, it keeps the surface that it has on hover. Change it with
+ * `$selectedOffset`, such as `$selectedOffset={2}`.
  * @example
  * <ComboboxProvider defaultSelectedValue="Apple">
  *   <ComboboxSelect aria-label="Fruit" />
@@ -707,10 +747,6 @@ export function ComboboxSelect({
 }: ComboboxSelectProps) {
   const inField = React.useContext(ComboboxFieldContext);
   const [variantProps, rest] = splitProps(props, comboboxSelect);
-  const arrow = chevron !== false && <ComboboxSelectArrow $mx="closeGap" />;
-  const iconElement = isRenderable(icon) && (
-    <ComboboxItemSlot>{icon}</ComboboxItemSlot>
-  );
   return (
     <ak.ComboboxSelect
       {...comboboxSelect.jsx({
@@ -720,16 +756,7 @@ export function ComboboxSelect({
       })}
       {...rest}
     >
-      {chevron === "before" && arrow}
-      {chevron !== "before" && iconElement}
-      {/* An empty label still fills the row. Cancel its gap to center the arrow
-          unless a preceding arrow already closed it. */}
-      <ComboboxItemLabel
-        className={cx(
-          "flex-1 text-start",
-          chevron !== "before" && "empty:-me-(--gap)!",
-        )}
-      >
+      <ComboboxSelectContent icon={icon} chevron={chevron}>
         {isRenderable(displayValue) ? (
           displayValue
         ) : isRenderable(rest.children) ? (
@@ -745,10 +772,52 @@ export function ComboboxSelect({
             }
           </ComboboxSelectedValue>
         )}
-      </ComboboxItemLabel>
-      {chevron === "before" && iconElement}
-      {chevron === "after" && arrow}
+      </ComboboxSelectContent>
     </ak.ComboboxSelect>
+  );
+}
+
+export interface ComboboxSelectSizerProps
+  extends
+    ak.RoleProps<"div">,
+    VariantProps<typeof comboboxSelectSizer>,
+    Pick<ComboboxSelectProps, "icon" | "chevron"> {}
+
+/**
+ * Keeps a popup at least as wide as its select is with its longest text. Put it
+ * first in a `ComboboxPopover` whose select has no width of its own, and give
+ * it that text and the same `icon` and `chevron`. Otherwise, the popup changes
+ * its width with the select when people pick several values. It's invisible,
+ * takes no height, and screen readers skip it.
+ * @example
+ * <ComboboxProvider selectedValue={sizes} setSelectedValue={setSizes}>
+ *   <ComboboxSelect
+ *     aria-label="Size"
+ *     displayValue={sizes.join(", ") || "Any size"}
+ *   />
+ *   <ComboboxPopover aria-label="Size">
+ *     <ComboboxSelectSizer>Small, Large</ComboboxSelectSizer>
+ *     <ComboboxItem value="Small" checkmark="after" />
+ *     <ComboboxItem value="Large" checkmark="after" />
+ *   </ComboboxPopover>
+ * </ComboboxProvider>
+ */
+export function ComboboxSelectSizer({
+  icon,
+  chevron = "after",
+  ...props
+}: ComboboxSelectSizerProps) {
+  const [variantProps, rest] = splitProps(props, comboboxSelectSizer);
+  return (
+    <ak.Role.div
+      aria-hidden
+      {...comboboxSelectSizer.jsx(variantProps)}
+      {...rest}
+    >
+      <ComboboxSelectContent icon={icon} chevron={chevron}>
+        {rest.children}
+      </ComboboxSelectContent>
+    </ak.Role.div>
   );
 }
 

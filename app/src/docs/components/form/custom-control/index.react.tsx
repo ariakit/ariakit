@@ -64,6 +64,7 @@ export default function Example() {
           portal
           sameWidth
           gutter={8}
+          shift="content"
           {...comboboxPopover.jsx()}
         >
           <ComboboxItem value="Apple" {...comboboxItem.jsx()} />

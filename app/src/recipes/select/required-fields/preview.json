@@ -1,0 +1,4 @@
+{
+  "title": "Required Fields",
+  "description": "A form with two selects that start empty with a placeholder. The second one is disabled until the first one has a value, which also decides its options, and a hint says so. Sending the form without a value moves the focus to the first empty select and shows a ComboboxError in place of its ComboboxDescription. Use it when a select needs validation, a hint, or a disabled state, or when its options depend on another field."
+}

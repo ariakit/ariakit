@@ -58,6 +58,7 @@ import {
 import {
   ConditionalContent,
   CustomSelectionIcons,
+  GroupsWithSizer,
   ItemHighlight,
   OptionalProps,
   SelectContent,
@@ -1243,6 +1244,23 @@ export default function ComboboxExamples() {
         `}
       >
         <ItemHighlight />
+      </Example>
+
+      <Example
+        title="Groups with a sizer"
+        description="A filter as wide as its value. The sizer keeps the popup at one width, and the first group still covers the top of the popup."
+        code={`
+          <ComboboxProvider selectedValue={topics} setSelectedValue={setTopics}>
+            <ComboboxSelect displayValue={topics.join(", ") || "All topics"} />
+            <ComboboxPopover>
+              <ComboboxSelectSizer>Ceramics, Poetry, Weaving</ComboboxSelectSizer>
+              <ComboboxGroup label="Crafts">…</ComboboxGroup>
+              <ComboboxGroup label="Writing">…</ComboboxGroup>
+            </ComboboxPopover>
+          </ComboboxProvider>
+        `}
+      >
+        <GroupsWithSizer />
       </Example>
     </ExampleGrid>
   );
