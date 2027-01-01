@@ -165,7 +165,8 @@ jobs:
   # run the other browsers again. They skip only this job, because few macOS
   # runners are available.
   test-safari:
-    name: Test Safari
+    # GitHub adds every matrix value to a fixed name, so read it from the matrix.
+    name: Test ${{ matrix.name }}
     needs: [build, build-nextjs]
     if: github.event_name != 'push'
     runs-on: macos-latest
@@ -174,6 +175,7 @@ jobs:
         # The shared steps read these values.
         include:
           - id: safari
+            name: Safari
             engine: webkit
             install-deps: "true"
             project: safari ios
