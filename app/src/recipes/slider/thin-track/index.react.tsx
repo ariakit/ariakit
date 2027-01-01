@@ -23,7 +23,9 @@ export default function Example() {
         >
           <SliderLabel>{label}</SliderLabel>
           <SliderValue />
-          <Slider $thumbSize={4} track={{ $thickness: 1 }} />
+          {/* Only the first slider has few enough steps to show marks, so the
+              three look the same without them. */}
+          <Slider $thumbSize={4} track={{ $thickness: 1 }} marks={false} />
         </SliderField>
       ))}
     </div>

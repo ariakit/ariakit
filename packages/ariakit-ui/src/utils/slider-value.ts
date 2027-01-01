@@ -188,6 +188,30 @@ export function formatSliderValues(
   return `${startText} – ${endText}`;
 }
 
+/** Returns the number of steps in a range, and the units to count them in. */
+function getScale({ min, max }: SliderLimits, step: number) {
+  // Whole units keep the range exact. `max - min` has an error on a scale with
+  // a large minimum, such as a time in seconds.
+  const decimals = Math.max(...[min, max, step].map(getDecimals));
+  const minUnits = toUnits(min, decimals);
+  const stepUnits = toUnits(step, decimals);
+  const rangeUnits = toUnits(max, decimals) - minUnits;
+  const isWhole = Number.isInteger(min) && Number.isInteger(step);
+  const range = fromUnits(rangeUnits, decimals, isWhole);
+  const count = Math.floor(roundError(range / step));
+  return { count, decimals, minUnits, stepUnits, isWhole };
+}
+
+/**
+ * Returns the number of steps from the minimum to the maximum. It is `0` for a
+ * slider that takes every value.
+ */
+export function getSliderStepCount(limits: SliderLimits) {
+  if (limits.step === "any") return 0;
+  if (!(limits.max > limits.min)) return 0;
+  return getScale(limits, limits.step).count;
+}
+
 /**
  * Returns the marks of a scale from the minimum to the maximum. The marks at
  * `majorStep` are large, and the ones in the middle between them are medium.
@@ -205,15 +229,10 @@ export function getSliderMarks(
     if (!interval) return false;
     return Number.isInteger(roundError(distance / interval));
   };
-  // Whole units keep the range exact. `max - min` has an error on a scale with
-  // a large minimum, such as a time in seconds.
-  const decimals = Math.max(...[min, max, step].map(getDecimals));
-  const minUnits = toUnits(min, decimals);
-  const stepUnits = toUnits(step, decimals);
-  const rangeUnits = toUnits(max, decimals) - minUnits;
-  const isWhole = Number.isInteger(min) && Number.isInteger(step);
-  const range = fromUnits(rangeUnits, decimals, isWhole);
-  const count = Math.floor(roundError(range / step));
+  const { count, decimals, minUnits, stepUnits, isWhole } = getScale(
+    limits,
+    step,
+  );
   for (let i = 0; i <= count; i++) {
     const value = fromUnits(
       minUnits + BigInt(i) * stepUnits,
