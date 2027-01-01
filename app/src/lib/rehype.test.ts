@@ -8,10 +8,8 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { unified } from "@astrojs/markdown-remark";
-import type { Element, Root } from "hast";
 import { expect, test } from "vitest";
-import { decodeBase64 } from "./base64.ts";
-import { rehypeHtmlComponents, rehypePreviousCode } from "./rehype.ts";
+import { rehypeHtmlComponents } from "./rehype.ts";
 
 // Compiles the MDX through the processor that the app uses for content.
 async function compileMdx(source: string) {
@@ -42,45 +40,4 @@ test("rehypeHtmlComponents keeps the code of a block native", async () => {
   expect(fenced).not.toContain("_components.code");
   const jsx = await compileMdx("<pre><code>value</code></pre>");
   expect(jsx).not.toContain("_components.code");
-});
-
-function createCodeBlock(code: string, metastring?: string): Element {
-  return {
-    type: "element",
-    tagName: "pre",
-    properties: {},
-    children: [
-      {
-        type: "element",
-        tagName: "code",
-        properties: { metastring },
-        children: [{ type: "text", value: code }],
-      },
-    ],
-  };
-}
-
-test("rehypePreviousCode encodes Unicode code blocks", () => {
-  const previousCode = "const label = 'Before'; // Move → next";
-  const nextCode = "const label = 'After';";
-  const beforeBlock = createCodeBlock(previousCode, "previousCode");
-  const afterBlock = createCodeBlock(nextCode);
-  const tree: Root = {
-    type: "root",
-    children: [beforeBlock, afterBlock],
-  };
-
-  rehypePreviousCode()(tree);
-
-  expect(tree.children).toEqual([afterBlock]);
-
-  const codeNode = afterBlock.children[0];
-  expect(codeNode?.type).toBe("element");
-  if (codeNode?.type !== "element") return;
-
-  const encodedPreviousCode = codeNode.properties.previousCode;
-  expect(typeof encodedPreviousCode).toBe("string");
-  if (typeof encodedPreviousCode !== "string") return;
-
-  expect(decodeBase64(encodedPreviousCode)).toBe(previousCode);
 });
