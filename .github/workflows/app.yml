@@ -311,15 +311,6 @@ jobs:
         # app/playwright.config.ts exactly.
         run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --grep @visual --output test-results/test-visual
 
-      # TODO: Remove this step. Since version 0.6.4, `@visonaut/playwright` writes
-      # the manifest without whitespace, so there is nothing left to compact.
-      - name: Compact capture manifest
-        env:
-          MANIFEST: ${{ runner.temp }}/visonaut/manifest.json
-        run: |
-          jq -c . "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
-          mv "$RUNNER_TEMP/manifest.json" "$MANIFEST"
-
       - name: Upload captures
         uses: actions/upload-artifact@v7
         with:
