@@ -360,13 +360,15 @@
     overflow: visible;
   }
 
-  /* The gallery, and a drawing with the full width in the band of the text. */
+  /* The gallery, a drawing with the full width in the band of the text, and the
+     tiles of a component page. See component-recipes.css. */
   [data-app-toc] > .ui-shell-main > .ui-shell-main-body > [data-tile-band],
   [data-app-toc]
     > .ui-shell-main
     > .ui-shell-main-body
     > .ui-shell-main-band:not([data-tile-band])
-    > .ui-shell-full {
+    > .ui-shell-full,
+  [data-app-toc] [data-recipes-tiles] {
     /* The width of the part that wipes away, with its soft edge. */
     --app-toc-wipe: calc(var(--app-start-width) + 3rem);
     /* Above the sidebars of the shell. */
@@ -434,22 +436,26 @@
       > .ui-shell-main
       > .ui-shell-main-body
       > .ui-shell-main-band:not([data-tile-band])
-      > .ui-shell-full {
+      > .ui-shell-full,
+    [data-app-toc] [data-recipes-tiles] {
       background: Canvas;
     }
 
-    /* The space around a drawing reaches the text above and below it. */
+    /* The space around these reaches the text above and below them. */
     [data-app-toc]
       > .ui-shell-main
       > .ui-shell-main-body
       > .ui-shell-main-band:not([data-tile-band])
-      > .ui-shell-full {
+      > .ui-shell-full,
+    [data-app-toc] [data-recipes-tiles] {
       background-clip: content-box;
     }
   }
 
   /* The lines open it, and then the whole column keeps it open, so the pointer
-     can go to a row. See toc-open-script.astro. */
+     can go to a row. See toc-open-script.astro. A component page has no lines,
+     so its tiles only make way for the focus. Otherwise, a pointer on its way
+     through the column would hide the button at their end. */
   [data-app-toc]
     > .ui-shell-sidebar--side-end[data-app-toc-open]
     ~ .ui-shell-main
@@ -460,7 +466,11 @@
     ~ .ui-shell-main
     > .ui-shell-main-body
     > .ui-shell-main-band:not([data-tile-band])
-    > .ui-shell-full {
+    > .ui-shell-full,
+  [data-app-toc]
+    > .ui-shell-sidebar--side-end:has(:focus-visible)
+    ~ .ui-shell-main
+    [data-recipes-tiles] {
     mask-image: linear-gradient(
       to left,
       transparent var(--app-start-width),

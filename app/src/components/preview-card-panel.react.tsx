@@ -31,7 +31,10 @@ import {
   useRef,
 } from "react";
 import type { CopyPromptFeedback } from "#app/components/copy-prompt-button.react.tsx";
-import { CopyPromptButton } from "#app/components/copy-prompt-button.react.tsx";
+import {
+  CopyPromptButton,
+  usePromptArrival,
+} from "#app/components/copy-prompt-button.react.tsx";
 import { playCopyPromptMotion } from "#app/components/copy-prompt-motion.ts";
 import { McpArt } from "#app/components/mcp-art.react.tsx";
 import {
@@ -60,9 +63,10 @@ import {
   CodeBlockSkeleton,
 } from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 
-// The cards of a page share what they loaded, and it loads once for the whole
-// visit, as the client router keeps this module.
-const queryClient = new QueryClient();
+// The cards of a page share what they loaded, also with the popover of a
+// component page, and it loads once for the whole visit, as the client router
+// keeps this module.
+export const queryClient = new QueryClient();
 
 // What the panel loads changes only with a deploy or a release, so it never
 // goes stale. A failed request doesn't try again on its own, such as when the
@@ -141,7 +145,7 @@ async function fetchCliNames() {
 }
 
 // The names that the last release has. All cards share one request for them.
-const cliNamesQuery = queryOptions({
+export const cliNamesQuery = queryOptions({
   ...loadOnce,
   queryKey: ["cli-names"],
   queryFn: fetchCliNames,
@@ -158,7 +162,7 @@ async function fetchPlusAccess() {
 
 // Unlike what the others load, it can change during a visit, such as after a
 // purchase in another tab.
-const plusAccessQuery = queryOptions({
+export const plusAccessQuery = queryOptions({
   queryKey: ["plus-access"],
   queryFn: fetchPlusAccess,
   staleTime: 60 * 1000,
@@ -179,30 +183,21 @@ focusManager.subscribe((focused) => {
  * Whether a person can't use what needs Ariakit Plus. Without an answer, they
  * most likely can, because the MCP server and the code route check it again.
  */
-function isLocked(access?: PlusAccess) {
+export function isLocked(access?: PlusAccess) {
   return access === "none" || access === "signedOut";
 }
 
-// How long a panel waits for its answers before it opens, in milliseconds.
+// How long a panel or a popover waits for its answers before it opens, in
+// milliseconds.
 const ANSWERS_WAIT = 2000;
 
-export interface PreparePreviewCardPanelParams {
-  code: PreviewCode;
-  cliName?: string;
-}
-
 /**
- * Loads what a panel shows, such as when the pointer moves over a button that
- * opens it. After a failed request, it asks again. Resolves once it has the
- * answers that decide if the person can use the prompt: their access, and the
- * names of the last release. A slow answer doesn't hold the panel, which
- * changes when the answer comes.
+ * Loads the answers that decide if the person can use a prompt: their access,
+ * and the names of the last release. After a failed request, it asks again. A
+ * slow answer doesn't hold what shows the prompt, which changes when the answer
+ * comes.
  */
-export async function preparePreviewCardPanel({
-  code,
-  cliName,
-}: PreparePreviewCardPanelParams) {
-  void queryClient.prefetchQuery(codeQuery(code.url));
+export async function preparePrompt(cliName?: string) {
   const answers = Promise.all([
     queryClient.prefetchQuery(plusAccessQuery),
     cliName && queryClient.prefetchQuery(cliNamesQuery),
@@ -211,12 +206,29 @@ export async function preparePreviewCardPanel({
   await Promise.race([answers, wait]);
 }
 
+export interface PreparePreviewCardPanelParams {
+  code: PreviewCode;
+  cliName?: string;
+}
+
+/**
+ * Loads what a panel shows, such as when the pointer moves over a button that
+ * opens it. Resolves as `preparePrompt` does, without waiting for the code.
+ */
+export async function preparePreviewCardPanel({
+  code,
+  cliName,
+}: PreparePreviewCardPanelParams) {
+  void queryClient.prefetchQuery(codeQuery(code.url));
+  await preparePrompt(cliName);
+}
+
 /**
  * Whether the last release has an example. Until the names load, and when they
  * don't, it most likely does. A site without a saved release, such as a
  * development server, has no names.
  */
-function isReleased(names: NamesAnswer["names"] = {}, cliName: string) {
+export function isReleased(names: NamesAnswer["names"] = {}, cliName: string) {
   if (!Object.keys(names).length) return true;
   return Object.hasOwn(names, cliName);
 }
@@ -249,7 +261,8 @@ interface DescriptionProps {
   children: ReactNode;
 }
 
-function Description({ className, children }: DescriptionProps) {
+/** The quiet text below a title in a panel. */
+export function Description({ className, children }: DescriptionProps) {
   return (
     <Text
       $ink={65}
@@ -382,8 +395,8 @@ function Part({
   );
 }
 
-/** The sign-in page returns to the card that sent the person there. */
-function getSignInPath(sectionId: string) {
+/** The sign-in page returns to the section that sent the person there. */
+export function getSignInPath(sectionId: string) {
   const { pathname, search } = window.location;
   // After the sign-in, the page about Ariakit Plus is the account. The page
   // with the prices has the same cards.
@@ -570,7 +583,7 @@ interface CommandProps {
 }
 
 /** The command that adds the example. */
-function Command({ name, html, docked }: CommandProps) {
+export function Command({ name, html, docked }: CommandProps) {
   const copyProps = {
     value: getCliCommand(`add ${name}`),
     label: "Copy command",
@@ -742,22 +755,13 @@ function PanelContent({
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the part
   useEffect(() => goToStart(), [start]);
 
-  const arrive = useEffectEvent(onPromptArrive);
-  useEffect(() => {
-    if (!promptSourceRef) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const travel = async () => {
-      const [from, to] = [promptSourceRef.current, promptRef.current];
-      if (from && to && promptFeedback === "copied") {
-        await playCopyPromptMotion({ from, to, signal });
-      }
-      if (signal.aborted) return;
-      arrive();
-    };
-    void travel();
-    return () => controller.abort();
-  }, [promptSourceRef, promptFeedback]);
+  usePromptArrival({
+    sourceRef: promptSourceRef,
+    targetRef: promptRef,
+    feedback: promptFeedback,
+    play: playCopyPromptMotion,
+    onArrive: onPromptArrive,
+  });
 
   // The panel opens at its part, before the first paint. The names can come
   // later and take the prompt or the command away, and then the code and the

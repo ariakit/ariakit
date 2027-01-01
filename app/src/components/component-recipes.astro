@@ -1,0 +1,51 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { ShellPopout } from "@ariakit/ui/components/shell.ariakit.react";
+import { highlight } from "@ariakit/ui/utils/highlight.server";
+import type { CollectionEntry } from "astro:content";
+import type { CSSProperties } from "react";
+import { createElement } from "react";
+import { ComponentRecipes } from "#app/components/component-recipes.react.tsx";
+import { getCliCommand } from "#app/lib/cli.ts";
+import { getComponentExamples } from "#app/lib/component-recipes.ts";
+import type { Framework } from "#app/lib/schemas.ts";
+
+interface Props {
+  framework: Framework;
+  component: CollectionEntry<"components">;
+  recipe: CollectionEntry<"recipes">;
+}
+
+const { framework, component, recipe } = Astro.props;
+const examples = await getComponentExamples({ component, recipe, framework });
+// The styles read the number of tiles. See component-recipes.css.
+const style = { "--recipes-count": examples.length } as CSSProperties;
+---
+
+{/* The heading and the tiles in the island are items of this grid. */}
+<ShellPopout
+  render={createElement("section", { id: "recipes" })}
+  data-recipes
+  className="[&>astro-island]:contents!"
+  {style}
+>
+  {/* The section is close to the top of the page, so it hydrates a little before
+      it shows. Its previews wait until they show. */}
+  <ComponentRecipes
+    client:visible={{ rootMargin: "200px" }}
+    title={component.data.title}
+    recipeName={recipe.id}
+    recipeHref={`/${framework}/recipes/${recipe.id}/`}
+    {examples}
+    commandHtml={highlight(getCliCommand(`add ${recipe.id}`), "bash").html}
+  />
+</ShellPopout>
