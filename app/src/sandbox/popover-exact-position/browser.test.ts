@@ -246,10 +246,10 @@ for (const { placement, withoutArrow, withArrow, origin } of contextMenus) {
 // Inside its 10px border, the outer scroller shows x 110 to 790 and y 50 to
 // 530. The inner scroller starts at (50, 60) in it and shows 588 by 588 inside
 // its 6px border: x 166 to 754 and y 116 to 704 before the scroll.
-function scrollScrollers() {
+function scrollScrollers(innerTop = 50) {
   const inner = page.getByRole("region", { name: "Inner scroller" });
   const outer = page.getByRole("region", { name: "Outer scroller" });
-  inner.element().scrollTo(30, 50);
+  inner.element().scrollTo(30, innerTop);
   outer.element().scrollTo(20, 40);
 }
 
@@ -264,10 +264,17 @@ test("stays with the anchor and in view inside nested scrollers", async () => {
   await expectPopoverAt(popover, [326, 288]);
   await expectAvailableSize(popover, { width: 572, height: 264 });
   scrollScrollers();
-  // Now it fits below the anchor. It can cover x 154 to 726 and y 394 to 522.
+  // Now it also fits below the anchor, but it stays above while it fits there.
+  // It can cover x 154 to 726 and y 84 to 298.
   await expectAnchorAt(anchor, [316, 306]);
-  await expectPopoverAt(popover, [276, 394]);
-  await expectAvailableSize(popover, { width: 572, height: 128 });
+  await expectPopoverAt(popover, [276, 198]);
+  await expectAvailableSize(popover, { width: 572, height: 214 });
+  scrollScrollers(170);
+  // Above the anchor, only 94px are left. Below it, the popover can cover y 274
+  // to 522.
+  await expectAnchorAt(anchor, [316, 186]);
+  await expectPopoverAt(popover, [276, 274]);
+  await expectAvailableSize(popover, { width: 572, height: 248 });
 });
 
 test("stays with the anchor in nested scrollers from a portal", async () => {

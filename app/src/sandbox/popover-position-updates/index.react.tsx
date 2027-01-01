@@ -1,6 +1,11 @@
 import * as ak from "@ariakit/react";
 import { active } from "@ariakit/ui/styles/active";
 import { button } from "@ariakit/ui/styles/button";
+import {
+  comboboxInput,
+  comboboxItem,
+  comboboxSelect,
+} from "@ariakit/ui/styles/combobox";
 import { popover } from "@ariakit/ui/styles/popover";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -519,6 +524,45 @@ function RoundCorners() {
   );
 }
 
+// The popover is as wide as the room that it has, and it moves so that its
+// arrow points to the small button.
+function HelpInNarrowPanel() {
+  return (
+    <ak.PopoverProvider placement="bottom-start">
+      <div
+        className="absolute overflow-hidden"
+        style={{ left: 400, top: 200, width: 320, height: 300 }}
+      >
+        <ak.PopoverDisclosure
+          {...getAnchorProps({
+            position: "absolute",
+            left: 100,
+            top: 0,
+            width: 24,
+            padding: 0,
+          })}
+          aria-label="Anchor"
+        >
+          ?
+        </ak.PopoverDisclosure>
+        <DetailsPopover
+          flip={false}
+          slide={false}
+          arrowPadding={20}
+          style={{
+            width: 300,
+            maxWidth: "var(--popover-available-width)",
+            borderWidth: 0,
+          }}
+        >
+          <ak.PopoverArrow className="arrow" size={20} />
+          Details
+        </DetailsPopover>
+      </div>
+    </ak.PopoverProvider>
+  );
+}
+
 function ZoomedCanvas() {
   const [zoom, setZoom] = useState(1);
   return (
@@ -725,6 +769,260 @@ function ShrunkAnchorInPanel() {
   );
 }
 
+const fruits = [
+  "Apple",
+  "Banana",
+  "Cherry",
+  "Grape",
+  "Lemon",
+  "Mango",
+  "Orange",
+  "Peach",
+];
+
+// With all fruits, the popover is 280px high and fits only above this anchor.
+const fruitAnchorStyle = { position: "absolute", left: 400, top: 500 } as const;
+
+function getFruitPopoverProps() {
+  return popover.jsx({
+    $border: false,
+    $p: 0,
+    className:
+      "flex max-h-(--popover-available-height) flex-col transition-none",
+    style: { width: 200 },
+  });
+}
+
+function FilteredList() {
+  const [search, setSearch] = useState("");
+  const matches = fruits.filter((fruit) =>
+    fruit.toLowerCase().includes(search.toLowerCase()),
+  );
+  return (
+    <ak.ComboboxProvider
+      placement="bottom"
+      inputValue={search}
+      setInputValue={setSearch}
+      defaultSelectedValue="Apple"
+    >
+      <ak.ComboboxSelect
+        aria-label="Fruit"
+        {...comboboxSelect.jsx({
+          $active: false,
+          style: { ...anchorSize, ...fruitAnchorStyle },
+        })}
+      />
+      <ak.ComboboxPopover
+        aria-label="Fruits"
+        gutter={8}
+        {...getFruitPopoverProps()}
+      >
+        <ak.Combobox
+          autoSelect
+          aria-label="Search fruits"
+          {...comboboxInput.jsx({
+            style: { boxSizing: "border-box", height: 40 },
+          })}
+        />
+        <ak.ComboboxList className="overflow-y-auto">
+          {matches.map((fruit) => (
+            <ak.ComboboxItem
+              key={fruit}
+              value={fruit}
+              {...comboboxItem.jsx({ style: { height: 30 } })}
+            />
+          ))}
+        </ak.ComboboxList>
+      </ak.ComboboxPopover>
+    </ak.ComboboxProvider>
+  );
+}
+
+function LoadedList() {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure {...getAnchorProps(fruitAnchorStyle)}>
+        Fruits
+      </ak.PopoverDisclosure>
+      <ak.Popover aria-label="Fruits" gutter={8} {...getFruitPopoverProps()}>
+        <ak.Button
+          {...button.jsx({
+            $active: false,
+            className: "shrink-0",
+            style: { height: 40 },
+          })}
+          onClick={() => setLoaded(!loaded)}
+        >
+          {loaded ? "Clear" : "Load"} fruits
+        </ak.Button>
+        <ul className="overflow-y-auto">
+          {loaded
+            ? fruits.map((fruit) => (
+                <li key={fruit} style={{ height: 30 }}>
+                  {fruit}
+                </li>
+              ))
+            : null}
+        </ul>
+      </ak.Popover>
+    </ak.PopoverProvider>
+  );
+}
+
+interface FruitListPopoverProps {
+  rowHeight: number;
+  className: string;
+  flip?: string;
+}
+
+function FruitListPopover({
+  rowHeight,
+  className,
+  flip,
+}: FruitListPopoverProps) {
+  return (
+    <ak.Popover
+      aria-label="Fruits"
+      gutter={8}
+      flip={flip}
+      {...popover.jsx({
+        $border: false,
+        $p: 0,
+        className: `${className} overflow-y-auto transition-none`,
+        style: { width: 200 },
+      })}
+    >
+      <ul>
+        {fruits.map((fruit) => (
+          <li key={fruit} style={{ height: rowHeight }}>
+            {fruit}
+          </li>
+        ))}
+      </ul>
+    </ak.Popover>
+  );
+}
+
+/** A list with its own maximum height, which also fits below the anchor. */
+function ShortList() {
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure {...getAnchorProps(fruitAnchorStyle)}>
+        Fruits
+      </ak.PopoverDisclosure>
+      <FruitListPopover
+        rowHeight={30}
+        // Without a fallback for the variable, the popover has no maximum
+        // height before its first position.
+        className="max-h-[min(var(--popover-available-height),120px)]"
+      />
+    </ak.PopoverProvider>
+  );
+}
+
+/** A list that is 720px high and keeps some extra space at the edge. */
+function LongList() {
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure {...getAnchorProps(fruitAnchorStyle)}>
+        Fruits
+      </ak.PopoverDisclosure>
+      <FruitListPopover
+        rowHeight={90}
+        className="max-h-[calc(var(--popover-available-height)-16px)]"
+      />
+    </ak.PopoverProvider>
+  );
+}
+
+/** A list in a panel that ends below the window, on a page that scrolls. */
+function LongListInPanel() {
+  return (
+    <div style={{ height: 1200 }}>
+      <div
+        className="absolute overflow-y-auto"
+        style={{ left: 200, top: 200, width: 300, height: 900 }}
+      >
+        {/* On the right, the anchor leaves almost no space. */}
+        <ak.PopoverProvider placement="right-start">
+          <ak.PopoverDisclosure
+            {...getAnchorProps({ position: "absolute", left: 160, top: 300 })}
+          >
+            Fruits
+          </ak.PopoverDisclosure>
+          <FruitListPopover
+            flip="bottom-start"
+            rowHeight={90}
+            className="max-h-[min(var(--popover-available-height),300px)]"
+          />
+        </ak.PopoverProvider>
+      </div>
+    </div>
+  );
+}
+
+interface FruitCardsProps {
+  sameWidth?: boolean;
+}
+
+/** With less width, the cards take more rows, so the popover gets higher. */
+function FruitCards({ sameWidth }: FruitCardsProps) {
+  const [anchorStyle, setAnchorStyle] = useState<CSSProperties>({
+    width: sameWidth ? 800 : 200,
+  });
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure
+        {...getAnchorProps({ ...fruitAnchorStyle, left: 200, ...anchorStyle })}
+      >
+        Fruits
+      </ak.PopoverDisclosure>
+      <ak.Popover
+        aria-label="Fruits"
+        gutter={8}
+        shift={sameWidth ? "content" : 0}
+        sameWidth={sameWidth}
+        hideOnInteractOutside={false}
+        {...popover.jsx({
+          $border: false,
+          $p: 0,
+          className:
+            "max-h-(--popover-available-height) max-w-(--popover-available-width) overflow-y-auto transition-none",
+        })}
+      >
+        <ul className="flex flex-wrap">
+          {fruits.map((fruit) => (
+            <li key={fruit} style={{ width: 100, height: 70 }}>
+              {fruit}
+            </li>
+          ))}
+        </ul>
+      </ak.Popover>
+      {sameWidth ? (
+        <div className="absolute top-2 right-2 flex gap-2">
+          <ak.Button
+            {...button.jsx()}
+            onClick={() => setAnchorStyle({ width: 200 })}
+          >
+            Compact button
+          </ak.Button>
+          <ak.Button
+            {...button.jsx()}
+            onClick={() => setAnchorStyle({ width: 800, border: "1px solid" })}
+          >
+            Outlined button
+          </ak.Button>
+        </div>
+      ) : null}
+    </ak.PopoverProvider>
+  );
+}
+
+function FruitCardsWithSameWidth() {
+  return <FruitCards sameWidth />;
+}
+
 const scenarios = {
   Carousel,
   Banner,
@@ -741,6 +1039,7 @@ const scenarios = {
   "Panned map": PannedMap,
   "Arrow size": ArrowSize,
   "Round corners": RoundCorners,
+  "Help in a narrow panel": HelpInNarrowPanel,
   "Zoomed canvas": ZoomedCanvas,
   "Resize report": ResizeReport,
   "Pressed button": PressedButton,
@@ -749,6 +1048,13 @@ const scenarios = {
   "Pressed card": PressedCard,
   "Pressed web component": PressedWebComponent,
   "Shrunk anchor in a panel": ShrunkAnchorInPanel,
+  "Filtered list": FilteredList,
+  "Loaded list": LoadedList,
+  "Short list": ShortList,
+  "Long list": LongList,
+  "Long list in a panel": LongListInPanel,
+  "Fruit cards": FruitCards,
+  "Fruit cards with the same width": FruitCardsWithSameWidth,
 };
 
 type ScenarioName = keyof typeof scenarios;
