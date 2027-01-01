@@ -40,10 +40,20 @@ async function getBox(locator: Locator) {
   return box;
 }
 
+const sizes = [
+  { width: 1440, fontSize: 16 },
+  { width: 1440, fontSize: 20 },
+  { width: 320, fontSize: 16 },
+  { width: 320, fontSize: 20 },
+  { width: 375, fontSize: 24 },
+  // The narrowest scenes side by side, where more texts wrap.
+  { width: 640, fontSize: 16 },
+];
+
 /**
- * Adds tests that the do/don't drawings of a page fit from a phone to a wide
+ * Adds a test that the do/don't drawings of a page fit from a phone to a wide
  * screen, also with larger text. Takes the start of the two texts of each
- * drawing, by the name of the drawing. The tests don't see content that goes
+ * drawing, by the name of the drawing. The test doesn't see content that goes
  * over the left or the top edge, or that a part of the scene cuts off. Test
  * that, and what people can do in the two scenes, on your own with
  * `showDoDont`.
@@ -52,48 +62,46 @@ export function testDoDontFit(
   path: string,
   drawings: Record<string, DoDontText>,
 ) {
-  for (const [width, fontSize] of [
-    [1440, 16],
-    [1440, 20],
-    [320, 16],
-    [320, 20],
-    [375, 24],
-  ] as const) {
-    test(`do and don't fit on ${path} at ${width}px with ${fontSize}px text`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await gotoAndSettle(page, path);
-      await page.addStyleTag({
-        content: `html { font-size: ${fontSize}px !important }`,
-      });
-      for (const [name, text] of Object.entries(drawings)) {
-        const { figure, good, bad } = await showDoDont(page, name);
-        await expect(figure).toContainText(`Do: ${text.do}`);
-        await expect(figure).toContainText(`Don’t: ${text.dont}`);
+  test(`do and don't fit on ${path}`, async ({ page }) => {
+    await gotoAndSettle(page, path);
+    for (const { width, fontSize } of sizes) {
+      await test.step(`${width}px with ${fontSize}px text`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate((size) => {
+          const { style } = document.documentElement;
+          style.setProperty("font-size", `${size}px`, "important");
+        }, fontSize);
+        for (const [name, text] of Object.entries(drawings)) {
+          const { figure, good, bad } = await showDoDont(page, name);
+          await expect(figure).toContainText(`Do: ${text.do}`);
+          await expect(figure).toContainText(`Don’t: ${text.dont}`);
 
-        const goodBox = await getBox(good);
-        const badBox = await getBox(bad);
-        // Larger text needs more room, so the scenes stack on a wide screen
-        // too.
-        if (width < 640 || fontSize > 16) {
-          expect(badBox.y).toBeGreaterThan(goodBox.y + goodBox.height);
-        } else {
-          expect(badBox.y).toBe(goodBox.y);
-          // The line between them takes one pixel.
-          expect(Math.abs(badBox.width - goodBox.width)).toBeLessThanOrEqual(1);
+          const goodBox = await getBox(good);
+          const badBox = await getBox(bad);
+          // Larger text needs more room, so the scenes stack on a wide screen
+          // too.
+          if (width < 640 || fontSize > 16) {
+            expect(badBox.y).toBeGreaterThan(goodBox.y + goodBox.height);
+          } else {
+            expect(badBox.y).toBe(goodBox.y);
+            // So the lines above the two texts are one line.
+            expect(badBox.height).toBe(goodBox.height);
+            // The line between them takes one pixel.
+            const difference = Math.abs(badBox.width - goodBox.width);
+            expect(difference).toBeLessThanOrEqual(1);
+          }
+          for (const [verdict, scene] of Object.entries({ good, bad })) {
+            const hidden = await scene.evaluate((element) => ({
+              width: element.scrollWidth - element.clientWidth,
+              height: element.scrollHeight - element.clientHeight,
+            }));
+            expect(hidden, `${name}, ${verdict}`).toEqual({
+              width: 0,
+              height: 0,
+            });
+          }
         }
-        for (const [verdict, scene] of Object.entries({ good, bad })) {
-          const hidden = await scene.evaluate((element) => ({
-            width: element.scrollWidth - element.clientWidth,
-            height: element.scrollHeight - element.clientHeight,
-          }));
-          expect(hidden, `${name}, ${verdict}`).toEqual({
-            width: 0,
-            height: 0,
-          });
-        }
-      }
-    });
-  }
+      });
+    }
+  });
 }

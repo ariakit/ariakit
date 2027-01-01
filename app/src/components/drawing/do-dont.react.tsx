@@ -65,7 +65,12 @@ interface CaseProps extends DoDontCase {
 function Case({ verdict, text, children }: CaseProps) {
   const { name, layer, icon } = verdicts[verdict];
   return (
-    <div data-verdict={verdict} className="grid min-w-0 grid-rows-[1fr_auto]">
+    // The two cases share their rows, so the lines above the texts are one line,
+    // also when one text is longer.
+    <div
+      data-verdict={verdict}
+      className="row-span-2 grid min-w-0 grid-rows-subgrid"
+    >
       <div
         role="group"
         aria-label={name}
