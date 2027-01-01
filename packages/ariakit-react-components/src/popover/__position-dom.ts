@@ -12,7 +12,10 @@ import { isFullyClipped } from "./__position.ts";
 export interface PositionAnchor {
   /** The element that the anchor rect belongs to, if any. */
   contextElement?: Element;
+  /** Returns the rect that the user sees. */
   getBoundingClientRect: () => Rect;
+  /** Returns the rect that the popover is placed next to. */
+  getRestingRect: () => Rect;
 }
 
 export interface Layout {
@@ -504,7 +507,7 @@ export function readLayout({
     .map(getInnerRect)
     .reduce(intersect, getViewport(popover));
   const anchorRect = fromFrames(
-    anchor.getBoundingClientRect(),
+    anchor.getRestingRect(),
     anchor.contextElement ?? popover,
     popover,
   );

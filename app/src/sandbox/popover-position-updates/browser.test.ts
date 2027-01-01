@@ -319,3 +319,12 @@ test.each(["Pressed card", "Pressed web component"])(
     expect(getWidth()).toBe(300);
   },
 );
+
+test("hides when the visible part of a shrunk anchor scrolls away", async () => {
+  await showScenario("Shrunk anchor in a panel");
+  await anchor.click();
+  await expect.element(popover).toBeVisible();
+  // The anchor is 80px high, but the scale leaves only 20px to 60px visible.
+  page.getByRole("region", { name: "Panel" }).element().scrollTo(0, 70);
+  await expect.element(popover).not.toBeInTheDocument();
+});

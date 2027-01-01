@@ -34,7 +34,7 @@ import {
   readLayout,
   watchLayout,
 } from "./__position-dom.ts";
-import type { ArrowGeometry, ArrowOffset, Size } from "./__position.ts";
+import type { ArrowGeometry, ArrowOffset, Rect, Size } from "./__position.ts";
 import { getDefaultFallbacks, getPosition } from "./__position.ts";
 import type { Placement } from "./__utils.ts";
 import { getBasePlacement } from "./__utils.ts";
@@ -110,17 +110,19 @@ function getAnchorElement(
   anchorElement: HTMLElement | null,
   getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null,
 ): PositionAnchor {
-  const contextElement = anchorElement || undefined;
+  const getRect = (getElementRect: (anchor: HTMLElement) => Rect) => {
+    const anchorRect = getAnchorRect?.(anchorElement);
+    if (anchorRect || !anchorElement) {
+      return getDOMRect(anchorRect);
+    }
+    return getElementRect(anchorElement);
+  };
   return {
-    contextElement,
-    getBoundingClientRect: () => {
-      const anchor = anchorElement;
-      const anchorRect = getAnchorRect?.(anchor);
-      if (anchorRect || !anchor) {
-        return getDOMRect(anchorRect);
-      }
-      return getRestingRect(anchor, popoverElement);
-    },
+    contextElement: anchorElement || undefined,
+    getBoundingClientRect: () =>
+      getRect((anchor) => anchor.getBoundingClientRect()),
+    getRestingRect: () =>
+      getRect((anchor) => getRestingRect(anchor, popoverElement)),
   };
 }
 

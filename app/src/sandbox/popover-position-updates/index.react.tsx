@@ -704,6 +704,27 @@ function PressedWebComponent() {
   );
 }
 
+function ShrunkAnchorInPanel() {
+  return (
+    <ak.PopoverProvider placement="right">
+      <div
+        role="region"
+        aria-label="Panel"
+        tabIndex={0}
+        className="absolute overflow-y-auto"
+        style={{ left: 400, top: 200, width: 300, height: 200 }}
+      >
+        <div style={{ height: 900 }}>
+          <ak.PopoverDisclosure {...getAnchorProps({ scale: "0.5" })}>
+            Anchor
+          </ak.PopoverDisclosure>
+        </div>
+      </div>
+      <DetailsPopover portal hideWhenAnchorHidden />
+    </ak.PopoverProvider>
+  );
+}
+
 const scenarios = {
   Carousel,
   Banner,
@@ -727,6 +748,7 @@ const scenarios = {
   "Pressed odd button in a scaled block": PressedOddButtonInScaledBlock,
   "Pressed card": PressedCard,
   "Pressed web component": PressedWebComponent,
+  "Shrunk anchor in a panel": ShrunkAnchorInPanel,
 };
 
 type ScenarioName = keyof typeof scenarios;
