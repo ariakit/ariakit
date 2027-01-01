@@ -12,8 +12,8 @@ concurrency:
 jobs:
   generate:
     name: Generate OG images
-    # _generate-images.ts sets deviceScaleFactor: 2 for 1200x630 PNGs on Linux,
-    # keeping macOS runner slots free for Safari tests.
+    # _generate-images.ts sets the scale of the images itself, so they don't
+    # need macOS, and its runner slots stay free for Safari tests.
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,11 +34,12 @@ jobs:
         uses: ./.github/workflows/setup
         with:
           filters: app...
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
 
       - name: Run app dev server
         id: dev-server
         background: true
-        run: pnpm -F app run dev
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run dev
 
       - name: Install Playwright
         uses: ./.github/workflows/install-playwright
@@ -69,7 +70,7 @@ jobs:
           fi
 
       - name: Generate OG images
-        run: pnpm -F app run og-image-generate
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run og-image-generate
 
       - name: Stop app dev server
         cancel: dev-server

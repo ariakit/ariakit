@@ -31,6 +31,8 @@ export interface CIPlan {
 
 export interface CreateCIPlanOptions {
   baseRef?: string;
+  /** Whether the pull request comes from a fork, which has no secrets. */
+  isFork?: boolean;
   changedLockfileImporters?: string[];
   packageJSONChanges?: PackageJSONChange[];
 }
@@ -45,6 +47,7 @@ export interface RunCIPlanOptions {
   base: string;
   head: string;
   baseRef: string;
+  isFork: boolean;
   output: string;
 }
 
@@ -245,6 +248,12 @@ function isPlusPath(file: string) {
   return file === "app/src/plus" || file.startsWith("app/src/plus/");
 }
 
+// Main runs these tests in Node. The tests in other folders of the app, such as
+// the recipes, run in browsers.
+function isAppUnitTest(file: string) {
+  return /^app\/src\/(?:lib|test-utils)\/.+\.test\.tsx?$/.test(file);
+}
+
 // Only the CLI uses these commands, so a change to them needs no full CI.
 function isCLIScriptPath(file: string) {
   return file.startsWith("packages/ariakit-scripts/src/cli-");
@@ -349,27 +358,30 @@ function isChromePerfAppPath(file: string) {
   return true;
 }
 
-// app/src/pages/og-image/[...path].astro and api.ts only read collection
-// titles/frameworks, the logo icon, global styles, and their helper modules.
+// The images show the titles and descriptions of the pages, and their examples.
+// The component libraries rarely change how an example looks, so a pull request
+// that changes only them waits for the run on main.
 function isOGImageInputPath(file: string) {
   if (isTestFile(file)) return false;
   if (isPerfTestFile(file)) return false;
   if (file.startsWith("app/public/og-image/")) return true;
   if (file.startsWith("app/src/pages/og-image/")) return true;
   if (file === "app/src/icons/logo.react.tsx") return true;
+  if (
+    /^app\/src\/components\/(?:code-fence|crosshair|geist-font|plus-landing\/parts|preview-framework|preview-page)\./.test(
+      file,
+    )
+  ) {
+    return true;
+  }
   if (file === "app/src/content.config.ts") return true;
   if (file.startsWith("app/src/styles/")) return true;
   if (file.startsWith("app/src/guides/")) return true;
   if (file.startsWith("app/src/docs/styles/") && isMarkdown(file)) return true;
+  if (file.startsWith("app/src/docs/components/")) return true;
+  if (file.startsWith("app/src/recipes/")) return true;
   if (
-    (file.startsWith("app/src/docs/components/") ||
-      file.startsWith("app/src/recipes/")) &&
-    (isMarkdown(file) || /\/(?:index\.[^/]+\.tsx|preview\.json)$/.test(file))
-  ) {
-    return true;
-  }
-  if (
-    /^app\/src\/lib\/(?:content|framework|mdx-loader|nav-icons|object|og-image|path|preview-config|preview-discovery|recipe-categories|remark-gallery|schemas|string|styles)\.ts$/.test(
+    /^app\/src\/lib\/(?:content|framework|gallery|install|mdx-loader|nav-icons|nextjs|object|og-image|path|paths|preview-[^/]+|recipe-categories|remark-gallery|schemas|site-pages|source|source-[^/]+|string|styles)\.ts$/.test(
       file,
     )
   ) {
@@ -378,7 +390,7 @@ function isOGImageInputPath(file: string) {
   if (
     isPackageRuntimePath(file) &&
     (/^packages\/ariakit-tailwind\/src\//.test(file) ||
-      /^packages\/ariakit-ui\/src\/styles\//.test(file) ||
+      /^packages\/ariakit-ui\/src\//.test(file) ||
       /^packages\/ariakit-utils\/src\//.test(file))
   ) {
     return true;
@@ -572,9 +584,10 @@ function addCLIScriptReasons(plan: CIPlan, file: string) {
   addReason(plan, "cli", `CLI input: ${file}`);
 }
 
-// The speed tests run without the Plus examples, and they are in no OG image.
+// The speed tests run without the Plus examples.
 function addPlusReasons(plan: CIPlan, file: string) {
   addReason(plan, "app", `App input: ${file}`);
+  addReason(plan, "og_images", `OG image input: ${file}`);
   addReason(plan, "cli", `CLI input: ${file}`);
 }
 
@@ -599,6 +612,8 @@ function addFileReasons(plan: CIPlan, file: string) {
   if (file.startsWith("admin/") && file !== "admin/package.json") {
     return;
   }
+
+  if (isAppUnitTest(file)) return;
 
   if (isFullCIPath(file)) {
     addFullCIReason(plan, file);
@@ -770,6 +785,13 @@ export function createCIPlan(
   if (plan.baseRef && plan.baseRef !== "main") {
     plan.workflows.release_preview = false;
     plan.reasons.release_preview = [];
+  }
+
+  // A fork has no key for the Plus examples that the images show, and the
+  // workflow can't add a commit to it.
+  if (options.isFork) {
+    plan.workflows.og_images = false;
+    plan.reasons.og_images = [];
   }
 
   return plan;
@@ -1163,6 +1185,7 @@ export function runCIPlan(options: RunCIPlanOptions) {
   );
   const plan = createCIPlan(files, {
     baseRef: options.baseRef,
+    isFork: options.isFork,
     changedLockfileImporters: getLockfileImporterChanges(
       options.base,
       options.head,

@@ -12,18 +12,15 @@
 import { ShellFull } from "@ariakit/ui/components/shell.ariakit.react";
 import { LicenseAgreement } from "#app/components/license-agreement.react.tsx";
 import Meta from "#app/components/meta.astro";
+import { sitePages } from "#app/lib/site-pages.ts";
 import Layout from "../_layout.astro";
 
-const title = "License agreement";
+const page = sitePages.license;
 ---
 
 {/* What a person agrees to with the payment of a license. */}
-<Layout {title}>
-  <Meta
-    slot="meta"
-    {title}
-    description="What you can do with Ariakit Plus, who can use it, and how refunds work."
-  />
+<Layout title={page.title}>
+  <Meta slot="meta" {...page} />
   <ShellFull
     data-tile-band
     className="pt-(--app-intro-space) pb-(--app-end-space)"
