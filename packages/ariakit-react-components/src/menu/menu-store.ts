@@ -116,7 +116,12 @@ export interface MenuStoreOptions<T extends MenuStoreValues = MenuStoreValues>
    * - [Submenu with
    *   Combobox](https://ariakit.com/examples/menu-nested-combobox)
    */
-  setValues?: BivariantCallback<(values: MenuStoreState<T>["values"]) => void>;
+  // The intersection makes TypeScript prefer `values` and `defaultValues` when
+  // it infers `T`. Otherwise, the updater function that a React state setter
+  // also accepts would become a part of `T`.
+  setValues?: BivariantCallback<
+    (values: MenuStoreState<T>["values"] & {}) => void
+  >;
   /**
    * A reference to a [combobox
    * store](https://ariakit.com/reference/use-combobox-store). It's
