@@ -16,3 +16,24 @@ test("spaces a heading after a full band like a heading after a paragraph", asyn
     )
     .toBe(afterParagraph);
 });
+
+test("checks a task with a click on its text", async () => {
+  const group = page.getByRole("group", { name: "Tasks" });
+  const draft = group.getByRole("checkbox", { name: "Draft the launch email" });
+  const text = group.getByText("Draft the launch email");
+  await expect.element(draft).not.toBeChecked();
+  const { x, y, width, height } = text.element().getBoundingClientRect();
+  await text.click();
+  await expect.element(draft).toBeChecked();
+  await expect
+    .element(text)
+    .toHaveStyle({ textDecorationLine: "line-through" });
+  expect(text.element().getBoundingClientRect()).toMatchObject({
+    x,
+    y,
+    width,
+    height,
+  });
+  await text.click();
+  await expect.element(draft).not.toBeChecked();
+});
