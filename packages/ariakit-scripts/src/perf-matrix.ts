@@ -83,24 +83,12 @@ function packFileJobs(fileJobs: FilePerfJob[], maxJobs: number) {
   }));
 
   for (const job of sorted) {
-    let target = buckets[0];
-    for (const bucket of buckets) {
-      if (!target) {
-        target = bucket;
-        continue;
-      }
-      if (bucket.testCount < target.testCount) {
-        target = bucket;
-        continue;
-      }
-      if (
-        bucket.testCount === target.testCount &&
-        bucket.items.length < target.items.length
-      ) {
-        target = bucket;
-      }
-    }
-    if (!target) continue;
+    const target = buckets.reduce((least, bucket) => {
+      const difference =
+        bucket.testCount - least.testCount ||
+        bucket.items.length - least.items.length;
+      return difference < 0 ? bucket : least;
+    });
     target.items.push(job);
     target.testCount += job.tests.length;
   }
@@ -114,18 +102,16 @@ function packFileJobs(fileJobs: FilePerfJob[], maxJobs: number) {
     return b.testCount - a.testCount || aFirst.localeCompare(bFirst);
   });
 
-  return buckets
-    .filter((bucket) => bucket.items.length > 0)
-    .map((bucket, index) => {
-      const jobIndex = index + 1;
-      const single = bucket.items.length === 1 ? bucket.items[0] : undefined;
-      return {
-        index: jobIndex,
-        title: single ? single.title : `batch-${jobIndex}`,
-        files: bucket.items.map((item) => item.file),
-        tests: bucket.items.flatMap((item) => item.tests).join("\n"),
-      };
-    });
+  return buckets.map((bucket, index) => {
+    const jobIndex = index + 1;
+    const single = bucket.items.length === 1 ? bucket.items[0] : undefined;
+    return {
+      index: jobIndex,
+      title: single ? single.title : `batch-${jobIndex}`,
+      files: bucket.items.map((item) => item.file),
+      tests: bucket.items.flatMap((item) => item.tests).join("\n"),
+    };
+  });
 }
 
 export function getChromePerfMatrix(
