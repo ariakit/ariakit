@@ -17,7 +17,7 @@ import {
   DrawingControls,
   DrawingStatus,
 } from "../drawing.react.tsx";
-import { HeardText } from "../heard.react.tsx";
+import { HeardBar, HeardText } from "../heard.react.tsx";
 import { readHeard } from "../heard.ts";
 import { KeyArrows, KeyCaption, readKeyMoves } from "../key-arrows.react.tsx";
 import type { KeyMoves } from "../key-arrows.react.tsx";
@@ -120,17 +120,12 @@ export default function TabKeysDetail() {
             </div>
           </div>
         </Stage>
-        <div className="flex gap-x-3 gap-y-1 border-t border-(--ak-edge) px-3 py-3 text-sm max-sm:flex-col sm:items-center sm:px-4">
-          <span className="ak-ink-70 shrink-0 text-xs">Screen reader</span>
-          {/* On a phone, the list and the tab have a line each. The place of both
-              stays when the focus is in the panel, which has only one. */}
-          <div className="flex min-h-lh min-w-0 flex-wrap content-start gap-x-5 border-(--ak-edge) max-sm:min-h-[2lh] sm:border-s sm:ps-3">
-            {drawing?.heardList && (
-              <HeardText heard={drawing.heardList} quiet />
-            )}
-            {drawing && <HeardText heard={drawing.heard} />}
-          </div>
-        </div>
+        {/* On a phone, the list and the tab have a line each. The place of both
+            stays when the focus is in the panel, which has only one. */}
+        <HeardBar className="max-sm:min-h-[2lh]">
+          {drawing?.heardList && <HeardText heard={drawing.heardList} quiet />}
+          {drawing && <HeardText heard={drawing.heard} />}
+        </HeardBar>
       </DrawingBox>
       <DrawingControls>
         <div className="flex flex-wrap gap-x-8 gap-y-3">

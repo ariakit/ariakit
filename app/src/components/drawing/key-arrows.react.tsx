@@ -120,13 +120,13 @@ export function readKeyMoves({
     }
     moves.set(part, {
       keys: [key],
-      name: readHeard(item).name,
+      name: readHeard(item).name ?? "",
       box: getBox(part, stage),
     });
   }
   return {
     orientation,
-    name: readHeard(active).name,
+    name: readHeard(active).name ?? "",
     active: getBox(activePart, stage),
     moves: Array.from(moves.values()),
     rem: getRem(stage),

@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { cx } from "clava";
+import type { ReactNode } from "react";
 import type { Heard } from "./heard.ts";
 import { Ink } from "./marks.react.tsx";
 
@@ -20,21 +21,71 @@ export interface HeardTextProps {
 /**
  * What a screen reader reads for one element: the name, and then the role and
  * the states. It's not a quote, because each screen reader has its own words.
+ * An element that is fine without a name, such as a status, starts with its
+ * role.
  */
 export function HeardText({ heard, quiet }: HeardTextProps) {
   return (
     <span data-heard className="ak-ink-70 flex flex-wrap gap-x-2">
-      {heard.name ? (
+      {heard.name && (
         <span className={cx(!quiet && "ak-ink-100 font-medium")}>
           {heard.name}
         </span>
-      ) : (
-        <Ink tone="space">no name</Ink>
       )}
+      {heard.name === "" && <Ink tone="space">no name</Ink>}
       <span>{heard.role}</span>
-      {heard.states.map((state) => (
-        <span key={state}>{state}</span>
+      {heard.states.map((state, index) => (
+        // A value or a description can have the same text as a state.
+        <span key={`${index}-${state}`}>{state}</span>
       ))}
     </span>
+  );
+}
+
+export interface HeardLineProps {
+  /** Nothing shows without it, but the line keeps its place. */
+  heard?: Heard | null;
+  /** The longest text of the line, which keeps room for it. */
+  longest?: Heard;
+  quiet?: boolean;
+}
+
+/**
+ * The text of a screen reader with room for the longest one, so nothing around
+ * it moves when the text changes.
+ */
+export function HeardLine({ heard, longest, quiet }: HeardLineProps) {
+  return (
+    <div className="grid min-h-lh min-w-0 *:[grid-area:1/1]">
+      {longest && (
+        <div aria-hidden className="invisible">
+          <HeardText heard={longest} quiet={quiet} />
+        </div>
+      )}
+      {heard && <HeardText heard={heard} quiet={quiet} />}
+    </div>
+  );
+}
+
+export interface HeardBarProps {
+  className?: string;
+  /** A `HeardLine` or a `HeardText` for each element that people hear. */
+  children?: ReactNode;
+}
+
+/** The bar below a stage with what a screen reader reads on it. */
+export function HeardBar({ className, children }: HeardBarProps) {
+  return (
+    <div className="flex gap-x-3 gap-y-1 border-t border-(--ak-edge) px-3 py-3 text-sm max-sm:flex-col sm:items-center sm:px-4">
+      <span className="ak-ink-70 shrink-0 text-xs">Screen reader</span>
+      <div
+        className={cx(
+          "flex min-h-lh min-w-0 flex-wrap content-start gap-x-5 border-(--ak-edge) sm:border-s sm:ps-3",
+          className,
+        )}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
