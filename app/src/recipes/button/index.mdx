@@ -7,6 +7,7 @@ components: [button]
 
 import CountDetail from "#app/components/drawing/button/count-detail.react.tsx";
 import EmphasisDetail from "#app/components/drawing/button/emphasis-detail.react.tsx";
+import LoadingHeardDetail from "#app/components/drawing/button/loading-heard-detail.react.tsx";
 import PaddingDetail from "#app/components/drawing/button/padding-detail.react.tsx";
 import RoundEndDetail from "#app/components/drawing/button/round-end-detail.react.tsx";
 import StackDetail from "#app/components/drawing/button/stack-detail.react.tsx";
@@ -123,10 +124,13 @@ A slot with `$floating` hangs over the corner of the button by half its size. On
 
 ## Accessibility
 
+The page of the [Button component](/react/components/button/) explains the name, the keys, and the states of a button. While a button loads, a screen reader needs more. Press each button to see what it reads. Each screen reader has its own words and order.
+
+<LoadingHeardDetail client:visible />
+
 - **Loading:** `disabled` with `accessibleWhenDisabled` ignores more presses but keeps the focus on the button. With `disabled` alone, people who use a keyboard can lose their place.
 - **Result:** some screen readers may not read a name that changes. Say the result in an element with `role="status"` too, and when the request fails, show the error there or beside the button.
 - **Spinner:** hide the icon with `aria-hidden`. `$stack` also hides the old text from screen readers, so a spinner without a text needs visually hidden text, such as “Subscribing…”.
 - **Progress:** put the percentage in `aria-description`, but change it only in large steps, such as at each quarter. Some screen readers may read every change of a name or a description. In the element with `role="status"`, say only the start and the end.
-- **Icon-only buttons:** set an `aria-label`. A tooltip helps people who see the icon, but touch screens don’t show it.
-- **Links:** when a press opens another page, render an `a` element, so people can open it in a new tab. Screen readers then announce a link.
+- **Icon-only buttons:** a tooltip helps people who see the icon, but touch screens don’t show it, and it doesn’t replace the `aria-label`.
 - **Second press:** it prevents accidents only when one gesture can’t do both presses, so ignore double clicks and a held Enter key. Don’t ignore other held keys, such as Tab, because people use them to move on.

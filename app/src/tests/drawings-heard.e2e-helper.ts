@@ -93,11 +93,12 @@ export async function getBrowserHeard(target: Page | Locator, around?: string) {
     objectId,
     fetchRelatives: false,
   });
-  const { nodes: tree } = await client.send("Accessibility.queryAXTree", {
-    objectId,
-  });
+  const { nodes: tree } = await client.send("Accessibility.getFullAXTree");
   await client.detach();
-  const nodesById = new Map(tree.map((node) => [node.nodeId, node]));
+  // The tree leaves out a plain inline element, but not its content.
+  const nodesById = new Map(
+    [...nodes, ...tree].map((node) => [node.nodeId, node]),
+  );
   const getText = (id: string): string => {
     const node = nodesById.get(id);
     if (!node || node.role?.value === "ListMarker") return "";
@@ -108,7 +109,12 @@ export async function getBrowserHeard(target: Page | Locator, around?: string) {
   const text = clean(getText(nodes[0]?.nodeId ?? ""));
   const [node] = nodes;
   expect(node?.role?.value).toBeTruthy();
-  const role: string = node?.role?.value;
+  // Chrome leaves out a plain element, but not its text. An element that is
+  // hidden has other reasons, and it stays an error.
+  const isPlain =
+    !!node?.ignoredReasons?.length &&
+    node.ignoredReasons.every(({ name }) => name === "uninteresting");
+  const role: string = isPlain ? "generic" : node?.role?.value;
   const properties = new Map<string, string>(
     node?.properties?.map(({ name, value }) => [name, String(value.value)]),
   );
@@ -235,7 +241,7 @@ export async function expectBrowserHeard(
   const browserHeard = await getBrowserHeard(element);
   const knownHeard = await getKnownHeard(element, heard);
   // Chrome gives the text of each box alone, without the spaces between them.
-  const isText = getTextIndex(heard) > 0;
+  const isText = getTextIndex(heard) > 0 || heard[1] === "text";
   const join = (parts: string[]) =>
     isText ? parts.map((part) => part.replace(/\s/g, "")) : parts;
   expect(join(browserHeard), message).toEqual(join(knownHeard));
