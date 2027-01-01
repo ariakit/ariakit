@@ -38,7 +38,11 @@ import { ButtonSeparator } from "./button.ariakit.react.tsx";
 import { CarouselFrame } from "./carousel.ariakit.react.tsx";
 import type { CarouselButtonRender } from "./carousel.ariakit.react.tsx";
 
-export interface RadioProviderProps extends ak.RadioProviderProps {}
+type RadioValue = ak.RadioStoreState["value"];
+
+export interface RadioProviderProps<
+  T extends RadioValue = RadioValue,
+> extends ak.RadioProviderProps<T> {}
 
 /**
  * Provides a radio store to `Radio` descendants. `RadioGroup` renders its own
@@ -52,15 +56,17 @@ export interface RadioProviderProps extends ak.RadioProviderProps {}
  *   </ak.RadioGroup>
  * </RadioProvider>
  */
-export function RadioProvider(props: RadioProviderProps) {
+export function RadioProvider<T extends RadioValue = RadioValue>(
+  props: RadioProviderProps<T>,
+) {
   return <ak.RadioProvider {...props} />;
 }
 
-export interface RadioGroupProps
+export interface RadioGroupProps<T extends RadioValue = RadioValue>
   extends
     Omit<ak.RadioGroupProps, "store" | "value" | "defaultValue">,
     Pick<
-      ak.RadioProviderProps,
+      ak.RadioProviderProps<T>,
       "store" | "value" | "defaultValue" | "setValue"
     >,
     Omit<VariantProps<typeof buttonGroup>, "$gap"> {
@@ -152,7 +158,7 @@ interface SegmentsProps extends VariantProps<typeof buttonGroup> {
  *   </RadioCard>
  * </RadioGroup>
  */
-export function RadioGroup({
+export function RadioGroup<T extends RadioValue = RadioValue>({
   store,
   value,
   defaultValue,
@@ -165,7 +171,7 @@ export function RadioGroup({
   previousButton,
   nextButton,
   ...props
-}: RadioGroupProps) {
+}: RadioGroupProps<T>) {
   const [variantProps, rest] = splitProps(props, buttonGroup);
   const { className, style, $gap, ...variants } = variantProps;
   const { describedBy, context } = useDescribedBy(rest["aria-describedby"]);

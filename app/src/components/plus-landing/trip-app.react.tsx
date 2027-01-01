@@ -332,7 +332,7 @@ export function TripApp({
             <RadioGroup
               aria-label="Day"
               value={state.day}
-              setValue={(value) => setState({ ...state, day: String(value) })}
+              setValue={(day) => setState({ ...state, day })}
               $kind="segmented"
               $layout="stretch"
             >
