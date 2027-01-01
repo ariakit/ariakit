@@ -9,7 +9,7 @@ import {
   buttonSlot,
 } from "./button.ts";
 import { carousel, carouselStepClasses } from "./carousel.ts";
-import { focus } from "./focus.ts";
+import { focus, focusLayerRingClass } from "./focus.ts";
 import { frame } from "./frame.ts";
 import { gliderFollower, gliderHolder } from "./glider.ts";
 import { hover } from "./hover.ts";
@@ -232,6 +232,10 @@ const tabFolder = cx(
   // Use brand contrast so the focus surface remains distinct on a
   // brand-colored strip.
   "not-ui-selected:ui-focus-visible:ak-layer-brand",
+  // Forced colors remove the focus surface, so draw a ring along its edge.
+  "not-ui-selected:ui-focus-visible:forced-colors:after:outline-2",
+  "not-ui-selected:ui-focus-visible:forced-colors:after:outline-[Highlight]",
+  "not-ui-selected:ui-focus-visible:forced-colors:after:-outline-offset-2",
 );
 
 // Strip padding already shows on both sides. Subtract it from folder padding
@@ -262,9 +266,10 @@ export const tab = cv({
       if (value === "segmented") return segmentClass;
       // Tab kinds supply their own focus indicators. The button ring would
       // cross the folder seam and be clipped by the strip.
-      const noRing = "ui-focus-visible:outline-none";
-      if (value === "folder") return [tabFolder, noRing];
-      return [tabBox, noRing];
+      if (value === "folder") {
+        return [tabFolder, "ui-focus-visible:outline-none"];
+      }
+      return [tabBox, focusLayerRingClass];
     },
   },
   defaultVariants: {

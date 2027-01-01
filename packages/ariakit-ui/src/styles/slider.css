@@ -12,6 +12,9 @@
   display: grid;
   width: 100%;
   align-items: center;
+  /* Keeps a ruler next to its track when a taller neighbor stretches the
+     slider. */
+  align-content: center;
   grid-template-columns: minmax(0, 1fr);
   --slider-thumb-width: var(--slider-thumb-size);
   /* The width of the native thumb, which sets how far the thumb travels. A
@@ -383,7 +386,8 @@
   &:where(.ui-slider-marks--kind-ruler) {
     grid-row-start: 2;
     margin-top: 2px;
-    height: 11px;
+    /* Only a ruler with labels has lines longer than the small ones. */
+    height: 5px;
 
     &:where(.ui-slider-marks--labels) {
       height: calc(11px + 4px + 1lh);
@@ -451,6 +455,9 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  /* A field with marks is taller than one without. Side by side, both start at
+     the top, so their tracks line up. */
+  align-content: start;
   column-gap: calc(var(--spacing-em) * 3);
   /* Set --field-gap on the field or an ancestor. The label covers the gap. */
   --_field-gap: var(--field-gap, calc(var(--spacing-em) * 1.5));
@@ -472,10 +479,20 @@
       /* The text measures the fill in units of the width of the field. */
       container-type: inline-size;
       width: 100%;
+      row-gap: 0;
       --slider-thumb-box: 2px;
 
+      /* The track is in the row of the text, and a ruler is in the next one, so
+         the text stays in the middle of the track. */
       & > .ui-slider {
-        grid-row: 1;
+        grid-row: 1 / span 2;
+        grid-template-rows: subgrid;
+      }
+
+      /* A row gap would also be between the track and the ruler, so only what
+         is below the slider, such as a description, has the space. */
+      & > :where(:not(.ui-slider, .ui-slider-inside-text)) {
+        margin-top: var(--_field-gap);
       }
     }
   }
