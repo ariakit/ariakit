@@ -29,7 +29,7 @@ test("exposes each setting as a named and described switch", async () => {
   await expect.element(wifi).toBeChecked();
   await expect
     .element(wifi)
-    .toHaveAccessibleDescription("Connect to known networks automatically");
+    .toHaveAccessibleDescription("Connected to Garden 5G");
   await expect
     .element(group.getByRole("switch", { name: "Bluetooth" }))
     .not.toBeChecked();
@@ -42,6 +42,10 @@ test("turns a switch on and off with a click on its label", async () => {
   const bluetooth = page.getByRole("switch", { name: "Bluetooth" });
   await page.getByText("Bluetooth").click();
   await expect.element(bluetooth).toBeChecked();
+  await expect
+    .element(bluetooth)
+    .toHaveAccessibleDescription("Visible to nearby devices");
   await page.getByText("Bluetooth").click();
   await expect.element(bluetooth).not.toBeChecked();
+  await expect.element(bluetooth).toHaveAccessibleDescription("Off");
 });

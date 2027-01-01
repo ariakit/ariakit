@@ -1,47 +1,47 @@
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
-test("disables the other topics at the limit and tells why", async () => {
-  const group = page.getByRole("group", { name: "Pick up to 3 topics" });
+test("disables the other toppings at the limit and tells why", async () => {
+  const group = page.getByRole("group", { name: "Pick up to 3 toppings" });
   await expect
     .element(page.getByRole("status"))
     .toMatchTextContent("2 of 3 picked.");
   await expect
-    .element(group.getByRole("checkbox", { name: "Sales" }))
+    .element(group.getByRole("checkbox", { name: "Spinach" }))
     .toBeEnabled();
-  await group.getByText("Product").click();
+  await group.getByText("Carrots").click();
   await expect
-    .element(group.getByRole("checkbox", { name: "Product" }))
+    .element(group.getByRole("checkbox", { name: "Carrots" }))
     .toBeChecked();
   await expect
     .element(page.getByRole("status"))
-    .toMatchTextContent("3 of 3 picked. Clear a topic to pick another.");
+    .toMatchTextContent("3 of 3 picked. Clear one to pick another.");
   await expect
-    .element(group.getByRole("checkbox", { name: "Sales" }))
+    .element(group.getByRole("checkbox", { name: "Spinach" }))
     .toBeDisabled();
   await expect
-    .element(group.getByRole("checkbox", { name: "Marketing" }))
+    .element(group.getByRole("checkbox", { name: "Cashews" }))
     .toBeDisabled();
   await expect
-    .element(group.getByRole("checkbox", { name: "Design" }))
+    .element(group.getByRole("checkbox", { name: "Salmon" }))
     .toBeEnabled();
 });
 
-test("enables the other topics again when a topic is cleared", async () => {
-  const group = page.getByRole("group", { name: "Pick up to 3 topics" });
-  await group.getByText("Product").click();
-  await group.getByText("Design").click();
+test("enables the other toppings again when one is cleared", async () => {
+  const group = page.getByRole("group", { name: "Pick up to 3 toppings" });
+  await group.getByText("Carrots").click();
+  await group.getByText("Salmon").click();
   await expect
-    .element(group.getByRole("checkbox", { name: "Design" }))
+    .element(group.getByRole("checkbox", { name: "Salmon" }))
     .not.toBeChecked();
   await expect
-    .element(group.getByRole("checkbox", { name: "Sales" }))
+    .element(group.getByRole("checkbox", { name: "Spinach" }))
     .toBeEnabled();
   await expect
     .element(page.getByRole("status"))
     .toMatchTextContent("2 of 3 picked.");
-  await group.getByText("Sales").click();
+  await group.getByText("Spinach").click();
   await expect
-    .element(group.getByRole("checkbox", { name: "Sales" }))
+    .element(group.getByRole("checkbox", { name: "Spinach" }))
     .toBeChecked();
 });

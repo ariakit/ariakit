@@ -525,6 +525,39 @@ test("supports hover open metadata", async () => {
   ]);
 });
 
+test("supports width metadata", async () => {
+  const dir = await createDir();
+  await writeFile(join(dir, "recipes/tabs/index.react.tsx"));
+  await writeFile(
+    join(dir, "recipes/tabs/preview.json"),
+    JSON.stringify({ title: "Tabs", width: "28.5rem" }),
+  );
+
+  const previews = await discoverPreviews({
+    roots: [getRecipesRoot(dir)],
+  });
+
+  expect(previews).toMatchObject([
+    { id: "tabs", metadata: { width: "28.5rem" } },
+  ]);
+});
+
+test.each([28, "28", "448px", "wide"])(
+  "rejects the width %j, which is not in rem",
+  async (width) => {
+    const dir = await createDir();
+    await writeFile(join(dir, "recipes/tabs/index.react.tsx"));
+    await writeFile(
+      join(dir, "recipes/tabs/preview.json"),
+      JSON.stringify({ title: "Tabs", width }),
+    );
+
+    const promise = discoverPreviews({ roots: [getRecipesRoot(dir)] });
+
+    await expect(promise).rejects.toThrow("Invalid width metadata for tabs");
+  },
+);
+
 test("supports minHeight metadata", async () => {
   const dir = await createDir();
   await writeFile(join(dir, "recipes/tabs/index.react.tsx"));

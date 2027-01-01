@@ -10,9 +10,10 @@
 /* The preview cards of a page. Most are in the gallery of a recipe or a
    component page: tiles in a grid, with lines of 1px between them and no gaps,
    across main between its gutters, with a crosshair on each corner of a tile.
-   The layout places each tile for each column count at build time, and the width
-   of the shell picks the count, so the gallery needs no script. See
-   gallery-tiles.ts and the columns at the end of this file. */
+   Each example says how wide it looks best. The layout plans the rows of tiles
+   from that at build time, for a few widths of the gallery, and the width of the
+   shell picks one of them, so the gallery needs no script. See gallery-tiles.ts
+   and the steps at the end of this file. */
 
 /* The values that the grid and the parts of each card share. A card can also be
    on its own, without a grid, such as in a guide. */
@@ -30,22 +31,15 @@
 /* Grid                                                                       */
 /* -------------------------------------------------------------------------- */
 
-/* The values that change with the column count don't inherit. A new value
-   that inherits restyles all of the content of each tile, which takes about
-   100ms in Chrome each time the column count changes, such as during the fold
-   of a sidebar. The few children that read these values inherit them
-   explicitly, and the count itself stops at the content of each tile. See the
-   columns at the end of this file. */
+/* The values that change with the step don't inherit. A new value that inherits
+   restyles all of the content of each tile, which takes about 100ms in Chrome
+   each time the step changes, such as during the fold of a sidebar. The few
+   children that read these values inherit them explicitly, and the step itself
+   stops at the content of each tile. See the steps at the end of this file. */
 @property --tile-span {
   syntax: "<integer>";
   inherits: false;
-  initial-value: 1;
-}
-
-@property --tile-column {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 1;
+  initial-value: 12;
 }
 
 /* A number, a ratio, or auto. */
@@ -69,7 +63,7 @@
   --tile-stage-min-height: calc(
     min(28rem, var(--preview-card-max-height, 28rem)) - var(--tile-bar-height)
   );
-  grid-template-columns: repeat(var(--tile-count), minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 1px;
   position: relative;
   isolation: isolate;
@@ -88,7 +82,7 @@
   }
 
   & > section {
-    grid-column: span var(--tile-span, 1);
+    grid-column: span var(--tile-span);
     /* The tiles drop the band gutters, so the band needs no subgrid. Safari
        places a tile in only the first column of a subgrid that spans the
        columns. */
@@ -99,15 +93,13 @@
     scroll-margin-top: calc(
       var(--shell-head) + var(--shell-main-head) + var(--tile-scroll-space)
     );
-    /* A tile is at least as tall as a column is wide, and grows to its
+    /* On a phone, a tile is at least as tall as it is wide, and grows to its
        content. A row is as tall as its tallest tile, which the others stretch
-       to. The ratio follows the span, so a tile that spans the row is as tall
-       as one column. */
-    --tile-ratio: var(--tile-span, 1);
+       to. */
+    --tile-ratio: 1;
     --preview-card-min-height: var(--tile-stage-min-height);
-    /* Where the columns are wide, a tile is 32rem tall instead, and the box
-       of the ratio below has no height. See the columns at the end of this
-       file. */
+    /* In a wider gallery, a tile is 32rem tall instead, and the box of the
+       ratio below has no height. See the steps at the end of this file. */
     min-height: calc(var(--tile-wide) * min(32rem, var(--tile-max-height)));
 
     /* The ratio is on an empty box in the cell of the card, which the tile
@@ -137,7 +129,7 @@
       100svh - var(--shell-head) - var(--shell-main-head) - 2 *
         var(--tile-scroll-space)
     );
-    /* The window keeps its ratio in wide columns. */
+    /* The window keeps its ratio in a wide gallery. */
     --tile-wide: 0;
   }
 }
@@ -248,18 +240,19 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/* Columns                                                                    */
+/* Steps                                                                      */
 /* -------------------------------------------------------------------------- */
 
-/* The column count of the gallery grid follows the width of main between its
-   gutters, which the sizes below compute from the width of the shell: the shell
-   less both gutters (2rem) and, from 56rem, less the site navigation (19rem),
-   the lines of the table of contents (3.5rem), and the wider gutters (3.5rem in
-   place of 2rem).
-   C columns need C tiles of 27rem, and C + 1 lines of 1px.
+/* The rows of the gallery grid change at these widths of the grid, in rem, which
+   are the steps in gallery-tiles.ts. Below the first step, each tile takes a
+   row. The grid is as wide as main between its gutters, which the sizes below
+   compute from the width of the shell: the shell less both gutters (2rem) and,
+   from 56rem, less the site navigation (19rem), the lines of the table of
+   contents (3.5rem), and the wider gutters (3.5rem in place of 2rem). So each
+   size is 26rem, the step, and the 1px lines of its narrowest tiles.
 
-   A column that is wider than 32rem has tiles that are 32rem tall instead of
-   square, so wide columns don't make tall empty tiles.
+   A tile is square in a narrow gallery. In a wider one, it is 32rem tall, so wide
+   tiles don't get tall and empty.
 
    A size container on the gallery would be simpler, but Chrome then lays out the
    nested grids of the shell again and again, which stalls it for seconds.
@@ -270,11 +263,11 @@
    query reads resolves every element inside the element where it changes.
    Measurements show the same for a registered value that inherits, even where
    the children of the element reset it. That would be all of the body of main
-   for each new count. A value that isn't registered resolves only the elements
+   for each new step. A value that isn't registered resolves only the elements
    that it reaches, as in Chrome. The link shows the style query case.
    https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328 */
 .ui-shell-main-body:has(> [data-tile-band]) {
-  --tile-count: 1;
+  --tile-step: 0;
   --tile-wide: 0;
 
   @container shell (34.125rem < width < 56rem) {
@@ -285,50 +278,59 @@
     --tile-wide: 1;
   }
 
-  /* 26rem beside the grid, 54rem of tiles, and the lines. */
   @container shell (width >= 80.1875rem) {
-    --tile-count: 2;
-    --tile-wide: 0;
+    --tile-step: 54;
   }
 
-  @container shell (width > 90.1875rem) {
-    --tile-wide: 1;
+  @container shell (width >= 86.1875rem) {
+    --tile-step: 60;
+  }
+
+  @container shell (width >= 92.1875rem) {
+    --tile-step: 66;
+  }
+
+  @container shell (width >= 98.1875rem) {
+    --tile-step: 72;
   }
 
   @container shell (width >= 107.25rem) {
-    --tile-count: 3;
-    --tile-wide: 0;
+    --tile-step: 81;
   }
 
-  @container shell (width > 122.25rem) {
-    --tile-wide: 1;
+  @container shell (width >= 116.25rem) {
+    --tile-step: 90;
   }
 
   @container shell (width >= 134.3125rem) {
-    --tile-count: 4;
-    --tile-wide: 0;
+    --tile-step: 108;
   }
 
-  @container shell (width > 154.3125rem) {
-    --tile-wide: 1;
+  @container shell (width >= 152.3125rem) {
+    --tile-step: 126;
   }
 }
 
 /* The values stop at the content of each tile and at the parts of the body of
-   main around the gallery, which a new count would otherwise restyle. */
+   main around the gallery, which a new step would otherwise restyle. */
 .ui-shell-main-body > :not([data-tile-band]),
 .preview-grid > * > * {
-  --tile-count: initial;
+  --tile-step: initial;
   --tile-wide: initial;
 }
 
-/* The layout places each tile for each count. The place of the current count
-   follows the count that the tile inherits. */
+/* The layout plans the span of each tile for each step, and the tile takes the
+   one of the step that it inherits. Only the term of that step isn't zero. */
 .preview-grid > section {
   --tile-span: calc(
-    max(0, 1 - (var(--tile-count) - 1) * (var(--tile-count) - 1)) +
-      var(--tile-span-2, 1) * max(0, 1 - (var(--tile-count) - 2) * (var(--tile-count) - 2)) +
-      var(--tile-span-3, 1) * max(0, 1 - (var(--tile-count) - 3) * (var(--tile-count) - 3)) +
-      var(--tile-span-4, 1) * max(0, 1 - (var(--tile-count) - 4) * (var(--tile-count) - 4))
+    12 * max(0, 1 - var(--tile-step) * var(--tile-step)) +
+      var(--tile-span-54, 12) * max(0, 1 - (var(--tile-step) - 54) * (var(--tile-step) - 54)) +
+      var(--tile-span-60, 12) * max(0, 1 - (var(--tile-step) - 60) * (var(--tile-step) - 60)) +
+      var(--tile-span-66, 12) * max(0, 1 - (var(--tile-step) - 66) * (var(--tile-step) - 66)) +
+      var(--tile-span-72, 12) * max(0, 1 - (var(--tile-step) - 72) * (var(--tile-step) - 72)) +
+      var(--tile-span-81, 12) * max(0, 1 - (var(--tile-step) - 81) * (var(--tile-step) - 81)) +
+      var(--tile-span-90, 12) * max(0, 1 - (var(--tile-step) - 90) * (var(--tile-step) - 90)) +
+      var(--tile-span-108, 12) * max(0, 1 - (var(--tile-step) - 108) * (var(--tile-step) - 108)) +
+      var(--tile-span-126, 12) * max(0, 1 - (var(--tile-step) - 126) * (var(--tile-step) - 126))
   );
 }

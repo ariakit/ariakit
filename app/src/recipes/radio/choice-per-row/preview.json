@@ -1,0 +1,5 @@
+{
+  "title": "One Choice per Table Row",
+  "description": "A table of access levels, with a row for each area of a shop and a column for each level. The Radio elements of a row share a name, so the browser checks one level per row and the arrow keys stay in the row, without a RadioGroup. aria-labelledby names each radio after its row and its column, and a label covers each cell, so a click anywhere in the cell works. Use it when many things take one value from the same short list, and use Select All in a Table when each of them can take several.",
+  "width": "26rem"
+}

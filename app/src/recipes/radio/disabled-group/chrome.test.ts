@@ -7,12 +7,12 @@ test("disables the group after the vote and keeps focus on the button", async ()
   });
   const vote = page.getByRole("button", { name: "Vote" });
   await expect.element(vote).toHaveAttribute("aria-disabled", "true");
-  await group.getByRole("radio", { name: "Mobile app" }).click();
+  await group.getByText("Mobile app").click();
   await expect.element(vote).not.toHaveAttribute("aria-disabled");
   await vote.click();
   await expect
     .element(page.getByRole("status"))
-    .toMatchTextContent("Thanks. You voted for Mobile app.");
+    .toMatchTextContent("Thanks. 43% picked the same.");
   await expect
     .element(group.getByRole("radio", { name: "Mobile app" }))
     .toBeChecked();

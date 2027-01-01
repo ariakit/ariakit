@@ -14,9 +14,10 @@ on:
 permissions:
   contents: read
 
+# The groups work as in ci.yml.
 concurrency:
-  group: main-${{ github.ref }}
-  cancel-in-progress: true
+  group: main-${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish (#') && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:

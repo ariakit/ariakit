@@ -111,9 +111,8 @@ function getSourceName(attribute: MdxAttribute) {
  * contents before the gallery renders.
  *
  * A card in a `PreviewGrid` is a tile of the grid: it gets a `tile` prop, and
- * its preview id goes in the `tileExamples` field. A card with the
- * `col-span-full` class goes in the `wideExamples` field. The page places the
- * tiles in the grid from these fields, so the grid needs no script.
+ * its preview id goes in the `tileExamples` field. The page places the tiles in
+ * the grid from this field, so the grid needs no script.
  *
  * A card of an example that needs Ariakit Plus leaves the gallery, with its
  * import, in a checkout that doesn't have these examples.
@@ -153,7 +152,6 @@ export function remarkGalleryExamples({
 
     const examples: string[] = [];
     const tileExamples: string[] = [];
-    const wideExamples: string[] = [];
     const isMissing = (node: MdxNode) => {
       if (node.name !== "PreviewCard") return false;
       const source = node.attributes?.find(({ name }) => name === "source");
@@ -181,15 +179,6 @@ export function remarkGalleryExamples({
           throw new Error(`Cannot find the preview of ${name} in ${filePath}`);
         }
         examples.push(previewId);
-        const className = attributes.find((attribute) => {
-          return attribute.name === "class";
-        })?.value;
-        if (
-          typeof className === "string" &&
-          className.split(/\s+/).includes("col-span-full")
-        ) {
-          wideExamples.push(previewId);
-        }
         attributes.push({
           type: "mdxJsxAttribute",
           name: "gallery",
@@ -216,7 +205,6 @@ export function remarkGalleryExamples({
       ...file.data.astro.frontmatter,
       examples,
       tileExamples,
-      wideExamples,
     };
   };
 }

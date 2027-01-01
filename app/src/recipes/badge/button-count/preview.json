@@ -1,4 +1,5 @@
 {
   "title": "Upvote Button",
-  "description": "An Upvote button with a solid, round Badge in a box ButtonSlot. Toggling the vote changes the count between 9 and 10 and updates the accessible description while the button keeps its name. Use it for a count that changes with the state of a button."
+  "description": "An Upvote button with a solid, round Badge in a box ButtonSlot. Toggling the vote changes the count between 9 and 10 and updates the accessible description while the button keeps its name. Use it for a count that changes with the state of a button.",
+  "width": "12rem"
 }

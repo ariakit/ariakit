@@ -1,5 +1,5 @@
 {
   "title": "Radio",
-  "description": "A basic uncontrolled radio group built with RadioGroup and RadioField options stacked in a RadioList, using the label prop to name the group and defaultValue to start with a checked option. Tab moves to the checked radio, and the arrow keys move to and check the next one. Use it as the starting point for a simple single-choice list of plain text options, before adding descriptions, cards, or controlled state.",
+  "description": "A form that replies to an invitation, with a name field and a RadioGroup of RadioField options stacked in a RadioList, using the label prop to name the group, defaultValue to start with a checked option, and a shared name to send the value with the form. Tab moves to the checked radio, and the arrow keys move to and check the next one. Use it as the starting point for one choice among the other fields of a conventional form. For a control in a layout, such as a sort order, a view, or a range, use Segmented Control, and use cards, as Card Badges does, for options that people compare. Both also work in a conventional form.",
   "componentDescription": "Use it when people choose one option from a short list that shows all options, also as cards or as a segmented control."
 }

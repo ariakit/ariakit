@@ -22,12 +22,13 @@ const recipePath = "/react/recipes/checkbox/";
 // would load during the measure. The line of each row follows how much its
 // section is the one being read.
 const steps = [
-  { id: "select-all", link: "Select All" },
+  { id: "filter-chips", link: "Filter Chips" },
   { id: "floating-check", link: "Floating Check" },
   { id: "card-badges", link: "Card Badges" },
   { id: "selection-limit", link: "Selection Limit" },
-  { id: "error-message", link: "Error Message" },
-  { id: "switch", link: "12 Switch" },
+  { id: "descriptions", link: "Descriptions" },
+  { id: "cards-without-marks", link: "Cards Without Marks" },
+  { id: "switch", link: "13 Switch" },
   { id: "accessibility", link: "Accessibility" },
 ];
 

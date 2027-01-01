@@ -1,22 +1,18 @@
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
-test("names each setting with its label and describes it with its description", async () => {
-  const group = page.getByRole("group", { name: "Privacy" });
-  const usage = group.getByRole("checkbox", { name: "Share usage data" });
-  await expect.element(usage).toBeChecked();
+test("names each option with its label and describes it with its description", async () => {
+  const group = page.getByRole("group", { name: "Guests" });
+  const approve = group.getByRole("checkbox", { name: "Approve each guest" });
+  await expect.element(approve).toBeChecked();
   await expect
-    .element(usage)
+    .element(approve)
     .toHaveAccessibleDescription(
-      "Anonymous crash reports and usage statistics",
+      "People wait for your yes before they get a ticket",
     );
-  const search = group.getByRole("checkbox", {
-    name: "Show my profile in search",
-  });
-  await expect.element(search).not.toBeChecked();
+  const list = group.getByRole("checkbox", { name: "Show the guest list" });
+  await expect.element(list).not.toBeChecked();
   await expect
-    .element(search)
-    .toHaveAccessibleDescription(
-      "People outside your team can find you by name",
-    );
+    .element(list)
+    .toHaveAccessibleDescription("Guests can see who else is coming");
 });

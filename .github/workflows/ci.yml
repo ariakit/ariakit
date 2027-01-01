@@ -11,11 +11,14 @@ on:
 permissions:
   contents: read
 
+# On main, a run always ends, and only the newest push waits for it. Otherwise,
+# the next merge cancels most runs. The commit of the pull request "Publish" has
+# its own group, because release.yml waits for its tests.
 concurrency:
   # After the merge of a pull request, its ref is main. With that ref, a new
   # label on it would cancel the tests of main.
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish (#') && github.sha || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
@@ -75,6 +78,7 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           GITHUB_TOKEN: ${{ github.token }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             echo "app=true" >> "$GITHUB_OUTPUT"
@@ -216,7 +220,7 @@ jobs:
 
   gate:
     name: Gate
-    if: always() && github.event_name != 'push'
+    if: always() && github.event_name != 'push' && github.event.pull_request.merged != true
     needs:
       - plan
       - main

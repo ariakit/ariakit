@@ -68,25 +68,26 @@ function getChangedKeys(
 // WebKit resolves the style of every element inside an element where a custom
 // property that a style query names changes. Measurements show the same where a
 // registered custom property that inherits changes. When the body of main
-// changed such a column count and wide flag, each new count resolved all of it.
-// The gallery has 2 columns at 1700px, and 3 at 1800px. The link shows the
-// style query case.
+// changed such a step and wide flag, each new step resolved all of it. The
+// gallery has other rows at 1800px than at 1700px. The link shows the style
+// query case.
 // https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328
-test("changes no gallery value that resolves a whole subtree in WebKit when the column count changes", async ({
+test("changes no gallery value that resolves a whole subtree in WebKit when the rows change", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1700, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/navigation/");
-  const getColumns = () =>
+  await gotoAndSettle(page, "/react/recipes/avatar/");
+  const getSpans = () =>
     page
-      .locator(".preview-grid")
-      .evaluate((grid) =>
-        getComputedStyle(grid).gridTemplateColumns.split(" "),
+      .locator(".preview-grid > section")
+      .evaluateAll((tiles) =>
+        tiles.map((tile) => getComputedStyle(tile).gridColumnStart),
       );
-  await expect.poll(getColumns).toHaveLength(2);
+  // Each tile spans half of the columns, or all of them.
+  await expect.poll(getSpans).not.toContain("span 4");
   const narrow = await readTileValues(page);
   await page.setViewportSize({ width: 1800, height: 900 });
-  await expect.poll(getColumns).toHaveLength(3);
+  await expect.poll(getSpans).toContain("span 4");
   const wide = await readTileValues(page);
   expect(getChangedKeys(narrow, wide)).toEqual([]);
 });

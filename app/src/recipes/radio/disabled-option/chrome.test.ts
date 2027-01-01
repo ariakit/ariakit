@@ -25,20 +25,12 @@ test("tells why a card is disabled and skips it with the arrow keys", async () =
     .toHaveFocus();
 });
 
-test("keeps the Arabic version in its own group", async () => {
-  const english = page.getByRole("radiogroup", { name: "Shipping method" });
-  const arabic = page.getByRole("radiogroup", { name: "طريقة الشحن" });
+test("adds the price of the method to the amount to pay", async () => {
   await expect
-    .element(arabic.getByRole("radio", { name: "عادي مجاني" }))
-    .toBeChecked();
+    .element(page.getByRole("button", { name: "Pay $84" }))
+    .toBeVisible();
+  await page.getByText("Express").click();
   await expect
-    .element(arabic.getByRole("radio", { name: "في اليوم نفسه 25 $" }))
-    .toHaveAccessibleDescription("غير متاح للرمز البريدي 94107");
-  await arabic.getByText("سريع").click();
-  await expect
-    .element(arabic.getByRole("radio", { name: "سريع 12 $" }))
-    .toBeChecked();
-  await expect
-    .element(english.getByRole("radio", { name: "Standard Free" }))
-    .toBeChecked();
+    .element(page.getByRole("button", { name: "Pay $96" }))
+    .toBeVisible();
 });

@@ -1,4 +1,5 @@
 {
   "title": "Names Behind a Count",
-  "description": "An AvatarGroup whose last Avatar renders a PopoverDisclosure, so its count is a button that opens a Popover with the names of the other people. Use it when people need to see everyone in a group, instead of Overlapping Group with Count, where the count is only a label."
+  "description": "An AvatarGroup whose last Avatar renders a PopoverDisclosure, so its count is a button that opens a Popover with the names of the other people. Use it when people need to see everyone in a group, instead of Overlapping Group with Count, where the count is only a label.",
+  "width": "13rem"
 }

@@ -85,6 +85,14 @@ interface PreviewMetadata {
   componentDescription?: string;
   fullscreen?: boolean;
   open?: PreviewOpen;
+  /**
+   * The width at which the example looks best, in rem, such as `28rem`, without
+   * the space around it. The gallery plans its rows from it. Without one, it is
+   * `24rem`, as most cards are, so a smaller example, such as a button, also
+   * says its width. With `open`, it is the width of the popup. It is no limit:
+   * on a narrow screen, the example gets what is there. See `gallery-tiles.ts`.
+   */
+  width?: string;
   minHeight?: string;
   frameworks?: Framework[];
   /** Whether the source of the example needs Ariakit Plus. */
@@ -99,6 +107,7 @@ const PREVIEW_METADATA_KEYS = [
   "componentDescription",
   "fullscreen",
   "open",
+  "width",
   "minHeight",
   "frameworks",
   "plus",
@@ -129,6 +138,7 @@ export const PreviewDataSchema = z.object({
   description: z.string().optional(),
   fullscreen: z.boolean().optional(),
   open: z.union([z.boolean(), z.literal("hover")]).optional(),
+  width: z.string().optional(),
   minHeight: z.string().optional(),
   frameworks: FrameworkSchema.array(),
   source: z.string(),
@@ -203,7 +213,7 @@ function parsePreviewMetadata(value: unknown, id: string) {
   }
   const metadata: PreviewMetadata = {};
   const { title, description, componentDescription } = value;
-  const { fullscreen, open, minHeight, plus } = value;
+  const { fullscreen, open, width, minHeight, plus } = value;
   if (title !== undefined) {
     invariant(typeof title === "string", `Invalid title metadata for ${id}`);
     metadata.title = title;
@@ -235,6 +245,13 @@ function parsePreviewMetadata(value: unknown, id: string) {
       `Invalid open metadata for ${id}`,
     );
     metadata.open = open;
+  }
+  if (width !== undefined) {
+    invariant(
+      typeof width === "string" && /^\d+(\.\d+)?rem$/.test(width),
+      `Invalid width metadata for ${id}`,
+    );
+    metadata.width = width;
   }
   if (minHeight !== undefined) {
     invariant(
@@ -557,6 +574,7 @@ async function updatePreviewStore(
       description: preview.metadata.description,
       fullscreen: preview.metadata.fullscreen,
       open: preview.metadata.open,
+      width: preview.metadata.width,
       minHeight: preview.metadata.minHeight,
       frameworks: preview.frameworks,
       source: preview.source,
