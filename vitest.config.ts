@@ -7,6 +7,7 @@ import {
   PlaywrightBrowserProvider,
 } from "@vitest/browser-playwright";
 import { globSync } from "glob";
+import type { BrowserContext, Disposable } from "playwright";
 import { version as reactVersion } from "react";
 import reactForwardRef from "rolldown-plugin-react-forward-ref";
 import solidPlugin from "vite-plugin-solid";
@@ -198,7 +199,7 @@ const setupFiles = ["./vitest.setup.ts"];
 let clipboardReady = Promise.resolve();
 const clipboardOwners = new Map<string, () => void>();
 const emulatedMediaPages = new WeakSet<object>();
-const photoRoutedContexts = new WeakSet<object>();
+const photoRoutes = new WeakMap<BrowserContext, Disposable>();
 
 export default defineConfig({
   root: rootDir,
@@ -367,11 +368,11 @@ export default defineConfig({
               lowerCss: (_, css: string) => lowerCss(css),
               async routePhotos({ testPath, context }) {
                 if (!testPath) throw new Error("Missing test path");
-                if (photoRoutedContexts.has(context)) return;
                 if (!hasPhotos(relative(srcDir, dirname(testPath)))) return;
-                await routePhotos(context);
-                photoRoutedContexts.add(context);
+                photoRoutes.set(context, await routePhotos(context));
               },
+              unroutePhotos: ({ context }) =>
+                photoRoutes.get(context)?.dispose(),
               // Locator.wheel() would move the pointer before scrolling.
               wheel: ({ page }, x, y) => page.mouse.wheel(x, y),
               async lockClipboard({ page, context, sessionId }) {

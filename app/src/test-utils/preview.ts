@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { invariant } from "@ariakit/utils";
-import type { Locator, Page } from "@playwright/test";
+import type { Disposable, Locator, Page } from "@playwright/test";
 import { errors } from "@playwright/test";
 import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import { previewConfig } from "#app/lib/preview-config.ts";
@@ -15,18 +15,23 @@ import { test } from "./fixtures.ts";
 import { hasPhotos, routePhotos } from "./photos.ts";
 import { waitForFonts } from "./visual.ts";
 
+const photoRoutes = new WeakMap<Page, Disposable>();
+
 /**
  * Answers the photos of the page at `url` with a drawing, if its examples have
- * any.
+ * any. Removes the route of an earlier page first, because a route turns off
+ * the HTTP cache, and a visual test visits many previews.
  */
 async function routePagePhotos(page: Page, url: string) {
   const match = /\/(recipes|previews)\/([^?#]+?)\/?(?:[?#]|$)/.exec(url);
+  // Other pages may have photos too, so they keep the route.
   if (!match) return;
   const [, kind, id] = match;
   // The page of a recipe shows all of its examples.
   const examples = kind === "recipes" ? `${id}/**` : id;
+  await photoRoutes.get(page)?.dispose();
   if (!hasPhotos(`{recipes,plus/recipes}/${examples}`)) return;
-  await routePhotos(page);
+  photoRoutes.set(page, await routePhotos(page));
 }
 
 /**
