@@ -18,7 +18,7 @@ import {
   isSelfTarget,
 } from "@ariakit/utils";
 import type { ElementType, FocusEvent } from "react";
-import { useContext, useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { DialogHeadingContext } from "../dialog/dialog-context.tsx";
 import type { DisclosureContentOptions } from "../disclosure/disclosure-content.tsx";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
@@ -84,7 +84,10 @@ export const useComboboxList = createHook<TagName, ComboboxListOptions>(
       });
     });
 
-    const ref = useRef<HTMLType>(null);
+    // In a portal, the list renders only after the portal has its own element,
+    // so the effects below must run again when the list element changes.
+    // https://github.com/ariakit/ariakit/issues/9336
+    const [element, setElement] = useState<HTMLType | null>(null);
     const id = useId(props.id);
     const mounted = useStoreState(store, "mounted");
     const hidden = isHidden(mounted, props.hidden, alwaysVisible);
@@ -94,7 +97,7 @@ export const useComboboxList = createHook<TagName, ComboboxListOptions>(
       Array.isArray(state.selectedValue),
     );
 
-    const role = useAttribute(ref, "role", props.role);
+    const role = useAttribute(element, "role", props.role);
     // Items, rows, and groups render the same roles in a listbox as in a list
     // whose role is unresolved or has no matching descendant roles, like the
     // dialog role of an outer list. Provide one value for all of them so
@@ -127,7 +130,6 @@ export const useComboboxList = createHook<TagName, ComboboxListOptions>(
     // whichever role that is, so an outer list must not render one of its own.
     useSafeLayoutEffect(() => {
       if (!mounted) return;
-      const element = ref.current;
       if (!element) return;
       if (contentElement !== element) return;
       const update = () => {
@@ -138,7 +140,7 @@ export const useComboboxList = createHook<TagName, ComboboxListOptions>(
       observer.observe(element, { subtree: true, childList: true });
       update();
       return () => observer.disconnect();
-    }, [mounted, contentElement]);
+    }, [mounted, contentElement, element]);
 
     if (!hasNestedList) {
       props = {
@@ -195,7 +197,7 @@ export const useComboboxList = createHook<TagName, ComboboxListOptions>(
       ...props,
       id,
       onFocus,
-      ref: useMergeRefs(setContentElement, ref, props.ref),
+      ref: useMergeRefs(setContentElement, setElement, props.ref),
       style,
       // Keep DOM focus on the combobox control. Making the list a Tab stop
       // would cause its focus redirect to restart sequential navigation.
