@@ -1,4 +1,4 @@
 {
   "title": "Hovercard",
-  "description": "A link that shows the profile behind it when the mouse is over it, in a card with a name, a description, and a link. A HovercardDisclosure button appears after the link when it has keyboard focus, so people can also open the card with the keyboard. Use it as the starting point for a preview of a link."
+  "description": "A link that shows the profile behind it when the mouse is over it, in a card with a name, a description, and a link. It is built with HovercardAnchor and Hovercard, and styled with the hovercard style recipe. It opens only with the mouse, so add a HovercardDisclosure after the link for people who use the keyboard. Use it as the starting point for a preview of a link."
 }

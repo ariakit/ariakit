@@ -159,14 +159,21 @@ function isDirective(statement: ts.Statement) {
  * Returns the code of an example as a component page shows it: only the
  * elements that the example returns, and the statements that they use. It has
  * no imports, no function around the elements, and no styles. Style components
- * become the elements that they render. The result isn't formatted.
+ * become the elements that they render, and an element that is there only for
+ * its styles becomes its children. The result isn't formatted.
  * @example
  * // <Frame $p={4} className="grid">
- * //   <Separator orientation="vertical" {...separator.jsx({ $my: 0 })} />
+ * //   <Button {...button.jsx()}>
+ * //     <ButtonSlot>
+ * //       <UndoIcon />
+ * //     </ButtonSlot>
+ * //   </Button>
  * // </Frame>
  * // becomes
  * // <div>
- * //   <Separator orientation="vertical" />
+ * //   <Button>
+ * //     <UndoIcon />
+ * //   </Button>
  * // </div>
  */
 export function getComponentCode({
@@ -209,6 +216,49 @@ export function getComponentCode({
     if (!ts.isJsxAttribute(node)) return false;
     const name = node.name.getText();
     return name.startsWith("$") || STYLE_ATTRIBUTES.has(name);
+  };
+
+  // The children without the line breaks and the indentation between them.
+  const getShownChildren = ({ children }: ts.JsxElement) => {
+    return children.filter((child) => {
+      return !ts.isJsxText(child) || !child.containsOnlyTriviaWhiteSpaces;
+    });
+  };
+
+  // Whether code outside JSX gets this element, such as the function that
+  // returns it. An element around it that goes doesn't count.
+  const isRoot = ({ parent }: ts.JsxElement): boolean => {
+    if (ts.isJsxFragment(parent)) return false;
+    if (!ts.isJsxElement(parent)) return true;
+    return isRoot(parent) && isStyleElement(parent);
+  };
+
+  // Whether an element is in the example only for its styles, such as a slot
+  // around an icon. A root stays unless its only child is an element or a
+  // fragment, because the code needs one of them there. A plain div or span
+  // stays too, because it isn't there for styles.
+  const isStyleElement = (element: ts.JsxElement): boolean => {
+    const { tagName, attributes } = element.openingElement;
+    if (!attributes.properties.every(isStyle)) return false;
+    const name = tagName.getText();
+    const target = ui.get(name);
+    if (!target && !attributes.properties.length) return false;
+    const tag = target ? getRenderedElement(target) : name;
+    if (!tag || !/^(?:Role\.)?(?:div|span)$/.test(tag)) return false;
+    if (!isRoot(element)) return true;
+    const [child, ...others] = getShownChildren(element);
+    if (!child || others.length) return false;
+    return !ts.isJsxText(child) && !ts.isJsxExpression(child);
+  };
+
+  // Removes the tags of an element, and the line breaks that they leave.
+  const removeTags = (element: ts.JsxElement) => {
+    const { openingElement, closingElement } = element;
+    const shownChildren = getShownChildren(element);
+    const start = shownChildren.at(0)?.pos ?? openingElement.end;
+    const end = shownChildren.at(-1)?.end ?? start;
+    edits.push({ start: openingElement.getStart(), end: start, text: "" });
+    edits.push({ start: end, end: closingElement.end, text: "" });
   };
 
   const visitIdentifier = (node: ts.Identifier) => {
@@ -254,6 +304,11 @@ export function getComponentCode({
     if (isStyle(node)) {
       // The full start takes the space before the attribute too.
       edits.push({ start: node.getFullStart(), end: node.getEnd(), text: "" });
+      return;
+    }
+    if (ts.isJsxElement(node) && isStyleElement(node)) {
+      removeTags(node);
+      node.children.forEach(visit);
       return;
     }
     if (ts.isIdentifier(node)) {

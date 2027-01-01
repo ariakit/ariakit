@@ -36,3 +36,26 @@ test("keeps its width and position when it opens", async () => {
   await expect.element(content).toBeVisible();
   expect(getBox()).toEqual(box);
 });
+
+test("animates its height when it opens and closes", async () => {
+  const animated: (string | null)[] = [];
+  // The content hides at almost the same time as its transition ends, which can
+  // cancel the transition before transitionend. So this reads only the start.
+  content
+    .element()
+    .parentElement?.addEventListener("transitionrun", (event) => {
+      if (event.propertyName !== "max-height") return;
+      animated.push(disclosure.element().getAttribute("aria-expanded"));
+    });
+  await disclosure.click();
+  await expect.poll(() => animated).toEqual(["true"]);
+  await disclosure.click();
+  await expect.poll(() => animated).toEqual(["true", "false"]);
+});
+
+test("turns the chevron when it opens", async () => {
+  const chevron = disclosure.getByCss(".ui-disclosure-chevron");
+  await expect.element(chevron).toHaveStyle({ rotate: "0deg" });
+  await disclosure.click();
+  await expect.element(chevron).toHaveStyle({ rotate: "180deg" });
+});
