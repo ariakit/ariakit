@@ -4,6 +4,8 @@ icon: layers
 abstract: true
 ---
 
+import PortalTabOrderFigure from "#app/components/drawing/portal/tab-order-figure.react.tsx";
+
 ## When to use it
 
 Use a `Portal` for content that has to show over the page, such as a message in the corner of the window. Inside its parent, the content could be cut off, or other content could cover it.
@@ -32,6 +34,8 @@ To use another place, pass an element to `portalElement`. The content isn’t in
 ## Tab order
 
 The Tab key follows the order of the page, so people would reach the link in the message only after everything else. With `preserveTabOrder`, the link comes right after the button, because that is where the `Portal` is in React. The next Tab goes back to the rest of the page.
+
+<PortalTabOrderFigure client:visible />
 
 ## Accessibility
 

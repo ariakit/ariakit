@@ -4,6 +4,7 @@ icon: circle-user
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import HovercardAreaDetail from "#app/components/drawing/hovercard/area-detail.react.tsx";
 import P1, { source as s1 } from "./keyboard/preview.astro";
 
 ## When to use it
@@ -29,7 +30,11 @@ On a touch screen, a tap follows the link, and the hovercard doesn’t open. So 
 
 ## Delay
 
-The hovercard opens when the mouse has been on the link for half a second, and closes half a second after the mouse leaves. It stays open while the mouse moves to it, and while the mouse is on it.
+The hovercard opens when the mouse has been on the link for half a second, and closes half a second after the mouse leaves. It stays open while the mouse is on it.
+
+It also stays open while the mouse moves to it, even when the mouse crosses other links on its way. For this, there is an area between the mouse and the hovercard, which nobody sees. When the mouse stops in this area or leaves it, the hovercard closes half a second later.
+
+<HovercardAreaDetail client:visible />
 
 To change both times, set `timeout` on the provider. To change only one, set `showTimeout` or `hideTimeout`:
 

@@ -55,6 +55,18 @@ const count = 1;
   expect(code).not.toContain("_components.pre");
 });
 
+test("marks the line of a quoted text that is a complete line", async () => {
+  const code = await compile(`
+\`\`\`tsx "modal={false}"
+<Dialog
+  modal={false}
+/>
+\`\`\`
+`);
+  expect(code).toContain('class=\\"line highlighted ');
+  expect(code).not.toContain("highlighted-word");
+});
+
 /** Returns the text of each code block of a compiled page. */
 function getCodeTexts(code: string): string[] {
   const texts = code.matchAll(/"text": ("(?:\\.|[^"\\])*")/g);

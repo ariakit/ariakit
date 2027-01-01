@@ -14,6 +14,7 @@
   /* On a phone, a part of the next tile shows too, so people see that there is
      more. */
   --recipes-tile: min(19rem, 76vw);
+  /* The gap of a Prose. */
   row-gap: 1.25rem;
   /* More than the gap between the other parts of the page. */
   margin-block-end: 1.5rem;
@@ -30,6 +31,13 @@
   [data-recipes],
   [data-recipes-tiles] {
     grid-column: full;
+  }
+
+  /* The fade above the tiles can reach the buttons, and would take the pointer
+     there. See toc.css. */
+  [data-recipes-actions] {
+    position: relative;
+    z-index: 4;
   }
 
   [data-recipes-tiles] {
