@@ -1,19 +1,18 @@
 import { Toolbar, ToolbarItem, ToolbarSeparator } from "@ariakit/react";
-import {
-  button,
-  buttonGroup,
-  buttonSeparator,
-} from "@ariakit/ui/styles/button";
+import { button, buttonSeparator } from "@ariakit/ui/styles/button";
+import { frame } from "@ariakit/ui/styles/frame";
 
 export default function Example() {
   return (
     <Toolbar
       aria-label="Editing"
-      {...buttonGroup.jsx({
-        $joined: false,
+      {...frame.jsx({
         $lighten: true,
+        $rounded: "xl",
         $border: true,
-        className: "max-w-full flex-wrap",
+        $p: 1,
+        $gap: true,
+        className: "flex flex-wrap",
       })}
     >
       <ToolbarItem {...button.jsx({ $size: "sm" })}>Undo</ToolbarItem>
