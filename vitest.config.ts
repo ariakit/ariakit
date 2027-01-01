@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { appendFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
@@ -200,6 +200,28 @@ const clipboardOwners = new Map<string, () => void>();
 const emulatedMediaPages = new WeakSet<object>();
 const photoRoutedContexts = new WeakSet<object>();
 
+// DIAG: logs each request and can mark modules as immutable.
+function diagPlugin() {
+  return {
+    name: "diag",
+    enforce: "pre" as const,
+    configureServer(server: import("vite").ViteDevServer) {
+      const log = process.env.DIAG_LOG;
+      if (!log) return;
+      server.middlewares.use((req, res, next) => {
+        const t = performance.now();
+        res.on("finish", () =>
+          appendFileSync(
+            log,
+            `${res.statusCode}\t${(performance.now() - t).toFixed(1)}\t${res.getHeader("cache-control") ?? "-"}\t${res.getHeader("content-length") ?? 0}\t${req.url}\n`,
+          ),
+        );
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   root: rootDir,
   test: {
@@ -290,6 +312,7 @@ export default defineConfig({
           __ARIAKIT_CI_SERVER_PROP_DIRS__: JSON.stringify(ciServerPropDirs),
         },
         plugins: [
+          diagPlugin(),
           ...frameworkPlugins(framework),
           missingPlusPlugin(srcDir),
           plusStylesPlugin(srcDir),
