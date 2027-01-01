@@ -1,0 +1,4 @@
+{
+  "title": "Disclosure",
+  "description": "A question in a button that shows and hides its answer below, in a card. It is built with DisclosureProvider, which keeps the open state, and with Disclosure and DisclosureContent, and a chevron in the button turns when the answer is open. Use it as the starting point for one section that opens in place."
+}

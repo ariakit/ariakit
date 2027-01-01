@@ -1,0 +1,61 @@
+---
+title: Hovercard
+icon: circle-user
+---
+
+## When to use it
+
+Use a `Hovercard` to show more about a link before people open it, such as the profile of a person or a summary of an article. It can have links and buttons of its own. When people need the content to go on, use a [Popover](/react/components/popover/), which opens with a click. To name an icon button, use a `Tooltip`.
+
+A hovercard is a popover, so the [Popover](/react/components/popover/) page also explains its position.
+
+## Keyboard and touch
+
+People who use a keyboard can’t hover a link. For them, `HovercardDisclosure` adds a button after the link, which stays out of sight until the link has keyboard focus. To see it in the example, move to the link with the Tab key.
+
+Enter or Space on that button opens the hovercard and moves focus into it. Give the button a name that says what the details are about:
+
+```tsx
+<HovercardProvider>
+  <HovercardAnchor href="/people/kai">Kai</HovercardAnchor>
+  <HovercardDisclosure aria-label="More details about Kai" />
+  <Hovercard>
+    <HovercardHeading>Kai Tanaka</HovercardHeading>
+  </Hovercard>
+</HovercardProvider>
+```
+
+On a touch screen, a tap follows the link, and the hovercard doesn’t open. So its content must also be in another place that people can reach, such as the page of the link.
+
+## Delay
+
+The hovercard opens when the mouse has been on the link for half a second, and closes half a second after the mouse leaves. It stays open while the mouse moves to it, and while the mouse is on it.
+
+To change both times, set `timeout` on the provider. To change only one, set `showTimeout` or `hideTimeout`:
+
+```tsx
+<HovercardProvider showTimeout={250}>...</HovercardProvider>
+```
+
+## Links in a paragraph
+
+A hovercard is a `div`, which HTML doesn’t allow in a `p`. When the link is in a paragraph, set `portal`, which renders the hovercard at the end of the page:
+
+```tsx
+<p>
+  Made by{" "}
+  <HovercardProvider>
+    <HovercardAnchor href="/people/kai">Kai</HovercardAnchor>
+    <HovercardDisclosure aria-label="More details about Kai" />
+    <Hovercard portal>
+      <HovercardHeading>Kai Tanaka</HovercardHeading>
+    </Hovercard>
+  </HovercardProvider>
+</p>
+```
+
+## Accessibility
+
+- **Name:** a hovercard has the `dialog` role, and `HovercardHeading` gives it its name. If it has no visible title, set `aria-label` on it.
+- **Focus:** when the mouse opens the hovercard, focus stays where it is. When the button opens it, focus moves to the first control in it.
+- **Escape:** this key closes the hovercard, also when the mouse opened it. If the focus was in the hovercard, it moves back to the link.
