@@ -14,14 +14,26 @@ declare const mixed: State<boolean | "mixed">;
 declare const literals: State<Fruit[]>;
 <CheckboxProvider value={text[0]} setValue={text[1]} />;
 <CheckboxProvider value={boolean[0]} setValue={boolean[1]} />;
-<CheckboxProvider value={literal[0]} setValue={literal[1]} />;
-<CheckboxProvider value={numericLiteral[0]} setValue={numericLiteral[1]} />;
-<CheckboxProvider value={mixed[0]} setValue={mixed[1]} />;
-<CheckboxProvider value={literals[0]} setValue={literals[1]} />;
-<CheckboxProvider defaultValue={literal[0]} setValue={literal[1]} />;
 <CheckboxProvider
   value={literal[0]}
-  setValue={(value) => {
+  setValue={(value: Fruit) => literal[1](value)}
+/>;
+<CheckboxProvider
+  value={numericLiteral[0]}
+  setValue={(value: 1 | 2) => numericLiteral[1](value)}
+/>;
+<CheckboxProvider
+  value={mixed[0]}
+  setValue={(value: boolean | "mixed") => mixed[1](value)}
+/>;
+<CheckboxProvider value={literals[0]} setValue={literals[1]} />;
+<CheckboxProvider
+  defaultValue={literal[0]}
+  setValue={(value: Fruit) => literal[1](value)}
+/>;
+<CheckboxProvider
+  value={literal[0]}
+  setValue={(value: Fruit) => {
     expectTypeOf(value).toEqualTypeOf<Fruit>();
   }}
 />;
@@ -47,8 +59,14 @@ declare const literals: State<Fruit[]>;
 />;
 
 export function useLiteralCheckbox() {
-  useCheckboxStore({ value: literal[0], setValue: literal[1] });
-  useCheckboxStore({ defaultValue: literal[0], setValue: literal[1] });
+  useCheckboxStore({
+    value: literal[0],
+    setValue: (value: Fruit) => literal[1](value),
+  });
+  useCheckboxStore({
+    defaultValue: literal[0],
+    setValue: (value: Fruit) => literal[1](value),
+  });
 }
 
 // https://github.com/ariakit/ariakit/pull/5577
