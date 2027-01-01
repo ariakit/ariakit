@@ -311,9 +311,8 @@ jobs:
         # app/playwright.config.ts exactly.
         run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --grep @visual --output test-results/test-visual
 
-      # Submit refuses a manifest of more than 8 MiB, and about 30% of the file
-      # that the adapter writes is whitespace. The digests of the manifest come
-      # from its parsed data and not from its text, so they stay the same.
+      # TODO: Remove this step. Since version 0.6.4, `@visonaut/playwright` writes
+      # the manifest without whitespace, so there is nothing left to compact.
       - name: Compact capture manifest
         env:
           MANIFEST: ${{ runner.temp }}/visonaut/manifest.json
