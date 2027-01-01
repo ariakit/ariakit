@@ -1,5 +1,5 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-import { runCIGate, runCIPlan } from "./ci.ts";
+import { fetchCILabels, runCIGate, runCIPlan } from "./ci.ts";
 import { assertDeployOrder } from "./deploy-order.ts";
 import { runPerfBaselineCommit } from "./perf-baseline.ts";
 import {
@@ -108,10 +108,16 @@ async function runCICommand(command: string | undefined, args: string[]) {
   if (await runPlusCommand(command, args)) return;
 
   if (command === "plan") {
+    const labels = await fetchCILabels({
+      pullRequest: getEnvironmentVariable("PULL_REQUEST"),
+      repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
+      token: getEnvironmentVariable("GITHUB_TOKEN"),
+    });
     runCIPlan({
       base: getEnvironmentVariable("BASE_SHA"),
       head: getEnvironmentVariable("HEAD_SHA"),
       baseRef: getEnvironmentVariable("BASE_REF"),
+      labels,
       output: getEnvironmentVariable("GITHUB_OUTPUT"),
     });
     return;

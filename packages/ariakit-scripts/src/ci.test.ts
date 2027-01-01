@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   assertCIGate,
+  ciTestGroups,
   ciWorkflowNames,
   createCIPlan,
+  fetchCILabels,
   needsAllSystems,
   parseLockfileImporterChanges,
   parseChangedFiles,
@@ -962,8 +964,86 @@ test("runs release previews for changesets only on main pull requests", () => {
   ).toBe(false);
 });
 
-test("keeps labels out of CI plans", () => {
-  expect(createCIPlan(["readme.md"])).not.toHaveProperty("labels");
+test("runs all tests of the plan without CI labels", () => {
+  const file = "packages/ariakit-react-components/src/dialog/dialog.tsx";
+  const plan = createCIPlan([file]);
+  expect(plan.workflows.perf).toBe(true);
+  for (const labels of [[], ["bug", "perf", "ci:chrome", "ci: full"]]) {
+    expect(createCIPlan([file], { labels })).toEqual(plan);
+  }
+  expect(plan.skippedTests).toEqual([]);
+});
+
+test("runs only the tests that the CI labels select", () => {
+  const file = "packages/ariakit-react-components/src/dialog/dialog.tsx";
+  const { workflows, perf } = createCIPlan([file]);
+
+  const chromePlan = createCIPlan([file], { labels: ["bug", "ci: chrome"] });
+  expect(chromePlan.skippedTests).toEqual([
+    "firefox",
+    "safari",
+    "react-18",
+    "perf",
+  ]);
+  expect(chromePlan.workflows).toEqual({ ...workflows, perf: false });
+  expect(chromePlan.perf).toEqual({ chrome: false, node: false });
+
+  const perfPlan = createCIPlan([file], { labels: ["ci: perf", "ci: safari"] });
+  expect(perfPlan.skippedTests).toEqual(["chrome", "firefox", "react-18"]);
+  expect(perfPlan.workflows).toEqual(workflows);
+  expect(perfPlan.perf).toEqual(perf);
+});
+
+test("does not add tests to the plan with CI labels", () => {
+  const plan = createCIPlan(["readme.md"]);
+  const labels = ["ci: chrome", "ci: perf"];
+  expect(createCIPlan(["readme.md"], { labels }).workflows).toEqual(
+    plan.workflows,
+  );
+});
+
+test("reads the labels when it plans, not when the event starts", async () => {
+  const fetchMock = vi.fn(async (_url: string) => {
+    return Response.json([{ name: "ci: chrome" }, { name: "bug" }]);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const options = { repository: "ariakit/ariakit", token: "token" };
+  expect(await fetchCILabels({ ...options, pullRequest: "10" })).toEqual([
+    "ci: chrome",
+    "bug",
+  ]);
+  expect(fetchMock.mock.calls[0]?.[0]).toContain("/issues/10/labels?");
+});
+
+test("runs all tests when GitHub does not return the labels", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 502 })),
+  );
+  const options = { repository: "ariakit/ariakit", token: "token" };
+  expect(await fetchCILabels({ ...options, pullRequest: "10" })).toEqual([]);
+});
+
+test("lets the workflows skip each group of browser tests", () => {
+  const readWorkflow = (name: string) => {
+    return readFileSync(
+      join(import.meta.dirname, "../../../.github/workflows", name),
+      "utf8",
+    );
+  };
+  const getSkippableTests = (workflow: string) => {
+    const matches = workflow.matchAll(
+      /!contains\(inputs\.skip-tests, '(.+?)'\)/g,
+    );
+    return [...matches].map((match) => match[1]);
+  };
+  const browserTests = ciTestGroups.filter((group) => group !== "perf");
+  expect(getSkippableTests(readWorkflow("main.yml"))).toEqual(browserTests);
+  // React 18 has no Playwright tests.
+  expect(getSkippableTests(readWorkflow("app.yml"))).toEqual(
+    browserTests.filter((group) => group !== "react-18"),
+  );
 });
 
 test("keeps both paths when git reports a rename", () => {
