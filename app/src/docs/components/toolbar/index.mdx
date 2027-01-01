@@ -4,6 +4,7 @@ icon: wrench
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import ToolbarKeysDetail from "#app/components/drawing/toolbar/keys-detail.react.tsx";
 import P1, { source as s1 } from "./other-controls/preview.astro";
 
 ## When to use it
@@ -42,6 +43,9 @@ The arrow keys skip a disabled item, such as Redo in the main example. When peop
 
 ## Accessibility
 
+The Tab key goes to the toolbar once, and when people come back, to the item that they left. The Left and Right arrow keys move between the items, and go from the last one to the first. Home and End go to the first and the last item. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<ToolbarKeysDetail client:visible />
+
 - **Name:** give the toolbar an `aria-label` that says what its controls are for.
-- **Keyboard:** the Left and Right arrow keys move between the items, and go from the last one to the first. Home and End go to the first and the last item. When people come back with the Tab key, the focus goes to the item that they left.
 - **State:** when an item turns something on and off, such as Bold, set `aria-pressed` to `true` or `false`, as in the [Toggle Button](/react/recipes/toggle-button/) recipe.
