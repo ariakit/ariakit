@@ -337,16 +337,16 @@ const fruitOptions = fruits.getByRole("option");
 const fruitSearch = page.getByRole("combobox", { name: "Search fruits" });
 
 /** Checks the edges of the popover after the updates that can follow. */
-async function expectFruitsAt(edges: { top?: number; bottom?: number }) {
+async function expectFruitsAt(edges: { top: number; bottom: number }) {
   const getEdges = () => {
     const { top, bottom } = getBox(fruits);
     return { top, bottom };
   };
-  await expect.poll(getEdges).toMatchObject(edges);
+  await expect.poll(getEdges).toEqual(edges);
   // The popover reads its size again in the next frame, and it can move once
   // more then. No state tracks these updates.
   await flushFrames(3);
-  expect(getEdges()).toMatchObject(edges);
+  expect(getEdges()).toEqual(edges);
 }
 
 // https://github.com/ariakit/ariakit/issues/9342
@@ -357,7 +357,7 @@ test("stays above its anchor while a search filters its list", async () => {
   await expect.element(fruitSearch).toHaveFocus();
   await userEvent.keyboard("b");
   await expect.element(fruitOptions).toHaveLength(1);
-  await expectFruitsAt({ bottom: 492 });
+  await expectFruitsAt({ top: 422, bottom: 492 });
   await userEvent.keyboard("{Backspace}");
   await expect.element(fruitOptions).toHaveLength(8);
   await expectFruitsAt({ top: 212, bottom: 492 });
@@ -386,10 +386,84 @@ test("opens with all of its list after a search", async () => {
 test("moves to the side where all of its list fits when the list loads", async () => {
   await showScenario("Loaded list");
   await page.getByRole("button", { name: "Fruits" }).click();
-  await expect.element(fruits).toBeVisible();
-  // No state tracks the updates of the first frames.
-  await flushFrames(3);
+  await expectFruitsAt({ top: 588, bottom: 628 });
   await page.getByRole("button", { name: "Load fruits" }).click();
   await expect.element(page.getByText("Peach")).toBeVisible();
   await expectFruitsAt({ top: 212, bottom: 492 });
 });
+
+// https://github.com/ariakit/ariakit/issues/9342
+test("starts from its placement again the next time it opens", async () => {
+  await showScenario("Loaded list");
+  const disclosure = page.getByRole("button", { name: "Fruits", exact: true });
+  await disclosure.click();
+  await page.getByRole("button", { name: "Load fruits" }).click();
+  await expectFruitsAt({ top: 212, bottom: 492 });
+  await page.getByRole("button", { name: "Clear fruits" }).click();
+  await expectFruitsAt({ top: 452, bottom: 492 });
+  await userEvent.keyboard("{Escape}");
+  await expect.element(fruits).not.toBeInTheDocument();
+  await disclosure.click();
+  await expectFruitsAt({ top: 588, bottom: 628 });
+});
+
+// https://github.com/ariakit/ariakit/issues/9342
+test("opens on the side where its list fits with its maximum height", async () => {
+  await showScenario("Short list");
+  await page.getByRole("button", { name: "Fruits" }).click();
+  await expectFruitsAt({ top: 588, bottom: 708 });
+});
+
+// https://github.com/ariakit/ariakit/issues/9342
+test("moves to the side with the most room when the window grows", async () => {
+  onTestFinished(() => page.viewport(1280, 720));
+  await showScenario("Long list");
+  await page.getByRole("button", { name: "Fruits" }).click();
+  await expectFruitsAt({ top: 24, bottom: 492 });
+  await page.viewport(1280, 1300);
+  await expectFruitsAt({ top: 588, bottom: 1276 });
+});
+
+// https://github.com/ariakit/ariakit/issues/9342
+test("keeps its list at the end while the page scrolls", async () => {
+  onTestFinished(() => window.scrollTo(0, 0));
+  await showScenario("Long list in a panel");
+  await page.getByRole("button", { name: "Fruits" }).click();
+  await expectFruitsAt({ top: 588, bottom: 712 });
+  const lastFruit = fruits.getByText("Peach");
+  lastFruit.element().scrollIntoView({ block: "nearest" });
+  await expect.element(lastFruit).toBeInViewport();
+  for (let scrollTop = 4; scrollTop <= 40; scrollTop += 4) {
+    window.scrollTo(0, scrollTop);
+    // Each step must update the popover before the next one.
+    await flushFrames(2);
+  }
+  await expectFruitsAt({ top: 548, bottom: 712 });
+  await expect.element(lastFruit).toBeInViewport();
+});
+
+// https://github.com/ariakit/ariakit/issues/9342
+test("moves to the side where its content fits when a smaller window wraps it", async () => {
+  onTestFinished(() => page.viewport(1280, 720));
+  await showScenario("Fruit cards");
+  await page.getByRole("button", { name: "Fruits" }).click();
+  await expectFruitsAt({ top: 588, bottom: 658 });
+  await page.viewport(600, 720);
+  await expectFruitsAt({ top: 352, bottom: 492 });
+});
+
+// https://github.com/ariakit/ariakit/issues/9342
+test.each([
+  { name: "a smaller anchor", button: "Compact button", top: 212 },
+  // The content is as wide as what's inside the border of the anchor.
+  { name: "a new border", button: "Outlined button", top: 352 },
+])(
+  "moves to the side where its content fits when $name wraps it",
+  async ({ button, top }) => {
+    await showScenario("Fruit cards with the same width");
+    await page.getByRole("button", { name: "Fruits" }).click();
+    await expectFruitsAt({ top: 588, bottom: 658 });
+    await page.getByRole("button", { name: button }).click();
+    await expectFruitsAt({ top, bottom: 492 });
+  },
+);

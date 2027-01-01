@@ -251,10 +251,12 @@ function Result(props: PlaceProps) {
   const { placement, wanted } = props;
   return (
     <>
+      {/* The open popover stays there when the button gives the wanted placement
+        enough room again. */}
       {placement !== wanted && (
         <>
-          There’s too little room for <Code>{wanted}</Code>, so the popover
-          opens at{" "}
+          There was too little room for <Code>{wanted}</Code>, so the popover
+          took{" "}
         </>
       )}
       {placement === wanted && "The popover opens at "}

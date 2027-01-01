@@ -43,14 +43,21 @@ test("the tooltip drawing says what stops the tooltip and its arrow", async ({
     );
   }
   // The tooltip, its arrow, and the space before the edge need 52px.
-  await above.fill("51");
-  await expect(result).toContainText("too little room above the button");
   await above.fill("52");
   await expect(result).toHaveText(
     "The tooltip stops 8px before the edge. Its arrow stops before the round corner.",
   );
+  await above.fill("51");
+  await expect(result).toContainText("too little room above the button");
   await above.press("Home");
   await expect(result).toContainText("too little room above the button");
+  // The open tooltip goes back only when it doesn't fit below the button.
+  await above.fill("52");
+  await expect(result).toContainText("There was too little room above");
+  await above.press("End");
+  await expect(result).toHaveText(
+    "The tooltip stops 8px before the edge. Its arrow stops before the round corner.",
+  );
 });
 
 test("the tooltip of the drawing isn't the one that a person sees", async ({

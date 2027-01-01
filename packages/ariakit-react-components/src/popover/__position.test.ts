@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { GetPositionParams, Size } from "./__position.ts";
+import type { GetPositionParams, Position, Size } from "./__position.ts";
 import {
   getDefaultFallbacks,
   getPosition,
@@ -31,6 +31,7 @@ function place(params: Partial<GetPositionParams> = {}) {
   return getPosition({
     placement: "bottom",
     fallbacks: [],
+    sizeKey: "",
     anchor,
     popover,
     clip,
@@ -50,6 +51,14 @@ function getAvailableSize(params: Partial<GetPositionParams>) {
   const resize = vi.fn(() => popover);
   place({ ...params, resize });
   return resize.mock.lastCall?.at(0);
+}
+
+/**
+ * The popover has its full size with the most room, and then it gets another
+ * size at its placement.
+ */
+function resizeTo(size: Size, fullSize = popover) {
+  return vi.fn(() => size).mockReturnValueOnce(fullSize);
 }
 
 test.each<[Placement, ltr: [number, number], rtl: [number, number]]>([
@@ -319,10 +328,9 @@ test("place the popover again when its size changes after many fallbacks", () =>
   expect(
     place({
       fallbacks: [...Array<Placement>(49).fill("bottom"), "top"],
-      popover: { width: 60, height: 300 },
       clip: { ...clip, height: 260 },
-      // The space above the anchor.
-      resize: () => ({ width: 60, height: 184 }),
+      // The space above the anchor is 184 pixels high.
+      resize: resizeTo({ width: 60, height: 184 }, { width: 60, height: 300 }),
     }),
   ).toMatchObject({ placement: "top", y: 8 });
 });
@@ -333,7 +341,7 @@ test("flip when the available size makes the popover grow", () => {
       fallbacks: getDefaultFallbacks("bottom"),
       clip: { ...clip, height: 300 },
       // Such as content that wraps in the available width.
-      resize: () => ({ width: 60, height: 100 }),
+      resize: resizeTo({ width: 60, height: 100 }),
     }),
   ).toMatchObject({ placement: "top", y: 92 });
 });
@@ -342,8 +350,252 @@ test("stop when the size never settles", () => {
   let height = 0;
   const resize = vi.fn(() => ({ width: 60, height: (height += 1) }));
   expect(place({ resize })).toMatchObject({ x: 220, y: 228 });
-  expect(resize.mock.calls.length).toBeLessThanOrEqual(50);
+  // The first call measures the full size, and then 50 rounds follow.
+  expect(resize).toHaveBeenCalledTimes(51);
 });
+
+test("keep the last placement while the popover fits there", () => {
+  const params = {
+    fallbacks: getDefaultFallbacks("bottom"),
+    lastPosition: place({ placement: "top" }),
+  };
+  expect(place(params)).toMatchObject({ placement: "top", y: 152 });
+  // Above the anchor, 40 + 8 + 8 pixels don't fit.
+  const anchorAbove = { ...anchor, y: 50 };
+  expect(place({ ...params, anchor: anchorAbove })).toMatchObject({
+    placement: "bottom",
+    y: 78,
+  });
+});
+
+test("measure a popover with the values that it keeps at its placement", () => {
+  // Each other value would restyle the content once more.
+  const resize = vi.fn(() => popover);
+  const params = {
+    fallbacks: getDefaultFallbacks("bottom"),
+    arrow: getArrow(10),
+    resize,
+  };
+  const size = { width: 484, height: 564 };
+  const first = place(params);
+  const firstValues = [size, "bottom", first.arrowOffset];
+  expect(resize.mock.calls).toEqual([firstValues, firstValues]);
+  // An open popover can be at another placement, and its content can change.
+  const lastPosition: Position = { ...first, placement: "top" };
+  resize.mockClear();
+  const changed = { width: 80, height: 40 };
+  resize.mockReturnValue(changed);
+  const next = place({ ...params, lastPosition, popover: changed });
+  expect(next.placement).toBe("top");
+  expect(resize.mock.calls).toEqual([
+    [size, "top", next.arrowOffset],
+    [{ width: 484, height: 184 }, "top", next.arrowOffset],
+  ]);
+});
+
+test("change the alignment of an open popover before its side", () => {
+  // The popover is too wide to start at this anchor.
+  const params = {
+    placement: "bottom-start",
+    anchor: { ...anchor, x: 850 },
+    popover: { width: 200, height: 40 },
+  } as const;
+  const fallbacks = getDefaultFallbacks("bottom-start");
+  const lastPosition = place({ placement: "top-start" });
+  expect(place({ ...params, fallbacks, lastPosition })).toMatchObject({
+    placement: "top-end",
+  });
+  // At its own placement, the popover follows the order of the fallbacks.
+  expect(
+    place({
+      ...params,
+      fallbacks: ["top-end", "bottom-end"],
+      lastPosition: place({ placement: "bottom-start" }),
+    }),
+  ).toMatchObject({ placement: "top-end" });
+});
+
+/**
+ * Places a popover again and again, like the component. The popover can use 484
+ * pixels above the anchor and 184 pixels below it.
+ */
+function trackPosition(getSize: (available: Size) => Size) {
+  let available = { width: 484, height: 720 };
+  let position: Position | undefined;
+  const resize = vi.fn((nextAvailable: Size) => {
+    available = nextAvailable;
+    return getSize(available);
+  });
+  return {
+    /**
+     * Returns the first available size of the last update. It's the one of the
+     * selected side when the update doesn't measure the content again.
+     */
+    getFirstAvailableSize: () => resize.mock.calls[0]?.[0],
+    update: (params: Partial<GetPositionParams> = {}) => {
+      resize.mockClear();
+      position = place({
+        fallbacks: getDefaultFallbacks("bottom"),
+        anchor: { ...anchor, y: 500 },
+        clip: { ...clip, height: 720 },
+        popover: getSize(available),
+        lastPosition: position,
+        resize,
+        ...params,
+      });
+      return position;
+    },
+  };
+}
+
+test("measure the content with the most room of all placements", () => {
+  let content = 100;
+  const { update, getFirstAvailableSize } = trackPosition(({ height }) => ({
+    width: 60,
+    height: Math.min(content, height),
+  }));
+  expect(update()).toMatchObject({ placement: "bottom", y: 528 });
+  // Below the anchor, the available size hides a part of the content.
+  content = 300;
+  expect(update()).toMatchObject({ placement: "top", y: 192 });
+  expect(getFirstAvailableSize()).toEqual({ width: 484, height: 484 });
+});
+
+for (const { name, height, placement } of [
+  { name: "a maximum height that fits", height: 150, placement: "bottom" },
+  { name: "a height that doesn't fit", height: 320, placement: "top" },
+]) {
+  test(`select the same placement the next time it opens with ${name}`, () => {
+    const { update } = trackPosition((available) => ({
+      width: 60,
+      height: Math.min(height, available.height),
+    }));
+    for (let i = 0; i < 2; i += 1) {
+      expect(update({ lastPosition: null })).toMatchObject({
+        placement,
+        measurement: { size: { height } },
+      });
+    }
+  });
+}
+
+test("open on the side with the most room when the popover fills it", () => {
+  const { update } = trackPosition(({ height }) => ({ width: 60, height }));
+  expect(update()).toMatchObject({
+    placement: "top",
+    measurement: { size: { height: 484 } },
+  });
+});
+
+test("leave a side that is too small when another side gets enough room", () => {
+  const { update } = trackPosition(({ height }) => ({
+    width: 60,
+    height: Math.min(300, height),
+  }));
+  const params = { anchor: { ...anchor, y: 250 } };
+  // The sides have 234 and 214 pixels. Only the one below the anchor grows.
+  const smallClip = { ...clip, height: 500 };
+  expect(update({ ...params, clip: smallClip })).toMatchObject({
+    placement: "top",
+    measurement: { size: { height: 234 } },
+  });
+  expect(update(params)).toMatchObject({
+    placement: "bottom",
+    measurement: { size: { height: 300 } },
+  });
+});
+
+test("leave a side that is too small after the content wraps", () => {
+  const { update } = trackPosition(({ width, height }) => ({
+    width: Math.min(400, width),
+    height: Math.min(width < 400 ? 240 : 100, height),
+  }));
+  const params = { slide: true };
+  expect(update(params)).toMatchObject({ placement: "bottom" });
+  const narrowClip = { ...clip, width: 320, height: 720 };
+  expect(update({ ...params, clip: narrowClip })).toMatchObject({
+    placement: "top",
+    measurement: { size: { width: 304, height: 240 } },
+  });
+});
+
+test("don't measure the content again when its size is known", () => {
+  let content = 100;
+  const { update, getFirstAvailableSize } = trackPosition(({ height }) => ({
+    width: 60,
+    height: Math.min(content, height),
+  }));
+  update();
+  expect(getFirstAvailableSize()).toEqual({ width: 484, height: 484 });
+  update();
+  expect(getFirstAvailableSize()).toEqual({ width: 484, height: 184 });
+  // More room makes no difference, because nothing limits the content.
+  update({ anchor: { ...anchor, y: 550 } });
+  expect(getFirstAvailableSize()).toEqual({ width: 484, height: 134 });
+  // Nobody can tell if this content grew, because it just fits.
+  content = 184;
+  update();
+  update();
+  expect(getFirstAvailableSize()).toEqual({ width: 484, height: 484 });
+  // The anchor can change the content, such as how its text wraps.
+  content = 100;
+  update();
+  update();
+  expect(getFirstAvailableSize()).toEqual({ width: 484, height: 184 });
+  update({ sizeKey: "another anchor width" });
+  expect(getFirstAvailableSize()).toEqual({ width: 484, height: 484 });
+});
+
+test("don't measure the content again when the side with the most room is too narrow", () => {
+  let width = 400;
+  const { update, getFirstAvailableSize } = trackPosition(({ height }) => ({
+    width,
+    height: Math.min(1000, height),
+  }));
+  const params: Partial<GetPositionParams> = {
+    placement: "right-start",
+    fallbacks: ["bottom-start"],
+    slide: true,
+    clip: { ...clip, width: 620, height: 720 },
+  };
+  // Next to the anchor, the popover can be 704 pixels high. Below the anchor,
+  // it can be 184 pixels high.
+  const position = { placement: "bottom-start", y: 528 };
+  expect(update(params)).toMatchObject(position);
+  expect(getFirstAvailableSize()).toEqual({ width: 604, height: 704 });
+  expect(update(params)).toMatchObject(position);
+  expect(getFirstAvailableSize()).toEqual({ width: 604, height: 184 });
+  // The content can also use the new room.
+  update({ ...params, clip: { ...clip, width: 620, height: 920 } });
+  expect(getFirstAvailableSize()).toEqual({ width: 604, height: 904 });
+  // Narrower content fits next to the anchor.
+  expect(update(params)).toMatchObject(position);
+  width = 300;
+  expect(update(params)).toMatchObject({
+    placement: "right-start",
+    measurement: { size: { width: 300, height: 704 } },
+  });
+});
+
+for (const { name, getWidth } of [
+  { name: "no side is wide enough", getWidth: () => 400 },
+  {
+    name: "it fills the width",
+    getWidth: (available: Size) => available.width,
+  },
+]) {
+  test(`don't measure the content again when ${name}`, () => {
+    const { update, getFirstAvailableSize } = trackPosition((available) => ({
+      width: getWidth(available),
+      height: 40,
+    }));
+    const params = { slide: true, clip: { ...clip, width: 360, height: 720 } };
+    update(params);
+    expect(getFirstAvailableSize()).toEqual({ width: 344, height: 484 });
+    update(params);
+    expect(getFirstAvailableSize()).toEqual({ width: 344, height: 184 });
+  });
+}
 
 test("point the arrow at the anchor center", () => {
   const arrow = getArrow(10);
@@ -454,7 +706,7 @@ test("keep the gutter when the popover moves for the arrow and resizes", () => {
       placement: "bottom-start",
       anchor: { x: 300, y: 200, width: 0, height: 0 },
       arrow: getArrow(10),
-      resize: () => ({ width: 80, height: 90 }),
+      resize: resizeTo({ width: 80, height: 90 }),
     }),
   ).toMatchObject({ x: 291, y: 208, arrowOffset: { x: 4 } });
 });
@@ -463,19 +715,19 @@ test("keep the placement after the popover moves for the arrow", () => {
   const params = {
     placement: "bottom-start",
     fallbacks: getDefaultFallbacks("bottom-start"),
+    anchor: { x: 300, y: 200, width: 0, height: 0 },
     clip: { ...clip, height: 300 },
-    // At this height, the popover only fits above the anchor.
-    resize: () => ({ width: 60, height: 100 }),
   } satisfies Partial<GetPositionParams>;
-  const point = { x: 300, y: 200, width: 0, height: 0 };
-  expect(place({ ...params, anchor: point })).toMatchObject({
+  // At this height, the popover only fits above the anchor.
+  const size = { width: 60, height: 100 };
+  expect(place({ ...params, resize: resizeTo(size) })).toMatchObject({
     placement: "top-start",
     x: 300,
     y: 92,
   });
   // Another placement could need the popover to move the other way.
   expect(
-    place({ ...params, anchor: point, arrow: getArrow(10) }),
+    place({ ...params, arrow: getArrow(10), resize: resizeTo(size) }),
   ).toMatchObject({ placement: "bottom-start", x: 291, y: 208 });
 });
 

@@ -41,6 +41,7 @@ import type {
   ArrowGeometry,
   ArrowOffset,
   Insets,
+  Position,
   Rect,
   Size,
 } from "./__position.ts";
@@ -232,9 +233,8 @@ function setSizeStyles({
   popoverWidth,
   fitViewport,
 }: SetSizeStylesParams) {
-  // The coordinates have tiny errors, so 99.9999 pixels are 100 pixels.
-  const width = `${Math.floor(available.width + 0.001)}px`;
-  const height = `${Math.floor(available.height + 0.001)}px`;
+  const width = `${available.width}px`;
+  const height = `${available.height}px`;
   const changes = [
     setStyle(popover, "--popover-anchor-width", `${anchorWidth}px`),
     setStyle(
@@ -507,6 +507,18 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       store?.setState("unstable_visibleWhileUnmounted", !hiddenWhileUnmounted);
     }, [store, mounted, hiddenWhileUnmounted]);
 
+    // An open popover stays where it is while it fits there. It starts from the
+    // `placement` state again when one of these values changes and when it
+    // opens, also when a context menu closes and opens in the same event, which
+    // React doesn't render. A popover that closes with an animation stays.
+    const lastPositionRef = useRef<Position | null>(null);
+    useSafeLayoutEffect(() => {
+      return sync(store, ["open"], (state) => {
+        if (!state.open) return;
+        lastPositionRef.current = null;
+      });
+    }, [store, popoverElement, anchorElement, placement, flip]);
+
     useSafeLayoutEffect(() => {
       // Every pass starts unplaced, not just the one that follows the popup
       // being shown, so a popup that is re-anchored while open stops counting
@@ -618,6 +630,10 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       const setPosition = (layout: Layout, arrowSize: Size) => {
         const anchorWidth = roundMeasure(layout.anchor.width);
         const { anchorBorder } = layout;
+        const anchorBorderWidth = Math.max(
+          anchorBorder.left,
+          anchorBorder.right,
+        );
         const content = store?.getState().contentElement;
         const positionShift =
           shift === "content" ? getContentShift(content, anchorBorder) : shift;
@@ -626,6 +642,19 @@ export const usePopover = createHook<TagName, PopoverOptions>(
           typeof positionShift === "number"
             ? 0
             : -positionShift.left - positionShift.right;
+        const popoverWidth = sameWidth ? anchorWidth + extraWidth : undefined;
+        // A `max-height` of `calc(var(--popover-available-height) - 16px)` also
+        // limits the popover when it's smaller than the available size. So the
+        // popover is measured again when the window gets another size. The size
+        // of `layout.clip` would also change while the page scrolls.
+        const { visualViewport } = getWindow(popoverElement);
+        const sizeKey = [
+          anchorWidth,
+          anchorBorderWidth,
+          popoverWidth,
+          visualViewport?.width,
+          visualViewport?.height,
+        ].join(" ");
         let popoverSize = layout.popover;
         // Without an arrow, the arrow offset only places the transform origin,
         // so this geometry must not move the popover.
@@ -640,6 +669,8 @@ export const usePopover = createHook<TagName, PopoverOptions>(
           ...layout,
           placement,
           fallbacks: getFallbackPlacements(placement, flip),
+          lastPosition: lastPositionRef.current,
+          sizeKey,
           gutter: (gutter ?? 0) + arrowSize.height / 2,
           shift: positionShift,
           slide,
@@ -668,12 +699,9 @@ export const usePopover = createHook<TagName, PopoverOptions>(
             const resized = setSizeStyles({
               popover: popoverElement,
               anchorWidth,
-              anchorBorderWidth: Math.max(
-                anchorBorder.left,
-                anchorBorder.right,
-              ),
+              anchorBorderWidth,
               available,
-              popoverWidth: sameWidth ? anchorWidth + extraWidth : undefined,
+              popoverWidth,
               fitViewport,
             });
             if (resized) {
@@ -682,6 +710,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
             return popoverSize;
           },
         });
+        lastPositionRef.current = next;
         store?.setState("currentPlacement", next.placement);
 
         const x = roundByDPR(next.x);
