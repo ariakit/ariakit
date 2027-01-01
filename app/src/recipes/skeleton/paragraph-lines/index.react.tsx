@@ -35,54 +35,58 @@ const paragraphLines = [
 export default function Example() {
   const { data, loading } = useRequest(post, 1800);
   return (
-    <article aria-busy={loading} className="w-[36rem] max-w-full">
+    <>
+      {/* Outside the busy region, because screen readers can skip what changes
+          in it. */}
       <p role="status" className="sr-only">
         {loading ? "Loading article" : "Article loaded"}
       </p>
-      <Skeleton loading={loading} className="grid gap-5">
-        <HeadingLevel level={3}>
-          <Heading $level={1}>
-            <SkeletonLine className="w-4/5">{data?.title}</SkeletonLine>
-          </Heading>
-        </HeadingLevel>
-        <div className="flex items-center gap-3 text-sm">
-          <SkeletonCircle className="size-9 shrink-0">
-            <Avatar $layer="secondary" $size={9}>
-              {data?.initials}
-            </Avatar>
-          </SkeletonCircle>
-          <div className="grid">
-            <SkeletonLine className="w-24">
-              <span className="font-medium">{data?.author}</span>
-            </SkeletonLine>
-            <SkeletonLine className="w-40">
-              <span className="ak-ink-70">
-                {data?.date} · {data?.readingTime}
-              </span>
-            </SkeletonLine>
-          </div>
-        </div>
-        <SkeletonBox $rounded="xl" className="aspect-5/2 w-full">
-          {data && (
-            <Frame
-              $lightnessPush
-              $rounded="xl"
-              $p="none"
-              render={<img {...getPhoto(data.photo, 576, 230)} alt="" />}
-              className="aspect-5/2 w-full object-cover"
-            />
-          )}
-        </SkeletonBox>
-        {paragraphLines.map((lines, index) => (
-          <p key={index} className="leading-relaxed text-pretty">
-            {lines.map((width, lineIndex) => (
-              <SkeletonLine key={lineIndex} className={width}>
-                {lineIndex === 0 ? data?.paragraphs[index] : undefined}
+      <article aria-busy={loading} className="w-[36rem] max-w-full">
+        <Skeleton loading={loading} className="grid gap-5">
+          <HeadingLevel level={3}>
+            <Heading $level={1}>
+              <SkeletonLine className="w-4/5">{data?.title}</SkeletonLine>
+            </Heading>
+          </HeadingLevel>
+          <div className="flex items-center gap-3 text-sm">
+            <SkeletonCircle className="size-9 shrink-0">
+              <Avatar $layer="secondary" $size={9}>
+                {data?.initials}
+              </Avatar>
+            </SkeletonCircle>
+            <div className="grid">
+              <SkeletonLine className="w-24">
+                <span className="font-medium">{data?.author}</span>
               </SkeletonLine>
-            ))}
-          </p>
-        ))}
-      </Skeleton>
-    </article>
+              <SkeletonLine className="w-40">
+                <span className="ak-ink-70">
+                  {data?.date} · {data?.readingTime}
+                </span>
+              </SkeletonLine>
+            </div>
+          </div>
+          <SkeletonBox $rounded="xl" className="aspect-5/2 w-full">
+            {data && (
+              <Frame
+                $lightnessPush
+                $rounded="xl"
+                $p="none"
+                render={<img {...getPhoto(data.photo, 576, 230)} alt="" />}
+                className="aspect-5/2 w-full object-cover"
+              />
+            )}
+          </SkeletonBox>
+          {paragraphLines.map((lines, index) => (
+            <p key={index} className="leading-relaxed text-pretty">
+              {lines.map((width, lineIndex) => (
+                <SkeletonLine key={lineIndex} className={width}>
+                  {lineIndex === 0 ? data?.paragraphs[index] : undefined}
+                </SkeletonLine>
+              ))}
+            </p>
+          ))}
+        </Skeleton>
+      </article>
+    </>
   );
 }

@@ -53,6 +53,11 @@ export default function Example() {
           ))}
         </RadioList>
       </RadioGroup>
+      {/* Outside the busy region, because screen readers can skip what changes
+          in it. */}
+      <p role="status" className="sr-only">
+        {loading ? "Loading contact" : "Contact loaded"}
+      </p>
       <Frame
         $lighten
         $rounded="xl"
@@ -61,9 +66,6 @@ export default function Example() {
         render={<section aria-label="Contact" aria-busy={loading} />}
         className="shadow-xs"
       >
-        <p role="status" className="sr-only">
-          {loading ? "Loading contact" : "Contact loaded"}
-        </p>
         <Skeleton loading={loading} delay={150} className="grid gap-4">
           <div className="flex items-center gap-3">
             <SkeletonCircle className="size-10 shrink-0">

@@ -109,10 +109,12 @@ export default function Example() {
 
   return (
     <div className="grid w-[30rem] max-w-full gap-4">
+      {/* Outside the busy region, because screen readers can skip what changes
+          in it. */}
+      <p role="status" className="sr-only">
+        {loading ? "Loading posts" : ""}
+      </p>
       <section aria-label="Feed" aria-busy={loading} className="grid gap-3">
-        <p role="status" className="sr-only">
-          {loading ? "Loading posts" : ""}
-        </p>
         {pages.map((page, pageIndex) => (
           // Give each page its own Skeleton so loading more posts leaves
           // earlier pages visible.
