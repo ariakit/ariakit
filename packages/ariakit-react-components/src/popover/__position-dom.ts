@@ -188,6 +188,57 @@ function getExactScale(element: Element, rect: Rect): Point {
   return getScale(element, rect, { width: offsetWidth, height: offsetHeight });
 }
 
+/**
+ * Returns the client rect of the element as if its own scale didn't shrink it.
+ * Buttons often shrink while the user presses them, and their popovers must not
+ * move with that effect. An element that grows, such as on hover, keeps its
+ * scale, so its popover doesn't cover it. The scale of its ancestors stays too.
+ */
+export function getRestingRect(element: HTMLElement): Rect {
+  const rect = element.getBoundingClientRect();
+  const style = getWindow(element).getComputedStyle(element);
+  const { display, rotate, scale, transform, transformOrigin } = style;
+  // Most anchors have no scale.
+  if (scale === "none" && transform === "none") return rect;
+  // Transforms have no effect on inline text.
+  if (display === "inline") return rect;
+  // The sides of a rotated element don't match the ones of its rect.
+  if (rotate !== "none") return rect;
+  const matrix = new DOMMatrix(transform);
+  if (!matrix.is2D || matrix.b || matrix.c) return rect;
+  // SVG elements have no offset size.
+  if (!element.offsetWidth || !element.offsetHeight) return rect;
+
+  const [scaleX = 1, scaleY = scaleX] =
+    scale === "none" ? [] : scale.split(" ").map(Number);
+  const [originX = 0, originY = 0] = transformOrigin
+    .split(" ")
+    .map(Number.parseFloat);
+  const ownScale = { x: scaleX * matrix.a, y: scaleY * matrix.d };
+  const size = getSize(element);
+  const scaledSize = {
+    width: size.width * ownScale.x,
+    height: size.height * ownScale.y,
+  };
+  const outerScale = getScale(element, rect, scaledSize, 0.05);
+  // A negative scale mirrors the element. Nothing can undo a scale of 0.
+  const isShrunk = (value: number) => value > 0 && value < 1;
+
+  let { x, y, width, height } = rect;
+  // The `scale` property also scales the translation in `transform`.
+  if (isShrunk(ownScale.x)) {
+    const shift = originX * (1 - ownScale.x) - matrix.e * (1 - scaleX);
+    x -= shift * outerScale.x;
+    width = size.width * outerScale.x;
+  }
+  if (isShrunk(ownScale.y)) {
+    const shift = originY * (1 - ownScale.y) - matrix.f * (1 - scaleY);
+    y -= shift * outerScale.y;
+    height = size.height * outerScale.y;
+  }
+  return { x, y, width, height };
+}
+
 function getViewport(element: Element): Rect {
   const win = getWindow(element);
   const html = getDocument(element).documentElement;

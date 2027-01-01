@@ -575,3 +575,81 @@ test("keeps a popover near its anchor in vertical columns", async () => {
   await flushFrames();
   expect(getOffset()).toBeLessThan(3);
 });
+
+// An anchor that its own scale shrinks counts with its full size, because most
+// of them are buttons that shrink while the user presses them.
+test.each<{ name: string; anchor: Rect; popover: Rect }>([
+  {
+    // The full anchor covers x 100 to 220 and y 100 to 180.
+    name: "Shrunk",
+    anchor: { x: 100, y: 120, width: 60, height: 60 },
+    popover: { x: 60, y: 188, width: 200, height: 100 },
+  },
+  {
+    // The full anchor covers x 420 to 540 and y 110 to 190.
+    name: "Shrunk by transform",
+    anchor: { x: 450, y: 130, width: 60, height: 40 },
+    popover: { x: 380, y: 198, width: 200, height: 100 },
+  },
+  {
+    // The block also scales the popover. The full anchor covers x 250 to 430
+    // and y 400 to 520.
+    name: "Shrunk in enlarged block",
+    anchor: { x: 295, y: 430, width: 90, height: 60 },
+    popover: { x: 190, y: 532, width: 300, height: 150 },
+  },
+  {
+    // At 125%, the full anchor covers x 100 to 250 and y 250 to 350.
+    name: "Shrunk in zoomed block",
+    anchor: { x: 137.5, y: 275, width: 75, height: 50 },
+    popover: { x: 50, y: 360, width: 250, height: 125 },
+  },
+  {
+    // The `scale` property also halves the translation in `transform`. The full
+    // anchor covers x 520 to 640 and y 410 to 490.
+    name: "Shrunk with its translation",
+    anchor: { x: 540, y: 425, width: 60, height: 40 },
+    popover: { x: 480, y: 498, width: 200, height: 100 },
+  },
+  {
+    // The popover doesn't cover the part that grew, which ends at y 200.
+    name: "Enlarged",
+    anchor: { x: 670, y: 80, width: 180, height: 120 },
+    popover: { x: 660, y: 208, width: 200, height: 100 },
+  },
+  {
+    name: "Moved",
+    anchor: { x: 1020, y: 110, width: 120, height: 80 },
+    popover: { x: 980, y: 198, width: 200, height: 100 },
+  },
+  {
+    // The sides of a turned anchor swap, so its visible rect counts.
+    name: "Turned",
+    anchor: { x: 740, y: 410, width: 40, height: 60 },
+    popover: { x: 660, y: 478, width: 200, height: 100 },
+  },
+])(
+  "places a popover at an anchor with its own transform: $name",
+  async ({ name, anchor, popover }) => {
+    await showLayout("Transformed anchors");
+    await getAnchor(name).click();
+    await expectRect(getAnchor(name), anchor);
+    await expectRect(getPopover(name), popover);
+  },
+);
+
+test("ignores a scale that has no effect on an inline anchor", async () => {
+  await showLayout("Transformed anchors");
+  const anchor = getAnchor("Inline text");
+  await anchor.click();
+  const { x, y, width, height } = getRect(anchor);
+  const popover = getPopover("Inline text");
+  await expect.element(popover).toBeVisible();
+  // The size of the text depends on the font, and the popover starts at a whole
+  // pixel.
+  await expect
+    .poll(() => getRect(popover).x)
+    .toBe(Math.round(x + width / 2 - 100));
+  await flushFrames();
+  expect(getRect(popover).y).toBe(Math.round(y + height + 8));
+});

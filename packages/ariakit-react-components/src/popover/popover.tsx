@@ -28,6 +28,7 @@ import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { Layout, PositionAnchor } from "./__position-dom.ts";
 import {
+  getRestingRect,
   getSize,
   isAnchorHidden,
   readLayout,
@@ -105,6 +106,7 @@ function getDOMRect(anchorRect?: AnchorRect | null) {
 }
 
 function getAnchorElement(
+  popoverElement: HTMLElement,
   anchorElement: HTMLElement | null,
   getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null,
 ): PositionAnchor {
@@ -117,7 +119,11 @@ function getAnchorElement(
       if (anchorRect || !anchor) {
         return getDOMRect(anchorRect);
       }
-      return anchor.getBoundingClientRect();
+      // The scale of the anchor also applies to a popover inside it.
+      if (contains(anchor, popoverElement)) {
+        return anchor.getBoundingClientRect();
+      }
+      return getRestingRect(anchor);
     },
   };
 }
@@ -126,10 +132,19 @@ function isValidPlacement(flip: string): flip is Placement {
   return /^(?:top|bottom|left|right)(?:-(?:start|end))?$/.test(flip);
 }
 
+/**
+ * Rounds to a whole pixel. Values at half a pixel are common, and measured ones
+ * have small errors there, such as while the anchor scales. Firefox rounds them
+ * to 1/60px. They always round up, so that the popover doesn't move between two
+ * pixels.
+ */
+function roundMeasure(value: number, pixelRatio = 1) {
+  return Math.round((value + 0.02) * pixelRatio) / pixelRatio;
+}
+
 /** Rounds to a whole device pixel, so the browser draws sharp text. */
 function roundByDPR(value: number) {
-  const dpr = window.devicePixelRatio || 1;
-  return Math.round(value * dpr) / dpr;
+  return roundMeasure(value, window.devicePixelRatio || 1);
 }
 
 function getOverflowPaddingValue(padding: OverflowPadding) {
@@ -508,7 +523,11 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       // the popover in ways that don't depend on the open state.
       if (hiddenWhileUnmounted && !hasCustomUpdatePosition) return;
 
-      const anchor = getAnchorElement(anchorElement, getAnchorRectProp);
+      const anchor = getAnchorElement(
+        popoverElement,
+        anchorElement,
+        getAnchorRectProp,
+      );
 
       // Each effect run owns this flag. Cleanup marks stale runs so in-flight
       // async positioning work can skip state and style writes.
@@ -577,7 +596,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       };
 
       const setPosition = (layout: Layout, arrowSize: Size) => {
-        const anchorWidth = Math.round(layout.anchor.width);
+        const anchorWidth = roundMeasure(layout.anchor.width);
         let popoverSize = layout.popover;
         // Without an arrow, the arrow offset only places the transform origin,
         // so this geometry must not move the popover.
@@ -1054,6 +1073,10 @@ export interface PopoverOptions<
   /**
    * Function that returns the anchor element's DOMRect. If this is explicitly
    * passed, it will override the anchor `getBoundingClientRect` method.
+   *
+   * By default, the popover ignores a CSS scale that makes the anchor itself
+   * smaller, so it stays in place when a button shrinks while it's pressed. To
+   * follow that scale, return the result of `getBoundingClientRect`.
    *
    * Live examples:
    *  - [Textarea with inline combobox](https://ariakit.com/examples/combobox-textarea)

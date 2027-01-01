@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 
@@ -231,4 +231,91 @@ test("opens while its content sends resize events in effects", async () => {
   await anchor.click();
   await expect.element(page.getByText("Item 4")).toBeVisible();
   await expectPopoverAt(400, 288);
+});
+
+// https://github.com/ariakit/ariakit/issues/8411
+test.each([
+  {
+    scenario: "Pressed button",
+    height: 80,
+    layout: { x: 528, y: 200, anchorWidth: "120px" },
+  },
+  {
+    // The popover starts at x 360.5, which rounds up.
+    scenario: "Pressed odd button",
+    height: 41,
+    layout: { x: 361, y: 249, anchorWidth: "121px" },
+  },
+  {
+    // In the block, the popover starts at x -39.5 and y 49, and x rounds up.
+    scenario: "Pressed odd button in a scaled block",
+    height: 36.9,
+    layout: { x: 364.9, y: 244.1, anchorWidth: "121px" },
+  },
+])(
+  "stays in place while the user presses its anchor: $scenario",
+  async ({ scenario, height, layout }) => {
+    await showScenario(scenario);
+    // The scaled block adds errors far below a tenth of a pixel.
+    const round = (value: number) => Math.round(value * 10) / 10;
+    const getLayout = () => {
+      const { x, y } = getBox(popover);
+      const style = getComputedStyle(popover.element());
+      const anchorWidth = style.getPropertyValue("--popover-anchor-width");
+      return { x: round(x), y: round(y), anchorWidth };
+    };
+    const layouts = new Set<string>();
+    const addLayout = () => {
+      if (!popover.query()?.hasAttribute("data-open")) return;
+      layouts.add(JSON.stringify(getLayout()));
+    };
+    let frame = requestAnimationFrame(function onFrame() {
+      addLayout();
+      frame = requestAnimationFrame(onFrame);
+    });
+    onTestFinished(() => cancelAnimationFrame(frame));
+    const press = async () => {
+      await userEvent.pointer({ target: anchor, keys: "[MouseLeft>]" });
+      await expect
+        .poll(() => getBox(anchor).height)
+        .toBeCloseTo(height * 0.94, 1);
+    };
+
+    // The popover opens while the button still grows back.
+    await press();
+    await userEvent.pointer("[/MouseLeft]");
+    await expect.element(popover).toBeVisible();
+    await expect.poll(() => getBox(anchor).height).toBeCloseTo(height, 1);
+    await expect.poll(getLayout).toEqual(layout);
+
+    await press();
+    // No state tracks the updates that follow the last size of the button.
+    await flushFrames();
+    addLayout();
+    await userEvent.pointer("[/MouseLeft]");
+    await expect.element(popover).not.toBeInTheDocument();
+    expect([...layouts]).toEqual([JSON.stringify(layout)]);
+  },
+);
+
+// The scale of the card also applies to the popover, so the popover keeps its
+// size in the card.
+test("keeps its size in an anchor that shrinks with it", async () => {
+  await showScenario("Pressed card");
+  const card = page.getByRole("group", { name: "Card" });
+  await anchor.click();
+  await expect.element(popover).toBeVisible();
+  await expect.poll(() => getBox(card).width).toBe(300);
+  const getWidth = () => popover.element().parentElement?.offsetWidth;
+  await expect.poll(getWidth).toBe(300);
+  await userEvent.pointer({
+    target: page.getByRole("button", { name: "Save" }),
+    keys: "[MouseLeft>]",
+  });
+  onTestFinished(() => userEvent.pointer("[/MouseLeft]"));
+  // 98% of 300px.
+  await expect.poll(() => getBox(card).width).toBeCloseTo(294, 1);
+  // No state tracks the updates that follow the last size of the card.
+  await flushFrames();
+  expect(getWidth()).toBe(300);
 });

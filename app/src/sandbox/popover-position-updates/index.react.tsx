@@ -1,4 +1,5 @@
 import * as ak from "@ariakit/react";
+import { active } from "@ariakit/ui/styles/active";
 import { button } from "@ariakit/ui/styles/button";
 import { popover } from "@ariakit/ui/styles/popover";
 import type { CSSProperties, ReactNode } from "react";
@@ -598,6 +599,80 @@ function ResizeReport() {
   );
 }
 
+function PressedButton() {
+  return (
+    <ak.PopoverProvider placement="right-start">
+      <ak.PopoverDisclosure
+        {...button.jsx({
+          $border: true,
+          // The button shrinks to 98% by 94% while the user presses it.
+          $activeDepth: 10,
+          className: "absolute",
+          style: { ...anchorSize, left: 400, top: 200 },
+        })}
+      >
+        Anchor
+      </ak.PopoverDisclosure>
+      <DetailsPopover style={{ width: "var(--popover-anchor-width)" }} />
+    </ak.PopoverProvider>
+  );
+}
+
+/**
+ * The center of the button is at half a pixel, so each rounding error shows.
+ */
+function PressedOddButton({ scale }: { scale?: string }) {
+  return (
+    <div
+      className="absolute origin-top-left"
+      style={{ left: 400, top: 200, width: 300, height: 200, scale }}
+    >
+      <ak.PopoverProvider placement="bottom">
+        <ak.PopoverDisclosure
+          {...button.jsx({
+            $border: true,
+            $activeDepth: 10,
+            className: "absolute",
+            style: { width: 121, height: 41, left: 0, top: 0 },
+          })}
+        >
+          Anchor
+        </ak.PopoverDisclosure>
+        <DetailsPopover />
+      </ak.PopoverProvider>
+    </div>
+  );
+}
+
+function PressedOddButtonInScaledBlock() {
+  return <PressedOddButton scale="0.9" />;
+}
+
+/** The card shrinks while the user presses anything in it. */
+function PressedCard() {
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverAnchor
+        role="group"
+        aria-label="Card"
+        {...active.jsx({
+          $active: true,
+          $activeDepth: 10,
+          className: "absolute",
+          style: { left: 400, top: 200, width: 300, height: 80 },
+        })}
+      >
+        <ak.PopoverDisclosure {...getAnchorProps()}>
+          Anchor
+        </ak.PopoverDisclosure>
+        <DetailsPopover sameWidth style={{ width: "auto" }}>
+          <ak.Button>Save</ak.Button>
+        </DetailsPopover>
+      </ak.PopoverAnchor>
+    </ak.PopoverProvider>
+  );
+}
+
 const scenarios = {
   Carousel,
   Banner,
@@ -616,6 +691,10 @@ const scenarios = {
   "Round corners": RoundCorners,
   "Zoomed canvas": ZoomedCanvas,
   "Resize report": ResizeReport,
+  "Pressed button": PressedButton,
+  "Pressed odd button": PressedOddButton,
+  "Pressed odd button in a scaled block": PressedOddButtonInScaledBlock,
+  "Pressed card": PressedCard,
 };
 
 type ScenarioName = keyof typeof scenarios;
