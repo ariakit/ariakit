@@ -63,8 +63,6 @@ interface Props {
    * code. Code that needs Ariakit Plus never shows here.
    */
   withCode?: boolean;
-  /** Classes for the card band. */
-  class?: string;
   /**
    * Whether the card is in the page gallery. `remarkGalleryExamples` sets it
    * on the cards in `gallery.mdx` files.
@@ -77,11 +75,7 @@ interface Props {
   tile?: boolean;
 }
 
-const {
-  source: sources,
-  framework = Astro.locals.framework,
-  class: className,
-} = Astro.props;
+const { source: sources, framework = Astro.locals.framework } = Astro.props;
 invariant(framework, "Framework is required");
 const source = "fileName" in sources ? sources : sources[framework];
 if (!source) return null;
@@ -194,7 +188,6 @@ const commandHtml =
     // A page that fills its tile takes a window of its own size.
     "data-fullscreen": fullscreen ? "" : undefined,
   })}
-  {className}
 >
   {/* Preview cards inside MDX prose or a preview grid are not main bands, so
       they drop the band gutter and align with the surrounding content. */}
