@@ -2061,17 +2061,35 @@ export default function ButtonExamples() {
       </Example>
 
       <Example
-        title="Joined buttons"
-        description="With no padding, bordered buttons share one edge and square the corners between them."
+        title="Plain group"
+        description="Without a surface, an edge, or padding, the buttons keep a gap and their round corners."
         code={`
           <ButtonGroup $p="none">
+            <Button>Cut</Button>
+            <Button $hovered>Copy</Button>
+            <Button>Paste</Button>
+          </ButtonGroup>
+        `}
+      >
+        <ButtonGroup aria-label="Plain clipboard" $p="none">
+          <Button>Cut</Button>
+          <Button $hovered>Copy</Button>
+          <Button>Paste</Button>
+        </ButtonGroup>
+      </Example>
+
+      <Example
+        title="Joined buttons"
+        description="With no padding or gap, bordered buttons share one edge and square the corners between them."
+        code={`
+          <ButtonGroup $p="none" $gap={0}>
             <Button $border $borderType="border">Day</Button>
             <Button $border $borderType="border">Week</Button>
             <Button $border $borderType="border">Month</Button>
           </ButtonGroup>
         `}
       >
-        <ButtonGroup aria-label="Period" $p="none">
+        <ButtonGroup aria-label="Period" $p="none" $gap={0}>
           <Button $border $borderType="border">
             Day
           </Button>
