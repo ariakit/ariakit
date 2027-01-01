@@ -104,12 +104,10 @@ jobs:
     steps: &test-steps
       # Spotlight indexes the checkout and the `pnpm install` files on the macOS
       # runners and adds CPU load. See https://github.com/ariakit/ariakit/pull/7937
+      # The command can take 20 seconds, so the next steps don't wait for it.
       - name: Turn off Spotlight indexing
         if: runner.os == 'macOS'
-        continue-on-error: true
-        run: |
-          sudo mdutil -a -i off
-          mdutil -sa
+        run: sudo mdutil -a -i off > /dev/null 2>&1 &
 
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -213,12 +211,10 @@ jobs:
     steps:
       # Spotlight indexes the checkout and the `pnpm install` files on the macOS
       # runners and adds CPU load. See https://github.com/ariakit/ariakit/pull/7937
+      # The command can take 20 seconds, so the next steps don't wait for it.
       - name: Turn off Spotlight indexing
         if: runner.os == 'macOS'
-        continue-on-error: true
-        run: |
-          sudo mdutil -a -i off
-          mdutil -sa
+        run: sudo mdutil -a -i off > /dev/null 2>&1 &
 
       - name: Checkout repository
         uses: actions/checkout@v7

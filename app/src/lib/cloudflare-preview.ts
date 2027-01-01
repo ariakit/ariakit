@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { appendFileSync, globSync } from "node:fs";
+import { globSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { Server } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -42,62 +42,84 @@ function getNextjsRedirectLocation(
   });
 }
 
-const diagUrls: string[] = [];
-if (process.env.DIAG_LOG) {
-  const log = process.env.DIAG_LOG;
-  setInterval(() => {
-    const urls = diagUrls.splice(0);
-    if (urls.length) appendFileSync(log, `${urls.join("\n")}\n`);
-  }, 500).unref();
-}
-
-const ASTRO_ASSET_TYPES = new Map([
-  [".css", "text/css; charset=utf-8"],
-  [".js", "text/javascript; charset=utf-8"],
-  [".svg", "image/svg+xml"],
-  [".woff2", "font/woff2"],
-]);
-
 /**
- * Answers the requests for built files with a hash in their name from the disk.
- * Through the local Worker, each file costs about ten times the CPU, and a page
- * can load hundreds of them.
+ * Runs `handler` before the request listeners of the server. They get only the
+ * requests that it forwards.
  */
-export function attachPreviewAssets(server: Server, assetsDir: string) {
-  const files = new Set(
-    globSync("_astro/**/*", { cwd: assetsDir }).map(
-      (file) => `/${file.replaceAll("\\", "/")}`,
-    ),
-  );
+function interceptRequests(
+  server: Server,
+  handler: (
+    request: IncomingMessage,
+    response: ServerResponse,
+    forward: () => void,
+  ) => void,
+) {
   const listeners = server.listeners("request");
   server.removeAllListeners("request");
   server.on("request", (request: IncomingMessage, response: ServerResponse) => {
-    const forward = () => {
+    handler(request, response, () => {
       for (const listener of listeners) {
         listener.call(server, request, response);
       }
-    };
+    });
+  });
+}
+
+const assetTypes = new Map([
+  [".css", "text/css; charset=utf-8"],
+  [".jpg", "image/jpeg"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".woff2", "font/woff2"],
+]);
+
+// Browsers also send an Origin header when a page loads its own module scripts.
+function isSameOriginGet({ method, headers }: IncomingMessage) {
+  if (method !== "GET") return false;
+  if (!headers.origin) return true;
+  return headers.origin === `http://${headers.host}`;
+}
+
+/**
+ * Serves the built files of `/_astro/` from the disk instead of through the
+ * local Worker, which uses several times the CPU for each file. A page can load
+ * hundreds of them, so this takes a large part of a browser test run. Returns
+ * the number of files. The Worker still answers every other request, such as a
+ * request from another origin, which needs CORS headers.
+ */
+export function attachPreviewAssets(server: Server, assetsDir: string) {
+  const files = new Map<string, string>();
+  for (const file of globSync("_astro/**/*", { cwd: assetsDir })) {
+    const type = assetTypes.get(extname(file));
+    if (!type) continue;
+    files.set(`/${file.replaceAll("\\", "/")}`, type);
+  }
+  interceptRequests(server, async (request, response, forward) => {
     const url = request.url ?? "";
-    diagUrls.push(url);
-    const type = ASTRO_ASSET_TYPES.get(extname(url));
-    // Browsers also send the origin of the page itself with module scripts. The
-    // server adds CORS headers to the requests of other origins.
-    const { origin, host } = request.headers;
-    const isSameOrigin = !origin || origin === `http://${host}`;
-    const isGet = request.method === "GET";
-    if (!type || !isGet || !isSameOrigin || !files.has(url)) {
+    const type = files.get(url);
+    if (!type || !isSameOriginGet(request)) {
       forward();
       return;
     }
-    readFile(join(assetsDir, url)).then((body) => {
-      response.writeHead(200, {
-        "content-type": type,
-        "content-length": body.byteLength,
-        "cache-control": "public, max-age=31536000, immutable",
-      });
-      response.end(body);
-    }, forward);
+    let body: Buffer;
+    try {
+      body = await readFile(join(assetsDir, url));
+    } catch {
+      // A new build can remove the file while the server runs.
+      forward();
+      return;
+    }
+    response.writeHead(200, {
+      "content-type": type,
+      "content-length": body.byteLength,
+      // The same value as in public/_headers.
+      "cache-control": "public, max-age=31536000, immutable",
+      // The same value as in the Worker answers. Without it, browsers can reuse
+      // the cached file, which has no CORS headers, for another origin.
+      vary: "Origin",
+    });
+    response.end(body);
   });
+  return files.size;
 }
 
 /**
@@ -109,18 +131,14 @@ export function attachPreviewNextjsRedirect(
   server: Server,
   nextjsPort: string,
 ) {
-  const listeners = server.listeners("request");
-  server.removeAllListeners("request");
-  server.on("request", (request: IncomingMessage, response: ServerResponse) => {
+  interceptRequests(server, (request, response, forward) => {
     const location = getNextjsRedirectLocation(request, nextjsPort);
     if (location) {
       response.writeHead(307, { location });
       response.end();
       return;
     }
-    for (const listener of listeners) {
-      listener.call(server, request, response);
-    }
+    forward();
   });
 }
 
@@ -128,17 +146,21 @@ export default async function createPreviewServer(
   params: PreviewServerParams,
 ): Promise<PreviewServer> {
   const preview = await createCloudflarePreviewServer(params);
-  const assetServer = getHttpServer(preview);
-  if (assetServer && process.env.DIAG_STATIC === "1") {
-    const assetsUrl = new URL(
-      "./.cloudflare/output/v1/workers/default/assets/",
-      params.root,
+  const server = getHttpServer(preview);
+  if (server) {
+    // The client folder in the params is not where Cloudflare builds to.
+    const assetsDir = fileURLToPath(
+      new URL(".cloudflare/output/v1/workers/default/assets/", params.root),
     );
-    attachPreviewAssets(assetServer, fileURLToPath(assetsUrl));
+    const count = attachPreviewAssets(server, assetsDir);
+    if (!count) {
+      params.logger.warn(
+        `Found no files to serve from the disk in ${assetsDir}, so the local Worker serves all built files, which is slower.`,
+      );
+    }
   }
   const nextjsPort = process.env.NEXTJS_PORT;
   if (!nextjsPort) return preview;
-  const server = getHttpServer(preview);
   if (!server) {
     // Without the redirect, Next.js previews fall back to the Worker's default
     // port, which can be another checkout's Next.js server.
