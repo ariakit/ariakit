@@ -158,7 +158,8 @@ export interface SkeletonProps
  * Renders a loading area for skeleton parts. The parts show placeholders while
  * `loading` is `true`, and their children when it is `false`. When loading
  * ends, the children fade in where the placeholders were, one row at a time
- * from the top. Add `aria-busy` and a status message to the region that loads.
+ * from the top. Add `aria-busy` to the region that loads, and a status message
+ * outside of it, because screen readers can skip what changes in a busy region.
  * The animation also reaches the parts of nested roots, so nested roots should
  * use the same `$animate`.
  * @example
