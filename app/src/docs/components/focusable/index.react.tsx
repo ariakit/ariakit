@@ -18,7 +18,7 @@ export default function Example() {
           $rounded: "xl",
           $p: 4,
           className:
-            "grid h-32 gap-3 overflow-auto ak-outline ak-outline-brand ui-focus-visible:outline-2",
+            "grid h-32 gap-3 overflow-auto ak-outline ak-outline-brand focus-visible:outline-2 data-focus-visible:outline-2",
         })}
       >
         <p>Check in after 3 p.m. The key is in the box by the front door.</p>

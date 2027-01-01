@@ -14,7 +14,7 @@ export default function Example() {
         render={
           <a
             href="https://github.com/ariakit/ariakit"
-            className="underline ak-outline ak-outline-brand ui-focus-visible:outline-2"
+            className="underline ak-outline ak-outline-brand focus-visible:outline-2"
           />
         }
       >
