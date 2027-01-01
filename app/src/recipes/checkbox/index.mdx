@@ -25,6 +25,26 @@ A `CheckboxGroup` names its checkboxes and lays them out, but it doesn’t have 
 
 A checkbox for all of them shows a dash while only some are checked. Set `checked="mixed"` on it for this state. Indent the checkboxes below it, so people see which ones it changes.
 
+## The look depends on the place
+
+A `CheckboxField` with a check mark is a small box with text, so it belongs in a form, between other fields. On its own in an app screen or a panel, it looks lost, because nothing in it fills the space. Use one of these there:
+
+- **Cards** for options that people compare and pick, such as add-ons. A checked `CheckboxCard` takes the color of the brand, so the picks stand out.
+- **Rows** for a list that people tick off, such as tasks. The done rows are quiet, and the open ones stand out.
+- **Chips** for a few short options that change what shows next to them, such as filters.
+- **Switches** for settings that apply at once, such as Wi-Fi.
+
+A row needs no card. It’s a `label` with the text and a `Checkbox` at its end, so a click anywhere on the row works. Fade the text of a done row yourself:
+
+```tsx
+<label className="group/task flex items-center gap-2.5 py-2">
+  <span className="flex-1 group-has-checked/task:line-through group-has-checked/task:opacity-60">
+    Set out the chairs
+  </span>
+  <Checkbox value="chairs" $rounded="full" $size="lg" />
+</label>
+```
+
 ## A chip keeps its size
 
 When a check shows up in a chip, the chip could get wider and push away the ones after it. So the chip always keeps the place of its check, and only the check itself comes and goes. The label would then sit to one side of an unchecked chip. With `$off="centered"` on `CheckboxCardCheck`, it moves to the middle, and it slides back when the check grows.
