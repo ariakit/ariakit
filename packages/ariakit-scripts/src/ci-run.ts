@@ -16,6 +16,7 @@ import {
 } from "./plus-ci.ts";
 import { runWithLogFilter } from "./plus-log.ts";
 import { assertPreviewResources } from "./preview-resources.ts";
+import { runReleaseTests } from "./release-tests.ts";
 import { getEnvironmentVariable } from "./utils.ts";
 
 /** The key of a run. Only a pull request from a fork has none. */
@@ -166,6 +167,17 @@ async function runCICommand(command: string | undefined, args: string[]) {
     if (issues.length > 0) {
       console.log(issues.join("; "));
     }
+    return;
+  }
+
+  if (command === "release-tests") {
+    await runReleaseTests({
+      changesets: ".changeset",
+      commit: getEnvironmentVariable("GITHUB_SHA"),
+      output: getEnvironmentVariable("GITHUB_OUTPUT"),
+      repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
+      token: getEnvironmentVariable("GITHUB_TOKEN"),
+    });
     return;
   }
 
