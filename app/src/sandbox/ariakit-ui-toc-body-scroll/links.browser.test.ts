@@ -66,14 +66,21 @@ function clickNow(name: string) {
   link.click();
 }
 
-// Clicks the link and waits until its smooth scroll is on the way.
-async function startSmoothScroll(name: string) {
-  clickNow(name);
-  for (let i = 0; i < 60 && document.body.scrollTop < 40; i++) {
-    await flushFrames(1);
-  }
-  expect(document.body.scrollTop).toBeGreaterThanOrEqual(40);
-  expect(document.body.scrollTop).toBeLessThan(getMaxScroll() - 40);
+// Clicks the link and waits until its smooth scroll is on the way. A slow
+// machine can draw no frame on the way, so this starts again in that case.
+async function startSmoothScroll(name: string, from = 0) {
+  await expect
+    .poll(async () => {
+      await scrollByHand(from);
+      clickNow(name);
+      const isNearStart = () => Math.abs(document.body.scrollTop - from) < 40;
+      for (let i = 0; i < 60 && isNearStart(); i++) {
+        await flushFrames(1);
+      }
+      const { scrollTop } = document.body;
+      return scrollTop >= 40 && scrollTop <= getMaxScroll() - 40;
+    })
+    .toBe(true);
 }
 
 // Collects each name that becomes current.
@@ -379,10 +386,28 @@ test("marks the clicked link after a smooth scroll", async () => {
   await getLink("Notes").click();
   await waitForScrollEnd();
   await expectCurrent("Notes");
-  // The current link follows the scroll on the way, but never goes past the
-  // clicked link and back.
-  expect(names).toContain("Styling");
+  // The current link never goes past the clicked link and back.
   expect(names).not.toContain("Credits");
+});
+
+test("follows the scroll on the way to the linked heading", async () => {
+  // No link is current above the first section.
+  await expect.poll(getCurrentName).toBeUndefined();
+  const names = recordCurrentNames();
+  // As in an app that scrolls to the heading by itself. In Safari, a smooth
+  // scroll is so fast that a slow machine can draw no frame in a section.
+  history.pushState(null, "", "#notes");
+  const max = getMaxScroll();
+  await scrollByHand(max * 0.7);
+  await expectCurrent("Styling");
+  // By hand, the last link would be current here.
+  await scrollByHand(max - 10);
+  await expectCurrent("Notes");
+  await scrollByHand(max);
+  // The current link stays the same, and React can commit another one a few
+  // frames later.
+  await flushFrames(4);
+  expect(names).toEqual(["Styling", "Notes"]);
 });
 
 test("marks the clicked link when a filter changes the URL on the way", async () => {
@@ -405,24 +430,21 @@ test("marks the last of the links clicked during a smooth scroll", async () => {
 
 test("marks a link clicked while the body scrolls the other way", async () => {
   addStyle("body { scroll-behavior: smooth; }");
-  const max = getMaxScroll();
-  await scrollByHand(max);
-  clickNow("Overview");
-  for (let i = 0; i < 60 && document.body.scrollTop > max - 40; i++) {
-    await flushFrames(1);
-  }
-  expect(document.body.scrollTop).toBeGreaterThan(0);
+  await startSmoothScroll("Overview", getMaxScroll());
   // Firefox keeps some of the speed and scrolls up for a few more frames.
   clickNow("Notes");
   await waitForScrollEnd();
   await expectCurrent("Notes");
 });
 
-test("marks the link followed right after a key scrolls the body", async () => {
+test("marks the link clicked right after another scroll", async () => {
   addStyle("body { scroll-behavior: smooth; }");
-  getLink("Notes").element().focus();
-  // The scrollend event of the first scroll can fire during the second one.
-  await userEvent.keyboard("{PageDown}{Enter}");
+  // The scrollend event of the first scroll can fire during the second one. The
+  // first one is instant, because browsers can drop the second one while a key
+  // such as PageDown still scrolls the body. Related:
+  // https://bugs.webkit.org/show_bug.cgi?id=325797
+  document.body.scrollTo({ top: 40, behavior: "instant" });
+  clickNow("Notes");
   await waitForScrollEnd();
   await expectCurrent("Notes");
 });
