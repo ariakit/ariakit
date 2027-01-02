@@ -135,8 +135,8 @@ export function AppNavigationCard({ links }: AppNavigationCardProps) {
     return getNavigationPadding(anchor) * 2;
   }, [anchor]);
 
-  // The client router replaces the body, which holds the portal of the card,
-  // while the navigation stays. The card renders in a new portal on each page.
+  // Each page change removes the portal of the card from the body, while the
+  // navigation stays. The card renders in a new portal on each page.
   const [page, setPage] = useState(0);
   useEffect(() => {
     const onSwap = () => setPage((page) => page + 1);

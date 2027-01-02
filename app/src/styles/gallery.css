@@ -134,6 +134,12 @@
   }
 }
 
+/* A tile that waits for the first paint has at least this height, which is about
+   the one of a tile on a phone. See page-paint.ts. */
+.preview-grid > [data-app-later] {
+  contain-intrinsic-block-size: auto 20rem;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Stage                                                                      */
 /* -------------------------------------------------------------------------- */

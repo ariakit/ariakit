@@ -36,8 +36,7 @@ function getScrollArea(page: Page) {
 }
 
 /**
- * Sets the width of all scrollbars. Headless Chrome can't show scrollbars only
- * during a scroll, so a width of 0 stands for them, since they take no room.
+ * Sets the width of all scrollbars, so that they take room.
  */
 async function setScrollbarWidth(page: Page, width: number) {
   // The client router replaces the style elements of the page, but it keeps
@@ -66,8 +65,7 @@ async function clickLink(page: Page, name: string) {
   });
   await expect(getLink(page, name)).toHaveAttribute("aria-current", "page");
   await expect(getLink(page, "App Shell")).not.toBeInViewport();
-  // The browser sends the scroll event of the restored position on the next
-  // frame, which must not show the scrollbar. No state tracks that event.
+  // The browser sends a scroll event on the next frame. No state tracks it.
   await flushFrames(page);
 }
 
@@ -76,16 +74,33 @@ test("a link of the scrolled navigation doesn't show its scrollbar", async ({
 }) => {
   // One page load and two client navigations that fetch a page.
   test.setTimeout(test.info().timeout * 2);
-  await setScrollbarWidth(page, 0);
   await gotoAndSettle(page, pagePath);
   await expect(getLink(page, "Truncated Text")).toBeInViewport();
+  const scrollArea = getScrollArea(page);
+  // Where scrollbars show only during a scroll, each scroll event shows the
+  // scrollbar for a moment. Headless Chrome can't show such scrollbars, so this
+  // counts the events since the last page change. Before that, Playwright
+  // scrolls the link that it clicks.
+  await scrollArea.evaluate((element) => {
+    let scrolls = 0;
+    const setScrolls = (value: number) => {
+      scrolls = value;
+      Object.assign(window, { appTestScrolls: scrolls });
+    };
+    element.addEventListener("scroll", () => setScrolls(scrolls + 1));
+    document.addEventListener("astro:before-swap", () => setScrolls(0));
+  });
+  const getScrolls = () => {
+    return page.evaluate(() => Reflect.get(window, "appTestScrolls"));
+  };
   await clickLink(page, "Tooltip");
-  await expect(getScrollArea(page)).toHaveCSS("scrollbar-width", "none");
+  expect(await getScrolls()).toBe(0);
   await clickLink(page, "Skeleton");
-  await expect(getScrollArea(page)).toHaveCSS("scrollbar-width", "none");
-  await getScrollArea(page).hover();
+  expect(await getScrolls()).toBe(0);
+  // The same scroll area is still there to send an event.
+  await scrollArea.hover();
   await page.mouse.wheel(0, -50);
-  await expect(getScrollArea(page)).toHaveCSS("scrollbar-width", "auto");
+  await expect.poll(getScrolls).toBeGreaterThan(0);
 });
 
 test("a scrollbar that takes room stays after a link of the navigation", async ({
