@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened]
+    # A new label can change the plan. This runs for other labels too, because a
+    # run that skips its jobs would make the required check "Gate" pass.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -13,16 +15,21 @@ permissions:
 # the next merge cancels most runs. The commit of the pull request "Publish" has
 # its own group, because release.yml waits for its tests.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish (#') && github.sha || github.ref }}
+  # After the merge of a pull request, its ref is main. With that ref, a new
+  # label on it would cancel the tests of main.
+  group: ci-${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish (#') && github.sha || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
     name: Plan
+    # Labels can also change after the merge, when nobody needs the checks.
+    if: github.event.pull_request.state != 'closed'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
+      pull-requests: read
     outputs:
       main: ${{ steps.plan.outputs.main }}
       app: ${{ steps.plan.outputs.app }}
@@ -35,6 +42,7 @@ jobs:
       og_images: ${{ steps.plan.outputs.og_images }}
       cli: ${{ steps.plan.outputs.cli }}
       cli_all_systems: ${{ steps.plan.outputs.cli_all_systems }}
+      skip_tests: ${{ steps.plan.outputs.skip_tests }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: Checkout event history
@@ -68,6 +76,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
           IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
@@ -94,6 +104,7 @@ jobs:
     uses: ./.github/workflows/main.yml
     with:
       skip-previews: ${{ needs.plan.outputs.app == 'false' }}
+      skip-tests: ${{ needs.plan.outputs.skip_tests }}
     secrets: inherit
 
   app:
@@ -107,6 +118,8 @@ jobs:
       id-token: write
       statuses: write
     uses: ./.github/workflows/app.yml
+    with:
+      skip-tests: ${{ needs.plan.outputs.skip_tests }}
     secrets: inherit
 
   perf:
@@ -177,7 +190,7 @@ jobs:
   # the private change, for the people who can open it.
   plus_examples:
     name: Plus examples
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.state != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -207,7 +220,7 @@ jobs:
 
   gate:
     name: Gate
-    if: always() && github.event_name != 'push'
+    if: always() && github.event_name != 'push' && github.event.pull_request.merged != true
     needs:
       - plan
       - main

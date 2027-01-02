@@ -90,8 +90,10 @@ export function setupFrameworkTests<T>(
     // A failed assertion in a drag may leave the mouse button down.
     onTestFailed(() => userEvent.pointer("[/MouseLeft]"));
 
-    // The photos of an example come from another server.
+    // The photos of an example come from another server. A route turns off the
+    // HTTP cache, so remove it before the other test files of this worker.
     if (!ciPhotoDirs || ciPhotoDirs.has(dir)) {
+      onTestFinished(() => commands.unroutePhotos());
       await commands.routePhotos();
     }
 
