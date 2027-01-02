@@ -786,11 +786,11 @@ CI chooses the checks of a pull request from its changed files. Labels can narro
 | `ci: react-18` | Vitest tests with React 18                            |
 | `ci: perf`     | Performance tests                                     |
 
-With one or more of these labels, CI runs only the selected tests. Without them, it runs all tests that the changed files need. A label never adds a test that the changed files don't need, and it never skips the other checks, such as the types, the unit tests, and the screenshots.
+To run all tests that the changed files need, add no label. Add labels only to leave out tests that can't show a problem of the change, because with one or more of them, CI runs only the selected tests. A label never adds a test that the changed files don't need, and it never skips the other checks, such as the types, the unit tests, and the screenshots.
 
 Each new or removed label starts CI again. Until the new run ends, GitHub still counts a `Gate` check that passed before. So before you change the labels of a pull request that passed, turn off auto-merge, and wait for the new run.
 
-After the merge, `main` runs the browser tests and the tests with React 18 again, but not the performance tests. So select `ci: perf` for a change that can make a page slower.
+After the merge, `main` runs the browser tests and the tests with React 18 again, but not the performance tests. So if you add labels to a change that can make a page slower, include `ci: perf`.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>
