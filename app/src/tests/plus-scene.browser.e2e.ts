@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { expect as baseExpect } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { routePhotos } from "#app/test-utils/photos.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
@@ -19,6 +20,13 @@ const expect = baseExpect.configure({ timeout: 20_000 });
 test.describe.configure({ timeout: 60_000 });
 
 test.beforeEach(({ page }) => routePhotos(page));
+
+// Enter runs the active option. The first option becomes active a moment after
+// the list changes, and in Firefox, a key press can come before that.
+async function pressEnterOnOption(menu: Locator, option: Locator) {
+  await expect(option).toHaveAttribute("data-active-item");
+  await menu.press("Enter");
+}
 
 // The server sends the end of the scene, and the script takes it back to the
 // place of the visitor. A slow page showed the end for a moment on the first
@@ -65,12 +73,15 @@ test("the chat on the page about Ariakit Plus shows its end only at the end", as
   await expect(ready).toBeVisible();
   const menu = scene.getByRole("combobox", { name: "Commands for ORB-41" });
   await menu.fill("done");
-  await menu.press("Enter");
+  await pressEnterOnOption(
+    menu,
+    scene.getByRole("option", { name: "Move to Done" }),
+  );
   await expect(menu).toHaveValue("");
   // The issue is urgent already.
   await menu.fill("urgent");
   await expect(scene.getByRole("option")).toHaveText(["Mark as urgent"]);
-  await menu.press("Enter");
+  await pressEnterOnOption(menu, scene.getByRole("option"));
   const issue = scene.getByRole("button", { name: /^ORB-41/ });
   await expect(issue).toContainText("Urgent");
   // While a column fades in, it is above its outline. After that, the outline
@@ -112,13 +123,13 @@ test("an issue stays in view on a phone when it moves", async ({ page }) => {
   ).toHaveCount(1);
   const menu = scene.getByRole("combobox", { name: "Commands for ORB-41" });
   const issue = scene.getByRole("button", { name: /^ORB-41/ });
-  for (const [command, column] of [
-    ["progress", /^In progress/],
-    ["done", /^Done/],
-    ["to do", /^To do/],
+  for (const [command, option, column] of [
+    ["progress", "Move to In progress", /^In progress/],
+    ["done", "Move to Done", /^Done/],
+    ["to do", "Move to To do", /^To do/],
   ] as const) {
     await menu.fill(command);
-    await menu.press("Enter");
+    await pressEnterOnOption(menu, scene.getByRole("option", { name: option }));
     // The parent of an issue is its column, and its text starts with its name.
     await expect(issue.locator("..")).toHaveText(column);
     await expect(issue).toBeVisible();
