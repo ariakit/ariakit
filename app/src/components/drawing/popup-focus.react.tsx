@@ -48,9 +48,8 @@ export function getFocusedBox(element: Element, stage: HTMLElement) {
 /**
  * Finds a popup by its ID, its control, and the element with the focus. Before
  * a person uses the drawing, the focus starts on the control. While the popup
- * is open, a person can also use the switches below the drawing. Then the last
- * element in the popup, which the ref keeps, still counts as the one with the
- * focus.
+ * is open, a person can also use the switches below the drawing. Then the
+ * drawing is still about the last element in the popup, which the ref keeps.
  */
 export function readPopup(
   stage: HTMLElement,
@@ -65,7 +64,7 @@ export function readPopup(
     popup?.querySelector("[data-autofocus=true]") ??
     popup?.querySelector("a[href], button, input, textarea");
   if (!popup || !control || !initial) return null;
-  const { activeElement } = stage.ownerDocument;
+  const { activeElement, body } = stage.ownerDocument;
   const open = popup.hasAttribute("data-open");
   const getFocused = () => {
     if (!open) return control;
@@ -83,8 +82,12 @@ export function readPopup(
     initial,
     focused,
     open,
-    /** Whether the focus is in the popup, or on the popup itself. */
-    inside: popup.contains(focused),
+    /**
+     * Whether the focus is in the popup, or on the popup itself. It isn't while
+     * a person uses a switch. After a click on plain text, nothing has the
+     * focus, and Ariakit treats that as if the popup still had it.
+     */
+    inside: popup.contains(activeElement === body ? focused : activeElement),
     /** Whether the popup itself has the focus, such as after a click on it. */
     onPopup: focused === popup,
   };

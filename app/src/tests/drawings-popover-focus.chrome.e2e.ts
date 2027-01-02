@@ -83,6 +83,48 @@ test("the popover drawing says what the browser gives on open", async ({
   }
 });
 
+test("the popover drawing doesn't move the focus of a switch", async ({
+  page,
+}) => {
+  const { figure, popover, control, getSwitch } =
+    await showPopoverDrawing(page);
+  const heading = getSwitch("PopoverHeading");
+  await control.click();
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus goes back to the button",
+  );
+  await heading.click();
+  await expect(popover).toHaveAttribute("data-open");
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus stays where it is",
+  );
+  await expectArrows(figure, control, {});
+  await page.keyboard.press("Escape");
+  await expect(popover).not.toHaveAttribute("data-open");
+  await expect(heading).toBeFocused();
+});
+
+test("the popover drawing gives the focus back after a click on its text", async ({
+  page,
+}) => {
+  const { figure, popover, control, getSwitch } =
+    await showPopoverDrawing(page);
+  await control.click();
+  await getSwitch("PopoverHeading").click();
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus stays where it is",
+  );
+  await figure.getByRole("status").click();
+  await expect(page.locator("body")).toBeFocused();
+  await expect(popover).toHaveAttribute("data-open");
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus goes back to the button",
+  );
+  await page.keyboard.press("Escape");
+  await expect(popover).not.toHaveAttribute("data-open");
+  await expect(control).toBeFocused();
+});
+
 test("the popover drawing follows a click on the popover", async ({ page }) => {
   const { figure, popover, control, accept } = await showPopoverDrawing(page);
   const height = await getHeight(figure);

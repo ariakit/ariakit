@@ -245,8 +245,10 @@ function getResult({ open, inside, hasHeading, autoFocus }: ResultParams) {
       : "the first control, which is the close button";
     return `Enter or Space opens the dialog, and the focus goes to ${target}.`;
   }
-  const way = inside ? "goes back to" : "stays on";
-  const result = `Escape closes the dialog, and the focus ${way} the button that opened it.`;
+  const way = inside
+    ? "goes back to the button that opened it"
+    : "stays where it is";
+  const result = `Escape closes the dialog, and the focus ${way}.`;
   if (hasHeading) return result;
   return `${result} Without DialogHeading, the title doesn’t name the dialog.`;
 }

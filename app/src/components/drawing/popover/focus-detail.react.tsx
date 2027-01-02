@@ -223,10 +223,8 @@ function getResult({ open, inside, onPopup, hasHeading }: ResultParams) {
   if (!open) {
     return "Enter or Space opens the popover, and the focus goes to the first control in it.";
   }
-  const way = inside ? "goes back to" : "stays on";
-  const results = [
-    `Escape closes the popover, and the focus ${way} the button.`,
-  ];
+  const way = inside ? "goes back to the button" : "stays where it is";
+  const results = [`Escape closes the popover, and the focus ${way}.`];
   if (inside && !onPopup) {
     results.push(
       "The Tab key goes on to the page, which closes the popover too.",

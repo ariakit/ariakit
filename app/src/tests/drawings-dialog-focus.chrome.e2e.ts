@@ -112,6 +112,46 @@ test("the dialog drawing stays open while a person uses its switches", async ({
   await expect(dialog).not.toHaveAttribute("data-open");
 });
 
+test("the dialog drawing doesn't move the focus of a switch", async ({
+  page,
+}) => {
+  const { figure, dialog, control, getSwitch } = await showDialogDrawing(page);
+  const heading = getSwitch("DialogHeading");
+  await control.click();
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus goes back to the button",
+  );
+  await heading.click();
+  await expect(dialog).toHaveAttribute("data-open");
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus stays where it is",
+  );
+  await expectArrows(figure, control, {});
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toHaveAttribute("data-open");
+  await expect(heading).toBeFocused();
+});
+
+test("the dialog drawing gives the focus back after a click on its text", async ({
+  page,
+}) => {
+  const { figure, dialog, control, getSwitch } = await showDialogDrawing(page);
+  await control.click();
+  await getSwitch("DialogHeading").click();
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus stays where it is",
+  );
+  await figure.getByRole("status").click();
+  await expect(page.locator("body")).toBeFocused();
+  await expect(dialog).toHaveAttribute("data-open");
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus goes back to the button",
+  );
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toHaveAttribute("data-open");
+  await expect(control).toBeFocused();
+});
+
 test("the dialog drawing reads a clicked dialog once", async ({ page }) => {
   const { figure, dialog, control, dismiss } = await showDialogDrawing(page);
   const height = await getHeight(figure);
