@@ -175,3 +175,21 @@ for (const width of [1280, 320]) {
     ]);
   });
 }
+
+test("a long word breaks in the lines of the text fields", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await gotoAndSettle(page, path);
+  const figure = await showHeardDrawing(page, heardName);
+  const word = "a".repeat(80);
+  await figure.getByRole("textbox").first().fill(word);
+  await expect
+    .poll(async () => (await getHeard(figure)).flat())
+    .toContain(word);
+  const line = figure.locator("[data-heard]:visible").getByText(word);
+  const box = await line.boundingBox();
+  const figureBox = await figure.boundingBox();
+  expect(box).not.toBeNull();
+  expect(figureBox).not.toBeNull();
+  if (!box || !figureBox) return;
+  expect(box.x + box.width).toBeLessThanOrEqual(figureBox.x + figureBox.width);
+});

@@ -26,7 +26,7 @@ export interface HeardTextProps {
  */
 export function HeardText({ heard, quiet }: HeardTextProps) {
   return (
-    <span data-heard className="ak-ink-70 flex flex-wrap gap-x-2">
+    <span data-heard className="ak-ink-70 flex flex-wrap gap-x-2 wrap-anywhere">
       {heard.name && (
         <span className={cx(!quiet && "ak-ink-100 font-medium")}>
           {heard.name}
