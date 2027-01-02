@@ -29,7 +29,7 @@ import {
   ListItemMarker,
 } from "@ariakit/ui/components/list.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
-import { GlobeIcon } from "lucide-react";
+import { IconWorld } from "@tabler/icons-react";
 import { useState } from "react";
 import {
   Example,
@@ -623,7 +623,7 @@ export default function ListExamples() {
               <p>3 days ago</p>
             </ListItem>
             <ListItem icon={<img src={photo} alt="" className="rounded-full" />}>…</ListItem>
-            <ListItem icon={<GlobeIcon />}>…</ListItem>
+            <ListItem icon={<IconWorld aria-hidden />}>…</ListItem>
             <ListItem progress={0.5} icon={<Avatar $rounded="lg">OW</Avatar>}>…</ListItem>
             <ListItem checked>…</ListItem>
             <ListItem checked icon={<Avatar>RD</Avatar>}>…</ListItem>
@@ -644,7 +644,7 @@ export default function ListExamples() {
             </p>
             <p className="ak-ink-60 text-sm">2 days ago</p>
           </ListItem>
-          <ListItem icon={<GlobeIcon />}>
+          <ListItem icon={<IconWorld aria-hidden />}>
             <p>The issue moved to the public tracker</p>
             <p className="ak-ink-60 text-sm">Yesterday</p>
           </ListItem>
@@ -670,7 +670,7 @@ export default function ListExamples() {
         code={`
           <List $marker="icon" $markerSize={8} $guide>
             <ListItem progress={0.5} icon={<Avatar>HK</Avatar>}>…</ListItem>
-            <ListItem progress={0.75} icon={<GlobeIcon />}>…</ListItem>
+            <ListItem progress={0.75} icon={<IconWorld aria-hidden />}>…</ListItem>
           </List>
         `}
       >
@@ -685,7 +685,7 @@ export default function ListExamples() {
           >
             Hana Kobayashi is uploading the photos
           </ListItem>
-          <ListItem progress={0.75} icon={<GlobeIcon />}>
+          <ListItem progress={0.75} icon={<IconWorld aria-hidden />}>
             The site is publishing
           </ListItem>
         </List>

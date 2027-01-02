@@ -14,8 +14,8 @@ import {
   BadgeSlot,
 } from "@ariakit/ui/components/badge.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { IconCheck, IconTagFilled } from "@tabler/icons-react";
 import { cx } from "clava";
-import { Check } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { formatPrice, getPriceFormat, toWholePrice } from "#app/lib/money.ts";
@@ -24,30 +24,6 @@ import { RollingNumber } from "#app/plus/ui/components/rolling-number.ariakit.re
 
 // The pages about Ariakit Plus and the checkout share these parts, so a price
 // and a promotion look the same before and after the click.
-
-/** The mark of a promotion. */
-function TagIcon({ className, ...props }: ComponentProps<"svg">) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      className={cx("size-[1em] shrink-0", className)}
-      {...props}
-    >
-      <path
-        d="M3.500 11.400V5a1.500 1.500 0 0 1 1.500-1.500h6.400a2 2 0 0 1 1.420.590l7.100 7.100a2 2 0 0 1 0 2.820l-5.900 5.900a2 2 0 0 1-2.820 0l-7.100-7.100a2 2 0 0 1-.6-1.410z"
-        fill="currentColor"
-        fillOpacity=".18"
-      />
-      <circle cx="8" cy="8" r="1.100" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
 
 export interface PriceProps extends ComponentProps<"span"> {
   amount: number;
@@ -129,9 +105,9 @@ export function PlanItems({ items }: { items: string[] }) {
     <ul className="grid gap-2">
       {items.map((item) => (
         <li key={item} className="flex gap-2.5">
-          <Check
+          <IconCheck
             aria-hidden
-            strokeWidth={1.6}
+            stroke={1.6}
             className="mt-[0.2em] size-[1.1em] shrink-0 ak-ink-60"
           />
           <span className="text-pretty">{item}</span>
@@ -280,7 +256,7 @@ export function PromotionBadge({
       {...props}
     >
       <BadgeSlot>
-        <TagIcon />
+        <IconTagFilled aria-hidden />
       </BadgeSlot>
       <BadgeLabel>
         <Text $weight="semibold">

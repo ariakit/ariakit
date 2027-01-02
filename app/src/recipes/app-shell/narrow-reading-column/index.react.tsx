@@ -37,7 +37,12 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import { BookOpen, Calendar, CircleUser, Hexagon } from "lucide-react";
+import {
+  IconBook,
+  IconCalendar,
+  IconHexagon,
+  IconUserCircle,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
@@ -49,7 +54,7 @@ export default function Example() {
         <ShellStart>
           <SlotFrame $p={2} className="font-semibold" render={<a href="#" />}>
             <SlotFrameSlot $size="lg" aria-hidden>
-              <Hexagon strokeWidth={1.5} />
+              <IconHexagon stroke={1.5} />
             </SlotFrameSlot>
             <SlotFrameText>Field Notes</SlotFrameText>
           </SlotFrame>
@@ -62,7 +67,7 @@ export default function Example() {
             onClick={() => setReadingMode((value) => !value)}
           >
             <ButtonSlot>
-              <BookOpen />
+              <IconBook aria-hidden />
             </ButtonSlot>
           </Button>
         </ShellEnd>
@@ -77,10 +82,10 @@ export default function Example() {
           </Heading>
           <p className="ak-ink-70 flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="flex items-center gap-1.5">
-              <CircleUser className="size-4" /> Maya Chen
+              <IconUserCircle aria-hidden className="size-4" /> Maya Chen
             </span>
             <span className="flex items-center gap-1.5">
-              <Calendar className="size-4" /> October 12, 2026
+              <IconCalendar aria-hidden className="size-4" /> October 12, 2026
             </span>
             <span>6 min read</span>
           </p>

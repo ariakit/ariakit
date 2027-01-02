@@ -12,16 +12,22 @@ import {
   RadioCardLabel,
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
-import { Angry, Frown, Laugh, Meh, Smile } from "lucide-react";
+import {
+  IconMoodAngry,
+  IconMoodEmpty,
+  IconMoodHappy,
+  IconMoodSad,
+  IconMoodSmile,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
 const ratings = [
-  { value: "terrible", label: "Terrible", icon: Angry },
-  { value: "bad", label: "Bad", icon: Frown },
-  { value: "okay", label: "Okay", icon: Meh },
-  { value: "good", label: "Good", icon: Smile },
-  { value: "great", label: "Great", icon: Laugh },
+  { value: "terrible", label: "Terrible", icon: IconMoodAngry },
+  { value: "bad", label: "Bad", icon: IconMoodSad },
+  { value: "okay", label: "Okay", icon: IconMoodEmpty },
+  { value: "good", label: "Good", icon: IconMoodSmile },
+  { value: "great", label: "Great", icon: IconMoodHappy },
 ];
 
 export default function Example() {
@@ -62,7 +68,7 @@ export default function Example() {
             >
               <RadioCardContent className="items-center gap-1 text-center">
                 {/* The face is decoration, and the word names the option. */}
-                <item.icon aria-hidden className="size-7" strokeWidth={1.5} />
+                <item.icon aria-hidden className="size-7" stroke={1.5} />
                 <RadioCardLabel className="text-sm">
                   {item.label}
                 </RadioCardLabel>

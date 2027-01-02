@@ -12,7 +12,12 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { CheckIcon, LoaderCircleIcon, SaveIcon, XIcon } from "lucide-react";
+import {
+  IconCheck,
+  IconDeviceFloppy,
+  IconLoader2,
+  IconX,
+} from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { Choice, Switch } from "../controls.react.tsx";
@@ -45,9 +50,9 @@ const texts: Record<State, string> = {
 };
 
 const icons: Record<State, ReactNode> = {
-  idle: <SaveIcon />,
-  saving: <LoaderCircleIcon className="motion-safe:animate-spin" />,
-  saved: <CheckIcon />,
+  idle: <IconDeviceFloppy aria-hidden />,
+  saving: <IconLoader2 aria-hidden className="motion-safe:animate-spin" />,
+  saved: <IconCheck aria-hidden />,
 };
 
 const states = ["idle", "saving", "saved"] as const;
@@ -111,12 +116,12 @@ export default function ButtonStackDetail() {
                   {stack ? (
                     <>
                       <ButtonSlot $stack aria-hidden>
-                        <SaveIcon data-show={state === "idle"} />
-                        <LoaderCircleIcon
+                        <IconDeviceFloppy data-show={state === "idle"} />
+                        <IconLoader2
                           data-show={state === "saving"}
                           className="motion-safe:animate-spin"
                         />
-                        <CheckIcon data-show={state === "saved"} />
+                        <IconCheck data-show={state === "saved"} />
                       </ButtonSlot>
                       <ButtonLabel $stack>
                         {states.map((value) => (
@@ -165,7 +170,7 @@ function CloseButton({ onClick }: { onClick?: () => void }) {
   return (
     <Button aria-label="Cancel" $border $borderType="inset" onClick={onClick}>
       <ButtonSlot>
-        <XIcon />
+        <IconX aria-hidden />
       </ButtonSlot>
     </Button>
   );

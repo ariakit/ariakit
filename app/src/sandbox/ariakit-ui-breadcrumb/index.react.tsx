@@ -18,7 +18,7 @@ import {
   BreadcrumbText,
 } from "@ariakit/ui/components/breadcrumb.ariakit.react";
 import type { BreadcrumbSeparatorProps } from "@ariakit/ui/components/breadcrumb.ariakit.react";
-import { Folder, House } from "lucide-react";
+import { IconFolder, IconHome } from "@tabler/icons-react";
 import {
   Example,
   ExampleGrid,
@@ -158,13 +158,13 @@ export default function BreadcrumbSandbox() {
         <Breadcrumb aria-label="Icon and marks">
           <BreadcrumbLink href="#home" aria-label="Home" $hoverOffset>
             <BreadcrumbSlot>
-              <House />
+              <IconHome aria-hidden />
             </BreadcrumbSlot>
           </BreadcrumbLink>
           <BreadcrumbSeparator />
           <BreadcrumbLink href="#garden">
             <BreadcrumbSlot>
-              <Folder />
+              <IconFolder aria-hidden />
             </BreadcrumbSlot>
             <BreadcrumbLabel>Garden</BreadcrumbLabel>
           </BreadcrumbLink>

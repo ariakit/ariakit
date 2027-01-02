@@ -13,7 +13,7 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { comboboxItem } from "@ariakit/ui/styles/combobox";
-import { EllipsisIcon } from "lucide-react";
+import { IconDots } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Switch } from "../controls.react.tsx";
 import {
@@ -166,7 +166,7 @@ export default function MenuKeysDetail() {
                 }
               >
                 <ButtonSlot>
-                  <EllipsisIcon />
+                  <IconDots aria-hidden />
                 </ButtonSlot>
               </ak.MenuButton>
               <ak.Menu id="menu-drawing-list" {...listPopoverProps}>

@@ -22,7 +22,7 @@ import {
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Layer } from "@ariakit/ui/components/layer.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { FlagIcon } from "lucide-react";
+import { IconFlag } from "@tabler/icons-react";
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import {
@@ -333,7 +333,7 @@ export function SelectPlaceholdersExample() {
           aria-label="Blank arrow first"
           displayValue=""
           chevron="before"
-          icon={<FlagIcon />}
+          icon={<IconFlag aria-hidden />}
           $p={1}
           className="w-fit"
         />

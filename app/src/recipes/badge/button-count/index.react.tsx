@@ -4,7 +4,7 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { ChevronUp } from "lucide-react";
+import { IconChevronUp } from "@tabler/icons-react";
 import { useState } from "react";
 
 export default function Example() {
@@ -19,7 +19,7 @@ export default function Example() {
       $selectedInvert
     >
       <ButtonSlot aria-hidden>
-        <ChevronUp />
+        <IconChevronUp />
       </ButtonSlot>
       <ButtonLabel>Upvote</ButtonLabel>
       <ButtonSlot $kind="box" aria-hidden>

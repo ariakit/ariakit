@@ -37,16 +37,16 @@ import {
 } from "@ariakit/ui/components/tabs.ariakit.react";
 import { tab, tabList } from "@ariakit/ui/styles/tabs";
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  BookOpenIcon,
-  BracesIcon,
-  EyeIcon,
-  NotebookTextIcon,
-  PanelLeftIcon,
-  PlusIcon,
-  SettingsIcon,
-} from "lucide-react";
+  IconArrowLeft,
+  IconArrowRight,
+  IconBook,
+  IconBraces,
+  IconEye,
+  IconLayoutSidebar,
+  IconNotebook,
+  IconPlus,
+  IconSettings,
+} from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import {
@@ -330,7 +330,7 @@ function TabRowTabs({
       <TabRow {...rowProps}>
         <TabRowButton aria-label={`${name} sidebar`} $kind={kind} $p={padding}>
           <TabSlot>
-            <PanelLeftIcon />
+            <IconLayoutSidebar aria-hidden />
           </TabSlot>
         </TabRowButton>
         <TabList
@@ -406,14 +406,14 @@ function TabRowTabs({
             separator
           >
             <TabSlot>
-              <PlusIcon />
+              <IconPlus aria-hidden />
             </TabSlot>
           </TabRowButton>
         )}
         {!stretch && <div className="grow" />}
         <TabRowButton aria-label={`${name} settings`} $kind={kind} $p={padding}>
           <TabSlot>
-            <SettingsIcon />
+            <IconSettings aria-hidden />
           </TabSlot>
         </TabRowButton>
       </TabRow>
@@ -486,7 +486,7 @@ function TabRowFoldTabs({ name, sticky }: TabRowFoldTabsProps) {
           onClick={() => setFolded(!folded)}
         >
           <TabSlot>
-            <PanelLeftIcon />
+            <IconLayoutSidebar aria-hidden />
           </TabSlot>
         </TabRowButton>
       </TabRow>
@@ -545,7 +545,7 @@ function TabRowSidebarTabs({ name, fixedWidth }: TabRowSidebarTabsProps) {
               onClick={() => setSidebarOpen(true)}
             >
               <TabSlot>
-                <PanelLeftIcon />
+                <IconLayoutSidebar aria-hidden />
               </TabSlot>
             </TabRowButton>
           )}
@@ -562,7 +562,7 @@ function TabRowSidebarTabs({ name, fixedWidth }: TabRowSidebarTabsProps) {
           </TabList>
           <TabRowButton aria-label={`${name} new tab`} separator>
             <TabSlot>
-              <PlusIcon />
+              <IconPlus aria-hidden />
             </TabSlot>
           </TabRowButton>
         </TabRow>
@@ -619,7 +619,7 @@ function TabRowStatusTabs({ name }: TabRowStatusTabsProps) {
       <TabRow>
         <TabRowButton aria-label={`${name} sidebar`}>
           <TabSlot>
-            <PanelLeftIcon />
+            <IconLayoutSidebar aria-hidden />
           </TabSlot>
         </TabRowButton>
         <TabList aria-label={name}>
@@ -682,7 +682,7 @@ function TabRowExportTabs({ name }: TabRowExportTabsProps) {
         {selectedId === `${id}-Billing` && (
           <TabRowButton aria-label={`${name} export`}>
             <TabSlot>
-              <ArrowRightIcon />
+              <IconArrowRight aria-hidden />
             </TabSlot>
           </TabRowButton>
         )}
@@ -728,12 +728,12 @@ function TabRowFrameTabs({ name, padding, tabs = true }: TabRowFrameTabsProps) {
       <TabRow>
         <TabRowButton aria-label={`${name} sidebar`} $p={padding}>
           <TabSlot>
-            <PanelLeftIcon />
+            <IconLayoutSidebar aria-hidden />
           </TabSlot>
         </TabRowButton>
         <TabRowFrame separator $p={padding} className="font-semibold">
           <TabSlot>
-            <NotebookTextIcon />
+            <IconNotebook aria-hidden />
           </TabSlot>
           <TabLabel>{name}</TabLabel>
         </TabRowFrame>
@@ -749,7 +749,7 @@ function TabRowFrameTabs({ name, padding, tabs = true }: TabRowFrameTabsProps) {
         {tabs && (
           <TabRowButton aria-label={`${name} new tab`} $p={padding} separator>
             <TabSlot>
-              <PlusIcon />
+              <IconPlus aria-hidden />
             </TabSlot>
           </TabRowButton>
         )}
@@ -2765,19 +2765,19 @@ export default function TabsExamples() {
             <TabList>
               <Tab>
                 <TabSlot>
-                  <Eye />
+                  <IconEye aria-hidden />
                 </TabSlot>
                 <TabLabel>Preview</TabLabel>
               </Tab>
               <Tab>
                 <TabSlot>
-                  <Braces />
+                  <IconBraces aria-hidden />
                 </TabSlot>
                 <TabLabel>Code</TabLabel>
               </Tab>
               <Tab>
                 <TabSlot>
-                  <BookOpen />
+                  <IconBook aria-hidden />
                 </TabSlot>
                 <TabLabel>Usage</TabLabel>
               </Tab>
@@ -2794,19 +2794,19 @@ export default function TabsExamples() {
           <TabList aria-label="Tabs with icons">
             <Tab id="icons-preview">
               <TabSlot>
-                <EyeIcon />
+                <IconEye aria-hidden />
               </TabSlot>
               <TabLabel>Preview</TabLabel>
             </Tab>
             <Tab id="icons-code">
               <TabSlot>
-                <BracesIcon />
+                <IconBraces aria-hidden />
               </TabSlot>
               <TabLabel>Code</TabLabel>
             </Tab>
             <Tab id="icons-usage">
               <TabSlot>
-                <BookOpenIcon />
+                <IconBook aria-hidden />
               </TabSlot>
               <TabLabel>Usage</TabLabel>
             </Tab>
@@ -3561,8 +3561,8 @@ export default function TabsExamples() {
           <Tabs>
             <TabList
               tabs={[…]}
-              previousButton={<><ArrowLeftIcon /></>}
-              nextButton={<><ArrowRightIcon /></>}
+              previousButton={<><IconArrowLeft aria-hidden /></>}
+              nextButton={<><IconArrowRight aria-hidden /></>}
             />
             <TabPanels>
               <TabPanel single>
@@ -3577,12 +3577,12 @@ export default function TabsExamples() {
             aria-label="Overflowing strip with arrow icons"
             previousButton={
               <>
-                <ArrowLeftIcon />
+                <IconArrowLeft aria-hidden />
               </>
             }
             nextButton={
               <>
-                <ArrowRightIcon />
+                <IconArrowRight aria-hidden />
               </>
             }
             tabs={["Overview", "Usage", "Styling", "Changelog"]}
@@ -4045,7 +4045,7 @@ export default function TabsExamples() {
               </TabList>
               <TabRowButton aria-label="Sticky tab row new tab" separator>
                 <TabSlot>
-                  <PlusIcon />
+                  <IconPlus aria-hidden />
                 </TabSlot>
               </TabRowButton>
             </TabRow>
@@ -4128,7 +4128,7 @@ export default function TabsExamples() {
                 separator
               >
                 <TabSlot>
-                  <PlusIcon />
+                  <IconPlus aria-hidden />
                 </TabSlot>
               </TabRowButton>
             </TabRow>
@@ -4175,7 +4175,7 @@ export default function TabsExamples() {
               </TabRowButton>
               <TabRowFrame separator className="font-semibold">
                 <TabSlot>
-                  <NotebookTextIcon />
+                  <IconNotebook aria-hidden />
                 </TabSlot>
                 <TabLabel>Notes</TabLabel>
               </TabRowFrame>
@@ -4254,7 +4254,7 @@ export default function TabsExamples() {
             <TabRow>
               <TabRowButton aria-label="Transparent tab row over a pattern sidebar">
                 <TabSlot>
-                  <PanelLeftIcon />
+                  <IconLayoutSidebar aria-hidden />
                 </TabSlot>
               </TabRowButton>
               <TabList aria-label="Transparent tab row over a pattern">

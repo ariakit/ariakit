@@ -250,7 +250,7 @@ export interface BreadcrumbLabelProps
  * </BreadcrumbLink>
  * @example
  * <BreadcrumbLink href="/projects">
- *   <BreadcrumbSlot><FolderIcon /></BreadcrumbSlot>
+ *   <BreadcrumbSlot><IconFolder aria-hidden /></BreadcrumbSlot>
  *   <BreadcrumbLabel>Projects</BreadcrumbLabel>
  * </BreadcrumbLink>
  */
@@ -267,11 +267,11 @@ export interface BreadcrumbSlotProps
  * `BreadcrumbLabel`. A step with only a slot needs a name from `aria-label`.
  * @example
  * <BreadcrumbLink href="/" aria-label="Home">
- *   <BreadcrumbSlot><HouseIcon /></BreadcrumbSlot>
+ *   <BreadcrumbSlot><IconHome aria-hidden /></BreadcrumbSlot>
  * </BreadcrumbLink>
  * @example
  * <BreadcrumbLink href="/projects">
- *   <BreadcrumbSlot><FolderIcon /></BreadcrumbSlot>
+ *   <BreadcrumbSlot><IconFolder aria-hidden /></BreadcrumbSlot>
  *   <BreadcrumbLabel>Projects</BreadcrumbLabel>
  * </BreadcrumbLink>
  */

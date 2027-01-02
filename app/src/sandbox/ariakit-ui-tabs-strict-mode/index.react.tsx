@@ -9,7 +9,7 @@ import {
   Tabs,
   TabSlot,
 } from "@ariakit/ui/components/tabs.ariakit.react";
-import { PlusIcon } from "lucide-react";
+import { IconPlus } from "@tabler/icons-react";
 import { StrictMode, useState } from "react";
 
 interface NewTabButtonProps {
@@ -27,7 +27,7 @@ function NewTabButton({ onAdd }: NewTabButtonProps) {
       onClick={() => store?.setSelectedId(onAdd())}
     >
       <TabSlot>
-        <PlusIcon />
+        <IconPlus aria-hidden />
       </TabSlot>
     </TabRowButton>
   );

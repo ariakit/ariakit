@@ -11,7 +11,7 @@ import {
   PopoverDisclosure,
   PopoverProvider,
 } from "@ariakit/ui/components/popover.ariakit.react";
-import { Ellipsis } from "lucide-react";
+import { IconDots } from "@tabler/icons-react";
 
 const hiddenSteps = [
   { label: "Engineering", href: "#engineering" },
@@ -33,7 +33,7 @@ export default function Example() {
             $selectedOffset
           >
             <ButtonSlot>
-              <Ellipsis />
+              <IconDots aria-hidden />
             </ButtonSlot>
           </PopoverDisclosure>
           <Popover aria-label="More steps" $p={0.5}>

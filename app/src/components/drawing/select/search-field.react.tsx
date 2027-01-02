@@ -15,7 +15,7 @@ import {
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { comboboxPopover } from "@ariakit/ui/styles/combobox";
-import { SearchIcon } from "lucide-react";
+import { IconSearch } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Switch } from "../controls.react.tsx";
 import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
@@ -122,7 +122,7 @@ export default function SearchFieldDetail() {
       $lighten={false}
     >
       <InputSlot $ink={60}>
-        <SearchIcon />
+        <IconSearch aria-hidden />
       </InputSlot>
       <span className="ak-ink-60">Search</span>
     </InputGroup>

@@ -15,7 +15,7 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { FileDownIcon } from "lucide-react";
+import { IconFileDownload } from "@tabler/icons-react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
 
@@ -96,7 +96,7 @@ export default function ButtonAnatomyFigure() {
     >
       <Button data-part="Button" $border $size="lg" className="mx-auto w-fit">
         <ButtonSlot data-part="ButtonSlot" aria-hidden>
-          <FileDownIcon />
+          <IconFileDownload />
         </ButtonSlot>
         <ButtonContent data-part="ButtonContent">
           <ButtonLabel data-part="ButtonLabel">Export</ButtonLabel>

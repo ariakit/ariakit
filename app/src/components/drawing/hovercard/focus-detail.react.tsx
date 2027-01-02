@@ -15,7 +15,7 @@ import {
   hovercardHeading,
 } from "@ariakit/ui/styles/hovercard";
 import { link } from "@ariakit/ui/styles/link";
-import { ChevronDownIcon } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Switch } from "../controls.react.tsx";
 import {
@@ -183,7 +183,7 @@ export default function HovercardFocusDetail() {
                   {...hovercardDisclosure.jsx()}
                 >
                   <ButtonSlot>
-                    <ChevronDownIcon />
+                    <IconChevronDown aria-hidden />
                   </ButtonSlot>
                 </ak.HovercardDisclosure>
               </div>

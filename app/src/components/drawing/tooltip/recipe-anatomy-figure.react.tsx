@@ -21,7 +21,7 @@ import {
   TooltipSlot,
   TooltipText,
 } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { SearchIcon } from "lucide-react";
+import { IconSearch } from "@tabler/icons-react";
 import { useAnatomyPopup } from "../anatomy-popup.ts";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
@@ -94,7 +94,7 @@ export default function TooltipRecipeAnatomyFigure() {
             $layer
           >
             <ButtonSlot>
-              <SearchIcon />
+              <IconSearch aria-hidden />
             </ButtonSlot>
           </Button>
         </div>

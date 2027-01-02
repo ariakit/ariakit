@@ -47,15 +47,20 @@ import {
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import {
-  Bell,
-  ChartBar,
-  Hexagon,
-  Inbox,
-  LayoutDashboard,
-  PanelLeft,
-  Settings,
-  Users,
-} from "lucide-react";
+  IconBell,
+  IconChartPie,
+  IconChartPieFilled,
+  IconHexagon,
+  IconInbox,
+  IconInboxFilled,
+  IconLayoutDashboard,
+  IconLayoutDashboardFilled,
+  IconLayoutSidebar,
+  IconSettings,
+  IconSettingsFilled,
+  IconUserSquareRounded,
+  IconUserSquareRoundedFilled,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 export default function Example() {
@@ -75,7 +80,7 @@ export default function Example() {
         <ShellSidebarHeader>
           <SlotFrame $p={2} className="font-semibold">
             <SlotFrameSlot $size="lg" aria-hidden>
-              <Hexagon strokeWidth={1.5} />
+              <IconHexagon stroke={1.5} />
             </SlotFrameSlot>
             <SlotFrameText>Acme Analytics</SlotFrameText>
           </SlotFrame>
@@ -89,7 +94,11 @@ export default function Example() {
                 aria-current={index === 0 ? "page" : undefined}
               >
                 <NavSlot>
-                  <link.icon strokeWidth={1.5} />
+                  {index === 0 ? (
+                    <link.currentIcon aria-hidden />
+                  ) : (
+                    <link.icon aria-hidden stroke={1.5} />
+                  )}
                 </NavSlot>
                 {link.title}
               </NavLink>
@@ -119,7 +128,7 @@ export default function Example() {
                 onClick={() => setSidebarOpen((open) => !open)}
               >
                 <ButtonSlot>
-                  <PanelLeft />
+                  <IconLayoutSidebar aria-hidden />
                 </ButtonSlot>
               </Button>
               <span className="font-semibold">Overview</span>
@@ -137,7 +146,7 @@ export default function Example() {
             <div className="flex items-center gap-2">
               <Button aria-label="Notifications">
                 <ButtonSlot>
-                  <Bell />
+                  <IconBell aria-hidden />
                 </ButtonSlot>
               </Button>
               <Button aria-label="Account menu" className="rounded-full p-0">
@@ -255,11 +264,19 @@ export default function Example() {
 }
 
 const navigationLinks = [
-  { title: "Overview", icon: LayoutDashboard },
-  { title: "Analytics", icon: ChartBar },
-  { title: "Customers", icon: Users },
-  { title: "Orders", icon: Inbox },
-  { title: "Settings", icon: Settings },
+  {
+    title: "Overview",
+    icon: IconLayoutDashboard,
+    currentIcon: IconLayoutDashboardFilled,
+  },
+  { title: "Analytics", icon: IconChartPie, currentIcon: IconChartPieFilled },
+  {
+    title: "Customers",
+    icon: IconUserSquareRounded,
+    currentIcon: IconUserSquareRoundedFilled,
+  },
+  { title: "Orders", icon: IconInbox, currentIcon: IconInboxFilled },
+  { title: "Settings", icon: IconSettings, currentIcon: IconSettingsFilled },
 ];
 
 const dateRanges = [

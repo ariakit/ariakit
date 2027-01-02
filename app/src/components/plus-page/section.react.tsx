@@ -26,8 +26,8 @@ import { OptionLabel } from "@ariakit/ui/components/option.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { option } from "@ariakit/ui/styles/option";
 import { popover } from "@ariakit/ui/styles/popover";
+import { IconDots } from "@tabler/icons-react";
 import { cx } from "clava";
-import { Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { FormError } from "./fields.react.tsx";
@@ -81,7 +81,7 @@ export function RowMenu({ label, large, children }: RowMenuProps) {
         render={<ak.MenuButton />}
       >
         <ButtonSlot>
-          <Ellipsis />
+          <IconDots aria-hidden />
         </ButtonSlot>
       </Button>
       <ak.Menu

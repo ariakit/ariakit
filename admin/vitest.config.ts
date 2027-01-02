@@ -44,5 +44,11 @@ export default defineConfig({
     // checkout, not their own.
     exclude: [...defaultExclude, "**/.claude/**"],
     setupFiles: ["./tests/setup.ts"],
+    // The entry of this package imports each of its thousands of icons from a
+    // file of its own, and the Workers runtime loads them one by one. Bundle
+    // them first, so the first view that uses an icon loads in time.
+    deps: {
+      optimizer: { ssr: { enabled: true, include: ["@tabler/icons-react"] } },
+    },
   },
 });

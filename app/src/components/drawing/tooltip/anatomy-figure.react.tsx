@@ -11,7 +11,7 @@ import * as ak from "@ariakit/react";
 import { ButtonSlot } from "@ariakit/ui/components/button.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
 import { tooltip } from "@ariakit/ui/styles/tooltip";
-import { BookmarkIcon } from "lucide-react";
+import { IconBookmark } from "@tabler/icons-react";
 import { useAnatomyPopup } from "../anatomy-popup.ts";
 import type { AnatomyPart, PartBoxes } from "../anatomy.react.tsx";
 import { Anatomy, getSpaceBelow } from "../anatomy.react.tsx";
@@ -97,7 +97,7 @@ export default function TooltipAnatomyFigure() {
             {...button.jsx({ $lightnessPush: true })}
           >
             <ButtonSlot>
-              <BookmarkIcon />
+              <IconBookmark aria-hidden />
             </ButtonSlot>
           </ak.Button>
         </div>

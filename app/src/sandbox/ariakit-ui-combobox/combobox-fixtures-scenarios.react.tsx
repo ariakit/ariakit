@@ -29,7 +29,7 @@ import {
   comboboxSelect,
 } from "@ariakit/ui/styles/combobox";
 import { layer } from "@ariakit/ui/styles/layer";
-import { ChevronsUpDownIcon, CircleCheckIcon } from "lucide-react";
+import { IconCircleCheck, IconSelector } from "@tabler/icons-react";
 import * as React from "react";
 
 // These scenarios keep the state and content cases from the former standalone
@@ -43,7 +43,7 @@ export function CustomSelectionIcons() {
         <Ariakit.ComboboxSelect {...comboboxSelect.jsx({ $kind: "field" })}>
           <ComboboxSelectedValue />
           <ComboboxSelectArrow $size="xl" style={{ width: 32, height: 24 }}>
-            <ChevronsUpDownIcon />
+            <IconSelector aria-hidden />
           </ComboboxSelectArrow>
         </Ariakit.ComboboxSelect>
       </div>
@@ -55,7 +55,7 @@ export function CustomSelectionIcons() {
               aria-hidden={undefined}
               style={{ width: 32, height: 24 }}
             >
-              {value === "Email" && <CircleCheckIcon />}
+              {value === "Email" && <IconCircleCheck aria-hidden />}
             </ComboboxItemCheck>
             <ComboboxItemLabel>{value}</ComboboxItemLabel>
           </ComboboxItem>

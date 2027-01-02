@@ -19,7 +19,7 @@ import {
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
-import { FileText, Pencil } from "lucide-react";
+import { IconFileText, IconPencil } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Choice, Switch } from "../controls.react.tsx";
 import {
@@ -41,7 +41,7 @@ const contents = {
   icon: {
     label: "Icon",
     slot: {},
-    element: <FileText size={16} />,
+    element: <IconFileText aria-hidden size={16} />,
   },
   badge: {
     label: "Badge",
@@ -58,7 +58,7 @@ const contents = {
     element: (
       <Button $layer $p={1} aria-label="Edit">
         <ButtonSlot>
-          <Pencil />
+          <IconPencil aria-hidden />
         </ButtonSlot>
       </Button>
     ),

@@ -7,7 +7,7 @@ import {
   ComboboxError,
   ComboboxProvider,
 } from "@ariakit/ui/components/combobox.ariakit.react";
-import { Lock } from "lucide-react";
+import { IconLock } from "@tabler/icons-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { expectTypeOf } from "vitest";
 
@@ -43,11 +43,13 @@ declare const setCurrencies: Dispatch<SetStateAction<string[]>>;
 
 // https://github.com/ariakit/ariakit/issues/8053
 expectTypeOf<ComboboxErrorProps["icon"]>().toEqualTypeOf<ReactNode>();
-<ComboboxError icon={<Lock />}>Choose a country.</ComboboxError>;
+<ComboboxError icon={<IconLock aria-hidden />}>
+  Choose a country.
+</ComboboxError>;
 <ComboboxError icon={false}>Choose a country.</ComboboxError>;
 <ComboboxError icon={null}>Choose a country.</ComboboxError>;
 // @ts-expect-error The icon is an element, not a component.
-<ComboboxError icon={Lock}>Choose a country.</ComboboxError>;
+<ComboboxError icon={IconLock}>Choose a country.</ComboboxError>;
 // @ts-expect-error The error renders its own children, so HTML goes in a child.
 <ComboboxError dangerouslySetInnerHTML={{ __html: "<b>Required</b>" }} />;
 <ComboboxError>

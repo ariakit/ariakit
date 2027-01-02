@@ -1,7 +1,7 @@
 import * as ak from "@ariakit/react";
+import { IconArrowUp, IconSelector } from "@tabler/icons-react";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
-import { ArrowUp, ChevronsUpDown } from "lucide-react";
 import * as React from "react";
 import {
   createOptionalRender,
@@ -546,7 +546,7 @@ export interface TableCellFrameProps
  * <TableCell header="row">
  *   <TableCellFrame>
  *     <TableCellSlot aria-hidden>
- *       <FileText />
+ *       <IconFileText />
  *     </TableCellSlot>
  *     q3-report.pdf
  *   </TableCellFrame>
@@ -581,7 +581,7 @@ export interface TableCellSlotProps
  *   <TableCellSlot $kind="box" $aspect="square">
  *     <Button $p={1} aria-label="Edit">
  *       <ButtonSlot>
- *         <Pencil />
+ *         <IconPencil aria-hidden />
  *       </ButtonSlot>
  *     </Button>
  *   </TableCellSlot>
@@ -613,7 +613,7 @@ export interface TableCellContentProps
  *     <TableCellText $truncate>Add the delivery window</TableCellText>
  *     <SlotFrame $p="none" $size="xs" $ink={70}>
  *       <SlotFrameSlot aria-hidden>
- *         <GitBranch />
+ *         <IconGitBranch />
  *       </SlotFrameSlot>
  *       <SlotFrameText $truncate>feat/delivery</SlotFrameText>
  *     </SlotFrame>
@@ -654,7 +654,7 @@ export interface TableCellTextProps
  * @example
  * <TableCellFrame>
  *   <TableCellSlot aria-hidden>
- *     <CircleDot />
+ *     <IconCircleDot />
  *   </TableCellSlot>
  *   <TableCellText>In progress</TableCellText>
  *   <TableCellText $ink={60}>3</TableCellText>
@@ -749,7 +749,7 @@ export function TableSortIndicator(props: TableSortIndicatorProps) {
       {...tableSortIndicator.jsx(variantProps)}
       {...rest}
     >
-      {rest.children ?? (sorted ? <ArrowUp /> : <ChevronsUpDown />)}
+      {rest.children ?? (sorted ? <IconArrowUp /> : <IconSelector />)}
     </ak.Role.span>
   );
 }

@@ -6,13 +6,13 @@ import {
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Slider } from "@ariakit/ui/components/slider.ariakit.react";
 import {
-  PauseIcon,
-  PlayIcon,
-  RepeatIcon,
-  ShuffleIcon,
-  SkipBackIcon,
-  SkipForwardIcon,
-} from "lucide-react";
+  IconArrowsShuffle,
+  IconPlayerPauseFilled,
+  IconPlayerPlayFilled,
+  IconPlayerSkipBack,
+  IconPlayerSkipForward,
+  IconRepeat,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../photos.ts";
 
@@ -127,7 +127,7 @@ export default function Example() {
           $rounded="full"
         >
           <ButtonSlot>
-            <ShuffleIcon />
+            <IconArrowsShuffle aria-hidden />
           </ButtonSlot>
         </Button>
         <Button
@@ -138,7 +138,7 @@ export default function Example() {
           $rounded="full"
         >
           <ButtonSlot>
-            <SkipBackIcon />
+            <IconPlayerSkipBack aria-hidden />
           </ButtonSlot>
         </Button>
         {/* This button changes its name instead, so it has no aria-pressed. */}
@@ -150,8 +150,8 @@ export default function Example() {
           $p={3}
         >
           <ButtonSlot $stack>
-            <PlayIcon fill="currentColor" data-show={!playing} />
-            <PauseIcon fill="currentColor" data-show={playing} />
+            <IconPlayerPlayFilled aria-hidden data-show={!playing} />
+            <IconPlayerPauseFilled aria-hidden data-show={playing} />
           </ButtonSlot>
         </Button>
         <Button
@@ -162,7 +162,7 @@ export default function Example() {
           $rounded="full"
         >
           <ButtonSlot>
-            <SkipForwardIcon />
+            <IconPlayerSkipForward aria-hidden />
           </ButtonSlot>
         </Button>
         <Button
@@ -173,7 +173,7 @@ export default function Example() {
           $rounded="full"
         >
           <ButtonSlot>
-            <RepeatIcon />
+            <IconRepeat aria-hidden />
           </ButtonSlot>
         </Button>
       </ButtonGroup>

@@ -211,7 +211,7 @@ export interface AvatarSlotProps
  *   <AvatarImage src="/hana.jpg" />
  *   <AvatarFallback>HK</AvatarFallback>
  *   <AvatarSlot $layer="success">
- *     <CheckIcon />
+ *     <IconCheck aria-hidden />
  *   </AvatarSlot>
  * </Avatar>
  * @example

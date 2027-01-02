@@ -16,7 +16,7 @@ import {
   InputGroup,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { GlobeIcon, SearchIcon } from "lucide-react";
+import { IconSearch, IconWorld } from "@tabler/icons-react";
 import { matchSorter, rankings } from "match-sorter";
 import { useDeferredValue, useMemo, useState } from "react";
 import { timeZones } from "./time-zones.ts";
@@ -95,7 +95,10 @@ export default function Example() {
       >
         <ComboboxField>
           <ComboboxSelectLabel>Time zone</ComboboxSelectLabel>
-          <ComboboxSelect icon={<GlobeIcon />} displayValue={zone?.city} />
+          <ComboboxSelect
+            icon={<IconWorld aria-hidden />}
+            displayValue={zone?.city}
+          />
         </ComboboxField>
         <ComboboxPopover sameWidth>
           {/* The frame covers the top of the popup and has the same padding, so
@@ -104,7 +107,7 @@ export default function Example() {
           <Frame $cover $p={1} $divide="inherit">
             <InputGroup $border={false} $lighten={false} $focus={false}>
               <InputSlot aria-hidden $ink={60}>
-                <SearchIcon />
+                <IconSearch />
               </InputSlot>
               <ComboboxInput
                 autoSelect

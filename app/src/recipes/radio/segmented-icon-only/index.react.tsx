@@ -7,14 +7,14 @@ import {
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { ImageIcon, LayoutGridIcon, ListIcon } from "lucide-react";
+import { IconLayoutGrid, IconList, IconPhoto } from "@tabler/icons-react";
 import { useId, useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
 const views = [
-  { label: "List", Icon: ListIcon },
-  { label: "Grid", Icon: LayoutGridIcon },
-  { label: "Single", Icon: ImageIcon },
+  { label: "List", Icon: IconList },
+  { label: "Grid", Icon: IconLayoutGrid },
+  { label: "Single", Icon: IconPhoto },
 ] as const;
 
 const photos = [

@@ -15,7 +15,7 @@ import {
   comboboxList,
   comboboxPopover,
 } from "@ariakit/ui/styles/combobox";
-import { SearchXIcon } from "lucide-react";
+import { IconZoomCancel } from "@tabler/icons-react";
 import { useState } from "react";
 
 const fruits = ["Apple", "Banana", "Grape", "Orange", "Peach", "Pear", "Plum"];
@@ -54,7 +54,7 @@ export default function Example() {
               className: "flex-col items-center gap-1 px-4 py-6 text-center",
             })}
           >
-            <SearchXIcon className="ak-ink-60 mb-1 size-6" />
+            <IconZoomCancel className="ak-ink-60 mb-1 size-6" />
             <p className="font-medium">No fruits found</p>
             <p className="ak-ink-70 text-sm">Try another name.</p>
           </div>

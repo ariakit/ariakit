@@ -14,7 +14,7 @@ import {
   ComboboxProvider,
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { UsersIcon } from "lucide-react";
+import { IconUsers } from "@tabler/icons-react";
 import { matchSorter } from "match-sorter";
 import { useDeferredValue, useMemo, useState } from "react";
 
@@ -131,7 +131,7 @@ export default function Example() {
                       <span className="sr-only">{room.seats} seats</span>
                     </ComboboxItemSlot>
                     <ComboboxItemSlot aria-hidden $ink={60}>
-                      <UsersIcon />
+                      <IconUsers />
                     </ComboboxItemSlot>
                   </ComboboxItem>
                 ))}

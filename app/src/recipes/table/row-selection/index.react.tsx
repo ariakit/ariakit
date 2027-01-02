@@ -19,15 +19,15 @@ import {
 import { TextFrame } from "@ariakit/ui/components/text-frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import {
-  Download,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  FolderInput,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
+  IconDownload,
+  IconFileSpreadsheet,
+  IconFileText,
+  IconFolderSymlink,
+  IconPhoto,
+  IconTrash,
+  IconUpload,
+  IconX,
+} from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { isPassiveRowClick, preventRowClickSelection } from "../row-click.ts";
 
@@ -79,7 +79,7 @@ export default function Example() {
             }}
           >
             <ButtonSlot>
-              <X />
+              <IconX aria-hidden />
             </ButtonSlot>
           </Button>
         ) : (
@@ -106,19 +106,19 @@ export default function Example() {
           >
             <ak.ToolbarItem render={<Button />}>
               <ButtonSlot>
-                <Download />
+                <IconDownload aria-hidden />
               </ButtonSlot>
               <ButtonLabel>Download</ButtonLabel>
             </ak.ToolbarItem>
             <ak.ToolbarItem render={<Button />}>
               <ButtonSlot>
-                <FolderInput />
+                <IconFolderSymlink aria-hidden />
               </ButtonSlot>
               <ButtonLabel>Move</ButtonLabel>
             </ak.ToolbarItem>
             <ak.ToolbarItem render={<Button $text="danger" />}>
               <ButtonSlot>
-                <Trash2 />
+                <IconTrash aria-hidden />
               </ButtonSlot>
               <ButtonLabel>Delete</ButtonLabel>
             </ak.ToolbarItem>
@@ -126,7 +126,7 @@ export default function Example() {
         ) : (
           <Button $layer="brand">
             <ButtonSlot>
-              <Upload />
+              <IconUpload aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Upload</ButtonLabel>
           </Button>
@@ -240,9 +240,9 @@ export default function Example() {
 }
 
 const fileIcons = {
-  document: FileText,
-  sheet: FileSpreadsheet,
-  image: FileImage,
+  document: IconFileText,
+  sheet: IconFileSpreadsheet,
+  image: IconPhoto,
 };
 
 const files: {

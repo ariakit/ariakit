@@ -37,9 +37,9 @@ import type { CheckboxCardCheckProps } from "@ariakit/ui/components/checkbox.ari
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { checkboxCardCheck } from "@ariakit/ui/styles/checkbox";
+import * as icons from "@tabler/icons-react";
+import { IconChartBar, IconSparkles, IconTrash } from "@tabler/icons-react";
 import { cv } from "clava";
-import * as icons from "lucide-react";
-import { ChartBar, Sparkles, Trash2 } from "lucide-react";
 import type { AriaRole } from "react";
 import { useId, useState } from "react";
 import {
@@ -58,7 +58,7 @@ interface Feature {
   value: string;
   label: string;
   description: string;
-  icon: icons.LucideIcon;
+  icon: icons.TablerIcon;
 }
 
 const features: Feature[] = [
@@ -66,25 +66,25 @@ const features: Feature[] = [
     value: "analytics",
     label: "Analytics",
     description: "Usage and retention",
-    icon: icons.ChartBar,
+    icon: icons.IconChartBar,
   },
   {
     value: "alerts",
     label: "Alerts",
     description: "Email and push",
-    icon: icons.Bell,
+    icon: icons.IconBell,
   },
   {
     value: "exports",
     label: "Exports",
     description: "CSV and JSON",
-    icon: icons.Download,
+    icon: icons.IconDownload,
   },
   {
     value: "api",
     label: "API access",
     description: "Keys and webhooks",
-    icon: icons.Code,
+    icon: icons.IconCode,
   },
 ];
 
@@ -220,7 +220,7 @@ function CountedCardGrid() {
               }}
             >
               <CheckboxCardSlot>
-                <feature.icon />
+                <feature.icon aria-hidden />
               </CheckboxCardSlot>
               <CheckboxCardLabel>{feature.label}</CheckboxCardLabel>
               <CheckboxCardCheck />
@@ -674,19 +674,19 @@ export default function CheckboxExamples() {
         code={`
           <div className="grid max-w-56 gap-3">
             <CheckboxCard value="retention" defaultChecked>
-              <CheckboxCardSlot><ChartBar /></CheckboxCardSlot>
+              <CheckboxCardSlot><IconChartBar aria-hidden /></CheckboxCardSlot>
               <CheckboxCardLabel>Retention and funnel reports</CheckboxCardLabel>
               <CheckboxCardCheck />
             </CheckboxCard>
             <CheckboxCard value="usage" defaultChecked>
-              <CheckboxCardSlot><ChartBar /></CheckboxCardSlot>
+              <CheckboxCardSlot><IconChartBar aria-hidden /></CheckboxCardSlot>
               <CheckboxCardLabel $truncate={false}>
                 Usage and adoption reports
               </CheckboxCardLabel>
               <CheckboxCardCheck />
             </CheckboxCard>
             <CheckboxCard value="exports" defaultChecked>
-              <CheckboxCardSlot><ChartBar /></CheckboxCardSlot>
+              <CheckboxCardSlot><IconChartBar aria-hidden /></CheckboxCardSlot>
               <CheckboxCardLabel className="basis-full">
                 Scheduled exports
               </CheckboxCardLabel>
@@ -698,14 +698,14 @@ export default function CheckboxExamples() {
         <div className="grid max-w-56 gap-3">
           <CheckboxCard value="retention" defaultChecked>
             <CheckboxCardSlot>
-              <ChartBar />
+              <IconChartBar aria-hidden />
             </CheckboxCardSlot>
             <CheckboxCardLabel>Retention and funnel reports</CheckboxCardLabel>
             <CheckboxCardCheck />
           </CheckboxCard>
           <CheckboxCard value="usage" defaultChecked>
             <CheckboxCardSlot>
-              <ChartBar />
+              <IconChartBar aria-hidden />
             </CheckboxCardSlot>
             <CheckboxCardLabel $truncate={false}>
               Usage and adoption reports
@@ -714,7 +714,7 @@ export default function CheckboxExamples() {
           </CheckboxCard>
           <CheckboxCard value="exports" defaultChecked>
             <CheckboxCardSlot>
-              <ChartBar />
+              <IconChartBar aria-hidden />
             </CheckboxCardSlot>
             <CheckboxCardLabel className="basis-full">
               Scheduled exports
@@ -765,7 +765,7 @@ export default function CheckboxExamples() {
             <CheckboxCardGrid $minItemSize="14rem">
               <CheckboxCard value="analytics" $orientation="vertical" $p={4}>
                 <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <ChartBar />
+                  <IconChartBar aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>Analytics</CheckboxCardLabel>
@@ -775,7 +775,7 @@ export default function CheckboxExamples() {
               </CheckboxCard>
               <CheckboxCard value="alerts" defaultChecked $orientation="vertical" $p={4}>
                 <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <Bell />
+                  <IconBell aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>Alerts</CheckboxCardLabel>
@@ -785,7 +785,7 @@ export default function CheckboxExamples() {
               </CheckboxCard>
               <CheckboxCard value="exports" $orientation="vertical" $p={4}>
                 <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <Download />
+                  <IconDownload aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>Exports</CheckboxCardLabel>
@@ -795,7 +795,7 @@ export default function CheckboxExamples() {
               </CheckboxCard>
               <CheckboxCard value="api" $orientation="vertical" $p={4}>
                 <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <Code />
+                  <IconCode aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>API access</CheckboxCardLabel>
@@ -823,7 +823,7 @@ export default function CheckboxExamples() {
                   $mix={20}
                   $rounded="lg"
                 >
-                  <feature.icon />
+                  <feature.icon aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>{feature.label}</CheckboxCardLabel>
@@ -845,7 +845,7 @@ export default function CheckboxExamples() {
         code={`
           <CheckboxCard value="reports" $orientation="vertical" $p={4}>
             <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-              <FileChartColumn />
+              <IconFileAnalytics aria-hidden />
             </CheckboxCardSlot>
             <CheckboxCardContent>
               <CheckboxCardLabelRow>
@@ -874,7 +874,7 @@ export default function CheckboxExamples() {
               $mix={20}
               $rounded="lg"
             >
-              <icons.FileChartColumn />
+              <icons.IconFileAnalytics aria-hidden />
             </CheckboxCardSlot>
             <CheckboxCardContent>
               <CheckboxCardLabelRow>
@@ -901,7 +901,7 @@ export default function CheckboxExamples() {
               $mix={20}
               $rounded="lg"
             >
-              <icons.ShieldCheck />
+              <icons.IconShieldCheck aria-hidden />
             </CheckboxCardSlot>
             <CheckboxCardContent>
               <CheckboxCardLabelRow>
@@ -927,14 +927,14 @@ export default function CheckboxExamples() {
             <CheckboxCardGrid $minItemSize="11rem">
               <CheckboxCard value="analytics" checked>
                 <CheckboxCardSlot>
-                  <ChartBar />
+                  <IconChartBar aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>Analytics</CheckboxCardLabel>
                 <CheckboxCardCheck />
               </CheckboxCard>
               <CheckboxCard value="alerts" checked={false}>
                 <CheckboxCardSlot>
-                  <Bell />
+                  <IconBell aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>Alerts</CheckboxCardLabel>
                 <CheckboxCardCheck />
@@ -954,28 +954,28 @@ export default function CheckboxExamples() {
             <CheckboxCardGrid>
               <CheckboxCard value="analytics" defaultChecked>
                 <CheckboxCardSlot>
-                  <ChartBar />
+                  <IconChartBar aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>Analytics</CheckboxCardLabel>
                 <CheckboxCardCheck $floating />
               </CheckboxCard>
               <CheckboxCard value="alerts">
                 <CheckboxCardSlot>
-                  <Bell />
+                  <IconBell aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>Alerts</CheckboxCardLabel>
                 <CheckboxCardCheck $floating />
               </CheckboxCard>
               <CheckboxCard value="exports">
                 <CheckboxCardSlot>
-                  <Download />
+                  <IconDownload aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>Exports</CheckboxCardLabel>
                 <CheckboxCardCheck $floating />
               </CheckboxCard>
               <CheckboxCard value="api" defaultChecked>
                 <CheckboxCardSlot>
-                  <Code />
+                  <IconCode aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>API access</CheckboxCardLabel>
                 <CheckboxCardCheck $floating />
@@ -993,7 +993,7 @@ export default function CheckboxExamples() {
                 defaultChecked={index === 0 || index === features.length - 1}
               >
                 <CheckboxCardSlot>
-                  <feature.icon />
+                  <feature.icon aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>{feature.label}</CheckboxCardLabel>
                 <CheckboxCardCheck $floating />
@@ -1016,14 +1016,14 @@ export default function CheckboxExamples() {
             <CheckboxCardGrid>
               <CheckboxCard value="analytics" defaultChecked>
                 <CheckboxCardSlot>
-                  <ChartBar />
+                  <IconChartBar aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>Analytics</CheckboxCardLabel>
                 <span aria-hidden {...cornerCheck.jsx()} />
               </CheckboxCard>
               <CheckboxCard value="alerts">
                 <CheckboxCardSlot>
-                  <Bell />
+                  <IconBell aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>Alerts</CheckboxCardLabel>
                 <span aria-hidden {...cornerCheck.jsx()} />
@@ -1041,7 +1041,7 @@ export default function CheckboxExamples() {
                 defaultChecked={index === 0}
               >
                 <CheckboxCardSlot>
-                  <feature.icon />
+                  <feature.icon aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>{feature.label}</CheckboxCardLabel>
                 <span aria-hidden {...cornerCheck.jsx()} />
@@ -1073,7 +1073,7 @@ export default function CheckboxExamples() {
         code={`
           <CheckboxCard value="starred" defaultChecked>
             <CheckboxCardCheck>
-              <Star />
+              <IconStar aria-hidden />
             </CheckboxCardCheck>
             <CheckboxCardLabel>Starred</CheckboxCardLabel>
           </CheckboxCard>
@@ -1081,7 +1081,7 @@ export default function CheckboxExamples() {
       >
         <CheckboxCard value="starred" defaultChecked>
           <CheckboxCardCheck>
-            <icons.Star />
+            <icons.IconStar aria-hidden />
           </CheckboxCardCheck>
           <CheckboxCardLabel>Starred</CheckboxCardLabel>
         </CheckboxCard>
@@ -1409,7 +1409,7 @@ export default function CheckboxExamples() {
             <CheckboxList $gap={0}>
               <CheckboxCard value="chairs" defaultChecked $kind="row" $strike>
                 <CheckboxCardSlot aria-hidden>
-                  <ArmchairIcon />
+                  <IconArmchair />
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>Set out the chairs</CheckboxCardLabel>
                 <CheckboxCardCheck />
@@ -1423,7 +1423,7 @@ export default function CheckboxExamples() {
             {taskRows.map(({ label, description, ...props }) => (
               <CheckboxCard key={label} value={label} $kind="row" {...props}>
                 <CheckboxCardSlot aria-hidden>
-                  <icons.Armchair />
+                  <icons.IconArmchair />
                 </CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>{label}</CheckboxCardLabel>
@@ -1606,7 +1606,7 @@ export default function CheckboxExamples() {
               <CheckboxCardGrid $minItemSize="12rem">
                 <CheckboxCard value="analytics" $orientation="vertical" $p={4}>
                   <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                    <ChartBar />
+                    <IconChartBar aria-hidden />
                   </CheckboxCardSlot>
                   <CheckboxCardContent>
                     <CheckboxCardLabel>التحليلات</CheckboxCardLabel>
@@ -1629,7 +1629,7 @@ export default function CheckboxExamples() {
                   $mix={20}
                   $rounded="lg"
                 >
-                  <ChartBar />
+                  <IconChartBar aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>التحليلات</CheckboxCardLabel>
@@ -1653,13 +1653,13 @@ export default function CheckboxExamples() {
             <CheckboxCardGrid $minItemSize="12rem">
               <CheckboxCard value="pro" $orientation="vertical" $p={4}>
                 <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <ChartBar />
+                  <IconChartBar aria-hidden />
                 </CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>Pro</CheckboxCardLabel>
                   <Badge $layer="brand">
                     <BadgeSlot>
-                      <Sparkles />
+                      <IconSparkles aria-hidden />
                     </BadgeSlot>
                     <BadgeLabel>Recommended</BadgeLabel>
                   </Badge>
@@ -1668,11 +1668,11 @@ export default function CheckboxExamples() {
               </CheckboxCard>
               <CheckboxCard value="team" $orientation="vertical" $p={4}>
                 <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <ChartBar />
+                  <IconChartBar aria-hidden />
                 </CheckboxCardSlot>
                 <Badge $layer="brand">
                   <BadgeSlot>
-                    <Sparkles />
+                    <IconSparkles aria-hidden />
                   </BadgeSlot>
                   <BadgeLabel>Popular</BadgeLabel>
                 </Badge>
@@ -1685,7 +1685,7 @@ export default function CheckboxExamples() {
           </CheckboxGroup>
           <Badge $layer="brand">
             <BadgeSlot>
-              <Sparkles />
+              <IconSparkles aria-hidden />
             </BadgeSlot>
             <BadgeLabel>Recommended</BadgeLabel>
           </Badge>
@@ -1700,13 +1700,13 @@ export default function CheckboxExamples() {
                 $mix={20}
                 $rounded="lg"
               >
-                <ChartBar />
+                <IconChartBar aria-hidden />
               </CheckboxCardSlot>
               <CheckboxCardContent>
                 <CheckboxCardLabel>Pro</CheckboxCardLabel>
                 <Badge $layer="brand">
                   <BadgeSlot>
-                    <Sparkles />
+                    <IconSparkles aria-hidden />
                   </BadgeSlot>
                   <BadgeLabel>Recommended</BadgeLabel>
                 </Badge>
@@ -1720,11 +1720,11 @@ export default function CheckboxExamples() {
                 $mix={20}
                 $rounded="lg"
               >
-                <ChartBar />
+                <IconChartBar aria-hidden />
               </CheckboxCardSlot>
               <Badge $layer="brand">
                 <BadgeSlot>
-                  <Sparkles />
+                  <IconSparkles aria-hidden />
                 </BadgeSlot>
                 <BadgeLabel>Popular</BadgeLabel>
               </Badge>
@@ -1739,7 +1739,7 @@ export default function CheckboxExamples() {
         <div className="flex">
           <Badge $layer="brand">
             <BadgeSlot>
-              <Sparkles />
+              <IconSparkles aria-hidden />
             </BadgeSlot>
             <BadgeLabel>Recommended</BadgeLabel>
           </Badge>
@@ -1871,7 +1871,7 @@ export default function CheckboxExamples() {
                 </CheckboxField>
               </fieldset>
               <CheckboxCard value="backups" aria-disabled>
-                <CheckboxCardSlot><Trash2 /></CheckboxCardSlot>
+                <CheckboxCardSlot><IconTrash aria-hidden /></CheckboxCardSlot>
                 <CheckboxCardContent>
                   <CheckboxCardLabel>Delete backups</CheckboxCardLabel>
                   <CheckboxCardDescription>…</CheckboxCardDescription>
@@ -1908,7 +1908,7 @@ export default function CheckboxExamples() {
             </fieldset>
             <CheckboxCard value="backups" aria-disabled>
               <CheckboxCardSlot>
-                <Trash2 />
+                <IconTrash aria-hidden />
               </CheckboxCardSlot>
               <CheckboxCardContent>
                 <CheckboxCardLabel>Delete backups</CheckboxCardLabel>

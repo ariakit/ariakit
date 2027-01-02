@@ -12,7 +12,7 @@ import {
   SliderLabel,
   SliderValueInput,
 } from "@ariakit/ui/components/slider.ariakit.react";
-import { Minus, Plus } from "lucide-react";
+import { IconMinus, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 
 const min = 1;
@@ -41,7 +41,7 @@ export default function Example() {
             onClick={() => setGuests(guests - 1)}
           >
             <ButtonSlot>
-              <Minus />
+              <IconMinus aria-hidden />
             </ButtonSlot>
           </Button>
         </InputSlot>
@@ -55,7 +55,7 @@ export default function Example() {
             onClick={() => setGuests(guests + 1)}
           >
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
           </Button>
         </InputSlot>

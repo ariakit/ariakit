@@ -12,7 +12,7 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { PlusIcon } from "lucide-react";
+import { IconPlus } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Choice, Range } from "../controls.react.tsx";
 import {
@@ -83,7 +83,7 @@ export default function ButtonPaddingDetail() {
               >
                 {content !== "text" && (
                   <ButtonSlot>
-                    <PlusIcon />
+                    <IconPlus aria-hidden />
                   </ButtonSlot>
                 )}
                 {content !== "icon" && (

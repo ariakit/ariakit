@@ -15,8 +15,8 @@ import {
 } from "@ariakit/react-components/hovercard/utils/polygon";
 import { hovercard } from "@ariakit/ui/styles/hovercard";
 import { link } from "@ariakit/ui/styles/link";
+import { IconPointer } from "@tabler/icons-react";
 import { cx } from "clava";
-import { MousePointer2Icon } from "lucide-react";
 import type { PointerEvent } from "react";
 import { useCallback, useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
@@ -304,7 +304,8 @@ function Overlay(props: OverlayProps) {
         {labels[place]}
       </Tag>
       {!hasPointer && (
-        <MousePointer2Icon
+        <IconPointer
+          aria-hidden
           className="absolute size-5 fill-(--ak-layer)"
           style={{ left: mouse.x - 4, top: mouse.y - 4 }}
         />

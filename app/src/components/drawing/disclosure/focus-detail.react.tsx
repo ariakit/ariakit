@@ -18,7 +18,7 @@ import {
   disclosureContentBody,
 } from "@ariakit/ui/styles/disclosure";
 import { link } from "@ariakit/ui/styles/link";
-import { ChevronDownIcon } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Switch } from "../controls.react.tsx";
 import {
@@ -140,7 +140,7 @@ export default function DisclosureFocusDetail() {
       <span
         {...disclosureChevron.jsx({ $direction: "down", $position: "end" })}
       >
-        <ChevronDownIcon />
+        <IconChevronDown aria-hidden />
       </span>
     </ak.Disclosure>
   );

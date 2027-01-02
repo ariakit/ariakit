@@ -5,12 +5,12 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
 import {
-  DownloadIcon,
-  EyeIcon,
-  HeartIcon,
-  Share2Icon,
-  SparklesIcon,
-} from "lucide-react";
+  IconDownload,
+  IconEye,
+  IconHeart,
+  IconShare,
+  IconSparkles,
+} from "@tabler/icons-react";
 
 export default function Example() {
   return (
@@ -19,7 +19,7 @@ export default function Example() {
       <Tooltip text="Download the PDF">
         <Button $lightnessPush>
           <ButtonSlot>
-            <DownloadIcon />
+            <IconDownload aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Download</ButtonLabel>
         </Button>
@@ -28,7 +28,7 @@ export default function Example() {
       <Tooltip text="Open a preview" $invert={false}>
         <Button $lightnessPush>
           <ButtonSlot>
-            <EyeIcon />
+            <IconEye aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Preview</ButtonLabel>
         </Button>
@@ -37,7 +37,7 @@ export default function Example() {
       <Tooltip text="Available on the Pro plan" $layer="brand">
         <Button $lightnessPush>
           <ButtonSlot>
-            <SparklesIcon />
+            <IconSparkles aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Upgrade</ButtonLabel>
         </Button>
@@ -45,7 +45,7 @@ export default function Example() {
       <Tooltip text="Share with your team" arrow>
         <Button $lightnessPush>
           <ButtonSlot>
-            <Share2Icon />
+            <IconShare aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Share</ButtonLabel>
         </Button>
@@ -53,7 +53,7 @@ export default function Example() {
       <Tooltip text="Add to favorites" $rounded="full">
         <Button $lightnessPush>
           <ButtonSlot>
-            <HeartIcon />
+            <IconHeart aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Favorite</ButtonLabel>
         </Button>

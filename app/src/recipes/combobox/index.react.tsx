@@ -14,7 +14,7 @@ import {
   ComboboxList,
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { ArrowLeftRightIcon } from "lucide-react";
+import { IconArrowsLeftRight } from "@tabler/icons-react";
 import { matchSorter } from "match-sorter";
 import { useDeferredValue, useMemo, useState } from "react";
 
@@ -144,7 +144,7 @@ export default function Example() {
           $rounded="full"
         >
           <ButtonSlot>
-            <ArrowLeftRightIcon />
+            <IconArrowsLeftRight aria-hidden />
           </ButtonSlot>
         </Button>
         <AirportCode airport={findAirport(to)} />

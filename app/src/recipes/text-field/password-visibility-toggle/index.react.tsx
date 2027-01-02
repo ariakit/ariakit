@@ -10,7 +10,7 @@ import {
   InputLabel,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { Eye, EyeOff } from "lucide-react";
+import { IconEye, IconEyeOff } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 export default function Example() {
@@ -39,8 +39,8 @@ export default function Example() {
             onClick={() => setVisible((value) => !value)}
           >
             <ButtonSlot $stack>
-              <Eye data-show={!visible} />
-              <EyeOff data-show={visible} />
+              <IconEye aria-hidden data-show={!visible} />
+              <IconEyeOff aria-hidden data-show={visible} />
             </ButtonSlot>
           </Button>
         </InputSlot>

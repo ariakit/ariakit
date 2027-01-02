@@ -5,21 +5,52 @@ import {
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import {
-  CalendarDays,
-  ChartPie,
-  FileText,
-  FolderKanban,
-  LayoutDashboard,
-} from "lucide-react";
+  IconCalendarMonth,
+  IconCalendarMonthFilled,
+  IconChartPie,
+  IconChartPieFilled,
+  IconFileText,
+  IconFileTextFilled,
+  IconLayoutDashboard,
+  IconLayoutDashboardFilled,
+  IconLayoutKanban,
+  IconLayoutKanbanFilled,
+} from "@tabler/icons-react";
 import { useLocation } from "react-router";
 import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
 
 const links = [
-  { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-  { label: "Projects", path: "/projects", icon: FolderKanban, count: 12 },
-  { label: "Calendar", path: "/calendar", icon: CalendarDays },
-  { label: "Documents", path: "/documents", icon: FileText },
-  { label: "Analytics", path: "/analytics", icon: ChartPie },
+  {
+    label: "Dashboard",
+    path: "/dashboard",
+    icon: IconLayoutDashboard,
+    currentIcon: IconLayoutDashboardFilled,
+  },
+  {
+    label: "Projects",
+    path: "/projects",
+    icon: IconLayoutKanban,
+    currentIcon: IconLayoutKanbanFilled,
+    count: 12,
+  },
+  {
+    label: "Calendar",
+    path: "/calendar",
+    icon: IconCalendarMonth,
+    currentIcon: IconCalendarMonthFilled,
+  },
+  {
+    label: "Documents",
+    path: "/documents",
+    icon: IconFileText,
+    currentIcon: IconFileTextFilled,
+  },
+  {
+    label: "Analytics",
+    path: "/analytics",
+    icon: IconChartPie,
+    currentIcon: IconChartPieFilled,
+  },
 ];
 
 function WorkspaceNav() {
@@ -45,7 +76,11 @@ function WorkspaceNav() {
             $text={isCurrent ? "brand" : undefined}
           >
             <NavSlot>
-              <link.icon />
+              {isCurrent ? (
+                <link.currentIcon aria-hidden />
+              ) : (
+                <link.icon aria-hidden />
+              )}
             </NavSlot>
             <NavLinkLabel
               $text={isCurrent ? "brand" : undefined}

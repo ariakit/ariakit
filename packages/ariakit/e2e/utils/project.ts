@@ -28,7 +28,9 @@ export interface CreateProjectParams {
   path: string;
   /** False for a project without any npm package that our files need. */
   hasPackages?: boolean;
-  /** More packages, such as a formatter. */
+  /** More packages, such as the ones of another version of our files. */
+  dependencies?: Record<string, string>;
+  /** More packages for development, such as a formatter. */
   devDependencies?: Record<string, string>;
 }
 
@@ -47,11 +49,13 @@ export async function createProject({
   kind,
   path,
   hasPackages = true,
+  dependencies,
   devDependencies,
 }: CreateProjectParams): Promise<Project> {
   const templates = join(rootPath, "packages/ariakit/fixtures/projects");
   cpSync(join(templates, kind), path, { recursive: true });
   const packageJson = readPackageJson(path);
+  Object.assign(packageJson.dependencies, dependencies);
   if (hasPackages) {
     const { manifest } = readVersion("second");
     Object.assign(packageJson.dependencies, manifest.packages);

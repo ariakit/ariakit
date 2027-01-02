@@ -11,7 +11,7 @@ import {
 } from "@ariakit/ui/components/hovercard.ariakit.react";
 import { hovercard, hovercardDisclosure } from "@ariakit/ui/styles/hovercard";
 import { link } from "@ariakit/ui/styles/link";
-import { ChevronDownIcon } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 
 export default function Example() {
   return (
@@ -28,7 +28,7 @@ export default function Example() {
           {...hovercardDisclosure.jsx()}
         >
           <ButtonSlot>
-            <ChevronDownIcon />
+            <IconChevronDown aria-hidden />
           </ButtonSlot>
         </HovercardDisclosure>
       </div>

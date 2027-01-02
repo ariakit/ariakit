@@ -13,7 +13,7 @@ import {
   BadgeLabel,
   BadgeSlot,
 } from "@ariakit/ui/components/badge.ariakit.react";
-import { CircleCheckIcon } from "lucide-react";
+import { IconCircleCheck } from "@tabler/icons-react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
 
@@ -54,7 +54,7 @@ export default function BadgeAnatomyFigure() {
       <div className="flex justify-center text-2xl">
         <Badge data-part="Badge" $layer="success">
           <BadgeSlot data-part="BadgeSlot">
-            <CircleCheckIcon />
+            <IconCircleCheck aria-hidden />
           </BadgeSlot>
           <BadgeLabel data-part="BadgeLabel">Published</BadgeLabel>
         </Badge>

@@ -13,7 +13,7 @@ import {
   InputField,
   InputLabel,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { CheckIcon, LoaderCircleIcon, SaveIcon } from "lucide-react";
+import { IconCheck, IconDeviceFloppy, IconLoader2 } from "@tabler/icons-react";
 import { useEffect, useId, useState } from "react";
 
 const messages = {
@@ -84,12 +84,12 @@ export default function Example() {
           accessibleWhenDisabled
         >
           <ButtonSlot $stack aria-hidden>
-            <SaveIcon data-show={status === "idle"} />
-            <LoaderCircleIcon
+            <IconDeviceFloppy data-show={status === "idle"} />
+            <IconLoader2
               data-show={saving}
               className="motion-safe:animate-spin"
             />
-            <CheckIcon data-show={status === "saved"} />
+            <IconCheck data-show={status === "saved"} />
           </ButtonSlot>
           <ButtonLabel $stack>
             <span data-show={status === "idle"}>Save changes</span>

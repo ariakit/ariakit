@@ -31,7 +31,7 @@ import type {
   TagControlProps,
   TagProps,
 } from "@ariakit/ui/components/tag.ariakit.react";
-import { FileText, ListFilter, X } from "lucide-react";
+import { IconFileText, IconFilter2, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import {
   Example,
@@ -131,7 +131,7 @@ export default function TagExamples() {
         title="Square parts"
         description="The corners of the avatar and of a mark with a fill follow the corners of the tag, with the same space around both."
         code={`
-          <Tag remove={{ $lightnessOffset: true, children: <X /> }}>
+          <Tag remove={{ $lightnessOffset: true, children: <IconX aria-hidden /> }}>
             <TagSlot $kind="box">
               <Avatar $rounded="md" $forceRounded={false}>…</Avatar>
             </TagSlot>
@@ -148,7 +148,10 @@ export default function TagExamples() {
             $forceRounded
             defaultValues={["Maya Chen", "Omar Reyes"]}
             getTagProps={(value) => ({
-              remove: { $lightnessOffset: true, children: <X /> },
+              remove: {
+                $lightnessOffset: true,
+                children: <IconX aria-hidden />,
+              },
               children: (
                 <>
                   <TagSlot $kind="box">
@@ -202,7 +205,7 @@ export default function TagExamples() {
             defaultValues={["open", "in progress", "design", "docs"]}
             start={
               <InputSlot aria-hidden $ink={60}>
-                <ListFilter />
+                <IconFilter2 />
               </InputSlot>
             }
           />
@@ -231,7 +234,7 @@ export default function TagExamples() {
         description="The keys still remove the tag."
         code={`
           <Tag remove={false}>
-            <TagSlot><FileText /></TagSlot>
+            <TagSlot><IconFileText aria-hidden /></TagSlot>
             <TagText>…</TagText>
           </Tag>
         `}
@@ -245,7 +248,7 @@ export default function TagExamples() {
               children: (
                 <>
                   <TagSlot aria-hidden>
-                    <FileText />
+                    <IconFileText />
                   </TagSlot>
                   <TagText>{value}</TagText>
                 </>

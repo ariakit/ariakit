@@ -19,8 +19,8 @@ import {
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
+import { IconArrowRight } from "@tabler/icons-react";
 import { cx } from "clava";
-import { ArrowRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ComponentRecipePromptProps } from "#app/components/component-recipe-prompt.react.tsx";
 import { ComponentRecipePrompt } from "#app/components/component-recipe-prompt.react.tsx";
@@ -261,7 +261,7 @@ export function ComponentRecipes({
         >
           <ButtonLabel>All recipes</ButtonLabel>
           <ButtonSlot>
-            <ArrowRightIcon />
+            <IconArrowRight aria-hidden />
           </ButtonSlot>
         </Button>
       </div>

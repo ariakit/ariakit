@@ -10,7 +10,11 @@ import {
   HeadingLevel,
 } from "@ariakit/ui/components/heading.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
-import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconArrowUpRight,
+} from "@tabler/icons-react";
 
 export default function Example() {
   return (
@@ -29,7 +33,7 @@ export default function Example() {
             <Button render={<a href="#dashboard" />} $layer="brand">
               <ButtonLabel>Open dashboard</ButtonLabel>
               <ButtonSlot aria-hidden className="rtl:-scale-x-100">
-                <ArrowUpRightIcon />
+                <IconArrowUpRight />
               </ButtonSlot>
             </Button>
             <Button render={<a href="#api-reference" />} $lightnessPush>
@@ -48,7 +52,7 @@ export default function Example() {
                 >
                   <ButtonLabel>All examples</ButtonLabel>
                   <ButtonSlot aria-hidden className="rtl:-scale-x-100">
-                    <ArrowRightIcon />
+                    <IconArrowRight />
                   </ButtonSlot>
                 </Button>
               </div>
@@ -72,7 +76,7 @@ export default function Example() {
               $p={3}
             >
               <ButtonSlot aria-hidden className="self-center rtl:-scale-x-100">
-                <ArrowLeftIcon />
+                <IconArrowLeft />
               </ButtonSlot>
               <ButtonContent className="flex-1">
                 <ButtonDescription>Previous</ButtonDescription>
@@ -90,7 +94,7 @@ export default function Example() {
                 <ButtonLabel className="text-end">Rate limits</ButtonLabel>
               </ButtonContent>
               <ButtonSlot aria-hidden className="self-center rtl:-scale-x-100">
-                <ArrowRightIcon />
+                <IconArrowRight />
               </ButtonSlot>
             </Button>
           </nav>

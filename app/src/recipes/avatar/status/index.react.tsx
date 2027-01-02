@@ -4,7 +4,7 @@ import {
   AvatarImage,
   AvatarSlot,
 } from "@ariakit/ui/components/avatar.ariakit.react";
-import { Check, Clock, Minus, X } from "lucide-react";
+import { IconCheck, IconClock, IconMinus, IconX } from "@tabler/icons-react";
 import { getPhoto } from "../../photos.ts";
 
 type Status = "available" | "away" | "busy" | "offline";
@@ -53,27 +53,27 @@ function StatusSlot({ status }: { status: Status }) {
   if (status === "available") {
     return (
       <AvatarSlot $layer="success">
-        <Check strokeWidth={4} />
+        <IconCheck aria-hidden stroke={4} />
       </AvatarSlot>
     );
   }
   if (status === "away") {
     return (
       <AvatarSlot $layer="warning">
-        <Clock strokeWidth={4} />
+        <IconClock aria-hidden stroke={4} />
       </AvatarSlot>
     );
   }
   if (status === "busy") {
     return (
       <AvatarSlot $layer="danger">
-        <Minus strokeWidth={4} />
+        <IconMinus aria-hidden stroke={4} />
       </AvatarSlot>
     );
   }
   return (
     <AvatarSlot $layer="canvas" $contrast={40}>
-      <X strokeWidth={4} />
+      <IconX aria-hidden stroke={4} />
     </AvatarSlot>
   );
 }

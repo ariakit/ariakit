@@ -29,7 +29,12 @@ import {
 } from "@ariakit/ui/components/disclosure.ariakit.react";
 import type { DisclosureButtonLabelProps } from "@ariakit/ui/components/disclosure.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { CreditCard, Folder, Settings, Users } from "lucide-react";
+import {
+  IconCreditCard,
+  IconFolder,
+  IconSettings,
+  IconUsers,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 import {
   Example,
@@ -204,7 +209,7 @@ function DisclosureExplicitLabels() {
           description: "Members waiting for access",
           children: (
             <DisclosureButtonSlot>
-              <Users />
+              <IconUsers aria-hidden />
             </DisclosureButtonSlot>
           ),
         }}
@@ -294,7 +299,7 @@ export default function DisclosureExamples() {
 
           <Disclosure defaultOpen button={
             <DisclosureButton
-              icon={<Users />}
+              icon={<IconUsers aria-hidden />}
               label={<CustomLabel id="workspace-members-label">Workspace members</CustomLabel>}
               description="People with access to this workspace"
             >
@@ -311,7 +316,7 @@ export default function DisclosureExamples() {
           defaultOpen
           button={
             <DisclosureButton
-              icon={<Users />}
+              icon={<IconUsers aria-hidden />}
               label={
                 <CustomLabel id="workspace-members-label">
                   Workspace members
@@ -458,7 +463,7 @@ export default function DisclosureExamples() {
         description="An icon comes before the label. The open content aligns with the label, and the chevron moves to the end of the row."
         stretch
         code={`
-          <Disclosure $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton icon={<Settings />}>Settings</DisclosureButton>}>
+          <Disclosure $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton icon={<IconSettings aria-hidden />}>Settings</DisclosureButton>}>
             …
           </Disclosure>
         `}
@@ -469,7 +474,9 @@ export default function DisclosureExamples() {
           $p={3}
           defaultOpen
           button={
-            <DisclosureButton icon={<Settings />}>Settings</DisclosureButton>
+            <DisclosureButton icon={<IconSettings aria-hidden />}>
+              Settings
+            </DisclosureButton>
           }
         >
           <p>Choose a language, a time zone and a date format.</p>
@@ -481,7 +488,7 @@ export default function DisclosureExamples() {
         description="Secondary text under the label. The label names the button, and the text under it describes the button."
         stretch
         code={`
-          <Disclosure $border $rounded="xl" $p={3} button={<DisclosureButton icon={<CreditCard />} description="…">Billing</DisclosureButton>}>
+          <Disclosure $border $rounded="xl" $p={3} button={<DisclosureButton icon={<IconCreditCard aria-hidden />} description="…">Billing</DisclosureButton>}>
             …
           </Disclosure>
         `}
@@ -492,7 +499,7 @@ export default function DisclosureExamples() {
           $p={3}
           button={
             <DisclosureButton
-              icon={<CreditCard />}
+              icon={<IconCreditCard aria-hidden />}
               description="Manage the cards on this account"
             >
               Billing
@@ -508,7 +515,7 @@ export default function DisclosureExamples() {
         description="A larger icon moves the label and the open content farther from the start of the row."
         stretch
         code={`
-          <Disclosure $iconSize={8} $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton icon={<Users />} description="…">Members</DisclosureButton>}>
+          <Disclosure $iconSize={8} $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton icon={<IconUsers aria-hidden />} description="…">Members</DisclosureButton>}>
             …
           </Disclosure>
         `}
@@ -521,7 +528,7 @@ export default function DisclosureExamples() {
           defaultOpen
           button={
             <DisclosureButton
-              icon={<Users />}
+              icon={<IconUsers aria-hidden />}
               description="Invite people and manage roles"
             >
               Members
@@ -537,7 +544,7 @@ export default function DisclosureExamples() {
         description="The button text is smaller than the text of the disclosure, with the same line height. The button and the open content read the icon size and the indentation of the disclosure, so the content starts under the label after an icon, and where the button content starts with an indentation."
         stretch
         code={`
-          <Disclosure $iconSize={8} $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton icon={<Users />} className="text-xs/[1.5rem]">Members</DisclosureButton>}>
+          <Disclosure $iconSize={8} $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton icon={<IconUsers aria-hidden />} className="text-xs/[1.5rem]">Members</DisclosureButton>}>
             …
           </Disclosure>
           <Disclosure $indent={6} $border $rounded="xl" $p={3} defaultOpen button={<DisclosureButton className="text-xs/[1.5rem]">Invoices</DisclosureButton>}>
@@ -553,7 +560,10 @@ export default function DisclosureExamples() {
             $p={3}
             defaultOpen
             button={
-              <DisclosureButton icon={<Users />} className="text-xs/[1.5rem]">
+              <DisclosureButton
+                icon={<IconUsers aria-hidden />}
+                className="text-xs/[1.5rem]"
+              >
                 Members
               </DisclosureButton>
             }
@@ -776,7 +786,7 @@ export default function DisclosureExamples() {
         description="A disclosure inside the content of another starts again: it does not take the icon indent or the icon size of the outer one."
         stretch
         code={`
-          <Disclosure $border $rounded="xl" $p={4} defaultOpen button={<DisclosureButton icon={<Folder />}>Workspace</DisclosureButton>}>
+          <Disclosure $border $rounded="xl" $p={4} defaultOpen button={<DisclosureButton icon={<IconFolder aria-hidden />}>Workspace</DisclosureButton>}>
             …
             <Disclosure $border button="Archived files" defaultOpen>
               …
@@ -790,7 +800,9 @@ export default function DisclosureExamples() {
           $p={4}
           defaultOpen
           button={
-            <DisclosureButton icon={<Folder />}>Workspace</DisclosureButton>
+            <DisclosureButton icon={<IconFolder aria-hidden />}>
+              Workspace
+            </DisclosureButton>
           }
           content={{ body: { className: "grid gap-3" } }}
         >

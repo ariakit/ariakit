@@ -4,7 +4,7 @@ import {
   AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
-import { Bot } from "lucide-react";
+import { IconRobot } from "@tabler/icons-react";
 import { getPhoto } from "../../photos.ts";
 
 export default function Example() {
@@ -35,7 +35,7 @@ export default function Example() {
       </li>
       <li className="flex items-center gap-3">
         <Avatar $layer="brand" $hue="magenta" $rounded="lg">
-          <Bot />
+          <IconRobot aria-hidden />
         </Avatar>
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">Release helper</p>

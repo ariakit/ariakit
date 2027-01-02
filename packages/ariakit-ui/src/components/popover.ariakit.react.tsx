@@ -1,7 +1,7 @@
 import * as ak from "@ariakit/react";
+import { IconX } from "@tabler/icons-react";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
-import { XIcon } from "lucide-react";
 import { useMemo } from "react";
 import type { ComponentProps, HTMLAttributes } from "react";
 import { hasContent } from "../react-utils/create-render.react.ts";
@@ -211,7 +211,7 @@ export function PopoverDismiss({ children, ...props }: PopoverDismissProps) {
     >
       {iconOnly ? (
         <ButtonSlot>
-          <XIcon />
+          <IconX aria-hidden />
         </ButtonSlot>
       ) : (
         children

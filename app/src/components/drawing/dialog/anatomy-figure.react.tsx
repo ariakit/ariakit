@@ -21,7 +21,7 @@ import {
   DialogProvider,
   DialogScroller,
 } from "@ariakit/ui/components/dialog.ariakit.react";
-import { ScrollTextIcon } from "lucide-react";
+import { IconClipboardList } from "@tabler/icons-react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import {
   Anatomy,
@@ -156,7 +156,7 @@ export default function DialogAnatomyFigure() {
                 $size="xl"
                 $rowSpan={2}
               >
-                <ScrollTextIcon />
+                <IconClipboardList aria-hidden />
               </DialogHeaderSlot>
               <DialogHeaderContent data-part="DialogHeaderContent">
                 <DialogHeading data-part="DialogHeading">

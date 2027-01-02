@@ -16,7 +16,7 @@ import {
   DialogDisclosure,
   DialogProvider,
 } from "@ariakit/ui/components/dialog.ariakit.react";
-import { ChevronDown, TextAlignEnd } from "lucide-react";
+import { IconAlignRight, IconChevronDown } from "@tabler/icons-react";
 import type { MouseEvent, ReactElement, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { AppNavigation } from "#app/components/app-navigation.react.tsx";
@@ -115,7 +115,10 @@ export function AppMenu({ title, ...props }: AppMenuProps) {
             )}
           </span>
           <ButtonSlot>
-            <ChevronDown className="transition-[rotate] duration-200 group-aria-expanded/menu:rotate-180 motion-reduce:transition-none" />
+            <IconChevronDown
+              aria-hidden
+              className="transition-[rotate] duration-200 group-aria-expanded/menu:rotate-180 motion-reduce:transition-none"
+            />
           </ButtonSlot>
         </Button>
       }
@@ -135,7 +138,7 @@ export function AppTocMenu(props: AppTocData) {
       button={
         <Button $p={1.5} aria-label="On this page">
           <ButtonSlot>
-            <TextAlignEnd />
+            <IconAlignRight aria-hidden />
           </ButtonSlot>
         </Button>
       }

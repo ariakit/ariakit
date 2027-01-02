@@ -12,7 +12,7 @@ import {
   Skeleton,
   SkeletonLine,
 } from "@ariakit/ui/components/skeleton.ariakit.react";
-import { RotateCw } from "lucide-react";
+import { IconRotateClockwise } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 
 const ancestors = [
@@ -58,7 +58,7 @@ export default function Example() {
         onClick={() => setRequestId((id) => id + 1)}
       >
         <ButtonSlot>
-          <RotateCw />
+          <IconRotateClockwise aria-hidden />
         </ButtonSlot>
         <ButtonLabel>Reload</ButtonLabel>
       </Button>

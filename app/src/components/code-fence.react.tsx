@@ -12,7 +12,7 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { CopyButton } from "@ariakit/ui/components/copy-button.ariakit.react";
-import { ChevronUpIcon } from "lucide-react";
+import { IconChevronUp } from "@tabler/icons-react";
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import useLocalStorageState from "use-local-storage-state";
@@ -88,7 +88,7 @@ const collapseBox = (
   >
     <ButtonLabel>Show fewer lines</ButtonLabel>
     <ButtonSlot>
-      <ChevronUpIcon />
+      <IconChevronUp aria-hidden />
     </ButtonSlot>
     <Crosshair />
   </CodeBlockCollapse>

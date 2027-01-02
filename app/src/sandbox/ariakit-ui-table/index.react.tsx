@@ -26,7 +26,7 @@ import {
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
-import { Pencil } from "lucide-react";
+import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -477,7 +477,7 @@ const pinnedEndRows: TableRows<ActionColumn> = [
     actions: (
       <Button aria-label={`Edit ${entry.component}`} $p={1}>
         <ButtonSlot>
-          <Pencil />
+          <IconPencil aria-hidden />
         </ButtonSlot>
       </Button>
     ),
@@ -749,7 +749,7 @@ function CellSlots() {
               <TableCellSlot $kind="box" $aspect="square">
                 <Button $p={1} aria-label={`Edit ${row.component}`}>
                   <ButtonSlot>
-                    <Pencil />
+                    <IconPencil aria-hidden />
                   </ButtonSlot>
                 </Button>
               </TableCellSlot>
@@ -1286,7 +1286,7 @@ export default function TableExamples() {
               action: (
                 <Button $size="xs">
                   <ButtonSlot>
-                    <Pencil />
+                    <IconPencil aria-hidden />
                   </ButtonSlot>
                   Edit header
                 </Button>
@@ -1298,7 +1298,7 @@ export default function TableExamples() {
               action: (
                 <Button $size="xs">
                   <ButtonSlot>
-                    <Pencil />
+                    <IconPencil aria-hidden />
                   </ButtonSlot>
                   Edit row
                 </Button>
@@ -1522,7 +1522,7 @@ export default function TableExamples() {
                 <TableCell $sticky="end" $fit>
                   <Button $p={1}>
                     <ButtonSlot>
-                      <Pencil />
+                      <IconPencil aria-hidden />
                     </ButtonSlot>
                   </Button>
                 </TableCell>
@@ -1560,7 +1560,7 @@ export default function TableExamples() {
                   <TableCell $sticky="end" $fit>
                     <Button $p={1}>
                       <ButtonSlot>
-                        <Pencil />
+                        <IconPencil aria-hidden />
                       </ButtonSlot>
                     </Button>
                   </TableCell>
@@ -1571,7 +1571,7 @@ export default function TableExamples() {
                   <TableCell $sticky="end" $fit>
                     <Button $p={1}>
                       <ButtonSlot>
-                        <Pencil />
+                        <IconPencil aria-hidden />
                       </ButtonSlot>
                     </Button>
                   </TableCell>
@@ -1603,7 +1603,7 @@ export default function TableExamples() {
                 <TableCell $sticky="end" $fit>
                   <Button aria-label="تعديل Button" $p={1}>
                     <ButtonSlot>
-                      <Pencil />
+                      <IconPencil aria-hidden />
                     </ButtonSlot>
                   </Button>
                 </TableCell>
@@ -1614,7 +1614,7 @@ export default function TableExamples() {
                 <TableCell $sticky="end" $fit>
                   <Button aria-label="تعديل Tabs" $p={1}>
                     <ButtonSlot>
-                      <Pencil />
+                      <IconPencil aria-hidden />
                     </ButtonSlot>
                   </Button>
                 </TableCell>

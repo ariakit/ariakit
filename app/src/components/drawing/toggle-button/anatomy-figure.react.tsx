@@ -15,7 +15,7 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { RepeatIcon, ShuffleIcon } from "lucide-react";
+import { IconArrowsShuffle, IconRepeat } from "@tabler/icons-react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
 
@@ -72,13 +72,13 @@ export default function ToggleButtonAnatomyFigure() {
       >
         <Button data-part="Button" aria-pressed $layer $selectedInvert>
           <ButtonSlot data-part="ButtonSlot">
-            <ShuffleIcon />
+            <IconArrowsShuffle aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Shuffle</ButtonLabel>
         </Button>
         <Button aria-pressed={false} $layer $selectedInvert>
           <ButtonSlot>
-            <RepeatIcon />
+            <IconRepeat aria-hidden />
           </ButtonSlot>
           <ButtonLabel data-part="ButtonLabel">Loop</ButtonLabel>
         </Button>

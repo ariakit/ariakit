@@ -12,7 +12,7 @@ import {
   Button,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { BellIcon } from "lucide-react";
+import { IconBell } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
 import {
@@ -68,7 +68,7 @@ export default function ButtonCountDetail() {
                 $rounded={`${radius}rem`}
               >
                 <ButtonSlot>
-                  <BellIcon />
+                  <IconBell aria-hidden />
                 </ButtonSlot>
                 <ButtonSlot $kind="box" $floating aria-hidden>
                   <Badge $kind="solid" $layer="danger" $round>

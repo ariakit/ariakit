@@ -41,19 +41,19 @@ import {
   ShellSidebarBody,
 } from "@ariakit/ui/components/shell.ariakit.react";
 import {
-  Bell,
-  ChartBar,
-  Hash,
-  Hexagon,
-  Inbox,
-  LayoutDashboard,
-  MessageSquare,
-  PanelLeft,
-  PanelRight,
-  SendHorizontal,
-  Settings,
-  Users,
-} from "lucide-react";
+  IconBell,
+  IconChartBar,
+  IconHash,
+  IconHexagon,
+  IconInbox,
+  IconLayoutDashboard,
+  IconLayoutSidebar,
+  IconLayoutSidebarRight,
+  IconMessage,
+  IconSend2,
+  IconSettings,
+  IconUsers,
+} from "@tabler/icons-react";
 import { createContext, useContext, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { AreasScenario } from "./areas.react.tsx";
@@ -162,7 +162,7 @@ function Brand({ children = "Ariakit UI" }: { children?: ReactNode }) {
       tabIndex={0}
       className="flex items-center gap-2 font-semibold whitespace-nowrap no-underline"
     >
-      <Hexagon strokeWidth={1.5} className="size-5" />
+      <IconHexagon aria-hidden stroke={1.5} className="size-5" />
       {children}
     </Link>
   );
@@ -296,7 +296,7 @@ function DocsScenario() {
             onClick={() => setNavigationOpen((open) => !open)}
           >
             <ButtonSlot>
-              <PanelLeft />
+              <IconLayoutSidebar aria-hidden />
             </ButtonSlot>
           </Button>
           <Brand />
@@ -319,7 +319,7 @@ function DocsScenario() {
             onClick={() => setContentsOpen((open) => !open)}
           >
             <ButtonSlot>
-              <PanelRight />
+              <IconLayoutSidebarRight aria-hidden />
             </ButtonSlot>
           </Button>
           <ScenarioControls />
@@ -438,11 +438,11 @@ const metrics = [
 ];
 
 const workspaceLinks = [
-  { title: "Overview", icon: LayoutDashboard },
-  { title: "Analytics", icon: ChartBar },
-  { title: "Inbox", icon: Inbox },
-  { title: "Members", icon: Users },
-  { title: "Settings", icon: Settings },
+  { title: "Overview", icon: IconLayoutDashboard },
+  { title: "Analytics", icon: IconChartBar },
+  { title: "Inbox", icon: IconInbox },
+  { title: "Members", icon: IconUsers },
+  { title: "Settings", icon: IconSettings },
 ];
 
 /**
@@ -477,7 +477,7 @@ function DashboardScenario() {
                 aria-current={index === 0 ? "page" : undefined}
               >
                 <NavSlot>
-                  <link.icon strokeWidth={1.5} />
+                  <link.icon aria-hidden stroke={1.5} />
                 </NavSlot>
                 {link.title}
               </NavLink>
@@ -495,7 +495,7 @@ function DashboardScenario() {
               onClick={() => setWorkspaceOpen((open) => !open)}
             >
               <ButtonSlot>
-                <PanelLeft />
+                <IconLayoutSidebar aria-hidden />
               </ButtonSlot>
             </Button>
           </ShellStart>
@@ -511,7 +511,7 @@ function DashboardScenario() {
               onClick={() => setDetailsOpen((open) => !open)}
             >
               <ButtonSlot>
-                <PanelRight />
+                <IconLayoutSidebarRight aria-hidden />
               </ButtonSlot>
             </Button>
             <ScenarioControls />
@@ -596,7 +596,7 @@ function ChatScenario() {
             onClick={() => setChannelsOpen((open) => !open)}
           >
             <ButtonSlot>
-              <Hash />
+              <IconHash aria-hidden />
             </ButtonSlot>
           </Button>
           <ak.Heading className="font-medium">general</ak.Heading>
@@ -610,7 +610,7 @@ function ChatScenario() {
             onClick={() => setMembersOpen((open) => !open)}
           >
             <ButtonSlot>
-              <Users />
+              <IconUsers aria-hidden />
             </ButtonSlot>
           </Button>
           <ScenarioControls />
@@ -650,7 +650,7 @@ function ChatScenario() {
                 aria-current={index === 0 ? "page" : undefined}
               >
                 <NavSlot>
-                  <Hash strokeWidth={1.5} />
+                  <IconHash aria-hidden stroke={1.5} />
                 </NavSlot>
                 {channel}
               </NavLink>
@@ -679,7 +679,7 @@ function ChatScenario() {
             />
             <Button type="submit" $layer="brand">
               <ButtonSlot>
-                <SendHorizontal />
+                <IconSend2 aria-hidden />
               </ButtonSlot>
               Send
             </Button>
@@ -701,7 +701,7 @@ function ChatScenario() {
           <ul className="mt-2 grid gap-2 text-sm">
             {["Bruno", "Claire", "Victor", "Ruth", "Tim"].map((member) => (
               <li key={member} className="flex items-center gap-2">
-                <MessageSquare className="size-4" strokeWidth={1.5} />
+                <IconMessage aria-hidden className="size-4" stroke={1.5} />
                 {member}
               </li>
             ))}
@@ -751,7 +751,7 @@ function SettingsScenario() {
           >
             {open ? (
               <ButtonSlot>
-                <PanelLeft />
+                <IconLayoutSidebar aria-hidden />
               </ButtonSlot>
             ) : (
               "Sections"
@@ -762,7 +762,7 @@ function SettingsScenario() {
         <ShellEnd $shrink>
           <Button aria-label="Notifications">
             <ButtonSlot>
-              <Bell />
+              <IconBell aria-hidden />
             </ButtonSlot>
           </Button>
           <ScenarioControls />

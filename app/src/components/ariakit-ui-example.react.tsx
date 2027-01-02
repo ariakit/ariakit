@@ -18,8 +18,8 @@ import {
   PopoverHeading,
   PopoverProvider,
 } from "@ariakit/ui/components/popover.ariakit.react";
+import { IconInfoCircle } from "@tabler/icons-react";
 import { cx } from "clava";
-import { Info } from "lucide-react";
 import { useId } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { dedent } from "#app/lib/string.ts";
@@ -148,7 +148,7 @@ function ExampleInfo({ title, description, code }: ExampleInfoProps) {
     <PopoverProvider placement="bottom-end">
       <PopoverDisclosure aria-label="More info" className="-my-1 -me-2">
         <ButtonSlot>
-          <Info />
+          <IconInfoCircle aria-hidden />
         </ButtonSlot>
       </PopoverDisclosure>
       {/*

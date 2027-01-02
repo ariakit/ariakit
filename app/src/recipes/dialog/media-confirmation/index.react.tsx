@@ -9,7 +9,7 @@ import {
   DialogHeading,
   DialogProvider,
 } from "@ariakit/ui/components/dialog.ariakit.react";
-import { ArchiveIcon } from "lucide-react";
+import { IconArchive } from "@tabler/icons-react";
 import { useState } from "react";
 
 export default function Example() {
@@ -34,7 +34,7 @@ export default function Example() {
               description. */}
           <DialogHeader>
             <DialogHeaderSlot $lightnessOffset={2} $size="xl" $rowSpan={2}>
-              <ArchiveIcon strokeWidth={1.5} />
+              <IconArchive aria-hidden stroke={1.5} />
             </DialogHeaderSlot>
             <DialogHeaderContent>
               <DialogHeading>Archive 3 projects?</DialogHeading>

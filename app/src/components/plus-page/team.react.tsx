@@ -32,7 +32,7 @@ import {
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { Pencil } from "lucide-react";
+import { IconPencil } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { TEAM_SIZE } from "#app/lib/license.ts";
@@ -135,7 +135,7 @@ export function TeamTitle({ team, lead }: TeamTitleProps) {
       onClick={() => setEditing(true)}
     >
       <ButtonSlot>
-        <Pencil />
+        <IconPencil aria-hidden />
       </ButtonSlot>
       <ButtonLabel>
         Rename<span className="sr-only"> the team</span>
