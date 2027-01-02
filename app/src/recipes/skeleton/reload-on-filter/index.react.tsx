@@ -77,10 +77,11 @@ const orders: Order[] = [
 
 const filters = ["All", "Paid", "Pending", "Refunded"] as const;
 
+// Only a status that people have to act on has a color, so it stands out.
 const statusColors = {
-  Paid: "success",
+  Paid: undefined,
   Pending: "warning",
-  Refunded: "danger",
+  Refunded: undefined,
 } as const;
 
 // One placeholder row for each row of a full page of results.
