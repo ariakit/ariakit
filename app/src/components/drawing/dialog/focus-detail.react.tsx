@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import * as ak from "@ariakit/react";
+import { DialogClose } from "@ariakit/ui/components/dialog.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
 import {
-  dialogClose,
   dialogDescription,
   dialogDisclosure,
   dialogHeading,
@@ -176,7 +176,7 @@ export default function DialogFocusDetail() {
                       <p {...dialogDescription.jsx()}>Everyone can read it.</p>
                     )}
                   </div>
-                  <ak.DialogDismiss {...dialogClose.jsx()} />
+                  <DialogClose />
                 </div>
                 <ak.Focusable
                   autoFocus={autoFocus}

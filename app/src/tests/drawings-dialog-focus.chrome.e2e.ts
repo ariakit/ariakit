@@ -202,3 +202,12 @@ for (const width of [1280, 320]) {
     }
   });
 }
+
+test("the close button of the dialog drawing is square", async ({ page }) => {
+  const { control, dismiss } = await showDialogDrawing(page);
+  await control.press("Enter");
+  await expect(dismiss).toBeFocused();
+  const box = await dismiss.boundingBox();
+  expect(box?.width).toBeGreaterThan(0);
+  expect(box?.width).toBeCloseTo(box?.height ?? 0, 0);
+});
