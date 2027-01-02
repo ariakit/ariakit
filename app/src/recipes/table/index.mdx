@@ -8,6 +8,7 @@ import TableAnatomyFigure from "#app/components/drawing/table/anatomy-figure.rea
 import CellDetail from "#app/components/drawing/table/cell-detail.react.tsx";
 import ColumnsFigure from "#app/components/drawing/table/columns-figure.react.tsx";
 import GutterDetail from "#app/components/drawing/table/gutter-detail.react.tsx";
+import HeadersDetail from "#app/components/drawing/table/headers-detail.react.tsx";
 import TableNumericDetail from "#app/components/drawing/table/numeric-detail.react.tsx";
 
 ## Anatomy
@@ -136,10 +137,14 @@ In the Expandable Rows example, the details are a row of their own, and their ce
 
 ## Accessibility
 
+A value in a table says little without its headers. So with each cell, a screen reader can read the header of its column and the header of its row. Choose a row, and turn off `header="row"` to see what’s missing. Each screen reader has its own words and order.
+
+<HeadersDetail client:visible />
+
 - **Name:** give each table a name with `aria-label`, with `aria-labelledby` and a heading, or with `caption`. A caption is a part of the table, so it scrolls sideways with the columns. A heading above the table stays in place.
-- **Row headers:** set `header="row"` on the cell that names its row. A screen reader can then read it with the other cells, such as the name of a person with their role.
+- **Row headers:** set `header="row"` on the cell that names its row, such as the name of a person. The cells in the head are column headers already.
 - **Sorting:** screen readers don’t announce a new `aria-sort`. Say the new order in a status message, and the new range of rows after a change of the page, as the Sortable Columns with Pagination example does.
-- **Selection:** a table that people only read needs no role. In the Row Selection with Bulk Actions example, people act on the cells, so it has the `grid` role from the Ariakit `Composite` components. The [grid](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) is one tab stop, and the arrow keys move between its cells. `selected` on a `TableRow` sets `aria-selected`.
+- **Selection:** a table that people only read needs no role. In the Row Selection with Bulk Actions example, people act on the cells, so it has the `grid` role from the [Composite](/react/components/composite/) components. The [grid](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) is one tab stop, and the arrow keys move between its cells. `selected` on a `TableRow` sets `aria-selected`.
 - **Icons:** an icon without text, such as one for a priority, needs a visually hidden label. An icon next to its text takes `aria-hidden`.
 - **Rows that open:** name each button after its row, such as “Details of 8f3a2c1”.
 - **Loading:** set `aria-busy` on the table while it loads, and say it in a live region. Give an error message the `alert` role.

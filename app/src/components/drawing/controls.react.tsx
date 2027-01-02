@@ -144,7 +144,9 @@ export function Switch({ label, checked, onChange }: SwitchProps) {
       $mark="switch"
       checked={checked}
       onChange={(event) => onChange(event.currentTarget.checked)}
-      className="text-sm"
+      // The whole field toggles the switch, so it takes only the width of the
+      // switch and its label, also in a grid.
+      className="w-fit text-sm"
     >
       <CheckboxLabel>{label}</CheckboxLabel>
     </CheckboxField>

@@ -5,6 +5,7 @@ icon: info
 ---
 
 import CalloutEmphasisDetail from "#app/components/drawing/callout/emphasis-detail.react.tsx";
+import CalloutHeardDetail from "#app/components/drawing/callout/heard-detail.react.tsx";
 import CalloutIconDetail from "#app/components/drawing/callout/icon-detail.react.tsx";
 
 ## The icon sits in the corner
@@ -33,6 +34,9 @@ A page with many callouts hides the one that matters. Use one or two for what ma
 
 ## Accessibility
 
-- **Type:** some people can’t see the color or the icon, so the word, such as “Warning”, is always in the text. Screen readers also read it when you write your own `CalloutTitle` or hide the title. Put the title directly in the callout. In a fragment or in another component, the callout doesn’t find it, and shows its default title too.
-- **Heading:** the title is a paragraph. When a callout starts a section of the page, pass `render={<h3 />}` to `CalloutTitle`.
+Some people can’t see the color or the icon, so the default title is the word of the type, such as “Warning”. When you write your own title or hide the title, only screen readers get the word. Each screen reader has its own words and order.
+
+<CalloutHeardDetail client:visible />
+
+- **Title:** put `CalloutTitle` directly in the callout. In a fragment or in another component, the callout doesn’t find it, and shows its default title too.
 - **New messages:** screen readers don’t announce a callout that appears after an action, such as the errors of a form. Put that message in a live region, such as an element with `role="status"`, or in an alert dialog.

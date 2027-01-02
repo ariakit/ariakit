@@ -61,4 +61,4 @@ A badge has slots too. Put an icon in a `BadgeSlot`, and the text beside it in a
 - **Status:** write it as a word. The color alone says nothing to people who can’t see it.
 - **Icon:** when it only repeats the word, set `aria-hidden` on its slot.
 - **Forced colors:** the fill goes away there, so the badge gets a border. `$border={false}` also removes that one.
-- **Count in a toggle button:** the name of the button should stay the same when the count changes. Put the count in `aria-description`, hide the badge with `aria-hidden`, and let `aria-pressed` say whether the button is on.
+- **Count in a toggle button:** the name of the button should stay the same when the count changes. Put the count in `aria-description`, hide the badge with `aria-hidden`, and let `aria-pressed` say whether the button is on. The drawing in [Toggle Button](/react/recipes/toggle-button/#accessibility) shows what a screen reader gets from such a button.

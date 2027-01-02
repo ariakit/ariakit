@@ -5,6 +5,7 @@ icon: message-square-text
 
 import ComponentExample from "#app/components/component-example.astro";
 import PopoverAnatomyFigure from "#app/components/drawing/popover/anatomy-figure.react.tsx";
+import PopoverFocusDetail from "#app/components/drawing/popover/focus-detail.react.tsx";
 import PopoverPositionDetail from "#app/components/drawing/popover/position-detail.react.tsx";
 import PopoverScrollAreaDetail from "#app/components/drawing/popover/scroll-area-detail.react.tsx";
 import P1, { source as s1 } from "./form/preview.astro";
@@ -59,7 +60,11 @@ On a phone, a popover can cover most of the page. Set `modal` to `true` there, s
 
 ## Accessibility
 
-- **Name:** a popover has the `dialog` role, and `PopoverHeading` gives it its name. If it has no visible title, set `aria-label` on it. `PopoverDescription` adds a description.
-- **Button:** `PopoverDisclosure` tells assistive technologies that it opens a dialog, and whether the dialog is open.
-- **Focus:** when the popover opens, focus moves to the first control in it. The Escape key closes it and moves focus back to the button. When focus moves to another part of the page, the popover closes too.
+A popover has the `dialog` role. `PopoverHeading` gives it its name, and `PopoverDescription` its description. `PopoverDisclosure` tells screen readers that it opens a dialog, and whether the dialog is open.
+
+When the popover opens, focus moves to the first control in it. The Escape key closes it and moves focus back to the button. When focus moves to another part of the page, the popover closes too. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<PopoverFocusDetail client:visible />
+
+- **No visible title:** without a `PopoverHeading`, set `aria-label` on the popover.
 - **Close button:** put a `PopoverDismiss` in the popover, because not everyone has an Escape key or knows that a click outside works.

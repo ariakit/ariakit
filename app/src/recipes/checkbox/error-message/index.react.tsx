@@ -57,15 +57,16 @@ export default function Example() {
         />
       </InputField>
       <div className="grid gap-2">
-        {/* The error describes the checkbox, and aria-invalid stays only while
-            the error shows. */}
+        {/* The error describes the checkbox only while it shows. Without an
+            error, aria-invalid is false, because Chrome calls an unchecked
+            required checkbox invalid when the attribute is missing. */}
         <CheckboxField
           ref={termsRef}
           name="terms"
           required
           checked={agreed}
           onChange={(event) => setAgreed(event.target.checked)}
-          aria-invalid={invalid || undefined}
+          aria-invalid={invalid}
           aria-describedby={invalid ? errorId : undefined}
         >
           I agree to the terms of service

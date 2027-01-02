@@ -12,6 +12,11 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  expectBrowserHeard,
+  getHeard,
+  showHeardDrawing,
+} from "./drawings-heard.e2e-helper.ts";
+import {
   expectReadableLabels,
   getLabels,
   showDrawing,
@@ -173,5 +178,98 @@ for (const fontSize of [16, 20]) {
       await card.getByRole("radio", { name }).check();
       await expectReadableLabels(page, card, 1);
     }
+  });
+}
+
+/** Reads the boxes of the outlines of a drawing, rounded, on the page. */
+function getOutlines(figure: Locator) {
+  return figure.locator("svg rect").evaluateAll((outlines) =>
+    outlines.map((outline) => {
+      const { x, y, width, height } = outline.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round);
+    }),
+  );
+}
+
+for (const [width, fontSize] of [
+  [1280, 16],
+  // The lines need a second row here.
+  [900, 16],
+  [320, 16],
+  [320, 20],
+  [320, 24],
+] as const) {
+  test(`the headers drawing marks the headers of the cell at ${width}px with ${fontSize}px text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, "/react/recipes/table/");
+    await page.addStyleTag({
+      content: `html { font-size: ${fontSize}px !important }`,
+    });
+    const figure = await showHeardDrawing(page, "headers of a table cell");
+    const result = figure.getByRole("status");
+    const sort = figure.getByRole("button", { name: "Files" });
+    const files = figure.getByRole("columnheader", { name: "Files" });
+    const getHeight = () =>
+      figure.evaluate((element) => element.getBoundingClientRect().height);
+    const expectMarked = async (name: string, count: string) => {
+      const row = figure.getByRole("row").filter({ hasText: name });
+      const member = row.getByRole("rowheader");
+      const cell = row.getByRole("cell", { name: count });
+      await expect
+        .poll(async () => {
+          const boxes = await Promise.all(
+            [files, member, cell].map((locator) => locator.boundingBox()),
+          );
+          const outlines = await getOutlines(figure);
+          return boxes.map((box, index) => {
+            const outline = outlines[index];
+            if (!box || !outline) return false;
+            const values = [box.x, box.y, box.width, box.height];
+            return values.every(
+              (value, side) => Math.abs(value - (outline[side] ?? 0)) <= 2,
+            );
+          });
+        })
+        .toEqual([true, true, true]);
+    };
+
+    await expect(result).toContainText("says what 8 is", { timeout: 15_000 });
+    await expectMarked("Omar", "8");
+    const lines = [
+      ["Files", "column header", "sorted descending"],
+      ["Omar", "row header"],
+      ["8", "cell"],
+    ];
+    await expect.poll(() => getHeard(figure)).toEqual(lines);
+    const omar = figure.getByRole("row").filter({ hasText: "Omar" });
+    const parts = [files, omar.getByRole("rowheader"), omar.getByRole("cell")];
+    for (const [index, part] of parts.entries()) {
+      await expectBrowserHeard(part, lines[index] ?? []);
+    }
+    const height = await getHeight();
+
+    await figure.getByRole("radio", { name: "Maya" }).check();
+    await expect(result).toContainText("says what 12 is");
+    await expectMarked("Maya", "12");
+
+    // The marks follow the cell when its row moves.
+    await sort.click();
+    await expect(figure.getByRole("row").last()).toContainText("Maya");
+    await expectMarked("Maya", "12");
+    await expect
+      .poll(async () => (await getHeard(figure))[0])
+      .toEqual(["Files", "column header", "sorted ascending"]);
+    expect(await getHeight()).toBe(height);
+
+    await figure.getByRole("switch", { name: "header" }).uncheck();
+    await expect(result).toContainText("nothing says whose files they are");
+    await expect.poll(() => getOutlines(figure)).toHaveLength(2);
+    await expect
+      .poll(async () => (await getHeard(figure)).slice(1))
+      .toEqual([["12", "cell"]]);
+    await expect(figure.getByRole("rowheader")).toHaveCount(0);
+    expect(await getHeight()).toBe(height);
   });
 }

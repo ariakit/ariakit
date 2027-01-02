@@ -17,10 +17,11 @@ import {
   DrawingControls,
   DrawingStatus,
 } from "../drawing.react.tsx";
-import { formatList } from "../format.ts";
-import { HeardText } from "../heard.react.tsx";
+import { HeardBar, HeardText } from "../heard.react.tsx";
 import { readHeard } from "../heard.ts";
-import { Arrow, Ink, Lines, Outline, Tag } from "../marks.react.tsx";
+import { KeyArrows, KeyCaption, readKeyMoves } from "../key-arrows.react.tsx";
+import type { KeyMoves } from "../key-arrows.react.tsx";
+import { Arrow, Lines, Outline, Tag } from "../marks.react.tsx";
 import { getBox, useMeasure } from "../measure.ts";
 import type { Box } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
@@ -33,25 +34,13 @@ const groceries = {
   Tea: "Green and mint",
 };
 
-/** The space between an arrow and the parts at its ends. */
+/** The space between the arrow of the Tab key and the parts at its ends. */
 const SPACE = 4;
 
 /** The space between the edge of a tab and the mark in it. */
 const INSET = 5;
 
-interface Move {
-  /** The keys that go to the same tab. */
-  keys: string[];
-  name: string;
-  box: Box;
-  /** Whether it's the tab beside the active one. */
-  near: boolean;
-}
-
-interface KeysProps {
-  name: string;
-  active: Box;
-  moves: Move[];
+interface KeysProps extends KeyMoves {
   panel: Box;
   /** The text in the panel, where the arrow of the Tab key ends. */
   text: Box;
@@ -59,36 +48,6 @@ interface KeysProps {
 
 function getTabId(name: string) {
   return `tab-drawing-${name}`;
-}
-
-/** Finds the tabs that the keys go to from the active one. */
-function getMoves(store: ak.TabStore, stage: HTMLElement, active: Element) {
-  const elements = Array.from(stage.querySelectorAll("[role=tab]"));
-  const targets = {
-    Left: store.previous(),
-    Right: store.next(),
-    Home: store.first(),
-    End: store.last(),
-  };
-  const moves = new Map<Element, Move>();
-  for (const [key, id] of Object.entries(targets)) {
-    const element = elements.find((element) => element.id === id);
-    if (!element) continue;
-    if (element === active) continue;
-    const move = moves.get(element);
-    if (move) {
-      move.keys.push(key);
-      continue;
-    }
-    const distance = elements.indexOf(element) - elements.indexOf(active);
-    moves.set(element, {
-      keys: [key],
-      name: element.textContent ?? "",
-      box: getBox(element, stage),
-      near: Math.abs(distance) === 1,
-    });
-  }
-  return Array.from(moves.values());
 }
 
 export default function TabKeysDetail() {
@@ -99,17 +58,15 @@ export default function TabKeysDetail() {
   const store = ak.useTabStore({ defaultSelectedId: getTabId("Bread") });
 
   const drawing = useMeasure(stageRef, (stage) => {
-    const { activeId, selectedId } = store.getState();
-    const active = stage.querySelector(`#${activeId ?? selectedId}`);
+    const moves = readKeyMoves({ store, stage, orientation: "horizontal" });
+    const active = store.item(store.getState().activeId)?.element;
     const list = stage.querySelector("[role=tablist]");
     const panel = stage.querySelector("[role=tabpanel]:not([hidden])");
     const text = panel?.querySelector("[data-part=text]");
-    if (!active || !list || !panel || !text) return null;
+    if (!moves || !active || !list || !panel || !text) return null;
     const inPanel = panel === stage.ownerDocument.activeElement;
     const keys: KeysProps = {
-      name: active.textContent ?? "",
-      active: getBox(active, stage),
-      moves: getMoves(store, stage, active),
+      ...moves,
       panel: getBox(panel, stage),
       text: getBox(text, stage),
     };
@@ -163,17 +120,12 @@ export default function TabKeysDetail() {
             </div>
           </div>
         </Stage>
-        <div className="flex gap-x-3 gap-y-1 border-t border-(--ak-edge) px-3 py-3 text-sm max-sm:flex-col sm:items-center sm:px-4">
-          <span className="ak-ink-70 shrink-0 text-xs">Screen reader</span>
-          {/* On a phone, the list and the tab have a line each. The place of both
-              stays when the focus is in the panel, which has only one. */}
-          <div className="flex min-h-lh min-w-0 flex-wrap content-start gap-x-5 border-(--ak-edge) max-sm:min-h-[2lh] sm:border-s sm:ps-3">
-            {drawing?.heardList && (
-              <HeardText heard={drawing.heardList} quiet />
-            )}
-            {drawing && <HeardText heard={drawing.heard} />}
-          </div>
-        </div>
+        {/* On a phone, the list and the tab have a line each. The place of both
+            stays when the focus is in the panel, which has only one. */}
+        <HeardBar className="max-sm:min-h-[2lh]">
+          {drawing?.heardList && <HeardText heard={drawing.heardList} quiet />}
+          {drawing && <HeardText heard={drawing.heard} />}
+        </HeardBar>
       </DrawingBox>
       <DrawingControls>
         <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -184,22 +136,16 @@ export default function TabKeysDetail() {
           />
           <Switch label="disabled" checked={disabled} onChange={setDisabled} />
         </div>
-        <DrawingStatus>{drawing && <Result {...drawing.keys} />}</DrawingStatus>
+        <DrawingStatus>
+          {drawing && (
+            <KeyCaption
+              {...drawing.keys}
+              others={[{ keys: ["Tab"], name: "the panel" }]}
+            />
+          )}
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
-  );
-}
-
-function Result({ name, moves }: KeysProps) {
-  const ways = moves.map(({ keys, name }, index) => {
-    const verb = keys.length > 1 ? "go to" : "goes to";
-    return `${formatList(keys)} ${index ? "to" : verb} ${name}`;
-  });
-  return (
-    <>
-      From <Ink tone="guide">{name}</Ink>,{" "}
-      {formatList([...ways, "Tab to the panel"])}.
-    </>
   );
 }
 
@@ -207,25 +153,9 @@ function getMiddle(box: Box) {
   return (box.left + box.right) / 2;
 }
 
-function Overlay({ active, moves, panel, text }: KeysProps) {
+function Overlay({ panel, text, ...moves }: KeysProps) {
+  const { active } = moves;
   const middle = getMiddle(active);
-  // The way to a tab beside the active one is below the longer ones, and it
-  // starts further from the middle. So no way crosses another one.
-  const ways = moves.map(({ keys, box, near }) => {
-    const end = getMiddle(box);
-    const start = middle + Math.sign(end - middle) * (near ? 9 : 3);
-    const lane = active.top - (near ? 18 : 44);
-    return {
-      name: keys.join(", "),
-      points: [
-        { x: start, y: active.top - SPACE },
-        { x: start, y: lane },
-        { x: end, y: lane },
-        { x: end, y: active.top - SPACE },
-      ],
-      label: { x: (start + end) / 2, y: lane },
-    };
-  });
   // The label of the Tab key is on the side with more room in the panel.
   const isPastMiddle = middle > getMiddle(panel) + 1;
   return (
@@ -241,9 +171,6 @@ function Overlay({ active, moves, panel, text }: KeysProps) {
           }}
           radius={4}
         />
-        {ways.map(({ name, points }) => (
-          <Arrow key={name} points={points} />
-        ))}
         <Arrow
           points={[
             { x: middle, y: active.bottom + SPACE },
@@ -251,11 +178,7 @@ function Overlay({ active, moves, panel, text }: KeysProps) {
           ]}
         />
       </Lines>
-      {ways.map(({ name, label }) => (
-        <Tag key={name} {...label}>
-          {name}
-        </Tag>
-      ))}
+      <KeyArrows {...moves} />
       <Tag
         x={middle + (isPastMiddle ? -SPACE : SPACE)}
         y={(active.bottom + text.top) / 2}

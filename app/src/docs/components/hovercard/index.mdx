@@ -6,6 +6,7 @@ icon: circle-user
 import ComponentExample from "#app/components/component-example.astro";
 import HovercardAnatomyFigure from "#app/components/drawing/hovercard/anatomy-figure.react.tsx";
 import HovercardAreaDetail from "#app/components/drawing/hovercard/area-detail.react.tsx";
+import HovercardFocusDetail from "#app/components/drawing/hovercard/focus-detail.react.tsx";
 import P1, { source as s1 } from "./keyboard/preview.astro";
 
 ## Anatomy
@@ -68,6 +69,8 @@ A hovercard is a `div`, which HTML doesn’t allow in a `p`. When the link is in
 
 ## Accessibility
 
-- **Name:** a hovercard has the `dialog` role, and `HovercardHeading` gives it its name. If it has no visible title, set `aria-label` on it.
-- **Focus:** when the mouse opens the hovercard, focus stays where it is. When the button opens it, focus moves to the first control in it.
-- **Escape:** this key closes the hovercard, also when the mouse opened it. If the focus was in the hovercard, it moves back to the link.
+A hovercard has the `dialog` role, and `HovercardHeading` gives it its name. If it has no visible title, set `aria-label` on it.
+
+When the mouse opens the hovercard, focus stays where it is. When the button opens it, focus moves to the first control in it. The Escape key closes the hovercard in both cases, and if the focus was in it, moves it back to the link. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<HovercardFocusDetail client:visible />

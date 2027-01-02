@@ -110,9 +110,9 @@ Also open the popup at the side of the select that stays in place. In the Filter
 
 ## Accessibility
 
-The [Select component](/react/components/select/) has the keys, the values, and how a select works in a form.
+The [Select](/react/components/select/) page explains the label of a select, its keys, what screen readers get, and how a select works in a form. The design and the examples of this recipe add these points:
 
-- **Name:** the value doesn’t say what the select is for, such as “Easy” in a filter. Without a visible label, set `aria-label` on both the select and the popup.
+- **Selects without a label:** in a toolbar, the value doesn’t say what the select is for, such as “Easy” in the Filter and Sort a List example. So each select there has an `aria-label`, and its popup has the same one.
 - **Errors:** set `aria-invalid` only while the error shows, and connect the error with `aria-describedby`. When the form can’t be sent, move the focus to the first select with an error, so screen readers read it.
 - **Disabled selects:** say why in a hint. The Tab key skips a disabled select, so the hint must also make sense on its own.
 - **Pictures:** hide a photo or an icon from screen readers when the text beside it says the same. A color alone doesn’t tell a status, so each one in the Icons and Avatars example has its own icon. An option already tells screen readers that it’s selected, so a checkmark needs no name.

@@ -404,6 +404,13 @@ export function getSignInPath(sectionId: string) {
   return withNext(SIGN_IN_PATH, `${path}${search}#${sectionId}`);
 }
 
+/** The page about Ariakit Plus, where a person sees what it has first. */
+function getPlusPath() {
+  // That page has the same cards, and a link to itself would lead nowhere.
+  const isPlusPage = window.location.pathname === ACCOUNT_PATH;
+  return isPlusPage ? CHECKOUT_PATH : ACCOUNT_PATH;
+}
+
 interface RefusalContentProps extends Pick<PlusCodeRefusal, "reason"> {
   sectionId: string;
 }
@@ -420,7 +427,7 @@ function RefusalContent({ reason, sectionId }: RefusalContentProps) {
           {...panelButtonProps}
           $size="sm"
           $lightnessPush
-          render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
+          render={<a href={getPlusPath()} {...newDocumentProps} />}
         >
           Get Ariakit Plus
         </Button>
@@ -832,7 +839,7 @@ function PanelContent({
                   <Button
                     {...panelButtonProps}
                     $layer="brand"
-                    render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
+                    render={<a href={getPlusPath()} {...newDocumentProps} />}
                     className="flex-none"
                   >
                     Get Ariakit Plus
@@ -934,7 +941,7 @@ function PanelScreen({ plus, ...props }: PreviewCardPanelProps) {
         // The access can come after the panel opened with its other parts.
         ref={takeLostFocus}
         headingLevel={props.headingLevel}
-        checkoutPath={CHECKOUT_PATH}
+        plusPath={getPlusPath()}
         signInPath={
           access === "signedOut" ? getSignInPath(props.sectionId) : undefined
         }
