@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Plugin } from "vite";
 import { hasPlusExamples, PLUS_DIR } from "./plus-folder.ts";
 
@@ -47,6 +48,9 @@ function getImportedNames(code: string, source: string) {
  */
 export function missingPlusPlugin(srcDir: string): Plugin {
   const hasPlus = hasPlusExamples(srcDir);
+  // The module has no folder, so Vite would look for `#app` in the package of
+  // its root, which for the browser tests is not the app.
+  const missingPart = join(srcDir, "components/missing-part.react.tsx");
   return {
     name: "ariakit-missing-plus",
     enforce: "pre",
@@ -62,7 +66,7 @@ export function missingPlusPlugin(srcDir: string): Plugin {
       if (!id.startsWith(missingId)) return;
       const names = id.slice(missingId.length).split(",").filter(Boolean);
       const exports = names.map((name) => `MissingPart as ${name}`).join(", ");
-      return `export { ${exports} } from "#app/components/missing-part.react.tsx";`;
+      return `export { ${exports} } from ${JSON.stringify(missingPart)};`;
     },
   };
 }
