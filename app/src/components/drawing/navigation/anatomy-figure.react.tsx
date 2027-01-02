@@ -18,7 +18,11 @@ import {
   NavList,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
-import { ChartBarIcon, HouseIcon, UsersIcon } from "lucide-react";
+import {
+  IconChartPie,
+  IconHomeFilled,
+  IconUserSquareRounded,
+} from "@tabler/icons-react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
 
@@ -98,19 +102,19 @@ export default function NavigationAnatomyFigure() {
               bar={<NavLinkBar data-part="NavLinkBar" />}
             >
               <NavSlot>
-                <HouseIcon />
+                <IconHomeFilled aria-hidden />
               </NavSlot>
               <NavLinkLabel>Home</NavLinkLabel>
             </NavLink>
             <NavLink href="#reports">
               <NavSlot data-part="NavSlot">
-                <ChartBarIcon />
+                <IconChartPie aria-hidden />
               </NavSlot>
               <NavLinkLabel>Reports</NavLinkLabel>
             </NavLink>
             <NavLink href="#team">
               <NavSlot>
-                <UsersIcon />
+                <IconUserSquareRounded aria-hidden />
               </NavSlot>
               <NavLinkLabel data-part="NavLinkLabel">Team</NavLinkLabel>
             </NavLink>

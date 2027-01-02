@@ -9,21 +9,26 @@ import {
   Tooltip,
   TooltipSlot,
 } from "@ariakit/ui/components/tooltip.ariakit.react";
-import type { LucideIcon } from "lucide-react";
-import { BoldIcon, CodeIcon, ItalicIcon, UnderlineIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
+import {
+  IconBold,
+  IconCode,
+  IconItalic,
+  IconUnderline,
+} from "@tabler/icons-react";
 import { useApplePlatform } from "./platform.react.ts";
 
 interface Tool {
   label: string;
   key: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
 }
 
 const tools: Tool[] = [
-  { label: "Bold", key: "B", icon: BoldIcon },
-  { label: "Italic", key: "I", icon: ItalicIcon },
-  { label: "Underline", key: "U", icon: UnderlineIcon },
-  { label: "Code", key: "E", icon: CodeIcon },
+  { label: "Bold", key: "B", icon: IconBold },
+  { label: "Italic", key: "I", icon: IconItalic },
+  { label: "Underline", key: "U", icon: IconUnderline },
+  { label: "Code", key: "E", icon: IconCode },
 ];
 
 export default function Example() {
@@ -57,7 +62,7 @@ export default function Example() {
             }
           >
             <ButtonSlot>
-              <tool.icon />
+              <tool.icon aria-hidden />
             </ButtonSlot>
           </ak.ToolbarItem>
         </Tooltip>

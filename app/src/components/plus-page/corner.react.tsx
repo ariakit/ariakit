@@ -15,7 +15,7 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { popover } from "@ariakit/ui/styles/popover";
-import { ChevronDown } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useState } from "react";
 import { AppPlusLink } from "#app/components/app-plus-link.react.tsx";
 import { Crosshair } from "#app/components/crosshair.react.tsx";
@@ -52,7 +52,7 @@ function PersonMenu({ email, accountHref, changeHref }: PersonMenuProps) {
         </ButtonSlot>
         <ButtonLabel className="ui-shell-max-4xl:hidden">{email}</ButtonLabel>
         <ButtonSlot className="ui-shell-max-4xl:hidden">
-          <ChevronDown />
+          <IconChevronDown aria-hidden />
         </ButtonSlot>
         <Crosshair />
       </Button>

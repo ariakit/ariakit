@@ -27,7 +27,11 @@ import {
   RadioLabel,
   RadioList,
 } from "@ariakit/ui/components/radio.ariakit.react";
-import { CreditCard, Landmark, Wallet } from "lucide-react";
+import {
+  IconBuildingBank,
+  IconCreditCard,
+  IconWallet,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import {
   Example,
@@ -57,19 +61,19 @@ const paymentMethods = [
     value: "card",
     label: "Card",
     description: "Visa, Mastercard, Amex",
-    icon: CreditCard,
+    icon: IconCreditCard,
   },
   {
     value: "wallet",
     label: "Wallet",
     description: "Apple Pay, Google Pay",
-    icon: Wallet,
+    icon: IconWallet,
   },
   {
     value: "bank",
     label: "Bank transfer",
     description: "Two to three days",
-    icon: Landmark,
+    icon: IconBuildingBank,
   },
 ];
 
@@ -514,7 +518,7 @@ export default function RadioExamples() {
             <RadioCardGrid $minItemSize="16rem">
               <RadioCard value="card" $orientation="vertical" $p={4}>
                 <RadioCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <CreditCard />
+                  <IconCreditCard aria-hidden />
                 </RadioCardSlot>
                 <RadioCardContent>
                   <RadioCardLabel>Card</RadioCardLabel>
@@ -524,7 +528,7 @@ export default function RadioExamples() {
               </RadioCard>
               <RadioCard value="wallet" $orientation="vertical" $p={4}>
                 <RadioCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <Wallet />
+                  <IconWallet aria-hidden />
                 </RadioCardSlot>
                 <RadioCardContent>
                   <RadioCardLabel>Wallet</RadioCardLabel>
@@ -534,7 +538,7 @@ export default function RadioExamples() {
               </RadioCard>
               <RadioCard value="bank" $orientation="vertical" $p={4}>
                 <RadioCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-                  <Landmark />
+                  <IconBuildingBank aria-hidden />
                 </RadioCardSlot>
                 <RadioCardContent>
                   <RadioCardLabel>Bank transfer</RadioCardLabel>
@@ -565,7 +569,7 @@ export default function RadioExamples() {
                   $mix={20}
                   $rounded="lg"
                 >
-                  <method.icon />
+                  <method.icon aria-hidden />
                 </RadioCardSlot>
                 <RadioCardContent>
                   <RadioCardLabel>{method.label}</RadioCardLabel>
@@ -638,21 +642,21 @@ export default function RadioExamples() {
             <RadioCardGrid $minItemSize="16rem">
               <RadioCard value="card">
                 <RadioCardSlot>
-                  <CreditCard />
+                  <IconCreditCard aria-hidden />
                 </RadioCardSlot>
                 <RadioCardLabel>Card</RadioCardLabel>
                 <RadioCardCheck $floating />
               </RadioCard>
               <RadioCard value="wallet">
                 <RadioCardSlot>
-                  <Wallet />
+                  <IconWallet aria-hidden />
                 </RadioCardSlot>
                 <RadioCardLabel>Wallet</RadioCardLabel>
                 <RadioCardCheck $floating />
               </RadioCard>
               <RadioCard value="bank">
                 <RadioCardSlot>
-                  <Landmark />
+                  <IconBuildingBank aria-hidden />
                 </RadioCardSlot>
                 <RadioCardLabel>Bank transfer</RadioCardLabel>
                 <RadioCardCheck $floating />
@@ -670,7 +674,7 @@ export default function RadioExamples() {
             {paymentMethods.map((method) => (
               <RadioCard key={method.value} value={method.value}>
                 <RadioCardSlot>
-                  <method.icon />
+                  <method.icon aria-hidden />
                 </RadioCardSlot>
                 <RadioCardLabel>{method.label}</RadioCardLabel>
                 <RadioCardCheck $floating />
@@ -689,19 +693,19 @@ export default function RadioExamples() {
             <RadioCardGrid $minItemSize="16rem">
               <RadioCard value="card">
                 <RadioCardSlot>
-                  <CreditCard />
+                  <IconCreditCard aria-hidden />
                 </RadioCardSlot>
                 <RadioCardLabel>Card</RadioCardLabel>
               </RadioCard>
               <RadioCard value="wallet">
                 <RadioCardSlot>
-                  <Wallet />
+                  <IconWallet aria-hidden />
                 </RadioCardSlot>
                 <RadioCardLabel>Wallet</RadioCardLabel>
               </RadioCard>
               <RadioCard value="bank">
                 <RadioCardSlot>
-                  <Landmark />
+                  <IconBuildingBank aria-hidden />
                 </RadioCardSlot>
                 <RadioCardLabel>Bank transfer</RadioCardLabel>
               </RadioCard>
@@ -718,7 +722,7 @@ export default function RadioExamples() {
             {paymentMethods.map((method) => (
               <RadioCard key={method.value} value={method.value}>
                 <RadioCardSlot>
-                  <method.icon />
+                  <method.icon aria-hidden />
                 </RadioCardSlot>
                 <RadioCardLabel>{method.label}</RadioCardLabel>
               </RadioCard>

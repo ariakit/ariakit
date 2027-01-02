@@ -40,11 +40,11 @@ import type {
   TabsProps,
 } from "@ariakit/ui/components/tabs.ariakit.react";
 import {
-  CalendarDaysIcon,
-  Columns3Icon,
-  LayoutGridIcon,
-  ListIcon,
-} from "lucide-react";
+  IconCalendarMonth,
+  IconColumns3,
+  IconLayoutGrid,
+  IconList,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
@@ -57,10 +57,10 @@ import {
 // show the markup that the server renders.
 
 const views = [
-  { label: "List", Icon: ListIcon },
-  { label: "Grid", Icon: LayoutGridIcon },
-  { label: "Board", Icon: Columns3Icon },
-  { label: "Calendar", Icon: CalendarDaysIcon },
+  { label: "List", Icon: IconList },
+  { label: "Grid", Icon: IconLayoutGrid },
+  { label: "Board", Icon: IconColumns3 },
+  { label: "Calendar", Icon: IconCalendarMonth },
 ];
 
 const periods = ["Day", "Week", "Month", "Quarter", "Year"];

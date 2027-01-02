@@ -5,15 +5,51 @@ import {
   NavLinkLabel,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
-import { ChartBar, House, Inbox, Settings, Users } from "lucide-react";
-import { ExampleRouter, RouterNavLink } from "./router.react.tsx";
+import {
+  IconChartPie,
+  IconChartPieFilled,
+  IconHome,
+  IconHomeFilled,
+  IconInbox,
+  IconInboxFilled,
+  IconSettings,
+  IconSettingsFilled,
+  IconUserSquareRounded,
+  IconUserSquareRoundedFilled,
+} from "@tabler/icons-react";
+import {
+  ExampleRouter,
+  RouterNavIcon,
+  RouterNavLink,
+} from "./router.react.tsx";
 
 const links = [
-  { label: "Home", path: "/home", icon: House },
-  { label: "Inbox", path: "/inbox", icon: Inbox, count: 3 },
-  { label: "Reports", path: "/reports", icon: ChartBar },
-  { label: "Team", path: "/team", icon: Users },
-  { label: "Settings", path: "/settings", icon: Settings },
+  { label: "Home", path: "/home", icon: IconHome, currentIcon: IconHomeFilled },
+  {
+    label: "Inbox",
+    path: "/inbox",
+    icon: IconInbox,
+    currentIcon: IconInboxFilled,
+    count: 3,
+  },
+  {
+    label: "Reports",
+    path: "/reports",
+    icon: IconChartPie,
+    currentIcon: IconChartPieFilled,
+  },
+  {
+    label: "Team",
+    path: "/team",
+    icon: IconUserSquareRounded,
+    currentIcon: IconUserSquareRoundedFilled,
+  },
+  {
+    label: "Settings",
+    path: "/settings",
+    icon: IconSettings,
+    currentIcon: IconSettingsFilled,
+  },
 ];
 
 export default function Example() {
@@ -25,7 +61,11 @@ export default function Example() {
             {/* The floating badge precedes the label, so use a hidden
                 description to announce the count after the label. */}
             <NavSlot className="relative">
-              <link.icon />
+              <RouterNavIcon
+                to={link.path}
+                icon={link.icon}
+                currentIcon={link.currentIcon}
+              />
               {link.count && (
                 <NavSlot $kind="box" $floating aria-hidden>
                   <Badge $kind="solid" $round>

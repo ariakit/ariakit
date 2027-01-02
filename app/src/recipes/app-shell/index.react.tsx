@@ -22,7 +22,7 @@ import {
   ShellSidebar,
   ShellSidebarBody,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import { Hexagon, PanelLeft } from "lucide-react";
+import { IconHexagon, IconLayoutSidebar } from "@tabler/icons-react";
 import { Fragment, useId, useState } from "react";
 
 export default function Example() {
@@ -40,11 +40,11 @@ export default function Example() {
             className="@max-3xl/shell:hidden"
           >
             <ButtonSlot>
-              <PanelLeft />
+              <IconLayoutSidebar aria-hidden />
             </ButtonSlot>
           </Button>
           <a href="#" className="flex items-center gap-2 font-semibold">
-            <Hexagon strokeWidth={1.5} className="size-5" />
+            <IconHexagon aria-hidden stroke={1.5} className="size-5" />
             Acme Docs
           </a>
         </ShellStart>

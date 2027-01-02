@@ -15,7 +15,7 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import { ArrowUpDownIcon, ListFilterIcon } from "lucide-react";
+import { IconArrowsSort, IconFilter2 } from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
@@ -124,13 +124,13 @@ export default function Example() {
           >
             <ComboboxSelect
               aria-label="Difficulty"
-              icon={<ListFilterIcon />}
+              icon={<IconFilter2 aria-hidden />}
               displayValue={getDifficultyText(selected)}
             />
             <ComboboxPopover aria-label="Difficulty">
               {/* The longest text of the button, so the popup keeps its width
                   while people pick. */}
-              <ComboboxSelectSizer icon={<ListFilterIcon />}>
+              <ComboboxSelectSizer icon={<IconFilter2 aria-hidden />}>
                 Any difficulty
               </ComboboxSelectSizer>
               {difficulties.map(({ name }) => (
@@ -152,7 +152,10 @@ export default function Example() {
             setSelectedValue={setSort}
             placement="bottom-end"
           >
-            <ComboboxSelect aria-label="Sort by" icon={<ArrowUpDownIcon />} />
+            <ComboboxSelect
+              aria-label="Sort by"
+              icon={<IconArrowsSort aria-hidden />}
+            />
             <ComboboxPopover aria-label="Sort by">
               {Object.keys(sorts).map((name) => (
                 <ComboboxItem key={name} value={name} checkmark="before" />

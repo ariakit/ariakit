@@ -47,17 +47,17 @@ import {
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
 import {
-  Bell,
-  ChevronRight,
-  CircleUser,
-  Hash,
-  Hexagon,
-  Inbox,
-  LayoutDashboard,
-  PanelLeft,
-  Plus,
-  Star,
-} from "lucide-react";
+  IconBell,
+  IconChevronRight,
+  IconHash,
+  IconHexagon,
+  IconInbox,
+  IconLayoutDashboard,
+  IconLayoutSidebar,
+  IconPlus,
+  IconStar,
+  IconUserCircle,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 type Status = "todo" | "in-progress" | "done";
@@ -275,7 +275,7 @@ export default function Example() {
         <ShellSidebarHeader $p={2}>
           <SlotFrame $p={2} className="font-semibold">
             <SlotFrameSlot $size="lg" aria-hidden>
-              <Hexagon strokeWidth={1.5} />
+              <IconHexagon stroke={1.5} />
             </SlotFrameSlot>
             <SlotFrameText>Acme Studio</SlotFrameText>
           </SlotFrame>
@@ -286,7 +286,7 @@ export default function Example() {
               <NavList>
                 <NavLink href="#inbox">
                   <NavSlot>
-                    <Inbox />
+                    <IconInbox aria-hidden />
                   </NavSlot>
                   <NavLinkLabel>Inbox</NavLinkLabel>
                   <NavSlot $kind="box">
@@ -297,13 +297,13 @@ export default function Example() {
                 </NavLink>
                 <NavLink href="#my-issues">
                   <NavSlot>
-                    <CircleUser />
+                    <IconUserCircle aria-hidden />
                   </NavSlot>
                   <NavLinkLabel>My issues</NavLinkLabel>
                 </NavLink>
                 <NavLink href="#all-issues">
                   <NavSlot>
-                    <LayoutDashboard />
+                    <IconLayoutDashboard aria-hidden />
                   </NavSlot>
                   <NavLinkLabel>All issues</NavLinkLabel>
                 </NavLink>
@@ -342,7 +342,7 @@ export default function Example() {
                 {teams.map((team) => (
                   <NavLink key={team.id} href={`#${team.id}`}>
                     <NavSlot>
-                      <Hash />
+                      <IconHash aria-hidden />
                     </NavSlot>
                     <NavLinkLabel>{team.name}</NavLinkLabel>
                   </NavLink>
@@ -354,7 +354,7 @@ export default function Example() {
         <ShellSidebarFooter $p={4}>
           <Button className="w-full">
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
             <ButtonLabel>New issue</ButtonLabel>
           </Button>
@@ -371,14 +371,14 @@ export default function Example() {
               onClick={toggleSidebar}
             >
               <ButtonSlot>
-                <PanelLeft />
+                <IconLayoutSidebar aria-hidden />
               </ButtonSlot>
             </Button>
             <span className="flex min-w-0 items-center gap-1.5 text-sm">
               <a href="#projects" className="ak-ink-70">
                 Projects
               </a>
-              <ChevronRight
+              <IconChevronRight
                 className="ak-ink-70 size-3.5 shrink-0"
                 aria-hidden
               />
@@ -389,12 +389,12 @@ export default function Example() {
             <ButtonGroup aria-label="Project actions" $p={0}>
               <Button aria-label="Favorite">
                 <ButtonSlot>
-                  <Star />
+                  <IconStar aria-hidden />
                 </ButtonSlot>
               </Button>
               <Button>
                 <ButtonSlot>
-                  <Bell />
+                  <IconBell aria-hidden />
                 </ButtonSlot>
                 <ButtonLabel>Subscribe</ButtonLabel>
               </Button>

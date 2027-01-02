@@ -21,7 +21,7 @@ import {
   ShellMainIntro,
 } from "@ariakit/ui/components/shell.ariakit.react";
 import { Toc, TocLink } from "@ariakit/ui/components/toc.ariakit.react";
-import { ChevronDown } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { Fragment, useState } from "react";
 
 const headings = [
@@ -46,7 +46,7 @@ export default function Example() {
             <PopoverDisclosure>
               <ButtonLabel>{title?.text ?? "On this page"}</ButtonLabel>
               <ButtonSlot>
-                <ChevronDown />
+                <IconChevronDown aria-hidden />
               </ButtonSlot>
             </PopoverDisclosure>
             <Popover aria-label="Table of contents" className="w-72">

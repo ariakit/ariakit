@@ -11,18 +11,24 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import type { ButtonProps } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import type { LucideIcon } from "lucide-react";
-import { BookmarkIcon, HeartIcon, Repeat2Icon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
+import {
+  IconBookmark,
+  IconBookmarkFilled,
+  IconHeart,
+  IconHeartFilled,
+  IconRepeat,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
 interface PostActionProps {
   label: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
   /** The color of the pressed button. */
   color: ButtonProps["$selectedLayer"];
-  /** Fills the icon of the pressed button. The icon needs a closed shape. */
-  filled?: boolean;
+  /** Replaces the icon while the button is pressed. */
+  pressedIcon?: TablerIcon;
   /** How many other people did the same. */
   count?: number;
   defaultPressed?: boolean;
@@ -31,14 +37,15 @@ interface PostActionProps {
 
 function PostAction({
   label,
-  icon: Icon,
+  icon,
   color,
-  filled = false,
+  pressedIcon = icon,
   count,
   defaultPressed = false,
   className,
 }: PostActionProps) {
   const [pressed, setPressed] = useState(defaultPressed);
+  const Icon = pressed ? pressedIcon : icon;
   const total = count == null ? undefined : count + Number(pressed);
   return (
     // The name stays the same, and the description tells the count, which
@@ -53,7 +60,7 @@ function PostAction({
       className={className}
     >
       <ButtonSlot>
-        <Icon fill={filled && pressed ? "currentColor" : "none"} />
+        <Icon aria-hidden />
       </ButtonSlot>
       {total != null && (
         <ButtonLabel className="tabular-nums">{total}</ButtonLabel>
@@ -104,23 +111,23 @@ export default function Example() {
       >
         <PostAction
           label="Like"
-          icon={HeartIcon}
+          icon={IconHeart}
+          pressedIcon={IconHeartFilled}
           color="danger"
-          filled
           count={128}
           defaultPressed
         />
         <PostAction
           label="Repost"
-          icon={Repeat2Icon}
+          icon={IconRepeat}
           color="success"
           count={24}
         />
         <PostAction
           label="Save"
-          icon={BookmarkIcon}
+          icon={IconBookmark}
+          pressedIcon={IconBookmarkFilled}
           color="brand"
-          filled
           defaultPressed
           className="ms-auto"
         />

@@ -48,7 +48,12 @@ import {
   ShellSidebarHeader,
 } from "@ariakit/ui/components/shell.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { Hexagon, Palette, PanelLeft, X } from "lucide-react";
+import {
+  IconHexagon,
+  IconLayoutSidebar,
+  IconPalette,
+  IconX,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 export default function Example() {
@@ -85,7 +90,7 @@ export default function Example() {
               onClick={() => setNavigationOpen((open) => !open)}
             >
               <ButtonSlot>
-                <PanelLeft />
+                <IconLayoutSidebar aria-hidden />
               </ButtonSlot>
             </Button>
             <a href="#" className="flex items-center gap-2 font-semibold">
@@ -95,7 +100,7 @@ export default function Example() {
                 render={<span />}
                 className="flex"
               >
-                <Hexagon strokeWidth={1.5} className="size-5" />
+                <IconHexagon aria-hidden stroke={1.5} className="size-5" />
               </Text>
               Forge UI
             </a>
@@ -132,7 +137,7 @@ export default function Example() {
               }}
             >
               <ButtonSlot>
-                <Palette />
+                <IconPalette aria-hidden />
               </ButtonSlot>
               <ButtonLabel>Customize</ButtonLabel>
             </Button>
@@ -338,7 +343,7 @@ export default function Example() {
             </HeadingLevel>
             <Button aria-label="Close" onClick={closeCustomize}>
               <ButtonSlot>
-                <X />
+                <IconX aria-hidden />
               </ButtonSlot>
             </Button>
           </div>

@@ -20,7 +20,7 @@ import {
   TabSeparator,
   TabSlot,
 } from "@ariakit/ui/components/tabs.ariakit.react";
-import { FileTextIcon, PlusIcon } from "lucide-react";
+import { IconFileText, IconPlus } from "@tabler/icons-react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy, getPadding } from "../anatomy.react.tsx";
 
@@ -129,13 +129,13 @@ export default function TabsAnatomyFigure() {
           <TabList data-part="TabList" aria-label="Notes">
             <Tab data-part="Tab" id="tabs-anatomy-goals">
               <TabSlot data-part="TabSlot">
-                <FileTextIcon />
+                <IconFileText aria-hidden />
               </TabSlot>
               <TabLabel data-part="TabLabel">Goals</TabLabel>
             </Tab>
             <Tab id="tabs-anatomy-team" separator>
               <TabSlot>
-                <FileTextIcon />
+                <IconFileText aria-hidden />
               </TabSlot>
               <TabLabel>Team</TabLabel>
             </Tab>
@@ -144,14 +144,14 @@ export default function TabsAnatomyFigure() {
               separator={<TabSeparator data-part="TabSeparator" />}
             >
               <TabSlot>
-                <FileTextIcon />
+                <IconFileText aria-hidden />
               </TabSlot>
               <TabLabel>Budget</TabLabel>
             </Tab>
           </TabList>
           <TabRowButton data-part="TabRowButton" aria-label="Add a note">
             <TabSlot>
-              <PlusIcon />
+              <IconPlus aria-hidden />
             </TabSlot>
           </TabRowButton>
         </TabRow>

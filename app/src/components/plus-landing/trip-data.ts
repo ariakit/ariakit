@@ -7,7 +7,12 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { Camera, CloudRain, Flashlight, Footprints } from "lucide-react";
+import {
+  IconBulb,
+  IconCamera,
+  IconCloudRain,
+  IconShoe,
+} from "@tabler/icons-react";
 
 export interface Stop {
   time: string;
@@ -208,10 +213,10 @@ export const costs = [
 ];
 
 export const packing = [
-  { name: "Rain jacket", icon: CloudRain },
-  { name: "Hiking boots", icon: Footprints },
-  { name: "Head lamp", icon: Flashlight },
-  { name: "Camera", icon: Camera },
+  { name: "Rain jacket", icon: IconCloudRain },
+  { name: "Hiking boots", icon: IconShoe },
+  { name: "Head lamp", icon: IconBulb },
+  { name: "Camera", icon: IconCamera },
 ];
 
 export const cover = "1493246507139-91e8fad9978e";

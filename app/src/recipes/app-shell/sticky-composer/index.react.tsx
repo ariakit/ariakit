@@ -32,13 +32,13 @@ import {
   ShellSidebarHeader,
 } from "@ariakit/ui/components/shell.ariakit.react";
 import {
-  ChevronDown,
-  Hash,
-  Hexagon,
-  PanelLeft,
-  SendHorizontal,
-  Users,
-} from "lucide-react";
+  IconChevronDown,
+  IconHash,
+  IconHexagon,
+  IconLayoutSidebar,
+  IconSend2,
+  IconUsers,
+} from "@tabler/icons-react";
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -90,11 +90,11 @@ export default function Example() {
         <ShellSidebarHeader>
           <Button className="w-full justify-start">
             <ButtonSlot>
-              <Hexagon strokeWidth={1.5} />
+              <IconHexagon aria-hidden stroke={1.5} />
             </ButtonSlot>
             <ButtonLabel $grow>Acme Inc</ButtonLabel>
             <ButtonSlot>
-              <ChevronDown />
+              <IconChevronDown aria-hidden />
             </ButtonSlot>
           </Button>
         </ShellSidebarHeader>
@@ -110,7 +110,7 @@ export default function Example() {
                     aria-current={channel.current ? "page" : undefined}
                   >
                     <NavSlot>
-                      <Hash strokeWidth={1.5} />
+                      <IconHash aria-hidden stroke={1.5} />
                     </NavSlot>
                     <NavLinkLabel>{channel.name}</NavLinkLabel>
                     {channel.unread > 0 && (
@@ -168,10 +168,10 @@ export default function Example() {
               onClick={() => setChannelsOpen((open) => !open)}
             >
               <ButtonSlot>
-                <PanelLeft />
+                <IconLayoutSidebar aria-hidden />
               </ButtonSlot>
             </Button>
-            <Hash className="size-4 shrink-0" />
+            <IconHash aria-hidden className="size-4 shrink-0" />
             <ak.Heading className="text-base font-medium">design</ak.Heading>
             <span className="ak-ink-70 truncate text-sm">
               Design reviews and component feedback
@@ -186,7 +186,7 @@ export default function Example() {
               onClick={() => setMembersOpen((open) => !open)}
             >
               <ButtonSlot>
-                <Users />
+                <IconUsers aria-hidden />
               </ButtonSlot>
             </Button>
           </ShellEnd>
@@ -279,7 +279,7 @@ export default function Example() {
               />
               <Button type="submit" aria-label="Send message" $layer="brand">
                 <ButtonSlot>
-                  <SendHorizontal />
+                  <IconSend2 aria-hidden />
                 </ButtonSlot>
               </Button>
             </form>

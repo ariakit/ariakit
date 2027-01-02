@@ -24,7 +24,7 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import { Bell, Hexagon } from "lucide-react";
+import { IconBell, IconHexagon } from "@tabler/icons-react";
 import { useLocation } from "react-router";
 import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
 
@@ -43,7 +43,7 @@ function Page() {
         <ShellStart>
           <SlotFrame $p={2} className="font-semibold">
             <SlotFrameSlot $size="lg" aria-hidden>
-              <Hexagon strokeWidth={1.5} />
+              <IconHexagon stroke={1.5} />
             </SlotFrameSlot>
             <SlotFrameText>Acme</SlotFrameText>
           </SlotFrame>
@@ -60,7 +60,7 @@ function Page() {
         <ShellEnd>
           <Button aria-label="Notifications">
             <ButtonSlot>
-              <Bell />
+              <IconBell aria-hidden />
             </ButtonSlot>
           </Button>
           <Button aria-label="Account" className="rounded-full p-0">

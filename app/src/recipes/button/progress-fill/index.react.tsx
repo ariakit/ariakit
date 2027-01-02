@@ -9,7 +9,12 @@ import {
   HeadingLevel,
 } from "@ariakit/ui/components/heading.ariakit.react";
 import { List, ListItem } from "@ariakit/ui/components/list.ariakit.react";
-import { DownloadIcon, RotateCwIcon, WavesIcon, XIcon } from "lucide-react";
+import {
+  IconDownload,
+  IconRipple,
+  IconRotateClockwise,
+  IconX,
+} from "@tabler/icons-react";
 import { useDownload } from "../use-download.react.ts";
 
 const messages = {
@@ -35,7 +40,7 @@ export default function Example() {
     >
       <div className="flex items-center gap-3">
         <Frame $layer="brand" $rounded="xl" $p={2.5} aria-hidden>
-          <WavesIcon className="size-7" />
+          <IconRipple className="size-7" />
         </Frame>
         <div>
           <HeadingLevel level={3}>
@@ -62,9 +67,9 @@ export default function Example() {
         className="relative isolate overflow-clip"
       >
         <ButtonSlot $stack aria-hidden>
-          <DownloadIcon data-show={status === "idle"} />
-          <XIcon data-show={downloading} />
-          <RotateCwIcon data-show={status === "done"} />
+          <IconDownload data-show={status === "idle"} />
+          <IconX data-show={downloading} />
+          <IconRotateClockwise data-show={status === "done"} />
         </ButtonSlot>
         <ButtonLabel $stack $grow>
           <span data-show={status === "idle"}>Update now</span>

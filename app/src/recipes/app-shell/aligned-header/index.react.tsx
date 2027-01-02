@@ -25,7 +25,12 @@ import {
   ShellSidebarBody,
   ShellStart,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import { ChevronRight, Hexagon, PanelLeft, Share2 } from "lucide-react";
+import {
+  IconChevronRight,
+  IconHexagon,
+  IconLayoutSidebar,
+  IconShare,
+} from "@tabler/icons-react";
 import { Fragment, useId, useState } from "react";
 
 export default function Example() {
@@ -43,11 +48,11 @@ export default function Example() {
             className="@max-3xl/shell:hidden"
           >
             <ButtonSlot>
-              <PanelLeft />
+              <IconLayoutSidebar aria-hidden />
             </ButtonSlot>
           </Button>
           <a href="#" className="flex items-center gap-2 font-semibold">
-            <Hexagon strokeWidth={1.5} className="size-5" />
+            <IconHexagon aria-hidden stroke={1.5} className="size-5" />
             Acme Docs
           </a>
         </ShellStart>
@@ -83,7 +88,7 @@ export default function Example() {
               <ol className="flex items-center gap-1.5 text-sm">
                 <li className="ak-ink-70">Guides</li>
                 <li aria-hidden className="ak-ink-70">
-                  <ChevronRight className="size-3.5" />
+                  <IconChevronRight className="size-3.5" />
                 </li>
                 <li aria-current="page">Getting started</li>
               </ol>
@@ -92,7 +97,7 @@ export default function Example() {
           <ShellEnd>
             <Button aria-label="Share this page">
               <ButtonSlot>
-                <Share2 />
+                <IconShare aria-hidden />
               </ButtonSlot>
             </Button>
           </ShellEnd>

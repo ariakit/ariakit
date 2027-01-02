@@ -17,7 +17,7 @@ import {
   InputLabel,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { MailIcon } from "lucide-react";
+import { IconMail } from "@tabler/icons-react";
 import { useId } from "react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
@@ -93,7 +93,7 @@ export default function TextFieldAnatomyFigure() {
         </InputLabel>
         <InputGroup data-part="InputGroup">
           <InputSlot data-part="InputSlot">
-            <MailIcon />
+            <IconMail aria-hidden />
           </InputSlot>
           <Input
             data-part="Input"

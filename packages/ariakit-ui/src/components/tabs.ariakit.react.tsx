@@ -6,9 +6,9 @@ import {
   getWindow,
   isSelfTarget,
 } from "@ariakit/utils";
+import { IconX } from "@tabler/icons-react";
 import type { VariantProps } from "clava";
 import { cx, splitProps } from "clava";
-import { XIcon } from "lucide-react";
 import {
   createContext,
   Fragment,
@@ -810,7 +810,7 @@ export function TabRemove({ children, ...props }: TabRemoveProps) {
   const [variantProps, rest] = splitProps(props, tabRemove);
   return (
     <span aria-hidden {...tabRemove.jsx(variantProps)} {...rest}>
-      {children ?? <XIcon />}
+      {children ?? <IconX />}
     </span>
   );
 }
@@ -1093,7 +1093,7 @@ export interface TabRowProps extends Omit<
  *       <Tab id="utils">utils.ts</Tab>
  *     </TabList>
  *     <TabRowButton aria-label="New file">
- *       <TabSlot><PlusIcon /></TabSlot>
+ *       <TabSlot><IconPlus aria-hidden /></TabSlot>
  *     </TabRowButton>
  *   </TabRow>
  *   <TabPanels>
@@ -1133,7 +1133,7 @@ export interface TabRowButtonProps
  *     <Tab id="index">index.ts</Tab>
  *   </TabList>
  *   <TabRowButton aria-label="New file" separator>
- *     <TabSlot><PlusIcon /></TabSlot>
+ *     <TabSlot><IconPlus aria-hidden /></TabSlot>
  *   </TabRowButton>
  * </TabRow>
  */
@@ -1171,7 +1171,7 @@ export interface TabRowFrameProps
  * @example
  * <TabRow>
  *   <TabRowFrame className="font-semibold">
- *     <TabSlot><NotebookIcon /></TabSlot>
+ *     <TabSlot><IconNotebook aria-hidden /></TabSlot>
  *     <TabLabel>Notes</TabLabel>
  *   </TabRowFrame>
  *   <TabList aria-label="Open notes">

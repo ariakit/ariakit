@@ -1,7 +1,7 @@
 import * as ak from "@ariakit/react";
+import { IconChevronDown } from "@tabler/icons-react";
 import type { RecipeLike, VariantProps, VariantPropsWithRecipe } from "clava";
 import { splitProps } from "clava";
-import { ChevronDownIcon } from "lucide-react";
 import * as React from "react";
 import {
   createOptionalRender,
@@ -198,7 +198,7 @@ function renderIndicator(indicator: DisclosureIndicator) {
       data-disclosure-indicator
       {...disclosureChevron.jsx({ $direction, $position })}
     >
-      <ChevronDownIcon />
+      <IconChevronDown aria-hidden />
     </span>
   );
 }

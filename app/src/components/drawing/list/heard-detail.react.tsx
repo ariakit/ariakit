@@ -9,7 +9,7 @@
  */
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
 import { List, ListItem } from "@ariakit/ui/components/list.ariakit.react";
-import { RocketIcon } from "lucide-react";
+import { IconRocket } from "@tabler/icons-react";
 import { HeardRow, HeardRows } from "../heard-rows.react.tsx";
 
 const text = "[data-part=text]";
@@ -59,7 +59,7 @@ export default function ListHeardDetail() {
         longest={{ name: "Publish it", role: "text", states: [] }}
         element={
           <List $marker="icon">
-            <ListItem icon={<RocketIcon />}>
+            <ListItem icon={<IconRocket aria-hidden />}>
               <span data-part="text">Publish it</span>
             </ListItem>
           </List>

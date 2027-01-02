@@ -14,12 +14,13 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
 import {
-  HeartIcon,
-  MenuIcon,
-  PauseIcon,
-  PlayIcon,
-  ShuffleIcon,
-} from "lucide-react";
+  IconArrowsShuffle,
+  IconHeart,
+  IconHeartFilled,
+  IconMenu2,
+  IconPlayerPause,
+  IconPlayerPlay,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import { HeardRow, HeardRows } from "../heard-rows.react.tsx";
 
@@ -33,7 +34,7 @@ function ShuffleButton() {
       onClick={() => setShuffle(!shuffle)}
     >
       <ButtonSlot>
-        <ShuffleIcon />
+        <IconArrowsShuffle aria-hidden />
       </ButtonSlot>
       <ButtonLabel>Shuffle</ButtonLabel>
     </Button>
@@ -44,7 +45,13 @@ function PlayButton() {
   const [playing, setPlaying] = useState(false);
   return (
     <Button $border onClick={() => setPlaying(!playing)}>
-      <ButtonSlot>{playing ? <PauseIcon /> : <PlayIcon />}</ButtonSlot>
+      <ButtonSlot>
+        {playing ? (
+          <IconPlayerPause aria-hidden />
+        ) : (
+          <IconPlayerPlay aria-hidden />
+        )}
+      </ButtonSlot>
       <ButtonLabel>{playing ? "Pause" : "Play"}</ButtonLabel>
     </Button>
   );
@@ -55,7 +62,7 @@ function MenuButton() {
   return (
     <Button $border aria-expanded={open} onClick={() => setOpen(!open)}>
       <ButtonSlot>
-        <MenuIcon />
+        <IconMenu2 aria-hidden />
       </ButtonSlot>
       <ButtonLabel>Menu</ButtonLabel>
     </Button>
@@ -75,7 +82,7 @@ function LikeButton() {
       onClick={() => setLiked(!liked)}
     >
       <ButtonSlot>
-        <HeartIcon fill={liked ? "currentColor" : "none"} />
+        {liked ? <IconHeartFilled aria-hidden /> : <IconHeart aria-hidden />}
       </ButtonSlot>
       <ButtonLabel className="tabular-nums">{likes}</ButtonLabel>
     </Button>

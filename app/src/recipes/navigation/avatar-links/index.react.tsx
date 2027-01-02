@@ -14,16 +14,29 @@ import {
   NavList,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
-import type { LucideIcon } from "lucide-react";
-import { Disc3, Heart, House, ListMusic, Mic, Search } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
+import {
+  IconDisc,
+  IconHeart,
+  IconHome,
+  IconHomeFilled,
+  IconMicrophone,
+  IconPlaylist,
+  IconSearch,
+  IconSearchFilled,
+} from "@tabler/icons-react";
 import { getPhoto } from "../../photos.ts";
-import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
+import {
+  ExampleRouter,
+  RouterNavIcon,
+  RouterNavLink,
+} from "../router.react.tsx";
 
 interface Item {
   title: string;
   description: string;
   // Shows on its own, or until the photo loads.
-  icon: LucideIcon;
+  icon: TablerIcon;
   hue?: "orange" | "green" | "cyan" | "blue" | "magenta";
   photo?: string;
   // Artists show a round photo instead of square cover art.
@@ -34,40 +47,40 @@ const library: Item[] = [
   {
     title: "Liked Songs",
     description: "Playlist · 1,204 songs",
-    icon: Heart,
+    icon: IconHeart,
     hue: "blue",
   },
   {
     title: "Daily Mix 3",
     description: "Playlist · Made for you",
-    icon: ListMusic,
+    icon: IconPlaylist,
     hue: "green",
   },
   {
     title: "Night Drive",
     description: "Album · Luna Novak",
-    icon: Disc3,
+    icon: IconDisc,
     hue: "magenta",
     photo: "1519681393784-d120267933ba",
   },
   {
     title: "Luna Novak",
     description: "Artist",
-    icon: Mic,
+    icon: IconMicrophone,
     photo: "1534528741775-53994a69daeb",
     artist: true,
   },
   {
     title: "Road Trip",
     description: "Playlist · 42 songs",
-    icon: ListMusic,
+    icon: IconPlaylist,
     hue: "orange",
     photo: "1469854523086-cc02fe5d8800",
   },
   {
     title: "Halo Parade",
     description: "Artist",
-    icon: Mic,
+    icon: IconMicrophone,
     photo: "1493225457124-a3eb161ffa5f",
     artist: true,
   },
@@ -85,13 +98,21 @@ export default function Example() {
           <NavList>
             <RouterNavLink to={getPath("Home")}>
               <NavSlot>
-                <House />
+                <RouterNavIcon
+                  to={getPath("Home")}
+                  icon={IconHome}
+                  currentIcon={IconHomeFilled}
+                />
               </NavSlot>
               <NavLinkLabel>Home</NavLinkLabel>
             </RouterNavLink>
             <RouterNavLink to={getPath("Search")}>
               <NavSlot>
-                <Search />
+                <RouterNavIcon
+                  to={getPath("Search")}
+                  icon={IconSearch}
+                  currentIcon={IconSearchFilled}
+                />
               </NavSlot>
               <NavLinkLabel>Search</NavLinkLabel>
             </RouterNavLink>
@@ -115,7 +136,7 @@ export default function Example() {
                         <AvatarImage {...getPhoto(item.photo, 48)} />
                       )}
                       <AvatarFallback>
-                        <item.icon />
+                        <item.icon aria-hidden />
                       </AvatarFallback>
                     </Avatar>
                   </NavSlot>

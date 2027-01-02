@@ -20,7 +20,7 @@ import {
 import { FloatingFrame } from "@ariakit/ui/components/floating-frame.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { TextFrame } from "@ariakit/ui/components/text-frame.ariakit.react";
-import { Minus, Plus } from "lucide-react";
+import { IconMinus, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import {
   Example,
@@ -107,10 +107,10 @@ export default function FloatingFrameExamples() {
           <FloatingFrame $p={1} className="absolute inset-e-3 top-3">
             <ak.Toolbar aria-label="Zoom" orientation="vertical">
               <ak.ToolbarItem render={<Button aria-label="Zoom in" />}>
-                <ButtonSlot><Plus /></ButtonSlot>
+                <ButtonSlot><IconPlus aria-hidden /></ButtonSlot>
               </ak.ToolbarItem>
               <ak.ToolbarItem render={<Button aria-label="Zoom out" />}>
-                <ButtonSlot><Minus /></ButtonSlot>
+                <ButtonSlot><IconMinus aria-hidden /></ButtonSlot>
               </ak.ToolbarItem>
             </ak.Toolbar>
           </FloatingFrame>
@@ -132,12 +132,12 @@ export default function FloatingFrameExamples() {
             >
               <ak.ToolbarItem render={<Button aria-label="Zoom in" />}>
                 <ButtonSlot>
-                  <Plus />
+                  <IconPlus aria-hidden />
                 </ButtonSlot>
               </ak.ToolbarItem>
               <ak.ToolbarItem render={<Button aria-label="Zoom out" />}>
                 <ButtonSlot>
-                  <Minus />
+                  <IconMinus aria-hidden />
                 </ButtonSlot>
               </ak.ToolbarItem>
             </ak.Toolbar>

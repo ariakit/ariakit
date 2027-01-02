@@ -8,7 +8,7 @@ import {
   InputGroup,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { ArrowUp } from "lucide-react";
+import { IconArrowUp } from "@tabler/icons-react";
 import type { KeyboardEvent } from "react";
 import { useState } from "react";
 
@@ -93,7 +93,7 @@ export default function Example() {
               $layer="brand"
             >
               <ButtonSlot>
-                <ArrowUp />
+                <IconArrowUp aria-hidden />
               </ButtonSlot>
             </Button>
           </InputSlot>

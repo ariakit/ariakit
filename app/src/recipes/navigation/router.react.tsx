@@ -1,5 +1,6 @@
 import type { NavLinkProps } from "@ariakit/ui/components/nav.ariakit.react";
 import { NavLink } from "@ariakit/ui/components/nav.ariakit.react";
+import type { TablerIcon } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { createContext, useContext, useState } from "react";
 import {
@@ -38,6 +39,29 @@ export function RouterNavLink({ to, onClick, ...props }: RouterNavLinkProps) {
       }}
     />
   );
+}
+
+export interface RouterNavIconProps {
+  /** The route of the link that has the icon. */
+  to: string;
+  icon: TablerIcon;
+  /**
+   * Replaces the icon while the link is current, such as its filled version.
+   */
+  currentIcon?: TablerIcon;
+}
+
+/**
+ * The icon of a `RouterNavLink`, which can change while the link is current.
+ */
+export function RouterNavIcon({
+  to,
+  icon,
+  currentIcon = icon,
+}: RouterNavIconProps) {
+  const { pathname } = useLocation();
+  const Icon = pathname === to ? currentIcon : icon;
+  return <Icon aria-hidden />;
 }
 
 // The examples render the same content on every route.

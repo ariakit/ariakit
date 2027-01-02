@@ -40,17 +40,21 @@ import {
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { cx } from "clava";
 import {
-  Bookmark,
-  Compass,
-  Inbox,
-  Luggage,
-  Map as MapIcon,
-  Minus,
-  Plus,
-  Share2,
-} from "lucide-react";
+  IconBookmark,
+  IconBookmarkFilled,
+  IconCompass,
+  IconInbox,
+  IconInboxFilled,
+  IconMap,
+  IconMapFilled,
+  IconMinus,
+  IconPlane,
+  IconPlaneFilled,
+  IconPlus,
+  IconShare,
+} from "@tabler/icons-react";
+import { cx } from "clava";
 import type { ReactNode } from "react";
 import { CrosshairBox } from "#app/components/crosshair.react.tsx";
 import { RollingNumber } from "#app/plus/ui/components/rolling-number.ariakit.react.tsx";
@@ -234,7 +238,7 @@ export function TripApp({
           <div className="flex h-full flex-col justify-between p-4">
             <div className="flex items-center gap-2.5 px-1 pt-1 text-base font-semibold">
               <span className="grid size-7 place-items-center rounded-lg bg-brand text-white">
-                <Compass aria-hidden className="size-4.5" />
+                <IconCompass aria-hidden className="size-4.5" />
               </span>
               Fieldtrip
             </div>
@@ -246,28 +250,51 @@ export function TripApp({
               $forceRounded
             >
               {[
-                { name: "Trips", icon: Luggage, count: 3 },
-                { name: "Map", icon: MapIcon },
-                { name: "Saved", icon: Bookmark },
-                { name: "Inbox", icon: Inbox, count: 5 },
-              ].map(({ name, icon: Icon, count }, index) => (
-                <NavLink
-                  key={name}
-                  href="#"
-                  aria-current={index === 0 ? "page" : undefined}
-                  onClick={(event) => event.preventDefault()}
-                >
-                  <NavSlot>
-                    <Icon strokeWidth={1.6} />
-                  </NavSlot>
-                  <span className="flex-1">{name}</span>
-                  {count && (
-                    <NavSlot $kind="box">
-                      <Badge $round>{count}</Badge>
+                {
+                  name: "Trips",
+                  icon: IconPlane,
+                  currentIcon: IconPlaneFilled,
+                  count: 3,
+                },
+                { name: "Map", icon: IconMap, currentIcon: IconMapFilled },
+                {
+                  name: "Saved",
+                  icon: IconBookmark,
+                  currentIcon: IconBookmarkFilled,
+                },
+                {
+                  name: "Inbox",
+                  icon: IconInbox,
+                  currentIcon: IconInboxFilled,
+                  count: 5,
+                },
+              ].map(
+                (
+                  { name, icon: Icon, currentIcon: CurrentIcon, count },
+                  index,
+                ) => (
+                  <NavLink
+                    key={name}
+                    href="#"
+                    aria-current={index === 0 ? "page" : undefined}
+                    onClick={(event) => event.preventDefault()}
+                  >
+                    <NavSlot>
+                      {index === 0 ? (
+                        <CurrentIcon aria-hidden />
+                      ) : (
+                        <Icon aria-hidden stroke={1.6} />
+                      )}
                     </NavSlot>
-                  )}
-                </NavLink>
-              ))}
+                    <span className="flex-1">{name}</span>
+                    {count && (
+                      <NavSlot $kind="box">
+                        <Badge $round>{count}</Badge>
+                      </NavSlot>
+                    )}
+                  </NavLink>
+                ),
+              )}
             </Nav>
           </div>
         </Part>
@@ -316,7 +343,7 @@ export function TripApp({
               </AvatarGroup>
               <Button $layer="white" $size="sm" $rounded="lg" $forceRounded>
                 <ButtonSlot>
-                  <Share2 />
+                  <IconShare aria-hidden />
                 </ButtonSlot>
                 <ButtonLabel>Share</ButtonLabel>
               </Button>
@@ -418,7 +445,7 @@ export function TripApp({
                   }
                 >
                   <ButtonSlot>
-                    <Minus />
+                    <IconMinus aria-hidden />
                   </ButtonSlot>
                 </Button>
                 <span className="w-4 text-center font-medium tabular-nums">
@@ -437,7 +464,7 @@ export function TripApp({
                   }
                 >
                   <ButtonSlot>
-                    <Plus />
+                    <IconPlus aria-hidden />
                   </ButtonSlot>
                 </Button>
               </div>
@@ -488,7 +515,7 @@ export function TripApp({
                   {packing.map(({ name, icon: Icon }) => (
                     <CheckboxCard key={name} value={name} $kind="row" $strike>
                       <CheckboxCardSlot aria-hidden>
-                        <Icon strokeWidth={1.6} />
+                        <Icon aria-hidden stroke={1.6} />
                       </CheckboxCardSlot>
                       <CheckboxCardLabel $truncate={false}>
                         {name}

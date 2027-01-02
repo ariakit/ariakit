@@ -25,7 +25,16 @@ import {
   ShellSidebarBody,
   ShellStart,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import { BookOpen, Folder, Hexagon, PanelLeft, Route } from "lucide-react";
+import {
+  IconBook,
+  IconBookFilled,
+  IconFolder,
+  IconFolderFilled,
+  IconHexagon,
+  IconLayoutSidebar,
+  IconMapRoute,
+  IconMapRouteFilled,
+} from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
 import {
@@ -46,9 +55,9 @@ const HEIGHT = 178;
 const MARGIN = 24;
 
 const links = [
-  { title: "Installation", Icon: BookOpen },
-  { title: "Structure", Icon: Folder },
-  { title: "Routing", Icon: Route },
+  { title: "Installation", Icon: IconBook, CurrentIcon: IconBookFilled },
+  { title: "Structure", Icon: IconFolder, CurrentIcon: IconFolderFilled },
+  { title: "Routing", Icon: IconMapRoute, CurrentIcon: IconMapRouteFilled },
 ];
 
 const texts = {
@@ -166,13 +175,13 @@ export default function BarSpaceDetail() {
                       onClick={() => setOpen(!open)}
                     >
                       <ButtonSlot>
-                        <PanelLeft />
+                        <IconLayoutSidebar aria-hidden />
                       </ButtonSlot>
                     </Button>
                     <span className="flex items-center gap-2 font-semibold">
-                      <Hexagon
+                      <IconHexagon
                         aria-hidden
-                        strokeWidth={1.5}
+                        stroke={1.5}
                         className="size-5"
                       />
                       Acme Docs
@@ -182,7 +191,7 @@ export default function BarSpaceDetail() {
                 <ShellSidebar $show open={open} $width="xs">
                   <ShellSidebarBody>
                     <Nav landmark={false} $cover>
-                      {links.map(({ title, Icon }) => (
+                      {links.map(({ title, Icon, CurrentIcon }) => (
                         <NavLink
                           key={title}
                           render={<button type="button" />}
@@ -190,7 +199,11 @@ export default function BarSpaceDetail() {
                           onClick={() => setCurrent(title)}
                         >
                           <NavSlot>
-                            <Icon />
+                            {title === current ? (
+                              <CurrentIcon aria-hidden />
+                            ) : (
+                              <Icon aria-hidden />
+                            )}
                           </NavSlot>
                           <NavLinkLabel>{title}</NavLinkLabel>
                         </NavLink>

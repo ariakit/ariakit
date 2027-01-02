@@ -11,7 +11,7 @@ import {
   disclosureContent,
   disclosureContentBody,
 } from "@ariakit/ui/styles/disclosure";
-import { ChevronDownIcon } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 
 export default function Example() {
   return (
@@ -31,7 +31,7 @@ export default function Example() {
           <span
             {...disclosureChevron.jsx({ $direction: "down", $position: "end" })}
           >
-            <ChevronDownIcon />
+            <IconChevronDown aria-hidden />
           </span>
         </Disclosure>
         <DisclosureContent {...disclosureContent.jsx()}>

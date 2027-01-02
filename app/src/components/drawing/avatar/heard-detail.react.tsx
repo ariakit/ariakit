@@ -17,7 +17,7 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
-import { CheckIcon } from "lucide-react";
+import { IconCheck } from "@tabler/icons-react";
 import { HeardRow, HeardRows } from "../heard-rows.react.tsx";
 
 export default function AvatarHeardDetail() {
@@ -50,7 +50,7 @@ export default function AvatarHeardDetail() {
           >
             MC
             <AvatarSlot $layer="success">
-              <CheckIcon strokeWidth={4} />
+              <IconCheck aria-hidden stroke={4} />
             </AvatarSlot>
           </Avatar>
         }

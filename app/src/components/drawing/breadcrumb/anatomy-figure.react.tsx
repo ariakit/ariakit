@@ -16,7 +16,7 @@ import {
   BreadcrumbSeparator,
   BreadcrumbSlot,
 } from "@ariakit/ui/components/breadcrumb.ariakit.react";
-import { HouseIcon, ScissorsIcon } from "lucide-react";
+import { IconHome, IconScissors } from "@tabler/icons-react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
 
@@ -94,7 +94,7 @@ export default function BreadcrumbAnatomyFigure() {
       >
         <BreadcrumbLink data-part="BreadcrumbLink" href="#home">
           <BreadcrumbSlot data-part="BreadcrumbSlot">
-            <HouseIcon />
+            <IconHome aria-hidden />
           </BreadcrumbSlot>
           <BreadcrumbLabel>Home</BreadcrumbLabel>
         </BreadcrumbLink>
@@ -106,7 +106,7 @@ export default function BreadcrumbAnatomyFigure() {
         </BreadcrumbLink>
         <BreadcrumbCurrent data-part="BreadcrumbCurrent" separator>
           <BreadcrumbSlot>
-            <ScissorsIcon />
+            <IconScissors aria-hidden />
           </BreadcrumbSlot>
           <BreadcrumbLabel data-part="BreadcrumbLabel">Shears</BreadcrumbLabel>
         </BreadcrumbCurrent>

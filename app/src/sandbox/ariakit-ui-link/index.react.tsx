@@ -10,7 +10,7 @@
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
-import { ArrowUpRight } from "lucide-react";
+import { IconArrowUpRight } from "@tabler/icons-react";
 import {
   Example,
   ExampleGrid,
@@ -70,13 +70,13 @@ export default function LinkExamples() {
         code={`
           <Link>
             ariakit.com
-            <ArrowUpRight />
+            <IconArrowUpRight aria-hidden />
           </Link>
         `}
       >
         <Link href="#external" className="inline-flex items-center gap-1">
           ariakit.com
-          <ArrowUpRight className="size-[1em]" />
+          <IconArrowUpRight aria-hidden className="size-[1em]" />
         </Link>
       </Example>
 

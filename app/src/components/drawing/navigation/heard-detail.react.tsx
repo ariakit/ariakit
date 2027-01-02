@@ -17,8 +17,8 @@ import {
   NavLinkLabel,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
+import { IconSettings, IconSettingsFilled } from "@tabler/icons-react";
 import { cx } from "clava";
-import { SettingsIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { HeardRow, HeardRows } from "../heard-rows.react.tsx";
@@ -30,6 +30,8 @@ interface LinkItem {
   longest: Heard;
   label?: string;
   content: ReactNode;
+  /** Replaces the content while the link is current. */
+  currentContent?: ReactNode;
   note: ReactNode;
 }
 
@@ -84,7 +86,12 @@ const links: LinkItem[] = [
     label: "Settings",
     content: (
       <NavSlot>
-        <SettingsIcon />
+        <IconSettings aria-hidden />
+      </NavSlot>
+    ),
+    currentContent: (
+      <NavSlot>
+        <IconSettingsFilled aria-hidden />
       </NavSlot>
     ),
     note: (
@@ -107,6 +114,7 @@ interface NavRowProps {
 
 function NavRow({ link, currentUrl, onCurrentChange }: NavRowProps) {
   const href = getHref(link.id);
+  const currentContent = link.currentContent ?? link.content;
   const element = (
     <Nav
       // The page has landmarks of its own, and the links are in the list of the
@@ -129,7 +137,7 @@ function NavRow({ link, currentUrl, onCurrentChange }: NavRowProps) {
           onCurrentChange(href);
         }}
       >
-        {link.content}
+        {href === currentUrl ? currentContent : link.content}
       </NavLink>
     </Nav>
   );

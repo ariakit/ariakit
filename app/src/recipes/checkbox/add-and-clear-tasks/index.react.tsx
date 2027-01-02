@@ -19,7 +19,7 @@ import {
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { Plus } from "lucide-react";
+import { IconPlus } from "@tabler/icons-react";
 import { useId, useRef, useState } from "react";
 
 interface Task {
@@ -95,7 +95,7 @@ export default function Example() {
           <InputSlot $size="2xl">
             <Button type="submit" aria-label="Add task">
               <ButtonSlot>
-                <Plus />
+                <IconPlus aria-hidden />
               </ButtonSlot>
             </Button>
           </InputSlot>

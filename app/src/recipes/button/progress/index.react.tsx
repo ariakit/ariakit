@@ -5,7 +5,7 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { ProgressCircular } from "@ariakit/ui/components/progress.ariakit.react";
-import { DownloadIcon, FolderOpenIcon } from "lucide-react";
+import { IconDownload, IconFolderOpen } from "@tabler/icons-react";
 import { getPhoto } from "../../photos.ts";
 import { useDownload } from "../use-download.react.ts";
 
@@ -55,7 +55,7 @@ export default function Example() {
         }}
       >
         <ButtonSlot $stack aria-hidden>
-          <DownloadIcon data-show={status === "idle"} />
+          <IconDownload data-show={status === "idle"} />
           <ProgressCircular
             data-show={downloading}
             value={percent / 100}
@@ -68,7 +68,7 @@ export default function Example() {
               className: "ease-linear motion-safe:duration-150",
             }}
           />
-          <FolderOpenIcon data-show={status === "done"} />
+          <IconFolderOpen data-show={status === "done"} />
         </ButtonSlot>
         <ButtonLabel $stack>
           <span data-show={status === "idle"}>Download</span>

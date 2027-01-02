@@ -15,11 +15,11 @@ import {
   HeadingLevel,
 } from "@ariakit/ui/components/heading.ariakit.react";
 import {
-  ArrowRightIcon,
-  CalendarIcon,
-  PlusIcon,
-  SlidersHorizontalIcon,
-} from "lucide-react";
+  IconAdjustmentsHorizontal,
+  IconArrowRight,
+  IconCalendar,
+  IconPlus,
+} from "@tabler/icons-react";
 import { getPhoto } from "../../photos.ts";
 
 function Card({ className = "", ...props }: FrameProps) {
@@ -52,7 +52,7 @@ export default function Example() {
               <Button $invert $size="lg" $rounded="full">
                 <ButtonLabel>Start a trip</ButtonLabel>
                 <ButtonSlot aria-hidden className="rtl:-scale-x-100">
-                  <ArrowRightIcon />
+                  <IconArrowRight />
                 </ButtonSlot>
               </Button>
               <Button $size="lg" $rounded="full">
@@ -99,7 +99,7 @@ export default function Example() {
             <div className="flex">
               <Button $layer="#7c3aed">
                 <ButtonSlot aria-hidden>
-                  <CalendarIcon />
+                  <IconCalendar />
                 </ButtonSlot>
                 <ButtonLabel>Connect</ButtonLabel>
               </Button>
@@ -113,7 +113,7 @@ export default function Example() {
             <div className="flex flex-wrap items-center gap-2">
               <Button $lightnessPush $size="xs">
                 <ButtonSlot aria-hidden>
-                  <SlidersHorizontalIcon />
+                  <IconAdjustmentsHorizontal />
                 </ButtonSlot>
                 <ButtonLabel>Sort by price</ButtonLabel>
               </Button>
@@ -125,7 +125,7 @@ export default function Example() {
               </Button>
               <Button $size="xs">
                 <ButtonSlot aria-hidden>
-                  <PlusIcon />
+                  <IconPlus />
                 </ButtonSlot>
                 <ButtonLabel>Add filter</ButtonLabel>
               </Button>

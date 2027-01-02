@@ -57,17 +57,17 @@ import {
   inputPlaceholder,
 } from "@ariakit/ui/styles/input";
 import {
-  ArrowUp,
-  CircleAlert,
-  CircleDot,
-  ExternalLink,
-  ListFilter,
-  Lock,
-  MapPin,
-  Mic,
-  Search,
-  Share,
-} from "lucide-react";
+  IconAlertCircle,
+  IconArrowUp,
+  IconCircleDot,
+  IconExternalLink,
+  IconFilter2,
+  IconLock,
+  IconMapPin,
+  IconMicrophone,
+  IconSearch,
+  IconShare2,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 import {
   Example,
@@ -192,12 +192,12 @@ function MessageComposer({
         <ButtonGroup aria-label={labels.actions} $p="none" $gap="md">
           <Button type="button" aria-label={labels.dictate} $size="sm">
             <ButtonSlot>
-              <Mic />
+              <IconMicrophone aria-hidden />
             </ButtonSlot>
           </Button>
           <Button aria-label={labels.send} $size="sm" $layer="canvas" $invert>
             <ButtonSlot>
-              <ArrowUp />
+              <IconArrowUp aria-hidden />
             </ButtonSlot>
           </Button>
         </ButtonGroup>
@@ -363,7 +363,7 @@ export default function InputExamples() {
         title="Error with another icon"
         description="A lock icon replaces the alert icon. The icon has a label, but the error hides its icon from screen readers, so the field reads only the error text."
         code={`
-          <InputError icon={<Lock aria-label="Locked" />}>…</InputError>
+          <InputError icon={<IconLock aria-label="Locked" />}>…</InputError>
         `}
       >
         <InputField className="w-full">
@@ -377,7 +377,7 @@ export default function InputExamples() {
           />
           <InputError
             id="input-error-icon-error"
-            icon={<Lock aria-label="Locked" />}
+            icon={<IconLock aria-label="Locked" />}
           >
             This account is locked.
           </InputError>
@@ -417,7 +417,7 @@ export default function InputExamples() {
         code={`
           <div {...inputError.jsx()}>
             <span {...inputErrorIcon.jsx()} aria-hidden="true">
-              <CircleAlert />
+              <IconAlertCircle />
             </span>
             <span {...inputErrorText.jsx()}>…</span>
           </div>
@@ -434,7 +434,7 @@ export default function InputExamples() {
           />
           <div id="input-error-recipe-error" {...inputError.jsx()}>
             <span {...inputErrorIcon.jsx()} aria-hidden="true">
-              <CircleAlert />
+              <IconAlertCircle />
             </span>
             <span {...inputErrorText.jsx()}>
               Enter an email address like billing@example.com.
@@ -751,14 +751,14 @@ export default function InputExamples() {
         description="An icon shares the field with a plain input. Clicking the field surface focuses the input."
         code={`
           <InputGroup>
-            <InputSlot><ListFilter /></InputSlot>
+            <InputSlot><IconFilter2 aria-hidden /></InputSlot>
             <input aria-label="Filter components" />
           </InputGroup>
         `}
       >
         <InputGroup>
           <InputSlot className="ak-ink-60">
-            <ListFilter />
+            <IconFilter2 aria-hidden />
           </InputSlot>
           <input
             aria-label="Filter components"
@@ -835,7 +835,7 @@ export default function InputExamples() {
                 <Button $size="sm" aria-label="Open link">…</Button>
                 <ButtonSeparator />
                 <Button $size="sm">
-                  <ButtonSlot><Share /></ButtonSlot>
+                  <ButtonSlot><IconShare2 aria-hidden /></ButtonSlot>
                   Share
                 </Button>
               </ButtonGroup>
@@ -855,13 +855,13 @@ export default function InputExamples() {
               <ButtonGroup aria-label="Link" $p="none" $gap={0} $layer>
                 <Button $size="sm" aria-label="Open link">
                   <ButtonSlot>
-                    <ExternalLink />
+                    <IconExternalLink aria-hidden />
                   </ButtonSlot>
                 </Button>
                 <ButtonSeparator />
                 <Button $size="sm">
                   <ButtonSlot>
-                    <Share />
+                    <IconShare2 aria-hidden />
                   </ButtonSlot>
                   Share
                 </Button>
@@ -879,7 +879,7 @@ export default function InputExamples() {
         description="A button that looks like an empty field, to open a search dialog. The label uses the inputPlaceholder recipe."
         code={`
           <Input render={<button type="button" />}>
-            <InputSlot><Search /></InputSlot>
+            <InputSlot><IconSearch aria-hidden /></InputSlot>
             <Text>Search docs</Text>
             <InputSlot $kind="text"><Kbd aria-hidden>⌘K</Kbd></InputSlot>
           </Input>
@@ -887,7 +887,7 @@ export default function InputExamples() {
       >
         <Input render={<button type="button" />} className="text-start">
           <InputSlot className="ak-ink-60">
-            <Search />
+            <IconSearch aria-hidden />
           </InputSlot>
           <Text {...inputPlaceholder.jsx({ className: "flex-1 truncate" })}>
             Search docs
@@ -1191,7 +1191,7 @@ export default function InputExamples() {
             <ComboboxField $orientation="horizontal">
               <ComboboxSelectLabel>Status</ComboboxSelectLabel>
               <ComboboxFieldContent>
-                <ComboboxSelect icon={<CircleDot />} />
+                <ComboboxSelect icon={<IconCircleDot aria-hidden />} />
                 <ComboboxDescription>…</ComboboxDescription>
               </ComboboxFieldContent>
             </ComboboxField>
@@ -1210,7 +1210,7 @@ export default function InputExamples() {
             <InputFieldContent>
               <InputGroup>
                 <InputSlot aria-hidden>
-                  <MapPin />
+                  <IconMapPin />
                 </InputSlot>
                 <Input
                   id="input-leading-place"
@@ -1238,7 +1238,7 @@ export default function InputExamples() {
           <LeadingSlotSelect
             label="Status"
             values={["In progress", "Done"]}
-            icon={<CircleDot />}
+            icon={<IconCircleDot aria-hidden />}
             hint="Everybody can change it."
           />
           <LeadingSlotSelect
@@ -1258,14 +1258,14 @@ export default function InputExamples() {
         code={`
           <InputGroup>
             <InputSlot $size="xl" $layer="brand" $mix={20}>
-              <Lock />
+              <IconLock aria-hidden />
             </InputSlot>
             <InputSlot $kind="box"><Avatar><AvatarImage src={picture} /></Avatar></InputSlot>
             <Input disabled />
             <InputSlot $kind="box" $size="2xl">
               <Button $size="sm">
                 <ButtonSlot $size="xl" $layer="brand" $mix={20}>
-                  <Search />
+                  <IconSearch aria-hidden />
                 </ButtonSlot>
                 <ButtonSlot $kind="box">
                   <Avatar>
@@ -1280,7 +1280,7 @@ export default function InputExamples() {
       >
         <InputGroup>
           <InputSlot $size="xl" $layer="brand" $mix={20}>
-            <Lock />
+            <IconLock aria-hidden />
           </InputSlot>
           <InputSlot $kind="box">
             <Avatar>
@@ -1291,7 +1291,7 @@ export default function InputExamples() {
           <InputSlot $size="2xl" $kind="box">
             <Button $size="sm">
               <ButtonSlot $size="xl" $layer="brand" $mix={20}>
-                <Search />
+                <IconSearch aria-hidden />
               </ButtonSlot>
               <ButtonSlot $kind="box">
                 <Avatar>

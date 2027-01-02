@@ -14,7 +14,7 @@ import {
   BreadcrumbSlot,
   BreadcrumbText,
 } from "@ariakit/ui/components/breadcrumb.ariakit.react";
-import { House } from "lucide-react";
+import { IconHome } from "@tabler/icons-react";
 import type { AppTrail } from "#app/lib/trail.ts";
 import { homeStep } from "#app/lib/trail.ts";
 
@@ -36,7 +36,7 @@ export function AppBreadcrumb({ trail }: AppBreadcrumbProps) {
         $hoverOffset
       >
         <BreadcrumbSlot>
-          <House />
+          <IconHome aria-hidden />
         </BreadcrumbSlot>
       </BreadcrumbLink>
       {trail.steps.map((step) =>

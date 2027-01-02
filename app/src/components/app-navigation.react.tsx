@@ -418,7 +418,8 @@ function AppNavigationLink({ link }: AppNavigationLinkProps) {
   const plusId = link.plus ? `${baseId}-plus` : undefined;
   const countId = link.count != null ? `${baseId}-count` : undefined;
   const descriptionIds = [plusId, countId].filter((id) => id != null);
-  const Icon = link.icon && navIcons[link.icon];
+  const icons = link.icon && navIcons[link.icon];
+  const Icon = link.current ? icons?.filled : icons?.outline;
   return (
     <NavLink
       href={link.href}
@@ -433,7 +434,7 @@ function AppNavigationLink({ link }: AppNavigationLinkProps) {
     >
       {Icon && (
         <NavSlot>
-          <Icon />
+          <Icon aria-hidden />
         </NavSlot>
       )}
       {plusId ? (

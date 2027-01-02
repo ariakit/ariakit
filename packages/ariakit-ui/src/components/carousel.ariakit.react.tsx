@@ -1,9 +1,9 @@
 import * as ak from "@ariakit/react";
 import { useEvent, useMergeRefs } from "@ariakit/react-utils";
 import { getActiveElement, getWindow } from "@ariakit/utils";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import type { RecipeLike, VariantProps, VariantPropsWithRecipe } from "clava";
 import { splitProps } from "clava";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import {
   Children,
   createContext,
@@ -1290,13 +1290,13 @@ export function CarouselButton({ children, ...props }: CarouselButtonProps) {
   const viewport = useContext(CarouselContext)?.state.viewport;
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   useWheelScroll(area, viewport);
-  const Icon = props.$side === "start" ? ChevronLeftIcon : ChevronRightIcon;
+  const Icon = props.$side === "start" ? IconChevronLeft : IconChevronRight;
   return (
     <div ref={setArea} {...carouselButtonArea.jsx({ $side: props.$side })}>
       <Button recipe={carouselButton} {...props}>
         {children ?? (
           <ButtonSlot>
-            <Icon />
+            <Icon aria-hidden />
           </ButtonSlot>
         )}
       </Button>

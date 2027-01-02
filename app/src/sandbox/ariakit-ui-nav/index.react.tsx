@@ -44,21 +44,21 @@ import {
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import {
-  Accessibility,
-  Blocks,
-  FileCode,
-  Hexagon,
-  History,
-  Inbox,
-  LayoutDashboard,
-  Lock,
-  Palette,
-  Rocket,
-  Search,
-  Settings,
-  TextCursorInput,
-  TriangleAlert,
-} from "lucide-react";
+  IconAccessible,
+  IconAlertTriangle,
+  IconBlocks,
+  IconFileCode,
+  IconForms,
+  IconHexagon,
+  IconHistory,
+  IconInbox,
+  IconLayoutDashboard,
+  IconLock,
+  IconPalette,
+  IconRocket,
+  IconSearch,
+  IconSettings,
+} from "@tabler/icons-react";
 import type { MouseEvent } from "react";
 import { useState } from "react";
 import {
@@ -141,10 +141,10 @@ function DocLink({ label, description, describedBy, ...props }: DocLinkProps) {
 }
 
 const pages = [
-  { label: "Overview", icon: LayoutDashboard },
-  { label: "Installation", icon: Rocket },
-  { label: "Usage", icon: FileCode },
-  { label: "Changelog", icon: History },
+  { label: "Overview", icon: IconLayoutDashboard },
+  { label: "Installation", icon: IconRocket },
+  { label: "Usage", icon: IconFileCode },
+  { label: "Changelog", icon: IconHistory },
 ];
 
 interface DemoNavProps extends NavProps {
@@ -183,7 +183,7 @@ function DemoNav({
           {icons ? (
             <>
               <NavSlot>
-                <Icon strokeWidth={1.5} />
+                <Icon aria-hidden stroke={1.5} />
               </NavSlot>
               <NavLinkLabel text={label} />
             </>
@@ -195,8 +195,8 @@ function DemoNav({
 }
 
 const sections = [
-  { title: "Getting started", slug: "start", icon: Rocket },
-  { title: "Styling", slug: "styling", icon: Palette },
+  { title: "Getting started", slug: "start", icon: IconRocket },
+  { title: "Styling", slug: "styling", icon: IconPalette },
 ];
 
 const sectionPages = ["Introduction", "Installation", "Quickstart"];
@@ -219,7 +219,9 @@ function DemoSections({ linkSize, ...props }: DemoSectionsProps) {
           key={section.slug}
           defaultOpen
           button={
-            <NavDisclosureButton icon={<section.icon strokeWidth={1.5} />}>
+            <NavDisclosureButton
+              icon={<section.icon aria-hidden stroke={1.5} />}
+            >
               {section.title}
             </NavDisclosureButton>
           }
@@ -291,7 +293,7 @@ function EndBarSections({ dir }: EndBarSectionsProps) {
       <NavDisclosure
         defaultOpen
         button={
-          <NavDisclosureButton icon={<Palette strokeWidth={1.5} />}>
+          <NavDisclosureButton icon={<IconPalette aria-hidden stroke={1.5} />}>
             Styling
           </NavDisclosureButton>
         }
@@ -362,7 +364,7 @@ function LooseCurrentSections() {
       <NavDisclosure
         defaultOpen
         button={
-          <NavDisclosureButton icon={<Palette strokeWidth={1.5} />}>
+          <NavDisclosureButton icon={<IconPalette aria-hidden stroke={1.5} />}>
             Styling
           </NavDisclosureButton>
         }
@@ -438,7 +440,7 @@ function DocumentationSidebar() {
     >
       <NavButton render={<a href="/docs" onClick={preventNavigation} />}>
         <NavSlot>
-          <Hexagon strokeWidth={1.5} />
+          <IconHexagon aria-hidden stroke={1.5} />
         </NavSlot>
         <NavButtonContent>Ariakit UI</NavButtonContent>
         <NavSlot $kind="box" className="ms-auto">
@@ -451,7 +453,9 @@ function DocumentationSidebar() {
             key={section.slug}
             defaultOpen
             button={
-              <NavDisclosureButton icon={<section.icon strokeWidth={1.5} />}>
+              <NavDisclosureButton
+                icon={<section.icon aria-hidden stroke={1.5} />}
+              >
                 {section.title}
               </NavDisclosureButton>
             }
@@ -506,7 +510,7 @@ function BadgesAndAvatars() {
           defaultOpen
           button={
             <NavDisclosureButton
-              icon={<Inbox strokeWidth={1.5} />}
+              icon={<IconInbox aria-hidden stroke={1.5} />}
               label="Inbox"
             >
               <NavSlot $kind="box">
@@ -525,7 +529,7 @@ function BadgesAndAvatars() {
         <NavDisclosure
           button={
             <NavDisclosureButton
-              icon={<Palette strokeWidth={1.5} />}
+              icon={<IconPalette aria-hidden stroke={1.5} />}
               label="Design"
             >
               <NavSlot $kind="box">
@@ -540,7 +544,7 @@ function BadgesAndAvatars() {
         </NavDisclosure>
         <NavLink href="#drafts">
           <NavSlot>
-            <FileCode strokeWidth={1.5} />
+            <IconFileCode aria-hidden stroke={1.5} />
           </NavSlot>
           <NavLinkLabel>Drafts</NavLinkLabel>
           <NavSlot $kind="box">
@@ -551,7 +555,7 @@ function BadgesAndAvatars() {
         </NavLink>
         <NavLink href="#profile">
           <NavSlot>
-            <Settings strokeWidth={1.5} />
+            <IconSettings aria-hidden stroke={1.5} />
           </NavSlot>
           <NavLinkLabel>Profile</NavLinkLabel>
           <NavSlot $kind="box">
@@ -721,19 +725,19 @@ export default function NavExamples() {
           <Nav $slotSize={5}>
             <NavLink>
               <NavSlot>
-                <Rocket />
+                <IconRocket aria-hidden />
               </NavSlot>
               Getting started
             </NavLink>
             <NavLink>
               <NavSlot>
-                <Palette />
+                <IconPalette aria-hidden />
               </NavSlot>
               Styling
             </NavLink>
             <NavLink>
               <NavSlot>
-                <Accessibility />
+                <IconAccessible aria-hidden />
               </NavSlot>
               …
             </NavLink>
@@ -743,19 +747,19 @@ export default function NavExamples() {
         <Nav $slotSize={5} aria-label="Icons" className="w-full max-w-64">
           <NavLink href="#getting-started">
             <NavSlot>
-              <Rocket strokeWidth={1.5} />
+              <IconRocket aria-hidden stroke={1.5} />
             </NavSlot>
             Getting started
           </NavLink>
           <NavLink href="#styling">
             <NavSlot>
-              <Palette strokeWidth={1.5} />
+              <IconPalette aria-hidden stroke={1.5} />
             </NavSlot>
             Styling
           </NavLink>
           <NavLink href="#accessibility" aria-current="page">
             <NavSlot>
-              <Accessibility strokeWidth={1.5} />
+              <IconAccessible aria-hidden stroke={1.5} />
             </NavSlot>
             Accessibility and right-to-left languages
           </NavLink>
@@ -884,7 +888,7 @@ export default function NavExamples() {
           <Nav $slotSize={5}>
             <NavButton>
               <NavSlot>
-                <Search />
+                <IconSearch aria-hidden />
               </NavSlot>
               <NavButtonContent>Search</NavButtonContent>
               <NavSlot $kind="text">
@@ -893,13 +897,13 @@ export default function NavExamples() {
             </NavButton>
             <NavLink>
               <NavSlot>
-                <Inbox />
+                <IconInbox aria-hidden />
               </NavSlot>
               Inbox
             </NavLink>
             <NavLink>
               <NavSlot>
-                <Settings />
+                <IconSettings aria-hidden />
               </NavSlot>
               Settings
             </NavLink>
@@ -910,7 +914,7 @@ export default function NavExamples() {
           <li>
             <NavButton>
               <NavSlot>
-                <Search strokeWidth={1.5} />
+                <IconSearch aria-hidden stroke={1.5} />
               </NavSlot>
               <NavButtonContent>Search</NavButtonContent>
               <NavSlot $kind="text" className="ms-auto">
@@ -920,13 +924,13 @@ export default function NavExamples() {
           </li>
           <NavLink href="#inbox">
             <NavSlot>
-              <Inbox strokeWidth={1.5} />
+              <IconInbox aria-hidden stroke={1.5} />
             </NavSlot>
             Inbox
           </NavLink>
           <NavLink href="#settings" aria-current="page">
             <NavSlot>
-              <Settings strokeWidth={1.5} />
+              <IconSettings aria-hidden stroke={1.5} />
             </NavSlot>
             Settings
           </NavLink>
@@ -938,19 +942,19 @@ export default function NavExamples() {
         description="Sections that open and close, with a guide line under each icon. A section that holds the current link opens by itself."
         code={`
           <Nav $slotSize={5}>
-            <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<Rocket />}>Getting started</NavDisclosureButton>}>
+            <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<IconRocket aria-hidden />}>Getting started</NavDisclosureButton>}>
               <NavList>
                 <NavLink>Introduction</NavLink>
                 <NavLink>Installation</NavLink>
               </NavList>
             </NavDisclosure>
-            <NavDisclosure button={<NavDisclosureButton icon={<Palette />}>Styling</NavDisclosureButton>}>
+            <NavDisclosure button={<NavDisclosureButton icon={<IconPalette aria-hidden />}>Styling</NavDisclosureButton>}>
               <NavList>
                 <NavLink>Introduction</NavLink>
                 <NavLink>Themes</NavLink>
               </NavList>
             </NavDisclosure>
-            <NavDisclosure button={<NavDisclosureButton icon={<Blocks />}>Composition</NavDisclosureButton>}>
+            <NavDisclosure button={<NavDisclosureButton icon={<IconBlocks aria-hidden />}>Composition</NavDisclosureButton>}>
               <NavList>
                 <NavLink>Introduction</NavLink>
               </NavList>
@@ -962,7 +966,9 @@ export default function NavExamples() {
           <NavDisclosure
             defaultOpen
             button={
-              <NavDisclosureButton icon={<Rocket strokeWidth={1.5} />}>
+              <NavDisclosureButton
+                icon={<IconRocket aria-hidden stroke={1.5} />}
+              >
                 Getting started
               </NavDisclosureButton>
             }
@@ -986,7 +992,9 @@ export default function NavExamples() {
           </NavDisclosure>
           <NavDisclosure
             button={
-              <NavDisclosureButton icon={<Palette strokeWidth={1.5} />}>
+              <NavDisclosureButton
+                icon={<IconPalette aria-hidden stroke={1.5} />}
+              >
                 Styling
               </NavDisclosureButton>
             }
@@ -1010,7 +1018,9 @@ export default function NavExamples() {
           </NavDisclosure>
           <NavDisclosure
             button={
-              <NavDisclosureButton icon={<Blocks strokeWidth={1.5} />}>
+              <NavDisclosureButton
+                icon={<IconBlocks aria-hidden stroke={1.5} />}
+              >
                 Composition
               </NavDisclosureButton>
             }
@@ -1080,10 +1090,10 @@ export default function NavExamples() {
         description="A section inside a section, both closed at first. The current link deep inside opens every section around it, and its surface shows there."
         code={`
           <Nav $slotSize={5}>
-            <NavDisclosure button={<NavDisclosureButton icon={<Blocks />}>Components</NavDisclosureButton>}>
+            <NavDisclosure button={<NavDisclosureButton icon={<IconBlocks aria-hidden />}>Components</NavDisclosureButton>}>
               <NavList>
                 <NavLink>Overview</NavLink>
-                <NavDisclosure button={<NavDisclosureButton icon={<TextCursorInput />}>Forms</NavDisclosureButton>}>
+                <NavDisclosure button={<NavDisclosureButton icon={<IconForms aria-hidden />}>Forms</NavDisclosureButton>}>
                   <NavList>
                     <NavLink>Checkbox</NavLink>
                     <NavLink>Radio</NavLink>
@@ -1098,7 +1108,9 @@ export default function NavExamples() {
         <Nav $slotSize={5} aria-label="Nested disclosures" className="w-full">
           <NavDisclosure
             button={
-              <NavDisclosureButton icon={<Blocks strokeWidth={1.5} />}>
+              <NavDisclosureButton
+                icon={<IconBlocks aria-hidden stroke={1.5} />}
+              >
                 Components
               </NavDisclosureButton>
             }
@@ -1114,7 +1126,7 @@ export default function NavExamples() {
               <NavDisclosure
                 button={
                   <NavDisclosureButton
-                    icon={<TextCursorInput strokeWidth={1.5} />}
+                    icon={<IconForms aria-hidden stroke={1.5} />}
                   >
                     Forms
                   </NavDisclosureButton>
@@ -1154,7 +1166,7 @@ export default function NavExamples() {
         description="A thin bar on the guide line marks the current row, which keeps its own surface. Click a link in the other section to move the bar."
         code={`
           <Nav $slotSize={5} bar>
-            <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<Rocket />} />}>
+            <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<IconRocket aria-hidden />} />}>
               <NavList>
                 <NavLink>Introduction</NavLink>
               </NavList>
@@ -1174,7 +1186,7 @@ export default function NavExamples() {
         description="Nested rows with a smaller font keep the bar on the guide, which follows the section's font."
         code={`
           <Nav $slotSize={5} bar>
-            <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<Rocket />} />}>
+            <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<IconRocket aria-hidden />} />}>
               <NavList>
                 <NavLink $size="sm">Introduction</NavLink>
               </NavList>
@@ -1195,7 +1207,7 @@ export default function NavExamples() {
         description="A brand bar and the row surface mark the current row together. The bar stays on the guide line."
         code={`
           <Nav $slotSize={5} bar={…}>
-            <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<Rocket />} />}>
+            <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<IconRocket aria-hidden />} />}>
               <NavList>
                 <NavLink>Introduction</NavLink>
               </NavList>
@@ -1405,14 +1417,14 @@ export default function NavExamples() {
           <Nav>
             <NavLink $rounded="full" $forceRounded>
               <NavSlot $roundEndInset="md">
-                <TriangleAlert />
+                <IconAlertTriangle aria-hidden />
               </NavSlot>
               <NavLinkLabel>Incidents</NavLinkLabel>
             </NavLink>
             <NavLink $rounded="full" $forceRounded>
               <NavLinkLabel>Billing</NavLinkLabel>
               <NavSlot $roundEndInset="lg">
-                <Lock />
+                <IconLock aria-hidden />
               </NavSlot>
             </NavLink>
           </Nav>
@@ -1424,14 +1436,14 @@ export default function NavExamples() {
         >
           <NavLink href="#incidents" $rounded="full" $forceRounded>
             <NavSlot $roundEndInset="md">
-              <TriangleAlert strokeWidth={1.5} />
+              <IconAlertTriangle aria-hidden stroke={1.5} />
             </NavSlot>
             <NavLinkLabel>Incidents</NavLinkLabel>
           </NavLink>
           <NavLink href="#billing" $rounded="full" $forceRounded>
             <NavLinkLabel>Billing</NavLinkLabel>
             <NavSlot $roundEndInset="lg">
-              <Lock strokeWidth={1.5} />
+              <IconLock aria-hidden stroke={1.5} />
             </NavSlot>
           </NavLink>
         </Nav>
@@ -1447,7 +1459,7 @@ export default function NavExamples() {
               <NavLink>Overview</NavLink>
               <NavDisclosure
                 defaultOpen
-                button={<NavDisclosureButton icon={<Palette />}>Styling</NavDisclosureButton>}
+                button={<NavDisclosureButton icon={<IconPalette aria-hidden />}>Styling</NavDisclosureButton>}
               >
                 <NavList>
                   <NavLink>Themes</NavLink>
@@ -1587,7 +1599,7 @@ export default function NavExamples() {
             <NavLink aria-current="active">Overview</NavLink>
             <NavDisclosure
               defaultOpen
-              button={<NavDisclosureButton icon={<Palette />}>Styling</NavDisclosureButton>}
+              button={<NavDisclosureButton icon={<IconPalette aria-hidden />}>Styling</NavDisclosureButton>}
             >
               <NavList>
                 <NavLink aria-current="">Themes</NavLink>
@@ -1608,7 +1620,7 @@ export default function NavExamples() {
           <Frame render={<aside />} $p={2} $rounded="2xl" $lightnessOffset={0.5} $border>
             <NavButton render={<a />}>
               <NavSlot>
-                <Hexagon />
+                <IconHexagon aria-hidden />
               </NavSlot>
               <NavButtonContent>Ariakit UI</NavButtonContent>
               <NavSlot $kind="box">
@@ -1616,7 +1628,7 @@ export default function NavExamples() {
               </NavSlot>
             </NavButton>
             <Nav $p="none">
-              <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<Rocket />} />}>
+              <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<IconRocket aria-hidden />} />}>
                 <NavList>
                   <NavLink>Introduction</NavLink>
                 </NavList>
@@ -1639,13 +1651,13 @@ export default function NavExamples() {
                 <NavList>
                   <NavLink>
                     <NavSlot>
-                      <Rocket />
+                      <IconRocket aria-hidden />
                     </NavSlot>
                     البدء
                   </NavLink>
                   <NavLink>
                     <NavSlot>
-                      <Palette />
+                      <IconPalette aria-hidden />
                     </NavSlot>
                     التنسيق
                   </NavLink>
@@ -1656,7 +1668,7 @@ export default function NavExamples() {
                 <NavList>
                   <NavLink>
                     <NavSlot>
-                      <FileCode />
+                      <IconFileCode aria-hidden />
                     </NavSlot>
                     <NavLinkLabel>المكونات</NavLinkLabel>
                     <NavSlot $kind="box">
@@ -1665,7 +1677,7 @@ export default function NavExamples() {
                   </NavLink>
                   <NavButton>
                     <NavSlot>
-                      <Search />
+                      <IconSearch aria-hidden />
                     </NavSlot>
                     <NavButtonContent>بحث</NavButtonContent>
                     <NavSlot $kind="text">
@@ -1685,13 +1697,13 @@ export default function NavExamples() {
               <NavList>
                 <NavLink href="#start">
                   <NavSlot>
-                    <Rocket strokeWidth={1.5} />
+                    <IconRocket aria-hidden stroke={1.5} />
                   </NavSlot>
                   البدء
                 </NavLink>
                 <NavLink href="#styling" aria-current="page">
                   <NavSlot>
-                    <Palette strokeWidth={1.5} />
+                    <IconPalette aria-hidden stroke={1.5} />
                   </NavSlot>
                   التنسيق
                 </NavLink>
@@ -1702,7 +1714,7 @@ export default function NavExamples() {
               <NavList>
                 <NavLink href="#components">
                   <NavSlot>
-                    <FileCode strokeWidth={1.5} />
+                    <IconFileCode aria-hidden stroke={1.5} />
                   </NavSlot>
                   <NavLinkLabel>المكونات</NavLinkLabel>
                   <NavSlot $kind="box" className="ms-auto">
@@ -1714,7 +1726,7 @@ export default function NavExamples() {
                 <li>
                   <NavButton>
                     <NavSlot>
-                      <Search strokeWidth={1.5} />
+                      <IconSearch aria-hidden stroke={1.5} />
                     </NavSlot>
                     <NavButtonContent>بحث</NavButtonContent>
                     <NavSlot $kind="text" className="ms-auto">
@@ -1734,13 +1746,13 @@ export default function NavExamples() {
         code={`
           <div dir="rtl">
             <Nav $slotSize={5} bar>
-              <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<Rocket />}>البدء</NavDisclosureButton>}>
+              <NavDisclosure defaultOpen button={<NavDisclosureButton icon={<IconRocket aria-hidden />}>البدء</NavDisclosureButton>}>
                 <NavList>
                   <NavLink>مقدمة</NavLink>
                   <NavLink>التثبيت</NavLink>
                 </NavList>
               </NavDisclosure>
-              <NavDisclosure button={<NavDisclosureButton icon={<Palette />}>التنسيق</NavDisclosureButton>}>
+              <NavDisclosure button={<NavDisclosureButton icon={<IconPalette aria-hidden />}>التنسيق</NavDisclosureButton>}>
                 <NavList>
                   <NavLink>السمات</NavLink>
                 </NavList>
@@ -1754,7 +1766,9 @@ export default function NavExamples() {
             <NavDisclosure
               defaultOpen
               button={
-                <NavDisclosureButton icon={<Rocket strokeWidth={1.5} />}>
+                <NavDisclosureButton
+                  icon={<IconRocket aria-hidden stroke={1.5} />}
+                >
                   البدء
                 </NavDisclosureButton>
               }
@@ -1768,7 +1782,9 @@ export default function NavExamples() {
             </NavDisclosure>
             <NavDisclosure
               button={
-                <NavDisclosureButton icon={<Palette strokeWidth={1.5} />}>
+                <NavDisclosureButton
+                  icon={<IconPalette aria-hidden stroke={1.5} />}
+                >
                   التنسيق
                 </NavDisclosureButton>
               }
@@ -1998,7 +2014,7 @@ export default function NavExamples() {
         code={`
           <Nav $slotSize={5}>
             <NavDisclosure defaultOpen button={
-              <NavDisclosureButton icon={<Inbox />} label="Inbox">
+              <NavDisclosureButton icon={<IconInbox aria-hidden />} label="Inbox">
                 <NavSlot $kind="box">
                   <Badge $kind="solid" $round>12</Badge>
                 </NavSlot>
@@ -2010,7 +2026,7 @@ export default function NavExamples() {
               </NavList>
             </NavDisclosure>
             <NavDisclosure button={
-              <NavDisclosureButton icon={<Palette />} label="Design">
+              <NavDisclosureButton icon={<IconPalette aria-hidden />} label="Design">
                 <NavSlot $kind="box"><Avatar>MK</Avatar></NavSlot>
               </NavDisclosureButton>
             }>
@@ -2020,7 +2036,7 @@ export default function NavExamples() {
             </NavDisclosure>
             <NavLink>
               <NavSlot>
-                <FileCode />
+                <IconFileCode aria-hidden />
               </NavSlot>
               <NavLinkLabel>Drafts</NavLinkLabel>
               <NavSlot $kind="box">
@@ -2029,7 +2045,7 @@ export default function NavExamples() {
             </NavLink>
             <NavLink>
               <NavSlot>
-                <Settings />
+                <IconSettings aria-hidden />
               </NavSlot>
               <NavLinkLabel>Profile</NavLinkLabel>
               <NavSlot $kind="box"><Avatar>JD</Avatar></NavSlot>
@@ -2057,18 +2073,18 @@ export default function NavExamples() {
           <Nav $slotSize={5}>
             <NavLink>
               <NavSlot>
-                <Inbox />
+                <IconInbox aria-hidden />
               </NavSlot>
               <NavLinkLabel>Inbox</NavLinkLabel>
             </NavLink>
             <NavLink>
               <NavSlot $size={8}>
-                <Settings />
+                <IconSettings aria-hidden />
               </NavSlot>
               <NavLinkLabel>Settings</NavLinkLabel>
             </NavLink>
             <NavDisclosure $slotSize={8} defaultOpen button={
-              <NavDisclosureButton icon={<Palette />} label="Design">
+              <NavDisclosureButton icon={<IconPalette aria-hidden />} label="Design">
                 <NavSlot $kind="box">
                   <Badge $kind="solid" $round>4</Badge>
                 </NavSlot>
@@ -2077,7 +2093,7 @@ export default function NavExamples() {
               <NavList>
                 <NavLink>
                   <NavSlot>
-                    <FileCode />
+                    <IconFileCode aria-hidden />
                   </NavSlot>
                   <NavLinkLabel>Guidelines</NavLinkLabel>
                 </NavLink>
@@ -2086,12 +2102,12 @@ export default function NavExamples() {
                   <NavLinkLabel>Members</NavLinkLabel>
                 </NavLink>
                 <NavDisclosure $slotSize={5} defaultOpen button={
-                  <NavDisclosureButton icon={<Blocks />} label="Tokens" />
+                  <NavDisclosureButton icon={<IconBlocks aria-hidden />} label="Tokens" />
                 }>
                   <NavList>
                     <NavLink>
                       <NavSlot>
-                        <Hexagon />
+                        <IconHexagon aria-hidden />
                       </NavSlot>
                       <NavLinkLabel>Colors</NavLinkLabel>
                     </NavLink>
@@ -2105,13 +2121,13 @@ export default function NavExamples() {
         <Nav $slotSize={5} aria-label="Slot overrides" className="w-full">
           <NavLink href="#inbox">
             <NavSlot>
-              <Inbox strokeWidth={1.5} />
+              <IconInbox aria-hidden stroke={1.5} />
             </NavSlot>
             <NavLinkLabel>Inbox</NavLinkLabel>
           </NavLink>
           <NavLink href="#settings">
             <NavSlot $size={8}>
-              <Settings strokeWidth={1.5} />
+              <IconSettings aria-hidden stroke={1.5} />
             </NavSlot>
             <NavLinkLabel>Settings</NavLinkLabel>
           </NavLink>
@@ -2120,7 +2136,7 @@ export default function NavExamples() {
             defaultOpen
             button={
               <NavDisclosureButton
-                icon={<Palette strokeWidth={1.5} />}
+                icon={<IconPalette aria-hidden stroke={1.5} />}
                 label="Design"
               >
                 <NavSlot $kind="box">
@@ -2134,7 +2150,7 @@ export default function NavExamples() {
             <NavList>
               <NavLink href="#guidelines">
                 <NavSlot>
-                  <FileCode strokeWidth={1.5} />
+                  <IconFileCode aria-hidden stroke={1.5} />
                 </NavSlot>
                 <NavLinkLabel>Guidelines</NavLinkLabel>
               </NavLink>
@@ -2149,7 +2165,7 @@ export default function NavExamples() {
                 defaultOpen
                 button={
                   <NavDisclosureButton
-                    icon={<Blocks strokeWidth={1.5} />}
+                    icon={<IconBlocks aria-hidden stroke={1.5} />}
                     label="Tokens"
                   />
                 }
@@ -2157,7 +2173,7 @@ export default function NavExamples() {
                 <NavList>
                   <NavLink href="#colors">
                     <NavSlot>
-                      <Hexagon strokeWidth={1.5} />
+                      <IconHexagon aria-hidden stroke={1.5} />
                     </NavSlot>
                     <NavLinkLabel>Colors</NavLinkLabel>
                   </NavLink>
@@ -2179,7 +2195,7 @@ export default function NavExamples() {
             </NavLink>
             <NavLink>
               <NavSlot>
-                <Inbox />
+                <IconInbox aria-hidden />
               </NavSlot>
               <NavLinkLabel>Inbox</NavLinkLabel>
             </NavLink>
@@ -2195,7 +2211,7 @@ export default function NavExamples() {
           </NavLink>
           <NavLink href="#inbox">
             <NavSlot>
-              <Inbox strokeWidth={1.5} />
+              <IconInbox aria-hidden stroke={1.5} />
             </NavSlot>
             <NavLinkLabel>Inbox</NavLinkLabel>
           </NavLink>
@@ -2364,7 +2380,7 @@ export default function NavExamples() {
           <Nav $slotSize={5}>
             <NavLink>
               <NavSlot>
-                <Inbox />
+                <IconInbox aria-hidden />
               </NavSlot>
               <NavLinkContent>
                 <NavLinkLabel>Inbox</NavLinkLabel>
@@ -2376,7 +2392,7 @@ export default function NavExamples() {
             </NavLink>
             <NavLink>
               <NavSlot>
-                <Rocket />
+                <IconRocket aria-hidden />
               </NavSlot>
               <NavLinkContent $orientation="horizontal">
                 <NavLinkLabel>Releases</NavLinkLabel>
@@ -2384,7 +2400,7 @@ export default function NavExamples() {
               </NavLinkContent>
             </NavLink>
             <NavDisclosure>
-              <NavDisclosureButton icon={<Blocks />} label="Projects" description="Pages grouped by project" />
+              <NavDisclosureButton icon={<IconBlocks aria-hidden />} label="Projects" description="Pages grouped by project" />
               <NavDisclosureContent>
                 <NavList>
                   <NavLink>All projects</NavLink>
@@ -2401,7 +2417,7 @@ export default function NavExamples() {
         >
           <NavLink href="#inbox" aria-current="page">
             <NavSlot>
-              <Inbox strokeWidth={1.5} />
+              <IconInbox aria-hidden stroke={1.5} />
             </NavSlot>
             <NavLinkContent>
               <NavLinkLabel>Inbox</NavLinkLabel>
@@ -2426,7 +2442,7 @@ export default function NavExamples() {
             aria-describedby="nav-settings-description"
           >
             <NavSlot>
-              <Settings strokeWidth={1.5} />
+              <IconSettings aria-hidden stroke={1.5} />
             </NavSlot>
             <NavLinkContent>
               <NavLinkLabel id="nav-settings-label">
@@ -2439,7 +2455,7 @@ export default function NavExamples() {
           </NavLink>
           <NavLink href="#releases">
             <NavSlot>
-              <Rocket strokeWidth={1.5} />
+              <IconRocket aria-hidden stroke={1.5} />
             </NavSlot>
             <NavLinkContent $orientation="horizontal">
               <NavLinkLabel>Releases</NavLinkLabel>
@@ -2448,7 +2464,7 @@ export default function NavExamples() {
           </NavLink>
           <NavDisclosure>
             <NavDisclosureButton
-              icon={<Blocks strokeWidth={1.5} />}
+              icon={<IconBlocks aria-hidden stroke={1.5} />}
               label="Projects"
               description="Pages grouped by project"
             />
@@ -2469,18 +2485,18 @@ export default function NavExamples() {
             <Nav $slotSize={8} dir="${dir}">
               <NavLink>
                 <NavSlot>
-                  <Inbox />
+                  <IconInbox aria-hidden />
                 </NavSlot>
                 <NavLinkLabel>Inbox</NavLinkLabel>
               </NavLink>
               <NavLink>
                 <NavSlot>
-                  <Settings />
+                  <IconSettings aria-hidden />
                 </NavSlot>
                 <NavLinkLabel>Settings</NavLinkLabel>
               </NavLink>
               <NavDisclosure>
-                <NavDisclosureButton icon={<Blocks />}>Projects</NavDisclosureButton>
+                <NavDisclosureButton icon={<IconBlocks aria-hidden />}>Projects</NavDisclosureButton>
                 <NavDisclosureContent>
                   <NavList>
                     <NavLink>All projects</NavLink>
@@ -2508,18 +2524,20 @@ export default function NavExamples() {
           >
             <NavLink href="#wide-inbox">
               <NavSlot>
-                <Inbox strokeWidth={1.5} />
+                <IconInbox aria-hidden stroke={1.5} />
               </NavSlot>
               <NavLinkLabel>Inbox</NavLinkLabel>
             </NavLink>
             <NavLink href="#wide-settings">
               <NavSlot>
-                <Settings strokeWidth={1.5} />
+                <IconSettings aria-hidden stroke={1.5} />
               </NavSlot>
               <NavLinkLabel>Settings</NavLinkLabel>
             </NavLink>
             <NavDisclosure>
-              <NavDisclosureButton icon={<Blocks strokeWidth={1.5} />}>
+              <NavDisclosureButton
+                icon={<IconBlocks aria-hidden stroke={1.5} />}
+              >
                 Projects
               </NavDisclosureButton>
               <NavDisclosureContent>
@@ -2683,7 +2701,7 @@ export default function NavExamples() {
           <Nav $slotSize={5} bar={{ $offset: "inset" }}>
             <NavLink href="#installation" aria-current="page">
               <NavSlot>
-                <Rocket strokeWidth={1.5} />
+                <IconRocket aria-hidden stroke={1.5} />
               </NavSlot>
               <NavLinkLabel text="Installation" />
             </NavLink>

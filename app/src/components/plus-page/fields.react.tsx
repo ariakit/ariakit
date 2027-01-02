@@ -23,8 +23,8 @@ import {
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { IconEye, IconEyeOff, IconLoader2 } from "@tabler/icons-react";
 import { cx } from "clava";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFirstFocus } from "./parts.react.tsx";
@@ -36,7 +36,7 @@ export const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
 
 export function Spinner() {
-  return <LoaderCircle className="animate-spin" />;
+  return <IconLoader2 aria-hidden className="animate-spin" />;
 }
 
 export interface FormErrorProps {
@@ -113,7 +113,9 @@ export function Field({
               $size="sm"
               onClick={() => setVisible(!visible)}
             >
-              <ButtonSlot>{visible ? <EyeOff /> : <Eye />}</ButtonSlot>
+              <ButtonSlot>
+                {visible ? <IconEyeOff aria-hidden /> : <IconEye aria-hidden />}
+              </ButtonSlot>
             </Button>
           </InputSlot>
         </InputGroup>

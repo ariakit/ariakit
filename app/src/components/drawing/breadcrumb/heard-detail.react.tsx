@@ -16,7 +16,7 @@ import {
   BreadcrumbText,
 } from "@ariakit/ui/components/breadcrumb.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
-import { HouseIcon } from "lucide-react";
+import { IconHome } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { Switch } from "../controls.react.tsx";
@@ -116,7 +116,7 @@ export default function BreadcrumbHeardDetail() {
                 onClick={onLinkClick}
               >
                 <BreadcrumbSlot>
-                  <HouseIcon />
+                  <IconHome aria-hidden />
                 </BreadcrumbSlot>
               </BreadcrumbLink>
               <BreadcrumbText separator>Teams</BreadcrumbText>

@@ -310,7 +310,7 @@ test("refuses an example that it can't simplify", () => {
   expect(() =>
     getCode([
       'import * as ak from "@ariakit/react";',
-      'import { Menu } from "lucide-react";',
+      'import { Menu } from "@tabler/icons-react";',
       "export default function Example() { return <ak.Menu><Menu /></ak.Menu>; }",
     ]),
   ).toThrow("it uses the name Menu");

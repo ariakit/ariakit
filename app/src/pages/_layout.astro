@@ -149,7 +149,7 @@ const siteLinks: AppLink[] = [
 const plusLink: AppLink = {
   href: ACCOUNT_PATH,
   label: "Plus",
-  icon: "plus",
+  icon: "circle-plus",
   current: isCurrentLink({ href: ACCOUNT_PATH }, pathname),
 };
 const pageLinks = [pricingLink, plusLink];
@@ -164,7 +164,7 @@ if (signInHref) {
   menuLinks.push({
     href: signInHref,
     label: "Sign in",
-    icon: "circle-user",
+    icon: "user-square-rounded",
     current: false,
   });
 }

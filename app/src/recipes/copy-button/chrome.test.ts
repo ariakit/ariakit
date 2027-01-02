@@ -19,7 +19,7 @@ test("reports a failed copy", async () => {
     .toBeVisible();
   const failed = page.getByRole("button", { name: "Couldn't copy" });
   await expect.element(failed).toBeVisible();
-  await expect.element(failed.getByCss("svg.lucide-x")).toBeVisible();
+  await expect.element(failed.getByCss("svg.tabler-icon-x")).toBeVisible();
 });
 
 testClipboard(
@@ -39,14 +39,16 @@ testClipboard(
     const copied = page.getByRole("button", { name: "Copied" });
     await expect.element(copied).toBeVisible();
     // On a touch screen, the icon is the only visible feedback.
-    await expect.element(copied.getByCss("svg.lucide-check")).toBeVisible();
+    await expect
+      .element(copied.getByCss("svg.tabler-icon-check"))
+      .toBeVisible();
     const text = await clipboard.readText();
     expect(text).toBe("7F3K-2PLQ");
     await expect.element(copy, { timeout: 4000 }).toBeVisible();
     await expect
       .element(page.getByRole("tooltip", { name: "Copy invite code" }))
       .toBeVisible();
-    await expect.element(copy.getByCss("svg.lucide-copy")).toBeVisible();
+    await expect.element(copy.getByCss("svg.tabler-icon-copy")).toBeVisible();
   },
 );
 

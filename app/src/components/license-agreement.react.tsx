@@ -9,8 +9,8 @@
  */
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { IconCheck, IconX } from "@tabler/icons-react";
 import { cx } from "clava";
-import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
 import { CrosshairBox } from "#app/components/crosshair.react.tsx";
@@ -37,14 +37,14 @@ interface PointsProps {
 }
 
 function Points({ items, allowed }: PointsProps) {
-  const Icon = allowed ? Check : X;
+  const Icon = allowed ? IconCheck : IconX;
   return (
     <ul className="grid gap-3">
       {items.map((item) => (
         <li key={item} className="flex gap-3">
           <Icon
             aria-hidden
-            strokeWidth={1.8}
+            stroke={1.8}
             className={cx(
               "mt-[0.25em] size-[1.1em] shrink-0",
               allowed ? "text-brand" : "ak-ink-60",

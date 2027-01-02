@@ -31,7 +31,7 @@ function generateContentId(options: { entry: string }) {
   return options.entry.replace(/\/[^/]+\.mdx?$/, "");
 }
 
-// The Lucide icon before the label of the page in the site navigation.
+// The Tabler icon before the label of the page in the site navigation.
 const icon = z.enum(keys(navIcons));
 
 const guides = defineCollection({

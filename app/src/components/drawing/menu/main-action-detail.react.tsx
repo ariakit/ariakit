@@ -16,7 +16,7 @@ import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
 import { comboboxItem } from "@ariakit/ui/styles/combobox";
 import { popover } from "@ariakit/ui/styles/popover";
-import { EllipsisIcon } from "lucide-react";
+import { IconDots } from "@tabler/icons-react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
 
 interface MessageProps {
@@ -47,7 +47,7 @@ function Message({ replyButton = false }: MessageProps) {
             {...button.jsx({ $lightnessPush: true })}
           >
             <ButtonSlot>
-              <EllipsisIcon />
+              <IconDots aria-hidden />
             </ButtonSlot>
           </MenuButton>
           <Menu

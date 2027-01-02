@@ -22,7 +22,7 @@ import {
   ShellSidebarBody,
   ShellStart,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import { PanelLeftIcon } from "lucide-react";
+import { IconLayoutSidebar } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 const notes = [
@@ -89,7 +89,7 @@ export default function Example() {
               $selectedOffset={2}
             >
               <ButtonSlot>
-                <PanelLeftIcon />
+                <IconLayoutSidebar aria-hidden />
               </ButtonSlot>
             </Button>
             <span className="font-semibold">Notes</span>

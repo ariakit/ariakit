@@ -30,7 +30,7 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import { Hexagon, X } from "lucide-react";
+import { IconHexagon, IconX } from "@tabler/icons-react";
 import { Fragment, useState } from "react";
 
 export default function Example() {
@@ -60,7 +60,7 @@ export default function Example() {
                 onClick={() => setAnnouncementOpen(false)}
               >
                 <ButtonSlot>
-                  <X />
+                  <IconX aria-hidden />
                 </ButtonSlot>
               </Button>
             </ShellEnd>
@@ -72,7 +72,7 @@ export default function Example() {
           <ShellStart>
             <SlotFrame $p={2} className="font-semibold" render={<a href="#" />}>
               <SlotFrameSlot $size="lg" aria-hidden>
-                <Hexagon strokeWidth={1.5} />
+                <IconHexagon stroke={1.5} />
               </SlotFrameSlot>
               <SlotFrameText>Acme Docs</SlotFrameText>
             </SlotFrame>

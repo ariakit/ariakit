@@ -13,7 +13,7 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { CheckIcon, CopyIcon, EyeIcon, XIcon } from "lucide-react";
+import { IconCheck, IconCopy, IconEye, IconX } from "@tabler/icons-react";
 import type { RefObject } from "react";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { PlayCopyPromptMotionParams } from "#app/components/copy-prompt-motion.ts";
@@ -165,10 +165,10 @@ export function CopyPromptButton({
       {...(feedback && { $layer: feedbackLayers[feedback], $ink: undefined })}
     >
       <ButtonSlot $stack aria-hidden>
-        <CopyIcon data-show={!open && !feedback} />
-        {open != null && <EyeIcon data-show={open && !feedback} />}
-        <CheckIcon data-show={feedback === "copied"} />
-        <XIcon data-show={feedback === "failed"} />
+        <IconCopy data-show={!open && !feedback} />
+        {open != null && <IconEye data-show={open && !feedback} />}
+        <IconCheck data-show={feedback === "copied"} />
+        <IconX data-show={feedback === "failed"} />
       </ButtonSlot>
       {/* All labels are always there, so the button keeps its width. Only the
           one that shows names it. */}

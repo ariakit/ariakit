@@ -1,16 +1,20 @@
 import { List, ListItem } from "@ariakit/ui/components/list.ariakit.react";
 import {
-  CreditCardIcon,
-  HouseIcon,
-  PackageIcon,
-  TruckIcon,
-} from "lucide-react";
+  IconCreditCard,
+  IconHome,
+  IconPackage,
+  IconTruck,
+} from "@tabler/icons-react";
 
 const stages = [
-  { label: "Confirmed", time: "Mon 9:12", icon: <CreditCardIcon /> },
-  { label: "Packed", time: "Mon 16:40", icon: <PackageIcon /> },
-  { label: "On its way", time: "Today", icon: <TruckIcon /> },
-  { label: "Delivered", time: "Expected Thu", icon: <HouseIcon /> },
+  {
+    label: "Confirmed",
+    time: "Mon 9:12",
+    icon: <IconCreditCard aria-hidden />,
+  },
+  { label: "Packed", time: "Mon 16:40", icon: <IconPackage aria-hidden /> },
+  { label: "On its way", time: "Today", icon: <IconTruck aria-hidden /> },
+  { label: "Delivered", time: "Expected Thu", icon: <IconHome aria-hidden /> },
 ];
 
 const currentIndex = 2;

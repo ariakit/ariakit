@@ -7,7 +7,7 @@ import {
 import { ButtonSlot } from "@ariakit/ui/components/button.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
 import { tooltip } from "@ariakit/ui/styles/tooltip";
-import { BookmarkIcon } from "lucide-react";
+import { IconBookmark } from "@tabler/icons-react";
 
 export default function Example() {
   return (
@@ -21,7 +21,7 @@ export default function Example() {
         }
       >
         <ButtonSlot>
-          <BookmarkIcon />
+          <IconBookmark aria-hidden />
         </ButtonSlot>
       </TooltipAnchor>
       <Tooltip {...tooltip.jsx()}>Bookmark</Tooltip>

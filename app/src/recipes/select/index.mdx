@@ -55,7 +55,7 @@ When options have a picture, a column for the checkmarks adds a second thing to 
 <ComboboxItemSlot $kind="box" $stack>
   <Avatar data-show={!checked}>LO</Avatar>
   <Avatar $invert data-show={checked}>
-    <CheckIcon strokeWidth={3} />
+    <IconCheck aria-hidden stroke={3} />
   </Avatar>
 </ComboboxItemSlot>
 ```
@@ -97,7 +97,7 @@ Without a width, the select gets wider or narrower when its value changes, and a
 
 ```tsx
 <ComboboxPopover>
-  <ComboboxSelectSizer icon={<ListFilterIcon />}>
+  <ComboboxSelectSizer icon={<IconFilter2 aria-hidden />}>
     Any difficulty
   </ComboboxSelectSizer>
   <ComboboxItem value="Easy" checkmark="before" />

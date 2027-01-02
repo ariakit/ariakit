@@ -10,14 +10,19 @@ import {
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { Armchair, Coffee, Croissant, Wallet } from "lucide-react";
+import {
+  IconArmchair,
+  IconBaguette,
+  IconCoffee,
+  IconWallet,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 const tasks = [
-  { value: "coffee", label: "Warm up the coffee machine", icon: Coffee },
-  { value: "pastries", label: "Fill the pastry case", icon: Croissant },
-  { value: "chairs", label: "Set out the chairs", icon: Armchair },
-  { value: "cash", label: "Count the cash drawer", icon: Wallet },
+  { value: "coffee", label: "Warm up the coffee machine", icon: IconCoffee },
+  { value: "pastries", label: "Fill the pastry case", icon: IconBaguette },
+  { value: "chairs", label: "Set out the chairs", icon: IconArmchair },
+  { value: "cash", label: "Count the cash drawer", icon: IconWallet },
 ];
 
 export default function Example() {

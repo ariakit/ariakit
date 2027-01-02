@@ -13,7 +13,7 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { IconPlayerPause, IconPlayerPlay } from "@tabler/icons-react";
 import { useState } from "react";
 import { TruncatedText } from "#app/plus/ui/components/truncated-text.ariakit.react.tsx";
 import { DoDontDrawing } from "../do-dont.react.tsx";
@@ -45,7 +45,7 @@ function Episodes({ fadeButton }: EpisodesProps) {
         };
         const icon = (
           <ButtonSlot aria-hidden>
-            {pressed ? <PauseIcon /> : <PlayIcon />}
+            {pressed ? <IconPlayerPause /> : <IconPlayerPlay />}
           </ButtonSlot>
         );
         return (

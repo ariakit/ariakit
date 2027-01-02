@@ -13,8 +13,8 @@ import {
   Popover,
   PopoverProvider,
 } from "@ariakit/ui/components/popover.ariakit.react";
+import { IconTerminal2 } from "@tabler/icons-react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { SquareTerminalIcon } from "lucide-react";
 import type { RefObject } from "react";
 import { useRef } from "react";
 import {
@@ -157,7 +157,7 @@ function PopoverContent({
       >
         <div className="grid gap-1 px-4">
           <h3 className="flex items-center gap-2 text-sm font-medium">
-            <SquareTerminalIcon className="size-4 flex-none ak-ink-60" />
+            <IconTerminal2 aria-hidden className="size-4 flex-none ak-ink-60" />
             Command line
           </h3>
           <Description>Adds the first example with its components.</Description>

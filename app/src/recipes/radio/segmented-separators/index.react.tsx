@@ -8,34 +8,34 @@ import {
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
 import {
-  CalendarDaysIcon,
-  CalendarIcon,
-  CalendarRangeIcon,
-  SunIcon,
-} from "lucide-react";
+  IconCalendar,
+  IconCalendarMonth,
+  IconCalendarWeek,
+  IconSun,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 const ranges = [
   {
     label: "Day",
-    Icon: SunIcon,
+    Icon: IconSun,
     distance: "6.2 km",
     detail: "1 run in 34 min, your fastest this month",
   },
   {
     label: "Week",
-    Icon: CalendarRangeIcon,
+    Icon: IconCalendarWeek,
     distance: "24.6 km",
     detail: "4 runs, 5 km more than last week",
   },
   {
     label: "Month",
-    Icon: CalendarDaysIcon,
+    Icon: IconCalendarMonth,
     distance: "88.1 km",
     detail: "15 runs, 12 km less than in May",
   },
   // The first year isn't over.
-  { label: "Year", Icon: CalendarIcon, disabled: true },
+  { label: "Year", Icon: IconCalendar, disabled: true },
 ];
 
 export default function Example() {

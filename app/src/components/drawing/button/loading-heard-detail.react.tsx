@@ -13,7 +13,7 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
-import { DownloadIcon, LoaderCircleIcon, XIcon } from "lucide-react";
+import { IconDownload, IconLoader2, IconX } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { HeardRow, HeardRows } from "../heard-rows.react.tsx";
 
@@ -71,7 +71,7 @@ function SubscribeButton() {
       <ButtonLabel $stack>
         <span data-show={!pending}>Subscribe</span>
         <span data-show={pending} className="items-center">
-          <LoaderCircleIcon
+          <IconLoader2
             aria-hidden
             className="size-[1.25em] motion-safe:animate-spin"
           />
@@ -105,8 +105,8 @@ function DownloadButton() {
       onClick={() => setPercent(downloading ? null : 0)}
     >
       <ButtonSlot $stack aria-hidden>
-        <DownloadIcon data-show={!downloading} />
-        <XIcon data-show={downloading} />
+        <IconDownload data-show={!downloading} />
+        <IconX data-show={downloading} />
       </ButtonSlot>
       <ButtonLabel $stack>
         <span data-show={!downloading}>Update</span>

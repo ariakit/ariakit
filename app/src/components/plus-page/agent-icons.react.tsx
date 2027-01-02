@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { MessageSquareText, SquareTerminal } from "lucide-react";
+import { IconMessage, IconTerminal2 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 
 /** The shapes of the marks of the agents, in a box of 24 by 24. */
@@ -24,8 +24,8 @@ export const agentMarks = {
 } as const;
 
 const others: Record<string, ReactNode> = {
-  agent: <MessageSquareText />,
-  terminal: <SquareTerminal />,
+  agent: <IconMessage aria-hidden />,
+  terminal: <IconTerminal2 aria-hidden />,
 };
 
 function isMark(id: string): id is keyof typeof agentMarks {

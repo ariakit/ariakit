@@ -12,14 +12,24 @@ import {
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { Blinds, Heater, Lightbulb, Speaker } from "lucide-react";
+import {
+  IconBulb,
+  IconDeviceSpeaker,
+  IconTemperature,
+  IconWindow,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 const devices = [
-  { value: "lights", label: "Lights", on: "80% bright", icon: Lightbulb },
-  { value: "heating", label: "Heating", on: "21 °C", icon: Heater },
-  { value: "speaker", label: "Speaker", on: "Night Jazz", icon: Speaker },
-  { value: "blinds", label: "Blinds", on: "Open", icon: Blinds },
+  { value: "lights", label: "Lights", on: "80% bright", icon: IconBulb },
+  { value: "heating", label: "Heating", on: "21 °C", icon: IconTemperature },
+  {
+    value: "speaker",
+    label: "Speaker",
+    on: "Night Jazz",
+    icon: IconDeviceSpeaker,
+  },
+  { value: "blinds", label: "Blinds", on: "Open", icon: IconWindow },
 ];
 
 export default function Example() {

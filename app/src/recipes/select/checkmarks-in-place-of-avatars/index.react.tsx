@@ -19,7 +19,7 @@ import {
   ComboboxSelectLabel,
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { CheckIcon, UserIcon } from "lucide-react";
+import { IconCheck, IconUser } from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
@@ -69,7 +69,9 @@ function PersonAvatar({ name, ...props }: PersonAvatarProps) {
   return (
     <Avatar $layer={person && "brand"} $hue={person?.hue} {...props}>
       {person?.photo && <AvatarImage {...getPhoto(person.photo, 24)} alt="" />}
-      <AvatarFallback>{person?.initials ?? <UserIcon />}</AvatarFallback>
+      <AvatarFallback>
+        {person?.initials ?? <IconUser aria-hidden />}
+      </AvatarFallback>
     </Avatar>
   );
 }
@@ -139,7 +141,7 @@ export default function Example() {
                       <PersonAvatar name={name} data-show={!checked} />
                       <Avatar $invert data-show={checked}>
                         {/* At this size, a thin stroke is hard to see. */}
-                        <CheckIcon strokeWidth={3} />
+                        <IconCheck aria-hidden stroke={3} />
                       </Avatar>
                     </ComboboxItemSlot>
                     <ComboboxItemLabel>{name}</ComboboxItemLabel>

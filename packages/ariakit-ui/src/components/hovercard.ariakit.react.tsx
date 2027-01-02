@@ -1,7 +1,7 @@
 import * as ak from "@ariakit/react";
+import { IconChevronDown, IconX } from "@tabler/icons-react";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
-import { ChevronDownIcon, XIcon } from "lucide-react";
 import { hasContent } from "../react-utils/create-render.react.ts";
 import {
   hovercard,
@@ -189,7 +189,7 @@ export function HovercardDismiss({
     >
       {iconOnly ? (
         <ButtonSlot>
-          <XIcon />
+          <IconX aria-hidden />
         </ButtonSlot>
       ) : (
         children
@@ -237,7 +237,7 @@ export function HovercardDisclosure({
     >
       {iconOnly ? (
         <ButtonSlot>
-          <ChevronDownIcon />
+          <IconChevronDown aria-hidden />
         </ButtonSlot>
       ) : (
         children

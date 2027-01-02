@@ -46,16 +46,21 @@ import {
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
 import {
-  Bell,
-  CircleUser,
-  Cloud,
-  CreditCard,
-  Globe,
-  House,
-  LifeBuoy,
-  Settings,
-  Users,
-} from "lucide-react";
+  IconBell,
+  IconCloud,
+  IconCreditCard,
+  IconCreditCardFilled,
+  IconHome,
+  IconHomeFilled,
+  IconLifebuoy,
+  IconSettings,
+  IconSettingsFilled,
+  IconUserCircle,
+  IconUserSquareRounded,
+  IconUserSquareRoundedFilled,
+  IconWorld,
+  IconWorldFilled,
+} from "@tabler/icons-react";
 
 interface UsageItem {
   product: string;
@@ -70,11 +75,36 @@ interface UsageFamily {
 }
 
 const accountLinks = [
-  { id: "overview", name: "Overview", icon: House },
-  { id: "domains", name: "Domains", icon: Globe },
-  { id: "members", name: "Members", icon: Users },
-  { id: "billing", name: "Billing", icon: CreditCard },
-  { id: "settings", name: "Settings", icon: Settings },
+  {
+    id: "overview",
+    name: "Overview",
+    icon: IconHome,
+    currentIcon: IconHomeFilled,
+  },
+  {
+    id: "domains",
+    name: "Domains",
+    icon: IconWorld,
+    currentIcon: IconWorldFilled,
+  },
+  {
+    id: "members",
+    name: "Members",
+    icon: IconUserSquareRounded,
+    currentIcon: IconUserSquareRoundedFilled,
+  },
+  {
+    id: "billing",
+    name: "Billing",
+    icon: IconCreditCard,
+    currentIcon: IconCreditCardFilled,
+  },
+  {
+    id: "settings",
+    name: "Settings",
+    icon: IconSettings,
+    currentIcon: IconSettingsFilled,
+  },
 ];
 
 const billingLinks = [
@@ -137,7 +167,7 @@ export default function Example() {
         <ShellSidebarHeader $p={2}>
           <SlotFrame $p={2} $weight="semibold">
             <SlotFrameSlot $size="lg" aria-hidden>
-              <Cloud strokeWidth={1.5} />
+              <IconCloud stroke={1.5} />
             </SlotFrameSlot>
             <SlotFrameText>Acme Cloud</SlotFrameText>
           </SlotFrame>
@@ -151,7 +181,11 @@ export default function Example() {
                 aria-current={link.id === "billing" ? "page" : undefined}
               >
                 <NavSlot>
-                  <link.icon />
+                  {link.id === "billing" ? (
+                    <link.currentIcon aria-hidden />
+                  ) : (
+                    <link.icon aria-hidden />
+                  )}
                 </NavSlot>
                 <NavLinkLabel>{link.name}</NavLinkLabel>
               </NavLink>
@@ -176,18 +210,18 @@ export default function Example() {
             <ButtonGroup aria-label="Account actions" $p={0}>
               <Button>
                 <ButtonSlot>
-                  <LifeBuoy />
+                  <IconLifebuoy aria-hidden />
                 </ButtonSlot>
                 <ButtonLabel>Support</ButtonLabel>
               </Button>
               <Button aria-label="Notifications">
                 <ButtonSlot>
-                  <Bell />
+                  <IconBell aria-hidden />
                 </ButtonSlot>
               </Button>
               <Button aria-label="Profile">
                 <ButtonSlot>
-                  <CircleUser />
+                  <IconUserCircle aria-hidden />
                 </ButtonSlot>
               </Button>
             </ButtonGroup>
