@@ -12,7 +12,7 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 
 withCaptures(import.meta.dirname, async ({ test }) => {
-  test("page @visual", async ({ page, visual }) => {
+  test("page @visual @visual-safari", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({
         page,
@@ -32,6 +32,19 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-checkbox/checked-hover",
+        }),
+      );
+    });
+  });
+
+  // A row has no surface at rest, so only its hover shows the whole row.
+  test("shows hover on a done row @visual", async ({ page, visual }) => {
+    await forEachColorSchemeOf(page, ["Card rows"], async (colorScheme) => {
+      const box = page.getByRole("article", { name: "Card rows" });
+      await hoverOver(box.getByText("Done task", { exact: true }));
+      await visual(
+        getCapture(box, colorScheme, {
+          item: "ariakit-ui-checkbox/row-hover",
         }),
       );
     });

@@ -1,4 +1,5 @@
 {
   "title": "Toggle Button",
-  "description": "A music player card where Shuffle and Repeat are icon Button toggles that keep their aria-label and tell their state with aria-pressed. $selectedInvert inverts the surface of a pressed toggle, and the line below the controls shows how each toggle changes the next track. Use it as the starting point for a button that turns a setting on and off, next to buttons that act once, such as Next, or that change their name, such as Play and Pause."
+  "description": "A music player card where Shuffle and Repeat are icon Button toggles that keep their aria-label and tell their state with aria-pressed. $selectedInvert inverts the surface of a pressed toggle, and the line below the controls shows how each toggle changes the next track. Use it as the starting point for a button that turns a setting on and off, next to buttons that act once, such as Next, or that change their name, such as Play and Pause.",
+  "width": "20rem"
 }

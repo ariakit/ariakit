@@ -4,7 +4,15 @@ category: content
 icon: copy
 ---
 
+import CopyButtonAnatomyFigure from "#app/components/drawing/copy-button/anatomy-figure.react.tsx";
+import HeardDetail from "#app/components/drawing/copy-button/heard-detail.react.tsx";
 import WidthDetail from "#app/components/drawing/copy-button/width-detail.react.tsx";
+
+## Anatomy
+
+`CopyButton` adds its icon and puts its children in the label, so most buttons need only its `value`. Pick a part to see what it’s for and what its main props set.
+
+<CopyButtonAnatomyFigure client:visible />
 
 ## The button keeps its width
 
@@ -19,8 +27,8 @@ This is the `$stack` variant of `ButtonLabel` and `ButtonSlot`. Use it in your o
 ```tsx
 <Button onClick={save}>
   <ButtonSlot $stack>
-    <SaveIcon data-show={!saved} />
-    <CheckIcon data-show={saved} />
+    <IconDeviceFloppy aria-hidden data-show={!saved} />
+    <IconCheck aria-hidden data-show={saved} />
   </ButtonSlot>
   <ButtonLabel $stack>
     <span data-show={!saved}>Save changes</span>
@@ -72,7 +80,11 @@ copyRef.current?.click();
 
 ## Accessibility
 
-- **Result:** while it shows, it’s also the name of the button, so a screen reader can read it on the focused button. Some screen readers may not read a name that changes.
+The name of a copy button says what the button copies. After a copy, it can say the result for a moment. Press each button to see which names change. Each screen reader has its own words and order.
+
+<HeardDetail client:visible />
+
+- **Result:** a screen reader can read the new name, because the focus is on the button. Some screen readers may not read a name that changes.
 - **Name:** when a page has more than one copy button, name each one after what it copies, such as “Copy link” or “Copy API key”. To keep a short label, put the rest of the name in visually hidden text, as in the Visible Labels example. A name from `aria-label` stays the same after a copy, so screen readers don’t get the result from it.
 - **Touch screens:** they don’t show tooltips. On a button without a label, the icon is the only visible result there.
 - **Failed copies:** the browser allows a copy only on a secure page, such as one with HTTPS, and it can refuse it there too. The button then says so. Keep the text on the page, where people can select it and copy it by hand.

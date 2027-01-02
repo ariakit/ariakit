@@ -5,7 +5,16 @@ icon: square-check
 components: [checkbox]
 ---
 
+import CardHeardDetail from "#app/components/drawing/checkbox/card-heard-detail.react.tsx";
 import ChipDetail from "#app/components/drawing/checkbox/chip-detail.react.tsx";
+import CheckboxFieldAnatomyFigure from "#app/components/drawing/checkbox/field-anatomy-figure.react.tsx";
+import SwitchDetail from "#app/components/drawing/checkbox/switch-detail.react.tsx";
+
+## Anatomy
+
+One checkbox needs only `CheckboxField` with its text. The group gives several of them a name, and the label and the description are for a field with two texts. Pick a part to see what it’s for and what its main props set.
+
+<CheckboxFieldAnatomyFigure client:visible />
 
 ## Each box has its own state
 
@@ -24,27 +33,31 @@ A `CheckboxGroup` names its checkboxes and lays them out, but it doesn’t have 
 </CheckboxGroup>
 ```
 
-A checkbox for all of them shows a dash while only some are checked. Set `checked="mixed"` on it for this state. Indent the checkboxes below it, so people see which ones it changes.
+A checkbox for all of them shows a dash while only some are checked. Set `checked="mixed"` on it for this state. In a list, indent the checkboxes below it, so people see which ones it changes. In a table, it goes in the first row and changes its column.
 
 ## The look depends on the place
 
-A `CheckboxField` with a check mark is a small box with text, so it belongs in a form, between other fields. On its own in an app screen or a panel, it looks lost, because nothing in it fills the space. Use one of these there:
+A `CheckboxField` with a check mark is a small box with text. It looks right in a conventional form, such as a sign-up form, between fields with labels of their own. The cells of a table also give a small box its place. Anywhere else, such as in a panel, a toolbar, or a list of tasks, it looks lost, because nothing in it fills the space. Use one of these there:
 
 - **Cards** for options that people compare and pick, such as add-ons. A checked `CheckboxCard` takes the color of the brand, so the picks stand out.
-- **Rows** for a list that people tick off, such as tasks. The done rows are quiet, and the open ones stand out.
+- **Rows** for a list that people tick off, such as tasks. They’re cards without a surface, so the list stays calm, and the whole row shows the hover.
 - **Chips** for a few short options that change what shows next to them, such as filters.
 - **Switches** for settings that apply at once, such as Wi-Fi.
 
-A row needs no card. It’s a `label` with the text and a `Checkbox` at its end, so a click anywhere on the row works. Fade the text of a done row yourself:
+What counts is how the screen looks, and not the `form` element. The filters of a list are still chips when a `form` holds them. It also doesn’t work the other way around: cards, chips, and switches look right in a conventional form too, so use them there when they help, such as cards for the add-ons of an order.
+
+Set `$kind="row"` on a `CheckboxCard` for a row. It has no tint either, so put a `CheckboxCardCheck` in it, which shows the state. With `$strike`, a done row gets a line through its label and fades:
 
 ```tsx
-<label className="group/task flex items-center gap-2.5 py-2">
-  <span className="flex-1 group-has-checked/task:line-through group-has-checked/task:opacity-60">
-    Set out the chairs
-  </span>
-  <Checkbox value="chairs" $rounded="full" $size="lg" />
-</label>
+<CheckboxList $gap={0}>
+  <CheckboxCard value="chairs" $kind="row" $strike>
+    <CheckboxCardLabel>Set out the chairs</CheckboxCardLabel>
+    <CheckboxCardCheck />
+  </CheckboxCard>
+</CheckboxList>
 ```
+
+The padding of the rows makes the space between them, so the list takes no gap. Give the card around it less padding than usual, and its heading the padding of the rows, so the text lines up and the hover surface reaches past it.
 
 ## A chip keeps its size
 
@@ -54,19 +67,27 @@ When a check shows up in a chip, the chip could get wider and push away the ones
 
 Use `$off="hidden"` when the label has to stay in its place, such as in a column of cards. By default, an empty box shows that people can check the card.
 
+What the chips change can move them too. In the Filter Chips example, the list keeps the height of all its rows, so the chips stay under the pointer. The chips also set `$forceRounded`, because the corners of a chip in a card with padding follow the corners of the card otherwise.
+
 ## A switch is a checkbox with another mark
 
 Set `$mark="switch"` on a `Checkbox`, a `CheckboxField`, or a `CheckboxCard` to draw a switch, which also gets the `switch` role. A card draws it in its `CheckboxCardCheck`. The place of the thumb shows the state, and so does the fill of the track.
 
-People expect a switch to work at once, like a light. If they have to save a form first, use a checkbox. A switch has no mixed state, so also use a checkbox for that.
+A switch has no mixed state, so use a checkbox for that. People also expect a switch to work at once, like a light. If they have to save a form first, use a checkbox.
+
+<SwitchDetail client:visible />
 
 ## Accessibility
 
-- **Name:** the `label` of a `CheckboxGroup` is the `legend` of a `fieldset`, and a screen reader reads it when the focus moves into the group. A `CheckboxList` and a `CheckboxCardGrid` have no role, so only the group needs a name.
-- **Keys:** each checkbox is a Tab stop, and Space changes it. A disabled checkbox isn’t a Tab stop. This is the [checkbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/).
+The page of the [Checkbox component](/react/components/checkbox/) explains the name, the keys, and the states of a checkbox. Cards, errors, limits, and switches add to what a screen reader reads. Change the checkboxes to see it. Each screen reader has its own words and order.
+
+<CardHeardDetail client:visible />
+
+- **Group:** the `label` of a `CheckboxGroup` is the `legend` of a `fieldset`, and a screen reader reads it when the focus moves into the group. A `CheckboxList` and a `CheckboxCardGrid` have no role, so only the group needs a name.
 - **A checkbox for all:** list the `id` of each checkbox that it changes in its `aria-controls`.
+- **In a table:** name each checkbox after its row and its column. Put the `id` of both headers in its `aria-labelledby`, such as for “Mentions Email”. A `label` that covers the cell makes the small box easy to hit.
 - **Text in a card:** all of it is the name of the checkbox, also a badge or a price. Only a `CheckboxCardDescription` is read after the name. Hide pictures and icons that show the same as the label.
-- **Errors:** say in words what’s wrong and how to fix it, in an `InputError` after the field. Add its `id` to the `aria-describedby` of the field, and set `aria-invalid` only while the error shows. With `required`, a screen reader also says that the form needs the checkbox.
+- **Errors:** say in words what’s wrong and how to fix it, in an `InputError` after the field. Add its `id` to the `aria-describedby` of the field, and set `aria-invalid` to `true` while the error shows. Without an error, set it to `false`, because Chrome calls an unchecked `required` checkbox invalid when `aria-invalid` is missing. With `required`, a screen reader also says that the form needs the checkbox.
 - **Limits and counts:** when people can check only a few options, say so in an element with `role="status"`, and also why the others are disabled. A screen reader then reads it while the focus stays. Do the same for the number of results of a filter.
 - **A field for one option:** put it right after the checkbox, so Tab moves into it. Leave the focus on the checkbox when the field shows, because a move of the focus [can confuse people](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html).
 - **Switches:** most screen readers say on or off. Some say checked or not checked, which is also right.

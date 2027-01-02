@@ -1,4 +1,5 @@
 {
   "title": "Filter Chips",
-  "description": "Builds small round filter chips from CheckboxCard with $rounded=\"full\" and $size=\"sm\" in a CheckboxList that wraps in rows inside a labeled CheckboxGroup, keeping the checked values in one array with CheckboxProvider to filter a list of roles. CheckboxCardCheck with $off=\"centered\" shows a check only on checked chips and centers the label of the others in its space, so a chip never changes width. A role=\"status\" count tells how many roles show, and all roles show when no chip is checked. Use it for toggles that narrow visible results, rather than form options that only submit values."
+  "description": "Small round chips that filter a list of hikes, made of CheckboxCard with $rounded=\"full\" and $forceRounded in a CheckboxList that wraps in rows, with the checked values in one array in CheckboxProvider. CheckboxCardCheck with $off=\"centered\" shows a check only on checked chips and centers the label of the others in its space, so a chip never changes width, and the list keeps its height, so the chips stay under the pointer. A role=\"status\" count tells how many hikes match, and a message with a button that clears the filters shows when none does. Use it for toggles that narrow visible results, rather than form options that only submit values.",
+  "width": "26rem"
 }

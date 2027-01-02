@@ -305,6 +305,15 @@
   transition: none !important;
 }
 
+/* The parts of the next page below the screen wait for the first paint. Until
+   then, a part has this height, which is less than most have. A part that was on
+   the screen keeps its own height, so a scroll past it doesn't jump. See
+   page-paint.ts. */
+[data-app-later] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 3rem;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Sheets                                                                     */
 /* -------------------------------------------------------------------------- */

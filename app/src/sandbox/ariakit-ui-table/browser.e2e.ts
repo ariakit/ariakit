@@ -171,7 +171,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3972228648
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3974548937
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3974552570
-  test("page @visual", async ({ page, visual }) => {
+  test("page @visual @visual-safari", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({ page, visual, colorScheme, item: "ariakit-ui-table/page" }),
     );

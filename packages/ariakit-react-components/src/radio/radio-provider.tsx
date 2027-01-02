@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { RadioContextProvider } from "./radio-context.tsx";
-import type { RadioStoreProps } from "./radio-store.ts";
+import type { RadioStoreProps, RadioStoreState } from "./radio-store.ts";
 import { useRadioStore } from "./radio-store.ts";
+
+type Value = RadioStoreState["value"];
 
 /**
  * Provides a radio store to [Radio](https://ariakit.com/components/radio)
@@ -17,13 +19,17 @@ import { useRadioStore } from "./radio-store.ts";
  * </RadioProvider>
  * ```
  */
-export function RadioProvider(props: RadioProviderProps = {}) {
+export function RadioProvider<T extends Value = Value>(
+  props: RadioProviderProps<T> = {},
+) {
   const store = useRadioStore(props);
   return (
     <RadioContextProvider value={store}>{props.children}</RadioContextProvider>
   );
 }
 
-export interface RadioProviderProps extends RadioStoreProps {
+export interface RadioProviderProps<
+  T extends Value = Value,
+> extends RadioStoreProps<T> {
   children?: ReactNode;
 }

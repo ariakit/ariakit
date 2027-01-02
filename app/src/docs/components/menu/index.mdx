@@ -1,17 +1,28 @@
 ---
 title: Menu
-icon: ellipsis
+icon: dots-circle-horizontal
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import MenuAnatomyFigure from "#app/components/drawing/menu/anatomy-figure.react.tsx";
+import MenuKeysDetail from "#app/components/drawing/menu/keys-detail.react.tsx";
+import MenuMainActionDetail from "#app/components/drawing/menu/main-action-detail.react.tsx";
 import P1, { source as s1 } from "./settings/preview.astro";
 import P2, { source as s2 } from "./submenu/preview.astro";
 import P3, { source as s3 } from "./context-menu/preview.astro";
 import P4, { source as s4 } from "./search/preview.astro";
 
+## Anatomy
+
+The `MenuProvider` holds the state, and connects the button to the menu. Pick a part to see what it’s for.
+
+<MenuAnatomyFigure client:visible />
+
 ## When to use it
 
 Use a `Menu` for actions that don’t all need their own place on the page, such as to edit, share, or delete an item. People see them only after they open the menu, so give the action that they use most its own button.
+
+<MenuMainActionDetail client:visible />
 
 To let people choose a value, such as a size, use a [Select](/react/components/select/) instead. Its button shows the value, and its list opens at the selected item. The text of a `MenuButton` only says what the menu is for.
 
@@ -77,7 +88,10 @@ Run the action of an item in its `onClick`. With `setValueOnClick` set to `false
 
 ## Accessibility
 
+Enter, Space, and the Down arrow key open the menu at its first item, and the Up arrow key opens it at the last one. In the menu, the arrow keys move through the items, and a letter moves to an item that starts with it. Enter and Space run the action of an item, and Escape closes the menu. Focus then goes back to the button. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<MenuKeysDetail client:visible />
+
 - **Name:** the text of the `MenuButton` names the button and its menu. If the button has only an icon, add an `aria-label`, such as Actions. A context menu has no button, so set `aria-label` on the `Menu`.
-- **Keyboard:** Enter, Space, and the Down arrow key open the menu at its first item, and the Up arrow key opens it at the last one. The arrow keys move through the items, and a letter moves to an item that starts with it. Escape closes the menu, and focus goes back to the button.
 - **Disabled items:** the arrow keys skip a disabled item, so people who use a keyboard or a screen reader may not find it. To keep it within reach, add `accessibleWhenDisabled`.
 - **Content:** without a search, put only items in a menu, with groups and separators between them. For other controls, such as a form, use a `Popover` or a [Dialog](/react/components/dialog/).

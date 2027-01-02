@@ -17,7 +17,12 @@ import { Checkbox } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { ArrowRight, Calendar, Check, TriangleAlert } from "lucide-react";
+import {
+  IconAlertTriangle,
+  IconArrowRight,
+  IconCalendar,
+  IconCheck,
+} from "@tabler/icons-react";
 import {
   Example,
   ExampleGrid,
@@ -330,7 +335,7 @@ export default function BadgeExamples() {
         code={`
           <Badge $layer="success">
             <BadgeSlot>
-              <Check />
+              <IconCheck aria-hidden />
             </BadgeSlot>
             <BadgeLabel>Purchased</BadgeLabel>
           </Badge>
@@ -338,7 +343,7 @@ export default function BadgeExamples() {
       >
         <Badge $layer="success">
           <BadgeSlot>
-            <Check />
+            <IconCheck aria-hidden />
           </BadgeSlot>
           <BadgeLabel>Purchased</BadgeLabel>
         </Badge>
@@ -351,7 +356,7 @@ export default function BadgeExamples() {
           <Badge $layer="brand">
             <BadgeLabel>Updates</BadgeLabel>
             <BadgeSlot>
-              <ArrowRight />
+              <IconArrowRight aria-hidden />
             </BadgeSlot>
           </Badge>
         `}
@@ -359,7 +364,7 @@ export default function BadgeExamples() {
         <Badge $layer="brand">
           <BadgeLabel>Updates</BadgeLabel>
           <BadgeSlot className="rtl:-scale-x-100">
-            <ArrowRight />
+            <IconArrowRight aria-hidden />
           </BadgeSlot>
         </Badge>
       </Example>
@@ -370,28 +375,28 @@ export default function BadgeExamples() {
         code={`
           <Badge $layer="warning">
             <BadgeSlot $roundEndInset="md">
-              <TriangleAlert />
+              <IconAlertTriangle aria-hidden />
             </BadgeSlot>
             <BadgeLabel>Warning</BadgeLabel>
           </Badge>
           <Badge>
             <BadgeLabel>Due</BadgeLabel>
             <BadgeSlot $roundEndInset="md">
-              <Calendar />
+              <IconCalendar aria-hidden />
             </BadgeSlot>
           </Badge>
         `}
       >
         <Badge $layer="warning">
           <BadgeSlot $roundEndInset="md">
-            <TriangleAlert />
+            <IconAlertTriangle aria-hidden />
           </BadgeSlot>
           <BadgeLabel>Warning</BadgeLabel>
         </Badge>
         <Badge>
           <BadgeLabel>Due</BadgeLabel>
           <BadgeSlot $roundEndInset="md">
-            <Calendar />
+            <IconCalendar aria-hidden />
           </BadgeSlot>
         </Badge>
       </Example>

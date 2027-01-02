@@ -1,0 +1,147 @@
+---
+title: Button
+category: forms
+icon: click
+components: [button]
+---
+
+import ButtonAnatomyFigure from "#app/components/drawing/button/anatomy-figure.react.tsx";
+import CountDetail from "#app/components/drawing/button/count-detail.react.tsx";
+import EmphasisDetail from "#app/components/drawing/button/emphasis-detail.react.tsx";
+import LoadingHeardDetail from "#app/components/drawing/button/loading-heard-detail.react.tsx";
+import PaddingDetail from "#app/components/drawing/button/padding-detail.react.tsx";
+import RoundEndDetail from "#app/components/drawing/button/round-end-detail.react.tsx";
+import StackDetail from "#app/components/drawing/button/stack-detail.react.tsx";
+
+## Anatomy
+
+A `Button` with only text needs no other part. The others are for an icon, a count, or a second line of text. Pick a part to see what it’s for and what its main props set.
+
+<ButtonAnatomyFigure client:visible />
+
+## One button stands out
+
+Give the color to the one action that people came for, such as Publish. When every button has it, none of them stands out.
+
+<EmphasisDetail client:visible />
+
+The actions beside the main one get quieter:
+
+- **Main:** `$layer="brand"` fills the button. Use it once in each group.
+- **Secondary:** `$border` draws a line, and `$lightnessPush` gives a soft fill. Both show where the button is before people point at it.
+- **Quiet:** without these variants, only the text shows until the pointer is over the button. At the edge of a card, that text starts further in than the rest of the content, so use `$lightnessPush` there.
+
+A link that looks like a button follows the same order, so don’t give all of them one style. On a docs page, “Open dashboard” has the color, “API reference” has a soft fill, and “All examples →” beside a heading has only its text. Use `$border` for a link that is a card of its own, such as Next with the title of the page.
+
+For an action that deletes something, `$layer="danger"` takes the place of the brand color. To fill a button without a hue, use `$invert`, which is dark on a light page and light on a dark one.
+
+## A loading button keeps its width
+
+“Saving…” is shorter than “Save changes”, and a button that gets narrower moves what’s beside it. With `$stack`, all the texts share one place, and the longest one sets the width. The spaces around a shorter text grow together, so it doesn’t look lost. Turn off `$stack` to see Cancel move.
+
+<StackDetail client:visible />
+
+The same variant swaps the icons in the slot:
+
+```tsx
+<Button disabled={saving} accessibleWhenDisabled onClick={save}>
+  <ButtonSlot $stack aria-hidden>
+    <IconDeviceFloppy aria-hidden data-show={!saving} />
+    <IconLoader2
+      aria-hidden
+      data-show={saving}
+      className="motion-safe:animate-spin"
+    />
+  </ButtonSlot>
+  <ButtonLabel $stack>
+    <span data-show={!saving}>Save changes</span>
+    <span data-show={saving}>Saving…</span>
+  </ButtonLabel>
+</Button>
+```
+
+A button without an icon has no slot for the spinner, and a new slot would make it wider. There, the spinner takes a place in the stack of the label, as in the Spinner in Place of the Label example. Only slots set the size of their icons, so give this one a size that follows the text, such as `size-[1.25em]`.
+
+## Progress shows in the icon or in the surface
+
+When you know how much of a task is done, show it in the button that started it:
+
+- **Ring:** a `ProgressCircular` takes the place of the icon. It’s small, so it works in a list with many files.
+- **Fill:** the surface of the button fills from the start to the end. Use it when the button is the main thing on the screen, because it draws much more attention.
+
+For the fill, make the button darker with `$darken`, and put a `Frame` with the same `$layer` behind its text. The text is on a dark color on both sides of the edge, so it stays readable while the edge moves through it. Quiet text needs more ink here, such as `ak-ink-90`, because `ak-ink-70` is made for the color of the button, and the fill is lighter:
+
+```tsx
+<Button
+  $layer="brand"
+  $darken={downloading ? 1.5 : undefined}
+  className="relative isolate overflow-clip"
+>
+  <ButtonLabel>Cancel</ButtonLabel>
+  {downloading && (
+    <Frame
+      render={<span />}
+      $layer="brand"
+      $p="none"
+      $rounded="none"
+      aria-hidden
+      className="absolute inset-y-0 start-0 -z-1"
+      style={{ width: `${percent}%` }}
+    />
+  )}
+</Button>
+```
+
+Remove the fill at the end. It covers the surface of the button, so its color under the pointer would no longer show.
+
+A press during the download cancels it, so the button has to say so, such as with “Cancel” and not only “40%”.
+
+## The space at the side follows the space at the top
+
+An icon has the same space above it and beside it, so an icon alone makes a square button. The text needs more room at the side than the icon. Its line is taller than its letters, so there’s more space above a capital than above the line. The side gets the average of the space above and below the capitals. Change the padding to see that both stay true.
+
+<PaddingDetail client:visible />
+
+`$p` sets the padding of both. To give the text more room at the sides and keep the icon in its place, use `$px`, such as `$px="lg"`.
+
+## Round ends push the text in
+
+A round end cuts off the corners of the button. What’s left beside the text is smaller, and the text looks too close to the end. So with `$rounded="full"`, the text moves in by the area that the corners cut off, spread over the height. An icon is small enough to stay. On a pill, it has the same center as the curve.
+
+<RoundEndDetail client:visible />
+
+An icon with corners of its own, such as a file or a calendar, can come too close to the curve. Move it in with `$roundEndInset` on its slot.
+
+## A count stays on the edge
+
+A slot with `$floating` hangs over the corner of the button by half its size. On a round button, the corner of the box is empty, and the count would float beside the curve. So it moves in, but only as far as it takes to cover the edge again.
+
+<CountDetail client:visible />
+
+## The same parts make every button
+
+- **Icon:** put it in a `ButtonSlot`, before or after the `ButtonLabel`. Alone in a button with `$rounded="full"`, it makes a circle.
+- **Count:** a slot with `$kind="box"` holds a `Badge`. Add `$floating` to hang it on the corner.
+- **Short text:** a slot with `$kind="text"` is for a size or a percentage at the end of the row. Give it less ink with `ak-ink-70`, so the label stays the first thing that people read.
+- **Two lines:** a `ButtonContent` holds a `ButtonLabel` and a `ButtonDescription`. For a picture as tall as both, such as an avatar, set `$rowSpan={2}` on its slot.
+
+`$size` changes the text, and the padding, the gaps, and the icon follow it.
+
+## Other recipes with buttons
+
+- [Toggle Button](/react/recipes/toggle-button/) is for a button that stays on or off.
+- [Copy Button](/react/recipes/copy-button/) copies a text and shows the result. It also has a split button, with more formats in a menu.
+- [Tooltip](/react/recipes/tooltip/) has a disabled button that says why it’s disabled.
+
+## Accessibility
+
+The page of the [Button component](/react/components/button/) explains the name, the keys, and the states of a button. While a button loads, a screen reader needs more. Press each button to see what it reads. Each screen reader has its own words and order.
+
+<LoadingHeardDetail client:visible />
+
+- **Loading:** `disabled` with `accessibleWhenDisabled` ignores more presses but keeps the focus on the button. With `disabled` alone, people who use a keyboard can lose their place.
+- **Result:** some screen readers may not read a name that changes. Say the result in an element with `role="status"` too, and when the request fails, show the error there or beside the button.
+- **Spinner:** hide the icon with `aria-hidden`. `$stack` also hides the old text from screen readers, so a spinner without a text needs visually hidden text, such as “Subscribing…”.
+- **Progress:** put the percentage in `aria-description`, but change it only in large steps, such as at each quarter. Some screen readers may read every change of a name or a description. In the element with `role="status"`, say only the start and the end.
+- **Icon-only buttons:** a tooltip helps people who see the icon, but touch screens don’t show it, and it doesn’t replace the `aria-label`.
+- **Second press:** it prevents accidents only when one gesture can’t do both presses, so ignore double clicks and a held Enter key. Don’t ignore other held keys, such as Tab, because people use them to move on.

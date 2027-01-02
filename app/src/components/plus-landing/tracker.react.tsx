@@ -24,17 +24,17 @@ import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Kbd } from "@ariakit/ui/components/kbd.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { option } from "@ariakit/ui/styles/option";
-import { cx } from "clava";
 import {
-  ArrowRight,
-  Circle,
-  CircleCheck,
-  CircleDashed,
-  Flag,
-  Search,
-  Tag,
-  UserRound,
-} from "lucide-react";
+  IconArrowRight,
+  IconCircle,
+  IconCircleCheck,
+  IconCircleDashed,
+  IconFlag,
+  IconSearch,
+  IconTag,
+  IconUser,
+} from "@tabler/icons-react";
+import { cx } from "clava";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { getPhoto } from "#app/recipes/photos.ts";
@@ -110,17 +110,17 @@ const columns: { status: Status; name: string; icon: ReactNode }[] = [
   {
     status: "todo",
     name: "To do",
-    icon: <CircleDashed className="size-4 opacity-70" />,
+    icon: <IconCircleDashed aria-hidden className="size-4 opacity-70" />,
   },
   {
     status: "doing",
     name: "In progress",
-    icon: <Circle className="size-4 text-warning" />,
+    icon: <IconCircle aria-hidden className="size-4 text-warning" />,
   },
   {
     status: "done",
     name: "Done",
-    icon: <CircleCheck className="size-4 text-success" />,
+    icon: <IconCircleCheck aria-hidden className="size-4 text-success" />,
   },
 ];
 
@@ -139,22 +139,22 @@ interface MenuCommand {
 const commands: MenuCommand[] = [
   ...columns.map(({ status, name }): MenuCommand => ({
     name: `Move to ${name}`,
-    icon: <ArrowRight />,
+    icon: <IconArrowRight aria-hidden />,
     act: (issue) => ({ ...issue, status }),
   })),
   {
     name: "Mark as urgent",
-    icon: <Flag />,
+    icon: <IconFlag aria-hidden />,
     act: (issue) => ({ ...issue, urgent: true }),
   },
   ...people.map(({ name }, person): MenuCommand => ({
     name: `Assign to ${name}`,
-    icon: <UserRound />,
+    icon: <IconUser aria-hidden />,
     act: (issue) => ({ ...issue, person }),
   })),
   ...(["Bug", "Feature", "Design"] as const).map((label): MenuCommand => ({
     name: `Set label ${label}`,
-    icon: <Tag />,
+    icon: <IconTag aria-hidden />,
     act: (issue) => ({ ...issue, label }),
   })),
 ];
@@ -197,7 +197,7 @@ function CommandMenu({ issue, onRun }: CommandMenuProps) {
         className="overflow-clip shadow-lg shadow-black/20"
       >
         <div className="flex items-center gap-3 border-b border-current/10 px-5">
-          <Search aria-hidden className="size-4.5 shrink-0 opacity-60" />
+          <IconSearch aria-hidden className="size-4.5 shrink-0 opacity-60" />
           <ak.Combobox
             autoSelect="always"
             aria-label={`Commands for ${issue.id}`}
@@ -332,7 +332,7 @@ export function Tracker({ parts }: TrackerProps) {
                         </Text>
                         {urgent && (
                           <Text $text="danger">
-                            <Flag className="size-3.5" />
+                            <IconFlag aria-hidden className="size-3.5" />
                             <span className="sr-only">Urgent</span>
                           </Text>
                         )}

@@ -18,7 +18,11 @@ import {
   gotoAndSettle,
   waitForIslands,
 } from "#app/test-utils/preview.ts";
-import { isUncovered, openContents } from "./contents.e2e-helper.ts";
+import {
+  getHeightToPageEnd,
+  isUncovered,
+  openContents,
+} from "./contents.e2e-helper.ts";
 
 const recipePath = "/react/recipes/app-shell/";
 
@@ -230,10 +234,12 @@ for (const { name, from, entry } of [
       "aria-current",
       "page",
     );
+    // Sections can have pages with the same name, so find the entry by its
+    // state.
     const site = page.getByRole("navigation", { name: "Site" });
-    await expect(
-      site.getByRole("link", { name: entry, exact: true }),
-    ).toHaveAttribute("aria-current", "page");
+    await expect(site.locator("[aria-current='page']")).toHaveAccessibleName(
+      entry,
+    );
   });
 }
 
@@ -275,10 +281,13 @@ test("site sidebars hold one navigation landmark each", async ({ page }) => {
 });
 
 test("table of contents marks the section in view", async ({ page }) => {
-  // In a window this tall, the last two sections of this page are too short to
-  // reach the top.
-  await page.setViewportSize({ width: 1280, height: 1300 });
   await gotoAndSettle(page, "/react/recipes/carousel/");
+  // In a window this tall, the last two sections of this page are too short to
+  // reach the top, also with the space that a link leaves above a heading.
+  const height = await getHeightToPageEnd(
+    page.getByRole("heading", { name: "Text on a photo" }),
+  );
+  await page.setViewportSize({ width: 1280, height: height + 200 });
   const toc = page.getByRole("navigation", { name: "On this page" });
   // The table of contents marks the current section after its island hydrates.
   const island = page

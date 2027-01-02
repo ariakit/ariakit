@@ -1,7 +1,7 @@
 import * as ak from "@ariakit/react";
+import { IconX } from "@tabler/icons-react";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
-import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { hasContent } from "../react-utils/create-render.react.ts";
 import {
@@ -149,7 +149,7 @@ export function DialogDismiss({ children, ...props }: DialogDismissProps) {
     >
       {iconOnly ? (
         <ButtonSlot>
-          <XIcon />
+          <IconX aria-hidden />
         </ButtonSlot>
       ) : (
         children
@@ -200,7 +200,7 @@ export function DialogClose({ children, ...props }: DialogCloseProps) {
       // Preserve the fallback when the caller passes undefined.
       aria-label={rest["aria-label"] ?? fallbackLabel}
     >
-      <ButtonSlot>{defaultIcon ? <XIcon /> : children}</ButtonSlot>
+      <ButtonSlot>{defaultIcon ? <IconX aria-hidden /> : children}</ButtonSlot>
     </ak.DialogDismiss>
   );
 }
@@ -239,7 +239,7 @@ export interface DialogHeaderSlotProps
  * @example
  * <DialogHeader>
  *   <DialogHeaderSlot $layer="brand" $size="xl" $rowSpan={2}>
- *     <UserPlusIcon />
+ *     <IconUserPlus aria-hidden />
  *   </DialogHeaderSlot>
  *   <DialogHeaderContent>
  *     <DialogHeading>Invite people</DialogHeading>

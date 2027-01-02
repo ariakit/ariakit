@@ -46,3 +46,15 @@ export async function openContents(page: Page) {
   await page.mouse.move(box.x + box.width - 24, box.y + box.height / 2);
   await expect.poll(() => isUncovered(link)).toBe(true);
 }
+
+/**
+ * The height from the top of an element to the end of the page. Compare the
+ * window with it to control which of the last sections can reach the top, so
+ * that a test doesn't depend on how long the page is.
+ */
+export function getHeightToPageEnd(locator: Locator) {
+  return locator.evaluate((element) => {
+    const { bottom } = document.documentElement.getBoundingClientRect();
+    return Math.ceil(bottom - element.getBoundingClientRect().top);
+  });
+}

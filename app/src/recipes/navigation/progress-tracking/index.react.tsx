@@ -14,7 +14,7 @@ import {
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import { Progress } from "@ariakit/ui/components/progress.ariakit.react";
-import { Lock } from "lucide-react";
+import { IconLock } from "@tabler/icons-react";
 import { useLocation } from "react-router";
 import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
 
@@ -68,7 +68,7 @@ function LessonSlot({ lesson }: { lesson: Lesson }) {
   if (lesson.locked) {
     return (
       <NavSlot $mx="closeGap">
-        <Lock aria-label="Locked" />
+        <IconLock aria-label="Locked" />
       </NavSlot>
     );
   }

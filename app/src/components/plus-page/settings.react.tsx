@@ -19,8 +19,8 @@ import {
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { IconArrowUpRight, IconCheck, IconLogout } from "@tabler/icons-react";
 import { navigate } from "astro:transitions/client";
-import { ArrowUpRight, Check, LogOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
@@ -209,7 +209,7 @@ function Settings({ notice, returned, onPassword }: SettingsProps) {
         {notice && (
           <>
             <SlotFrameSlot aria-hidden>
-              <Check />
+              <IconCheck />
             </SlotFrameSlot>
             <SlotFrameText>{notice}</SlotFrameText>
           </>
@@ -251,7 +251,7 @@ function Settings({ notice, returned, onPassword }: SettingsProps) {
                   <span className="sr-only"> your invoices in a new tab</span>
                 </ButtonLabel>
                 <ButtonSlot>
-                  <ArrowUpRight />
+                  <IconArrowUpRight aria-hidden />
                 </ButtonSlot>
               </Button>
             </form>
@@ -266,7 +266,7 @@ function Settings({ notice, returned, onPassword }: SettingsProps) {
             className="flex-1 justify-center"
           >
             <ButtonSlot>
-              <LogOut />
+              <IconLogout aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Sign out</ButtonLabel>
           </Button>

@@ -1,9 +1,12 @@
 ---
 title: Pattern
 category: layout
-icon: grid-3x3
+icon: grid-pattern
 plus: true
 ---
+
+import CellsDetail from "#app/components/drawing/pattern/cells-detail.react.tsx";
+import HaloDetail from "#app/components/drawing/pattern/halo-detail.react.tsx";
 
 ## The color comes from the surface
 
@@ -25,11 +28,19 @@ A pattern that stops at a hard edge looks cut off. `$fade` lets it end softly: t
 
 ## Text gets a clear place
 
-Lines that cross the letters make a text hard to read. On a flat surface, put the text in a `PatternHalo`, which paints a soft patch of the surface color behind it. Over a gradient or a photo, people would see that patch. There, set `$fade="hole"` on the `Pattern`, as the Hole Fade Over a Gradient example does.
+Lines that cross the letters make a text hard to read. On a flat surface, put the text in a `PatternHalo`, which paints a soft patch of the surface color behind it.
+
+<HaloDetail client:visible />
+
+Over a gradient or a photo, people would see that patch. There, set `$fade="hole"` on the `Pattern`, as the Hole Fade Over a Gradient example does.
 
 ## Blocks fit into the grid
 
-A block over a grid usually cuts through the squares at its edges. With `cells`, the `Pattern` places its children on the grid, and `$size` is one square. A `PatternCell` rounds its width and its height up to whole squares, so the lines run around the block at any width of the page. The grid is in the center of the `Pattern`, so it moves when the width changes. `PatternRow` puts cells side by side, such as stats or cards.
+A block over a grid usually cuts through the squares at its edges. With `cells`, the `Pattern` places its children on the grid, and `$size` is one square. A `PatternCell` rounds its width and its height up to whole squares, so the lines run around the block at any width of the page.
+
+<CellsDetail client:visible />
+
+The grid is in the center of the `Pattern`, so it moves when the width changes. `PatternRow` puts cells side by side, such as stats or cards.
 
 `$corners` on a cell draws a thin outline around it, with a small square on each corner, like the box around a selected object in a design tool. It also works on dots, which have no lines, as the Framed Cells on Fading Dots example shows.
 

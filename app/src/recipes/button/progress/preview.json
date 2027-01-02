@@ -1,0 +1,5 @@
+{
+  "title": "Progress in the Button",
+  "description": "A row for a video file with a download button that fills a ProgressCircular ring in its icon slot and counts the percentage in a text ButtonSlot with less ink, then offers to open the file. A press during the download cancels it, $stack keeps the width in every state, and aria-description tells screen readers each quarter. Use it for downloads in a list or a small card; when the button is the main thing on the screen, use Progress That Fills the Button.",
+  "width": "30rem"
+}

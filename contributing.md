@@ -32,8 +32,9 @@ This guide covers more advanced topics. Pick the topics based on your needs.
 17. [Versioning](#versioning)
 18. [Writing end-to-end tests](#writing-end-to-end-tests)
 19. [Writing performance tests](#writing-performance-tests)
-20. [Reviewing visual changes](#reviewing-visual-changes)
-21. [Linting and formatting](#linting-and-formatting)
+20. [Choosing the slow tests of a pull request](#choosing-the-slow-tests-of-a-pull-request)
+21. [Reviewing visual changes](#reviewing-visual-changes)
+22. [Linting and formatting](#linting-and-formatting)
 
 <br>
 
@@ -667,7 +668,7 @@ While the packages are still in `v0`, mark minor and patch changes as `patch` an
 Added `MyComponent` component.
 ```
 
-Once the change lands on `main`, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
+Once the change lands on `main`, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR and the tests of the packages and the app pass for its commit on `main`, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
 
 The `ariakit` package in `packages/ariakit` is a beta. It gets changesets as every other package, but there, `patch` and `minor` both make the next beta, such as `3.0.0-beta.2`. A `major` changeset ends the beta and releases version `3.0.0`.
 
@@ -773,11 +774,47 @@ For Node, put the benchmark in `packages/<package>/benchmark/*.bench.ts`. Vitest
     <a href="#advanced-tutorial">&uarr; back to top</a></b>
 </div>
 
+## Choosing the slow tests of a pull request
+
+CI chooses the checks of a pull request from its changed files. Labels can narrow the slow tests further:
+
+| Label          | Tests                                                 |
+| -------------- | ----------------------------------------------------- |
+| `ci: chrome`   | Vitest and Playwright tests in Chrome, and on Android |
+| `ci: firefox`  | Vitest and Playwright tests in Firefox                |
+| `ci: safari`   | Vitest and Playwright tests in Safari, and on iOS     |
+| `ci: react-18` | Vitest tests with React 18                            |
+| `ci: perf`     | Performance tests                                     |
+
+To run all tests that the changed files need, add no label. Add labels only to leave out tests that can't show a problem of the change, because with one or more of them, CI runs only the selected tests. A label never adds a test that the changed files don't need, and it never skips the other checks, such as the types, the unit tests, and the screenshots.
+
+Each new or removed label starts CI again. Until the new run ends, GitHub still counts a `Gate` check that passed before. So before you change the labels of a pull request that passed, turn off auto-merge, and wait for the new run.
+
+After the merge, `main` runs the browser tests and the tests with React 18 again, but not the performance tests. So if you add labels to a change that can make a page slower, include `ci: perf`.
+
+<div align="right">
+    <a href="#advanced-tutorial">&uarr; back to top</a></b>
+</div>
+
 ## Reviewing visual changes
 
 The native CI `Plan` job selects the checks needed for your pull request. If `Plan CI` reports `app=false`, the final step runs `visonaut submit --no-visual`. This command uses the Plan job's signed CI identity. Visonaut validates the run, attempt, and tested commit before completing the check without capturing images.
 
-If Plan reports `app=true`, `App / Visual Capture (chrome)`, `App / Visual Capture (firefox)`, and `App / Visual Capture (safari)` each run all visual tests for one browser. Each job uploads capture images and metadata as ordinary GitHub artifacts, which are kept for one day on pull requests and seven days on pushes to `main`. Anyone who can download these artifacts can read their contents.
+If Plan reports `app=true`, `App / Visual Capture (chrome)`, `App / Visual Capture (firefox)`, and `App / Visual Capture (safari)` each run the visual tests of one browser. Each job uploads capture images and metadata as ordinary GitHub artifacts, which are kept for one day on pull requests and seven days on pushes to `main`. Anyone who can download these artifacts can read their contents.
+
+Chrome captures every visual test. Firefox and Safari capture only the tests that ask for it with a tag in the title:
+
+```ts
+// Chrome only
+test("page @visual", async ({ page, visual }) => {});
+
+// Chrome and Safari
+test("cards @visual @visual-safari", async ({ page, visual }) => {});
+```
+
+Add `@visual-firefox` or `@visual-safari` when that browser can draw the result in a different way, such as for a style with a rule or a workaround for the browser, or for a fix of a visual bug in it. The file name must also select the browser, such as `browser.e2e.ts`. In a browser without its tag, CI doesn't run the test, so its checks don't run there either. When a check also matters in Firefox or Safari, put it in a test without `@visual`.
+
+Chrome also captures every preview. To capture one in Safari, add it to `app/src/tests/previews.safari.e2e.ts`.
 
 `App / Visual Submit` submits one capture shard per browser.
 

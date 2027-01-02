@@ -11,6 +11,11 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  expectHeard,
+  expectSameHeight,
+  showHeardDrawing,
+} from "./drawings-heard.e2e-helper.ts";
+import {
   expectReadableLabels,
   getLabels,
   showDrawing,
@@ -101,6 +106,56 @@ for (const fontSize of [16, 20]) {
       expect(textBox.left).toBeGreaterThan(linkBox.x);
       expect(textBox.right).toBeGreaterThan(textBox.left);
       expect(textBox.right).toBeLessThan(linkBox.x + linkBox.width);
+    }
+  });
+}
+
+const heardName = "What a screen reader reads for four links";
+
+test("the navigation drawing says what the browser gives for each link", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const figure = await showHeardDrawing(page, heardName);
+  const lines = [
+    { name: "Files", description: [] },
+    { name: "Inbox 3", description: [] },
+    { name: "Buttons", description: ["24 examples"] },
+    { name: "Settings", description: [] },
+  ];
+  const expectCurrent = async (current: string) => {
+    for (const { name, description } of lines) {
+      const link = figure.getByRole("link", { name });
+      const row = figure
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("link", { name }) });
+      const states = name === current ? ["current page"] : [];
+      await expectHeard(row, link, [name, "link", ...states, ...description]);
+    }
+    await expect(figure.locator("[aria-current=page]")).toHaveCount(1);
+  };
+  await expectCurrent("Files");
+  const url = page.url();
+  for (const { name } of lines.toReversed()) {
+    await figure.getByRole("link", { name }).click();
+    await expectCurrent(name);
+  }
+  // The links show a page, but they don't open one.
+  expect(page.url()).toBe(url);
+  // The drawing adds no landmark to the page.
+  await expect(figure.getByRole("navigation")).toHaveCount(0);
+});
+
+for (const width of [1280, 320]) {
+  test(`the links of the navigation drawing move nothing at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    const figure = await showHeardDrawing(page, heardName);
+    for (const name of ["Inbox 3", "Buttons", "Settings", "Files"]) {
+      const link = figure.getByRole("link", { name });
+      await expectSameHeight(figure, () => link.click());
     }
   });
 }

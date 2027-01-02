@@ -16,7 +16,7 @@ async function scrollTo(viewport: Locator, left: number) {
 }
 
 withCaptures(import.meta.dirname, async ({ test }) => {
-  test("fades both ends of a scrolled row behind its buttons @visual", async ({
+  test("fades both ends of a scrolled row behind its buttons @visual @visual-safari", async ({
     page,
     visual,
   }) => {

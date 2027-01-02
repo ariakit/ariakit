@@ -165,13 +165,13 @@ function isDirective(statement: ts.Statement) {
  * // <Frame $p={4} className="grid">
  * //   <Button {...button.jsx()}>
  * //     <ButtonSlot>
- * //       <UndoIcon />
+ * //       <IconArrowBackUp aria-hidden />
  * //     </ButtonSlot>
  * //   </Button>
  * // </Frame>
  * // becomes
  * // <Button>
- * //   <UndoIcon />
+ * //   <IconArrowBackUp aria-hidden />
  * // </Button>
  */
 export function getComponentCode({

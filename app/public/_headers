@@ -1,9 +1,10 @@
 /*
   Content-Security-Policy: frame-ancestors 'self';
   X-Frame-Options: SAMEORIGIN
-  # The client router fetches a page when the pointer is over its link, and again
-  # on click. The browser reuses the first copy only while it is fresh. This also
-  # limits how long an old page can show after a deploy, so keep it short.
+  # The site fetches a page when the pointer is over its link, and the client
+  # router fetches it again on click. The browser reuses the first copy only while
+  # it is fresh. This also limits how long an old page can show after a deploy, so
+  # keep it short. src/lib/page-preload.ts has the same time.
   Cache-Control: public, max-age=60
 
 /_astro/*

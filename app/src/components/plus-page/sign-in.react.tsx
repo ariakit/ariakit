@@ -18,7 +18,7 @@ import { InputError } from "@ariakit/ui/components/input.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { Separator } from "@ariakit/ui/components/separator.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { ArrowRight, Pencil } from "lucide-react";
+import { IconArrowRight, IconPencil } from "@tabler/icons-react";
 import type { SubmitEvent } from "react";
 import { useId, useState } from "react";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
@@ -156,7 +156,7 @@ function EmailText({ label }: EmailTextProps) {
         render={<PageLink href={getSignInHref("email")} />}
       >
         <ButtonSlot>
-          <Pencil />
+          <IconPencil aria-hidden />
         </ButtonSlot>
       </Button>
     </SentTo>
@@ -387,7 +387,7 @@ function PreviousAccount() {
         <ButtonLabel>{previousUser.email}</ButtonLabel>
       </ButtonContent>
       <ButtonSlot $rowSpan={2}>
-        <ArrowRight />
+        <IconArrowRight aria-hidden />
       </ButtonSlot>
     </Button>
   );

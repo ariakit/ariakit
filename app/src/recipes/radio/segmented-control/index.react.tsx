@@ -1,3 +1,5 @@
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Glider } from "@ariakit/ui/components/glider.ariakit.react";
 import {
   RadioCard,
@@ -5,27 +7,58 @@ import {
   RadioCardSlot,
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
-import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import { IconBike, IconCar, IconFootsteps } from "@tabler/icons-react";
+import { useState } from "react";
 
-const themes = [
-  { label: "System", Icon: MonitorIcon },
-  { label: "Light", Icon: SunIcon },
-  { label: "Dark", Icon: MoonIcon },
+const modes = [
+  {
+    label: "Drive",
+    Icon: IconCar,
+    time: "14 min",
+    detail: "5.8 km, light traffic on Harbor Street",
+  },
+  {
+    label: "Bike",
+    Icon: IconBike,
+    time: "19 min",
+    detail: "4.9 km, flat and mostly on bike paths",
+  },
+  {
+    label: "Walk",
+    Icon: IconFootsteps,
+    time: "52 min",
+    detail: "4.1 km, through the botanical garden",
+  },
 ];
 
 export default function Example() {
+  const [value, setValue] = useState<string | number | null>("Bike");
+  const mode = modes.find((item) => item.label === value);
   return (
-    <div className="w-[22rem] max-w-full">
+    <Frame
+      $lighten
+      $border
+      $rounded="3xl"
+      $p={5}
+      render={<section aria-label="Directions" />}
+      className="@container/directions grid w-96 max-w-full gap-5 shadow-lg"
+    >
+      <p className="font-medium">
+        <span className="ak-ink-70 font-normal">From</span> Home{" "}
+        <span className="ak-ink-70 font-normal">to</span> Central Market
+      </p>
       <RadioGroup
-        aria-label="Theme"
-        defaultValue="System"
+        aria-label="Way to travel"
+        value={value}
+        setValue={setValue}
         $kind="segmented"
         $size="sm"
         $layout="stretch"
       >
-        {themes.map(({ label, Icon }) => (
+        {modes.map(({ label, Icon }) => (
           <RadioCard key={label} value={label} $kind="segmented">
-            <RadioCardSlot>
+            {/* In a narrow card, the words need the room of the icons. */}
+            <RadioCardSlot className="@max-2xs/directions:hidden">
               <Icon aria-hidden />
             </RadioCardSlot>
             <RadioCardLabel>{label}</RadioCardLabel>
@@ -33,6 +66,13 @@ export default function Example() {
         ))}
         <Glider />
       </RadioGroup>
-    </div>
+      <div role="status">
+        <p className="text-4xl font-semibold tracking-tight tabular-nums">
+          {mode?.time}
+        </p>
+        <p className="ak-ink-70 text-sm">{mode?.detail}</p>
+      </div>
+      <Button $layer="brand">Start</Button>
+    </Frame>
   );
 }

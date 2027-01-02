@@ -33,7 +33,7 @@ export const DEVICE_PATH = "/device/";
 
 /**
  * For a link from a page of the site to the checkout, the sign-in, or the
- * account. The server makes these pages for each person, so the client router
+ * account. The server makes these pages for each person, so page-preload.ts
  * must not load them before a click.
  */
 export const newDocumentProps = {

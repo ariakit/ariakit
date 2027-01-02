@@ -3,7 +3,7 @@ import { withFramework } from "#app/test-utils/preview.ts";
 withFramework(import.meta.dirname, async ({ test }) => {
   test("stops a fast swipe at the next slide", async ({ page }) => {
     const carousel = page.getByRole("region", { name: "Trips" });
-    const viewport = carousel.getByRole("group").first().locator("xpath=..");
+    const viewport = carousel.getByRole("group", { name: "Trip photos" });
     const box = await viewport.boundingBox();
     test.expect(box).not.toBeNull();
     if (!box) return;

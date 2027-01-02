@@ -1,4 +1,5 @@
 {
   "title": "Rising Volume Track",
-  "description": "Sets $shape to wedge on the track, so the track gets higher toward the maximum and shows that the sound gets louder. A mute button before the slider sets the value to zero and brings the last volume back, and its icon follows the value. Use it for a volume or another strength that grows, rather than a straight track, which fits a plain number."
+  "description": "Sets $shape to wedge on the track, so the track gets higher toward the maximum and shows that the sound gets louder. A mute button before the slider sets the value to zero and brings the last volume back, and its icon follows the value. Use it for a volume or another strength that grows, rather than a straight track, which fits a plain number.",
+  "width": "12rem"
 }

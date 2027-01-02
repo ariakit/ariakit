@@ -27,7 +27,7 @@ import {
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { Check, Hexagon, Minus } from "lucide-react";
+import { IconCheck, IconHexagon, IconMinus } from "@tabler/icons-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -55,7 +55,7 @@ export default function Example() {
       <ShellHeader $blur>
         <ShellStart>
           <span className="flex items-center gap-2 font-semibold">
-            <Hexagon strokeWidth={1.5} className="size-5" />
+            <IconHexagon aria-hidden stroke={1.5} className="size-5" />
             Northwind
           </span>
         </ShellStart>
@@ -206,7 +206,7 @@ function FeatureValue({ value }: { value: ReactNode }) {
   if (value === true) {
     return (
       <Text $text="brand" render={<span />} className="inline-flex">
-        <Check aria-hidden className="size-5" />
+        <IconCheck aria-hidden className="size-5" />
         <span className="sr-only">Included</span>
       </Text>
     );
@@ -214,7 +214,7 @@ function FeatureValue({ value }: { value: ReactNode }) {
   if (value === false) {
     return (
       <Text $ink={40} className="inline-flex">
-        <Minus aria-hidden className="size-5" />
+        <IconMinus aria-hidden className="size-5" />
         <span className="sr-only">Not included</span>
       </Text>
     );

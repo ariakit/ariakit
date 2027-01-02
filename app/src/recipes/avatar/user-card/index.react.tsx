@@ -6,7 +6,7 @@ import {
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { Check } from "lucide-react";
+import { IconCheck } from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
@@ -26,7 +26,7 @@ export default function Example() {
           <AvatarImage {...getPhoto("1507003211169-0a1dd7228f2d", 56)} />
           <AvatarFallback>OR</AvatarFallback>
           <AvatarSlot $layer="success">
-            <Check strokeWidth={4} />
+            <IconCheck aria-hidden stroke={4} />
           </AvatarSlot>
         </Avatar>
         <Button

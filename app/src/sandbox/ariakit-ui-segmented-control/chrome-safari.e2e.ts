@@ -43,7 +43,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/8325
   // https://github.com/ariakit/ariakit/issues/8326
   // https://github.com/ariakit/ariakit/issues/8327
-  test("fades scrolled groups behind their buttons @visual", async ({
+  test("fades scrolled groups behind their buttons @visual @visual-safari", async ({
     page,
     visual,
   }) => {

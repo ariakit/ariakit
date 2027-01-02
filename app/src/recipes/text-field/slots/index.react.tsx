@@ -13,7 +13,7 @@ import {
   InputLabel,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { CircleCheck, Mail, Search } from "lucide-react";
+import { IconCircleCheck, IconMail, IconSearch } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 const currencies = [
@@ -95,7 +95,7 @@ export default function Example() {
         <InputLabel htmlFor={`${id}-email`}>Email</InputLabel>
         <InputGroup>
           <InputSlot aria-hidden $ink={60}>
-            <Mail />
+            <IconMail />
           </InputSlot>
           <Input
             id={`${id}-email`}
@@ -128,7 +128,7 @@ export default function Example() {
             aria-describedby={`${id}-domain-hint`}
           />
           <InputSlot aria-hidden>
-            <CircleCheck className="ak-text ak-text-success" />
+            <IconCircleCheck className="ak-text ak-text-success" />
           </InputSlot>
         </InputGroup>
         <InputDescription id={`${id}-domain-hint`}>Verified.</InputDescription>
@@ -149,7 +149,7 @@ export default function Example() {
           <InputLabel htmlFor={`${id}-members`}>الأعضاء</InputLabel>
           <InputGroup>
             <InputSlot aria-hidden $ink={60}>
-              <Search />
+              <IconSearch />
             </InputSlot>
             <Input
               id={`${id}-members`}

@@ -41,21 +41,30 @@ import {
 } from "@ariakit/ui/components/shell.ariakit.react";
 import { TextFrame } from "@ariakit/ui/components/text-frame.ariakit.react";
 import {
-  BellIcon,
-  CreditCardIcon,
-  KeyRoundIcon,
-  PaletteIcon,
-  SettingsIcon,
-  UserIcon,
-  UsersIcon,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+  IconBell,
+  IconBellFilled,
+  IconCreditCard,
+  IconCreditCardFilled,
+  IconKey,
+  IconKeyFilled,
+  IconPalette,
+  IconPaletteFilled,
+  IconSettings,
+  IconSettingsFilled,
+  IconUser,
+  IconUserFilled,
+  IconUserSquareRounded,
+  IconUserSquareRoundedFilled,
+} from "@tabler/icons-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 interface Section {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
+  /** Shows while the section is open. */
+  currentIcon: TablerIcon;
 }
 
 interface SectionGroup {
@@ -67,18 +76,53 @@ const groups: SectionGroup[] = [
   {
     label: "Workspace",
     sections: [
-      { id: "general", label: "General", icon: SettingsIcon },
-      { id: "members", label: "Members", icon: UsersIcon },
-      { id: "billing", label: "Billing", icon: CreditCardIcon },
-      { id: "security", label: "Security", icon: KeyRoundIcon },
+      {
+        id: "general",
+        label: "General",
+        icon: IconSettings,
+        currentIcon: IconSettingsFilled,
+      },
+      {
+        id: "members",
+        label: "Members",
+        icon: IconUserSquareRounded,
+        currentIcon: IconUserSquareRoundedFilled,
+      },
+      {
+        id: "billing",
+        label: "Billing",
+        icon: IconCreditCard,
+        currentIcon: IconCreditCardFilled,
+      },
+      {
+        id: "security",
+        label: "Security",
+        icon: IconKey,
+        currentIcon: IconKeyFilled,
+      },
     ],
   },
   {
     label: "Account",
     sections: [
-      { id: "profile", label: "Profile", icon: UserIcon },
-      { id: "notifications", label: "Notifications", icon: BellIcon },
-      { id: "appearance", label: "Appearance", icon: PaletteIcon },
+      {
+        id: "profile",
+        label: "Profile",
+        icon: IconUser,
+        currentIcon: IconUserFilled,
+      },
+      {
+        id: "notifications",
+        label: "Notifications",
+        icon: IconBell,
+        currentIcon: IconBellFilled,
+      },
+      {
+        id: "appearance",
+        label: "Appearance",
+        icon: IconPalette,
+        currentIcon: IconPaletteFilled,
+      },
     ],
   },
 ];
@@ -156,7 +200,11 @@ export default function Example() {
                               }}
                             >
                               <NavSlot>
-                                <item.icon strokeWidth={1.5} />
+                                {item.id === sectionId ? (
+                                  <item.currentIcon aria-hidden />
+                                ) : (
+                                  <item.icon aria-hidden stroke={1.5} />
+                                )}
                               </NavSlot>
                               <NavLinkLabel>{item.label}</NavLinkLabel>
                             </NavLink>

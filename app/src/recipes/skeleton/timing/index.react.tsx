@@ -37,22 +37,27 @@ export default function Example() {
     <div className="grid w-[26rem] max-w-full gap-5">
       <RadioGroup
         aria-label="Network speed"
-        value={String(latency)}
+        value={latency}
         setValue={(value) => {
-          setLatency(Number(value));
+          setLatency(value);
           reload();
         }}
         className="pb-2"
       >
         <RadioList className="flex-row flex-wrap justify-center gap-x-8 gap-y-2">
           {speeds.map((speed) => (
-            <RadioField key={speed.label} value={String(speed.latency)}>
+            <RadioField key={speed.label} value={speed.latency}>
               <RadioLabel>{speed.label}</RadioLabel>
               <RadioDescription>{speed.latency} ms</RadioDescription>
             </RadioField>
           ))}
         </RadioList>
       </RadioGroup>
+      {/* Outside the busy region, because screen readers can skip what changes
+          in it. */}
+      <p role="status" className="sr-only">
+        {loading ? "Loading contact" : "Contact loaded"}
+      </p>
       <Frame
         $lighten
         $rounded="xl"
@@ -61,9 +66,6 @@ export default function Example() {
         render={<section aria-label="Contact" aria-busy={loading} />}
         className="shadow-xs"
       >
-        <p role="status" className="sr-only">
-          {loading ? "Loading contact" : "Contact loaded"}
-        </p>
         <Skeleton loading={loading} delay={150} className="grid gap-4">
           <div className="flex items-center gap-3">
             <SkeletonCircle className="size-10 shrink-0">

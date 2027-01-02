@@ -1,7 +1,9 @@
 ---
 title: Heading
-icon: type
+icon: square-letter-h
 ---
+
+import HeadingLevelsDetail from "#app/components/drawing/heading/levels-detail.react.tsx";
 
 ## When to use it
 
@@ -32,6 +34,9 @@ A `HeadingLevel` that isn’t inside another one is level 1. To start at another
 
 ## Accessibility
 
-- **Levels:** people who use a screen reader often go from heading to heading to find a section, and the levels tell them which sections belong together. So choose a level by its place, and not by its size.
-- **Element:** a heading is an `h1` to `h6` element. If you pass another element to `render`, such as a `div`, it gets the `heading` role and an `aria-level`.
+People who use a screen reader often go from heading to heading to find a section, and the levels tell them which sections belong together. So choose a level by its place, and not by its size. Change the level below to see what a screen reader gets. Each screen reader has its own words and order.
+
+<HeadingLevelsDetail client:visible />
+
+- **Element:** a heading is an `h1` to `h6` element. If you pass another element to `render`, such as a `div`, it gets the `heading` role and an `aria-level`, so a screen reader gets the same.
 - **Sections:** `HeadingLevel` doesn’t render an element, so it adds no `section` and no landmark to the page.

@@ -5,7 +5,7 @@ import {
   BreadcrumbLink,
   BreadcrumbSlot,
 } from "@ariakit/ui/components/breadcrumb.ariakit.react";
-import { Building2, Folder } from "lucide-react";
+import { IconBuilding, IconFolder } from "@tabler/icons-react";
 import { getPhoto } from "../../photos.ts";
 
 export default function Example() {
@@ -13,13 +13,13 @@ export default function Example() {
     <Breadcrumb aria-label="Breadcrumb">
       <BreadcrumbLink href="#northwind">
         <BreadcrumbSlot>
-          <Building2 />
+          <IconBuilding aria-hidden />
         </BreadcrumbSlot>
         <BreadcrumbLabel>Northwind</BreadcrumbLabel>
       </BreadcrumbLink>
       <BreadcrumbLink href="#field-photos" separator>
         <BreadcrumbSlot>
-          <Folder />
+          <IconFolder aria-hidden />
         </BreadcrumbSlot>
         <BreadcrumbLabel>Field photos</BreadcrumbLabel>
       </BreadcrumbLink>

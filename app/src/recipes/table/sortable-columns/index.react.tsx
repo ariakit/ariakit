@@ -14,7 +14,7 @@ import {
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 // Use a status message because screen readers may miss aria-sort changes.
@@ -151,7 +151,7 @@ export default function Example() {
             onClick={() => setPage(page - 1)}
           >
             <ButtonSlot>
-              <ChevronLeft />
+              <IconChevronLeft aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Previous</ButtonLabel>
           </Button>
@@ -163,7 +163,7 @@ export default function Example() {
           >
             <ButtonLabel>Next</ButtonLabel>
             <ButtonSlot>
-              <ChevronRight />
+              <IconChevronRight aria-hidden />
             </ButtonSlot>
           </Button>
         </div>
@@ -202,9 +202,10 @@ function formatDate(date: string) {
   return dateFormat.format(new Date(date));
 }
 
+// Only a status that people have to act on has a color, so it stands out.
 const statusLayers = {
-  Succeeded: "success",
-  Refunded: "brand",
+  Succeeded: undefined,
+  Refunded: undefined,
   Failed: "danger",
   Uncaptured: "warning",
 } as const;

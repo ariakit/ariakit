@@ -12,7 +12,6 @@ import {
   startTransition,
   useContext,
   useId,
-  version,
 } from "react";
 import { ArrowIcon, ReturnIcon } from "./icons.react.tsx";
 
@@ -95,9 +94,6 @@ export const CommandMenuInput = forwardRef<
     <div className="ak-popup-cover grid flex-none grid-cols-[auto_max-content] items-center border-[--border] border-b p-0 pe-[7px] sm:pe-[11px]">
       <Ariakit.Combobox
         ref={ref}
-        // React 18 registers the options before the dialog moves focus. On
-        // newer React versions the dialog must focus the input itself.
-        render={version.startsWith("18.") ? <input autoFocus /> : undefined}
         autoSelect="always"
         {...props}
         className={cx(

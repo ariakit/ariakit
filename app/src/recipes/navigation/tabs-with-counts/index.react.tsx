@@ -11,26 +11,55 @@ import {
   SkeletonLine,
 } from "@ariakit/ui/components/skeleton.ariakit.react";
 import {
-  BookMarked,
-  CircleDot,
-  CodeXml,
-  GitPullRequest,
-  Play,
-  Settings,
-} from "lucide-react";
-import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
+  IconBook2,
+  IconCircleDot,
+  IconCircleDotFilled,
+  IconFileCode,
+  IconFileCodeFilled,
+  IconGitPullRequest,
+  IconPlayerPlay,
+  IconPlayerPlayFilled,
+  IconSettings,
+  IconSettingsFilled,
+} from "@tabler/icons-react";
+import {
+  ExampleRouter,
+  RouterNavIcon,
+  RouterNavLink,
+} from "../router.react.tsx";
 
 const tabs = [
-  { label: "Code", path: "/code", icon: CodeXml },
-  { label: "Issues", path: "/issues", icon: CircleDot, count: 128 },
+  {
+    label: "Code",
+    path: "/code",
+    icon: IconFileCode,
+    currentIcon: IconFileCodeFilled,
+  },
+  {
+    label: "Issues",
+    path: "/issues",
+    icon: IconCircleDot,
+    currentIcon: IconCircleDotFilled,
+    count: 128,
+  },
   {
     label: "Pull requests",
     path: "/pull-requests",
-    icon: GitPullRequest,
+    icon: IconGitPullRequest,
     count: 14,
   },
-  { label: "Actions", path: "/actions", icon: Play },
-  { label: "Settings", path: "/settings", icon: Settings },
+  {
+    label: "Actions",
+    path: "/actions",
+    icon: IconPlayerPlay,
+    currentIcon: IconPlayerPlayFilled,
+  },
+  {
+    label: "Settings",
+    path: "/settings",
+    icon: IconSettings,
+    currentIcon: IconSettingsFilled,
+  },
 ];
 
 function Repository() {
@@ -47,7 +76,7 @@ function Repository() {
           with its corners. */}
       <Frame $cover $p={2} className="grid border-b">
         <span className="flex items-center gap-2 px-2 pt-1">
-          <BookMarked className="ak-ink-70 size-4" aria-hidden />
+          <IconBook2 className="ak-ink-70 size-4" aria-hidden />
           <span>acme</span>
           <span className="ak-ink-60">/</span>
           <span className="font-semibold">web-app</span>
@@ -69,7 +98,11 @@ function Repository() {
           {tabs.map((tab) => (
             <RouterNavLink key={tab.label} to={tab.path} $selectedPush={false}>
               <NavSlot>
-                <tab.icon />
+                <RouterNavIcon
+                  to={tab.path}
+                  icon={tab.icon}
+                  currentIcon={tab.currentIcon}
+                />
               </NavSlot>
               {/* Reserve the heavier label's width so switching tabs doesn't
                   resize them. */}

@@ -39,23 +39,27 @@ import {
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import {
-  Circle,
-  CircleCheck,
-  CircleDashed,
-  CircleDot,
-  Filter,
-  FolderKanban,
-  Hexagon,
-  Inbox,
-  ListTodo,
-  PanelLeft,
-  Plus,
-  Search,
-  SignalHigh,
-  SignalLow,
-  SignalMedium,
-  TriangleAlert,
-} from "lucide-react";
+  IconAlertTriangle,
+  IconAntennaBars2,
+  IconAntennaBars3,
+  IconAntennaBars5,
+  IconCircle,
+  IconCircleCheck,
+  IconCircleDashed,
+  IconCircleDot,
+  IconCircleDotFilled,
+  IconFilter,
+  IconHexagon,
+  IconInbox,
+  IconInboxFilled,
+  IconLayoutKanban,
+  IconLayoutKanbanFilled,
+  IconLayoutSidebar,
+  IconListCheck,
+  IconListCheckFilled,
+  IconPlus,
+  IconSearch,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 export default function Example() {
@@ -73,7 +77,7 @@ export default function Example() {
       >
         <ShellSidebarHeader>
           <div className="flex items-center gap-2 px-2 font-semibold">
-            <Hexagon strokeWidth={1.5} className="size-5" />
+            <IconHexagon aria-hidden stroke={1.5} className="size-5" />
             Northwind
           </div>
         </ShellSidebarHeader>
@@ -86,7 +90,11 @@ export default function Example() {
                 aria-current={link.current ? "page" : undefined}
               >
                 <NavSlot>
-                  <link.icon strokeWidth={1.5} />
+                  {link.current ? (
+                    <link.currentIcon aria-hidden />
+                  ) : (
+                    <link.icon aria-hidden stroke={1.5} />
+                  )}
                 </NavSlot>
                 {link.title}
               </NavLink>
@@ -107,7 +115,7 @@ export default function Example() {
                 onClick={() => setSidebarOpen((open) => !open)}
               >
                 <ButtonSlot>
-                  <PanelLeft />
+                  <IconLayoutSidebar aria-hidden />
                 </ButtonSlot>
               </Button>
               <Heading id={headingId} $level={5} className="truncate">
@@ -122,7 +130,7 @@ export default function Example() {
             <div className="flex items-center gap-2">
               <InputGroup className="w-48 @max-[40rem]/shell:hidden">
                 <InputSlot aria-hidden>
-                  <Search />
+                  <IconSearch />
                 </InputSlot>
                 <Input
                   type="search"
@@ -132,13 +140,13 @@ export default function Example() {
               </InputGroup>
               <Button>
                 <ButtonSlot>
-                  <Filter />
+                  <IconFilter aria-hidden />
                 </ButtonSlot>
                 <ButtonLabel>Filter</ButtonLabel>
               </Button>
               <Button $layer="brand">
                 <ButtonSlot>
-                  <Plus />
+                  <IconPlus aria-hidden />
                 </ButtonSlot>
                 <ButtonLabel>New</ButtonLabel>
               </Button>
@@ -202,7 +210,7 @@ export default function Example() {
                             <TableCellSlot aria-hidden>
                               <Text
                                 $text={status.text}
-                                render={<status.icon />}
+                                render={<status.icon aria-hidden />}
                               />
                             </TableCellSlot>
                             <TableCellText>{status.name}</TableCellText>
@@ -281,24 +289,33 @@ function IssueRow({ issue }: { issue: Issue }) {
 }
 
 const navigationLinks = [
-  { title: "Inbox", icon: Inbox },
-  { title: "My issues", icon: ListTodo },
-  { title: "Active issues", icon: CircleDot, current: true },
-  { title: "Projects", icon: FolderKanban },
+  { title: "Inbox", icon: IconInbox, currentIcon: IconInboxFilled },
+  { title: "My issues", icon: IconListCheck, currentIcon: IconListCheckFilled },
+  {
+    title: "Active issues",
+    icon: IconCircleDot,
+    currentIcon: IconCircleDotFilled,
+    current: true,
+  },
+  {
+    title: "Projects",
+    icon: IconLayoutKanban,
+    currentIcon: IconLayoutKanbanFilled,
+  },
 ];
 
 const statuses = [
-  { name: "In progress", icon: CircleDot, text: "warning" },
-  { name: "Todo", icon: Circle, text: "brand" },
-  { name: "Backlog", icon: CircleDashed, text: "brand" },
-  { name: "Done", icon: CircleCheck, text: "success" },
+  { name: "In progress", icon: IconCircleDot, text: "warning" },
+  { name: "Todo", icon: IconCircle, text: "brand" },
+  { name: "Backlog", icon: IconCircleDashed, text: "brand" },
+  { name: "Done", icon: IconCircleCheck, text: "success" },
 ] as const;
 
 const priorities = {
-  Urgent: { icon: TriangleAlert },
-  High: { icon: SignalHigh },
-  Medium: { icon: SignalMedium },
-  Low: { icon: SignalLow },
+  Urgent: { icon: IconAlertTriangle },
+  High: { icon: IconAntennaBars5 },
+  Medium: { icon: IconAntennaBars3 },
+  Low: { icon: IconAntennaBars2 },
 };
 
 interface Issue {

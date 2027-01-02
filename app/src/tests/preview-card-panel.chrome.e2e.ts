@@ -110,7 +110,7 @@ for (const access of ["signedOut", "none"] as const) {
     const card = await getCard(page, "Side Sheet");
     await card.getByRole("button", { name: "Copy prompt" }).click();
     const offer = card.getByRole("link", { name: "Get Ariakit Plus" });
-    await expect(offer).toHaveAttribute("href", "/plus/checkout/");
+    await expect(offer).toHaveAttribute("href", "/plus/");
     const signIn = card.getByRole("link", { name: "Sign in" });
     if (access === "signedOut") {
       await expect(signIn).toHaveAttribute(
@@ -485,7 +485,11 @@ for (const { error, status, text, links } of [
     await getCodeButton(card).click();
     const reason = card.getByRole("status").filter({ hasText: text });
     await expect(reason).toBeVisible();
-    await expect(reason.locator("..").getByRole("link")).toHaveText(links);
+    const actions = reason.locator("..");
+    await expect(actions.getByRole("link")).toHaveText(links);
+    await expect(actions.locator("a[href='/plus/']")).toHaveText(
+      links.filter((link) => link === "Get Ariakit Plus"),
+    );
     // Nothing failed, so another try would give the same answer.
     await expect(card.getByRole("alert")).toHaveCount(0);
     await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(

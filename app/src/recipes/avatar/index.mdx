@@ -1,10 +1,11 @@
 ---
 title: Avatar
 category: content
-icon: circle-user
+icon: user-square-rounded
 ---
 
 import AvatarGroupDetail from "#app/components/drawing/avatar/group-detail.react.tsx";
+import AvatarHeardDetail from "#app/components/drawing/avatar/heard-detail.react.tsx";
 import AvatarPartsFigure from "#app/components/drawing/avatar/parts-figure.react.tsx";
 
 ## Every part is a fraction of the avatar
@@ -55,9 +56,8 @@ import Image from "next/image";
 
 ## Accessibility
 
-An avatar usually sits beside the name of its person, so it’s hidden from screen readers by default. The initials before the name would only add noise.
+An avatar usually sits beside the name of its person, so it’s hidden from screen readers by default. Where no name is near, pass `aria-label`, and the avatar becomes one image with that name. In a button or a link without text, label the control after what it does, and not the avatar. Each screen reader has its own words and order.
 
-- **On its own:** pass `aria-label` with the name. The avatar becomes one image, and screen readers skip the initials, the photo, and the slot inside it.
-- **With a status:** say what the slot means in the same label, such as `aria-label="Maya Chen, available"`, or in the text beside the avatar. Give each status its own icon, because some people can’t tell the colors apart. Under 28 pixels, an icon is too small to read, so use a dot and say the status in the text.
-- **In a link or a button:** name the control after what it does.
-- **In a group:** `aria-label` on `AvatarGroup` makes it a group. Label the avatars inside it when no names follow them.
+<AvatarHeardDetail client:visible />
+
+- **Status:** give each status its own icon, because some people can’t tell the colors apart. Under 28 pixels, an icon is too small to read, so use a dot and say the status in the text beside the avatar.

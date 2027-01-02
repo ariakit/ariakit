@@ -19,6 +19,11 @@ export function getTrack(slider: Locator) {
   return track;
 }
 
+export function getMarks(slider: Locator) {
+  const parts = slider.element().parentElement;
+  return [...(parts?.querySelectorAll(".ui-slider-mark") ?? [])];
+}
+
 export function getCenterX(element: Element) {
   const box = element.getBoundingClientRect();
   return box.x + box.width / 2;

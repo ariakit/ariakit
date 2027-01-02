@@ -30,7 +30,7 @@ function search(value: string): Record<string, Command[]> {
   return { Results: results };
 }
 
-export default function Example() {
+function UnmountedCommandMenu() {
   const [open, setOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const matches = useMemo(() => search(searchValue), [searchValue]);
@@ -76,6 +76,43 @@ export default function Example() {
           ))}
         </CommandMenuList>
       </CommandMenu>
+    </>
+  );
+}
+
+const settings = ["Appearance", "Notifications", "Privacy"];
+
+// The items stay mounted while the menu is closed, so they are ready before the
+// dialog moves focus to the input on every React version.
+function MountedCommandMenu() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button className="button" onClick={() => setOpen(true)}>
+        Open Settings
+      </Button>
+      <CommandMenu
+        aria-label="Settings"
+        open={open}
+        onOpenChange={setOpen}
+        unmountOnHide={false}
+      >
+        <CommandMenuInput placeholder="Search for settings..." />
+        <CommandMenuList>
+          {settings.map((setting) => (
+            <CommandMenuItem key={setting}>{setting}</CommandMenuItem>
+          ))}
+        </CommandMenuList>
+      </CommandMenu>
+    </>
+  );
+}
+
+export default function Example() {
+  return (
+    <>
+      <UnmountedCommandMenu />
+      <MountedCommandMenu />
     </>
   );
 }

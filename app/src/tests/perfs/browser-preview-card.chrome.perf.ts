@@ -14,10 +14,10 @@ import { gotoAndSettle } from "#app/test-utils/preview.ts";
 // The tabs gallery has a Next.js example, whose card shows browser chrome.
 const recipePath = "/react/recipes/tabs/";
 
-// At 1440px, the gallery has two columns, and at 1280px one. The new width
-// changes the width of the gallery cards, and Chrome lays out the nested grids
-// of the shell around each card. A size container query in the browser chrome
-// of a card took over a second for each layout.
+// At 1440px, the tiles of the gallery share rows, and at 1280px each one has a
+// row. The new width changes the width of the gallery cards, and Chrome lays
+// out the nested grids of the shell around each card. A size container query in
+// the browser chrome of a card took over a second for each layout.
 // https://issues.chromium.org/issues/578117951
 test(
   "narrow the window on a page with a browser preview card",
@@ -31,10 +31,13 @@ test(
         const grid = page.locator(".preview-grid");
         await expect
           .poll(() =>
-            grid.evaluate(
-              (grid) =>
-                getComputedStyle(grid).gridTemplateColumns.split(" ").length,
-            ),
+            grid.evaluate((grid) => {
+              const tiles = [...grid.children];
+              const rows = new Set(
+                tiles.map((tile) => tile.getBoundingClientRect().top),
+              );
+              return tiles.length / rows.size;
+            }),
           )
           .toBe(1);
       },

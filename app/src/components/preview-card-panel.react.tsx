@@ -12,6 +12,7 @@ import { CopyButton } from "@ariakit/ui/components/copy-button.ariakit.react";
 import { Scroller } from "@ariakit/ui/components/scroller.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { isObject } from "@ariakit/utils";
+import { IconCode, IconTerminal2 } from "@tabler/icons-react";
 import {
   focusManager,
   QueryClient,
@@ -21,7 +22,6 @@ import {
 } from "@tanstack/react-query";
 import type { NamesAnswer } from "ariakit/protocol";
 import { cx } from "clava";
-import { CodeXmlIcon, SquareTerminalIcon } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import {
   useEffect,
@@ -404,6 +404,13 @@ export function getSignInPath(sectionId: string) {
   return withNext(SIGN_IN_PATH, `${path}${search}#${sectionId}`);
 }
 
+/** The page about Ariakit Plus, where a person sees what it has first. */
+function getPlusPath() {
+  // That page has the same cards, and a link to itself would lead nowhere.
+  const isPlusPage = window.location.pathname === ACCOUNT_PATH;
+  return isPlusPage ? CHECKOUT_PATH : ACCOUNT_PATH;
+}
+
 interface RefusalContentProps extends Pick<PlusCodeRefusal, "reason"> {
   sectionId: string;
 }
@@ -420,7 +427,7 @@ function RefusalContent({ reason, sectionId }: RefusalContentProps) {
           {...panelButtonProps}
           $size="sm"
           $lightnessPush
-          render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
+          render={<a href={getPlusPath()} {...newDocumentProps} />}
         >
           Get Ariakit Plus
         </Button>
@@ -460,7 +467,7 @@ interface CodeProps {
 function Code({ code, sectionId, headingLevel }: CodeProps) {
   const labelId = useId();
   const partProps = {
-    icon: <CodeXmlIcon />,
+    icon: <IconCode aria-hidden />,
     title: "Code",
     titleId: labelId,
     headingLevel,
@@ -832,7 +839,7 @@ function PanelContent({
                   <Button
                     {...panelButtonProps}
                     $layer="brand"
-                    render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
+                    render={<a href={getPlusPath()} {...newDocumentProps} />}
                     className="flex-none"
                   >
                     Get Ariakit Plus
@@ -892,7 +899,7 @@ function PanelContent({
           </div>
           {addable && (
             <Part
-              icon={<SquareTerminalIcon />}
+              icon={<IconTerminal2 aria-hidden />}
               title="Command line"
               headingLevel={headingLevel}
               description="Adds the example with its components, and installs their packages."
@@ -934,7 +941,7 @@ function PanelScreen({ plus, ...props }: PreviewCardPanelProps) {
         // The access can come after the panel opened with its other parts.
         ref={takeLostFocus}
         headingLevel={props.headingLevel}
-        checkoutPath={CHECKOUT_PATH}
+        plusPath={getPlusPath()}
         signInPath={
           access === "signedOut" ? getSignInPath(props.sectionId) : undefined
         }

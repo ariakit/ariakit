@@ -28,6 +28,7 @@ import {
 } from "./preview-card-panel.e2e-helper.ts";
 
 const recipePages = [
+  "button",
   "checkbox",
   "combobox",
   "dialog",
@@ -100,11 +101,21 @@ test("each example of a component page leads to its place on a recipe page", asy
   );
 });
 
+test("the table of contents has the title of the section", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/components/combobox/");
+  const recipes = await getRecipes(page);
+  const title = "Combobox recipes";
+  await expect(recipes.getByRole("heading", { level: 2 })).toHaveText(title);
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await expect(toc.locator('a[href$="#recipes"]')).toHaveText(title);
+});
+
 test("the page of a component without a recipe has no section for it", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/components/button/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Button");
+  await gotoAndSettle(page, "/react/components/separator/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Separator");
   await expect(page.locator("#recipes")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "All recipes" })).toHaveCount(0);
 });
@@ -225,7 +236,7 @@ test("the pointer can go from the contents to the button at the end of the tiles
   await gotoAndSettle(page, "/react/components/checkbox/");
   const recipes = await getRecipes(page);
   const toc = page.getByRole("navigation", { name: "On this page" });
-  await toc.getByRole("link", { name: "Recipes" }).click();
+  await toc.getByRole("link", { name: "Checkbox recipes" }).click();
   const next = recipes.getByRole("button", { name: "Scroll forward" });
   await expect(next).toBeInViewport({ ratio: 1 });
   // The pointer is still over the contents. If the tiles made way for it, as
@@ -306,7 +317,7 @@ for (const access of ["signedOut", "none"] as const) {
     const popover = await openPopover(recipes);
     await expect(
       popover.getByRole("link", { name: "Get Ariakit Plus" }),
-    ).toHaveAttribute("href", "/plus/checkout/");
+    ).toHaveAttribute("href", "/plus/");
     const signIn = popover.getByRole("link", { name: "Sign in" });
     if (access === "signedOut") {
       await expect(signIn).toHaveAttribute(

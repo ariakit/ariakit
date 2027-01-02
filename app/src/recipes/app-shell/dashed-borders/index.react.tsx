@@ -14,7 +14,9 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import {
-  Checkbox,
+  CheckboxCard,
+  CheckboxCardCheck,
+  CheckboxCardLabel,
   CheckboxGroup,
   CheckboxList,
 } from "@ariakit/ui/components/checkbox.ariakit.react";
@@ -55,17 +57,18 @@ import {
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
 import {
-  BookOpen,
-  FileText,
-  MessageSquare,
-  PanelLeft,
-  PanelRight,
-  Plus,
-  Settings,
-  Star,
-  Trash,
-  Users,
-} from "lucide-react";
+  IconBook,
+  IconFileText,
+  IconFileTextFilled,
+  IconLayoutSidebar,
+  IconLayoutSidebarRight,
+  IconMessage,
+  IconPlus,
+  IconSettings,
+  IconStar,
+  IconTrash,
+  IconUsers,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 export default function Example() {
@@ -76,22 +79,25 @@ export default function Example() {
   const tasksId = useId();
 
   // Treat checklist rows as text to avoid the extra space Prose adds around
-  // boxes. The negative margin takes back the padding of the outer rows.
+  // boxes. The negative margins take back the padding of the rows, so the
+  // checks line up with the note, and the hover surface reaches past it.
   const renderChecklist = (items: typeof tasks) => (
-    <CheckboxGroup aria-labelledby={tasksId} className="-my-1">
+    <CheckboxGroup aria-labelledby={tasksId} className="-mx-1.5 -my-1">
       {/* The padding of the rows makes the space between them, so a click
           there also reaches a row. */}
       <CheckboxList $gap={0}>
         {items.map((item) => (
-          <label
+          <CheckboxCard
             key={item.text}
-            className="group/task flex items-start gap-2.5 py-1"
+            $kind="row"
+            $strike
+            $p={1}
+            $weight="normal"
+            defaultChecked={item.done}
           >
-            <Checkbox defaultChecked={item.done} $rounded="full" $size="lg" />
-            <span className="flex-1 group-has-checked/task:line-through group-has-checked/task:opacity-60">
-              {item.text}
-            </span>
-          </label>
+            <CheckboxCardCheck />
+            <CheckboxCardLabel $truncate={false}>{item.text}</CheckboxCardLabel>
+          </CheckboxCard>
         ))}
       </CheckboxList>
     </CheckboxGroup>
@@ -115,7 +121,7 @@ export default function Example() {
             onClick={() => setPagesOpen((open) => !open)}
           >
             <ButtonSlot>
-              <PanelLeft />
+              <IconLayoutSidebar aria-hidden />
             </ButtonSlot>
           </Button>
           <Breadcrumb aria-label="Breadcrumb">
@@ -149,7 +155,7 @@ export default function Example() {
           </div>
           <Button>
             <ButtonSlot>
-              <Users />
+              <IconUsers aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Share</ButtonLabel>
           </Button>
@@ -161,7 +167,7 @@ export default function Example() {
             onClick={() => setContextOpen((open) => !open)}
           >
             <ButtonSlot>
-              <PanelRight />
+              <IconLayoutSidebarRight aria-hidden />
             </ButtonSlot>
           </Button>
         </ShellEnd>
@@ -178,13 +184,13 @@ export default function Example() {
         <ShellSidebarHeader $borderType="dashed">
           <SlotFrame $p={2} className="min-w-0 flex-1 font-semibold">
             <SlotFrameSlot aria-hidden>
-              <BookOpen />
+              <IconBook />
             </SlotFrameSlot>
             <SlotFrameText $truncate>Field Notes</SlotFrameText>
           </SlotFrame>
           <Button aria-label="New page">
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
           </Button>
         </ShellSidebarHeader>
@@ -195,7 +201,7 @@ export default function Example() {
               <NavList>
                 <NavLink href="#weekly-planning" aria-current="page">
                   <NavSlot>
-                    <FileText strokeWidth={1.5} />
+                    <IconFileTextFilled aria-hidden />
                   </NavSlot>
                   Weekly planning
                 </NavLink>
@@ -229,13 +235,13 @@ export default function Example() {
           <Nav $cover>
             <NavLink href="#trash">
               <NavSlot>
-                <Trash strokeWidth={1.5} />
+                <IconTrash aria-hidden stroke={1.5} />
               </NavSlot>
               Trash
             </NavLink>
             <NavLink href="#settings">
               <NavSlot>
-                <Settings strokeWidth={1.5} />
+                <IconSettings aria-hidden stroke={1.5} />
               </NavSlot>
               Settings
             </NavLink>
@@ -252,12 +258,12 @@ export default function Example() {
               <ButtonGroup aria-label="Note actions">
                 <Button aria-label="Favorite">
                   <ButtonSlot>
-                    <Star />
+                    <IconStar aria-hidden />
                   </ButtonSlot>
                 </Button>
                 <Button aria-label="Comments, 3 open">
                   <ButtonSlot>
-                    <MessageSquare />
+                    <IconMessage aria-hidden />
                   </ButtonSlot>
                 </Button>
               </ButtonGroup>
@@ -329,7 +335,7 @@ export default function Example() {
                 {backlinks.map((backlink) => (
                   <NavLink key={backlink.href} href={backlink.href}>
                     <NavSlot>
-                      <FileText strokeWidth={1.5} />
+                      <IconFileText aria-hidden stroke={1.5} />
                     </NavSlot>
                     {backlink.title}
                   </NavLink>

@@ -5,7 +5,7 @@ import {
   AvatarSlot,
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
-import { AudioLines, MicOff } from "lucide-react";
+import { IconMicrophoneOff, IconWaveform } from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
@@ -63,12 +63,12 @@ export default function Example() {
               <AvatarFallback>{person.initials}</AvatarFallback>
               {person.state === "speaking" && (
                 <AvatarSlot $layer="success" $floating="bottom">
-                  <AudioLines strokeWidth={3} />
+                  <IconWaveform aria-hidden stroke={3} />
                 </AvatarSlot>
               )}
               {person.state === "muted" && (
                 <AvatarSlot $layer="canvas" $contrast={40} $floating="bottom">
-                  <MicOff strokeWidth={3} />
+                  <IconMicrophoneOff aria-hidden stroke={3} />
                 </AvatarSlot>
               )}
             </Avatar>

@@ -7,50 +7,90 @@ import {
   NavList,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import {
-  Bell,
-  CreditCard,
-  KeyRound,
-  Languages,
-  Palette,
-  Plug,
-  ShieldCheck,
-  User,
-  Users,
-  Webhook,
-} from "lucide-react";
-import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
+  IconBell,
+  IconBellFilled,
+  IconBolt,
+  IconBoltFilled,
+  IconCreditCard,
+  IconCreditCardFilled,
+  IconKey,
+  IconKeyFilled,
+  IconMessageLanguage,
+  IconMessageLanguageFilled,
+  IconPalette,
+  IconPaletteFilled,
+  IconPuzzle,
+  IconPuzzleFilled,
+  IconShieldCheck,
+  IconShieldCheckFilled,
+  IconUser,
+  IconUserFilled,
+  IconUserSquareRounded,
+  IconUserSquareRoundedFilled,
+} from "@tabler/icons-react";
+import {
+  ExampleRouter,
+  RouterNavIcon,
+  RouterNavLink,
+} from "../router.react.tsx";
 
 interface Link {
   label: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
+  /** Shows while the link is current. */
+  currentIcon?: TablerIcon;
 }
 
 const groups: { label: string; links: Link[] }[] = [
   {
     label: "Account",
     links: [
-      { label: "Profile", icon: User },
-      { label: "Appearance", icon: Palette },
-      { label: "Language", icon: Languages },
-      { label: "Notifications", icon: Bell },
+      { label: "Profile", icon: IconUser, currentIcon: IconUserFilled },
+      {
+        label: "Appearance",
+        icon: IconPalette,
+        currentIcon: IconPaletteFilled,
+      },
+      {
+        label: "Language",
+        icon: IconMessageLanguage,
+        currentIcon: IconMessageLanguageFilled,
+      },
+      { label: "Notifications", icon: IconBell, currentIcon: IconBellFilled },
     ],
   },
   {
     label: "Workspace",
     links: [
-      { label: "Members", icon: Users },
-      { label: "Billing", icon: CreditCard },
-      { label: "Security", icon: ShieldCheck },
+      {
+        label: "Members",
+        icon: IconUserSquareRounded,
+        currentIcon: IconUserSquareRoundedFilled,
+      },
+      {
+        label: "Billing",
+        icon: IconCreditCard,
+        currentIcon: IconCreditCardFilled,
+      },
+      {
+        label: "Security",
+        icon: IconShieldCheck,
+        currentIcon: IconShieldCheckFilled,
+      },
     ],
   },
   {
     label: "Developers",
     links: [
-      { label: "API keys", icon: KeyRound },
-      { label: "Webhooks", icon: Webhook },
-      { label: "Integrations", icon: Plug },
+      { label: "API keys", icon: IconKey, currentIcon: IconKeyFilled },
+      { label: "Webhooks", icon: IconBolt, currentIcon: IconBoltFilled },
+      {
+        label: "Integrations",
+        icon: IconPuzzle,
+        currentIcon: IconPuzzleFilled,
+      },
     ],
   },
 ];
@@ -86,7 +126,11 @@ export default function Example() {
                 {group.links.map((link) => (
                   <RouterNavLink key={link.label} to={getPath(link.label)}>
                     <NavSlot>
-                      <link.icon />
+                      <RouterNavIcon
+                        to={getPath(link.label)}
+                        icon={link.icon}
+                        currentIcon={link.currentIcon}
+                      />
                     </NavSlot>
                     <NavLinkLabel>{link.label}</NavLinkLabel>
                   </RouterNavLink>

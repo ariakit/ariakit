@@ -89,7 +89,10 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
       });
     });
 
-    test("docs site @visual", async ({ page, visual }) => {
+    test("docs site @visual @visual-firefox @visual-safari", async ({
+      page,
+      visual,
+    }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await forEachColorScheme(page, async (colorScheme) => {
         const toggle = page.getByRole("button", {
@@ -213,7 +216,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
       });
     });
 
-    test("docs site scrolled under the blurred header @visual", async ({
+    test("docs site scrolled under the blurred header @visual @visual-safari", async ({
       page,
       visual,
     }) => {

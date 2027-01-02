@@ -2,7 +2,11 @@ import * as Core from "@ariakit/components/select/select-store";
 import { useStore, useStoreProps } from "@ariakit/react-store";
 import type { Store } from "@ariakit/react-store";
 import { useUpdateEffect } from "@ariakit/react-utils";
-import type { BivariantCallback, PickRequired } from "@ariakit/utils";
+import type {
+  BivariantCallback,
+  PickRequired,
+  WidenSingleLiteral,
+} from "@ariakit/utils";
 import { useComboboxProviderContext } from "../combobox/combobox-context.tsx";
 import type { ComboboxStore } from "../combobox/combobox-store.ts";
 import type {
@@ -119,7 +123,13 @@ export interface SelectStoreOptions<
    * [`value`](https://ariakit.com/reference/select-provider#value) state
    * changes.
    */
-  setValue?: BivariantCallback<(value: SelectStoreState<T>["value"]) => void>;
+  // `Extract` keeps the callback compatible with generic components that use
+  // the state type for their own callback.
+  setValue?: BivariantCallback<
+    (
+      value: Extract<WidenSingleLiteral<T>, SelectStoreState<T>["value"]>,
+    ) => void
+  >;
   /**
    * A reference to a [combobox
    * store](https://ariakit.com/reference/use-combobox-store). It's

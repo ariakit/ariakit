@@ -19,51 +19,68 @@ import {
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import { Separator } from "@ariakit/ui/components/separator.ariakit.react";
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import {
-  Box,
-  ChevronsUpDown,
-  CircleDot,
-  CircleHelp,
-  Code,
-  FilePen,
-  Inbox,
-  Layers,
-  Map,
-  Palette,
-  RefreshCw,
-  SquarePen,
-} from "lucide-react";
-import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
+  IconBox,
+  IconBoxFilled,
+  IconCircleDot,
+  IconCircleDotFilled,
+  IconCode,
+  IconEdit,
+  IconFilePencil,
+  IconFilePencilFilled,
+  IconHelpCircle,
+  IconInbox,
+  IconInboxFilled,
+  IconMap,
+  IconMapFilled,
+  IconPalette,
+  IconRefresh,
+  IconSelector,
+  IconStack2,
+  IconStack2Filled,
+} from "@tabler/icons-react";
+import {
+  ExampleRouter,
+  RouterNavIcon,
+  RouterNavLink,
+} from "../router.react.tsx";
 
 interface Link {
   label: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
+  /** Shows while the link is current. */
+  currentIcon?: TablerIcon;
   count?: number;
   shortcut?: string;
 }
 
 const personal: Link[] = [
-  { label: "Inbox", icon: Inbox, count: 4 },
-  { label: "My issues", icon: CircleDot, shortcut: "M" },
-  { label: "Drafts", icon: FilePen },
+  { label: "Inbox", icon: IconInbox, currentIcon: IconInboxFilled, count: 4 },
+  {
+    label: "My issues",
+    icon: IconCircleDot,
+    currentIcon: IconCircleDotFilled,
+    shortcut: "M",
+  },
+  { label: "Drafts", icon: IconFilePencil, currentIcon: IconFilePencilFilled },
 ];
 
 const workspace: Link[] = [
-  { label: "Projects", icon: Box },
-  { label: "Views", icon: Layers },
-  { label: "Roadmap", icon: Map },
+  { label: "Projects", icon: IconBox, currentIcon: IconBoxFilled },
+  { label: "Views", icon: IconStack2, currentIcon: IconStack2Filled },
+  { label: "Roadmap", icon: IconMap, currentIcon: IconMapFilled },
 ];
 
 const teams = [
-  { name: "Engineering", icon: Code },
-  { name: "Design", icon: Palette },
+  { name: "Engineering", icon: IconCode },
+  { name: "Design", icon: IconPalette },
 ];
 
 const teamPages: Link[] = [
-  { label: "Issues", icon: CircleDot },
-  { label: "Cycles", icon: RefreshCw },
-  { label: "Projects", icon: Box },
+  { label: "Issues", icon: IconCircleDot, currentIcon: IconCircleDotFilled },
+  { label: "Cycles", icon: IconRefresh },
+  { label: "Projects", icon: IconBox, currentIcon: IconBoxFilled },
 ];
 
 function getPath(...names: string[]) {
@@ -76,7 +93,11 @@ function renderLink(link: Link, path = getPath(link.label)) {
   return (
     <RouterNavLink key={path} to={path}>
       <NavSlot>
-        <link.icon />
+        <RouterNavIcon
+          to={path}
+          icon={link.icon}
+          currentIcon={link.currentIcon}
+        />
       </NavSlot>
       <NavLinkLabel>{link.label}</NavLinkLabel>
       {link.count && (
@@ -118,12 +139,12 @@ export default function Example() {
             </ButtonSlot>
             <ButtonLabel $grow>Acme</ButtonLabel>
             <ButtonSlot>
-              <ChevronsUpDown />
+              <IconSelector aria-hidden />
             </ButtonSlot>
           </Button>
           <Button aria-label="New issue" $invert>
             <ButtonSlot>
-              <SquarePen />
+              <IconEdit aria-hidden />
             </ButtonSlot>
           </Button>
         </div>
@@ -145,7 +166,7 @@ export default function Example() {
                   key={team.name}
                   defaultOpen={team.name === "Engineering"}
                   button={
-                    <NavDisclosureButton icon={<team.icon />}>
+                    <NavDisclosureButton icon={<team.icon aria-hidden />}>
                       {team.name}
                     </NavDisclosureButton>
                   }
@@ -164,7 +185,7 @@ export default function Example() {
         <Nav aria-label="Support" $p="none">
           <NavLink href="#help">
             <NavSlot>
-              <CircleHelp />
+              <IconHelpCircle aria-hidden />
             </NavSlot>
             <NavLinkLabel>Help and feedback</NavLinkLabel>
           </NavLink>

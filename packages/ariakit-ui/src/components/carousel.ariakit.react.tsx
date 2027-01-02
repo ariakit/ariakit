@@ -1,9 +1,9 @@
 import * as ak from "@ariakit/react";
 import { useEvent, useMergeRefs } from "@ariakit/react-utils";
 import { getActiveElement, getWindow } from "@ariakit/utils";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import type { RecipeLike, VariantProps, VariantPropsWithRecipe } from "clava";
 import { splitProps } from "clava";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import {
   Children,
   createContext,
@@ -955,6 +955,8 @@ export type CarouselScrollerProps<
  * Renders the part of a `Carousel` that scrolls, with the previous and next
  * buttons before and after it. It takes the kind of its `Carousel`. Give a row
  * of plain content a name and a role, such as `toolbar` for a row of buttons.
+ * When nothing in it takes focus, such as slides with only photos, browsers can
+ * make the scroller itself a Tab stop, so give it a name and the `group` role.
  * @example
  * <Carousel $kind="row">
  *   <CarouselScroller aria-label="Filters" render={<div role="toolbar" />}>
@@ -1288,13 +1290,13 @@ export function CarouselButton({ children, ...props }: CarouselButtonProps) {
   const viewport = useContext(CarouselContext)?.state.viewport;
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   useWheelScroll(area, viewport);
-  const Icon = props.$side === "start" ? ChevronLeftIcon : ChevronRightIcon;
+  const Icon = props.$side === "start" ? IconChevronLeft : IconChevronRight;
   return (
     <div ref={setArea} {...carouselButtonArea.jsx({ $side: props.$side })}>
       <Button recipe={carouselButton} {...props}>
         {children ?? (
           <ButtonSlot>
-            <Icon />
+            <Icon aria-hidden />
           </ButtonSlot>
         )}
       </Button>

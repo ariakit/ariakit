@@ -1,6 +1,6 @@
 ---
 title: Portal
-icon: layers
+icon: stack-2
 abstract: true
 ---
 
@@ -39,6 +39,6 @@ The Tab key follows the order of the page, so people would reach the link in the
 
 ## Accessibility
 
-- **Screen readers:** without `preserveTabOrder`, they read the content at the end of the page. With it, `aria-owns` tells them where the content belongs.
+- **Screen readers:** without `preserveTabOrder`, they read the content at the end of the page, where the [Tab key](#tab-order) reaches it too. With it, `aria-owns` tells them where the content belongs.
 - **Focus:** a portal doesn’t move the focus when its content shows. If people have to answer first, use a `Dialog`.
 - **Status:** a portal has no role. The message in the example has the `status` role, so screen readers can announce it. That `Portal` is always on the page, and only its content changes.

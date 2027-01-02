@@ -19,13 +19,13 @@ import {
   InputLabel,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
+import { IconLoader2, IconMapPin, IconSearch } from "@tabler/icons-react";
 import {
   keepPreviousData,
   QueryClient,
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import { LoaderCircleIcon, MapPinIcon, SearchIcon } from "lucide-react";
 import { matchSorter, rankings } from "match-sorter";
 import { useEffect, useId, useState } from "react";
 import { searchAddresses } from "./addresses.ts";
@@ -99,7 +99,7 @@ function AddressSearch({ onSelect }: AddressSearchProps) {
         {/* The popup is as wide as the whole field, with its icons. */}
         <InputGroup render={<ak.PopoverAnchor />}>
           <InputSlot aria-hidden $ink={60}>
-            <SearchIcon />
+            <IconSearch />
           </InputSlot>
           <ComboboxInput
             // The popup opens some time after the last letter, and without
@@ -117,9 +117,7 @@ function AddressSearch({ onSelect }: AddressSearchProps) {
           />
           {/* The slot is always there, so the text doesn't move. */}
           <InputSlot aria-hidden $ink={60}>
-            {loading && (
-              <LoaderCircleIcon className="motion-safe:animate-spin" />
-            )}
+            {loading && <IconLoader2 className="motion-safe:animate-spin" />}
           </InputSlot>
         </InputGroup>
         <p role="status" className="ak-ink-70 min-h-lh text-sm">
@@ -137,7 +135,7 @@ function AddressSearch({ onSelect }: AddressSearchProps) {
             }}
           >
             <ComboboxItemSlot aria-hidden $ink={60}>
-              <MapPinIcon />
+              <IconMapPin />
             </ComboboxItemSlot>
             <ComboboxItemContent>
               <ComboboxItemLabel>{address.street}</ComboboxItemLabel>

@@ -11,7 +11,7 @@ import {
   Callout,
   CalloutTitle,
 } from "@ariakit/ui/components/callout.ariakit.react";
-import { CircleCheckIcon } from "lucide-react";
+import { IconCircleCheck } from "@tabler/icons-react";
 import type { ChangeError } from "../change-log.ts";
 import { MAX_REASON_LENGTH } from "../rules.ts";
 
@@ -111,7 +111,11 @@ export function Messages({ done, error }: MessagesProps) {
   }
   if (isDoneCode(done)) {
     return (
-      <Callout $layer="success" icon={<CircleCheckIcon />} role="status">
+      <Callout
+        $layer="success"
+        icon={<IconCircleCheck aria-hidden />}
+        role="status"
+      >
         <p>{doneMessages[done]}</p>
       </Callout>
     );

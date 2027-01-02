@@ -1,4 +1,4 @@
 {
   "title": "Icon-Only Segmented Control with Tooltips",
-  "description": "A small round segmented RadioGroup with $size=\"sm\" and $rounded=\"full\", around segments that hold only a RadioCardSlot icon, and a Glider that slides the selected surface between them. Each RadioCard has aria-label and sits in a Tooltip, which shows the same word on hover and on keyboard focus. Use it in a toolbar with little room, when the icons are familiar, and prefer labels when people must learn the options."
+  "description": "The header of a photo album with a small round segmented RadioGroup that changes the view of the photos, with $size=\"sm\", $rounded=\"full\", and $forceRounded around segments that hold only a RadioCardSlot icon, and a Glider that slides the selected surface between them. Each RadioCard has aria-label and sits in a Tooltip, which shows the same word on hover and on keyboard focus. Use it in a toolbar or a header with little room, when the icons are familiar, and prefer labels when people must learn the options."
 }

@@ -1,12 +1,12 @@
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import {
-  CoffeeIcon,
-  FerrisWheelIcon,
-  LandmarkIcon,
-  ShipIcon,
-  TreesIcon,
-  UtensilsIcon,
-} from "lucide-react";
+  IconBuildingBank,
+  IconBuildingCarousel,
+  IconCoffee,
+  IconShip,
+  IconToolsKitchen2,
+  IconTrees,
+} from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useId } from "react";
 
@@ -78,19 +78,19 @@ const cyclePaths = [
 ];
 
 interface Place {
-  icon: LucideIcon;
+  icon: TablerIcon;
   x: number;
   y: number;
 }
 
 const places: Place[] = [
-  { icon: TreesIcon, x: 656, y: 92 },
-  { icon: LandmarkIcon, x: 404, y: 230 },
-  { icon: CoffeeIcon, x: 582, y: 352 },
-  { icon: UtensilsIcon, x: 236, y: 266 },
-  { icon: FerrisWheelIcon, x: 660, y: 268 },
-  { icon: ShipIcon, x: 826, y: 326 },
-  { icon: CoffeeIcon, x: 118, y: 398 },
+  { icon: IconTrees, x: 656, y: 92 },
+  { icon: IconBuildingBank, x: 404, y: 230 },
+  { icon: IconCoffee, x: 582, y: 352 },
+  { icon: IconToolsKitchen2, x: 236, y: 266 },
+  { icon: IconBuildingCarousel, x: 660, y: 268 },
+  { icon: IconShip, x: 826, y: 326 },
+  { icon: IconCoffee, x: 118, y: 398 },
 ];
 
 const labels = [
@@ -292,7 +292,7 @@ export function CityMap({ label, layers }: CityMapProps) {
               strokeWidth={2.5}
               className="fill-orange-600 stroke-current"
             />
-            <Icon x={-8} y={-8} width={16} height={16} />
+            <Icon aria-hidden x={-8} y={-8} width={16} height={16} />
           </g>
         ))}
       </MapLayer>

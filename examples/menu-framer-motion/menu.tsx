@@ -31,7 +31,6 @@ export const Menu = React.forwardRef<HTMLDivElement, MenuProps>(function Menu(
   ref,
 ) {
   const menu = Ariakit.useMenuStore({ open, setOpen });
-  const currentPlacement = Ariakit.useStoreState(menu, "currentPlacement");
   const mounted = Ariakit.useStoreState(menu, "mounted");
   return (
     <MotionConfig reducedMotion="user">
@@ -50,9 +49,6 @@ export const Menu = React.forwardRef<HTMLDivElement, MenuProps>(function Menu(
             store={menu}
             alwaysVisible
             className="menu"
-            // We'll use this data attribute to style the transform-origin
-            // property based on the menu's placement. See style.css.
-            data-placement={currentPlacement}
             render={
               <motion.div
                 initial={initial}

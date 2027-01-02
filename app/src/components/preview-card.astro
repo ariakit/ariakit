@@ -63,8 +63,6 @@ interface Props {
    * code. Code that needs Ariakit Plus never shows here.
    */
   withCode?: boolean;
-  /** Classes for the card band, such as `col-span-full` in a `PreviewGrid`. */
-  class?: string;
   /**
    * Whether the card is in the page gallery. `remarkGalleryExamples` sets it
    * on the cards in `gallery.mdx` files.
@@ -77,11 +75,7 @@ interface Props {
   tile?: boolean;
 }
 
-const {
-  source: sources,
-  framework = Astro.locals.framework,
-  class: className,
-} = Astro.props;
+const { source: sources, framework = Astro.locals.framework } = Astro.props;
 invariant(framework, "Framework is required");
 const source = "fileName" in sources ? sources : sources[framework];
 if (!source) return null;
@@ -122,10 +116,6 @@ const headingId = id + "-title";
 const browser =
   !inline && (Astro.props.browser ?? isNextjsPreviewId(source.name));
 const fullscreen = preview?.data.fullscreen;
-// A tile that takes a whole row resizes its preview. A tile that shares a row
-// keeps its width, even when a narrow grid gives each tile its own row.
-const wide = className?.split(/\s+/).includes("col-span-full");
-const resizable = tile ? !!(wide || fullscreen) : undefined;
 // A version of the CLI has the React examples of these pages. See
 // `examplePreviewConfig`, which this page can't import, because its module
 // needs the build tools.
@@ -193,12 +183,11 @@ const commandHtml =
   render={createElement("section", {
     id,
     "aria-labelledby": getPreviewCardTitleId(headingId),
-    // The spans of the tile for each column count of the grid.
+    // The spans of the tile for each step of the width of the grid.
     style: getGalleryTileStyle(tile),
     // A page that fills its tile takes a window of its own size.
     "data-fullscreen": fullscreen ? "" : undefined,
   })}
-  {className}
 >
   {/* Preview cards inside MDX prose or a preview grid are not main bands, so
       they drop the band gutter and align with the surrounding content. */}
@@ -232,7 +221,7 @@ const commandHtml =
       minHeight={preview?.data.minHeight}
       tile={!!tile}
       number={tile && formatGalleryNumber(tile.number)}
-      {resizable}
+      resizable={tile?.resizable}
       {code}
       {withCode}
       {cliName}

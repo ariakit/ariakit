@@ -17,7 +17,7 @@ import {
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { UserPlus } from "lucide-react";
+import { IconUserPlus } from "@tabler/icons-react";
 import { useId } from "react";
 
 // A heading outside the table names it. The first cell of each row is the row
@@ -37,7 +37,7 @@ export default function Example() {
         </div>
         <Button $layer="brand">
           <ButtonSlot>
-            <UserPlus />
+            <IconUserPlus aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Invite</ButtonLabel>
         </Button>
@@ -104,9 +104,10 @@ function getInitials(name: string) {
     .join("");
 }
 
+// Only a status that people have to act on has a color, so it stands out.
 const statusLayers = {
-  Active: "success",
-  Invited: "brand",
+  Active: undefined,
+  Invited: undefined,
   Suspended: "danger",
 } as const;
 

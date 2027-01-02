@@ -4,7 +4,16 @@ category: content
 icon: tag
 ---
 
+import BadgeAnatomyFigure from "#app/components/drawing/badge/anatomy-figure.react.tsx";
 import BadgeCapitalsDetail from "#app/components/drawing/badge/capitals-detail.react.tsx";
+import BadgeStatusDetail from "#app/components/drawing/badge/status-detail.react.tsx";
+import BadgeTagsDetail from "#app/components/drawing/badge/tags-detail.react.tsx";
+
+## Anatomy
+
+A badge with only text needs only `Badge`. For an icon, add a `BadgeSlot`, and put the text in a `BadgeLabel`. Pick a part to see what it’s for and what its main props set.
+
+<BadgeAnatomyFigure client:visible />
 
 ## The capitals share one middle line
 
@@ -18,11 +27,17 @@ This works in a line of text, such as a heading, when `$size` is a number. In a 
 
 A badge is a gray pill by default, for a status that needs no attention, such as a draft.
 
-- **Tint:** `$layer="success"` gives it a light color, for a list where people look for a status.
+- **Tint:** `$layer="danger"` gives it a light color, for a status that people have to act on, such as an overdue invoice.
 - **Fill:** `$kind="solid"` is the strongest one, such as for “Beta” beside a title, or for a count.
 - **Outline:** `$border` draws a line inside a tinted badge, so its size stays the same. For a badge with only a line, also set `$layer="transparent"` and `$edgeWeight="normal"`.
 
-For tags, such as the topics of a page, `$rounded="md"` makes the corners smaller, so a tag doesn’t look like a status.
+In a list, color only the status that needs attention. Leave the others gray, or write them as plain text. When each status has a color, none of them stands out.
+
+<BadgeStatusDetail client:visible />
+
+For tags, such as the topics of a page, `$rounded="md"` makes the corners smaller, so a tag doesn’t look like a status. Beside a status, also keep the tags gray.
+
+<BadgeTagsDetail client:visible />
 
 ## A slot sets the height
 
@@ -46,4 +61,4 @@ A badge has slots too. Put an icon in a `BadgeSlot`, and the text beside it in a
 - **Status:** write it as a word. The color alone says nothing to people who can’t see it.
 - **Icon:** when it only repeats the word, set `aria-hidden` on its slot.
 - **Forced colors:** the fill goes away there, so the badge gets a border. `$border={false}` also removes that one.
-- **Count in a toggle button:** the name of the button should stay the same when the count changes. Put the count in `aria-description`, hide the badge with `aria-hidden`, and let `aria-pressed` say whether the button is on.
+- **Count in a toggle button:** the name of the button should stay the same when the count changes. Put the count in `aria-description`, hide the badge with `aria-hidden`, and let `aria-pressed` say whether the button is on. The drawing in [Toggle Button](/react/recipes/toggle-button/#accessibility) shows what a screen reader gets from such a button.

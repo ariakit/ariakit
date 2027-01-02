@@ -1,11 +1,19 @@
 ---
 title: Text Field
 category: forms
-icon: text-cursor-input
+icon: edit
 ---
 
+import TextFieldAnatomyFigure from "#app/components/drawing/text-field/anatomy-figure.react.tsx";
 import EdgeDetail from "#app/components/drawing/text-field/edge-detail.react.tsx";
+import HeardDetail from "#app/components/drawing/text-field/heard-detail.react.tsx";
 import LabelsDetail from "#app/components/drawing/text-field/labels-detail.react.tsx";
+
+## Anatomy
+
+`InputField` stacks the label, the input, and the texts. The `InputGroup` is only for an input with something beside it. Pick a part to see what it’s for and what its main props set.
+
+<TextFieldAnatomyFigure client:visible />
 
 ## The edge follows the page
 
@@ -53,6 +61,10 @@ With `$fitContent`, the group is as wide as its value and grows while people typ
 With `aria-invalid`, the edge takes the color of danger. Set it only while the error shows.
 
 ## Accessibility
+
+A screen reader reads the label of a field, its states, and then the texts that `aria-describedby` points to. Each screen reader has its own words and order.
+
+<HeardDetail client:visible />
 
 - **Name:** give each field a visible label. A placeholder goes away when people type, so it can’t replace one.
 - **New errors:** an error that shows while the focus stays or goes somewhere else needs `role="alert"`. Otherwise, a screen reader doesn’t read it.

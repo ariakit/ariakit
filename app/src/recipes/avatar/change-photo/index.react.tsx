@@ -5,7 +5,7 @@ import {
   AvatarSlot,
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
-import { Camera } from "lucide-react";
+import { IconCamera } from "@tabler/icons-react";
 import type { ChangeEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { getPhoto } from "../../photos.ts";
@@ -45,7 +45,7 @@ export default function Example() {
         <AvatarImage {...(photo ? { src: photo.src } : currentPhoto)} />
         <AvatarFallback>LO</AvatarFallback>
         <AvatarSlot $layer="brand">
-          <Camera />
+          <IconCamera aria-hidden />
         </AvatarSlot>
       </Avatar>
       <div className="grid justify-items-start gap-2">

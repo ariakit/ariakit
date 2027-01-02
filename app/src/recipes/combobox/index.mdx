@@ -1,13 +1,20 @@
 ---
 title: Combobox
 category: forms
-icon: list-filter
+icon: filter
 components: [combobox]
 ---
 
 import CompletionFigure from "#app/components/drawing/combobox/completion.react.tsx";
 import CornerDetail from "#app/components/drawing/combobox/corner.react.tsx";
+import ComboboxFieldAnatomyFigure from "#app/components/drawing/combobox/field-anatomy-figure.react.tsx";
 import FocusFigure from "#app/components/drawing/combobox/focus.react.tsx";
+
+## Anatomy
+
+Most comboboxes need only `Combobox` with a `label`, and a `ComboboxItem` for each option. Pick a part to see what it’s for and what its main props set.
+
+<ComboboxFieldAnatomyFigure client:visible />
 
 ## The focus stays where you type
 
@@ -70,10 +77,9 @@ Put the `ComboboxProvider` inside the `TagProvider`, and the two share their sta
 
 ## Accessibility
 
-- **Name:** give the field a visible label. A placeholder goes away with the first letter, so it can’t name the field.
-- **Keyboard:** Down opens the list and moves through it, Enter takes the active option, and Escape closes the list. With `autoSelect`, the first option is active while you type, so Enter is enough.
-- **Touch screens:** in Safari on iPhone and iPad, an option takes the focus when people press it, and `autoSelect` does nothing. So a blur of the field isn’t always the end.
-- **No results:** screen readers often skip a message that appears in the popup. Keep an element with `role="status"` in the page, and change its text.
+The [Combobox](/react/components/combobox/) page explains the label of a combobox, its keys, what screen readers get, and what to do when nothing matches. The design and the examples of this recipe add these points:
+
+- **Blur:** in Safari on iPhone and iPad, an option takes the focus when people press it. So a blur of the field doesn’t always mean that they’re done.
 - **Groups:** screen readers read the label of a group with its first option, so a label can say why the options are there, such as “Busy at 2:00 PM”.
 - **Disabled options:** set `accessibleWhenDisabled`, so the arrow keys still reach the option and people can find out why it’s disabled.
 - **Tags:** the tags are a list with the name of the field. A press or the arrow keys select a tag, and its whole surface changes color, so it’s clear what Backspace removes. On a touch screen, each tag has a button that removes it, because there are no arrow keys to select one.

@@ -1,4 +1,6 @@
 {
   "title": "Button",
-  "componentDescription": "Use it for an action, such as saving a form or opening a dialog, or for a link that stands on its own, such as Sign up or Next page."
+  "description": "A card for the draft of a post with three Button components: a flat one to discard it, one with $border to preview it, and a filled one with $layer set to brand to publish it. Use it as the starting point for a row of actions where one of them matters most, before you add icons, a loading state, or other colors.",
+  "componentDescription": "Use it for an action, such as saving a form or opening a dialog, or for a link that stands on its own, such as Sign up or Next page.",
+  "width": "28rem"
 }

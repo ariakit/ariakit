@@ -38,7 +38,11 @@ import { ButtonSeparator } from "./button.ariakit.react.tsx";
 import { CarouselFrame } from "./carousel.ariakit.react.tsx";
 import type { CarouselButtonRender } from "./carousel.ariakit.react.tsx";
 
-export interface RadioProviderProps extends ak.RadioProviderProps {}
+type RadioValue = ak.RadioStoreState["value"];
+
+export interface RadioProviderProps<
+  T extends RadioValue = RadioValue,
+> extends ak.RadioProviderProps<T> {}
 
 /**
  * Provides a radio store to `Radio` descendants. `RadioGroup` renders its own
@@ -52,15 +56,17 @@ export interface RadioProviderProps extends ak.RadioProviderProps {}
  *   </ak.RadioGroup>
  * </RadioProvider>
  */
-export function RadioProvider(props: RadioProviderProps) {
+export function RadioProvider<T extends RadioValue = RadioValue>(
+  props: RadioProviderProps<T>,
+) {
   return <ak.RadioProvider {...props} />;
 }
 
-export interface RadioGroupProps
+export interface RadioGroupProps<T extends RadioValue = RadioValue>
   extends
     Omit<ak.RadioGroupProps, "store" | "value" | "defaultValue">,
     Pick<
-      ak.RadioProviderProps,
+      ak.RadioProviderProps<T>,
       "store" | "value" | "defaultValue" | "setValue"
     >,
     Omit<VariantProps<typeof buttonGroup>, "$gap"> {
@@ -152,7 +158,7 @@ interface SegmentsProps extends VariantProps<typeof buttonGroup> {
  *   </RadioCard>
  * </RadioGroup>
  */
-export function RadioGroup({
+export function RadioGroup<T extends RadioValue = RadioValue>({
   store,
   value,
   defaultValue,
@@ -165,7 +171,7 @@ export function RadioGroup({
   previousButton,
   nextButton,
   ...props
-}: RadioGroupProps) {
+}: RadioGroupProps<T>) {
   const [variantProps, rest] = splitProps(props, buttonGroup);
   const { className, style, $gap, ...variants } = variantProps;
   const { describedBy, context } = useDescribedBy(rest["aria-describedby"]);
@@ -332,7 +338,10 @@ export interface RadioFieldProps
  * `RadioDescription` lands under the `RadioLabel`. The label text names the
  * radio, and the description describes it before any `aria-describedby` passed
  * to the field. Variant props style the row; every other prop reaches the
- * input.
+ * input. The field suits a conventional form, between other fields. In a
+ * layout, such as for a view or a sort order, use a `RadioCard`, also as a
+ * segment of a segmented control. Cards and segments also work in a
+ * conventional form.
  * @example
  * <RadioGroup aria-label="Contact method">
  *   <RadioField value="email">Email</RadioField>
@@ -427,10 +436,12 @@ export interface RadioCardProps
  * `RadioCardDescription` describes it before any `aria-describedby` passed to
  * the card. Use it inside a `RadioGroup`, and lay out the cards with a
  * `RadioCardGrid` or a `RadioList`. Without a `RadioCardCheck`, the edge of the
- * checked card gets a second pixel. With `$kind="segmented"`, it is a segment
- * of a `RadioGroup` with the same kind, and a `Tooltip` around it anchors to
- * the whole segment. A segment takes `$invert` for an inverted thumb, `$layer`
- * for a colored one, and `$selectedOffset` for a shaded one without a shadow.
+ * checked card gets a second pixel. With `$kind="row"`, it has no edge and no
+ * surface at rest, so put a check in it. With `$kind="segmented"`, it is a
+ * segment of a `RadioGroup` with the same kind, and a `Tooltip` around it
+ * anchors to the whole segment. A segment takes `$invert` for an inverted
+ * thumb, `$layer` for a colored one, and `$selectedOffset` for a shaded one
+ * without a shadow.
  * @example
  * <RadioGroup aria-label="Contact method">
  *   <RadioCardGrid>

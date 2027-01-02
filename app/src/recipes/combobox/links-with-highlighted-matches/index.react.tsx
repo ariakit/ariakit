@@ -17,17 +17,17 @@ import {
   InputGroup,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import {
-  CreditCardIcon,
-  DownloadIcon,
-  KeyRoundIcon,
-  ReceiptTextIcon,
-  SearchIcon,
-  ShieldCheckIcon,
-  UserPlusIcon,
-  UsersIcon,
-} from "lucide-react";
+  IconCreditCard,
+  IconDownload,
+  IconKey,
+  IconReceipt,
+  IconSearch,
+  IconShieldCheck,
+  IconUserPlus,
+  IconUsers,
+} from "@tabler/icons-react";
 import { matchSorter, rankings } from "match-sorter";
 import {
   useDeferredValue,
@@ -41,7 +41,7 @@ interface Article {
   title: string;
   topic: string;
   text: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
 }
 
 const articles: Article[] = [
@@ -50,49 +50,49 @@ const articles: Article[] = [
     title: "Reset your password",
     topic: "Account",
     text: "Choose Forgot password on the sign-in page. The link that we send you works for one hour.",
-    icon: KeyRoundIcon,
+    icon: IconKey,
   },
   {
     id: "two-step-sign-in",
     title: "Turn on two-step sign-in",
     topic: "Account",
     text: "Open your security settings and scan the code with an authenticator app. Keep the recovery codes in a safe place.",
-    icon: ShieldCheckIcon,
+    icon: IconShieldCheck,
   },
   {
     id: "invite-people",
     title: "Invite people to your team",
     topic: "Team",
     text: "Open the members page and enter one or more email addresses. An invitation works for seven days.",
-    icon: UserPlusIcon,
+    icon: IconUserPlus,
   },
   {
     id: "change-roles",
     title: "Change what people can do",
     topic: "Team",
     text: "Each member has a role. Editors can change files, and viewers can only read and comment.",
-    icon: UsersIcon,
+    icon: IconUsers,
   },
   {
     id: "change-card",
     title: "Change your payment card",
     topic: "Billing",
     text: "Add the new card first, and then remove the old one. The next payment uses the new card.",
-    icon: CreditCardIcon,
+    icon: IconCreditCard,
   },
   {
     id: "find-invoices",
     title: "Find your past invoices",
     topic: "Billing",
     text: "The billing page has an invoice for each payment. Choose one to download it as a PDF.",
-    icon: ReceiptTextIcon,
+    icon: IconReceipt,
   },
   {
     id: "export-data",
     title: "Export your data",
     topic: "Account",
     text: "Ask for an export in your account settings. We send you a link when the file is ready.",
-    icon: DownloadIcon,
+    icon: IconDownload,
   },
 ];
 
@@ -157,7 +157,7 @@ export default function Example() {
             className="w-full max-w-96"
           >
             <InputSlot aria-hidden $ink={60}>
-              <SearchIcon />
+              <IconSearch />
             </InputSlot>
             <ComboboxInput autoSelect placeholder="Search the help center" />
           </InputGroup>

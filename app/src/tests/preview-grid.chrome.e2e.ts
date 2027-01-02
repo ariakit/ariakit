@@ -13,7 +13,7 @@ const getBox = (locator: Locator) =>
   });
 
 test("gallery tiles in a row share its height", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1400 });
+  await page.setViewportSize({ width: 1724, height: 1400 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
   // An example can name its own region like its tile, and the tile region comes
   // first.
@@ -28,7 +28,7 @@ test("gallery tiles in a row share its height", async ({ page }) => {
   // shorter.
   for (const [first, second] of [
     ["Skeleton", "Timing"],
-    ["Static Shapes", "Paragraph Lines"],
+    ["Reload on Filter", "Paragraph Lines"],
   ] as const) {
     const firstBox = await getBox(getTile(first));
     const secondBox = await getBox(getTile(second));
@@ -69,10 +69,11 @@ test("a gallery browser tile fills its tile below the bar", async ({
   expect(frameBox.height).toBeGreaterThan(18 * 16);
 });
 
-// The gallery counts its columns from the width of the shell, less what is
-// beside the gallery. The sidebars show from 896px, so a window right below
-// that has more room for the gallery than one right above it. The narrowest
-// window with 2 columns is 1283px wide.
+// The gallery picks its rows from the width of the shell, less what is beside
+// the gallery. The sidebars show from 896px, so a window right below that has
+// more room for the gallery than one right above it. The narrowest window with
+// 2 tiles in a row is 1283px wide. The examples of this page are small, so as
+// many of them as possible share a row.
 for (const { width, columns } of [
   { width: 390, columns: 1 },
   { width: 880, columns: 1 },
@@ -86,7 +87,7 @@ for (const { width, columns } of [
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
-    await gotoAndSettle(page, "/react/recipes/navigation/");
+    await gotoAndSettle(page, "/react/recipes/avatar/");
     const getWidths = () =>
       page
         .locator(".preview-grid > section")
@@ -105,16 +106,58 @@ for (const { width, columns } of [
   });
 }
 
+// Each example says in its preview.json how wide it looks best.
+for (const { width, tiles } of [
+  // Small cards take a tile of their own width, and not one of three.
+  { width: 1724, tiles: ["Select All in a Table", "Filter Chips"] },
+  { width: 2200, tiles: ["Select All in a Table", "Selection Limit"] },
+]) {
+  test(`examples get the width that they say at ${width}px: ${tiles.join(", ")}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await gotoAndSettle(page, "/react/recipes/checkbox/");
+    const widths: Record<string, number> = {
+      "Select All in a Table": 28,
+      "Filter Chips": 26,
+      "Selection Limit": 44,
+    };
+    for (const title of tiles) {
+      const tile = page.getByRole("region", { name: title, exact: true });
+      await tile.scrollIntoViewIfNeeded();
+      // The card of the example is the element with the size that it asks for.
+      const card = tile.locator("[data-preview-inline] .shadow-lg").first();
+      await expect
+        .poll(async () => (await getBox(card)).width)
+        .toBe((widths[title] ?? 0) * 16);
+    }
+  });
+}
+
+test("a wide example shares its row with a narrower tile", async ({ page }) => {
+  await page.setViewportSize({ width: 1724, height: 1000 });
+  await gotoAndSettle(page, "/react/recipes/checkbox/");
+  const getTile = (title: string) =>
+    page.getByRole("region", { name: title, exact: true });
+  const wide = await getBox(getTile("Selection Limit"));
+  const narrow = await getBox(getTile("Descriptions"));
+  const grid = await getBox(page.locator(".preview-grid"));
+  expect(narrow.top).toBe(wide.top);
+  expect(wide.width).toBeGreaterThan(narrow.width);
+  // Both fill the row, with the line between them.
+  expect(wide.width + 1 + narrow.width).toBeCloseTo(grid.width, 0);
+});
+
 // The first example of each gallery row at 1600px, and then a section after the
 // gallery.
 const tocSteps = [
-  { id: "select-all", link: "Select All" },
+  { id: "filter-chips", link: "Filter Chips" },
   { id: "floating-check", link: "Floating Check" },
   { id: "card-badges", link: "Card Badges" },
   { id: "selection-limit", link: "Selection Limit" },
-  { id: "error-message", link: "Error Message" },
-  { id: "switch", link: "12 Switch" },
-  { id: "checklist-rows", link: "Checklist Rows" },
+  { id: "descriptions", link: "Descriptions" },
+  { id: "cards-without-marks", link: "Cards Without Marks" },
+  { id: "switch", link: "13 Switch" },
   { id: "accessibility", link: "Accessibility" },
 ];
 
@@ -126,26 +169,31 @@ function scrollToSection(page: Page, id: string) {
 
 // Counts the islands and preview frames near the viewport that still load.
 // Preview cards hydrate and load their frames within PREVIEW_FRAME_MARGIN of
-// the viewport, which restyles the page.
+// the viewport, which restyles the page. An island with client:visible and no
+// rootMargin, such as a drawing, hydrates only in the viewport.
 function countLoadingNearViewport(page: Page) {
   return page.evaluate((margin) => {
     const islands = document.querySelectorAll("astro-island[ssr]");
     const frames = document.querySelectorAll(
       '[data-preview-card] [aria-busy="true"]',
     );
-    const elements = [
-      // React puts a link that preloads each photo before the content.
-      ...Array.from(
-        islands,
-        (island) => island.querySelector(":scope > :not(link)") ?? island,
-      ),
-      ...Array.from(frames),
-    ];
-    return elements.filter((element) => {
+    const isNear = (element: Element, margin: number) => {
       const rect = element.getBoundingClientRect();
       if (rect.bottom < -margin) return false;
       return rect.top < window.innerHeight + margin;
-    }).length;
+    };
+    const loadingIslands = Array.from(islands).filter((island) => {
+      const onlyInViewport =
+        island.getAttribute("client") === "visible" &&
+        !island.getAttribute("opts")?.includes("rootMargin");
+      // React puts a link that preloads each photo before the content.
+      const content = island.querySelector(":scope > :not(link)") ?? island;
+      return isNear(content, onlyInViewport ? 0 : margin);
+    });
+    const loadingFrames = Array.from(frames).filter((frame) =>
+      isNear(frame, margin),
+    );
+    return loadingIslands.length + loadingFrames.length;
   }, Number.parseFloat(PREVIEW_FRAME_MARGIN));
 }
 

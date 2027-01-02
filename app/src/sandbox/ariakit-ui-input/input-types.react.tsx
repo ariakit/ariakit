@@ -9,7 +9,7 @@ import {
   InputGroup,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { inputErrorIcon } from "@ariakit/ui/styles/input";
-import { Lock } from "lucide-react";
+import { IconLock } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { expectTypeOf } from "vitest";
 
@@ -50,11 +50,13 @@ const nativeProps = {
 
 // https://github.com/ariakit/ariakit/issues/8053
 expectTypeOf<InputErrorProps["icon"]>().toEqualTypeOf<ReactNode>();
-<InputError icon={<Lock />}>This account is locked.</InputError>;
+<InputError icon={<IconLock aria-hidden />}>
+  This account is locked.
+</InputError>;
 <InputError icon={false}>This account is locked.</InputError>;
 <InputError icon={null}>This account is locked.</InputError>;
 // @ts-expect-error The icon is an element, not a component.
-<InputError icon={Lock}>This account is locked.</InputError>;
+<InputError icon={IconLock}>This account is locked.</InputError>;
 // @ts-expect-error The error renders its own children, so HTML goes in a child.
 <InputError dangerouslySetInnerHTML={{ __html: "Enter an <b>email</b>." }} />;
 <InputError>

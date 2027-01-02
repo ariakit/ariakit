@@ -1,4 +1,4 @@
-import { cv } from "clava";
+import { cv, cx } from "clava";
 
 /** Keyboard focus rings with configurable color, width, and offset. */
 export const focus = cv({
@@ -43,6 +43,23 @@ export const focus = cv({
 });
 
 /**
+ * The classes that replace the ring of an element that marks keyboard focus
+ * with a layer. Forced colors remove that layer, so a ring takes its place
+ * there. It stays inside the element, because a strip or a group can clip it
+ * outside.
+ */
+export const focusLayerRingClass = cx(
+  "ui-focus-visible:not-forced-colors:outline-none",
+  "ui-focus-visible:forced-colors:outline-2",
+  "ui-focus-visible:forced-colors:outline-[Highlight]",
+  "ui-focus-visible:forced-colors:-outline-offset-2",
+  // A selected fill already has the color of the ring there, so draw the ring on
+  // the fill in the color of its text.
+  "[&.ui-selected-fill]:ui-selected:not-ui-disabled:ui-focus-visible:forced-colors:outline-[HighlightText]",
+  "[&.ui-selected-fill]:ui-selected:not-ui-disabled:ui-focus-visible:forced-colors:-outline-offset-4",
+);
+
+/**
  * A focus ring with an optional layer highlight. The highlight requires a layer
  * on the element; text-only elements can use `focus`.
  */
@@ -51,11 +68,11 @@ export const focusHighlight = cv({
   variants: {
     /**
      * Marks keyboard focus with a brand-colored layer and disables the focus
-     * ring.
+     * ring, except in forced colors, which remove the layer.
      */
     $focusHighlight: [
       "ui-focus-visible:ak-layer-brand ui-focus-visible:ak-layer-contrast",
-      "ui-focus-visible:outline-none",
+      focusLayerRingClass,
     ],
   },
   refine({ variants, setVariants }) {

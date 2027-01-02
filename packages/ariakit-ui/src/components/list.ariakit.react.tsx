@@ -221,8 +221,8 @@ export interface ListItemProps
  * </List>
  * @example
  * <List $marker="icon" $markerSize={8} $guide>
- *   <ListItem icon={<GitCommitIcon />}>Pushed a commit</ListItem>
- *   <ListItem icon={<TagIcon />}>Added a tag</ListItem>
+ *   <ListItem icon={<IconGitCommit aria-hidden />}>Pushed a commit</ListItem>
+ *   <ListItem icon={<IconTag aria-hidden />}>Added a tag</ListItem>
  * </List>
  * @example
  * <List $marker="box" $markerSpan={2} $guide>
@@ -324,7 +324,9 @@ export interface ListItemMarkerProps
 /**
  * Marker rendered in a list item's gutter: a dash, a bullet, or a circle in
  * unordered lists, a numbered chip in ordered ones, and a check slot when
- * `checked` or `progress` is set. The list's `$marker` picks the shape.
+ * `checked` or `progress` is set. The list's `$marker` picks the shape. Screen
+ * readers read only a check slot, as an image named "Checked" or "Unchecked",
+ * with the progress as its description.
  *
  * The marker is absolutely positioned. Outside a list, for example as a status
  * icon, it fills the positioned box one line tall that holds it.

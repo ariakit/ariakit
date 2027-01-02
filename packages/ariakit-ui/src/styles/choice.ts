@@ -330,13 +330,18 @@ export const choiceFieldLabel = controlLabel;
 /** Secondary choice field text with optional line limits. */
 export const choiceFieldDescription = controlDescription;
 
-const choiceCardSurface = cx(
-  // Choice groups give cards more room than simple fields.
-  "ui-choice-card--surface",
+// The layout that the flat and the row kinds share.
+const choiceCardBox = cx(
+  "ui-choice-card--box",
   // Allow a direct description to occupy its own row.
   "flex-wrap",
   // This class overrides the centering in `ui-control`, as on field rows.
   "justify-start",
+);
+
+const choiceCardSurface = cx(
+  // Choice groups give cards more room than simple fields.
+  "ui-choice-card--surface",
   // Keep checked and mixed colors and mixes as classes so Tailwind preserves
   // their order and the brand color overrides `segmentClass`.
   "not-ui-disabled-within:ui-checked-within:ak-layer-brand",
@@ -377,7 +382,6 @@ export const choiceCard = cv({
     // Match adaptive text selectors on the card or its ancestors so nested text
     // gets the disabled color in both modes.
     "ui-disabled-within:not-forced-colors:ui-text:ak-ink-0",
-    "ui-disabled-within:ak-layer-fade-80",
     // GrayText must override `ui-control-disabled` for the label and its edge.
     // The important flag beats more specific hover and selected ink rules.
     "ui-disabled-within:forced-colors:text-[GrayText]!",
@@ -388,6 +392,25 @@ export const choiceCard = cv({
     "ui-disabled-within:ui-hover:ak-ink-0",
   ],
   variants: {
+    /**
+     * Sets how the card shows. `flat` has an edge and a surface, which takes a
+     * tint while the input is checked. `row` has neither, so it suits a list
+     * that people tick off, such as tasks. The whole row still shows hover,
+     * press, and focus. Only its check shows the state, so put a check in it.
+     * `segmented` goes inside a group with `$kind="segmented"`, where only the
+     * selected card paints.
+     */
+    $kind: {
+      flat: [choiceCardBox, choiceCardSurface],
+      row: choiceCardBox,
+      segmented: choiceCardSegment,
+    },
+    /**
+     * Draws a line through the label and fades the content, except the check,
+     * while the input is checked. Use it for things that people finish, such as
+     * tasks.
+     */
+    $strike: "ui-choice-card--strike",
     /**
      * Sets the card flow. `vertical` puts the slot and check above full-width
      * content and removes their inline margins. It also rounds nested `$cover`
@@ -421,20 +444,26 @@ export const choiceCard = cv({
   defaultVariants: {
     $rounded(defaultValue, variants) {
       if (variants.$kind === "segmented") return defaultValue;
+      if (variants.$kind === "row") return "lg";
       return "xl";
     },
     $p(defaultValue, variants) {
       if (variants.$kind === "segmented") return defaultValue;
+      if (variants.$kind === "row") return 2;
       return 3;
     },
     $gapY(defaultValue, variants) {
       if (variants.$kind === "segmented") return defaultValue;
       return "auto";
     },
-    $border: true,
+    $border(defaultValue, variants) {
+      if (variants.$kind === "row") return defaultValue;
+      return defaultValue ?? true;
+    },
     $darkEdgeWeight(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       if (variants.$kind === "segmented") return defaultValue;
+      if (variants.$kind === "row") return defaultValue;
       if (variants.$edgeRaw) return defaultValue;
       // A caller's edge weight or color applies on every surface.
       if (variants.$edgeWeight != null && variants.$edgeWeight !== "unset") {
@@ -447,12 +476,17 @@ export const choiceCard = cv({
     },
     $focusOffset(defaultValue, variants) {
       if (variants.$kind === "segmented") return defaultValue;
+      // Rows can touch, so their ring stays as close as the one of a button.
+      if (variants.$kind === "row") return defaultValue;
       return 2;
     },
     // Lighten cards unconditionally instead of darkening them on light
     // surfaces.
     $lightnessOffset: false,
-    $lighten: true,
+    $lighten(defaultValue, variants) {
+      if (variants.$kind === "row") return defaultValue;
+      return defaultValue ?? true;
+    },
     // Vertical cards align slots to the frame padding without extra text
     // insets.
     $px(defaultValue, variants) {
@@ -462,9 +496,9 @@ export const choiceCard = cv({
     },
   },
   refine({ variants, setVariants, addClass }) {
-    addClass(
-      variants.$kind === "segmented" ? choiceCardSegment : choiceCardSurface,
-    );
+    // A row has no surface to fade, and the fade would paint one.
+    if (variants.$kind === "row") return;
+    addClass("ui-disabled-within:ak-layer-fade-80");
     // Fade every disabled card, including the neutral cards that button keeps
     // as the boundary.
     if (!variants.$disabled) return;
@@ -511,6 +545,7 @@ export const choiceCardLabelRow = controlLabelRow;
 /** A card label that fills the space between its slots. */
 export const choiceCardLabel = cv({
   extend: [buttonLabel],
+  class: "ui-choice-card-label",
   variants: {
     $grow: "ui-choice-card-label--grow",
   },

@@ -1,7 +1,7 @@
 import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { List, ListItem } from "@ariakit/ui/components/list.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { BotIcon } from "lucide-react";
+import { IconRobot } from "@tabler/icons-react";
 
 interface Person {
   name: string;
@@ -74,7 +74,7 @@ function renderAvatar(author: Activity["author"]) {
   if (author === "bot") {
     return (
       <Avatar $rounded="lg" $layer="brand">
-        <BotIcon />
+        <IconRobot aria-hidden />
       </Avatar>
     );
   }

@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   assertCIGate,
+  ciTestGroups,
   ciWorkflowNames,
   createCIPlan,
+  fetchCILabels,
   needsAllSystems,
   parseLockfileImporterChanges,
   parseChangedFiles,
@@ -784,15 +786,18 @@ test("runs CLI checks for the server and the files of the CLI", () => {
   }
 });
 
-test("runs app and CLI checks for the Plus examples", () => {
+test("runs app, OG image, and CLI checks for the Plus examples", () => {
   for (const file of [
     // A submodule is one path.
     "app/src/plus",
     "app/src/plus/recipes/dialog/steps/index.react.tsx",
   ]) {
-    const { workflows } = createCIPlan([file]);
-    const planned = Object.entries(workflows).filter(([, runs]) => runs);
-    expect(planned.map(([name]) => name)).toEqual(["main", "app", "cli"]);
+    expectSelectedWorkflows(createCIPlan([file]), [
+      "main",
+      "app",
+      "og_images",
+      "cli",
+    ]);
   }
 });
 
@@ -884,11 +889,27 @@ test("keeps checks required by other files alongside private UI source", () => {
   );
 });
 
-test("runs app tests without treating them as performance inputs", () => {
-  const plan = createCIPlan(["app/src/lib/og-image-key.test.ts"]);
+test("runs only core checks for the unit tests of the app", () => {
+  for (const file of [
+    "app/src/lib/cli-version.test.ts",
+    "app/src/test-utils/test-files.test.ts",
+  ]) {
+    expectSelectedWorkflows(createCIPlan([file]), ["main"]);
+  }
+});
 
-  expect(plan.workflows.app).toBe(true);
-  expect(plan.workflows.perf).toBe(false);
+test("runs app checks for browser tests and the code of unit tests", () => {
+  for (const file of [
+    "app/src/docs/styles/utilities/ak-ink/contrast/browser.test.ts",
+    "app/src/lib/cli-version.ts",
+    "app/src/recipes/tooltip/avatars/chrome.test.ts",
+    "app/src/sandbox/dialog-scrollable-backdrop/chrome.e2e.ts",
+    "app/src/test-utils/browser/setup.ts",
+    "app/src/tests/app-shell.chrome.e2e.ts",
+  ]) {
+    const plan = createCIPlan(["app/src/lib/cli-version.test.ts", file]);
+    expect(plan.workflows.app, file).toBe(true);
+  }
 });
 
 test("runs only core checks for the dashboard", () => {
@@ -927,6 +948,32 @@ test("runs generated asset workflows only for their inputs", () => {
   expect(ogPlan.workflows.og_images).toBe(true);
 });
 
+test("runs OG generation for the examples and text that the images show", () => {
+  for (const file of [
+    "app/src/recipes/tabs/gallery.mdx",
+    "app/src/recipes/tabs/segmented/index.react.tsx",
+    "app/src/docs/components/dialog/index.react.tsx",
+    "app/src/components/crosshair.react.tsx",
+    "app/src/lib/site-pages.ts",
+    "packages/ariakit-ui/src/components/dialog.ariakit.react.tsx",
+  ]) {
+    expect(createCIPlan([file]).workflows.og_images, file).toBe(true);
+  }
+});
+
+test("skips OG generation for pull requests from forks", () => {
+  for (const file of [
+    "app/src/pages/og-image/api.ts",
+    // Runs all the other workflows.
+    ".github/workflows/ci.yml",
+  ]) {
+    const plan = createCIPlan([file], { isFork: true });
+    expect(plan.workflows.og_images, file).toBe(false);
+    expect(plan.reasons.og_images, file).toEqual([]);
+    expect(plan.workflows.app, file).toBe(true);
+  }
+});
+
 test("runs OG generation for package runtime imported by the renderer", () => {
   for (const file of [
     "packages/ariakit-tailwind/src/output.css",
@@ -944,6 +991,7 @@ test("skips OG generation for unrelated app and package files", () => {
     "packages/ariakit-react-components/readme.md",
     "app/src/sandbox/dialog-nested/index.react.tsx",
     "app/src/tests/app-shell.chrome.e2e.ts",
+    "app/src/recipes/tabs/chrome.test.ts",
     "app/src/components/site-navigation.react.tsx",
     "app/src/pages/api/plus/billing.ts",
   ]) {
@@ -962,8 +1010,86 @@ test("runs release previews for changesets only on main pull requests", () => {
   ).toBe(false);
 });
 
-test("keeps labels out of CI plans", () => {
-  expect(createCIPlan(["readme.md"])).not.toHaveProperty("labels");
+test("runs all tests of the plan without CI labels", () => {
+  const file = "packages/ariakit-react-components/src/dialog/dialog.tsx";
+  const plan = createCIPlan([file]);
+  expect(plan.workflows.perf).toBe(true);
+  for (const labels of [[], ["bug", "perf", "ci:chrome", "ci: full"]]) {
+    expect(createCIPlan([file], { labels })).toEqual(plan);
+  }
+  expect(plan.skippedTests).toEqual([]);
+});
+
+test("runs only the tests that the CI labels select", () => {
+  const file = "packages/ariakit-react-components/src/dialog/dialog.tsx";
+  const { workflows, perf } = createCIPlan([file]);
+
+  const chromePlan = createCIPlan([file], { labels: ["bug", "ci: chrome"] });
+  expect(chromePlan.skippedTests).toEqual([
+    "firefox",
+    "safari",
+    "react-18",
+    "perf",
+  ]);
+  expect(chromePlan.workflows).toEqual({ ...workflows, perf: false });
+  expect(chromePlan.perf).toEqual({ chrome: false, node: false });
+
+  const perfPlan = createCIPlan([file], { labels: ["ci: perf", "ci: safari"] });
+  expect(perfPlan.skippedTests).toEqual(["chrome", "firefox", "react-18"]);
+  expect(perfPlan.workflows).toEqual(workflows);
+  expect(perfPlan.perf).toEqual(perf);
+});
+
+test("does not add tests to the plan with CI labels", () => {
+  const plan = createCIPlan(["readme.md"]);
+  const labels = ["ci: chrome", "ci: perf"];
+  expect(createCIPlan(["readme.md"], { labels }).workflows).toEqual(
+    plan.workflows,
+  );
+});
+
+test("reads the labels when it plans, not when the event starts", async () => {
+  const fetchMock = vi.fn(async (_url: string) => {
+    return Response.json([{ name: "ci: chrome" }, { name: "bug" }]);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const options = { repository: "ariakit/ariakit", token: "token" };
+  expect(await fetchCILabels({ ...options, pullRequest: "10" })).toEqual([
+    "ci: chrome",
+    "bug",
+  ]);
+  expect(fetchMock.mock.calls[0]?.[0]).toContain("/issues/10/labels?");
+});
+
+test("runs all tests when GitHub does not return the labels", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 502 })),
+  );
+  const options = { repository: "ariakit/ariakit", token: "token" };
+  expect(await fetchCILabels({ ...options, pullRequest: "10" })).toEqual([]);
+});
+
+test("lets the workflows skip each group of browser tests", () => {
+  const readWorkflow = (name: string) => {
+    return readFileSync(
+      join(import.meta.dirname, "../../../.github/workflows", name),
+      "utf8",
+    );
+  };
+  const getSkippableTests = (workflow: string) => {
+    const matches = workflow.matchAll(
+      /!contains\(inputs\.skip-tests, '(.+?)'\)/g,
+    );
+    return [...matches].map((match) => match[1]);
+  };
+  const browserTests = ciTestGroups.filter((group) => group !== "perf");
+  expect(getSkippableTests(readWorkflow("main.yml"))).toEqual(browserTests);
+  // React 18 has no Playwright tests.
+  expect(getSkippableTests(readWorkflow("app.yml"))).toEqual(
+    browserTests.filter((group) => group !== "react-18"),
+  );
 });
 
 test("keeps both paths when git reports a rename", () => {

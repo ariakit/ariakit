@@ -20,7 +20,7 @@ import type { FrameProps } from "@ariakit/ui/components/frame.ariakit.react";
 import { Layer } from "@ariakit/ui/components/layer.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
-import { Plus } from "lucide-react";
+import { IconPlus } from "@tabler/icons-react";
 import {
   Example,
   ExampleGrid,
@@ -56,12 +56,12 @@ function TextModifierCases() {
       <Text
         $textChroma="vivid"
         $textHue="red"
-        render={<Plus aria-label="Icon modifier" />}
+        render={<IconPlus aria-label="Icon modifier" />}
       />
       <div className="flex flex-wrap gap-4">
         <Button $border $textChroma="vivid" $textHue="red">
           <ButtonSlot>
-            <Plus />
+            <IconPlus aria-hidden />
           </ButtonSlot>
           <ButtonContent>
             <ButtonLabel>Parent modifier</ButtonLabel>
@@ -70,7 +70,7 @@ function TextModifierCases() {
         </Button>
         <Button $border>
           <ButtonSlot>
-            <Plus />
+            <IconPlus aria-hidden />
           </ButtonSlot>
           <ButtonContent>
             <ButtonLabel $textChroma="vivid" $textHue="red">
@@ -95,14 +95,14 @@ function TextModifierCases() {
         </Button>
         <Button $border $textChroma="vivid" $textHue="red" disabled>
           <ButtonSlot>
-            <Plus />
+            <IconPlus aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Disabled parent</ButtonLabel>
         </Button>
         <Text $text="danger">
           <Button $border disabled>
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
             <ButtonContent>
               <ButtonLabel>Disabled child</ButtonLabel>
@@ -115,7 +115,7 @@ function TextModifierCases() {
           {...button.jsx({ $border: true, $disabled: true, $text: "danger" })}
         >
           <ButtonSlot>
-            <Plus />
+            <IconPlus aria-hidden />
           </ButtonSlot>
           <ButtonContent>
             <ButtonLabel>Disabled class</ButtonLabel>
@@ -126,7 +126,7 @@ function TextModifierCases() {
         <fieldset disabled>
           <Button $border $text="danger">
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
             <ButtonContent>
               <ButtonLabel>Disabled fieldset</ButtonLabel>
@@ -302,7 +302,7 @@ export default function LayerExamples() {
           <Text $textPush={0}>Zero push</Text>
           <Text $text={false} $textChroma="vivid">Disabled text</Text>
           <Text $text="success" $textChroma="vivid">Explicit color</Text>
-          <Text $textChroma="vivid" $textHue="red" render={<Plus />} />
+          <Text $textChroma="vivid" $textHue="red" render={<IconPlus aria-hidden />} />
           <Button $textChroma="vivid" $textHue="red">
             <ButtonLabel>Parent modifier</ButtonLabel>
           </Button>

@@ -5,9 +5,9 @@ import {
   isFocusable,
   isPortalEvent,
 } from "@ariakit/utils";
+import { IconAlertCircle } from "@tabler/icons-react";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
-import { CircleAlertIcon } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { useRef } from "react";
 import {
@@ -136,7 +136,7 @@ export interface InputSlotProps
  * <InputGroup>
  *   <Input aria-label="API key" readOnly />
  *   <InputSlot $kind="box" $size="2xl">
- *     <ButtonGroup aria-label="API key actions" $p="none" $gap="sm">
+ *     <ButtonGroup aria-label="API key actions" $p="none">
  *       <Button $size="sm" aria-label="Show API key">…</Button>
  *       <CopyButton $size="sm" value={apiKey} label="Copy API key" />
  *     </ButtonGroup>
@@ -286,7 +286,7 @@ export interface InputErrorProps
  * <InputError $layer="danger" $mix={15}>Choose an answer.</InputError>
  */
 export function InputError({
-  icon = <CircleAlertIcon />,
+  icon = <IconAlertCircle aria-hidden />,
   ...props
 }: InputErrorProps) {
   const [variantProps, rest] = splitProps(props, inputError);

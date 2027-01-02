@@ -13,8 +13,8 @@ import {
   AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { IconArrowUpRight } from "@tabler/icons-react";
 import { cx } from "clava";
-import { ArrowUpRight } from "lucide-react";
 import { Crosshair } from "#app/components/crosshair.react.tsx";
 import { contentClass } from "./layout.react.tsx";
 import { quotes } from "./quotes.ts";
@@ -64,7 +64,7 @@ export function Quotes() {
                 <span className="font-medium">{name}</span>
                 <Text $ink={70}>@{handle}</Text>
               </a>
-              <ArrowUpRight
+              <IconArrowUpRight
                 aria-hidden
                 className="ms-auto size-5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
               />

@@ -23,9 +23,11 @@ interface Props {
   framework: Framework;
   component: CollectionEntry<"components">;
   recipe: CollectionEntry<"recipes">;
+  /** The title of the section, which the table of contents also shows. */
+  heading: string;
 }
 
-const { framework, component, recipe } = Astro.props;
+const { framework, component, recipe, heading } = Astro.props;
 const examples = await getComponentExamples({ component, recipe, framework });
 // The styles read the number of tiles. See component-recipes.css.
 const style = { "--recipes-count": examples.length } as CSSProperties;
@@ -43,6 +45,7 @@ const style = { "--recipes-count": examples.length } as CSSProperties;
   <ComponentRecipes
     client:visible={{ rootMargin: "200px" }}
     title={component.data.title}
+    {heading}
     recipeName={recipe.id}
     recipeHref={`/${framework}/recipes/${recipe.id}/`}
     {examples}

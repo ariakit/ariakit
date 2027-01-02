@@ -25,15 +25,15 @@ import {
 } from "@ariakit/ui/components/input.ariakit.react";
 import { TextFrame } from "@ariakit/ui/components/text-frame.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { cx } from "clava";
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CodeIcon,
-  ExternalLinkIcon,
-  GlobeIcon,
-  RotateCwIcon,
-} from "lucide-react";
+  IconArrowLeft,
+  IconArrowRight,
+  IconCode,
+  IconExternalLink,
+  IconRotateClockwise,
+  IconWorld,
+} from "@tabler/icons-react";
+import { cx } from "clava";
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
@@ -75,6 +75,7 @@ import {
 } from "#app/lib/preview-frames.ts";
 import { reloadPreview } from "#app/lib/preview-hydration.ts";
 import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
+import { TruncatedText } from "#app/plus/ui/components/truncated-text.ariakit.react.tsx";
 
 // The narrowest preview viewport fits small phones.
 const MIN_VIEWPORT_WIDTH = 320;
@@ -343,15 +344,17 @@ export function PreviewCard({
                 {title}
               </span>
             ) : (
-              <a
-                id={getPreviewCardTitleId(headingId)}
-                href={`#${sectionId}`}
-                // A long title truncates, so a tooltip shows the full text.
-                title={title}
-                className="truncate hover:underline hover:decoration-1 hover:underline-offset-[0.25em]"
-              >
-                {title}
-              </a>
+              <Tooltip text={title} fitViewport>
+                <a
+                  id={getPreviewCardTitleId(headingId)}
+                  href={`#${sectionId}`}
+                  className="min-w-0 hover:underline hover:decoration-1 hover:underline-offset-[0.25em]"
+                >
+                  <TruncatedText className="block truncate">
+                    {title}
+                  </TruncatedText>
+                </a>
+              </Tooltip>
             )}
             {plus && <PlusBadge className="flex-none" />}
           </TextFrame>
@@ -429,7 +432,7 @@ export function PreviewCard({
                   $selectedInvert
                 >
                   <ButtonSlot>
-                    <CodeIcon />
+                    <IconCode aria-hidden />
                   </ButtonSlot>
                 </Button>
               </Tooltip>
@@ -447,7 +450,7 @@ export function PreviewCard({
                   $ink={80}
                 >
                   <ButtonSlot>
-                    <RotateCwIcon />
+                    <IconRotateClockwise aria-hidden />
                   </ButtonSlot>
                 </Button>
               </Tooltip>
@@ -461,7 +464,7 @@ export function PreviewCard({
                 $ink={80}
               >
                 <ButtonSlot>
-                  <ExternalLinkIcon />
+                  <IconExternalLink aria-hidden />
                 </ButtonSlot>
               </Button>
             </Tooltip>
@@ -978,7 +981,7 @@ function PreviewCardBrowserControls({
             $ink={80}
           >
             <ButtonSlot>
-              <ArrowLeftIcon />
+              <IconArrowLeft aria-hidden />
             </ButtonSlot>
           </Button>
         </Tooltip>
@@ -991,14 +994,14 @@ function PreviewCardBrowserControls({
             $ink={80}
           >
             <ButtonSlot>
-              <ArrowRightIcon />
+              <IconArrowRight aria-hidden />
             </ButtonSlot>
           </Button>
         </Tooltip>
         <Tooltip text="Reload">
           <Button aria-label="Reload" onClick={() => send("reload")} $ink={80}>
             <ButtonSlot>
-              <RotateCwIcon />
+              <IconRotateClockwise aria-hidden />
             </ButtonSlot>
           </Button>
         </Tooltip>
@@ -1013,7 +1016,7 @@ function PreviewCardBrowserControls({
         className="ms-1.5 me-1 min-w-0 flex-1"
       >
         <InputSlot aria-hidden $ink={60}>
-          <GlobeIcon />
+          <IconWorld />
         </InputSlot>
         <Input
           readOnly

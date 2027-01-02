@@ -1,4 +1,5 @@
 {
   "title": "Sidebar Toggle",
-  "description": "A Button in a ShellHeader that shows and hides a ShellSidebar, in a small notes window with its own size container. The button stays in place and keeps the name Show sidebar, and $selectedOffset gives it a quiet surface while the sidebar is open. Use it when the result of a toggle is in view next to it, so the pressed state doesn't need the strong surface of the main Toggle Button."
+  "description": "A Button in a ShellHeader that shows and hides a ShellSidebar, in a small notes window with its own size container. The button stays in place and keeps the name Show sidebar, and $selectedOffset gives it a quiet surface while the sidebar is open. Use it when the result of a toggle is in view next to it, so the pressed state doesn't need the strong surface of the main Toggle Button.",
+  "width": "42rem"
 }

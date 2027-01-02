@@ -1,6 +1,6 @@
 ---
 title: Combobox
-icon: list-filter
+icon: filter
 examples:
   - combobox/grouped-options
   - combobox/create-new-tags
@@ -10,10 +10,19 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import ComboboxAnatomyFigure from "#app/components/drawing/combobox/anatomy-figure.react.tsx";
+import EmptyDetail from "#app/components/drawing/combobox/empty-detail.react.tsx";
+import ComboboxKeysDetail from "#app/components/drawing/combobox/keys-detail.react.tsx";
 import P1, { source as s1 } from "./filtering/preview.astro";
 import P2, { source as s2 } from "./select/preview.astro";
 import P3, { source as s3 } from "./multiple/preview.astro";
 import P4, { source as s4 } from "./groups/preview.astro";
+
+## Anatomy
+
+The `ComboboxProvider` holds the state, and the other parts read it from there. Pick a part to see what it’s for.
+
+<ComboboxAnatomyFigure client:visible />
 
 ## When to use it
 
@@ -23,7 +32,7 @@ When people have to choose one of a few options, use a `ComboboxSelect` instead.
 
 ## Filtering
 
-The list above always shows the same items, so the input has `autoComplete` set to `none`. When a list is longer, show only the items that match the text. The components don’t filter, so you can use any function or library, or ask a server:
+The list in the example always shows the same items, so the input has `autoComplete` set to `none`. When a list is longer, show only the items that match the text. The components don’t filter, so you can use any function or library, or ask a server:
 
 <ComponentExample source={s1} lines={[3, 4, 5]}>
   <P1 />
@@ -31,7 +40,9 @@ The list above always shows the same items, so the input has `autoComplete` set 
 
 Here, leave `autoComplete` out. Its default, `list`, tells assistive technologies that the suggestions depend on the text.
 
-When nothing matches, show a message in the popover, because an empty one looks like a mistake.
+When nothing matches, show a message in the popover, because an empty one looks like a mistake. Say which text has no results, and give people a way on, such as a button that shows all the options again. Screen readers have to find that button, so put `aria-hidden` only on the text of the message.
+
+<EmptyDetail client:visible />
 
 With `autoSelect`, the first match becomes active while people type, so Enter picks it. Don’t use it when people can enter their own value, because Enter would replace their text with the first match.
 
@@ -73,7 +84,10 @@ When you filter the items, leave out the groups without a match. The Grouped Opt
 
 ## Accessibility
 
-- **Label:** `ComboboxLabel` names the input and the list. Without a visible label, set `aria-label` on `Combobox`, on `ComboboxPopover`, and on the `ComboboxList` if the popover has one. A placeholder isn’t a label.
-- **Focus:** the list doesn’t take the focus when it opens. The focus stays in the input while people move through the items, so they can keep typing. In Safari on a phone or tablet, it moves to the items, because VoiceOver needs that there, and `autoSelect` has no effect.
-- **Keyboard:** the Up and Down arrow keys open the list and move through the items. Enter picks the active item, and Escape closes the list.
-- **Screen readers:** they can announce whether the list is open, and each item that becomes active. They don’t notice an empty list, so when nothing matches, say it in an element with `role="status"`. Keep that element outside the popover and always on the page, and change only its text. The message in the popover says the same, so hide it from them with `aria-hidden`.
+The Up and Down arrow keys open the list and move through the items, and the focus stays in the input, so people can keep typing. Enter picks the active item, and Escape closes the list. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<ComboboxKeysDetail client:visible />
+
+- **Label:** `ComboboxLabel` names the input and the list. Without a visible label, set `aria-label` on `Combobox`, on `ComboboxPopover`, and on the `ComboboxList` if the popover has one. A placeholder isn’t a label, because it goes away when people type.
+- **Touch screens:** in Safari on a phone or tablet, the focus moves to the items, because VoiceOver needs that there, and `autoSelect` has no effect.
+- **No results:** screen readers don’t notice an empty list, so when nothing matches, say it in an element with `role="status"`. Keep that element outside the popover and always on the page, and change only its text. The message in the popover says the same, so hide it from them with `aria-hidden`.

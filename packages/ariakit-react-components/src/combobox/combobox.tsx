@@ -17,6 +17,7 @@ import {
 import type { Props } from "@ariakit/react-utils";
 import { sync } from "@ariakit/store";
 import {
+  afterPaint,
   disabledFromProps,
   getPopupRole,
   getScrollingElement,
@@ -154,14 +155,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
     const [valueUpdated, forceValueUpdate] = useForceUpdate();
     const canAutoSelectRef = useRef(false);
     const composingRef = useRef(false);
-    const compositionEndFrameRef = useRef<number | null>(null);
-
-    const cancelCompositionEndFrame = () => {
-      const frame = compositionEndFrameRef.current;
-      if (frame == null) return;
-      cancelAnimationFrame(frame);
-      compositionEndFrameRef.current = null;
-    };
+    const cancelCompositionEndRefreshRef = useRef(noop);
 
     // Auto-select requires virtual focus; otherwise every keypress would move
     // DOM focus to the first item.
@@ -561,6 +555,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       canAutoSelectRef.current = true;
       if (isInputEvent(nativeEvent)) {
         if (nativeEvent.isComposing) {
+          cancelCompositionEndRefreshRef.current();
           canAutoSelectRef.current = false;
           composingRef.current = true;
         }
@@ -597,12 +592,19 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       }
     });
 
-    useEffect(() => cancelCompositionEndFrame, []);
+    useEffect(() => {
+      return () => {
+        cancelCompositionEndRefreshRef.current();
+        // Refs survive when React hides this tree, and the canceled refresh
+        // can't reset this one anymore.
+        composingRef.current = false;
+      };
+    }, []);
 
     const onCompositionStartProp = props.onCompositionStart;
 
     const onCompositionStart = useEvent((event: CompositionEvent<HTMLType>) => {
-      cancelCompositionEndFrame();
+      cancelCompositionEndRefreshRef.current();
       canAutoSelectRef.current = false;
       composingRef.current = true;
       onCompositionStartProp?.(event);
@@ -621,10 +623,15 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       onCompositionEndProp?.(event);
       if (event.defaultPrevented) return;
       if (!autoSelect) return;
-      cancelCompositionEndFrame();
-      compositionEndFrameRef.current = requestAnimationFrame(() => {
-        compositionEndFrameRef.current = null;
-        if (composingRef.current) return;
+      cancelCompositionEndRefreshRef.current();
+      // A Korean IME ends one composition and starts the next in a single
+      // keystroke, but the browser can run a frame between the two events. That
+      // frame can come right after this event, so wait for the one after. Until
+      // then, the composition counts as active, so new items can't auto-select.
+      // https://github.com/ariakit/ariakit/issues/6663
+      composingRef.current = true;
+      cancelCompositionEndRefreshRef.current = afterPaint(() => {
+        composingRef.current = false;
         forceValueUpdate();
       });
     });
@@ -703,6 +710,24 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
           store.show();
         }
       }
+    });
+
+    const onFocusProp = props.onFocus;
+
+    const onFocus = useEvent((event: ReactFocusEvent<HTMLType>) => {
+      onFocusProp?.(event);
+      if (event.defaultPrevented) return;
+      if (autoSelect !== "always") return;
+      // The auto select effect skips its work while focus is outside the
+      // combobox. Run it again when focus arrives after the items are ready,
+      // such as in a dialog that stays mounted. Hovering an item moves focus
+      // here right before it activates the item, so wait for the event to end.
+      // https://github.com/ariakit/ariakit/issues/8928
+      queueMicrotask(() => {
+        if (!canAutoSelectRef.current) return;
+        if (store.getState().activeId !== null) return;
+        forceValueUpdate();
+      });
     });
 
     const onBlurProp = props.onBlur;
@@ -795,6 +820,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       onMouseDown,
       onKeyDownCapture,
       onKeyDown,
+      onFocus,
       onBlur,
     };
     props = htmlProps;

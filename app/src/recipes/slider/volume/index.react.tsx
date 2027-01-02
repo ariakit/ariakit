@@ -3,13 +3,13 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Slider } from "@ariakit/ui/components/slider.ariakit.react";
-import { Volume1, Volume2, VolumeX } from "lucide-react";
+import { IconVolume, IconVolume2, IconVolume3 } from "@tabler/icons-react";
 import { useState } from "react";
 
 function getVolumeIcon(volume: number) {
-  if (volume === 0) return <VolumeX />;
-  if (volume < 50) return <Volume1 />;
-  return <Volume2 />;
+  if (volume === 0) return <IconVolume3 aria-hidden />;
+  if (volume < 50) return <IconVolume2 aria-hidden />;
+  return <IconVolume aria-hidden />;
 }
 
 export default function Example() {

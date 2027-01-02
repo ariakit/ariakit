@@ -1,10 +1,19 @@
 ---
 title: Breadcrumb
 category: navigation
-icon: chevrons-right
+icon: circle-chevrons-right
 ---
 
+import BreadcrumbAnatomyFigure from "#app/components/drawing/breadcrumb/anatomy-figure.react.tsx";
+import BreadcrumbButtonDetail from "#app/components/drawing/breadcrumb/button-detail.react.tsx";
 import BreadcrumbClipDetail from "#app/components/drawing/breadcrumb/clip-detail.react.tsx";
+import BreadcrumbHeardDetail from "#app/components/drawing/breadcrumb/heard-detail.react.tsx";
+
+## Anatomy
+
+A trail needs `Breadcrumb`, a `BreadcrumbLink` for each step, and a `BreadcrumbCurrent` for the page. Pick a part to see what it’s for and what its main props set.
+
+<BreadcrumbAnatomyFigure client:visible />
 
 ## The first step lines up with the text
 
@@ -35,8 +44,12 @@ In a flex row, such as beside a button, also set `min-w-0` on the element around
 
 - **Wrap:** the default. All names show, but a second row moves the page down.
 - **Shorten:** `$truncate` on the labels. It’s for long names, such as the folders of a file path.
-- **Scroll:** `$scroll` on `Breadcrumb`. The names stay whole in one row, which starts at its end, so the current page shows first. `$truncate` does nothing here. When an element around the trail is a flex item, it needs `min-w-0`, or the trail never scrolls.
+- **Scroll:** `$scroll` on `Breadcrumb`. The names stay whole in one row, which starts at its end, so the current page shows first. `$truncate` does nothing here.
 - **Collapse:** put the steps in the middle in a popover, as in the Collapsed Items in a Popover example. It’s for deep trails. The hidden steps stay links, in a `Nav`.
+
+In a flex row, such as beside a button, a trail with `$scroll` also needs `min-w-0` on the element around it. Without it, the trail never scrolls, and a long trail pushes the button out of the row.
+
+<BreadcrumbButtonDetail client:visible />
 
 ## The marks make room
 
@@ -69,10 +82,11 @@ Take `selectedValue` from the page, and don’t pass a setter. People can type o
 
 ## Accessibility
 
+Screen readers read a trail one step at a time. They read all the text that the page cuts, and they skip the marks. Each screen reader has its own words and order.
+
+<BreadcrumbHeardDetail client:visible />
+
 - **Name:** give each `Breadcrumb` an `aria-label`, such as “Breadcrumb”, because a page often has more than one navigation.
-- **Current page:** `BreadcrumbCurrent` is text with `aria-current="page"`, because a link to the same page goes nowhere. To keep it as a link, use a `BreadcrumbLink` with `currentUrl`.
-- **Levels without a page:** use `BreadcrumbText`, such as for a category. It’s text too, but it isn’t the current page.
-- **Marks:** screen readers skip them.
-- **Shorter names:** screen readers read the whole name. For everybody else, add a tooltip, as in the Truncated Labels with Tooltips example, where it shows only while the name is cut.
-- **Icons:** a step with only an icon needs an `aria-label`. For a button with three dots, count the steps, such as “Show 3 more steps”, because some screen readers don’t read “…”.
+- **Shorter names:** people who see the page get only a part of a cut name. Add a tooltip for them, as in the Truncated Labels with Tooltips example, where it shows only while the name is cut.
+- **Hidden steps:** for a button with three dots, count the steps in its `aria-label`, such as “Show 3 more steps”, because some screen readers don’t read “…”.
 - **Lists of pages:** screen readers read the links in a `ComboboxPopover` as options. Name the button after what it does, such as “Switch section”, so people know that a choice opens another page.

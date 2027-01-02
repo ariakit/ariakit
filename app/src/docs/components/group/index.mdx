@@ -1,7 +1,9 @@
 ---
 title: Group
-icon: square-dashed
+icon: category
 ---
+
+import GroupNameDetail from "#app/components/drawing/group/name-detail.react.tsx";
 
 ## When to use it
 
@@ -22,6 +24,10 @@ Some components have a group of their own, which fits better inside them, such a
 
 ## Accessibility
 
-- **Role:** a group is a `div` element with the `group` role. Screen readers can announce its name when people move into it, before the name of the control.
+Screen readers can read the name of a group when people move into it, before the name of the control. Move the focus to another checkbox, or turn off the label, to see what people hear. Each screen reader has its own words and order.
+
+<GroupNameDetail client:visible />
+
+- **Role:** a group is a `div` element with the `group` role.
 - **Label:** screen readers don’t read the `GroupLabel` a second time as text, because it has `aria-hidden`.
 - **Keyboard:** a group doesn’t change the keyboard, so each control in it stays a Tab stop. To move between the controls with the arrow keys, use a `Toolbar` or a [`Composite`](/react/components/composite/).

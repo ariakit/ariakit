@@ -1,10 +1,19 @@
 ---
 title: Slider
 category: forms
-icon: sliders-horizontal
+icon: adjustments-horizontal
 ---
 
+import SliderAnatomyFigure from "#app/components/drawing/slider/anatomy-figure.react.tsx";
+import GapDetail from "#app/components/drawing/slider/gap-detail.react.tsx";
+import KeysDetail from "#app/components/drawing/slider/keys-detail.react.tsx";
 import ThumbDetail from "#app/components/drawing/slider/thumb-detail.react.tsx";
+
+## Anatomy
+
+A slider alone needs only `Slider`, which draws the track, the fill, and the thumb. `SliderField` adds the texts. Pick a part to see what it’s for and what its main props set.
+
+<SliderAnatomyFigure client:visible />
 
 ## The thumb stays inside the track
 
@@ -20,9 +29,25 @@ When the track is thicker than a round thumb, the thumb moves inside it and keep
 
 A native range input is on top of the drawn parts, and its thumb covers the drawn one. So people grab the thumb that they see. Leave enough room for the marks: a ruler with a hundred lines needs a slider of about 25rem.
 
+## A few steps show their marks
+
+With 20 steps or fewer, a slider has a line under the track for each step. So people see how many values there are, and where the thumb will stop. With more steps, the lines would be too close to each other to help, so a slider has none until you ask for them.
+
+`marks` changes the look of the marks, removes them, or adds them to a slider with many steps:
+
+```tsx
+<Slider max={5} marks={{ $kind: "dots" }} />
+<Slider max={5} marks={false} />
+<Slider max={100} marks={{ step: 10 }} />
+```
+
+Dots need a track that is thicker than they are.
+
 ## The gap has the color of the page
 
 With `$split`, there’s a gap around the thumb, and the track seems to end before it. The gap is a ring in the color of the surface behind the slider. So don’t use it over a picture or a gradient, where people would see the ring.
+
+<GapDetail client:visible />
 
 A `$filled` thumb has the color of the fill, so use it with `$split`, which sets the two apart. No white thumb shows the value then, so set `$contrast` on both parts. They get the same color, with a contrast of 3:1 or more with the surface behind the slider:
 
@@ -48,9 +73,12 @@ People can’t set an exact number by feel. Use a `SliderValueInput` in place of
 
 ## Accessibility
 
+The arrow keys change the value by one step. Page Up and Page Down, or an arrow key with Shift, change it by a tenth of the range. Home and End go to the limits. The focus stays on the slider, as in the [slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/). Press the keys to see where the thumb goes and what people hear. Each screen reader has its own words and order.
+
+<KeysDetail client:visible />
+
 - **Name:** `SliderLabel` names the slider. Without a `SliderField`, set `aria-label`.
-- **Value:** screen readers read the text from `format`. They don’t read the text of a function in `SliderValue`, or the marks, so don’t put a meaning only there.
-- **Keys:** the arrow keys change the value by one step, and with Shift by a tenth of the range. Page Up and Page Down do the same as Shift, and Home and End go to the limits. This is the [slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
+- **Value:** with `format`, screen readers read the same text as people see, such as a number with its unit. They don’t read the text of a function in `SliderValue`, or the marks, so don’t put a meaning only there.
 - **Two thumbs:** a range has two inputs, and each one is a Tab stop. Their names are Minimum and Maximum. Give them names that fit, such as Lowest price, and translate them.
 - **Dragging:** a click on the track also moves the thumb, so nobody [has to drag](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html).
 - **Contrast:** the white thumb has a gray edge on a light surface, so it shows the value even when the fill has a light color. With text inside the track, no thumb shows at rest, so the fill has to stand out from the track.

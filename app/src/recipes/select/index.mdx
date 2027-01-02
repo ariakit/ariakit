@@ -5,9 +5,17 @@ icon: square-chevron-down
 components: [select]
 ---
 
+import SelectFieldAnatomyFigure from "#app/components/drawing/select/field-anatomy-figure.react.tsx";
+import GroupDetail from "#app/components/drawing/select/group-detail.react.tsx";
 import SearchFieldDetail from "#app/components/drawing/select/search-field.react.tsx";
 import SizerFigure from "#app/components/drawing/select/sizer.react.tsx";
 import TextEdgeDetail from "#app/components/drawing/select/text-edge.react.tsx";
+
+## Anatomy
+
+A select needs `ComboboxProvider`, `ComboboxSelect`, `ComboboxPopover`, and a `ComboboxItem` for each option. The `ComboboxField` is for a select in a form. Pick a part to see what it’s for and what its main props set.
+
+<SelectFieldAnatomyFigure client:visible />
 
 ## A field in a form, a button everywhere else
 
@@ -47,7 +55,7 @@ When options have a picture, a column for the checkmarks adds a second thing to 
 <ComboboxItemSlot $kind="box" $stack>
   <Avatar data-show={!checked}>LO</Avatar>
   <Avatar $invert data-show={checked}>
-    <CheckIcon strokeWidth={3} />
+    <IconCheck aria-hidden stroke={3} />
   </Avatar>
 </ComboboxItemSlot>
 ```
@@ -73,17 +81,23 @@ If people can also enter a text that isn’t in the list, use a [Combobox](/reac
 
 ## A select is as wide as its value
 
-Without a width, a select needs no border, because the value and the chevron are close together. Give it a border when you also give it a width, as in the Icons and Avatars example. Then the free space between the two still looks like a part of the select:
+Without a width, a select needs no surface and no border, because the value and the chevron are close together. With a width, they’re far apart, so people don’t see them as one control. Then something around the two has to make them one group. One of these is enough:
+
+- **A surface:** `$lightnessPush`, or a color in `$layer`.
+- **A border:** `$border`, as in the Icons and Avatars example.
+- **A field:** a select in a `ComboboxField` already has a border.
 
 ```tsx
-<ComboboxSelect aria-label="Status" $border className="w-40" />
+<ComboboxSelect aria-label="Status" $lightnessPush className="w-40" />
 ```
 
-When the value changes, so does the width of the select, and a popup that stays open would follow it. A `ComboboxSelectSizer` in the popup prevents that. It’s an invisible copy of the select with its longest text, so the popup is never narrower than that:
+<GroupDetail client:visible />
+
+Without a width, the select gets wider or narrower when its value changes, and a popup that stays open would follow it. A `ComboboxSelectSizer` in the popup prevents that. It’s an invisible copy of the select with its longest text, so the popup is never narrower than that:
 
 ```tsx
 <ComboboxPopover>
-  <ComboboxSelectSizer icon={<ListFilterIcon />}>
+  <ComboboxSelectSizer icon={<IconFilter2 aria-hidden />}>
     Any difficulty
   </ComboboxSelectSizer>
   <ComboboxItem value="Easy" checkmark="before" />
@@ -96,9 +110,9 @@ Also open the popup at the side of the select that stays in place. In the Filter
 
 ## Accessibility
 
-The [Select component](/react/components/select/) has the keys, the values, and how a select works in a form.
+The [Select](/react/components/select/) page explains the label of a select, its keys, what screen readers get, and how a select works in a form. The design and the examples of this recipe add these points:
 
-- **Name:** the value doesn’t say what the select is for, such as “Easy” in a filter. Without a visible label, set `aria-label` on both the select and the popup.
+- **Selects without a label:** in a toolbar, the value doesn’t say what the select is for, such as “Easy” in the Filter and Sort a List example. So each select there has an `aria-label`, and its popup has the same one.
 - **Errors:** set `aria-invalid` only while the error shows, and connect the error with `aria-describedby`. When the form can’t be sent, move the focus to the first select with an error, so screen readers read it.
 - **Disabled selects:** say why in a hint. The Tab key skips a disabled select, so the hint must also make sense on its own.
 - **Pictures:** hide a photo or an icon from screen readers when the text beside it says the same. A color alone doesn’t tell a status, so each one in the Icons and Avatars example has its own icon. An option already tells screen readers that it’s selected, so a checkmark needs no name.

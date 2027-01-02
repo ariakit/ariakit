@@ -15,6 +15,17 @@ export const ciWorkflowNames = [
 
 export type CIWorkflowName = (typeof ciWorkflowNames)[number];
 
+/** The slow tests. Each has a label, such as `ci: chrome`, that selects it. */
+export const ciTestGroups = [
+  "chrome",
+  "firefox",
+  "safari",
+  "react-18",
+  "perf",
+] as const;
+
+export type CITestGroup = (typeof ciTestGroups)[number];
+
 export interface CIPerfPlan {
   chrome: boolean;
   node: boolean;
@@ -26,12 +37,17 @@ export interface CIPlan {
   files: string[];
   workflows: Record<CIWorkflowName, boolean>;
   perf: CIPerfPlan;
+  /** The slow tests that the labels of the pull request leave out. */
+  skippedTests: CITestGroup[];
   reasons: Record<CIWorkflowName, string[]>;
 }
 
 export interface CreateCIPlanOptions {
   baseRef?: string;
+  /** Whether the pull request comes from a fork, which has no secrets. */
+  isFork?: boolean;
   changedLockfileImporters?: string[];
+  labels?: string[];
   packageJSONChanges?: PackageJSONChange[];
 }
 
@@ -45,6 +61,8 @@ export interface RunCIPlanOptions {
   base: string;
   head: string;
   baseRef: string;
+  isFork: boolean;
+  labels: string[];
   output: string;
 }
 
@@ -55,6 +73,10 @@ export interface CIGateResult {
 export interface GitHubOptions {
   repository: string;
   token: string;
+}
+
+export interface FetchCILabelsOptions extends GitHubOptions {
+  pullRequest: string;
 }
 
 export interface RunCIGateOptions extends GitHubOptions {
@@ -245,6 +267,12 @@ function isPlusPath(file: string) {
   return file === "app/src/plus" || file.startsWith("app/src/plus/");
 }
 
+// Main runs these tests in Node. The tests in other folders of the app, such as
+// the recipes, run in browsers.
+function isAppUnitTest(file: string) {
+  return /^app\/src\/(?:lib|test-utils)\/.+\.test\.tsx?$/.test(file);
+}
+
 // Only the CLI uses these commands, so a change to them needs no full CI.
 function isCLIScriptPath(file: string) {
   return file.startsWith("packages/ariakit-scripts/src/cli-");
@@ -349,27 +377,30 @@ function isChromePerfAppPath(file: string) {
   return true;
 }
 
-// app/src/pages/og-image/[...path].astro and api.ts only read collection
-// titles/frameworks, the logo icon, global styles, and their helper modules.
+// The images show the titles and descriptions of the pages, and their examples.
+// The component libraries rarely change how an example looks, so a pull request
+// that changes only them waits for the run on main.
 function isOGImageInputPath(file: string) {
   if (isTestFile(file)) return false;
   if (isPerfTestFile(file)) return false;
   if (file.startsWith("app/public/og-image/")) return true;
   if (file.startsWith("app/src/pages/og-image/")) return true;
   if (file === "app/src/icons/logo.react.tsx") return true;
+  if (
+    /^app\/src\/components\/(?:code-fence|crosshair|geist-font|plus-landing\/parts|preview-framework|preview-page)\./.test(
+      file,
+    )
+  ) {
+    return true;
+  }
   if (file === "app/src/content.config.ts") return true;
   if (file.startsWith("app/src/styles/")) return true;
   if (file.startsWith("app/src/guides/")) return true;
   if (file.startsWith("app/src/docs/styles/") && isMarkdown(file)) return true;
+  if (file.startsWith("app/src/docs/components/")) return true;
+  if (file.startsWith("app/src/recipes/")) return true;
   if (
-    (file.startsWith("app/src/docs/components/") ||
-      file.startsWith("app/src/recipes/")) &&
-    (isMarkdown(file) || /\/(?:index\.[^/]+\.tsx|preview\.json)$/.test(file))
-  ) {
-    return true;
-  }
-  if (
-    /^app\/src\/lib\/(?:content|framework|mdx-loader|nav-icons|object|og-image|path|preview-config|preview-discovery|recipe-categories|remark-gallery|schemas|string|styles)\.ts$/.test(
+    /^app\/src\/lib\/(?:content|framework|gallery|install|mdx-loader|nav-icons|nextjs|object|og-image|path|paths|preview-[^/]+|recipe-categories|remark-gallery|schemas|site-pages|source|source-[^/]+|string|styles)\.ts$/.test(
       file,
     )
   ) {
@@ -378,7 +409,7 @@ function isOGImageInputPath(file: string) {
   if (
     isPackageRuntimePath(file) &&
     (/^packages\/ariakit-tailwind\/src\//.test(file) ||
-      /^packages\/ariakit-ui\/src\/styles\//.test(file) ||
+      /^packages\/ariakit-ui\/src\//.test(file) ||
       /^packages\/ariakit-utils\/src\//.test(file))
   ) {
     return true;
@@ -572,9 +603,10 @@ function addCLIScriptReasons(plan: CIPlan, file: string) {
   addReason(plan, "cli", `CLI input: ${file}`);
 }
 
-// The speed tests run without the Plus examples, and they are in no OG image.
+// The speed tests run without the Plus examples.
 function addPlusReasons(plan: CIPlan, file: string) {
   addReason(plan, "app", `App input: ${file}`);
+  addReason(plan, "og_images", `OG image input: ${file}`);
   addReason(plan, "cli", `CLI input: ${file}`);
 }
 
@@ -599,6 +631,8 @@ function addFileReasons(plan: CIPlan, file: string) {
   if (file.startsWith("admin/") && file !== "admin/package.json") {
     return;
   }
+
+  if (isAppUnitTest(file)) return;
 
   if (isFullCIPath(file)) {
     addFullCIReason(plan, file);
@@ -684,6 +718,17 @@ export function needsAllSystems(
   return base.version !== head.version || base.private !== head.private;
 }
 
+/**
+ * Without a label of a test group, no test is skipped. So labels can only make
+ * the plan smaller, and a missing or unknown label runs too many tests, not too
+ * few.
+ */
+function getSkippedTests(labels: string[]) {
+  const isSelected = (group: CITestGroup) => labels.includes(`ci: ${group}`);
+  if (!ciTestGroups.some(isSelected)) return [];
+  return ciTestGroups.filter((group) => !isSelected(group));
+}
+
 export function createCIPlan(
   changedFiles: string[],
   options: CreateCIPlanOptions = {},
@@ -740,6 +785,7 @@ export function createCIPlan(
     files,
     workflows,
     perf: { chrome: false, node: false },
+    skippedTests: getSkippedTests(options.labels ?? []),
     reasons,
   };
 
@@ -770,6 +816,19 @@ export function createCIPlan(
   if (plan.baseRef && plan.baseRef !== "main") {
     plan.workflows.release_preview = false;
     plan.reasons.release_preview = [];
+  }
+
+  if (plan.skippedTests.includes("perf")) {
+    plan.workflows.perf = false;
+    plan.perf = { chrome: false, node: false };
+    plan.reasons.perf = [];
+  }
+
+  // A fork has no key for the Plus examples that the images show, and the
+  // workflow can't add a commit to it.
+  if (options.isFork) {
+    plan.workflows.og_images = false;
+    plan.reasons.og_images = [];
   }
 
   return plan;
@@ -1154,6 +1213,28 @@ export function serializeCIGatePlan(plan: CIPlan) {
   } satisfies CIGatePlan);
 }
 
+/**
+ * Reads the labels at the time of the plan. An agent adds them after it opens
+ * the pull request, and each one starts a new run, whose event may not have the
+ * other ones yet.
+ */
+export async function fetchCILabels({
+  pullRequest,
+  ...options
+}: FetchCILabelsOptions) {
+  try {
+    const labels = await fetchGitHubJSON(
+      options,
+      `issues/${pullRequest}/labels?per_page=100`,
+    );
+    if (!Array.isArray(labels)) return [];
+    return labels.filter(isRecord).map((label) => String(label.name));
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
 export function runCIPlan(options: RunCIPlanOptions) {
   const files = getChangedFiles(options.base, options.head);
   const packageJSONChanges = getPackageJSONChanges(
@@ -1163,6 +1244,8 @@ export function runCIPlan(options: RunCIPlanOptions) {
   );
   const plan = createCIPlan(files, {
     baseRef: options.baseRef,
+    isFork: options.isFork,
+    labels: options.labels,
     changedLockfileImporters: getLockfileImporterChanges(
       options.base,
       options.head,
@@ -1180,11 +1263,16 @@ export function runCIPlan(options: RunCIPlanOptions) {
   appendFileSync(options.output, `perf_chrome=${String(plan.perf.chrome)}\n`);
   appendFileSync(options.output, `perf_node=${String(plan.perf.node)}\n`);
   appendFileSync(options.output, `cli_all_systems=${allSystems}\n`);
+  const skippedTests = plan.skippedTests.join(" ");
+  appendFileSync(options.output, `skip_tests=${skippedTests}\n`);
   appendFileSync(options.output, `plan=${serializeCIGatePlan(plan)}\n`);
 
   console.log(`Changed files (${files.length}):`);
   for (const file of files) {
     console.log(`- ${file}`);
+  }
+  if (skippedTests) {
+    console.log(`Tests that the labels leave out: ${skippedTests}`);
   }
   console.log("CI plan:");
   for (const workflow of ciWorkflowNames) {

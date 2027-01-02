@@ -1,8 +1,10 @@
 ---
 title: Focusable
-icon: scan
+icon: viewfinder
 abstract: true
 ---
+
+import FocusableHeardDetail from "#app/components/drawing/focusable/heard-detail.react.tsx";
 
 ## When to use it
 
@@ -32,6 +34,9 @@ The `disabled` prop works on any element, also on one without a native `disabled
 
 ## Accessibility
 
-- **Role and name:** `Focusable` is a `div` and adds neither. Set both, such as `role` and `aria-label` in the example, so that screen readers can say what has the focus.
+`Focusable` is a `div` and adds no role and no name. Set both, such as `role` and `aria-label` in the example, so that screen readers can say what has the focus. A `region` without a name doesn’t count as a region. Turn off the name to see what is left. Each screen reader has its own words and order.
+
+<FocusableHeardDetail client:visible />
+
 - **Keyboard:** people reach the element with the Tab key. What other keys do is up to you and the browser.
 - **Tab stops:** each focusable element is one more press of the Tab key. Don’t make text focusable if people only read it and don’t have to scroll it, because screen readers reach it without the focus.

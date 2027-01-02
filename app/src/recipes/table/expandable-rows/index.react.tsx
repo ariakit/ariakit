@@ -22,12 +22,12 @@ import {
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import {
-  ChevronRight,
-  CircleCheck,
-  CircleX,
-  GitBranch,
-  LoaderCircle,
-} from "lucide-react";
+  IconChevronRight,
+  IconCircleCheck,
+  IconCircleX,
+  IconGitBranch,
+  IconLoader2,
+} from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { isPassiveRowClick, preventRowClickSelection } from "../row-click.ts";
 
@@ -114,7 +114,10 @@ function DeploymentRows({
               }
             >
               <ButtonSlot>
-                <ChevronRight className="transition-transform group-aria-expanded:rotate-90 motion-reduce:transition-none" />
+                <IconChevronRight
+                  aria-hidden
+                  className="transition-transform group-aria-expanded:rotate-90 motion-reduce:transition-none"
+                />
               </ButtonSlot>
             </ak.Disclosure>
           </TableCellSlot>
@@ -134,7 +137,7 @@ function DeploymentRows({
                 link stays at its end. */}
             <SlotFrame $p="none" $size="xs" $ink={70}>
               <SlotFrameSlot aria-hidden>
-                <GitBranch />
+                <IconGitBranch />
               </SlotFrameSlot>
               <SlotFrameText $truncate>{deployment.branch}</SlotFrameText>
               <SlotFrameSlot $kind="text">
@@ -213,9 +216,9 @@ function DetailsCell({ children, ...props }: TableCellProps) {
 }
 
 const statuses = {
-  Ready: { icon: CircleCheck, text: "success" },
-  Failed: { icon: CircleX, text: "danger" },
-  Building: { icon: LoaderCircle, text: "warning" },
+  Ready: { icon: IconCircleCheck, text: "success" },
+  Failed: { icon: IconCircleX, text: "danger" },
+  Building: { icon: IconLoader2, text: "warning" },
 } as const;
 
 type Status = keyof typeof statuses;

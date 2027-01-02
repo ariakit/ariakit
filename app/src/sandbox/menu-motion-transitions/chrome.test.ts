@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { addStyle } from "#app/test-utils/browser.ts";
 
 test("show/hide on click", async () => {
   const button = page.getByRole("button", { name: "Options" });
@@ -109,4 +110,28 @@ test("show/hide with click", async () => {
   const menuBox = menu.element().getBoundingClientRect();
   const buttonBox = button.element().getBoundingClientRect();
   expect(menuBox.y).toBeGreaterThan(buttonBox.y);
+});
+
+test("keeps the placement attribute right when the menu flips", async () => {
+  const button = page.getByRole("button", { name: "Options" });
+  const menu = page.getByRole("menu", { includeHidden: true });
+
+  // The margin leaves space for the menu above the button. In the short window,
+  // there isn't enough space below it.
+  addStyle(".button { margin-top: 300px; }");
+  await button.click();
+  await expect.element(menu).toHaveAttribute("data-placement", "bottom-start");
+  await page.viewport(1280, 400);
+  await expect.element(menu).toHaveAttribute("data-placement", "top-start");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await button.click();
+  await expect.element(menu).toHaveAttribute("data-placement", "top-start");
+  // An open menu stays on its side while it fits there, so it only goes back
+  // below the button when it opens again.
+  await page.viewport(1280, 720);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await button.click();
+  await expect.element(menu).toHaveAttribute("data-placement", "bottom-start");
 });

@@ -42,8 +42,17 @@ function settles(promise: Promise<unknown>, delay: number) {
 }
 
 // page.evaluate() would count as a click of the user, also for the test iframe.
-function requestFrame(session: CDPSession) {
+async function requestFrame(session: CDPSession) {
+  const { frameTree } = await session.send("Page.getFrameTree");
+  // The page can have a paused clock, which stops its requestAnimationFrame. An
+  // isolated world has its own, and a navigation removes that world, so each
+  // request asks for it again. Chromium reuses a world with the same name.
+  const { executionContextId } = await session.send(
+    "Page.createIsolatedWorld",
+    { frameId: frameTree.frame.id, worldName: "watch-frames" },
+  );
   return session.send("Runtime.evaluate", {
+    contextId: executionContextId,
     expression: "new Promise(requestAnimationFrame)",
     awaitPromise: true,
   });

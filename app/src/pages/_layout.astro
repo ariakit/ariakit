@@ -149,7 +149,7 @@ const siteLinks: AppLink[] = [
 const plusLink: AppLink = {
   href: ACCOUNT_PATH,
   label: "Plus",
-  icon: "plus",
+  icon: "circle-plus",
   current: isCurrentLink({ href: ACCOUNT_PATH }, pathname),
 };
 const pageLinks = [pricingLink, plusLink];
@@ -164,7 +164,7 @@ if (signInHref) {
   menuLinks.push({
     href: signInHref,
     label: "Sign in",
-    icon: "circle-user",
+    icon: "user-square-rounded",
     current: false,
   });
 }
@@ -256,12 +256,12 @@ const railStyle = railLines.length
       })();
     </script>
     <script is:inline>
-      // The client router moves the elements that stay to the next page. The
-      // move can reset their scroll positions, and always does in Safari, so
-      // the scroll positions go back after the move. For the browser, the
-      // elements are also new on the next page, so an open section of the
-      // navigation would open again from nothing. They get their styles without
-      // transitions first. See app-shell.css.
+      // The client router moves the elements that stay to the next page, except
+      // the site navigation. See page-swap.ts. The move can reset their scroll
+      // positions, and always does in Safari, so the scroll positions go back
+      // after the move. For the browser, the elements are also new on the next
+      // page, so their transitions would start from nothing. They get their
+      // styles without transitions first. See app-shell.css.
       document.addEventListener("astro:before-swap", () => {
         const root = "[data-astro-transition-persist]";
         // A link works before React takes over an island. The router would keep
@@ -295,21 +295,6 @@ const railStyle = railLines.length
             }
             for (const [element, { left, top }] of scrolls) {
               element.scrollTo({ left, top, behavior: "instant" });
-              if (!top) continue;
-              if (!(element instanceof HTMLElement)) continue;
-              // Hiding a scrollbar that takes room would change the layout.
-              if (element.offsetWidth !== element.clientWidth) continue;
-              // The move makes a new scrollbar. Where scrollbars show only
-              // during a scroll, the browser would show it for a moment, so it
-              // stays hidden until the person scrolls the element.
-              const { scrollTop } = element;
-              element.style.scrollbarWidth = "none";
-              element.onscroll = () => {
-                // The scroll above sends an event too.
-                if (element.scrollTop === scrollTop) return;
-                element.onscroll = null;
-                element.style.scrollbarWidth = "";
-              };
             }
           },
           { once: true },
@@ -317,7 +302,12 @@ const railStyle = railLines.length
       });
     </script>
     <script>
+      import { paintPageTopFirst } from "#app/lib/page-paint.ts";
+      import { setupPagePreload } from "#app/lib/page-preload.ts";
+      import { swapPageParts } from "#app/lib/page-swap.ts";
       import { setupPreviewInlineWidths } from "#app/lib/preview-inline-widths.ts";
+
+      setupPagePreload();
 
       // The inline examples of preview cards get their widths here. Pages
       // without cards run this too, since the client router can take them to a
@@ -327,15 +317,18 @@ const railStyle = railLines.length
       // as to the place that Back restores, and the scroll lays out the page.
       // So the examples get their widths in the swap, before that layout.
       document.addEventListener("astro:before-swap", (event) => {
-        // Astro doesn't type its events on the document. The check doesn't use
-        // the class of the event, since another bundle can have its own copy.
-        if (!("swap" in event)) return;
-        const { swap } = event;
-        if (typeof swap !== "function") return;
+        const { swap, newDocument, navigationType, to } = event;
         event.swap = () => {
-          swap();
+          if (!swapPageParts(newDocument)) {
+            swap();
+          }
+          // Back and a link to a place on a page need the height of everything
+          // above that place.
+          const isAtTop = navigationType !== "traverse" && !to.hash;
+          const showVisibleParts = isAtTop ? paintPageTopFirst() : null;
           stopInlineWidths();
           stopInlineWidths = setupPreviewInlineWidths({ beforeLayout: true });
+          showVisibleParts?.();
         };
       });
     </script>
@@ -366,11 +359,10 @@ const railStyle = railLines.length
           <ShellSidebarHeader $p={2} $border={false}>
             <AppLogo />
           </ShellSidebarHeader>
-          {/* The navigation stays across pages. Its body is a child of the
-              panel, so the island must have no box. */}
+          {/* The navigation stays in place across pages. See page-swap.ts. Its
+              body is a child of the panel, so the island must have no box. */}
           <AppNavigation
             client:load
-            transition:persist="site-navigation"
             sections={navigation}
             links={[pricingLink]}
             {pathname}

@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import * as ak from "@ariakit/react";
 import {
   Avatar,
   AvatarFallback,
@@ -20,7 +21,10 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import {
-  Checkbox,
+  CheckboxCard,
+  CheckboxCardCheck,
+  CheckboxCardLabel,
+  CheckboxCardSlot,
   CheckboxGroup,
   CheckboxList,
 } from "@ariakit/ui/components/checkbox.ariakit.react";
@@ -36,17 +40,21 @@ import {
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { cx } from "clava";
 import {
-  Bookmark,
-  Compass,
-  Inbox,
-  Luggage,
-  Map as MapIcon,
-  Minus,
-  Plus,
-  Share2,
-} from "lucide-react";
+  IconBookmark,
+  IconBookmarkFilled,
+  IconCompass,
+  IconInbox,
+  IconInboxFilled,
+  IconMap,
+  IconMapFilled,
+  IconMinus,
+  IconPlane,
+  IconPlaneFilled,
+  IconPlus,
+  IconShare,
+} from "@tabler/icons-react";
+import { cx } from "clava";
 import type { ReactNode } from "react";
 import { CrosshairBox } from "#app/components/crosshair.react.tsx";
 import { RollingNumber } from "#app/plus/ui/components/rolling-number.ariakit.react.tsx";
@@ -230,7 +238,7 @@ export function TripApp({
           <div className="flex h-full flex-col justify-between p-4">
             <div className="flex items-center gap-2.5 px-1 pt-1 text-base font-semibold">
               <span className="grid size-7 place-items-center rounded-lg bg-brand text-white">
-                <Compass aria-hidden className="size-4.5" />
+                <IconCompass aria-hidden className="size-4.5" />
               </span>
               Fieldtrip
             </div>
@@ -242,28 +250,51 @@ export function TripApp({
               $forceRounded
             >
               {[
-                { name: "Trips", icon: Luggage, count: 3 },
-                { name: "Map", icon: MapIcon },
-                { name: "Saved", icon: Bookmark },
-                { name: "Inbox", icon: Inbox, count: 5 },
-              ].map(({ name, icon: Icon, count }, index) => (
-                <NavLink
-                  key={name}
-                  href="#"
-                  aria-current={index === 0 ? "page" : undefined}
-                  onClick={(event) => event.preventDefault()}
-                >
-                  <NavSlot>
-                    <Icon strokeWidth={1.6} />
-                  </NavSlot>
-                  <span className="flex-1">{name}</span>
-                  {count && (
-                    <NavSlot $kind="box">
-                      <Badge $round>{count}</Badge>
+                {
+                  name: "Trips",
+                  icon: IconPlane,
+                  currentIcon: IconPlaneFilled,
+                  count: 3,
+                },
+                { name: "Map", icon: IconMap, currentIcon: IconMapFilled },
+                {
+                  name: "Saved",
+                  icon: IconBookmark,
+                  currentIcon: IconBookmarkFilled,
+                },
+                {
+                  name: "Inbox",
+                  icon: IconInbox,
+                  currentIcon: IconInboxFilled,
+                  count: 5,
+                },
+              ].map(
+                (
+                  { name, icon: Icon, currentIcon: CurrentIcon, count },
+                  index,
+                ) => (
+                  <NavLink
+                    key={name}
+                    href="#"
+                    aria-current={index === 0 ? "page" : undefined}
+                    onClick={(event) => event.preventDefault()}
+                  >
+                    <NavSlot>
+                      {index === 0 ? (
+                        <CurrentIcon aria-hidden />
+                      ) : (
+                        <Icon aria-hidden stroke={1.6} />
+                      )}
                     </NavSlot>
-                  )}
-                </NavLink>
-              ))}
+                    <span className="flex-1">{name}</span>
+                    {count && (
+                      <NavSlot $kind="box">
+                        <Badge $round>{count}</Badge>
+                      </NavSlot>
+                    )}
+                  </NavLink>
+                ),
+              )}
             </Nav>
           </div>
         </Part>
@@ -312,7 +343,7 @@ export function TripApp({
               </AvatarGroup>
               <Button $layer="white" $size="sm" $rounded="lg" $forceRounded>
                 <ButtonSlot>
-                  <Share2 />
+                  <IconShare aria-hidden />
                 </ButtonSlot>
                 <ButtonLabel>Share</ButtonLabel>
               </Button>
@@ -332,7 +363,7 @@ export function TripApp({
             <RadioGroup
               aria-label="Day"
               value={state.day}
-              setValue={(value) => setState({ ...state, day: String(value) })}
+              setValue={(day) => setState({ ...state, day })}
               $kind="segmented"
               $layout="stretch"
             >
@@ -414,7 +445,7 @@ export function TripApp({
                   }
                 >
                   <ButtonSlot>
-                    <Minus />
+                    <IconMinus aria-hidden />
                   </ButtonSlot>
                 </Button>
                 <span className="w-4 text-center font-medium tabular-nums">
@@ -433,7 +464,7 @@ export function TripApp({
                   }
                 >
                   <ButtonSlot>
-                    <Plus />
+                    <IconPlus aria-hidden />
                   </ButtonSlot>
                 </Button>
               </div>
@@ -473,47 +504,26 @@ export function TripApp({
                 {packed.length} of {packing.length}
               </Text>
             </div>
-            <CheckboxGroup aria-label="Packing list">
+            {/* The negative margins take back the padding of the rows, so the
+                icons and the checks line up with the text above them. */}
+            <CheckboxGroup aria-label="Packing list" className="-ms-3 -me-2.5">
               <CheckboxList $gap={0}>
-                {packing.map(({ name, icon: Icon }) => {
-                  const done = packed.includes(name);
-                  return (
-                    <label
-                      key={name}
-                      className="flex items-center gap-2.5 py-2 font-medium"
-                    >
-                      <Icon
-                        aria-hidden
-                        className={cx(
-                          "size-4 shrink-0 transition-opacity",
-                          done && "opacity-55",
-                        )}
-                        strokeWidth={1.6}
-                      />
-                      <span
-                        className={cx(
-                          "flex-1 transition-opacity",
-                          done && "line-through opacity-55",
-                        )}
-                      >
+                <ak.CheckboxProvider
+                  value={packed}
+                  setValue={(value) => setState({ ...state, packed: value })}
+                >
+                  {packing.map(({ name, icon: Icon }) => (
+                    <CheckboxCard key={name} value={name} $kind="row" $strike>
+                      <CheckboxCardSlot aria-hidden>
+                        <Icon aria-hidden stroke={1.6} />
+                      </CheckboxCardSlot>
+                      <CheckboxCardLabel $truncate={false}>
                         {name}
-                      </span>
-                      <Checkbox
-                        checked={done}
-                        onChange={() =>
-                          setState({
-                            ...state,
-                            packed: done
-                              ? packed.filter((item) => item !== name)
-                              : [...packed, name],
-                          })
-                        }
-                        $rounded="full"
-                        $size="lg"
-                      />
-                    </label>
-                  );
-                })}
+                      </CheckboxCardLabel>
+                      <CheckboxCardCheck />
+                    </CheckboxCard>
+                  ))}
+                </ak.CheckboxProvider>
               </CheckboxList>
             </CheckboxGroup>
           </div>

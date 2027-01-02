@@ -3,6 +3,8 @@ title: Visually Hidden
 icon: eye-off
 ---
 
+import VisuallyHiddenHeardDetail from "#app/components/drawing/visually-hidden/heard-detail.react.tsx";
+
 ## When to use it
 
 Use `VisuallyHidden` for text that people get from the design when they see the page, such as the meaning of an icon. If the text can help everyone, show it instead.
@@ -29,6 +31,9 @@ Keep the element on the page, and change only its text.
 
 ## Accessibility
 
-- **Controls:** don’t put a link or a button in it. People can still reach it with the Tab key, but they can’t see where the focus is.
-- **Name:** hidden text adds to the visible text of a button or a link. An `aria-label` replaces all of it.
+Hidden text adds to the visible text of a button or a link. An `aria-label` replaces all of it. See what a screen reader gets from each of these. Each screen reader has its own words and order.
+
+<VisuallyHiddenHeardDetail client:visible />
+
+- **Controls:** don’t put a link or a button in a `VisuallyHidden`. People can still reach it with the Tab key, but they can’t see where the focus is.
 - **Other ways to hide:** to hide something from everyone, use the `hidden` attribute. To hide it only from screen readers, such as an icon next to its name, set `aria-hidden` to `true`.

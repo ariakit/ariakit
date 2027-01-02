@@ -2,7 +2,11 @@ import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import type { ComparisonOptions } from "@visonaut/playwright";
 import { measureEnvironment } from "@visonaut/playwright/environment";
-import { getPlaywrightTestMatch } from "./src/test-utils/test-files.ts";
+import {
+  desktopEngines,
+  getPlaywrightTestMatch,
+  getVisualTag,
+} from "./src/test-utils/test-files.ts";
 
 if (process.argv.includes("--headed")) {
   process.env.PWHEADED = "true";
@@ -33,11 +37,16 @@ function requiredEnv(name: string) {
   return value;
 }
 
+function getVisualProject() {
+  const value = requiredEnv("VISUAL_PROJECT");
+  const project = desktopEngines.find((engine) => engine === value);
+  if (!project) throw new Error(`No Visonaut capture for project ${value}`);
+  return project;
+}
+
 // Each Visual Capture job in app.yml submits one project as a Visonaut shard.
 const visualProject =
-  CI && process.env.VISUAL_TEST === "true"
-    ? requiredEnv("VISUAL_PROJECT")
-    : undefined;
+  CI && process.env.VISUAL_TEST === "true" ? getVisualProject() : undefined;
 const captureDirectory = visualProject
   ? path.join(requiredEnv("RUNNER_TEMP"), "visonaut")
   : undefined;
@@ -94,7 +103,7 @@ export default defineConfig({
                 "--project",
                 visualProject,
                 "--grep",
-                "@visual",
+                getVisualTag(visualProject),
                 "--output",
                 "test-results/test-visual",
               ],

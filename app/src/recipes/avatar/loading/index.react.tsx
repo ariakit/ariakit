@@ -48,48 +48,52 @@ export default function Example() {
   }, [loading]);
 
   return (
-    <section
-      aria-label="Team"
-      aria-busy={loading}
-      className="grid w-64 max-w-full gap-5 text-sm"
-    >
+    <>
+      {/* Outside the busy region, because screen readers can skip what changes
+          in it. */}
       <p role="status" className="sr-only">
         {loading ? "Loading team" : "Team loaded"}
       </p>
-      <Skeleton loading={loading} className="grid gap-4">
-        {people.map((person) => (
-          <div key={person.name} className="flex items-center gap-3">
-            {/* The placeholder has the size of the avatar, so nothing moves
-                when the data comes. */}
-            <SkeletonCircle className="size-10 shrink-0">
-              <Avatar $layer="brand" $size={10}>
-                {person.photo && (
-                  <AvatarImage {...getPhoto(person.photo, 40)} />
-                )}
-                <AvatarFallback>{person.initials}</AvatarFallback>
-              </Avatar>
-            </SkeletonCircle>
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">
-                <SkeletonLine className="w-28">{person.name}</SkeletonLine>
-              </p>
-              <p className="ak-ink-70">
-                <SkeletonLine className="w-20">{person.role}</SkeletonLine>
-              </p>
-            </div>
-          </div>
-        ))}
-      </Skeleton>
-      <Button
-        $lightnessPush
-        disabled={loading}
-        // Keep the focus on the button while the list loads.
-        accessibleWhenDisabled
-        onClick={() => setLoading(true)}
-        className="justify-self-start"
+      <section
+        aria-label="Team"
+        aria-busy={loading}
+        className="grid w-64 max-w-full gap-5 text-sm"
       >
-        Reload
-      </Button>
-    </section>
+        <Skeleton loading={loading} className="grid gap-4">
+          {people.map((person) => (
+            <div key={person.name} className="flex items-center gap-3">
+              {/* The placeholder has the size of the avatar, so nothing moves
+                  when the data comes. */}
+              <SkeletonCircle className="size-10 shrink-0">
+                <Avatar $layer="brand" $size={10}>
+                  {person.photo && (
+                    <AvatarImage {...getPhoto(person.photo, 40)} />
+                  )}
+                  <AvatarFallback>{person.initials}</AvatarFallback>
+                </Avatar>
+              </SkeletonCircle>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">
+                  <SkeletonLine className="w-28">{person.name}</SkeletonLine>
+                </p>
+                <p className="ak-ink-70">
+                  <SkeletonLine className="w-20">{person.role}</SkeletonLine>
+                </p>
+              </div>
+            </div>
+          ))}
+        </Skeleton>
+        <Button
+          $lightnessPush
+          disabled={loading}
+          // Keep the focus on the button while the list loads.
+          accessibleWhenDisabled
+          onClick={() => setLoading(true)}
+          className="justify-self-start"
+        >
+          Reload
+        </Button>
+      </section>
+    </>
   );
 }

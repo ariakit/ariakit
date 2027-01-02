@@ -1,4 +1,5 @@
 {
   "title": "Color from a Name",
-  "description": "Avatars with initials where a small function turns each name into one of seven values of $hue, so a person has the same color on every page without saved data. Use it when people have no photo and no color of their own, instead of the main Avatar, where the data has the hue."
+  "description": "Avatars with initials where a small function turns each name into one of seven values of $hue, so a person has the same color on every page without saved data. Use it when people have no photo and no color of their own, instead of the main Avatar, where the data has the hue.",
+  "width": "18rem"
 }

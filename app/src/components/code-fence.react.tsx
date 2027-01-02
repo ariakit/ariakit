@@ -7,23 +7,35 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import {
+  ButtonLabel,
+  ButtonSlot,
+} from "@ariakit/ui/components/button.ariakit.react";
 import { CopyButton } from "@ariakit/ui/components/copy-button.ariakit.react";
+import { IconChevronUp } from "@tabler/icons-react";
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import useLocalStorageState from "use-local-storage-state";
 import { appNavLinkProps } from "#app/components/app-navigation.react.tsx";
-import { CrosshairBox } from "#app/components/crosshair.react.tsx";
+import { Crosshair, CrosshairBox } from "#app/components/crosshair.react.tsx";
 import { FileIcon } from "#app/components/file-icon.react.tsx";
 import type { FileIconData } from "#app/lib/file-icons.ts";
 import type { CodeBlockProps } from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 import {
   CodeBlock,
   CodeBlockCode,
+  CodeBlockCollapse,
   CodeBlockPanel,
   CodeBlockTab,
   CodeBlockTabList,
   CodeBlockTitle,
 } from "#app/plus/ui/components/code-block.ariakit.react.tsx";
+
+/**
+ * The lines that a block shows before people expand it. Most code on the site
+ * is shorter, and this many lines fit on the screen of a small laptop.
+ */
+const MAX_LINES = 28;
 
 /** The code of one fence, highlighted at build time. */
 export interface CodeFenceFile {
@@ -48,6 +60,7 @@ export interface CodeFenceCommand {
   text: string;
 }
 
+/** `maxLines` replaces the default of 28 lines. */
 export type CodeFenceProps =
   | { kind: "code"; file: CodeFenceFile; maxLines?: number }
   | { kind: "tabs"; files: CodeFenceFile[]; maxLines?: number }
@@ -61,15 +74,42 @@ export interface CodeBoxProps extends CodeBlockProps {
   action?: ReactNode;
 }
 
+// A box of its own under the code, which is all button. It shares a line with
+// the box of the code.
+const collapseBox = (
+  <CodeBlockCollapse
+    // In forced colors, it draws a line in place of the crosshairs.
+    data-crosshair-box
+    $rounded="none"
+    $forceRounded
+    $border={false}
+    $lighten={false}
+    className="relative min-h-12 w-full items-center justify-center"
+  >
+    <ButtonLabel>Show fewer lines</ButtonLabel>
+    <ButtonSlot>
+      <IconChevronUp aria-hidden />
+    </ButtonSlot>
+    <Crosshair />
+  </CodeBlockCollapse>
+);
+
 /**
  * A code block in a square box with a crosshair on each corner. The box is the
  * edge of the code, so the block has none. Its header has no line. Code that
- * scrolls fades out under it. See code-box.css.
+ * scrolls fades out under it. Under expanded code, the button that shows fewer
+ * lines is a second box. See code-box.css.
  */
 export function CodeBox({ action, children, ...props }: CodeBoxProps) {
   return (
     <CrosshairBox data-code-box className="w-full">
-      <CodeBlock $rounded="none" $border={false} $p="none" {...props}>
+      <CodeBlock
+        $rounded="none"
+        $border={false}
+        $p="none"
+        collapse={collapseBox}
+        {...props}
+      >
         {children}
         {action && <div data-code-action>{action}</div>}
       </CodeBlock>
@@ -178,7 +218,7 @@ function CodeTabs({
 
 function FilesFence({
   files,
-  maxLines,
+  maxLines = MAX_LINES,
 }: Extract<CodeFenceProps, { kind: "tabs" }>) {
   const tabs = files.map((file, index) => {
     return { id: `${index}`, label: file.title, icon: file.icon, file };
@@ -229,7 +269,7 @@ export function CodeFence(props: CodeFenceProps) {
   if (props.kind === "tabs") {
     return <FilesFence {...props} />;
   }
-  const { file, maxLines } = props;
+  const { file, maxLines = MAX_LINES } = props;
   if (!file.title) {
     return (
       <CodeBox maxLines={maxLines}>

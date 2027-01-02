@@ -1,4 +1,5 @@
 {
   "title": "Team Logo on a Photo",
-  "description": "Contacts whose Avatar has the logo of their company in an AvatarSlot, as an icon or as one letter with $kind=\"text\". $rounded gives the logo a square shape with small corners, so it does not look like a status. Use it when people come from different teams, companies, or apps, and the text next to them says which one."
+  "description": "Contacts whose Avatar has the logo of their company in an AvatarSlot, as an icon or as one letter with $kind=\"text\". $rounded gives the logo a square shape with small corners, so it does not look like a status. Use it when people come from different teams, companies, or apps, and the text next to them says which one.",
+  "width": "16rem"
 }

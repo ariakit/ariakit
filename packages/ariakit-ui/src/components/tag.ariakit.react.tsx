@@ -96,7 +96,7 @@ export interface TagControlProps
  * <TagControl
  *   start={
  *     <InputSlot aria-hidden>
- *       <FilterIcon />
+ *       <IconFilter />
  *     </InputSlot>
  *   }
  * >
@@ -223,7 +223,7 @@ export interface TagRemoveProps
  * @example
  * <Tag
  *   value="travel"
- *   remove={{ $lightnessOffset: true, children: <XIcon /> }}
+ *   remove={{ $lightnessOffset: true, children: <IconX aria-hidden /> }}
  * />
  */
 export function TagRemove(props: TagRemoveProps) {

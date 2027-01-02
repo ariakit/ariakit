@@ -18,8 +18,9 @@ import {
 } from "@ariakit/ui/components/carousel.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
+import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
+import { IconArrowRight } from "@tabler/icons-react";
 import { cx } from "clava";
-import { ArrowRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ComponentRecipePromptProps } from "#app/components/component-recipe-prompt.react.tsx";
 import { ComponentRecipePrompt } from "#app/components/component-recipe-prompt.react.tsx";
@@ -36,6 +37,7 @@ import {
   PREVIEW_MESSAGE_TYPE,
 } from "#app/lib/preview-embed.ts";
 import { postFrameTheme, postToFrame } from "#app/lib/preview-frames.ts";
+import { TruncatedText } from "#app/plus/ui/components/truncated-text.ariakit.react.tsx";
 
 // A tile draws its example as in a page of this width, in pixels, so the
 // example has the same layout in each size of the tile. A fullscreen preview
@@ -187,19 +189,24 @@ function RecipeTiles({ label, examples }: RecipeTilesProps) {
           >
             <RecipeTilePreview example={example} />
             <div className="flex min-w-0 items-center gap-2 border-t border-(--ak-edge) px-3 py-2 text-sm">
-              <a
-                href={example.href}
-                className={cx(
-                  "min-w-0 truncate font-medium outline-none",
-                  "group-hover/tile:underline group-hover/tile:underline-offset-[0.25em]",
-                  // The link covers the tile. The focus ring is inside it,
-                  // because the row clips what is outside.
-                  "after:absolute after:inset-0 after:-outline-offset-2 after:outline-(--ak-text)",
-                  "focus-visible:after:outline-2",
-                )}
-              >
-                {example.title}
-              </a>
+              {/* Below the title, the tooltip doesn't cover the preview. */}
+              <Tooltip text={example.title} placement="bottom" fitViewport>
+                <a
+                  href={example.href}
+                  className={cx(
+                    "min-w-0 font-medium outline-none",
+                    "group-hover/tile:underline group-hover/tile:underline-offset-[0.25em]",
+                    // The link covers the tile. The focus ring is inside it,
+                    // because the row clips what is outside.
+                    "after:absolute after:inset-0 after:-outline-offset-2 after:outline-(--ak-text)",
+                    "focus-visible:after:outline-2",
+                  )}
+                >
+                  <TruncatedText className="block truncate">
+                    {example.title}
+                  </TruncatedText>
+                </a>
+              </Tooltip>
               {example.plus && <PlusBadge className="ms-auto flex-none" />}
             </div>
           </li>
@@ -210,6 +217,8 @@ function RecipeTiles({ label, examples }: RecipeTilesProps) {
 }
 
 export interface ComponentRecipesProps extends ComponentRecipePromptProps {
+  /** The title of the section, which the table of contents also shows. */
+  heading: string;
   /** The path of the recipe page. */
   recipeHref: string;
   examples: RecipeExample[];
@@ -220,6 +229,7 @@ export interface ComponentRecipesProps extends ComponentRecipePromptProps {
  * prompt for an agent, and a command. See component-recipes.css for the layout.
  */
 export function ComponentRecipes({
+  heading,
   recipeHref,
   examples,
   ...props
@@ -228,7 +238,7 @@ export function ComponentRecipes({
   return (
     <>
       <Prose className="col-[content]">
-        <Heading render={<h2 />}>{title} recipes</Heading>
+        <Heading render={<h2 />}>{heading}</Heading>
         <p className="ak-ink-70 text-pretty">
           Tell your agent what you need, and it adapts one of these to your app.
           Or add one yourself with a single command.
@@ -251,7 +261,7 @@ export function ComponentRecipes({
         >
           <ButtonLabel>All recipes</ButtonLabel>
           <ButtonSlot>
-            <ArrowRightIcon />
+            <IconArrowRight aria-hidden />
           </ButtonSlot>
         </Button>
       </div>

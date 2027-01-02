@@ -16,7 +16,7 @@ import {
   InputField,
   InputLabel,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { UserPlusIcon } from "lucide-react";
+import { IconUserPlus } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 export default function Example() {
@@ -30,7 +30,7 @@ export default function Example() {
           {/* The slot is two text rows tall, so it spans the title and the
               first line of the description. */}
           <DialogHeaderSlot $layer="brand" $size="xl" $rowSpan={2}>
-            <UserPlusIcon />
+            <IconUserPlus aria-hidden />
           </DialogHeaderSlot>
           <DialogHeaderContent>
             <DialogHeading $size="md">Invite to Acme</DialogHeading>

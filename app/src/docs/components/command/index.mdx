@@ -1,8 +1,10 @@
 ---
 title: Command
-icon: command
+icon: keyboard
 abstract: true
 ---
+
+import CommandRoleDetail from "#app/components/drawing/command/role-detail.react.tsx";
 
 ## When to use it
 
@@ -39,7 +41,11 @@ The `disabled` prop works on any element, also on a `div`. With `accessibleWhenD
 
 ## Accessibility
 
-- **Role:** set the `role` when the element doesn’t have the right one by itself, because screen readers use it to say what the element is.
-- **State:** set the state that the role needs, such as `aria-checked` for a switch.
-- **Keyboard:** people reach the element with the Tab key, and press it with Enter or Space. If the role needs other keys, such as the arrow keys, they are up to you.
+People reach the element with the Tab key, and press it with Enter or Space. But a `div` has no role and no state, so a screen reader only knows them when you set them. Turn each one off to see what people hear without it. Each screen reader has its own words and order.
+
+<CommandRoleDetail client:visible />
+
+- **Role:** set the `role` when the element doesn’t have the right one by itself.
+- **State:** set the state that the role needs, such as `aria-checked` for a switch. Without it, screen readers say that the switch is off.
+- **Other keys:** if the role needs other keys, such as the arrow keys, they are up to you.
 - **Name:** the text of the element is its name. If it has only an icon, add an `aria-label`.

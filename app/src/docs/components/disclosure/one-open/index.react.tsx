@@ -12,7 +12,7 @@ import {
   disclosureContent,
   disclosureContentBody,
 } from "@ariakit/ui/styles/disclosure";
-import { ChevronDownIcon } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useState } from "react";
 
 const sections = [
@@ -65,7 +65,7 @@ export default function Example() {
                     $position: "end",
                   })}
                 >
-                  <ChevronDownIcon />
+                  <IconChevronDown aria-hidden />
                 </span>
               </Disclosure>
             </h3>

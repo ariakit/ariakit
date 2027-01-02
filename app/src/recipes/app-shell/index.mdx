@@ -1,13 +1,20 @@
 ---
 title: App Shell
 category: layout
-icon: panels-top-left
+icon: layout-sidebar
 ---
 
+import ShellAnatomyFigure from "#app/components/drawing/app-shell/anatomy-figure.react.tsx";
 import BarSpaceDetail from "#app/components/drawing/app-shell/bar-space.react.tsx";
 import CenteredColumnFigure from "#app/components/drawing/app-shell/centered-column.react.tsx";
 import NestingFigure from "#app/components/drawing/app-shell/nesting.react.tsx";
 import PageLinesSpread from "#app/components/drawing/app-shell/page-lines.react.tsx";
+
+## Anatomy
+
+A page needs only `Shell`, `ShellMain`, and `ShellMainBody`. Add the bars and the sidebars that you want. Pick a part to see what it’s for and what its main props set.
+
+<ShellAnatomyFigure client:visible />
 
 ## Centered on the window, not on what’s left
 

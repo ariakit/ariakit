@@ -1,9 +1,11 @@
 ---
 title: Truncated Text
 category: content
-icon: ellipsis
+icon: dots-circle-horizontal
 plus: true
 ---
+
+import FadeDetail from "#app/components/drawing/truncated-text/fade-detail.react.tsx";
 
 ## Only cut-off text gets a tooltip
 
@@ -32,6 +34,8 @@ This tooltip shows the rest of a text on the page, not a label. So it has the co
 An ellipsis takes the place of letters that would still fit. With `$fade`, the end of the line fades out. The fade is about two letters wide, and never wider than the part that’s cut off. So it shrinks to nothing as the text gets its room back.
 
 Use it for text on one line. The fade covers everything that the element paints, so set it on the text in a control, such as a `ButtonLabel`. On the control itself, it would also fade the background and the focus ring.
+
+<FadeDetail client:visible />
 
 ## Text can move to show its end
 

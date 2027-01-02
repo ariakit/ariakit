@@ -1,6 +1,6 @@
 ---
 title: Tab
-icon: folder-closed
+icon: folder
 examples:
   - tabs/closable
   - tabs/segmented
@@ -10,9 +10,21 @@ examples:
   - tabs/scrolling
 ---
 
+import TabAnatomyFigure from "#app/components/drawing/tab/anatomy-figure.react.tsx";
+import TabCompareSpread from "#app/components/drawing/tab/compare-spread.react.tsx";
+import TabKeysDetail from "#app/components/drawing/tab/keys-detail.react.tsx";
+
+## Anatomy
+
+The `TabProvider` holds the selected tab, and each `TabPanel` belongs to one `Tab`. Pick a part to see what it’s for.
+
+<TabAnatomyFigure client:visible />
+
 ## When to use it
 
-Use tabs to show one of several panels in the same place, such as the parts of a settings page. People see only one panel at a time, so when they have to compare the panels, show them all on the page instead.
+Use tabs to show one of several panels in the same place, such as the parts of a settings page. People see only one panel at a time, so when they have to compare the panels, show them side by side instead.
+
+<TabCompareSpread client:visible />
 
 For complete examples, such as tabs that scroll or tabs that close, see the [Tabs](/react/recipes/tabs/) recipe.
 
@@ -60,7 +72,10 @@ One panel is enough here, because the router changes its content. With `selectOn
 
 ## Accessibility
 
+The Tab key goes to the selected tab, and then to the first control in its panel, or to the panel itself when it has none. The Left and Right arrow keys move between the tabs, and Home and End go to the first and the last one. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<TabKeysDetail client:visible />
+
 - **Name:** give `TabList` an `aria-label` that says what the tabs are about.
-- **Keyboard:** the Tab key goes to the selected tab, and then to the first control in its panel, or to the panel itself when it has none. The Left and Right arrow keys move between the tabs, and Home and End go to the first and the last one.
 - **Disabled tabs:** people can still reach a disabled tab with the arrow keys, but it doesn’t show its panel.
 - **Other controls:** a tab list can only hold tabs. Put other controls, such as a button that adds a tab, next to `TabList` and not in it.

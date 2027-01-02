@@ -1,0 +1,4 @@
+{
+  "title": "Follow-Up Field",
+  "description": "A form that cancels a plan, with a RadioGroup of reasons and a text field whose label asks a question about the checked reason. The field is always in its place, so nothing moves when the choice changes, and each reason keeps its own answer. It comes after the group, not inside it, so the arrow keys stay on the radios and Tab moves into the field. Use it when a choice in a conventional form leads to one more question."
+}

@@ -39,7 +39,7 @@ import {
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Kbd } from "@ariakit/ui/components/kbd.ariakit.react";
-import * as icons from "lucide-react";
+import * as icons from "@tabler/icons-react";
 import {
   Example,
   ExampleGrid,
@@ -272,7 +272,7 @@ export default function ComboboxExamples() {
             <ComboboxPopover>
               <ComboboxItem value="New file">
                 <ComboboxItemSlot>
-                  <FilePlus />
+                  <IconFilePlus aria-hidden />
                 </ComboboxItemSlot>
                 <ComboboxItemContent>
                   <ComboboxItemLabel>New file</ComboboxItemLabel>
@@ -283,7 +283,7 @@ export default function ComboboxExamples() {
               </ComboboxItem>
               <ComboboxItem value="Share">
                 <ComboboxItemSlot>
-                  <Share2 />
+                  <IconShare aria-hidden />
                 </ComboboxItemSlot>
                 <ComboboxItemContent>
                   <ComboboxItemLabel>Share</ComboboxItemLabel>
@@ -305,7 +305,7 @@ export default function ComboboxExamples() {
             <ComboboxPopover {...openListProps}>
               <ComboboxItem value="New file" aria-keyshortcuts="Meta+N">
                 <ComboboxItemSlot>
-                  <icons.FilePlus />
+                  <icons.IconFilePlus aria-hidden />
                 </ComboboxItemSlot>
                 <ComboboxItemContent>
                   <ComboboxItemLabel>New file</ComboboxItemLabel>
@@ -316,7 +316,7 @@ export default function ComboboxExamples() {
               </ComboboxItem>
               <ComboboxItem value="Share">
                 <ComboboxItemSlot>
-                  <icons.Share2 />
+                  <icons.IconShare aria-hidden />
                 </ComboboxItemSlot>
                 <ComboboxItemContent>
                   <ComboboxItemLabel>Share</ComboboxItemLabel>
@@ -541,13 +541,13 @@ export default function ComboboxExamples() {
           <ComboboxProvider open>
             <ComboboxField>
               <ComboboxSelectLabel>Framework</ComboboxSelectLabel>
-              <ComboboxSelect icon={<Atom />} />
+              <ComboboxSelect icon={<IconAtom aria-hidden />} />
             </ComboboxField>
             <ComboboxPopover>
-              <ComboboxItem value="React" icon={<Atom />} checkmark="after" />
-              <ComboboxItem value="Solid" icon={<Hexagon />} checkmark="after" />
-              <ComboboxItem value="Vue" icon={<Triangle />} checkmark="after" />
-              <ComboboxItem value="Svelte" icon={<Flame />} checkmark="after" disabled />
+              <ComboboxItem value="React" icon={<IconAtom aria-hidden />} checkmark="after" />
+              <ComboboxItem value="Solid" icon={<IconHexagon aria-hidden />} checkmark="after" />
+              <ComboboxItem value="Vue" icon={<IconTriangle aria-hidden />} checkmark="after" />
+              <ComboboxItem value="Svelte" icon={<IconFlame aria-hidden />} checkmark="after" disabled />
             </ComboboxPopover>
           </ComboboxProvider>
         `}
@@ -556,27 +556,27 @@ export default function ComboboxExamples() {
           <ComboboxProvider open defaultSelectedValue="React">
             <ComboboxField className="w-full items-start">
               <ComboboxSelectLabel>Framework</ComboboxSelectLabel>
-              <ComboboxSelect icon={<icons.Atom />} />
+              <ComboboxSelect icon={<icons.IconAtom aria-hidden />} />
             </ComboboxField>
             <ComboboxPopover {...openListProps}>
               <ComboboxItem
                 value="React"
-                icon={<icons.Atom />}
+                icon={<icons.IconAtom aria-hidden />}
                 checkmark="after"
               />
               <ComboboxItem
                 value="Solid"
-                icon={<icons.Hexagon />}
+                icon={<icons.IconHexagon aria-hidden />}
                 checkmark="after"
               />
               <ComboboxItem
                 value="Vue"
-                icon={<icons.Triangle />}
+                icon={<icons.IconTriangle aria-hidden />}
                 checkmark="after"
               />
               <ComboboxItem
                 value="Svelte"
-                icon={<icons.Flame />}
+                icon={<icons.IconFlame aria-hidden />}
                 checkmark="after"
                 disabled
               />
@@ -634,13 +634,16 @@ export default function ComboboxExamples() {
         title="Chevron first"
         description="The chevron starts the row, and the icon moves after the value."
         code={`
-          <ComboboxSelect chevron="before" icon={<Layers />} />
+          <ComboboxSelect chevron="before" icon={<IconStack2 aria-hidden />} />
         `}
       >
         <div className="flex flex-col items-start gap-2">
           <ComboboxProvider defaultSelectedValue="Status">
             <ComboboxSelectLabel>Group by</ComboboxSelectLabel>
-            <ComboboxSelect chevron="before" icon={<icons.Layers />} />
+            <ComboboxSelect
+              chevron="before"
+              icon={<icons.IconStack2 aria-hidden />}
+            />
             <ComboboxPopover>
               <ComboboxItem value="Status" checkmark="before" />
               <ComboboxItem value="Owner" checkmark="before" />
@@ -654,13 +657,16 @@ export default function ComboboxExamples() {
         title="Without chevron"
         description="A select with no chevron. A leading icon still shows that the control opens a list."
         code={`
-          <ComboboxSelect chevron={false} icon={<ArrowUpDown />} />
+          <ComboboxSelect chevron={false} icon={<IconArrowsSort aria-hidden />} />
         `}
       >
         <div className="flex flex-col items-start gap-2">
           <ComboboxProvider defaultSelectedValue="Newest">
             <ComboboxSelectLabel>Sort by</ComboboxSelectLabel>
-            <ComboboxSelect chevron={false} icon={<icons.ArrowUpDown />} />
+            <ComboboxSelect
+              chevron={false}
+              icon={<icons.IconArrowsSort aria-hidden />}
+            />
             <ComboboxPopover>
               <ComboboxItem value="Newest" checkmark="before" />
               <ComboboxItem value="Oldest" checkmark="before" />
@@ -825,7 +831,7 @@ export default function ComboboxExamples() {
         title="Select error with another icon"
         description="A lock icon replaces the alert icon of a select error. The icon has a label, but the error hides its icon from screen readers, so the select reads only the error text."
         code={`
-          <ComboboxError icon={<Lock aria-label="Locked" />}>…</ComboboxError>
+          <ComboboxError icon={<IconLock aria-label="Locked" />}>…</ComboboxError>
         `}
       >
         <ComboboxProvider defaultSelectedValue="Free">
@@ -838,7 +844,7 @@ export default function ComboboxExamples() {
             />
             <ComboboxError
               id="select-error-icon-error"
-              icon={<icons.Lock aria-label="Locked" />}
+              icon={<icons.IconLock aria-label="Locked" />}
             >
               Only an owner can change the plan.
             </ComboboxError>
@@ -1220,10 +1226,10 @@ export default function ComboboxExamples() {
         description="Custom icons and sizes on the trigger and selected items. Empty check slots keep the labels aligned."
         code={`
           <ComboboxSelectArrow $size="xl" style={{ width: 32, height: 24 }}>
-            <ChevronsUpDownIcon />
+            <IconSelector aria-hidden />
           </ComboboxSelectArrow>
           <ComboboxItemCheck $size="xl" style={{ width: 32, height: 24 }}>
-            <CircleCheckIcon />
+            <IconCircleCheck aria-hidden />
           </ComboboxItemCheck>
         `}
       >

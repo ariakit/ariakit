@@ -43,10 +43,14 @@ import {
   getSliderLimits,
   getSliderMarks,
   getSliderRatio,
+  getSliderStepCount,
   getSliderValueAt,
 } from "../utils/slider-value.ts";
 
 type NativeInputProps = ak.RoleProps<"input">;
+
+/** The most steps that a slider can have to show its marks by default. */
+const MAX_DEFAULT_MARK_STEPS = 20;
 
 type SliderThumbName = "start" | "end";
 
@@ -345,6 +349,17 @@ function SliderInput(props: SliderInputProps) {
   );
 }
 
+/**
+ * Returns the marks that a slider has without a `marks` prop. Lines for many
+ * steps would be too close to each other to help people find a value.
+ */
+function getDefaultMarks(limits: SliderLimits): SliderPartsProps["marks"] {
+  const steps = getSliderStepCount(limits);
+  if (steps < 1) return false;
+  if (steps > MAX_DEFAULT_MARK_STEPS) return false;
+  return {};
+}
+
 /** The parts that `Slider` and `SliderRange` draw under their inputs. */
 export interface SliderPartsProps extends Omit<
   VariantProps<typeof slider>,
@@ -352,9 +367,11 @@ export interface SliderPartsProps extends Omit<
 > {
   /**
    * Marks for the steps of the slider: `SliderMarks` props, or a custom
-   * element.
+   * element. A slider with 20 steps or fewer shows a ruler by default. Use
+   * `false` to remove it. With more steps, or with `step="any"`, pass the props
+   * to show marks.
    */
-  marks?: React.ReactElement | SliderMarksProps;
+  marks?: React.ReactElement | SliderMarksProps | false;
   /** Custom track element or props to render a `SliderTrack`. */
   track?: React.ReactElement<SliderTrackProps> | SliderTrackProps;
   /** Custom fill element or props to render a `SliderFill`. */
@@ -381,7 +398,7 @@ function SliderBase({
   limits,
   start,
   end,
-  marks,
+  marks = getDefaultMarks(limits),
   track,
   fill,
   thumb,
@@ -428,7 +445,8 @@ export interface SliderProps extends NativeInputProps, SliderPartsProps {}
  * `step`, and calls `onChange` while the value changes. An arrow key moves the
  * value by one step, and with Shift by a tenth of the range. Name the input
  * with `aria-label` or a label element. In a `SliderField`, the field has the
- * value, the limits, the id, and the label.
+ * value, the limits, the id, and the label. With 20 steps or fewer, it has a
+ * mark for each step, which `marks` changes or removes.
  * @example
  * <Slider aria-label="Volume" defaultValue={40} />
  * @example
@@ -439,6 +457,9 @@ export interface SliderProps extends NativeInputProps, SliderPartsProps {}
  *   value={radius}
  *   onChange={(event) => setRadius(event.currentTarget.valueAsNumber)}
  * />
+ * @example
+ * // A few steps without marks.
+ * <Slider aria-label="Columns" min={1} max={4} marks={false} />
  * @example
  * // A tall pin with a hole, over a ruler.
  * <Slider
@@ -520,7 +541,8 @@ export interface SliderRangeProps
  * props of an input that both share, such as `min`, `max`, `step`, and
  * `disabled`, go on the component, and the ones of each input go in `start` and
  * `end`. Give each input a name with `aria-label`. In a `SliderField`, the
- * value of the field must be an array.
+ * value of the field must be an array. Like `Slider`, it has marks by default
+ * with 20 steps or fewer.
  * @example
  * <SliderRange
  *   max={600}
@@ -694,9 +716,10 @@ export interface SliderMarksProps
 
 /**
  * Renders the marks of a slider, as a ruler under its track or as dots in it.
- * They go through the `marks` prop of `Slider`. Leave enough room for the
- * lines: a hundred of them need a slider of about 25rem. Use dots for a few
- * steps.
+ * They go through the `marks` prop of `Slider`, which shows a ruler by default
+ * for 20 steps or fewer. Leave enough room for the lines: a hundred of them
+ * need a slider of about 25rem. Dots fit a few steps in a track that is thicker
+ * than they are.
  * @example
  * <Slider
  *   aria-label="Length"
