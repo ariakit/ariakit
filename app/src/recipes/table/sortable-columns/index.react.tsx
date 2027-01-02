@@ -202,9 +202,10 @@ function formatDate(date: string) {
   return dateFormat.format(new Date(date));
 }
 
+// Only a status that people have to act on has a color, so it stands out.
 const statusLayers = {
-  Succeeded: "success",
-  Refunded: "brand",
+  Succeeded: undefined,
+  Refunded: undefined,
   Failed: "danger",
   Uncaptured: "warning",
 } as const;

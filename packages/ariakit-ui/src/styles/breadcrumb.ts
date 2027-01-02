@@ -5,6 +5,7 @@ import { getGapLength, getSpacingValue } from "../utils/styles.ts";
 import { button, buttonLabel, buttonSlot } from "./button.ts";
 import { controlSeparator } from "./control.ts";
 import type { hover } from "./hover.ts";
+import "./scroller.ts";
 
 /**
  * A navigation region for a trail of steps. Long trails wrap. With `$scroll`,
@@ -22,6 +23,8 @@ export const breadcrumb = cv({
      * has all the room it needs. An element around the trail that is a flex
      * item needs `min-w-0`, or it grows with the trail, and nothing scrolls.
      */
+    // The CSS of this class applies ui-scroller. The import of scroller.ts
+    // brings scroller.css along when the files are copied.
     $scroll: "ui-breadcrumb--scroll",
     /**
      * Sets the space between steps. Numbers scale the spacing token. By

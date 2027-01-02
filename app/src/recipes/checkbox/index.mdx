@@ -8,6 +8,7 @@ components: [checkbox]
 import CardHeardDetail from "#app/components/drawing/checkbox/card-heard-detail.react.tsx";
 import ChipDetail from "#app/components/drawing/checkbox/chip-detail.react.tsx";
 import CheckboxFieldAnatomyFigure from "#app/components/drawing/checkbox/field-anatomy-figure.react.tsx";
+import SwitchDetail from "#app/components/drawing/checkbox/switch-detail.react.tsx";
 
 ## Anatomy
 
@@ -72,7 +73,9 @@ What the chips change can move them too. In the Filter Chips example, the list k
 
 Set `$mark="switch"` on a `Checkbox`, a `CheckboxField`, or a `CheckboxCard` to draw a switch, which also gets the `switch` role. A card draws it in its `CheckboxCardCheck`. The place of the thumb shows the state, and so does the fill of the track.
 
-People expect a switch to work at once, like a light. If they have to save a form first, use a checkbox. A switch has no mixed state, so also use a checkbox for that.
+A switch has no mixed state, so use a checkbox for that. People also expect a switch to work at once, like a light. If they have to save a form first, use a checkbox.
+
+<SwitchDetail client:visible />
 
 ## Accessibility
 

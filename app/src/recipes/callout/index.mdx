@@ -4,6 +4,7 @@ category: content
 icon: info
 ---
 
+import CalloutEmphasisDetail from "#app/components/drawing/callout/emphasis-detail.react.tsx";
 import CalloutHeardDetail from "#app/components/drawing/callout/heard-detail.react.tsx";
 import CalloutIconDetail from "#app/components/drawing/callout/icon-detail.react.tsx";
 
@@ -26,6 +27,10 @@ The five types are the ones of the alerts on GitHub:
 - **Caution:** it says what can go wrong with an action.
 
 The type sets the icon, the title, and one color for the box, its edge, the icon, and the title. The text of the body keeps the color of the page. Without a type, the callout is gray, with no icon and no title. For a stronger box, `$kind="solid"` fills it with the color.
+
+A page with many callouts hides the one that matters. Use one or two for what matters most, such as a risk, and write the other notes as plain paragraphs.
+
+<CalloutEmphasisDetail client:visible />
 
 ## Accessibility
 

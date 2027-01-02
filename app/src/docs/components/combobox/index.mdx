@@ -11,6 +11,7 @@ examples:
 
 import ComponentExample from "#app/components/component-example.astro";
 import ComboboxAnatomyFigure from "#app/components/drawing/combobox/anatomy-figure.react.tsx";
+import EmptyDetail from "#app/components/drawing/combobox/empty-detail.react.tsx";
 import ComboboxKeysDetail from "#app/components/drawing/combobox/keys-detail.react.tsx";
 import P1, { source as s1 } from "./filtering/preview.astro";
 import P2, { source as s2 } from "./select/preview.astro";
@@ -39,7 +40,9 @@ The list in the example always shows the same items, so the input has `autoCompl
 
 Here, leave `autoComplete` out. Its default, `list`, tells assistive technologies that the suggestions depend on the text.
 
-When nothing matches, show a message in the popover, because an empty one looks like a mistake.
+When nothing matches, show a message in the popover, because an empty one looks like a mistake. Say which text has no results, and give people a way on, such as a button that shows all the options again. Screen readers have to find that button, so put `aria-hidden` only on the text of the message.
+
+<EmptyDetail client:visible />
 
 With `autoSelect`, the first match becomes active while people type, so Enter picks it. Don’t use it when people can enter their own value, because Enter would replace their text with the first match.
 

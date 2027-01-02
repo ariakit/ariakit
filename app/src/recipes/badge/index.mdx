@@ -6,6 +6,8 @@ icon: tag
 
 import BadgeAnatomyFigure from "#app/components/drawing/badge/anatomy-figure.react.tsx";
 import BadgeCapitalsDetail from "#app/components/drawing/badge/capitals-detail.react.tsx";
+import BadgeStatusDetail from "#app/components/drawing/badge/status-detail.react.tsx";
+import BadgeTagsDetail from "#app/components/drawing/badge/tags-detail.react.tsx";
 
 ## Anatomy
 
@@ -25,11 +27,17 @@ This works in a line of text, such as a heading, when `$size` is a number. In a 
 
 A badge is a gray pill by default, for a status that needs no attention, such as a draft.
 
-- **Tint:** `$layer="success"` gives it a light color, for a list where people look for a status.
+- **Tint:** `$layer="danger"` gives it a light color, for a status that people have to act on, such as an overdue invoice.
 - **Fill:** `$kind="solid"` is the strongest one, such as for “Beta” beside a title, or for a count.
 - **Outline:** `$border` draws a line inside a tinted badge, so its size stays the same. For a badge with only a line, also set `$layer="transparent"` and `$edgeWeight="normal"`.
 
-For tags, such as the topics of a page, `$rounded="md"` makes the corners smaller, so a tag doesn’t look like a status.
+In a list, color only the status that needs attention. Leave the others gray, or write them as plain text. When each status has a color, none of them stands out.
+
+<BadgeStatusDetail client:visible />
+
+For tags, such as the topics of a page, `$rounded="md"` makes the corners smaller, so a tag doesn’t look like a status. Beside a status, also keep the tags gray.
+
+<BadgeTagsDetail client:visible />
 
 ## A slot sets the height
 

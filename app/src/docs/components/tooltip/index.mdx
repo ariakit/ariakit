@@ -13,6 +13,7 @@ examples:
 import ComponentExample from "#app/components/component-example.astro";
 import TooltipAnatomyFigure from "#app/components/drawing/tooltip/anatomy-figure.react.tsx";
 import TooltipFocusDetail from "#app/components/drawing/tooltip/focus-detail.react.tsx";
+import TooltipRuleDetail from "#app/components/drawing/tooltip/rule-detail.react.tsx";
 import P1, { source as s1 } from "./disabled-button/preview.astro";
 
 ## Anatomy
@@ -23,7 +24,9 @@ The `TooltipProvider` holds the state, and connects the anchor to the tooltip. T
 
 ## When to use it
 
-Use a `Tooltip` for a short hint that people can do without, such as the name of an icon button. Touch screens have no hover, so put everything that people need on the page instead.
+Use a `Tooltip` for a short hint that people can do without, such as the name of an icon button. Touch screens have no hover, so put everything that people need on the page instead, such as the rule for a new password.
+
+<TooltipRuleDetail client:visible />
 
 People can’t reach a link or a button in a tooltip with the keyboard. For content with controls, use a `Hovercard` or a `Popover`.
 

@@ -104,9 +104,10 @@ function getInitials(name: string) {
     .join("");
 }
 
+// Only a status that people have to act on has a color, so it stands out.
 const statusLayers = {
-  Active: "success",
-  Invited: "brand",
+  Active: undefined,
+  Invited: undefined,
   Suspended: "danger",
 } as const;
 

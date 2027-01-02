@@ -12,6 +12,7 @@ examples:
 ---
 
 import RadioAnatomyFigure from "#app/components/drawing/radio/anatomy-figure.react.tsx";
+import ChoiceDetail from "#app/components/drawing/radio/choice-detail.react.tsx";
 import RadioKeysDetail from "#app/components/drawing/radio/keys-detail.react.tsx";
 
 ## Anatomy
@@ -22,7 +23,11 @@ The `RadioProvider` holds the value, and the `RadioGroup` gives the radios one n
 
 ## When to use it
 
-Use a group of `Radio` buttons when people pick one of a few options, and it helps to see all of them at once, such as the size of a shirt. When there are many options, a `ComboboxSelect` takes less space. When people can pick any number of them, use a [Checkbox](/react/components/checkbox/) for each one.
+Use a group of `Radio` buttons when people pick one of a few options, and it helps to see all of them at once, such as the size of a shirt. When there are many options, a `ComboboxSelect` takes less space.
+
+When people can pick more than one of them, use a [Checkbox](/react/components/checkbox/) for each one.
+
+<ChoiceDetail client:visible />
 
 For complete examples, such as cards or a segmented control, see the [Radio recipe](/react/recipes/radio/).
 

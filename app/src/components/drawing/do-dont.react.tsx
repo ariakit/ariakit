@@ -30,6 +30,11 @@ interface DoDontCase {
 
 export interface DoDontDrawingProps {
   label: string;
+  /**
+   * Whether the drawing goes from one gutter of main to the other, for scenes
+   * that need more room. Its file name then needs the Spread suffix.
+   */
+  full?: boolean;
   do: DoDontCase;
   dont: DoDontCase;
 }
@@ -44,9 +49,9 @@ export interface DoDontDrawingProps {
  *   dont={{ text: "Nothing stands out.", children: <Scene filled /> }}
  * />
  */
-export function DoDontDrawing({ label, ...cases }: DoDontDrawingProps) {
+export function DoDontDrawing({ label, full, ...cases }: DoDontDrawingProps) {
   return (
-    <Drawing label={label}>
+    <Drawing label={label} full={full}>
       <DrawingBox className="@container/do-dont">
         <div className="grid divide-y divide-(--ak-edge) @[37rem]/do-dont:grid-cols-2 @[37rem]/do-dont:divide-x @[37rem]/do-dont:divide-y-0">
           {(["do", "dont"] as const).map((key) => (
@@ -65,7 +70,12 @@ interface CaseProps extends DoDontCase {
 function Case({ verdict, text, children }: CaseProps) {
   const { name, layer, icon } = verdicts[verdict];
   return (
-    <div data-verdict={verdict} className="grid min-w-0 grid-rows-[1fr_auto]">
+    // The two cases share their rows, so the lines above the texts are one line,
+    // also when one text is longer.
+    <div
+      data-verdict={verdict}
+      className="row-span-2 grid min-w-0 grid-rows-subgrid"
+    >
       <div
         role="group"
         aria-label={name}
