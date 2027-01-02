@@ -17,7 +17,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3972227948
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3974550181
   // https://github.com/ariakit/ariakit/issues/7466
-  test("page @visual", async ({ page, visual }) => {
+  test("page @visual @visual-firefox", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({
         page,

@@ -12,7 +12,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // A scrolled strip fades its tabs behind both scroll buttons, and the panel
   // keeps its round corners, which the fades keep clear. The start corner,
   // square under the selected first tab at rest, opens as that tab fades out.
-  test("fades a scrolled strip behind its buttons @visual", async ({
+  test("fades a scrolled strip behind its buttons @visual @visual-safari", async ({
     page,
     visual,
   }) => {
@@ -44,7 +44,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // Without buttons, as on a touch screen, the fade still keeps the start of
   // the strip clear of the round panel corner, so the selected tab fades out
   // before it reaches the corner.
-  test("keeps a strip without buttons clear of the panel corners @visual", async ({
+  test("keeps a strip without buttons clear of the panel corners @visual @visual-safari", async ({
     page,
     visual,
   }) => {

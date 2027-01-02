@@ -12,7 +12,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // The root paints the edge of the navigation, so the edge stays whole while
   // the links and the bar of the current one fade behind the scroll buttons.
   // https://github.com/ariakit/ariakit/issues/8327
-  test("fades the links of a scrolled horizontal navigation @visual", async ({
+  test("fades the links of a scrolled horizontal navigation @visual @visual-safari", async ({
     page,
     visual,
   }) => {

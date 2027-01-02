@@ -18,8 +18,8 @@ const groupTitles = [
   "Shadow without edge",
 ];
 
-// Cover each color scheme and contrast once. Visual tests cover the other
-// combinations.
+// Cover each color scheme and contrast once. Visual tests in Chrome cover the
+// other combinations.
 for (const [colorScheme, contrast] of [
   ["light", "no-preference"],
   ["dark", "more"],

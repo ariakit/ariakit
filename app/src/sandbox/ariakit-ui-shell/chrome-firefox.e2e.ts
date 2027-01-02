@@ -11,8 +11,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
   test.describe("captures", () => {
     test.describe.configure({ timeout: 120_000 });
 
-    // WebKit cannot emulate forced colors. Keep this existing capture in the
-    // two engines that apply the requested media feature.
+    // WebKit cannot emulate forced colors, so this file leaves it out.
     // https://github.com/ariakit/ariakit/issues/7532
     test("blurred header in forced colors @visual", async ({
       page,

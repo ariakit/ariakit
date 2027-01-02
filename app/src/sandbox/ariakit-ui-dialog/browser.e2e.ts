@@ -42,7 +42,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // A dialog covers the viewport with its backdrop, which washes the page
   // behind it, so these capture the viewport.
   for (const { key, box, disclosure, name } of dialogs) {
-    test(`opens the ${name} dialog @visual`, async ({ page, visual }) => {
+    test(`opens the ${name} dialog @visual @visual-safari`, async ({
+      page,
+      visual,
+    }) => {
       await forEachColorScheme(page, async (colorScheme) => {
         await page
           .getByRole("article", { name: box })
