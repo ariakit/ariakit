@@ -1,5 +1,9 @@
 # @ariakit/react-utils
 
+## 0.2.12
+
+- Updated dependencies: `@ariakit/utils@0.2.6`, `@ariakit/store@0.1.15`
+
 ## 0.2.11
 
 ### Component tests in jsdom and happy-dom

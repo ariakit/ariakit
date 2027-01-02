@@ -1,5 +1,46 @@
 # @ariakit/react
 
+## 0.4.47
+
+### `data-placement` attribute on popovers
+
+[`Popover`](https://ariakit.com/reference/popover) and all components built on it, such as [`Menu`](https://ariakit.com/reference/menu) and [`Tooltip`](https://ariakit.com/reference/tooltip), have a `data-placement` attribute with their current placement, such as `bottom-start`. It changes when the popover flips to another side, so you can style each side in CSS without reading the state:
+
+```css
+.popover[data-placement^="top"]:not([data-enter]) {
+  translate: 0 8px;
+}
+```
+
+If your popovers already have a `data-placement` attribute with another value, such as only the side, give it another name, because Ariakit now sets this one.
+
+Thanks to [@DaniGuardiola](https://github.com/DaniGuardiola) and [@ciampo](https://github.com/ciampo) for proposing the feature, and [@benrodrs](https://github.com/benrodrs) for providing a workaround.
+
+### Popover content that lines up with its anchor
+
+The [`shift`](https://ariakit.com/reference/popover#shift) prop also accepts `"content"`. The popover then reaches past its anchor by its own padding and border, so its items line up with the button or the menu item that opens it. Ariakit reads the sizes from your styles, so you don't need a number that matches them, such as `-9`:
+
+```tsx
+<Menu shift="content" />
+```
+
+This applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`Menu`](https://ariakit.com/reference/menu) and [`SelectPopover`](https://ariakit.com/reference/select-popover). The new `--popover-anchor-border-width` CSS variable helps to calculate the width of such a popover.
+
+### Other updates
+
+- Fixed [`Combobox`](https://ariakit.com/reference/combobox) with [`autoSelect="always"`](https://ariakit.com/reference/combobox#autoselect) not activating the first item when it gets focus after the items are ready, such as in a [`Dialog`](https://ariakit.com/reference/dialog) that stays mounted while it's closed, or in any [`Dialog`](https://ariakit.com/reference/dialog) on React 18. Thanks to [@Aarpit688](https://github.com/Aarpit688).
+- Fixed [`Combobox`](https://ariakit.com/reference/combobox) with [`autoSelect`](https://ariakit.com/reference/combobox#autoselect) sometimes moving focus between two Korean IME syllables, which could break the text that the user types. Thanks to [@flex-kwoncheol](https://github.com/flex-kwoncheol).
+- Fixed [`ComboboxPopover`](https://ariakit.com/reference/combobox-popover) with an input inside, such as the search field of a [`ComboboxSelect`](https://ariakit.com/reference/combobox-select), briefly showing all items while it closes with an animation after the user selects a filtered item. The input value is now reset when the animation ends.
+- Fixed [`ComboboxPopover`](https://ariakit.com/reference/combobox-popover) with the [`portal`](https://ariakit.com/reference/combobox-popover#portal) or [`modal`](https://ariakit.com/reference/combobox-popover#modal) prop so that it has the `aria-multiselectable` attribute when it accepts multiple values, and so that its items get the right role when the popover role comes from the [`render`](https://ariakit.com/reference/combobox-popover#render) prop.
+- Fixed the types of [`CheckboxProvider`](https://ariakit.com/reference/checkbox-provider), [`ComboboxProvider`](https://ariakit.com/reference/combobox-provider), [`SelectProvider`](https://ariakit.com/reference/select-provider), and their store hooks rejecting a React state setter when the state is a union of literals, such as `useState<"grid" | "list">("grid")`. The callback parameter now has the same union type. If you compare it with another value, annotate the parameter, such as `(value: string) => …`.
+- Fixed the [`setValues`](https://ariakit.com/reference/menu-provider#setvalues) type of [`MenuProvider`](https://ariakit.com/reference/menu-provider) and [`useMenuStore`](https://ariakit.com/reference/use-menu-store) rejecting a React state setter. Thanks to [@hdphuc201](https://github.com/hdphuc201).
+- Fixed [`Popover`](https://ariakit.com/reference/popover) moving or changing its width when a CSS `scale` makes its anchor smaller, such as a button that shrinks while it's pressed. To follow that scale, pass the [`getAnchorRect`](https://ariakit.com/reference/popover#getanchorrect) prop. This applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`Menu`](https://ariakit.com/reference/menu), [`SelectPopover`](https://ariakit.com/reference/select-popover), and [`Tooltip`](https://ariakit.com/reference/tooltip).
+- Fixed [`Popover`](https://ariakit.com/reference/popover) appearing a few pixels away from its anchor in Safari when it's inside inline text that contains its position, such as a `span` with `position: relative` or, for a [`fixed`](https://ariakit.com/reference/popover#fixed) popover, a CSS filter. This applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`Menu`](https://ariakit.com/reference/menu), [`SelectPopover`](https://ariakit.com/reference/select-popover), and [`Tooltip`](https://ariakit.com/reference/tooltip).
+- Fixed [`Popover`](https://ariakit.com/reference/popover) to stay on the same side while it's open and fits there, and to get its full size again when its content grows, also the next time it opens. A popover that fills the available height now opens on the side with the most room. This applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`Menu`](https://ariakit.com/reference/menu), [`SelectPopover`](https://ariakit.com/reference/select-popover), and [`ComboboxPopover`](https://ariakit.com/reference/combobox-popover).
+- Fixed the [`setValue`](https://ariakit.com/reference/radio-provider#setvalue) type of [`RadioProvider`](https://ariakit.com/reference/radio-provider) and [`useRadioStore`](https://ariakit.com/reference/use-radio-store) rejecting a React state setter, such as the one from `useState("apple")`. The callback parameter now has the type of the value that you pass. If you compare it with another value, annotate the parameter, such as `(value: string) => …`.
+- Fixed [`SelectPopover`](https://ariakit.com/reference/select-popover) on React 18 so that the [`SelectList`](https://ariakit.com/reference/select-list) inside it gets the focus when the popover mounts as it opens, such as with the [`unmountOnHide`](https://ariakit.com/reference/select-popover#unmountonhide) prop. Thanks to [@Prxithvi](https://github.com/Prxithvi).
+- Updated dependencies: `@ariakit/react-components@0.8.2`
+
 ## 0.4.46
 
 ### Faster menus, tabs, and forms

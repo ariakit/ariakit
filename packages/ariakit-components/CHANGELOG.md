@@ -1,5 +1,9 @@
 # @ariakit/components
 
+## 0.1.19
+
+- Updated dependencies: `@ariakit/utils@0.2.6`, `@ariakit/store@0.1.15`
+
 ## 0.1.18
 
 - Fixed [`Combobox`](https://ariakit.com/reference/combobox) with inline autocompletion keeping the previous text when the [`value`](https://ariakit.com/reference/combobox-item#value) of the active [`ComboboxItem`](https://ariakit.com/reference/combobox-item) changes.

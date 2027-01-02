@@ -1,5 +1,9 @@
 # @ariakit/utils
 
+## 0.2.6
+
+- Added the `WidenSingleLiteral` type, which transforms a single literal type into its primitive type, such as `"a"` into `string`, but keeps a union of literals.
+
 ## 0.2.5
 
 - Removed the jsdom workarounds from `fireClickEvent`, `focusIntoView`, and `scrollIntoViewIfNeeded`, which now expect the APIs of a real browser. To test code that calls them, we recommend [Vitest Browser Mode](https://vitest.dev/guide/browser/).
