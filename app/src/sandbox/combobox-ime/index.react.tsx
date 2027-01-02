@@ -1,5 +1,5 @@
 import * as Ariakit from "@ariakit/react";
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 
 const fruits = ["사과", "바나나", "체리", "레몬", "오렌지"];
 const highlightedFruits = ["사과", "바나나", "수박", "체리"];
@@ -50,6 +50,25 @@ function AutoSelectCombobox() {
   );
 }
 
+function FilteredCombobox() {
+  const [value, setValue] = useState("");
+  // React renders the new items in a later task than the typed text.
+  const deferredValue = useDeferredValue(value);
+  const items = fruits.filter((fruit) => matches(fruit, deferredValue));
+
+  return (
+    <Ariakit.ComboboxProvider value={value} setValue={setValue}>
+      <Ariakit.ComboboxLabel>Filtered fruit</Ariakit.ComboboxLabel>
+      <Ariakit.Combobox autoSelect placeholder="과일을 검색하세요" />
+      <Ariakit.ComboboxPopover gutter={4} sameWidth>
+        {items.map((fruit) => (
+          <Ariakit.ComboboxItem key={fruit} value={fruit} />
+        ))}
+      </Ariakit.ComboboxPopover>
+    </Ariakit.ComboboxProvider>
+  );
+}
+
 function HighlightedMatchCombobox() {
   const combobox = Ariakit.useComboboxStore();
   const value = Ariakit.useStoreState(combobox, "value");
@@ -83,6 +102,7 @@ export default function Example() {
   return (
     <>
       <AutoSelectCombobox />
+      <FilteredCombobox />
       <HighlightedMatchCombobox />
     </>
   );
