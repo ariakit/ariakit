@@ -11,6 +11,9 @@ test("opens with the keyboard from the button next to the link", async () => {
   await expect.element(anchor).toHaveFocus();
   await userEvent.tab();
   await expect.element(button).toHaveFocus();
+  // The smallest size that is easy to hit, and equal sides make a circle.
+  const { width, height } = button.element().getBoundingClientRect();
+  expect({ width, height }).toEqual({ width: 24, height: 24 });
   await userEvent.keyboard("{Enter}");
   await expect.element(hovercard).toBeVisible();
   await expect

@@ -51,7 +51,9 @@ export default function Example() {
       previousButton={{ $borderType: "ring" }}
       nextButton={{ $borderType: "ring" }}
     >
-      <CarouselScroller>
+      {/* The slides have no links or buttons, so browsers make the scroller a
+          Tab stop, where the arrow keys scroll it. It needs a name there. */}
+      <CarouselScroller role="group" aria-label="Trip photos" tabIndex={0}>
         {trips.map((trip) => (
           <CarouselSlide key={trip.title}>
             <Frame

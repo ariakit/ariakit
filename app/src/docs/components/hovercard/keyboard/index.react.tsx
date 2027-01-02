@@ -4,12 +4,14 @@ import {
   HovercardDisclosure,
   HovercardProvider,
 } from "@ariakit/react";
+import { ButtonSlot } from "@ariakit/ui/components/button.ariakit.react";
 import {
   HovercardDescription,
   HovercardHeading,
 } from "@ariakit/ui/components/hovercard.ariakit.react";
 import { hovercard, hovercardDisclosure } from "@ariakit/ui/styles/hovercard";
 import { link } from "@ariakit/ui/styles/link";
+import { ChevronDownIcon } from "lucide-react";
 
 export default function Example() {
   return (
@@ -24,7 +26,11 @@ export default function Example() {
         <HovercardDisclosure
           aria-label="More details about Ariakit"
           {...hovercardDisclosure.jsx()}
-        />
+        >
+          <ButtonSlot>
+            <ChevronDownIcon />
+          </ButtonSlot>
+        </HovercardDisclosure>
       </div>
       <Hovercard
         portal
