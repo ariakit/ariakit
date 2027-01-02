@@ -7,8 +7,8 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 
 // The tables of contents at rest, in three tests. Without a previous capture,
-// each capture takes a second equal one, and all of them in one test exceed the
-// budget in Safari.
+// each capture takes a second equal one, and all of them in one test exceeded
+// the budget in Safari, which took these captures too.
 // https://github.com/ariakit/ariakit/issues/8195
 const restingTocs = {
   "shows the guide looks at rest": {
@@ -42,8 +42,8 @@ async function scrollToHeading(page: Page, id: string) {
 
 withCaptures(import.meta.dirname, async ({ id, test }) => {
   // A change to the look of the tables of contents also misses the previous
-  // captures. Safari then takes up to about 16 seconds for each capture, and a
-  // test in this file takes up to 12 captures.
+  // captures, and a test in this file takes up to 12 captures. Each took up to
+  // about 16 seconds in Safari, when it took these captures too.
   test.describe.configure({ timeout: 240_000 });
 
   for (const [title, tocs] of Object.entries(restingTocs)) {

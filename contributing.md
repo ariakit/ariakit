@@ -800,7 +800,21 @@ After the merge, `main` runs the browser tests and the tests with React 18 again
 
 The native CI `Plan` job selects the checks needed for your pull request. If `Plan CI` reports `app=false`, the final step runs `visonaut submit --no-visual`. This command uses the Plan job's signed CI identity. Visonaut validates the run, attempt, and tested commit before completing the check without capturing images.
 
-If Plan reports `app=true`, `App / Visual Capture (chrome)`, `App / Visual Capture (firefox)`, and `App / Visual Capture (safari)` each run all visual tests for one browser. Each job uploads capture images and metadata as ordinary GitHub artifacts, which are kept for one day on pull requests and seven days on pushes to `main`. Anyone who can download these artifacts can read their contents.
+If Plan reports `app=true`, `App / Visual Capture (chrome)`, `App / Visual Capture (firefox)`, and `App / Visual Capture (safari)` each run the visual tests of one browser. Each job uploads capture images and metadata as ordinary GitHub artifacts, which are kept for one day on pull requests and seven days on pushes to `main`. Anyone who can download these artifacts can read their contents.
+
+Chrome captures every visual test. Firefox and Safari capture only the tests that ask for it with a tag in the title:
+
+```ts
+// Chrome only
+test("page @visual", async ({ page, visual }) => {});
+
+// Chrome and Safari
+test("cards @visual @visual-safari", async ({ page, visual }) => {});
+```
+
+Add `@visual-firefox` or `@visual-safari` when that browser can draw the result in a different way, such as for a style with a rule or a workaround for the browser, or for a fix of a visual bug in it. The file name must also select the browser, such as `browser.e2e.ts`. In a browser without its tag, the test runs with the other Playwright tests and takes no screenshot.
+
+Chrome also captures every preview. To capture one in Safari, add it to `app/src/tests/previews.safari.e2e.ts`.
 
 `App / Visual Submit` submits one capture shard per browser.
 

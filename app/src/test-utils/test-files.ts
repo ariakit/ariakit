@@ -155,3 +155,35 @@ export function getPlaywrightTestMatch(engine: Engine, runner: "e2e" | "perf") {
   const names = getNamesForEngine(engine, runner).join("|");
   return new RegExp(`/(?:[^/]+\\.)?(?:${names})\\.${runner}\\.tsx?$`);
 }
+
+/** Returns the tag of the tests that the visual job of an engine runs. */
+export function getVisualTag(engine: Engine) {
+  return engine === "chrome" ? "@visual" : `@visual-${engine}`;
+}
+
+/**
+ * Returns what is wrong with the visual tags in the title of a test, or
+ * `undefined`. A wrong tag gives no error when the tests run, because no job
+ * selects the test.
+ */
+export function getVisualTagProblem(fileName: string, title: string) {
+  const tags = title.match(/@visual\S*/g);
+  if (!tags) return;
+  if (!tags.includes("@visual")) {
+    return `"${title}" needs @visual before ${tags.join(" ")}`;
+  }
+  const { engines } = parseTestFileName(fileName);
+  const visualTags = desktopEngines
+    .filter((engine) => engines.includes(engine))
+    .map(getVisualTag);
+  const unknownTag = tags.find(
+    (tag) => tag !== "@visual" && !visualTags.includes(tag),
+  );
+  if (unknownTag) {
+    return `"${title}" has ${unknownTag}, but the file doesn't run there`;
+  }
+  if (!tags.some((tag) => visualTags.includes(tag))) {
+    return `"${title}" needs one of: ${visualTags.join(", ")}`;
+  }
+  return;
+}

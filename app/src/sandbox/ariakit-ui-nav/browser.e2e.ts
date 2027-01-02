@@ -15,7 +15,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // The page capture also keeps the custom navigation label styles of the nav
   // fixtures under visual regression.
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3972223730
-  test("page @visual", async ({ page, visual }) => {
+  test("page @visual @visual-firefox @visual-safari", async ({
+    page,
+    visual,
+  }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({ page, visual, colorScheme, item: "ariakit-ui-nav/page" }),
     );
