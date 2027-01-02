@@ -8,6 +8,7 @@ import {
 import type { Variant } from "@visonaut/playwright";
 import { isFramework } from "#app/lib/framework.ts";
 import type { Framework } from "#app/lib/schemas.ts";
+import { watchFrames } from "../../../vitest.chromium-watch.ts";
 
 const DEFAULT_CLIP_MARGIN = 16;
 const CLIP_STABILITY_INTERVAL = 16;
@@ -16,6 +17,14 @@ const CLIP_STABILITY_TIMEOUT = 1000;
 // A font from the local server loads in milliseconds. The bound turns a load
 // that never finishes into a clear failure well within the test budget.
 const FONTS_TIMEOUT = 10_000;
+
+// Chromium can stop drawing a page for good, and then a screenshot never ends.
+// The watcher restarts its GPU process after this time without a frame, which
+// frees the screenshot.
+const CHROMIUM_FRAME_LIMIT = 5000;
+// Covers a stall: up to 2 seconds until the watcher asks for a frame, the limit
+// above, about 2 seconds to read the state of Chromium, and two screenshots.
+const CHROMIUM_CAPTURE_TIMEOUT = 15_000;
 
 // Keep the source within the card dimension bound and Visonaut's pixel limit.
 const MAX_BATCH_CAPTURE_DIMENSION = 16_383;
@@ -84,7 +93,11 @@ export interface ScreenshotOptions {
    * @default false
    */
   fullPage?: boolean;
-  /** Capture deadline in milliseconds, including two stable screenshots. */
+  /**
+   * Capture deadline in milliseconds, including two stable screenshots. The
+   * default is 5000, or 15000 in Chromium, whose GPU process may need a
+   * restart.
+   */
   timeout?: number;
 }
 
@@ -858,6 +871,15 @@ async function captureRegions({
   });
 }
 
+const watchedPages = new WeakSet<Page>();
+
+/** Watches the page until it closes, so it starts once for each page. */
+function watchPage(page: Page) {
+  if (watchedPages.has(page)) return;
+  watchedPages.add(page);
+  void watchFrames(page, { limit: CHROMIUM_FRAME_LIMIT });
+}
+
 export async function visual(
   page: Page,
   options: ScreenshotOptions,
@@ -884,7 +906,7 @@ export async function visual(
     regions,
     clipMargin = DEFAULT_CLIP_MARGIN,
     fullPage = false,
-    timeout,
+    timeout: selectedTimeout,
   } = options;
 
   const viewportEntries = Object.entries(viewports);
@@ -907,6 +929,11 @@ export async function visual(
     browserName !== "webkit"
   ) {
     throw new Error(`Unsupported browser: ${browserName}`);
+  }
+  let timeout = selectedTimeout;
+  if (browserName === "chromium") {
+    watchPage(page);
+    timeout ??= CHROMIUM_CAPTURE_TIMEOUT;
   }
   const framework =
     selectedFramework ??

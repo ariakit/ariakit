@@ -1,5 +1,5 @@
 {
   "title": "Dashed Borders",
-  "description": "A notes app layout that sets $borderType to dashed on the header, both sidebars, the sticky ShellMainHeader, and the sticky footer, and tints all of them but the main header with a muted yellow $hue, with a nested NavGroup page tree in the start sidebar, a toggleable end Context sidebar, and a checklist of round Checkbox rows in the note. Use it when shell separators need a dashed or tinted style, or for a document workspace with sidebars on both sides of the content.",
+  "description": "A notes app layout that sets $borderType to dashed on the header, both sidebars, the sticky ShellMainHeader, and the sticky footer, and tints all of them but the main header with a muted yellow $hue, with a nested NavGroup page tree in the start sidebar, a toggleable end Context sidebar, and a checklist in the note made of CheckboxCard with $kind set to row and $strike, which draws a line through a done task. Use it when shell separators need a dashed or tinted style, or for a document workspace with sidebars on both sides of the content.",
   "fullscreen": true
 }

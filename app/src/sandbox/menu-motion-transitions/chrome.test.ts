@@ -127,6 +127,11 @@ test("keeps the placement attribute right when the menu flips", async () => {
   await expect.element(menu).not.toBeInTheDocument();
   await button.click();
   await expect.element(menu).toHaveAttribute("data-placement", "top-start");
+  // An open menu stays on its side while it fits there, so it only goes back
+  // below the button when it opens again.
   await page.viewport(1280, 720);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await button.click();
   await expect.element(menu).toHaveAttribute("data-placement", "bottom-start");
 });
