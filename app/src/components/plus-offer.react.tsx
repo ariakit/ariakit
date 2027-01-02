@@ -21,7 +21,7 @@ import { newDocumentProps } from "#app/lib/paths.ts";
 export interface PlusOfferProps {
   ref?: Ref<HTMLDivElement>;
   headingLevel: 3 | 4;
-  checkoutPath: string;
+  plusPath: string;
   /** Only for a person who is not signed in. */
   signInPath?: string;
 }
@@ -33,7 +33,7 @@ export interface PlusOfferProps {
 export function PlusOffer({
   ref,
   headingLevel,
-  checkoutPath,
+  plusPath,
   signInPath,
 }: PlusOfferProps) {
   const Heading = headingLevel === 3 ? "h3" : "h4";
@@ -82,7 +82,7 @@ export function PlusOffer({
           <Button
             {...panelButtonProps}
             $layer="brand"
-            render={<a href={checkoutPath} {...newDocumentProps} />}
+            render={<a href={plusPath} {...newDocumentProps} />}
           >
             Get Ariakit Plus
           </Button>
