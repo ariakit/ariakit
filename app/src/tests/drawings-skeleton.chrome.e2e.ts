@@ -119,3 +119,28 @@ for (const { width, font } of [
     expect((await line.boundingBox())?.y).toBe(box?.y);
   });
 }
+
+test("only a switch and its label change a drawing", async ({ page }) => {
+  await gotoAndSettle(page, "/react/recipes/skeleton/");
+  const figure = await showHeardDrawing(page, "while a profile loads");
+  const loading = figure.getByRole("switch", { name: "Loading" });
+  const label = figure.getByText("Loading", { exact: true });
+  await loading.scrollIntoViewIfNeeded();
+  await expect(loading).toBeChecked();
+  const box = await label.boundingBox();
+  const figureBox = await figure.boundingBox();
+  expect(box).not.toBeNull();
+  expect(figureBox).not.toBeNull();
+  if (!box || !figureBox) return;
+  const y = box.y + box.height / 2;
+  // The empty space after the label, near it and at the end of the drawing.
+  for (const x of [
+    box.x + box.width + 24,
+    figureBox.x + figureBox.width - 24,
+  ]) {
+    await page.mouse.click(x, y);
+    await expect(loading).toBeChecked();
+  }
+  await label.click();
+  await expect(loading).not.toBeChecked();
+});
