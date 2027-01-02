@@ -113,6 +113,20 @@ for (const width of [1280, 320]) {
         figure.getByRole("tab", { name: `Slide ${slide}` }),
       ).toHaveAttribute("aria-selected", "true");
     }
+    // The slide still moves after its dot is selected, and its number with it.
+    const last = figure.getByRole("group", { name: "4 of 4" });
+    await expect
+      .poll(() =>
+        last.evaluate((slide) => {
+          const row = slide.closest(".ui-carousel-scroller");
+          if (!row) return Number.NaN;
+          const box = slide.getBoundingClientRect();
+          const rowBox = row.getBoundingClientRect();
+          const center = (box.left + box.right) / 2;
+          return Math.abs(center - (rowBox.left + rowBox.right) / 2);
+        }),
+      )
+      .toBeLessThan(1);
     // The number of the dot follows the slide that shows.
     await expectReadableLabels(page, figure, 5);
   });

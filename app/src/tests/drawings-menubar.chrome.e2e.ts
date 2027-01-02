@@ -99,6 +99,8 @@ test("the keys follow the menubar drawing after a click", async ({ page }) => {
   const figure = await showDrawing(page, name);
   const caption = figure.getByRole("status");
   const clickItem = async () => {
+    // Right after Escape, a menu that opens again can close by itself.
+    await expect(figure.getByRole("menu")).toHaveCount(0);
     await getItem(figure, "Edit").click();
     await expect(getMenu(figure, "Edit")).toBeFocused();
     await expect(caption).toHaveText(
