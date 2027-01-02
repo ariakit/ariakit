@@ -12,7 +12,7 @@ import { cx } from "clava";
 import type { ReactNode } from "react";
 
 interface SpecimenWindowProps {
-  /** Makes room for the title of the page above a dialog with more parts. */
+  /** Makes room for a page with more parts. */
   tall?: boolean;
   children: ReactNode;
 }
@@ -34,7 +34,7 @@ export function SpecimenWindow({ tall, children }: SpecimenWindowProps) {
         className={cx(
           "relative contain-content text-sm shadow-sm",
           tall
-            ? "h-56 @max-[17rem]/window:h-76"
+            ? "h-65 @max-[17rem]/window:h-73"
             : "h-48 @max-[17rem]/window:h-64",
         )}
       >

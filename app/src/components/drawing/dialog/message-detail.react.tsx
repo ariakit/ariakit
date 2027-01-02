@@ -27,27 +27,34 @@ import { DoDontDrawing } from "../do-dont.react.tsx";
 import { SpecimenDialog, SpecimenHeading } from "./specimen-dialog.react.tsx";
 import { SpecimenWindow } from "./specimen-window.react.tsx";
 
+const fields = [
+  { label: "Name", value: "Night owls" },
+  { label: "City", value: "Porto" },
+];
+
 interface TeamProps {
-  /** Runs when a person changes the name. */
+  /** Runs when a person changes a field. */
   onChange?: () => void;
-  /** The button that saves the name, and what's beside it. */
+  /** The button that saves the fields, and what's beside it. */
   children: ReactNode;
 }
 
 function Team({ onChange, children }: TeamProps) {
   const id = useId();
   return (
-    <div className="grid size-full content-between p-4">
+    <div className="grid w-full gap-4 p-4">
       <p className="text-base font-medium">Your team</p>
-      <InputField>
-        <InputLabel htmlFor={id}>Name</InputLabel>
-        <Input
-          id={id}
-          autoComplete="off"
-          defaultValue="Night owls"
-          onChange={onChange}
-        />
-      </InputField>
+      {fields.map(({ label, value }) => (
+        <InputField key={label}>
+          <InputLabel htmlFor={`${id}-${label}`}>{label}</InputLabel>
+          <Input
+            id={`${id}-${label}`}
+            autoComplete="off"
+            defaultValue={value}
+            onChange={onChange}
+          />
+        </InputField>
+      ))}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {children}
       </div>
@@ -71,8 +78,8 @@ function MessageOnPage() {
           </Button>
           <p role="status">
             {!changed && (
-              // The message fades in again after each save, also when the name
-              // is the same.
+              // The message fades in again after each save, also when
+              // nothing is different.
               <span
                 key={saves}
                 className="motion-safe:transition-opacity motion-safe:duration-500 motion-safe:starting:opacity-0"
@@ -104,7 +111,7 @@ function MessageInDialog() {
         <DialogHeader>
           <DialogHeaderContent>
             <SpecimenHeading>Changes saved</SpecimenHeading>
-            <DialogDescription>Your team has a new name.</DialogDescription>
+            <DialogDescription>Your team can see them.</DialogDescription>
           </DialogHeaderContent>
           <DialogClose />
         </DialogHeader>

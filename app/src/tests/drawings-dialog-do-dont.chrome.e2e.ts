@@ -55,8 +55,26 @@ async function expectWholeDialog(scene: Locator) {
   expect(sizes.below).toBeGreaterThan(8);
 }
 
-/** Checks the sizes at which the dialog has the most lines. */
-async function expectWholeDialogs(page: Page, scenes: Locator[]) {
+/** Checks that the small window of a scene doesn't cut off its page. */
+async function expectWholePage(scene: Locator) {
+  const title = scene.getByText("Your team", { exact: true });
+  const sizes = await title.evaluate((element) => {
+    // The box with the padding, which also has to fit.
+    const box = element.parentElement?.getBoundingClientRect();
+    const frame = element.closest(".contain-content")?.getBoundingClientRect();
+    if (!box || !frame) throw new Error("Missing page or window");
+    return { above: box.top - frame.top, below: frame.bottom - box.bottom };
+  });
+  expect(sizes.above).toBeGreaterThan(0);
+  expect(sizes.below).toBeGreaterThan(0);
+}
+
+/** Runs the check at the sizes at which the scenes have the most lines. */
+async function checkPhones(
+  page: Page,
+  scenes: Locator[],
+  check: (scene: Locator) => Promise<void>,
+) {
   for (const [width, fontSize] of [
     [320, 16],
     [320, 24],
@@ -67,7 +85,7 @@ async function expectWholeDialogs(page: Page, scenes: Locator[]) {
       document.documentElement.style.fontSize = `${size}px`;
     }, fontSize);
     for (const scene of scenes) {
-      await expectWholeDialog(scene);
+      await check(scene);
     }
   }
 }
@@ -129,7 +147,7 @@ test("the answers of both questions do what the page says", async ({
   await bad.getByRole("button", { name: "Book again" }).click();
   await ask.click();
 
-  await expectWholeDialogs(page, [good, bad]);
+  await checkPhones(page, [good, bad], expectWholeDialog);
 });
 
 test("only the message in the dialog stops people", async ({ page }) => {
@@ -163,5 +181,8 @@ test("only the message in the dialog stops people", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(save).toBeFocused();
   await save.press("Enter");
-  await expectWholeDialogs(page, [bad]);
+  await expectWholePage(good);
+  await expectWholePage(bad);
+  await checkPhones(page, [good, bad], expectWholePage);
+  await checkPhones(page, [bad], expectWholeDialog);
 });
