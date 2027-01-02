@@ -37,16 +37,16 @@ export default function Example() {
     <div className="grid w-[26rem] max-w-full gap-5">
       <RadioGroup
         aria-label="Network speed"
-        value={String(latency)}
+        value={latency}
         setValue={(value) => {
-          setLatency(Number(value));
+          setLatency(value);
           reload();
         }}
         className="pb-2"
       >
         <RadioList className="flex-row flex-wrap justify-center gap-x-8 gap-y-2">
           {speeds.map((speed) => (
-            <RadioField key={speed.label} value={String(speed.latency)}>
+            <RadioField key={speed.label} value={speed.latency}>
               <RadioLabel>{speed.label}</RadioLabel>
               <RadioDescription>{speed.latency} ms</RadioDescription>
             </RadioField>
