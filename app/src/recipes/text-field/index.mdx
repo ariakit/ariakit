@@ -4,9 +4,16 @@ category: forms
 icon: text-cursor-input
 ---
 
+import TextFieldAnatomyFigure from "#app/components/drawing/text-field/anatomy-figure.react.tsx";
 import EdgeDetail from "#app/components/drawing/text-field/edge-detail.react.tsx";
 import HeardDetail from "#app/components/drawing/text-field/heard-detail.react.tsx";
 import LabelsDetail from "#app/components/drawing/text-field/labels-detail.react.tsx";
+
+## Anatomy
+
+`InputField` stacks the label, the input, and the texts. The `InputGroup` is only for an input with something beside it. Pick a part to see what it’s for and what its main props set.
+
+<TextFieldAnatomyFigure client:visible />
 
 ## The edge follows the page
 

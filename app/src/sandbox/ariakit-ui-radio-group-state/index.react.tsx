@@ -20,7 +20,7 @@ import {
 import { useState } from "react";
 
 export default function Example() {
-  const [size, setSize] = useState<ak.RadioStoreState["value"]>("m");
+  const [size, setSize] = useState("m");
   const billingStore = ak.useRadioStore({ defaultValue: "monthly" });
   const billing = ak.useStoreState(billingStore, "value");
   return (

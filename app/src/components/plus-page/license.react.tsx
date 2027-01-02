@@ -23,7 +23,7 @@ import {
   PlanItems,
   PromotionBadge,
 } from "#app/components/offer-parts.react.tsx";
-import { isLicense, licenses } from "#app/lib/license.ts";
+import { licenses } from "#app/lib/license.ts";
 import { plans } from "#app/lib/plans.ts";
 import { isPromotionShared, useFlow } from "./flow.react.tsx";
 import {
@@ -44,10 +44,7 @@ function LicenseSwitch() {
       $kind="segmented"
       inert={!isReady}
       value={shownLicense}
-      setValue={(value) => {
-        if (!isLicense(value)) return;
-        setShownLicense(value);
-      }}
+      setValue={setShownLicense}
       className="justify-self-start"
     >
       {licenses.map((license) => {

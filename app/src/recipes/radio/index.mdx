@@ -5,9 +5,16 @@ icon: circle-dot
 components: [radio]
 ---
 
+import RadioFieldAnatomyFigure from "#app/components/drawing/radio/field-anatomy-figure.react.tsx";
 import RadioHeardDetail from "#app/components/drawing/radio/heard-detail.react.tsx";
 import SegmentsDetail from "#app/components/drawing/radio/segments-detail.react.tsx";
 import SpacingDetail from "#app/components/drawing/radio/spacing-detail.react.tsx";
+
+## Anatomy
+
+`RadioGroup` holds the value, and each `RadioField` is one option. The label and the description are for a field with two texts. Pick a part to see what it’s for and what its main props set.
+
+<RadioFieldAnatomyFigure client:visible />
 
 ## The look depends on the place
 

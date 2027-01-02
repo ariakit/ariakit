@@ -11,9 +11,16 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import DialogComponentAnatomyFigure from "#app/components/drawing/dialog/component-anatomy-figure.react.tsx";
 import DialogFocusDetail from "#app/components/drawing/dialog/focus-detail.react.tsx";
 import P1, { source as s1 } from "./non-modal/preview.astro";
 import P2, { source as s2 } from "./unsaved-changes/preview.astro";
+
+## Anatomy
+
+Only the `Dialog` and a name are required. The provider and the `DialogDisclosure` are for a dialog that a button opens. Pick a part to see what it’s for.
+
+<DialogComponentAnatomyFigure client:visible />
 
 ## When to use it
 

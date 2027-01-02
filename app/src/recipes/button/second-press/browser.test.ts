@@ -1,4 +1,5 @@
-import { expect, onTestFinished, test, vi } from "vitest";
+import { isSafari } from "@ariakit/utils";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 
@@ -6,6 +7,13 @@ const remove = page.getByRole("button", { name: "Empty trash" });
 const confirm = page.getByRole("button", { name: "Delete 3 files?" });
 const deleted = page.getByRole("button", { name: "Deleted" });
 const status = page.getByRole("status");
+
+beforeEach(async () => {
+  if (!isSafari()) return;
+  // Safari skips a button without this attribute on Tab, and Ariakit adds it in
+  // an effect after the first render.
+  await expect.element(remove).toHaveAttribute("tabindex", "0");
+});
 
 test("deletes on the second press and stays in place", async () => {
   await expect.element(status).toHaveTextContent("3 files");

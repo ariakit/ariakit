@@ -10,9 +10,16 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import SelectAnatomyFigure from "#app/components/drawing/select/anatomy-figure.react.tsx";
 import SelectKeysDetail from "#app/components/drawing/select/keys-detail.react.tsx";
 import P1, { source as s1 } from "./no-value/preview.astro";
 import P2, { source as s2 } from "./multiple/preview.astro";
+
+## Anatomy
+
+The `ComboboxProvider` holds the state, and connects the button to the list. Pick a part to see what it’s for.
+
+<SelectAnatomyFigure client:visible />
 
 ## When to use it
 

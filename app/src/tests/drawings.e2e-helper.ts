@@ -52,20 +52,11 @@ export async function showDrawing(page: Page, name: string) {
   return figure;
 }
 
-/**
- * Checks that a drawing has this many labels, and that none of them goes over
- * an edge of the drawing or covers another one.
- */
-export async function expectReadableLabels(
-  page: Page,
-  figure: Locator,
-  count: number,
-) {
-  // The labels follow a change on the next frame, which no page state reports.
-  await flushFrames(page);
-  await expect(getLabels(figure)).toHaveCount(count);
-  const problems = await getLabels(figure).evaluateAll((elements) => {
-    const drawing = elements[0]?.closest("figure")?.firstElementChild;
+/** Finds labels that go over an edge of their drawing, or cover another one. */
+export function getLabelProblems(labels: Locator) {
+  return labels.evaluateAll((elements) => {
+    // This box cuts the labels off. An anatomy drawing has a panel below it.
+    const drawing = elements[0]?.closest("[data-drawing-box]");
     if (!drawing) return ["no drawing"];
     const edge = drawing.getBoundingClientRect();
     const labels = elements.map((label) => ({
@@ -96,5 +87,19 @@ export async function expectReadableLabels(
     });
     return problems;
   });
-  expect(problems).toEqual([]);
+}
+
+/**
+ * Checks that a drawing has this many labels, and that none of them goes over
+ * an edge of the drawing or covers another one.
+ */
+export async function expectReadableLabels(
+  page: Page,
+  figure: Locator,
+  count: number,
+) {
+  // The labels follow a change on the next frame, which no page state reports.
+  await flushFrames(page);
+  await expect(getLabels(figure)).toHaveCount(count);
+  expect(await getLabelProblems(getLabels(figure))).toEqual([]);
 }

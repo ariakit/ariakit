@@ -11,7 +11,8 @@ test("reading pages set the default text in a 42em column beside smaller bars", 
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const prose = page
     .getByRole("main")
-    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose")
+    // The widest drawing of the page sets the band around the text.
+    .locator(":scope > .ui-shell-main-body > .ui-shell-main-band > .ui-prose")
     // The drawings split the text into more than one.
     .first();
   await expect(prose).toHaveCSS("font-size", "16px");
@@ -113,7 +114,8 @@ test("reading pages use base text and a gutter of 1rem on a phone", async ({
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const prose = page
     .getByRole("main")
-    .locator(":scope > .ui-shell-main-body > .ui-shell-popout > .ui-prose")
+    // The widest drawing of the page sets the band around the text.
+    .locator(":scope > .ui-shell-main-body > .ui-shell-main-band > .ui-prose")
     // The drawings split the text into more than one.
     .first();
   await expect(prose).toHaveCSS("font-size", "16px");

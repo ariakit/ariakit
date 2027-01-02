@@ -61,7 +61,7 @@ export function Ink({ tone, children }: InkProps) {
 }
 
 /** Snaps a line of one pixel to the pixels of the screen. */
-function snap(value: number) {
+export function snap(value: number) {
   return Math.round(value - 0.5) + 0.5;
 }
 

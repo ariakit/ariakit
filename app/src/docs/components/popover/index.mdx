@@ -4,10 +4,17 @@ icon: message-square-text
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import PopoverAnatomyFigure from "#app/components/drawing/popover/anatomy-figure.react.tsx";
 import PopoverFocusDetail from "#app/components/drawing/popover/focus-detail.react.tsx";
 import PopoverPositionDetail from "#app/components/drawing/popover/position-detail.react.tsx";
 import P1, { source as s1 } from "./form/preview.astro";
 import P2, { source as s2 } from "./anchor/preview.astro";
+
+## Anatomy
+
+The `PopoverProvider` holds the state, and connects the button to the popover. The arrow, the title, and the other parts inside are optional, but the popover always needs a name. Pick a part to see what it’s for.
+
+<PopoverAnatomyFigure client:visible />
 
 ## When to use it
 
