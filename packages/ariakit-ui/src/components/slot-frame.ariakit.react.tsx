@@ -19,7 +19,7 @@ export interface SlotFrameProps
  * @example
  * <SlotFrame $p={2} className="font-semibold">
  *   <SlotFrameSlot>
- *     <BookOpen />
+ *     <IconBook aria-hidden />
  *   </SlotFrameSlot>
  *   <SlotFrameText>Field Notes</SlotFrameText>
  * </SlotFrame>
@@ -38,7 +38,7 @@ export interface SlotFrameSlotProps
  * @example
  * <SlotFrame $p={2}>
  *   <SlotFrameSlot aria-hidden>
- *     <Hexagon />
+ *     <IconHexagon />
  *   </SlotFrameSlot>
  *   <SlotFrameText>Acme</SlotFrameText>
  * </SlotFrame>

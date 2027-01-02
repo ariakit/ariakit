@@ -845,7 +845,7 @@ export default function CheckboxExamples() {
         code={`
           <CheckboxCard value="reports" $orientation="vertical" $p={4}>
             <CheckboxCardSlot $size="2xl" $layer="brand" $mix={20} $rounded="lg">
-              <FileChartColumn />
+              <IconFileAnalytics aria-hidden />
             </CheckboxCardSlot>
             <CheckboxCardContent>
               <CheckboxCardLabelRow>

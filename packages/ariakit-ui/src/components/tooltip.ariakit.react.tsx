@@ -313,7 +313,7 @@ export interface TooltipTextProps
  * @example
  * <TooltipPopover>
  *   <TooltipSlot>
- *     <Check />
+ *     <IconCheck aria-hidden />
  *   </TooltipSlot>
  *   <TooltipText>Copied</TooltipText>
  * </TooltipPopover>
