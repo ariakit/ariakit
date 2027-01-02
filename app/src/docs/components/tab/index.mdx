@@ -10,8 +10,15 @@ examples:
   - tabs/scrolling
 ---
 
+import TabAnatomyFigure from "#app/components/drawing/tab/anatomy-figure.react.tsx";
 import TabCompareDetail from "#app/components/drawing/tab/compare-detail.react.tsx";
 import TabKeysDetail from "#app/components/drawing/tab/keys-detail.react.tsx";
+
+## Anatomy
+
+The `TabProvider` holds the selected tab, and each `TabPanel` belongs to one `Tab`. Pick a part to see what it’s for.
+
+<TabAnatomyFigure client:visible />
 
 ## When to use it
 

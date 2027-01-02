@@ -10,11 +10,18 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import ComboboxAnatomyFigure from "#app/components/drawing/combobox/anatomy-figure.react.tsx";
 import EmptyDetail from "#app/components/drawing/combobox/empty-detail.react.tsx";
 import P1, { source as s1 } from "./filtering/preview.astro";
 import P2, { source as s2 } from "./select/preview.astro";
 import P3, { source as s3 } from "./multiple/preview.astro";
 import P4, { source as s4 } from "./groups/preview.astro";
+
+## Anatomy
+
+The `ComboboxProvider` holds the state, and the other parts read it from there. Pick a part to see what it’s for.
+
+<ComboboxAnatomyFigure client:visible />
 
 ## When to use it
 
@@ -24,7 +31,7 @@ When people have to choose one of a few options, use a `ComboboxSelect` instead.
 
 ## Filtering
 
-The list above always shows the same items, so the input has `autoComplete` set to `none`. When a list is longer, show only the items that match the text. The components don’t filter, so you can use any function or library, or ask a server:
+The list in the example always shows the same items, so the input has `autoComplete` set to `none`. When a list is longer, show only the items that match the text. The components don’t filter, so you can use any function or library, or ask a server:
 
 <ComponentExample source={s1} lines={[3, 4, 5]}>
   <P1 />

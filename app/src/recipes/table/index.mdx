@@ -4,10 +4,17 @@ category: content
 icon: table
 ---
 
+import TableAnatomyFigure from "#app/components/drawing/table/anatomy-figure.react.tsx";
 import CellDetail from "#app/components/drawing/table/cell-detail.react.tsx";
 import ColumnsFigure from "#app/components/drawing/table/columns-figure.react.tsx";
 import GutterDetail from "#app/components/drawing/table/gutter-detail.react.tsx";
 import TableNumericDetail from "#app/components/drawing/table/numeric-detail.react.tsx";
+
+## Anatomy
+
+Most tables need only `Table`, `TableRowGroup`, `TableRow`, and `TableCell`. The frame, the slot, and the content are for cells with more than text. Pick a part to see what it’s for and what its main props set.
+
+<TableAnatomyFigure client:visible />
 
 ## A slot gives an icon even space
 

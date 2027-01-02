@@ -4,7 +4,14 @@ icon: wrench
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import ToolbarAnatomyFigure from "#app/components/drawing/toolbar/anatomy-figure.react.tsx";
 import P1, { source as s1 } from "./other-controls/preview.astro";
+
+## Anatomy
+
+The `Toolbar` keeps its own state, so it needs no provider. Pick a part to see what it’s for.
+
+<ToolbarAnatomyFigure client:visible />
 
 ## When to use it
 

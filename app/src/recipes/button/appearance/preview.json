@@ -1,4 +1,5 @@
 {
   "title": "Colors and Shapes",
-  "description": "Six cards of a travel app that show what each look of a Button is for: $invert and a large $size for the main action of a page, $rounded set to full for a profile, success, danger, and custom colors with $layer, $border for the second choice, and small filters with $lightnessPush and $size. The grid goes from one to three columns with its container. Use it to choose the variants for the buttons of an app."
+  "description": "Six cards of a travel app that show what each look of a Button is for: $invert and a large $size for the main action of a page, $rounded set to full for a profile, success, danger, and custom colors with $layer, $border for the second choice, and small filters with $lightnessPush and $size. The grid goes from one to three columns with its container. Use it to choose the variants for the buttons of an app.",
+  "width": "60rem"
 }

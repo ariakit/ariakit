@@ -4,8 +4,15 @@ category: forms
 icon: sliders-horizontal
 ---
 
+import SliderAnatomyFigure from "#app/components/drawing/slider/anatomy-figure.react.tsx";
 import GapDetail from "#app/components/drawing/slider/gap-detail.react.tsx";
 import ThumbDetail from "#app/components/drawing/slider/thumb-detail.react.tsx";
+
+## Anatomy
+
+A slider alone needs only `Slider`, which draws the track, the fill, and the thumb. `SliderField` adds the texts. Pick a part to see what it’s for and what its main props set.
+
+<SliderAnatomyFigure client:visible />
 
 ## The thumb stays inside the track
 

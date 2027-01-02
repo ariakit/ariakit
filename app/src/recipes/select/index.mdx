@@ -6,9 +6,16 @@ components: [select]
 ---
 
 import BorderDetail from "#app/components/drawing/select/border-detail.react.tsx";
+import SelectFieldAnatomyFigure from "#app/components/drawing/select/field-anatomy-figure.react.tsx";
 import SearchFieldDetail from "#app/components/drawing/select/search-field.react.tsx";
 import SizerFigure from "#app/components/drawing/select/sizer.react.tsx";
 import TextEdgeDetail from "#app/components/drawing/select/text-edge.react.tsx";
+
+## Anatomy
+
+A select needs `ComboboxProvider`, `ComboboxSelect`, `ComboboxPopover`, and a `ComboboxItem` for each option. The `ComboboxField` is for a select in a form. Pick a part to see what it’s for and what its main props set.
+
+<SelectFieldAnatomyFigure client:visible />
 
 ## A field in a form, a button everywhere else
 

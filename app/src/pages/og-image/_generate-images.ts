@@ -27,6 +27,7 @@ const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 const MAX_DIFF_PIXEL_RATIO = 0.001;
 const MAX_BLANK_PIXEL_RATIO = 0.995;
 const MAX_SCREENSHOT_ATTEMPTS = 3;
+const MAX_DRAWS = 3;
 const CONCURRENCY = 4;
 const VIEWPORT = { width: 600, height: 315 };
 const IMAGE_WIDTH = 1200;
@@ -117,10 +118,8 @@ async function hasSameText(newBuffer: Buffer, existingBuffer: Buffer) {
   return isDeepStrictEqual(newImage.exif, existingImage.exif);
 }
 
-async function isWithinTolerance(newBuffer: Buffer, existingPath: string) {
-  if (!fs.existsSync(existingPath)) return false;
+async function isWithinTolerance(newBuffer: Buffer, existingBuffer: Buffer) {
   try {
-    const existingBuffer = fs.readFileSync(existingPath);
     // Byte-identical files need no further comparison.
     if (Buffer.compare(newBuffer, existingBuffer) === 0) return true;
     // Another number of examples changes fewer pixels than the tolerance.
@@ -144,7 +143,7 @@ async function isWithinTolerance(newBuffer: Buffer, existingPath: string) {
     );
     return diffCount / totalPixels <= MAX_DIFF_PIXEL_RATIO;
   } catch (error) {
-    console.warn(`⚠️  Could not compare ${existingPath}, regenerating`, error);
+    console.warn("⚠️  Could not compare two images", error);
     return false;
   }
 }
@@ -275,19 +274,47 @@ async function screenshotImage(page: Page, item: OGImageItem, url: string) {
   throw new Error(`Blank OG image after ${MAX_SCREENSHOT_ATTEMPTS} attempts`);
 }
 
-async function generateImage(page: Page, item: OGImageItem) {
+/**
+ * Draws the image of an item, and returns `null` when the existing one is still
+ * right. Chrome sometimes draws some text of a page half a pixel lower, which
+ * is more than the tolerance. So this draws again until two draws agree, and
+ * returns the last draw when none do.
+ */
+async function getNewImage(
+  page: Page,
+  item: OGImageItem,
+  existingBuffer: Buffer | null,
+) {
   const url = `${BASE_URL}/og-image${item.path}`;
+  const draws: Buffer[] = [];
+  while (draws.length < MAX_DRAWS) {
+    const buffer = await screenshotImage(page, item, url);
+    if (existingBuffer && (await isWithinTolerance(buffer, existingBuffer))) {
+      return null;
+    }
+    for (const draw of draws) {
+      if (await isWithinTolerance(buffer, draw)) return buffer;
+    }
+    draws.push(buffer);
+    console.log(`🔁 Draw ${draws.length} of ${item.path} is new`);
+  }
+  return draws.at(-1) ?? null;
+}
 
+async function generateImage(page: Page, item: OGImageItem) {
   try {
     const imagePath = path.join(PUBLIC_DIR, item.imagePath);
-    const buffer = await screenshotImage(page, item, url);
     const relativePath = path.relative(PUBLIC_DIR, imagePath);
+    const existingBuffer = fs.existsSync(imagePath)
+      ? fs.readFileSync(imagePath)
+      : null;
+    const newBuffer = await getNewImage(page, item, existingBuffer);
 
-    if (await isWithinTolerance(buffer, imagePath)) {
+    if (!newBuffer) {
       console.log(`⏭️  Skipped ${relativePath} (within tolerance)`);
     } else {
       fs.mkdirSync(path.dirname(imagePath), { recursive: true });
-      fs.writeFileSync(imagePath, buffer);
+      fs.writeFileSync(imagePath, newBuffer);
       console.log(`✅ Generated ${relativePath}`);
     }
   } catch (e) {

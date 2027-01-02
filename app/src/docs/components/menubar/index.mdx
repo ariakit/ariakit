@@ -3,6 +3,14 @@ title: Menubar
 icon: panels-top-left
 ---
 
+import MenubarAnatomyFigure from "#app/components/drawing/menubar/anatomy-figure.react.tsx";
+
+## Anatomy
+
+The `Menubar` is the row, and each menu in it has its own `MenuProvider`. Pick a part to see what it’s for.
+
+<MenubarAnatomyFigure client:visible />
+
 ## When to use it
 
 Use a `Menubar` in an app with many actions, such as a text editor, and give each kind of action its own menu. When one button is enough, use a [Menu](/react/components/menu/). For buttons that act right away, such as Bold and Italic, use a `Toolbar`.

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { build } from "vite";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { MissingPart } from "#app/components/missing-part.react.tsx";
 import { missingPlusPlugin } from "./plus-missing.ts";
@@ -52,8 +53,8 @@ import {
 } from "${gauge}";
 ---
 <Gauge />`;
-  expect(importFrom(code)).toBe(
-    'export { MissingPart as Gauge, MissingPart as GaugeMark } from "#app/components/missing-part.react.tsx";',
+  expect(importFrom(code)).toMatch(
+    /^export \{ MissingPart as Gauge, MissingPart as GaugeMark \} from /,
   );
 });
 
@@ -63,6 +64,27 @@ test("gives a component for each name that a file exports from it", () => {
   );
   expect(code).toContain("{ MissingPart as Gauge, MissingPart as GaugeLabel }");
   expect(code).not.toContain("GaugeProps");
+});
+
+test("finds the replacement from a root outside the app", async () => {
+  vi.stubEnv("ARIAKIT_PLUS", "");
+  const srcDir = mkdtempSync(join(tmpdir(), "ariakit-missing-"));
+  onTestFinished(() => rmSync(srcDir, { recursive: true }));
+  mkdirSync(join(srcDir, "components"));
+  const missingPart = join(srcDir, "components/missing-part.react.tsx");
+  writeFileSync(missingPart, `export const MissingPart = "replacement";\n`);
+  const input = join(srcDir, "page.ts");
+  writeFileSync(input, `import { Gauge } from "${gauge}";\nalert(Gauge);\n`);
+  // Like the root of the browser tests, this folder has no package.json that
+  // defines `#app`.
+  const output = await build({
+    configFile: false,
+    logLevel: "silent",
+    root: srcDir,
+    plugins: [missingPlusPlugin(srcDir)],
+    build: { write: false, minify: false, rolldownOptions: { input } },
+  });
+  expect(JSON.stringify(output)).toContain("replacement");
 });
 
 test("does nothing when the private folder is there", () => {
