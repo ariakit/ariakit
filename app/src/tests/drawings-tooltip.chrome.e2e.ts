@@ -9,7 +9,7 @@
  */
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
   expectReadableLabels,
   getLabels,
@@ -35,22 +35,37 @@ test("the tooltip drawing says what stops the tooltip and its arrow", async ({
   await expect(result).toHaveText(
     "The tooltip and its arrow are in the middle of the button.",
   );
+  // The steps below can keep the text of the one before. So only frames tell
+  // that the tooltip moved and that the drawing measured it, each on a later
+  // frame.
+  const waitForDrawing = () => flushFrames(page, 4);
   for (const key of ["Home", "End"]) {
     await across.press(key);
+    await waitForDrawing();
     await expect(getLabels(figure)).toHaveText(["8"]);
     await expect(result).toHaveText(
       "The tooltip stops 8px before the edge. Its arrow stops before the round corner.",
     );
   }
   // The tooltip, its arrow, and the space before the edge need 52px.
-  await above.fill("51");
-  await expect(result).toContainText("too little room above the button");
   await above.fill("52");
+  await waitForDrawing();
   await expect(result).toHaveText(
     "The tooltip stops 8px before the edge. Its arrow stops before the round corner.",
   );
-  await above.press("Home");
+  await above.fill("51");
   await expect(result).toContainText("too little room above the button");
+  await above.press("Home");
+  await waitForDrawing();
+  await expect(result).toContainText("too little room above the button");
+  // The open tooltip goes back only when it doesn't fit below the button.
+  await above.fill("52");
+  await waitForDrawing();
+  await expect(result).toContainText("There was too little room above");
+  await above.press("End");
+  await expect(result).toHaveText(
+    "The tooltip stops 8px before the edge. Its arrow stops before the round corner.",
+  );
 });
 
 test("the tooltip of the drawing isn't the one that a person sees", async ({

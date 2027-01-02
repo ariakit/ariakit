@@ -7,6 +7,9 @@ on:
     inputs:
       skip-previews:
         type: boolean
+      skip-tests:
+        description: The browsers to leave out, such as "firefox react-18"
+        type: string
 
 permissions:
   contents: read
@@ -90,7 +93,7 @@ jobs:
           plus-key: ${{ secrets.PLUS_READ_KEY }}
 
       # The package tests that need a DOM run in Chromium. They run here because
-      # the browser matrix doesn't start when only package tests change.
+      # the browser jobs don't start when only package tests change.
       - name: Install Playwright
         uses: ./.github/workflows/install-playwright
         with:
@@ -127,81 +130,43 @@ jobs:
             exit 1
           fi
 
-      # The browser matrix normally runs the React 18 unit tests too.
+      # The React 18 jobs normally run these unit tests too.
       - name: Test React 18
-        if: inputs.skip-previews
+        if: ${{ inputs.skip-previews || contains(inputs.skip-tests, 'react-18') }}
         run: pnpm react18 -- pnpm test --project react --project dom
 
-  previews:
+  # Each browser has a job of its own, because a job can't read its matrix to
+  # decide whether it runs.
+  test-chrome:
+    # GitHub adds every matrix value to a fixed name, so read it from the matrix.
     name: Test ${{ matrix.name }}
-    if: ${{ !inputs.skip-previews }}
-    runs-on: ${{ matrix.os }}
+    if: ${{ !inputs.skip-previews && !contains(inputs.skip-tests, 'chrome') }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - id: chrome-1
             name: Chrome (1/2)
-            os: ubuntu-latest
             engine: chromium
             install-deps: "false"
-            filters: |
+            filters: &app-filters |
               app...
               root
             test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-chrome' --shard=1/2
           - id: chrome-2
             name: Chrome (2/2)
-            os: ubuntu-latest
             engine: chromium
             install-deps: "false"
-            filters: |
-              app...
-              root
+            filters: *app-filters
             test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-chrome' --shard=2/2
-          - id: firefox
-            name: Firefox
-            os: ubuntu-latest
-            engine: firefox
-            install-deps: "true"
-            filters: |
-              app...
-              root
-            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-firefox'
-          - id: safari
-            name: Safari
-            os: macos-latest
-            engine: webkit
-            install-deps: "true"
-            filters: |
-              app...
-              root
-            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-safari'
-          - id: react-18-1
-            name: React 18 (1/2)
-            os: ubuntu-latest
-            engine: chromium
-            install-deps: "false"
-            filters: ""
-            # Vite can only save screenshots inside the React 18 workspace.
-            test: TMPDIR="$RUNNER_TEMP" node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-react18 --shard=1/2
-          - id: react-18-2
-            name: React 18 (2/2)
-            os: ubuntu-latest
-            engine: chromium
-            install-deps: "false"
-            filters: ""
-            # Vite can only save screenshots inside the React 18 workspace.
-            test: TMPDIR="$RUNNER_TEMP" node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-react18 --shard=2/2
-
-    steps:
+    steps: &test-steps
       # Spotlight indexes the checkout and the `pnpm install` files on the macOS
       # runners and adds CPU load. See https://github.com/ariakit/ariakit/pull/7937
+      # The command can take 20 seconds, so the next steps don't wait for it.
       - name: Turn off Spotlight indexing
         if: runner.os == 'macOS'
-        continue-on-error: true
-        run: |
-          sudo mdutil -a -i off
-          mdutil -sa
+        run: sudo mdutil -a -i off > /dev/null 2>&1 &
 
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -235,6 +200,62 @@ jobs:
                 && format('{0}/ariakit-react18/*/workspace/test-results/vitest', runner.temp)
                 || 'test-results/vitest' }}
           retention-days: 7
+
+  test-firefox:
+    name: Test ${{ matrix.name }}
+    if: ${{ !inputs.skip-previews && !contains(inputs.skip-tests, 'firefox') }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The shared steps read these values.
+        include:
+          - id: firefox
+            name: Firefox
+            engine: firefox
+            install-deps: "true"
+            filters: *app-filters
+            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-firefox'
+    steps: *test-steps
+
+  test-safari:
+    name: Test ${{ matrix.name }}
+    if: ${{ !inputs.skip-previews && !contains(inputs.skip-tests, 'safari') }}
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        # The shared steps read these values.
+        include:
+          - id: safari
+            name: Safari
+            engine: webkit
+            install-deps: "true"
+            filters: *app-filters
+            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-safari'
+    steps: *test-steps
+
+  test-react-18:
+    name: Test ${{ matrix.name }}
+    if: ${{ !inputs.skip-previews && !contains(inputs.skip-tests, 'react-18') }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: react-18-1
+            name: React 18 (1/2)
+            engine: chromium
+            install-deps: "false"
+            filters: ""
+            # Vite can only save screenshots inside the React 18 workspace.
+            test: TMPDIR="$RUNNER_TEMP" node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-react18 --shard=1/2
+          - id: react-18-2
+            name: React 18 (2/2)
+            engine: chromium
+            install-deps: "false"
+            filters: ""
+            # Vite can only save screenshots inside the React 18 workspace.
+            test: TMPDIR="$RUNNER_TEMP" node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-react18 --shard=2/2
+    steps: *test-steps
 
   website:
     name: Build website

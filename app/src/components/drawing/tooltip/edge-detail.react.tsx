@@ -187,7 +187,7 @@ function Result(props: PlaceProps) {
         "The tooltip and its arrow are in the middle of the button."
       )}
       {isBelow &&
-        " There’s too little room above the button, so the tooltip shows below it."}
+        " There was too little room above the button, so the tooltip shows below it."}
     </>
   );
 }

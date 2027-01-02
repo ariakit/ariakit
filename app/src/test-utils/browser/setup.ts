@@ -23,6 +23,7 @@ declare module "vitest/browser" {
     resetEmulatedMedia(): Promise<void>;
     lowerCss(css: string): Promise<string>;
     routePhotos(): Promise<void>;
+    unroutePhotos(): Promise<void>;
     wheel(deltaX: number, deltaY: number): Promise<void>;
   }
 }

@@ -47,10 +47,33 @@ export interface ArrowGeometry extends Size {
   padding: (placement: Placement) => Partial<Insets>;
 }
 
+export interface Measurement {
+  /** The size that the popover has at its position. */
+  size: Size;
+  /** The available size at its position, which limits the popover. */
+  available: Size;
+  /** The size that the popover had with `room` as its available size. */
+  fullSize: Size;
+  /** The most room that a placement had when `fullSize` was measured. */
+  room: Size;
+  sizeKey: string;
+}
+
 export interface GetPositionParams {
   placement: Placement;
   /** The placements to try, in order, when the popover overflows. */
   fallbacks: Placement[];
+  /**
+   * The last position of the open popover. The popover keeps its placement
+   * while it fits there, so it doesn't change sides when its content gets
+   * smaller.
+   */
+  lastPosition?: Position | null;
+  /**
+   * What else can change the full size of the popover, such as the width of its
+   * anchor. With another key, the popover is measured again.
+   */
+  sizeKey: string;
   anchor: Rect;
   popover: Size;
   /** The visible area. */
@@ -79,6 +102,7 @@ export interface GetPositionParams {
 export interface Position extends Point {
   placement: Placement;
   arrowOffset: ArrowOffset;
+  measurement: Measurement;
 }
 
 interface Attempt {
@@ -142,6 +166,27 @@ function clamp(min: number, value: number, max: number) {
   return Math.max(min, Math.min(value, max));
 }
 
+function createSize(getLength: (length: keyof Size) => number): Size {
+  return { width: getLength("width"), height: getLength("height") };
+}
+
+/** Returns the placements to try, in order. */
+function getPlacements(
+  placement: Placement,
+  fallbacks: Placement[],
+  lastPlacement?: Placement,
+) {
+  const placements = [placement, ...fallbacks];
+  if (!lastPlacement || lastPlacement === placement) return placements;
+  // An open popover changes its alignment before it changes sides.
+  const side = getBasePlacement(lastPlacement);
+  const getRank = (value: Placement) => {
+    if (value === lastPlacement) return 0;
+    return getBasePlacement(value) === side ? 1 : 2;
+  };
+  return placements.sort((a, b) => getRank(a) - getRank(b));
+}
+
 /** Returns the placements to try when the `flip` prop is `true`, in order. */
 export function getDefaultFallbacks(placement: Placement): Placement[] {
   const side = getBasePlacement(placement);
@@ -172,6 +217,8 @@ export function isFullyClipped(anchor: Rect, clip: Rect) {
 export function getPosition({
   placement,
   fallbacks,
+  lastPosition,
+  sizeKey,
   anchor,
   popover,
   clip,
@@ -184,9 +231,15 @@ export function getPosition({
   arrow,
   resize,
 }: GetPositionParams): Position {
-  const placements = [placement, ...fallbacks];
+  const placements = getPlacements(
+    placement,
+    fallbacks,
+    lastPosition?.placement,
+  );
   let placementIndex = 0;
   let attempts: Attempt[] = [];
+  // The size on the page. A round can start from another size of the popover.
+  let renderedPopover = popover;
   // How far the popover moved so that the arrow reaches the anchor. The
   // placement is final once the popover moved.
   let arrowShift = 0;
@@ -317,7 +370,9 @@ export function getPosition({
     const axis = getAlignAxis(placement);
     const length = getLength(axis);
     const arrowPadding = arrow.padding(placement);
-    const containerLength = arrow.container()[length];
+    // The container on the page has the rendered size of the popover.
+    const containerLength =
+      arrow.container()[length] + popover[length] - renderedPopover[length];
     const center = (containerLength - arrow[length]) / 2;
     // The padding can't push the arrow off the center of the popover.
     const maxPadding = center - 1;
@@ -349,7 +404,7 @@ export function getPosition({
     return { axis, offset, missing: outOfReach ? anchorCenter - offset : 0 };
   };
 
-  const getAvailableSize = (coords: Point): Size => {
+  const getExactAvailableSize = (coords: Point): Size => {
     const overflow = getOverflow(coords);
     const sideAxis = getSideAxis(placement);
     const alignAxis = getAlignAxis(placement);
@@ -394,6 +449,68 @@ export function getPosition({
     return available;
   };
 
+  // The coordinates have tiny errors, so 99.9999 pixels are 100 pixels.
+  const getAvailableSize = (coords: Point) => {
+    const available = getExactAvailableSize(coords);
+    return createSize((length) => Math.floor(available[length] + 0.001));
+  };
+
+  /** Returns the largest available size that a placement has on each axis. */
+  const getMostRoom = () => {
+    const sizes = placements.map((value) => {
+      placement = value;
+      return getAvailableSize(getBaseCoords());
+    });
+    return createSize((length) =>
+      Math.max(...sizes.map((size) => size[length])),
+    );
+  };
+
+  /**
+   * Returns the last measurement if the popover would have the same full size
+   * now. A new available size restyles all of the content, and it can change
+   * the scroll position of a list.
+   */
+  const getKnownMeasurement = (mostRoom: Size) => {
+    const measurement = lastPosition?.measurement;
+    if (measurement?.sizeKey !== sizeKey) return;
+    const { size, available, fullSize, room } = measurement;
+    const isKnown = (length: keyof Size) => {
+      const value = popover[length];
+      if (value !== size[length]) return false;
+      // Content that just fits can grow without a new size of the popover.
+      const justFits =
+        value === fullSize[length] && value === available[length];
+      if (justFits && value < mostRoom[length]) return false;
+      if (mostRoom[length] === room[length]) return true;
+      // The content is smaller than both the old and the new room.
+      return fullSize[length] < Math.min(mostRoom[length], room[length]);
+    };
+    if (!isKnown("width")) return;
+    if (!isKnown("height")) return;
+    return measurement;
+  };
+
+  const getFullSize = (mostRoom: Size) => {
+    placement = placements[0] ?? placement;
+    // Most popovers stay at this placement and keep this arrow offset, so they
+    // don't get a new transform origin, which restyles all of the content.
+    const { axis, offset } = getArrow(keepInView(getBaseCoords()));
+    renderedPopover = resize(mostRoom, placement, { [axis]: offset });
+    return renderedPopover;
+  };
+
+  // The popover can still have the limits of its last position, where it always
+  // seems to fit. So its size with the most room selects the placement.
+  const room = getMostRoom();
+  const measurement = getKnownMeasurement(room) ?? {
+    fullSize: getFullSize(room),
+    room,
+  };
+  popover = measurement.fullSize;
+  placement = placements[0] ?? placement;
+
+  let available = room;
   let coords = getBaseCoords();
   let arrowOffset: ArrowOffset = {};
 
@@ -416,17 +533,25 @@ export function getPosition({
       nextArrow = getArrow(coords);
     }
     arrowOffset = { [nextArrow.axis]: nextArrow.offset };
-    const nextPopover = resize(
-      getAvailableSize(coords),
-      placement,
-      arrowOffset,
-    );
+    available = getAvailableSize(coords);
+    renderedPopover = resize(available, placement, arrowOffset);
     const sameSize =
-      nextPopover.width === popover.width &&
-      nextPopover.height === popover.height;
+      renderedPopover.width === popover.width &&
+      renderedPopover.height === popover.height;
     if (sameSize) break;
-    popover = nextPopover;
+    popover = renderedPopover;
   }
 
-  return { ...coords, placement, arrowOffset };
+  return {
+    ...coords,
+    placement,
+    arrowOffset,
+    measurement: {
+      size: popover,
+      available,
+      fullSize: measurement.fullSize,
+      room: measurement.room,
+      sizeKey,
+    },
+  };
 }
