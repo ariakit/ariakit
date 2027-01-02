@@ -119,7 +119,8 @@ test("the tooltip drawing says what the browser gives", async ({ page }) => {
       ...(hasDescription ? ["Save for later"] : []),
     ];
     await expect.poll(() => getHeard(figure)).toEqual([heard]);
-    expect(await getBrowserHeard(page)).toEqual(heard);
+    // Chrome can add the description a moment after the tooltip opens.
+    await expect.poll(() => getBrowserHeard(page)).toEqual(heard);
   }
 });
 
