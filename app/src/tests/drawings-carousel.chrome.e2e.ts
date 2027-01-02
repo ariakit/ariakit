@@ -77,10 +77,12 @@ test("the keys go through the carousel drawing in the order of its numbers", asy
   const previous = figure.getByRole("button", { name: "Previous slide" });
   await previous.focus();
   await expect(previous).toBeFocused();
-  // Chrome makes a row without controls in it a stop, so that the arrow keys
-  // can scroll it.
+  // The slides have no controls, so the row is a stop with a name, where the
+  // arrow keys scroll it.
   await page.keyboard.press("Tab");
-  await expect(figure.locator(".ui-carousel-scroller")).toBeFocused();
+  await expect(
+    figure.getByRole("group", { name: "Row of slides" }),
+  ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
     figure.getByRole("button", { name: "Next slide" }),
@@ -95,6 +97,22 @@ test("the keys go through the carousel drawing in the order of its numbers", asy
     await page.keyboard.press("Shift+Tab");
   }
   await expect(previous).toBeFocused();
+});
+
+test("the row of the slide width drawing is a Tab stop with a name", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const figure = await showDrawing(page, "Slides with the gaps between them");
+  await figure.getByRole("slider", { name: "Slides in view" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(
+    figure.getByRole("button", { name: "Next slide" }),
+  ).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(
+    figure.getByRole("group", { name: "Template slides" }),
+  ).toBeFocused();
 });
 
 for (const width of [1280, 320]) {

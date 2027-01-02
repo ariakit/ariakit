@@ -124,7 +124,13 @@ export default function CarouselHeardDetail() {
               aria-label={hasLabel ? "Landscapes" : undefined}
               className="w-88 max-w-full"
             >
-              <CarouselScroller>
+              {/* The slides have no links or buttons, so browsers make the
+                  scroller a Tab stop, which needs a name. */}
+              <CarouselScroller
+                role="group"
+                aria-label="Row of slides"
+                tabIndex={0}
+              >
                 {slides.map((title) => (
                   <CarouselSlide key={title}>
                     <Frame

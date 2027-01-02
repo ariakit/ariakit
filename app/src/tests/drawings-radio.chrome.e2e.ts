@@ -229,6 +229,28 @@ for (const disabled of [false, true]) {
   });
 }
 
+test("the color cards keep their colors in forced colors mode", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await gotoAndSettle(page, "/react/recipes/radio/");
+  const figure = await showHeardDrawing(page, heardName);
+  const cards = figure
+    .getByRole("radiogroup", { name: "Color" })
+    .locator("label");
+  await expect(cards).toHaveCount(3);
+  // The backgrounds inside each card, where only the swatch has a color.
+  const colors = await cards.evaluateAll((cards) =>
+    cards.map((card) =>
+      Array.from(
+        card.querySelectorAll("*"),
+        (part) => getComputedStyle(part).backgroundColor,
+      ).join(" "),
+    ),
+  );
+  expect(new Set(colors).size).toBe(3);
+});
+
 test("the Tab key goes to the checked radio of the radio drawing", async ({
   page,
 }) => {

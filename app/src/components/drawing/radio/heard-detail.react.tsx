@@ -73,7 +73,14 @@ function Colors() {
             $rounded="full"
             $p={1}
           >
-            <RadioCardSlot $layer={color} $border $rounded="full" $size="xl" />
+            {/* The class keeps the color in forced colors mode. */}
+            <RadioCardSlot
+              $layer={color}
+              $border
+              $rounded="full"
+              $size="xl"
+              className="forced-color-adjust-none"
+            />
           </RadioCard>
         ))}
       </RadioList>
