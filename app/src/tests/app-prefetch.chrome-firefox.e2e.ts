@@ -77,6 +77,30 @@ test("a second hover fetches the page again once the copy is old", async ({
   await expect.poll(() => count).toBe(3);
 });
 
+test("a link that loses the focus or the pointer at once fetches nothing", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/callout/");
+  const link = page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: /^Copy Button/ });
+  await link.evaluate((element) => {
+    element.focus();
+    element.blur();
+  });
+  // Longer than the focus has to stay on a link. The pointer shares its timer,
+  // so it can't come before the delay ends.
+  await page.waitForTimeout(300);
+  expect(await getTransferSizes(page, path)).toEqual([]);
+  await link.evaluate((element) => {
+    // The pointer leaves the window, so it enters no other element.
+    element.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    element.dispatchEvent(new PointerEvent("pointerout", { bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+  expect(await getTransferSizes(page, path)).toEqual([]);
+});
+
 test("focus on a link fetches the page after a navigation too", async ({
   page,
 }) => {

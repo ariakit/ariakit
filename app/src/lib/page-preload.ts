@@ -79,6 +79,8 @@ function setupVisibleLinks() {
       window.clearTimeout(timers.get(target));
       if (!isIntersecting) continue;
       const timer = window.setTimeout(() => {
+        // The router can show the next page before the delay ends.
+        if (!target.isConnected) return;
         const link = getLink(target);
         const href = link && getPageHref(link);
         if (!href) return;
@@ -145,6 +147,8 @@ export function setupPagePreload() {
     timer = window.setTimeout(() => void preloadPage(href), HOVER_DELAY);
   };
 
+  const onLeave = () => window.clearTimeout(timer);
+
   const onPointerDown = ({ target }: Event) => {
     const link = getLink(target);
     const href = link && getPageHref(link);
@@ -154,7 +158,9 @@ export function setupPagePreload() {
 
   const options = { passive: true };
   document.addEventListener("pointerover", onLink, options);
+  document.addEventListener("pointerout", onLeave, options);
   document.addEventListener("focusin", onLink, options);
+  document.addEventListener("focusout", onLeave, options);
   document.addEventListener("pointerdown", onPointerDown, options);
   if (window.matchMedia("(hover: none)").matches) {
     setupVisibleLinks();
