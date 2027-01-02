@@ -207,19 +207,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Chrome runs every visual test, because its tag is the start of the
+        # other tags. Firefox and Safari run only the tests with their tag.
         include:
           - os: ubuntu-latest
             project: chrome
             engine: chromium
             test: xvfb-run pnpm -F app run test-visual
+            grep: "@visual"
           - os: ubuntu-latest
             project: firefox
             engine: firefox
             test: xvfb-run pnpm -F app run test-visual
+            grep: "@visual-firefox"
           - os: macos-latest
             project: safari
             engine: webkit
             test: pnpm -F app run test-visual
+            grep: "@visual-safari"
     steps:
       # Spotlight indexes the checkout and the `pnpm install` files on the macOS
       # runners and adds CPU load. See https://github.com/ariakit/ariakit/pull/7937
@@ -317,7 +322,7 @@ jobs:
           VISUAL_PROJECT: ${{ matrix.project }}
         # The invocation must match discovery.expectedInvocation in
         # app/playwright.config.ts exactly.
-        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --grep @visual --output test-results/test-visual
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --grep ${{ matrix.grep }} --output test-results/test-visual
 
       - name: Upload captures
         uses: actions/upload-artifact@v7

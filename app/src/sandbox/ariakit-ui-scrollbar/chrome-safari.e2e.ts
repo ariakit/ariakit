@@ -275,7 +275,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
 
   // Not a capture of the whole page: in Chrome, a capture of more than the
   // viewport removes every scrollbar for good, so the page gets shorter.
-  test("cards @visual", async ({ page, visual }) => {
+  test("cards @visual @visual-safari", async ({ page, visual }) => {
     test.setTimeout(test.info().timeout * 2);
     await forEachColorScheme(page, async (colorScheme) => {
       const boxes = page.getByRole("main").locator(":scope > article");
@@ -292,7 +292,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     });
   });
 
-  test("shows the scrollbar while the pointer is in the area @visual", async ({
+  test("shows the scrollbar while the pointer is in the area @visual @visual-safari", async ({
     page,
     visual,
   }) => {
@@ -307,7 +307,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     });
   });
 
-  test("shows the scrollbar over the content while the pointer is on it @visual", async ({
+  test("shows the scrollbar over the content while the pointer is on it @visual @visual-safari", async ({
     page,
     visual,
   }) => {

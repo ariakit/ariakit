@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { previewConfig } from "#app/lib/preview-config.ts";
@@ -6,6 +6,8 @@ import {
   desktopEngines,
   frameworks,
   getPlaywrightTestMatch,
+  getVisualTag,
+  getVisualTagProblem,
   getVitestFrameworkExclude,
   getVitestInclude,
   mobileEngines,
@@ -223,5 +225,52 @@ test("names every preview and app test file with its runner and engines", () => 
   for (const file of listFiles(testsDir)) {
     check(file, getAppTestProblem);
   }
+  expect(problems).toEqual([]);
+});
+
+test("selects every visual test in Chrome and only tagged tests elsewhere", () => {
+  const title = "cards @visual @visual-safari";
+  expect(title).toMatch(new RegExp(getVisualTag("chrome")));
+  expect(title).toMatch(new RegExp(getVisualTag("safari")));
+  expect(title).not.toMatch(new RegExp(getVisualTag("firefox")));
+});
+
+test.each([
+  ["chrome.e2e.ts", "page"],
+  ["browser.e2e.ts", "page @visual"],
+  ["browser.e2e.ts", "page @visual @visual-firefox @visual-safari"],
+  ["safari.e2e.ts", "page @visual @visual-safari"],
+])("accepts the visual tags in %s: %s", (fileName, title) => {
+  expect(getVisualTagProblem(fileName, title)).toBeUndefined();
+});
+
+test.each([
+  ["browser.e2e.ts", "page @visual-safari", "needs @visual before"],
+  ["chrome.e2e.ts", "page @visual @visual-safari", "doesn't run there"],
+  ["browser.e2e.ts", "page @visual @visual-webkit", "doesn't run there"],
+  ["browser.e2e.ts", "page @visual @visual_safari", "doesn't run there"],
+  ["safari.e2e.ts", "page @visual", "needs one of: @visual-safari"],
+])("rejects the visual tags in %s: %s", (fileName, title, message) => {
+  expect(getVisualTagProblem(fileName, title)).toContain(message);
+});
+
+test("gives every visual test a tag that a visual job selects", () => {
+  const problems: string[] = [];
+  let visualTitles = 0;
+  const files = [...previewDirs, testsDir].flatMap((dir) => listFiles(dir));
+  for (const file of files) {
+    if (!file.endsWith(".e2e.ts")) continue;
+    const source = readFileSync(file, "utf8");
+    // The tags are in strings that fit on one line.
+    for (const [, title = ""] of source.matchAll(
+      /["`]([^"`\n]*@visual[^"`\n]*)["`]/g,
+    )) {
+      visualTitles += 1;
+      const problem = getVisualTagProblem(path.basename(file), title);
+      if (!problem) continue;
+      problems.push(`${path.relative(srcDir, file)}: ${problem}`);
+    }
+  }
+  expect(visualTitles).toBeGreaterThan(0);
   expect(problems).toEqual([]);
 });

@@ -7,8 +7,8 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 
 // The tables of contents at rest, in two tests. Without a previous capture,
-// each capture takes a second equal one, and all of them in one test exceed the
-// budget in Safari.
+// each capture takes a second equal one, and all of them in one test exceeded
+// the budget in Safari, which took these captures too.
 // https://github.com/ariakit/ariakit/issues/8195
 const restingTocs = {
   "shows the numbered steps at rest": {
