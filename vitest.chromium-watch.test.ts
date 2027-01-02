@@ -127,6 +127,20 @@ test("restarts for a later page after a restart failed", async () => {
   expect(second.logs[1]).toMatch(/^Restarted the GPU process of Chromium\./);
 });
 
+// A paused clock also stops the requestAnimationFrame of the page.
+test("does not restart for a page with a paused clock", async () => {
+  await using browser = await chromium.launch({ channel: "chromium" });
+  const page = await browser.newPage();
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
+  await page.goto("data:text/html,<p>Paused</p>");
+  const logs: string[] = [];
+  const log = (message: string) => logs.push(message);
+  void watchFrames(page, { limit: 500, interval: 100, log });
+  await sleep(2000);
+  expect(logs).toEqual([]);
+});
+
 test("does not count as a click of the user", async () => {
   await using browser = await chromium.launch({ channel: "chromium" });
   const page = await browser.newPage();
