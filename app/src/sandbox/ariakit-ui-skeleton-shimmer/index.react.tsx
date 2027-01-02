@@ -66,10 +66,12 @@ export default function Example() {
           <CheckboxLabel>Keep loading</CheckboxLabel>
         </CheckboxField>
       </div>
+      {/* Outside the busy region, because screen readers can skip what changes
+          in it. */}
+      <p role="status" className="sr-only">
+        {loading ? "Loading people" : ""}
+      </p>
       <section aria-label="People" aria-busy={loading}>
-        <p role="status" className="sr-only">
-          {loading ? "Loading people" : ""}
-        </p>
         <Skeleton
           loading={loading}
           className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3"
