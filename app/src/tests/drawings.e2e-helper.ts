@@ -55,7 +55,8 @@ export async function showDrawing(page: Page, name: string) {
 /** Finds labels that go over an edge of their drawing, or cover another one. */
 export function getLabelProblems(labels: Locator) {
   return labels.evaluateAll((elements) => {
-    const drawing = elements[0]?.closest("figure")?.firstElementChild;
+    // This box cuts the labels off. An anatomy drawing has a panel below it.
+    const drawing = elements[0]?.closest("[data-drawing-box]");
     if (!drawing) return ["no drawing"];
     const edge = drawing.getBoundingClientRect();
     const labels = elements.map((label) => ({
