@@ -16,7 +16,7 @@ import {
   TabPanels,
   Tabs,
 } from "@ariakit/ui/components/tabs.ariakit.react";
-import { CloudIcon, HeadsetIcon, UsersIcon } from "lucide-react";
+import { IconCloud, IconHeadset, IconUsers } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
@@ -49,9 +49,9 @@ interface PlanProps {
 function Plan({ plan, chosen, setChosen, title }: PlanProps) {
   const isChosen = plan.name === chosen;
   const facts = [
-    { text: plan.seats, icon: <UsersIcon /> },
-    { text: plan.space, icon: <CloudIcon /> },
-    { text: plan.help, icon: <HeadsetIcon /> },
+    { text: plan.seats, icon: <IconUsers /> },
+    { text: plan.space, icon: <IconCloud /> },
+    { text: plan.help, icon: <IconHeadset /> },
   ];
   return (
     <div className="grid items-center gap-3 @[13rem]/plans:grid-cols-[minmax(0,1fr)_auto] @[20rem]/plans:grid-cols-1 @[20rem]/plans:gap-4">

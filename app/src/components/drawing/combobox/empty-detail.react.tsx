@@ -18,7 +18,7 @@ import {
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { comboboxPopover } from "@ariakit/ui/styles/combobox";
-import { SearchXIcon } from "lucide-react";
+import { IconZoomCancel } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
 
@@ -76,7 +76,7 @@ function Languages({ message }: LanguagesProps) {
                     $rounded="full"
                     $p={2.5}
                   >
-                    <SearchXIcon className="ak-ink-70 size-5" />
+                    <IconZoomCancel className="ak-ink-70 size-5" />
                   </Frame>
                   <div aria-hidden className="grid w-full gap-0.5">
                     <p className="truncate font-medium">

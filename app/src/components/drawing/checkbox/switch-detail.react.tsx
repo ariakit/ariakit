@@ -16,7 +16,7 @@ import {
   CheckboxCardLabel,
   CheckboxCardSlot,
 } from "@ariakit/ui/components/checkbox.ariakit.react";
-import { LightbulbIcon, LightbulbOffIcon } from "lucide-react";
+import { IconBulb, IconBulbOff } from "@tabler/icons-react";
 import { useState } from "react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
 
@@ -30,7 +30,7 @@ function Light({ waits }: LightProps) {
   const [saved, setSaved] = useState(false);
   const on = waits ? saved : checked;
   // Forced colors remove the surface of the bulb, so its icon also differs.
-  const Bulb = on ? LightbulbIcon : LightbulbOffIcon;
+  const Bulb = on ? IconBulb : IconBulbOff;
   return (
     <div className="grid w-72 max-w-full gap-2 text-sm">
       <CheckboxCard
