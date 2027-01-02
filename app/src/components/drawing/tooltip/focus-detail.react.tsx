@@ -41,6 +41,7 @@ const longest: Heard[][] = [
 
 const longestResult = getResult({
   open: true,
+  hasFocus: false,
   reached: false,
   hasLabel: false,
 });
@@ -65,15 +66,18 @@ export default function TooltipFocusDetail() {
     }
     const focused = lastRef.current ?? previous;
     const reached = focused === anchor;
+    // The mouse can also show the tooltip while a switch has the focus.
+    const hasFocus = activeElement === anchor;
     const from = getBox(focused, stage);
     const ways: FocusWay[] = [];
     if (!reached) {
       ways.push(getWayOver("Tab", from, getBox(anchor, stage)));
-    } else if (open) {
+    } else if (open && hasFocus) {
       ways.push(getWayBack("Escape", from, "bottom"));
     }
     return {
       open,
+      hasFocus,
       reached,
       heard: [readHeard(focused)],
       marks: { focused: getFocusedBox(focused, stage), ways },
@@ -105,7 +109,13 @@ export default function TooltipFocusDetail() {
                   <BookmarkIcon />
                 </ButtonSlot>
               </ak.TooltipAnchor>
-              <ak.Tooltip id={ID} portal={false} {...tooltip.jsx()}>
+              {/* The arrow of the Escape key is below the button. */}
+              <ak.Tooltip
+                id={ID}
+                flip={false}
+                portal={false}
+                {...tooltip.jsx()}
+              >
                 Save for later
               </ak.Tooltip>
             </ak.TooltipProvider>
@@ -139,19 +149,24 @@ export default function TooltipFocusDetail() {
 interface ResultParams {
   open: boolean;
   /** Whether the button with the tooltip has the focus. */
+  hasFocus: boolean;
+  /** Whether its button is the last one that had the focus. */
   reached: boolean;
   hasLabel: boolean;
 }
 
-function getResult({ open, reached, hasLabel }: ResultParams) {
+function getResult({ open, hasFocus, reached, hasLabel }: ResultParams) {
   const getMove = () => {
-    if (reached) {
+    if (hasFocus) {
       return open
         ? "Escape hides the tooltip, and the focus stays on the button."
         : "The tooltip is hidden, and the focus is still on the button.";
     }
-    return open
-      ? "With the mouse, the tooltip shows after a moment, and the focus stays where it is."
+    if (open) {
+      return "With the mouse, the tooltip shows after a moment, and the focus stays where it is.";
+    }
+    return reached
+      ? "The tooltip is hidden, and it shows again when the button gets the focus."
       : "The Tab key goes to the icon button, and its tooltip shows at once.";
   };
   if (hasLabel) return getMove();

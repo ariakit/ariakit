@@ -10,7 +10,7 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import { getBrowserHeard, getHeard } from "./drawings-heard.e2e-helper.ts";
 import { expectArrows, getHeight } from "./drawings-popup-focus.e2e-helper.ts";
 import { expectReadableLabels, showDrawing } from "./drawings.e2e-helper.ts";
@@ -55,6 +55,50 @@ test("the focus stays when the mouse shows the tooltip of the drawing", async ({
   await expect(figure.getByRole("status")).toContainText(
     "the focus stays where it is",
   );
+});
+
+test("the focus stays on a switch when the mouse shows the tooltip of the drawing", async ({
+  page,
+}) => {
+  const { figure, tooltip, anchor, getSwitch } = await showTooltipDrawing(page);
+  const description = getSwitch("aria-describedby");
+  await anchor.focus();
+  await expectArrows(figure, anchor, { Escape: anchor });
+  await description.click();
+  await expect(tooltip).toBeHidden();
+  await expect(figure.getByRole("status")).toContainText(
+    "it shows again when the button gets the focus",
+  );
+  await anchor.hover();
+  await expect(tooltip).toBeVisible();
+  await expect(description).toBeFocused();
+  await expect(figure.getByRole("status")).toContainText(
+    "the focus stays where it is",
+  );
+  await expectArrows(figure, anchor, {});
+});
+
+test("the tooltip stays away from the arrow of the Escape key after a scroll", async ({
+  page,
+}) => {
+  const { figure, tooltip, anchor } = await showTooltipDrawing(page);
+  await anchor.focus();
+  await expect(tooltip).toBeVisible();
+  const getTop = () =>
+    anchor.evaluate((element) => element.getBoundingClientRect().top);
+  const top = await getTop();
+  // Less room than the tooltip needs above the button.
+  await page.evaluate((y) => window.scrollBy(0, y), top - 20);
+  await expect.poll(getTop).toBeLessThan(21);
+  // The tooltip finds its place in the frames after the scroll.
+  await flushFrames(page);
+  await page.evaluate((y) => window.scrollBy(0, y), 20 - top);
+  await expect.poll(getTop).toBeGreaterThan(top - 1);
+  await flushFrames(page);
+  await expect(tooltip).toBeVisible();
+  const box = await tooltip.boundingBox();
+  expect(box && box.y + box.height).toBeLessThanOrEqual(top);
+  await expectArrows(figure, anchor, { Escape: anchor });
 });
 
 test("the tooltip drawing says what the browser gives", async ({ page }) => {
