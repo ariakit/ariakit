@@ -39,7 +39,7 @@ In a flex row, such as beside a button, also set `min-w-0` on the element around
 - **Scroll:** `$scroll` on `Breadcrumb`. The names stay whole in one row, which starts at its end, so the current page shows first. `$truncate` does nothing here.
 - **Collapse:** put the steps in the middle in a popover, as in the Collapsed Items in a Popover example. It’s for deep trails. The hidden steps stay links, in a `Nav`.
 
-A trail with `$scroll` needs `min-w-0` around it too. In a flex row, such as beside a button, the trail never scrolls without `min-w-0` on the element around it, and a long trail pushes the button out of the row.
+In a flex row, such as beside a button, a trail with `$scroll` also needs `min-w-0` on the element around it. Without it, the trail never scrolls, and a long trail pushes the button out of the row.
 
 <BreadcrumbButtonDetail client:visible />
 
