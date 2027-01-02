@@ -3,8 +3,9 @@ import { input, inputField, inputLabel } from "@ariakit/ui/styles/input";
 
 interface Answers {
   title?: string;
-  // Questions use numeric IDs.
-  [questionId: number]: string;
+  // TODO: Use the numeric question ID alone as the key after this bug is fixed.
+  // https://github.com/ariakit/ariakit/issues/8902
+  [questionKey: `q${number}`]: string;
 }
 
 interface Values {
@@ -15,7 +16,7 @@ export default function Example() {
   const defaultValues: Values = {};
   const form = ak.useFormStore({ defaultValues });
   const title = ak.useFormValue<string | undefined>(form, "answers.title");
-  const answer = ak.useFormValue<string | undefined>(form, "answers.0");
+  const answer = ak.useFormValue<string | undefined>(form, "answers.q0");
   return (
     <ak.Form store={form} aria-label="Survey" className="grid gap-4">
       <div {...inputField.jsx()}>
@@ -29,10 +30,10 @@ export default function Example() {
         />
       </div>
       <div {...inputField.jsx()}>
-        <ak.FormLabel name="answers.0" {...inputLabel.jsx()}>
+        <ak.FormLabel name="answers.q0" {...inputLabel.jsx()}>
           Answer 0
         </ak.FormLabel>
-        <ak.FormInput name="answers.0" value={answer ?? ""} {...input.jsx()} />
+        <ak.FormInput name="answers.q0" value={answer ?? ""} {...input.jsx()} />
       </div>
       <p>{`Title: ${title || "Empty"} | Answer: ${answer || "Empty"}`}</p>
     </ak.Form>
