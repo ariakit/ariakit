@@ -14,7 +14,9 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import {
-  Checkbox,
+  CheckboxCard,
+  CheckboxCardCheck,
+  CheckboxCardLabel,
   CheckboxGroup,
   CheckboxList,
 } from "@ariakit/ui/components/checkbox.ariakit.react";
@@ -76,22 +78,25 @@ export default function Example() {
   const tasksId = useId();
 
   // Treat checklist rows as text to avoid the extra space Prose adds around
-  // boxes. The negative margin takes back the padding of the outer rows.
+  // boxes. The negative margins take back the padding of the rows, so the
+  // checks line up with the note, and the hover surface reaches past it.
   const renderChecklist = (items: typeof tasks) => (
-    <CheckboxGroup aria-labelledby={tasksId} className="-my-1">
+    <CheckboxGroup aria-labelledby={tasksId} className="-mx-1.5 -my-1">
       {/* The padding of the rows makes the space between them, so a click
           there also reaches a row. */}
       <CheckboxList $gap={0}>
         {items.map((item) => (
-          <label
+          <CheckboxCard
             key={item.text}
-            className="group/task flex items-start gap-2.5 py-1"
+            $kind="row"
+            $strike
+            $p={1}
+            $weight="normal"
+            defaultChecked={item.done}
           >
-            <Checkbox defaultChecked={item.done} $rounded="full" $size="lg" />
-            <span className="flex-1 group-has-checked/task:line-through group-has-checked/task:opacity-60">
-              {item.text}
-            </span>
-          </label>
+            <CheckboxCardCheck />
+            <CheckboxCardLabel $truncate={false}>{item.text}</CheckboxCardLabel>
+          </CheckboxCard>
         ))}
       </CheckboxList>
     </CheckboxGroup>
