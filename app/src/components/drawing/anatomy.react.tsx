@@ -804,9 +804,9 @@ function AnatomyContent({
   };
 
   return (
-    // The elements around the container are blocks, not grids. When the names
-    // move below the stage, the browser repeats the layout for each grid around
-    // them, which took 8 seconds on the page of the app shell.
+    // These elements around the container, and the one directly inside it, are
+    // blocks. In Chrome, each grid with one column in their place made the
+    // layout of two pages two to five times slower when the window got wider.
     //
     // The stage and the box below it share the line between them.
     <div className="space-y-px">
