@@ -11,6 +11,7 @@ import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectSameHeightWithoutHeard } from "./drawings-heard-room.e2e-helper.ts";
 import {
   expectBrowserHeard,
   getBrowserHeard,
@@ -259,12 +260,19 @@ test("the combobox drawing reads what the browser gives to a screen reader", asy
   }
 });
 
-for (const width of [1280, 320]) {
-  test(`the combobox keys drawing has room for its labels at ${width}px`, async ({
+for (const { width, font } of [
+  { width: 1280, font: 16 },
+  { width: 320, font: 16 },
+  { width: 320, font: 20 },
+]) {
+  test(`the combobox keys drawing has room for its labels at ${width}px with ${font}px text`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await gotoAndSettle(page, componentPath);
+    await page.addStyleTag({
+      content: `html { font-size: ${font}px !important }`,
+    });
     await expectRoomInStates(page, keysName, [
       { keys: [], labels: 2 },
       { keys: ["Down"], labels: 2 },
@@ -274,3 +282,29 @@ for (const width of [1280, 320]) {
     ]);
   });
 }
+
+test("the combobox keys drawing keeps its height after a pick", async ({
+  page,
+}) => {
+  // At this width, the line of the input only wraps with a picked option.
+  await page.setViewportSize({ width: 393, height: 900 });
+  await gotoAndSettle(page, componentPath);
+  await page.addStyleTag({ content: "html { font-size: 20px !important }" });
+  const figure = await showDrawing(page, keysName);
+  const input = figure.getByRole("combobox");
+  await figure.getByRole("switch").first().uncheck();
+  await input.focus();
+  for (const key of ["Down", "Down", "Down", "Enter"]) {
+    await pressKey(page, key);
+  }
+  await expect(input).toHaveValue("Banana");
+  await expect(input).toHaveAttribute("aria-expanded", "false");
+  await expectSameHeightWithoutHeard(figure);
+  await pressKey(page, "Down");
+  await pressKey(page, "Down");
+  await expect(input).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .poll(async () => (await getHeard(figure)).flat())
+    .toEqual(expect.arrayContaining(["Banana", "expanded", "option"]));
+  await expectSameHeightWithoutHeard(figure);
+});

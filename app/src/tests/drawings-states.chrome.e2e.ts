@@ -11,9 +11,11 @@ import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectSameHeightWithoutHeard } from "./drawings-heard-room.e2e-helper.ts";
 import {
   expectHeard,
   expectSameHeight,
+  getHeard,
   showHeardDrawing,
 } from "./drawings-heard.e2e-helper.ts";
 
@@ -293,6 +295,36 @@ test("the group drawing says what the browser gives for its parts", async ({
   await expectHeard(lines.nth(0).locator(".."), group, ["no name", "group"]);
   await expect(figure.getByRole("status")).toContainText("Without the label");
 });
+
+for (const { width, font } of [
+  { width: 1280, font: 16 },
+  { width: 320, font: 16 },
+  { width: 320, font: 20 },
+]) {
+  test(`the lines of the group drawing have room at ${width}px with ${font}px text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, "/react/components/group/");
+    await page.addStyleTag({
+      content: `html { font-size: ${font}px !important }`,
+    });
+    const figure = await showHeardDrawing(page, "a group and a checkbox");
+    const label = figure.getByRole("switch", { name: "GroupLabel" });
+    for (const hasLabel of [true, false]) {
+      if (!hasLabel) {
+        await expectSameHeight(figure, () => label.uncheck());
+      }
+      for (const option of ["Comments", "New followers"]) {
+        await figure.getByRole("checkbox", { name: option }).focus();
+        await expect
+          .poll(async () => (await getHeard(figure)).at(1)?.at(0))
+          .toBe(option);
+        await expectSameHeightWithoutHeard(figure);
+      }
+    }
+  });
+}
 
 const actions: {
   page: string;

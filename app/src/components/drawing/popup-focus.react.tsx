@@ -11,8 +11,6 @@ import type { PopoverOptions } from "@ariakit/react";
 import { floatingFrame } from "@ariakit/ui/styles/floating-frame";
 import { cx } from "clava";
 import type { ReactNode, RefObject, SyntheticEvent } from "react";
-import { HeardText } from "./heard.react.tsx";
-import type { Heard } from "./heard.ts";
 import { readHeard } from "./heard.ts";
 import { Arrow, Lines, Outline, Tag } from "./marks.react.tsx";
 import type { Box } from "./measure.ts";
@@ -308,32 +306,3 @@ export const inlinePopoverProps = {
     style: { position: "static", width: "100%" },
   },
 } satisfies PopoverOptions;
-
-export interface HeardLinesProps {
-  /** What a screen reader reads, from the outer element to the inner one. */
-  heard?: Heard[];
-  /** The longest lines of each state, which keep room for them. */
-  longest: Heard[][];
-}
-
-/**
- * What a screen reader reads for the focus, in a `HeardBar`. The number of
- * lines changes with the focus, so they keep room as one.
- */
-export function HeardLines({ heard, longest }: HeardLinesProps) {
-  const renderLines = (lines: Heard[]) =>
-    lines.map((line, index) => (
-      <HeardText key={index} heard={line} quiet={index < lines.length - 1} />
-    ));
-  const className = "flex min-w-0 flex-wrap content-start gap-x-5";
-  return (
-    <div className="grid min-w-0 *:[grid-area:1/1]">
-      {longest.map((lines, index) => (
-        <div key={index} aria-hidden className={cx(className, "invisible")}>
-          {renderLines(lines)}
-        </div>
-      ))}
-      <div className={className}>{heard && renderLines(heard)}</div>
-    </div>
-  );
-}

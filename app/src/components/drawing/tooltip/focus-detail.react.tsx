@@ -20,7 +20,7 @@ import {
   DrawingControls,
   DrawingStatus,
 } from "../drawing.react.tsx";
-import { HeardBar } from "../heard.react.tsx";
+import { HeardBar, HeardLines } from "../heard.react.tsx";
 import type { Heard } from "../heard.ts";
 import { readHeard } from "../heard.ts";
 import { getBox, useMeasure } from "../measure.ts";
@@ -30,7 +30,6 @@ import {
   getFocusedBox,
   getWayBack,
   getWayOver,
-  HeardLines,
 } from "../popup-focus.react.tsx";
 import { Stage } from "../stage.react.tsx";
 

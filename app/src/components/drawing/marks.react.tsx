@@ -362,8 +362,9 @@ export function Tag({
   return (
     <span
       data-mark="text"
+      // The height is in pixels, like the places of names on top of each other.
       className={cx(
-        "absolute w-max rounded-xs px-1 font-mono text-[0.6875rem] leading-4 font-medium tabular-nums",
+        "absolute w-max rounded-xs px-1 font-mono text-[0.6875rem] leading-[16px] font-medium tabular-nums",
         surface && "bg-(--ak-layer)",
       )}
       style={{ left: x, top: y, translate: `${shifts[anchor]} -50%` }}

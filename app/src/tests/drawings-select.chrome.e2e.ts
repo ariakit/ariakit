@@ -221,12 +221,19 @@ test("the select drawing reads what the browser gives to a screen reader", async
   }
 });
 
-for (const width of [1280, 320]) {
-  test(`the select keys drawing has room for its labels at ${width}px`, async ({
+for (const { width, font } of [
+  { width: 1280, font: 16 },
+  { width: 320, font: 16 },
+  { width: 320, font: 20 },
+]) {
+  test(`the select keys drawing has room for its labels at ${width}px with ${font}px text`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await gotoAndSettle(page, componentPath);
+    await page.addStyleTag({
+      content: `html { font-size: ${font}px !important }`,
+    });
     await expectRoomInStates(page, keysName, [
       { keys: [], labels: 5 },
       { keys: ["Enter"], labels: 5 },

@@ -24,7 +24,7 @@ import {
   DrawingControls,
   DrawingStatus,
 } from "../drawing.react.tsx";
-import { HeardBar } from "../heard.react.tsx";
+import { HeardBar, HeardLines } from "../heard.react.tsx";
 import type { Heard } from "../heard.ts";
 import { getBox, getRem, useMeasure } from "../measure.ts";
 import type { FocusWay } from "../popup-focus.react.tsx";
@@ -35,7 +35,6 @@ import {
   getRoundBox,
   getWayAround,
   getWayOver,
-  HeardLines,
   inlinePopoverProps,
   PopupPlace,
   readHeardIn,

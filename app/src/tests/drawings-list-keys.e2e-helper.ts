@@ -10,6 +10,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { flushFrames } from "#app/test-utils/preview.ts";
+import { expectSameHeightWithoutHeard } from "./drawings-heard-room.e2e-helper.ts";
 import { expectBrowserHeard, getHeard } from "./drawings-heard.e2e-helper.ts";
 import { expectReadableLabels, showDrawing } from "./drawings.e2e-helper.ts";
 
@@ -18,6 +19,17 @@ const codes: Record<string, string> = { Up: "ArrowUp", Down: "ArrowDown" };
 
 export function pressKey(page: Page, key: string) {
   return page.keyboard.press(codes[key] ?? key);
+}
+
+/** Closes the list of a control, so that the next key can open it again. */
+export async function pressEscape(page: Page, control: Locator) {
+  await page.keyboard.press("Escape");
+  await expect(control).toHaveAttribute("aria-expanded", "false");
+  await expect(control).toBeFocused();
+  // Two frames after Escape, a menu closes again if it's open by then. No page
+  // state reports that it's over.
+  // https://github.com/ariakit/ariakit/issues/8991
+  await flushFrames(page);
 }
 
 /** Reads where the caption of a list drawing says that each key goes. */
@@ -73,7 +85,8 @@ export interface ListState {
 
 /**
  * Checks that the labels have room in each state, and that the drawing keeps
- * its height and the scroll of the page, with and without the name.
+ * its height and the scroll of the page, with and without the name, and also
+ * without the lines of the screen reader.
  */
 export async function expectRoomInStates(
   page: Page,
@@ -106,11 +119,10 @@ export async function expectRoomInStates(
       await flushFrames(page);
       await expectReadableLabels(page, figure, labels);
       expect(await measure()).toEqual(before);
+      await expectSameHeightWithoutHeard(figure);
       if (!isOpen) continue;
       await expectListInPlace(figure);
-      await page.keyboard.press("Escape");
-      await expect(control).toHaveAttribute("aria-expanded", "false");
-      await expect(control).toBeFocused();
+      await pressEscape(page, control);
     }
   }
 }

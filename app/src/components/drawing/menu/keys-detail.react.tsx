@@ -22,6 +22,7 @@ import {
   DrawingControls,
   DrawingStatus,
 } from "../drawing.react.tsx";
+import type { Heard } from "../heard.ts";
 import { readHeard } from "../heard.ts";
 import { KeyCaption, readKeyMoves } from "../key-arrows.react.tsx";
 import {
@@ -42,6 +43,15 @@ import { Stage } from "../stage.react.tsx";
 // Each name starts with a letter of its own.
 const names = ["Edit", "Share", "Copy", "Delete", "Report"];
 const disabledName = "Delete";
+
+// Without the label, the name is longer.
+const longest: Heard[][] = [
+  [{ name: "", role: "button", states: ["opens a menu", "collapsed"] }],
+  [
+    { name: "", role: "menu", states: [] },
+    { name: "Delete", role: "menu item", states: ["unavailable", "4 of 5"] },
+  ],
+];
 
 function getItemId(name: string) {
   return `menu-drawing-${name}`;
@@ -176,7 +186,11 @@ export default function MenuKeysDetail() {
             <ClosedList names={names} disabledName={disabledName} open={open} />
           </ListColumn>
         </Stage>
-        <ListHeard around={drawing?.heardMenu} heard={drawing?.heard} />
+        <ListHeard
+          around={drawing?.heardMenu}
+          heard={drawing?.heard}
+          longest={longest}
+        />
       </DrawingBox>
       <DrawingControls>
         <div className="flex flex-wrap gap-x-8 gap-y-3">

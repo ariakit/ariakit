@@ -51,11 +51,14 @@ export default function GroupNameDetail() {
         <Stage ref={stageRef}>
           <div className="flex justify-center px-4 py-8">
             <ak.Group {...checkboxGroup.jsx()}>
-              {hasLabel && (
-                <ak.GroupLabel {...checkboxGroupLabel.jsx()}>
-                  Email me about
-                </ak.GroupLabel>
-              )}
+              {/* Without the label, its place stays empty. */}
+              <div className="min-h-lh">
+                {hasLabel && (
+                  <ak.GroupLabel {...checkboxGroupLabel.jsx()}>
+                    Email me about
+                  </ak.GroupLabel>
+                )}
+              </div>
               {options.map((option, index) => (
                 <label key={option} {...checkboxField.jsx()}>
                   <ak.Checkbox
@@ -69,10 +72,20 @@ export default function GroupNameDetail() {
             </ak.Group>
           </div>
         </Stage>
-        {/* On a phone, the group and the checkbox have a line each. */}
-        <HeardBar className="max-sm:min-h-[2lh]">
-          <HeardLine heard={lines?.group} quiet />
-          <HeardLine heard={lines?.checkbox} />
+        <HeardBar>
+          <HeardLine
+            heard={lines?.group}
+            longest={{ name: "Email me about", role: "group", states: [] }}
+            quiet
+          />
+          <HeardLine
+            heard={lines?.checkbox}
+            longest={{
+              name: "New followers",
+              role: "checkbox",
+              states: ["not checked"],
+            }}
+          />
         </HeardBar>
       </DrawingBox>
       <DrawingControls>

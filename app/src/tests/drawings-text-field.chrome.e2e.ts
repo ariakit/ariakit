@@ -10,9 +10,11 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectRoomForHeard } from "./drawings-heard-room.e2e-helper.ts";
 import {
   expectHeard,
   expectSameHeight,
+  getHeard,
   showHeardDrawing,
 } from "./drawings-heard.e2e-helper.ts";
 import {
@@ -135,6 +137,25 @@ test("the drawing says what the browser gives for each text field", async ({
     await expectHeard(item, item.getByRole("textbox"), heard);
   }
 });
+
+for (const { width, font } of [
+  { width: 1280, font: 16 },
+  { width: 320, font: 16 },
+  { width: 320, font: 20 },
+]) {
+  test(`the lines of the text fields have room at ${width}px with ${font}px text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    await page.addStyleTag({
+      content: `html { font-size: ${font}px !important }`,
+    });
+    const figure = await showHeardDrawing(page, heardName);
+    await expect.poll(() => getHeard(figure)).toHaveLength(4);
+    await expectRoomForHeard(figure, 4);
+  });
+}
 
 for (const width of [1280, 320]) {
   test(`the line of the door code follows its error at ${width}px`, async ({

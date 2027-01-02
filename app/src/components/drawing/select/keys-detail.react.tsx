@@ -18,6 +18,7 @@ import {
   DrawingControls,
   DrawingStatus,
 } from "../drawing.react.tsx";
+import type { Heard } from "../heard.ts";
 import { readHeard } from "../heard.ts";
 import { KeyCaption, readKeyMoves } from "../key-arrows.react.tsx";
 import type { KeyMoves } from "../key-arrows.react.tsx";
@@ -41,6 +42,21 @@ import { Stage } from "../stage.react.tsx";
 const names = ["Apple", "Banana", "Grape", "Mango", "Orange"];
 const disabledName = "Grape";
 const enabledNames = names.filter((name) => name !== disabledName);
+
+// Without the label, the name is longer.
+const longest: Heard[][] = [
+  [{ name: "", role: "combo box", states: ["Banana", "collapsed"] }],
+  [
+    { name: "", role: "list box", states: [] },
+    { name: "Banana", role: "option", states: ["selected", "2 of 5"] },
+  ],
+];
+
+/** The longest texts of the result, which keep room for them. */
+const longestTexts = [
+  "From the button, Enter, Space, Down, and Up open the list at Orange. M picks Mango and keeps the list closed.",
+  "From Mango, Up goes to Banana, Down to Orange, and A to Apple. Enter picks Mango, and Escape keeps Banana.",
+];
 
 function getItemId(name: string) {
   return `select-drawing-${name}`;
@@ -187,7 +203,11 @@ export default function SelectKeysDetail() {
             <ClosedList names={names} disabledName={disabledName} open={open} />
           </ListColumn>
         </Stage>
-        <ListHeard around={drawing?.heardList} heard={drawing?.heard} />
+        <ListHeard
+          around={drawing?.heardList}
+          heard={drawing?.heard}
+          longest={longest}
+        />
       </DrawingBox>
       <DrawingControls>
         <Switch
@@ -195,7 +215,9 @@ export default function SelectKeysDetail() {
           checked={hasLabel}
           onChange={setHasLabel}
         />
-        <DrawingStatus>{drawing && <Result {...drawing} />}</DrawingStatus>
+        <DrawingStatus texts={longestTexts}>
+          {drawing && <Result {...drawing} />}
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );

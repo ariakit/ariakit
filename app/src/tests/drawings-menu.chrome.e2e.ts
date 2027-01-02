@@ -14,6 +14,7 @@ import {
   expectHeardLines,
   expectRoomInStates,
   getTargets,
+  pressEscape,
   pressKey,
 } from "./drawings-list-keys.e2e-helper.ts";
 import { showDrawing } from "./drawings.e2e-helper.ts";
@@ -38,8 +39,7 @@ test("the keys of the menu button open the menu drawing where it says", async ({
     const item = figure.getByRole("menuitem", { name: target });
     await expect(item, key).toBeFocused();
     await expect(caption).toContainText(`From ${target},`);
-    await page.keyboard.press("Escape");
-    await expect(button).toBeFocused();
+    await pressEscape(page, button);
   }
   // A click opens the menu without an active item.
   await button.click();
@@ -137,12 +137,19 @@ test("the menu drawing reads what the browser gives to a screen reader", async (
   ]);
 });
 
-for (const width of [1280, 320]) {
-  test(`the menu drawing has room for its labels at ${width}px`, async ({
+for (const { width, font } of [
+  { width: 1280, font: 16 },
+  { width: 320, font: 16 },
+  { width: 320, font: 20 },
+]) {
+  test(`the menu drawing has room for its labels at ${width}px with ${font}px text`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await gotoAndSettle(page, url);
+    await page.addStyleTag({
+      content: `html { font-size: ${font}px !important }`,
+    });
     await expectRoomInStates(page, name, [
       { keys: [], labels: 4 },
       { keys: ["Enter"], labels: 4 },

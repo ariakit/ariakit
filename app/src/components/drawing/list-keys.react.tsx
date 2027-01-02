@@ -10,7 +10,7 @@
 import { comboboxItem, comboboxPopover } from "@ariakit/ui/styles/combobox";
 import { cx } from "clava";
 import type { ReactNode } from "react";
-import { HeardBar, HeardText } from "./heard.react.tsx";
+import { HeardBar, HeardLines } from "./heard.react.tsx";
 import type { Heard } from "./heard.ts";
 import { KeyArrows } from "./key-arrows.react.tsx";
 import type { KeyMoves } from "./key-arrows.react.tsx";
@@ -86,7 +86,8 @@ export interface ClosedListProps {
 /**
  * Shows where the list of a closed popup opens, and keeps the room for it. The
  * popup opens over it at the same place, so the marks can read their places
- * from here, also while the popup fades in.
+ * from here, also while the popup fades in. Its margin is the gutter of the
+ * popup, in the same unit, so larger text doesn't move them apart.
  */
 export function ClosedList({ names, disabledName, open }: ClosedListProps) {
   return (
@@ -97,7 +98,7 @@ export function ClosedList({ names, disabledName, open }: ClosedListProps) {
       {...comboboxPopover.jsx({
         $shadow: "none",
         className: cx(
-          "pointer-events-none relative z-auto mt-2 min-w-0 transition-none",
+          "pointer-events-none relative z-auto mt-[8px] min-w-0 transition-none",
           open ? "invisible" : "opacity-50",
         ),
       })}
@@ -243,15 +244,16 @@ export interface ListHeardProps {
   /** The list around the item, while it's open. */
   around?: Heard | null;
   heard?: Heard | null;
+  /** The longest lines of each state, which keep room for them. */
+  longest: Heard[][];
 }
 
 /** The line below a list with what a screen reader reads. */
-export function ListHeard({ around, heard }: ListHeardProps) {
+export function ListHeard({ around, heard, longest }: ListHeardProps) {
+  const lines = [around, heard].filter((line) => line != null);
   return (
-    // On a phone, the list and its item have a line each.
-    <HeardBar className="max-sm:min-h-[2lh] max-sm:flex-col">
-      {around && <HeardText heard={around} quiet />}
-      {heard && <HeardText heard={heard} />}
+    <HeardBar>
+      <HeardLines heard={lines} longest={longest} />
     </HeardBar>
   );
 }

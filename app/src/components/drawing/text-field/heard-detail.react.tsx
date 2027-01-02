@@ -116,7 +116,15 @@ export default function TextFieldHeardDetail() {
       label="What a screen reader reads for four text fields"
       width="40%"
     >
-      <HeardRow selector="input" element={<EmailField />}>
+      <HeardRow
+        selector="input"
+        element={<EmailField />}
+        longest={{
+          name: "Email",
+          role: "text field",
+          states: ["required", "We send the receipt here."],
+        }}
+      >
         The label names the field, because its <Code>htmlFor</Code> has the id
         of the field. <Code>aria-describedby</Code> adds the hint.
       </HeardRow>
@@ -137,11 +145,27 @@ export default function TextFieldHeardDetail() {
         <Code>aria-invalid</Code> is the state, and the error comes before the
         hint. Type two more digits to see both change.
       </HeardRow>
-      <HeardRow selector="input" element={<NameField />}>
+      <HeardRow
+        selector="input"
+        element={<NameField />}
+        longest={{
+          name: "Username",
+          role: "text field",
+          states: ["marta", "The name is available."],
+        }}
+      >
         Nothing says that the edge is green, so the hint says what the color
         means.
       </HeardRow>
-      <HeardRow selector="input" element={<AmountField />}>
+      <HeardRow
+        selector="input"
+        element={<AmountField />}
+        longest={{
+          name: "Amount",
+          role: "text field",
+          states: ["250", "In US dollars."],
+        }}
+      >
         The sign has <Code>aria-hidden</Code>, because the hint says the
         currency.
       </HeardRow>

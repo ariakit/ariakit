@@ -21,6 +21,7 @@ import {
   DrawingControls,
   DrawingStatus,
 } from "../drawing.react.tsx";
+import type { Heard } from "../heard.ts";
 import { readHeard } from "../heard.ts";
 import { KeyCaption, readKeyMoves } from "../key-arrows.react.tsx";
 import type { KeyMoves, KeyTarget } from "../key-arrows.react.tsx";
@@ -39,6 +40,21 @@ import { useMeasure } from "../measure.ts";
 import { Stage } from "../stage.react.tsx";
 
 const names = ["Apple", "Banana", "Grape", "Mango", "Orange"];
+
+// Without the label, the name is longer, and so is the value after a pick.
+const longest: Heard[][] = [
+  [{ name: "", role: "combo box", states: ["Banana", "collapsed"] }],
+  [
+    { name: "", role: "combo box", states: ["Banana", "expanded"] },
+    { name: "Banana", role: "option", states: ["2 of 5"] },
+  ],
+];
+
+/** The longest texts of the result, which keep room for them. */
+const longestTexts = [
+  "From Orange, Up goes to Mango and Down to the input. Enter puts Orange in the input, and Escape only closes the list.",
+  "From Banana, Up goes to Apple and Down to Grape. Enter puts Banana in the input, and Escape only closes the list.",
+];
 
 function getItemId(name: string) {
   return `combobox-drawing-${name}`;
@@ -154,7 +170,11 @@ export default function ComboboxKeysDetail() {
             <ClosedList names={names} open={open} />
           </ListColumn>
         </Stage>
-        <ListHeard around={drawing?.heardInput} heard={drawing?.heard} />
+        <ListHeard
+          around={drawing?.heardInput}
+          heard={drawing?.heard}
+          longest={longest}
+        />
       </DrawingBox>
       <DrawingControls>
         <Switch
@@ -162,7 +182,9 @@ export default function ComboboxKeysDetail() {
           checked={hasLabel}
           onChange={setHasLabel}
         />
-        <DrawingStatus>{drawing && <Result {...drawing} />}</DrawingStatus>
+        <DrawingStatus texts={longestTexts}>
+          {drawing && <Result {...drawing} />}
+        </DrawingStatus>
       </DrawingControls>
     </Drawing>
   );
