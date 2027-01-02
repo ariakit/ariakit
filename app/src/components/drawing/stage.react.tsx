@@ -14,9 +14,10 @@ import { useInactiveScroll } from "#app/lib/inactive-scroll.react.ts";
 import { useDrawing } from "./drawing.react.tsx";
 import { useEntrance } from "./entrance.react.ts";
 
-/** Whether something in the element scrolls up and down. */
+/** Whether people can scroll something in the element up and down. */
 function hasVerticalScroll(element: HTMLElement | null) {
-  for (const child of element?.querySelectorAll("*") ?? []) {
+  // The wheel scrolls the page above an inert picture.
+  for (const child of element?.querySelectorAll(":not([inert] *)") ?? []) {
     if (child.scrollHeight <= child.clientHeight) continue;
     if (/auto|scroll/.test(getComputedStyle(child).overflowY)) return true;
   }

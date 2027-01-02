@@ -12,9 +12,16 @@ examples:
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import CheckboxAnatomyFigure from "#app/components/drawing/checkbox/anatomy-figure.react.tsx";
 import P1, { source as s1 } from "./group/preview.astro";
 import P2, { source as s2 } from "./partly-checked/preview.astro";
 import P3, { source as s3 } from "./button/preview.astro";
+
+## Anatomy
+
+One checkbox needs only `Checkbox` and a label. For several that belong together, `CheckboxProvider` holds one list with their values, and a `Group` gives them a name. Pick a part to see what it’s for.
+
+<CheckboxAnatomyFigure client:visible />
 
 ## When to use it
 

@@ -4,9 +4,16 @@ category: content
 icon: gallery-horizontal
 ---
 
+import CarouselAnatomyFigure from "#app/components/drawing/carousel/anatomy-figure.react.tsx";
 import RowEndDetail from "#app/components/drawing/carousel/row-end.react.tsx";
 import RowSpread from "#app/components/drawing/carousel/row-spread.react.tsx";
 import SlideWidthFigure from "#app/components/drawing/carousel/slide-width.react.tsx";
+
+## Anatomy
+
+A carousel needs `Carousel`, `CarouselScroller`, and a `CarouselSlide` for each slide. The scroller adds the buttons, and the dots are optional. Pick a part to see what it’s for and what its main props set.
+
+<CarouselAnatomyFigure client:visible />
 
 ## The row goes on past its edges
 

@@ -4,8 +4,15 @@ icon: text-cursor-input
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import FormAnatomyFigure from "#app/components/drawing/form/anatomy-figure.react.tsx";
 import P1, { source as s1 } from "./radio-group/preview.astro";
 import P2, { source as s2 } from "./custom-control/preview.astro";
+
+## Anatomy
+
+The `Form` gets the state from `useFormStore`. The parts of a field find each other by their `name`. Pick a part to see what it’s for.
+
+<FormAnatomyFigure client:visible />
 
 ## When to use it
 

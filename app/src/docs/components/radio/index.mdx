@@ -11,6 +11,14 @@ examples:
   - radio/choice-per-row
 ---
 
+import RadioAnatomyFigure from "#app/components/drawing/radio/anatomy-figure.react.tsx";
+
+## Anatomy
+
+The `RadioProvider` holds the value, and the `RadioGroup` gives the radios one name and one place in the tab order. Pick a part to see what it’s for.
+
+<RadioAnatomyFigure client:visible />
+
 ## When to use it
 
 Use a group of `Radio` buttons when people pick one of a few options, and it helps to see all of them at once, such as the size of a shirt. When there are many options, a `ComboboxSelect` takes less space. When people can pick any number of them, use a [Checkbox](/react/components/checkbox/) for each one.

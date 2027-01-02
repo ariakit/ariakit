@@ -4,8 +4,15 @@ icon: circle-user
 ---
 
 import ComponentExample from "#app/components/component-example.astro";
+import HovercardAnatomyFigure from "#app/components/drawing/hovercard/anatomy-figure.react.tsx";
 import HovercardAreaDetail from "#app/components/drawing/hovercard/area-detail.react.tsx";
 import P1, { source as s1 } from "./keyboard/preview.astro";
+
+## Anatomy
+
+The `HovercardProvider` holds the state, and connects the link to the hovercard. Pick a part to see what it’s for.
+
+<HovercardAnatomyFigure client:visible />
 
 ## When to use it
 
