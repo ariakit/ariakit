@@ -12,7 +12,7 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { routePhotos } from "#app/test-utils/photos.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
-import { openContents } from "./contents.e2e-helper.ts";
+import { getHeightToPageEnd, openContents } from "./contents.e2e-helper.ts";
 
 // The client router moves the elements that stay with `moveBefore` where the
 // browser has it, and Safari doesn't, so these tests run in every desktop
@@ -155,11 +155,15 @@ test("Back after a link to a place on the page shows that page", async ({
 test("Back to a page marks the section of its hash", async ({ page }) => {
   // One page load and two client navigations, as in the test above.
   test.setTimeout(test.info().timeout * 2);
-  // In a window this tall, this section is at the top and the last one is on
-  // screen too. In a taller one, the section would need the very end of the
-  // page, which Firefox misses on Back while the examples still load.
-  await page.setViewportSize({ width: 1280, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/carousel/");
+  // In a window this tall, this section is at the top close to the end of the
+  // page, where only the hash marks it instead of the last one. In a taller
+  // window, the section would need the very end of the page, which Firefox
+  // misses on Back while the examples still load.
+  const height = await getHeightToPageEnd(
+    page.getByRole("heading", { name: "Text on a photo" }),
+  );
+  await page.setViewportSize({ width: 1280, height: height - 150 });
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
   const section = toc.getByRole("link", { name: "Text on a photo" });
