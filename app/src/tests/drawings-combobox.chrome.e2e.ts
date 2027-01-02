@@ -172,6 +172,8 @@ test("the keys follow the combobox drawing", async ({ page }) => {
     await expect(list).toBeHidden();
     await pressKey(page, "Down");
     await expect(list).toBeVisible();
+    // The text for the closed list also starts with "From the input,".
+    await expect(caption).not.toContainText("open the list");
     for (let i = 0; i <= options.indexOf(name); i++) {
       await pressKey(page, "Down");
     }
