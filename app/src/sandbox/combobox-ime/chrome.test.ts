@@ -46,6 +46,34 @@ function pressProcessKey(code: string) {
   });
 }
 
+// The browser handles the end of a syllable and the start of the next one as
+// two tasks, so a frame can run between them. Commits the text and starts the
+// next composition in the second frame, which leaves one full frame in between.
+async function commitWithFrameBeforeNextSyllable(text: string) {
+  const nextStart = new Promise<void>((resolve) => {
+    const onCompositionEnd = (event: Event) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          event.target?.dispatchEvent(
+            new CompositionEvent("compositionstart", { bubbles: true }),
+          );
+          resolve();
+        });
+      });
+    };
+    // Captured on the window to run before the combobox handles the event, so
+    // the composition starts before a callback that the combobox schedules for
+    // the same frame.
+    const options = { capture: true, once: true };
+    window.addEventListener("compositionend", onCompositionEnd, options);
+    onTestFinished(() => {
+      window.removeEventListener("compositionend", onCompositionEnd, options);
+    });
+  });
+  await cdp().send("Input.insertText", { text });
+  await nextStart;
+}
+
 // https://github.com/ariakit/ariakit/issues/6663
 test("keeps DOM focus in the combobox between Korean IME syllables", async () => {
   const input = page.getByRole("combobox", { name: "Fruit" });
@@ -81,6 +109,34 @@ test("keeps DOM focus in the combobox between Korean IME syllables", async () =>
   await expect.element(page.getByText("Current keyword: 사과")).toBeVisible();
   await expectActiveDescendant(apple);
 });
+
+// https://github.com/ariakit/ariakit/issues/6663
+test.for(["Fruit", "Filtered fruit"])(
+  "keeps DOM focus in the %s combobox when a frame runs between IME syllables",
+  async (name) => {
+    const input = page.getByRole("combobox", { name });
+    input.element().focus();
+    const events = traceImeEvents();
+
+    await setComposition("ㅅ");
+    await expect.element(apple).toBeVisible();
+    await setComposition("사");
+    await setComposition("삭");
+    await commitWithFrameBeforeNextSyllable("사");
+
+    expect(events).toContain("compositionend:사");
+    expect(events).not.toContain("focusin:option");
+    await expect.element(apple).toBeVisible();
+    await expect.element(input).toHaveFocus();
+    await expect.element(input).not.toHaveAttribute("aria-activedescendant");
+
+    // The first item is still selected after the last syllable.
+    await setComposition("과");
+    await cdp().send("Input.insertText", { text: "과" });
+    await expect.element(input).toHaveValue("사과");
+    await expectActiveDescendant(apple);
+  },
+);
 
 // https://github.com/ariakit/ariakit/issues/8741
 test("keeps DOM focus in the combobox when the app highlights an item during IME composition", async () => {
