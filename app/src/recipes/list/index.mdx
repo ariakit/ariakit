@@ -7,6 +7,7 @@ icon: list
 import ListAnatomyFigure from "#app/components/drawing/list/anatomy-figure.react.tsx";
 import GuideFigure from "#app/components/drawing/list/guide-figure.react.tsx";
 import MarkerDetail from "#app/components/drawing/list/marker-detail.react.tsx";
+import ListHeardDetail from "#app/components/drawing/list/heard-detail.react.tsx";
 
 ## Anatomy
 
@@ -63,7 +64,10 @@ The space between two rows depends on what the rows hold. It’s small between r
 
 ## Accessibility
 
+A check in front of a row says something that its text doesn’t, so screen readers read it too. Each screen reader has its own words and order.
+
+<ListHeardDetail client:visible />
+
 - **Order:** set `ordered` when the order of the rows matters. The list is then an `ol` with numbers. `$marker` can still pick another marker.
-- **Icons:** screen readers skip an icon or an avatar in a marker, so the text of the row has to say what it shows.
-- **Checks:** `checked` and `progress` give the marker a label, such as “Checked” or “Unchecked”, and the progress as its description. A change isn’t announced, so the Task Progress example says it in a status message, and marks the current step with `aria-current="step"`.
+- **Changes:** screen readers don’t announce a new check or a new progress. So the Task Progress example says it in a status message, and marks the current step with `aria-current="step"`.
 - **First number:** Chrome and Safari keep the old numbers when `start` changes. If it can change, also pass it as the `key` of the `List`.

@@ -131,7 +131,15 @@ export default function SlideWidthFigure() {
         <Stage ref={stageRef} overlay={overlay}>
           <div className="px-4 pb-20 sm:px-8" style={{ paddingTop: TOP }}>
             <Carousel aria-label="Templates" $bleed={1}>
-              <CarouselScroller $fade $gap={gap}>
+              {/* The slides have no links or buttons, so browsers make the
+                  scroller a Tab stop, which needs a name. */}
+              <CarouselScroller
+                role="group"
+                aria-label="Template slides"
+                tabIndex={0}
+                $fade
+                $gap={gap}
+              >
                 {titles.map((title) => (
                   <CarouselSlide key={title} style={{ flexBasis: basis }}>
                     <Frame

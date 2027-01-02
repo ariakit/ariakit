@@ -6,6 +6,7 @@ icon: compass
 
 import NavigationAnatomyFigure from "#app/components/drawing/navigation/anatomy-figure.react.tsx";
 import NavBarDetail from "#app/components/drawing/navigation/bar-detail.react.tsx";
+import NavHeardDetail from "#app/components/drawing/navigation/heard-detail.react.tsx";
 
 ## Anatomy
 
@@ -82,9 +83,10 @@ Set the space once on `Nav`, not on each link:
 
 ## Accessibility
 
+A screen reader reads the name of a link, and then if it’s the current one. Click the links to see it change. Each screen reader has its own words and order.
+
+<NavHeardDetail client:visible />
+
 - **Name:** give each `Nav` an `aria-label` that says what it’s for, such as “Docs”. A page often has more than one navigation, and screen readers list them by name.
-- **Current page:** pass the URL of the page as `currentUrl` to each link, or set `aria-current="page"` on the current one. The look of the current link follows it, so screen readers get the same information.
 - **A `Nav` in a navigation:** a `Nav` in another `Nav`, or in a `ShellSidebar` with `landmark="nav"`, renders a `div`, so screen readers don’t find two for the same links. Don’t name it, because a name brings its own `nav` element back. When the outer one is outside the React tree, such as around an Astro island, set `landmark={false}`.
-- **Description:** a `NavLinkDescription` describes its link, and the rest of the content names it. So put a detail there, such as the number of examples, to keep the name short.
-- **Icons:** a link with only an icon needs an `aria-label`.
 - **Motion:** for people who prefer reduced motion, the bar changes its place at once.

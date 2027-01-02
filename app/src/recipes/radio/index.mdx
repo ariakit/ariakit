@@ -6,6 +6,7 @@ components: [radio]
 ---
 
 import RadioFieldAnatomyFigure from "#app/components/drawing/radio/field-anatomy-figure.react.tsx";
+import RadioHeardDetail from "#app/components/drawing/radio/heard-detail.react.tsx";
 import SegmentsDetail from "#app/components/drawing/radio/segments-detail.react.tsx";
 import SpacingDetail from "#app/components/drawing/radio/spacing-detail.react.tsx";
 
@@ -63,10 +64,13 @@ A control that doesn’t fit scrolls like a row of the [Carousel](/react/recipes
 
 ## Accessibility
 
-- **Name:** the `label` of the group says what the options are for, and a screen reader reads it when the focus moves into the group. A placeholder, a `title`, or a tooltip doesn’t do this for everybody. Without a visible label, set `aria-label`.
-- **Keys:** the group is one Tab stop. The arrow keys move to the next radio and check it, and they skip disabled ones. This is the [radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/).
-- **Text in a card:** all of it is the name of the radio, also a badge or a price. Only a `RadioCardDescription` is read after the name. Hide a picture that shows the same as the label, and give a card with only a color or an icon an `aria-label`.
-- **Icon-only segments:** also show the name in a tooltip, on hover and on keyboard focus.
+The page of the [Radio component](/react/components/radio/#accessibility) explains the name of a group and its keys, which follow the [radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/). Cards add to what a screen reader reads. Pick another card to see it. Each screen reader has its own words and order.
+
+<RadioHeardDetail client:visible />
+
+- **Group name:** the `label` of a `RadioGroup` is its name, and a screen reader reads it when the focus moves into the group. A `title` or a tooltip doesn’t do this for everybody.
+- **Text in a card:** all of it is the name of the radio, also a badge or a price. Only a `RadioCardDescription` is read after the name. Hide a picture that shows the same as the label.
+- **Colors and icons:** give a card with only a color or an icon an `aria-label`. Also show the name of an icon in a tooltip, on hover and on keyboard focus.
 - **More states:** the mark or the wider edge shows only the pick. Tell every other state in words, such as a wrong answer or the reason why an option is disabled.
 - **In a table:** give the radios of a row the same `name`, and leave out the `RadioGroup`. The browser then checks one of them, and the arrow keys stay in the row. Put the `id` of the row header and of the column header in the `aria-labelledby` of each radio, such as for “Orders View”. A `label` that covers the cell makes the small circle easy to hit.
 - **A field about the choice:** put it after the group, and not inside it, because the arrow keys would skip it. Keep it in its place and change only its label, as the Follow-Up Field example does, so nothing moves. If it shows for one option only, make that option the last one, and leave the focus on the radio, because a move of the focus [can confuse people](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html).

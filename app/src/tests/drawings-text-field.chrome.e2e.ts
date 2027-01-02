@@ -10,6 +10,13 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { expectRoomForHeard } from "./drawings-heard-room.e2e-helper.ts";
+import {
+  expectHeard,
+  expectSameHeight,
+  getHeard,
+  showHeardDrawing,
+} from "./drawings-heard.e2e-helper.ts";
 import {
   expectReadableLabels,
   getContrasts,
@@ -102,4 +109,87 @@ test("the side of the labels keeps the edge of the fields", async ({
   await expectReadableLabels(page, figure, 1);
   await expect(column).toHaveText(`${width}`);
   expect(await getStarts()).toEqual(starts);
+});
+
+const heardName = "What a screen reader reads for four text fields";
+
+test("the drawing says what the browser gives for each text field", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, path);
+  const figure = await showHeardDrawing(page, heardName);
+  const items = figure.getByRole("listitem");
+  const fields = [
+    ["Email", "text field", "required", "We send the receipt here."],
+    [
+      "Door code",
+      "text field",
+      "52",
+      "invalid",
+      "Enter 4 digits. It opens the front door.",
+    ],
+    ["Username", "text field", "marta", "The name is available."],
+    ["Amount", "text field", "250", "In US dollars."],
+  ];
+  await expect(items).toHaveCount(fields.length);
+  for (const [index, heard] of fields.entries()) {
+    const item = items.nth(index);
+    await expectHeard(item, item.getByRole("textbox"), heard);
+  }
+});
+
+for (const { width, font } of [
+  { width: 1280, font: 16 },
+  { width: 320, font: 16 },
+  { width: 320, font: 20 },
+]) {
+  test(`the lines of the text fields have room at ${width}px with ${font}px text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    await page.addStyleTag({
+      content: `html { font-size: ${font}px !important }`,
+    });
+    const figure = await showHeardDrawing(page, heardName);
+    await expect.poll(() => getHeard(figure)).toHaveLength(4);
+    await expectRoomForHeard(figure, 4);
+  });
+}
+
+for (const width of [1280, 320]) {
+  test(`the line of the door code follows its error at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    const figure = await showHeardDrawing(page, heardName);
+    const item = figure.getByRole("listitem").nth(1);
+    const input = item.getByRole("textbox", { name: "Door code" });
+    await expectSameHeight(figure, () => input.fill("5208"));
+    await expectHeard(item, input, [
+      "Door code",
+      "text field",
+      "5208",
+      "It opens the front door.",
+    ]);
+  });
+}
+
+test("a long word breaks in the lines of the text fields", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await gotoAndSettle(page, path);
+  const figure = await showHeardDrawing(page, heardName);
+  const word = "a".repeat(80);
+  await figure.getByRole("textbox").first().fill(word);
+  await expect
+    .poll(async () => (await getHeard(figure)).flat())
+    .toContain(word);
+  const line = figure.locator("[data-heard]:visible").getByText(word);
+  const box = await line.boundingBox();
+  const figureBox = await figure.boundingBox();
+  expect(box).not.toBeNull();
+  expect(figureBox).not.toBeNull();
+  if (!box || !figureBox) return;
+  expect(box.x + box.width).toBeLessThanOrEqual(figureBox.x + figureBox.width);
 });

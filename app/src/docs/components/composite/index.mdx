@@ -28,6 +28,8 @@ The example puts the items of each row in a `CompositeRow`, so the Up and Down a
 
 Both also work for the other arrow keys. For example, with `focusWrap`, the Down arrow key goes from the end of a column to the start of the next one. To change only two of the keys, pass `horizontal` or `vertical`.
 
+Move through the symbols to see where each key goes, and what a screen reader gets. Each screen reader has its own words and order.
+
 <CompositeKeysDetail client:visible />
 
 Without rows, the items are one list, and all four arrow keys move through it. To use only two of them, set `orientation` to `horizontal` or `vertical` on the provider.
@@ -55,5 +57,5 @@ To start on another item, give it an `id`, and pass the same `id` to `defaultAct
 
 - **Role:** a composite has no role of its own, so set one that fits the widget, and the roles that go with it on the rows and the items. The example uses `grid`, `row`, and `gridcell`.
 - **Name:** set `aria-label` on the composite. An item with only a symbol or an icon needs one too, such as Euro.
-- **Keyboard:** the arrow keys move through the items, and Enter and Space click the active one. Home and End go to the first and the last item, or to the ends of the row in a grid.
+- **Keyboard:** the arrow keys move through the items, as in [Rows and columns](#rows-and-columns), and Enter and Space click the active one. Home and End go to the first and the last item, or to the ends of the row in a grid.
 - **Other controls:** a control that isn’t a `CompositeItem` stays a Tab stop of its own, and the arrow keys skip it. To make another element an item, such as a link, pass it to the `render` prop of `CompositeItem`.

@@ -5,6 +5,7 @@ icon: square-dashed
 ---
 
 import SkeletonAnatomyFigure from "#app/components/drawing/skeleton/anatomy-figure.react.tsx";
+import SkeletonHeardDetail from "#app/components/drawing/skeleton/heard-detail.react.tsx";
 import PlaceholderDetail from "#app/components/drawing/skeleton/placeholder-detail.react.tsx";
 
 ## Anatomy
@@ -47,5 +48,8 @@ For people who prefer reduced motion, the highlight changes to a pulse, and the 
 
 ## Accessibility
 
-- **Loading:** screen readers skip the placeholders. Set `aria-busy` on the region that loads, and say in a status message when the loading starts and ends.
+Screen readers skip the placeholders, so say in another way that something loads. Set `aria-busy` on the region that loads, and say in a status message when the loading starts and ends. Put the message outside the region, because screen readers can skip what changes in a busy one. Turn the loading off to see what changes. Each screen reader has its own words and order.
+
+<SkeletonHeardDetail client:visible />
+
 - **Buttons that wait:** a control outside the parts works while the data loads. Read the state with `useSkeletonState`, such as to disable a submit button until the form has its values.

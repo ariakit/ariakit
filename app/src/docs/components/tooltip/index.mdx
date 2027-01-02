@@ -12,6 +12,7 @@ examples:
 
 import ComponentExample from "#app/components/component-example.astro";
 import TooltipAnatomyFigure from "#app/components/drawing/tooltip/anatomy-figure.react.tsx";
+import TooltipFocusDetail from "#app/components/drawing/tooltip/focus-detail.react.tsx";
 import P1, { source as s1 } from "./disabled-button/preview.astro";
 
 ## Anatomy
@@ -50,6 +51,9 @@ The reason isn’t the name of the button, so `aria-describedby` gives it to scr
 
 ## Accessibility
 
-- **Name:** a tooltip doesn’t name its anchor. Give an icon button an `aria-label`, or text in [Visually Hidden](/react/components/visually-hidden/), also when the tooltip has the same text.
-- **Description:** when the tooltip says more than the name, set an `id` on it, and point the `aria-describedby` of the anchor to that `id`.
-- **Keyboard:** the tooltip shows when people reach the anchor with the Tab key. Escape hides it, and the focus stays on the anchor.
+A tooltip doesn’t name its button, so an icon button needs an `aria-label`, also when the tooltip has the same text. The tooltip shows when people reach the button with the Tab key. Escape hides it, and the focus stays on the button. Try the keys to see what people hear. Each screen reader has its own words and order.
+
+<TooltipFocusDetail client:visible />
+
+- **Name:** you can also put the text in [Visually Hidden](/react/components/visually-hidden/) in the button, in place of `aria-label`.
+- **Description:** when the tooltip says more than the name, set an `id` on it, and point the `aria-describedby` of the button to that `id`. Leave it out when both have the same text, because people may hear it twice.

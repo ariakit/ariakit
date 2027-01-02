@@ -12,6 +12,7 @@ examples:
 
 import ComponentExample from "#app/components/component-example.astro";
 import DialogComponentAnatomyFigure from "#app/components/drawing/dialog/component-anatomy-figure.react.tsx";
+import DialogFocusDetail from "#app/components/drawing/dialog/focus-detail.react.tsx";
 import P1, { source as s1 } from "./non-modal/preview.astro";
 import P2, { source as s2 } from "./unsaved-changes/preview.astro";
 
@@ -88,7 +89,11 @@ When the dialog closes with the Escape key or a `DialogDismiss` button, focus go
 
 ## Accessibility
 
-- **Name:** `DialogHeading` gives the dialog its name, which screen readers announce when it opens. If the dialog has no visible title, set `aria-label` on it.
-- **Description:** `DialogDescription` adds a description to the name. Keep it short, because screen readers read it all at once.
+`DialogHeading` gives the dialog its name, and `DialogDescription` its description. When the dialog opens, screen readers read both, and then the control that gets the focus. Open and close the dialog with the keyboard to see where the focus goes and what people hear. Each screen reader has its own words and order.
+
+<DialogFocusDetail client:visible />
+
+- **No visible title:** without a `DialogHeading`, set `aria-label` on the dialog.
+- **Description:** keep it short, because screen readers read it all at once.
 - **Close button:** put a `DialogDismiss` in the dialog, because not everyone has an Escape key or knows that a click outside works. Without children, it shows an icon with the name “Dismiss popup”.
 - **Alert dialog:** when the dialog needs an answer before people go on, such as before a delete, set its `role` to `alertdialog` and `hideOnInteractOutside` to `false`.

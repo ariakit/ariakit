@@ -626,9 +626,11 @@ test("inline preview cards keep their examples in place when heights change", as
   // Both examples are about as tall, so give the Slots example more height.
   const slotsViewport = await getPreviewViewport(slots);
   await slotsViewport.evaluate((element) => {
-    // Islands and slots wrap the example without boxes, next to styles.
+    // Islands and slots wrap the example without boxes, next to styles. A
+    // visually hidden message can come before the example, out of the flow.
     const example = [...element.querySelectorAll("*")].find((child) => {
-      const { display } = getComputedStyle(child);
+      const { display, position } = getComputedStyle(child);
+      if (position === "absolute") return false;
       return display !== "contents" && display !== "none";
     });
     if (!(example instanceof HTMLElement)) throw new Error("No example");

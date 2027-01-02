@@ -5,6 +5,7 @@ icon: square-check
 components: [checkbox]
 ---
 
+import CardHeardDetail from "#app/components/drawing/checkbox/card-heard-detail.react.tsx";
 import ChipDetail from "#app/components/drawing/checkbox/chip-detail.react.tsx";
 import CheckboxFieldAnatomyFigure from "#app/components/drawing/checkbox/field-anatomy-figure.react.tsx";
 
@@ -75,12 +76,15 @@ People expect a switch to work at once, like a light. If they have to save a for
 
 ## Accessibility
 
-- **Name:** the `label` of a `CheckboxGroup` is the `legend` of a `fieldset`, and a screen reader reads it when the focus moves into the group. A `CheckboxList` and a `CheckboxCardGrid` have no role, so only the group needs a name.
-- **Keys:** each checkbox is a Tab stop, and Space changes it. A disabled checkbox isn’t a Tab stop. This is the [checkbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/).
+The page of the [Checkbox component](/react/components/checkbox/) explains the name, the keys, and the states of a checkbox. Cards, errors, limits, and switches add to what a screen reader reads. Change the checkboxes to see it. Each screen reader has its own words and order.
+
+<CardHeardDetail client:visible />
+
+- **Group:** the `label` of a `CheckboxGroup` is the `legend` of a `fieldset`, and a screen reader reads it when the focus moves into the group. A `CheckboxList` and a `CheckboxCardGrid` have no role, so only the group needs a name.
 - **A checkbox for all:** list the `id` of each checkbox that it changes in its `aria-controls`.
 - **In a table:** name each checkbox after its row and its column. Put the `id` of both headers in its `aria-labelledby`, such as for “Mentions Email”. A `label` that covers the cell makes the small box easy to hit.
 - **Text in a card:** all of it is the name of the checkbox, also a badge or a price. Only a `CheckboxCardDescription` is read after the name. Hide pictures and icons that show the same as the label.
-- **Errors:** say in words what’s wrong and how to fix it, in an `InputError` after the field. Add its `id` to the `aria-describedby` of the field, and set `aria-invalid` only while the error shows. With `required`, a screen reader also says that the form needs the checkbox.
+- **Errors:** say in words what’s wrong and how to fix it, in an `InputError` after the field. Add its `id` to the `aria-describedby` of the field, and set `aria-invalid` to `true` while the error shows. Without an error, set it to `false`, because Chrome calls an unchecked `required` checkbox invalid when `aria-invalid` is missing. With `required`, a screen reader also says that the form needs the checkbox.
 - **Limits and counts:** when people can check only a few options, say so in an element with `role="status"`, and also why the others are disabled. A screen reader then reads it while the focus stays. Do the same for the number of results of a filter.
 - **A field for one option:** put it right after the checkbox, so Tab moves into it. Leave the focus on the checkbox when the field shows, because a move of the focus [can confuse people](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html).
 - **Switches:** most screen readers say on or off. Some say checked or not checked, which is also right.

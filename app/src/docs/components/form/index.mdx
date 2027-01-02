@@ -5,6 +5,7 @@ icon: text-cursor-input
 
 import ComponentExample from "#app/components/component-example.astro";
 import FormAnatomyFigure from "#app/components/drawing/form/anatomy-figure.react.tsx";
+import FormHeardDetail from "#app/components/drawing/form/heard-detail.react.tsx";
 import P1, { source as s1 } from "./radio-group/preview.astro";
 import P2, { source as s2 } from "./custom-control/preview.astro";
 
@@ -98,6 +99,10 @@ For a custom control, such as a `ComboboxSelect`, use `FormControl`, and connect
 With `touchOnBlur` set to `false`, the error waits until people submit the form. Otherwise, it would show as soon as they open the list.
 
 ## Accessibility
+
+A screen reader reads the name of the form, and each field with its label and its error. Press Add without a name to see the error. Each screen reader has its own words and order.
+
+<FormHeardDetail client:visible />
 
 - **Name:** point `aria-labelledby` at the heading of the form, or set `aria-label`. Screen readers can then list the form as a landmark, so people can jump to it.
 - **Labels:** `FormLabel` names the field, also when it’s a custom control. A placeholder isn’t a label.

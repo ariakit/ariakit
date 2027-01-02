@@ -44,6 +44,11 @@ withFramework(import.meta.dirname, async ({ framework, id, test }) => {
       // placeholders must already show on the first render.
       await test.expect(pending).toHaveCount(0);
       await test.expect(page.getByRole("status")).toHaveText(/^Loading /);
+      // Screen readers can skip what changes inside a busy region, so the
+      // status message must be outside it.
+      const busy = page.locator("[aria-busy='true']");
+      await test.expect(busy).toHaveCount(1);
+      await test.expect(busy.getByRole("status")).toHaveCount(0);
       await visual({ item: `${preview}/loading`, framework });
     });
   }

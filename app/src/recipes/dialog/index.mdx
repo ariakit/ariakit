@@ -69,8 +69,9 @@ A `DialogDismiss` can do the action in its `onClick`, which runs before the dial
 
 ## Accessibility
 
-- **Name:** `DialogHeading` names the dialog, and `DialogDescription` describes it. Screen readers read both at once when the dialog opens, so keep the description short. Without a heading, set `aria-label`. When a dialog has sections, such as settings, it keeps one name, and the heading of each section is a level below.
-- **First focus:** the first element that can take the focus gets it, which is often the close button. In a form, set `autoFocus` on the first field.
-- **Last focus:** the focus goes back to the button that opened the dialog. If the action disables that button, set `accessibleWhenDisabled` on it, so it can still take the focus.
-- **The page behind:** while a dialog is open, the Tab key and screen readers can’t reach the page. Escape or a click outside closes the dialog. For a dialog that people use together with the page, set `modal={false}` and `hideOnInteractOutside={false}`.
+The [Dialog](/react/components/dialog/) page explains the name and the description of a dialog, its keys, and where the focus goes. The components and the examples of this recipe add these points:
+
+- **First focus:** a `DialogClose` in the header often comes first in the dialog, so it gets the focus. In a form, set `autoFocus` on the first field.
+- **Last focus:** when an action disables the button that opened the dialog, set `accessibleWhenDisabled` on that button, so the focus can still go back to it.
+- **Sections:** a dialog with sections, such as settings, keeps one name. The heading of each section is a level below the `DialogHeading`.
 - **Motion:** for people who prefer reduced motion, the dialog opens and closes without a transition.
