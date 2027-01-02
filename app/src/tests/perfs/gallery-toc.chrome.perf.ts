@@ -36,6 +36,30 @@ function getNav(page: Page) {
   return page.getByRole("navigation", { name: "On this page" });
 }
 
+/**
+ * Loads the drawing right below the gallery, which comes into view in the last
+ * step of the gallery and would load during the measure.
+ */
+async function loadDrawing(page: Page) {
+  const drawing = page.getByRole("figure", { name: /^The parts of/ });
+  // The examples of the gallery load 200px before they come into view. The
+  // extra distance keeps them from loading early with the drawing.
+  await drawing.evaluate((element) => {
+    element.scrollIntoView({ block: "start" });
+    window.scrollBy(0, 150);
+  });
+  // Its names show once it loaded and measured its parts, and its lines then
+  // draw themselves.
+  await expect(drawing.getByRole("tablist")).toHaveCSS("opacity", "1", {
+    timeout: 15_000,
+  });
+  await drawing.evaluate(async (element) => {
+    const animations = element.getAnimations({ subtree: true });
+    await Promise.all(animations.map((animation) => animation.finished));
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 // https://github.com/ariakit/ariakit/issues/8141
 test(
   "scroll through the gallery of the Checkbox page",
@@ -57,6 +81,7 @@ test(
       {
         setup: async (page) => {
           await page.setViewportSize({ width: 1600, height: 1000 });
+          await loadDrawing(page);
           // The table of contents is an island, which marks a current link once
           // it hydrates.
           await expect(getNav(page).locator("[aria-current]")).toHaveCount(1);
