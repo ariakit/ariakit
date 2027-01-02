@@ -317,7 +317,7 @@ for (const access of ["signedOut", "none"] as const) {
     const popover = await openPopover(recipes);
     await expect(
       popover.getByRole("link", { name: "Get Ariakit Plus" }),
-    ).toHaveAttribute("href", "/plus/checkout/");
+    ).toHaveAttribute("href", "/plus/");
     const signIn = popover.getByRole("link", { name: "Sign in" });
     if (access === "signedOut") {
       await expect(signIn).toHaveAttribute(

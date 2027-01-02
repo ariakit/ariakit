@@ -22,7 +22,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       getCodeButton(card),
     ]) {
       await open.click();
-      await test.expect(offer).toHaveAttribute("href", "/plus/checkout/");
+      await test.expect(offer).toHaveAttribute("href", "/plus/");
       await test
         .expect(card.getByRole("link", { name: "Sign in" }))
         .toHaveAttribute("href", signInPath);

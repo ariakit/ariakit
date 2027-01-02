@@ -221,6 +221,19 @@ test("a sign-in from an example goes back to the same example", async ({
   await expect(card).toBeInViewport();
 });
 
+test("an example on the page about Ariakit Plus leads to the checkout", async ({
+  page,
+}) => {
+  test.skip(...withoutPlus);
+  await createVisitor(page);
+  await gotoAndSettle(page, "/plus/");
+  const card = await getCard(page, "File Tabs");
+  await getCodeButton(card).click();
+  // On the other pages, this link leads to the page that is open here.
+  await card.getByRole("link", { name: "Get Ariakit Plus" }).click();
+  await expect(page).toHaveURL("/plus/checkout/");
+});
+
 test("the phone menu has the prices and the sign-in", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoAndSettle(page, "/plus/");

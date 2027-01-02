@@ -40,7 +40,7 @@ import {
 } from "#app/components/preview-card-panel.react.tsx";
 import { McpIcon } from "#app/icons/mcp.react.tsx";
 import {
-  CHECKOUT_PATH,
+  ACCOUNT_PATH,
   CLI_GUIDE_PATH,
   newDocumentProps,
 } from "#app/lib/paths.ts";
@@ -114,7 +114,7 @@ function PopoverContent({
             <Button
               {...panelButtonProps}
               $layer="brand"
-              render={<a href={CHECKOUT_PATH} {...newDocumentProps} />}
+              render={<a href={ACCOUNT_PATH} {...newDocumentProps} />}
             >
               Get Ariakit Plus
             </Button>
