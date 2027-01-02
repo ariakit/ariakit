@@ -276,11 +276,12 @@ const metrics = [
   { label: "Conversion", value: "3.6%", change: "+0.4 pts" },
 ];
 
+// Only a status that people have to act on has a color, so it stands out.
 const statusLayers = {
-  Paid: "success",
-  Shipped: "brand",
+  Paid: undefined,
+  Shipped: undefined,
   Pending: "warning",
-  Refunded: "danger",
+  Refunded: undefined,
 } as const;
 
 type OrderStatus = keyof typeof statusLayers;
