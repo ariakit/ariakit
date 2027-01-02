@@ -169,26 +169,31 @@ function scrollToSection(page: Page, id: string) {
 
 // Counts the islands and preview frames near the viewport that still load.
 // Preview cards hydrate and load their frames within PREVIEW_FRAME_MARGIN of
-// the viewport, which restyles the page.
+// the viewport, which restyles the page. An island with client:visible and no
+// rootMargin, such as a drawing, hydrates only in the viewport.
 function countLoadingNearViewport(page: Page) {
   return page.evaluate((margin) => {
     const islands = document.querySelectorAll("astro-island[ssr]");
     const frames = document.querySelectorAll(
       '[data-preview-card] [aria-busy="true"]',
     );
-    const elements = [
-      // React puts a link that preloads each photo before the content.
-      ...Array.from(
-        islands,
-        (island) => island.querySelector(":scope > :not(link)") ?? island,
-      ),
-      ...Array.from(frames),
-    ];
-    return elements.filter((element) => {
+    const isNear = (element: Element, margin: number) => {
       const rect = element.getBoundingClientRect();
       if (rect.bottom < -margin) return false;
       return rect.top < window.innerHeight + margin;
-    }).length;
+    };
+    const loadingIslands = Array.from(islands).filter((island) => {
+      const onlyInViewport =
+        island.getAttribute("client") === "visible" &&
+        !island.getAttribute("opts")?.includes("rootMargin");
+      // React puts a link that preloads each photo before the content.
+      const content = island.querySelector(":scope > :not(link)") ?? island;
+      return isNear(content, onlyInViewport ? 0 : margin);
+    });
+    const loadingFrames = Array.from(frames).filter((frame) =>
+      isNear(frame, margin),
+    );
+    return loadingIslands.length + loadingFrames.length;
   }, Number.parseFloat(PREVIEW_FRAME_MARGIN));
 }
 
