@@ -32,3 +32,17 @@ export function getTransferSizes(page: Page, path: string) {
     });
   }, path);
 }
+
+/**
+ * Counts the requests for a page from now on. A request counts as it starts,
+ * but it has no timing entry until its response ends. A fake clock hides the
+ * timing entries too.
+ */
+export function countRequests(page: Page, path: string) {
+  let count = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname !== path) return;
+    count += 1;
+  });
+  return () => count;
+}
