@@ -40,8 +40,17 @@ async function createEditedProject({
   machine,
   edits,
 }: CreateEditedProjectParams) {
-  const devDependencies = { prettier: "3.10.3" };
-  const project = await createProject({ kind: "vite", path, devDependencies });
+  const project = await createProject({
+    kind: "vite",
+    path,
+    // The packages of the first version, so that an update has to install the
+    // new ones. It does not remove the old ones, because the person's own files
+    // may import them, so a new project, which the tests compare with an
+    // updated one, starts with them too.
+    hasPackages: false,
+    dependencies: readVersion("first").manifest.packages,
+    devDependencies: { prettier: "3.10.3" },
+  });
   getValue(await machine.runJson(path, "add", ...editedNames));
   // The edits are lines in our format, which `add` keeps without options.
   applyEdits(path, edits);
