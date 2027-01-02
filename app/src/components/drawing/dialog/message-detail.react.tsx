@@ -9,8 +9,12 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
+  DialogClose,
+  DialogDescription,
   DialogDisclosure,
   DialogDismiss,
+  DialogHeader,
+  DialogHeaderContent,
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import {
   Input,
@@ -18,7 +22,7 @@ import {
   InputLabel,
 } from "@ariakit/ui/components/input.ariakit.react";
 import type { ReactNode } from "react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
 import { SpecimenDialog, SpecimenHeading } from "./specimen-dialog.react.tsx";
 import { SpecimenWindow } from "./specimen-window.react.tsx";
@@ -33,7 +37,7 @@ interface TeamProps {
 function Team({ onChange, children }: TeamProps) {
   const id = useId();
   return (
-    <div className="grid w-full gap-4 p-4">
+    <div className="grid size-full content-between p-4">
       <p className="text-base font-medium">Your team</p>
       <InputField>
         <InputLabel htmlFor={id}>Name</InputLabel>
@@ -59,7 +63,7 @@ function MessageOnPage() {
     setSaves(saves + 1);
   };
   return (
-    <SpecimenWindow>
+    <SpecimenWindow tall>
       <div className="absolute inset-0 grid place-items-center">
         <Team onChange={() => setChanged(true)}>
           <Button $layer="brand" onClick={save}>
@@ -84,19 +88,31 @@ function MessageOnPage() {
 }
 
 function MessageInDialog() {
+  const okRef = useRef<HTMLButtonElement>(null);
   return (
-    <SpecimenWindow>
+    <SpecimenWindow tall>
       <SpecimenDialog
         disclosure={
           <Team>
             <DialogDisclosure $layer="brand">Save</DialogDisclosure>
           </Team>
         }
-        $maxWidth={56}
+        initialFocus={okRef}
+        $maxWidth={72}
         className="grid gap-4 text-sm"
       >
-        <SpecimenHeading $size="md">Changes saved</SpecimenHeading>
-        <DialogDismiss $lightnessPush>OK</DialogDismiss>
+        <DialogHeader>
+          <DialogHeaderContent>
+            <SpecimenHeading>Changes saved</SpecimenHeading>
+            <DialogDescription>Your team has a new name.</DialogDescription>
+          </DialogHeaderContent>
+          <DialogClose />
+        </DialogHeader>
+        <div className="flex justify-end">
+          <DialogDismiss ref={okRef} $layer="brand">
+            OK
+          </DialogDismiss>
+        </div>
       </SpecimenDialog>
     </SpecimenWindow>
   );

@@ -30,6 +30,11 @@ interface DoDontCase {
 
 export interface DoDontDrawingProps {
   label: string;
+  /**
+   * Whether the drawing goes from one gutter of main to the other, for scenes
+   * that need more room. Its file name then needs the Spread suffix.
+   */
+  full?: boolean;
   do: DoDontCase;
   dont: DoDontCase;
 }
@@ -44,9 +49,9 @@ export interface DoDontDrawingProps {
  *   dont={{ text: "Nothing stands out.", children: <Scene filled /> }}
  * />
  */
-export function DoDontDrawing({ label, ...cases }: DoDontDrawingProps) {
+export function DoDontDrawing({ label, full, ...cases }: DoDontDrawingProps) {
   return (
-    <Drawing label={label}>
+    <Drawing label={label} full={full}>
       <DrawingBox className="@container/do-dont">
         <div className="grid divide-y divide-(--ak-edge) @[37rem]/do-dont:grid-cols-2 @[37rem]/do-dont:divide-x @[37rem]/do-dont:divide-y-0">
           {(["do", "dont"] as const).map((key) => (

@@ -78,9 +78,10 @@ export function testDoDontFit(
 
           const goodBox = await getBox(good);
           const badBox = await getBox(bad);
-          // Larger text needs more room, so the scenes stack on a wide screen
-          // too.
-          if (width < 640 || fontSize > 16) {
+          // Two scenes side by side need 37rem. Larger text needs more room, so
+          // the scenes of most drawings then stack on a wide screen too.
+          const { width: figureWidth } = await getBox(figure);
+          if (figureWidth < 37 * fontSize) {
             expect(badBox.y).toBeGreaterThan(goodBox.y + goodBox.height);
           } else {
             expect(badBox.y).toBe(goodBox.y);

@@ -19,10 +19,11 @@ import { DoDontDrawing } from "../do-dont.react.tsx";
 const intervals = ["Every day", "Every 2 days", "Every week"];
 
 interface PlantProps {
-  border?: boolean;
+  /** Whether the select has a surface at rest. */
+  surface?: boolean;
 }
 
-function Plant({ border }: PlantProps) {
+function Plant({ surface }: PlantProps) {
   return (
     <Frame
       $lighten
@@ -37,7 +38,7 @@ function Plant({ border }: PlantProps) {
         <p className="ak-ink-70">Behind the greenhouse</p>
       </div>
       <ComboboxProvider defaultSelectedValue="Every 2 days">
-        <ComboboxSelect aria-label="Repeat" $border={border} />
+        <ComboboxSelect aria-label="Repeat" $lightnessPush={surface} />
         <ComboboxPopover aria-label="Repeat" className="text-sm">
           {intervals.map((interval) => (
             <ComboboxItem key={interval} value={interval} checkmark="after" />
@@ -48,16 +49,16 @@ function Plant({ border }: PlantProps) {
   );
 }
 
-export default function SelectBorderDetail() {
+export default function SelectGroupDetail() {
   return (
     <DoDontDrawing
-      label="A wide select with a border, and one without"
+      label="A wide select with a surface, and one without"
       do={{
-        text: "Give a wide select a border. It holds the value and the chevron together.",
-        children: <Plant border />,
+        text: "Use a surface or a border. It groups the value with the chevron.",
+        children: <Plant surface />,
       }}
       dont={{
-        text: "Leave the border out. At rest, the value and the chevron look unrelated.",
+        text: "Leave out both. At rest, the value and the chevron look unrelated.",
         children: <Plant />,
       }}
     />

@@ -28,14 +28,14 @@ const tagLayers = {
 
 interface Article {
   title: string;
-  status: ReactNode;
+  /** Only an article that needs attention has one. */
+  status?: ReactNode;
   tags: (keyof typeof tagLayers)[];
 }
 
 const articles: Article[] = [
   {
     title: "Clean the filter",
-    status: <Badge $layer="success">Published</Badge>,
     tags: ["Kitchen", "Water"],
   },
   {

@@ -39,7 +39,7 @@ The list in the example always shows the same items, so the input has `autoCompl
 
 Here, leave `autoComplete` out. Its default, `list`, tells assistive technologies that the suggestions depend on the text.
 
-When nothing matches, show a message in the popover, because an empty one looks like a mistake.
+When nothing matches, show a message in the popover, because an empty one looks like a mistake. Say which text has no results, and give people a way on, such as a button that shows all the options again. Screen readers have to find that button, so put `aria-hidden` only on the text of the message.
 
 <EmptyDetail client:visible />
 

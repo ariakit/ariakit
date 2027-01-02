@@ -10,6 +10,10 @@
 import { testDoDontFit } from "./drawings-do-dont.e2e-helper.ts";
 
 testDoDontFit("/react/recipes/badge/", {
+  "Invoices with a color only on the overdue one": {
+    do: "Color only the status that needs attention.",
+    dont: "Give each status a color.",
+  },
   "Articles with square, gray tags": {
     do: "Keep the tags square and gray.",
     dont: "Give tags the look of a status.",

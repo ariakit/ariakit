@@ -15,13 +15,13 @@ import { showDoDont, testDoDontFit } from "./drawings-do-dont.e2e-helper.ts";
 const recipePath = "/react/recipes/select/";
 const componentPath = "/react/components/select/";
 
-const borderName = "A wide select with a border";
+const groupName = "A wide select with a surface";
 const valueName = "A select that shows the size";
 
 testDoDontFit(recipePath, {
-  [borderName]: {
-    do: "Give a wide select a border.",
-    dont: "Leave the border out.",
+  [groupName]: {
+    do: "Use a surface or a border.",
+    dont: "Leave out both.",
   },
 });
 
@@ -32,16 +32,16 @@ testDoDontFit(componentPath, {
   },
 });
 
-test("only the border differs between the two wide selects", async ({
+test("only the surface differs between the two wide selects", async ({
   page,
 }) => {
   await gotoAndSettle(page, recipePath);
-  const { good, bad } = await showDoDont(page, borderName);
-  // In the light theme of this test, the border is a ring, so a box shadow.
+  const { good, bad } = await showDoDont(page, groupName);
   const goodSelect = good.getByRole("combobox");
   const badSelect = bad.getByRole("combobox");
-  await expect(goodSelect).not.toHaveCSS("box-shadow", "none");
-  await expect(badSelect).toHaveCSS("box-shadow", "none");
+  // A color without an alpha channel, or with an alpha of zero.
+  await expect(goodSelect).toHaveCSS("background-color", /^[^/]+$/);
+  await expect(badSelect).toHaveCSS("background-color", /\/ 0\)$/);
   for (const scene of [good, bad]) {
     const select = scene.getByRole("combobox", { name: "Repeat" });
     await expect(select).toHaveText("Every 2 days");

@@ -9,36 +9,15 @@
  */
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Separator } from "@ariakit/ui/components/separator.ariakit.react";
+import { cx } from "clava";
 import { Fragment } from "react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
 
-const groups = [
-  [
-    ["From", "Leeds"],
-    ["To", "Whitby"],
-  ],
-  [
-    ["Leaves", "9:15"],
-    ["Arrives", "11:40"],
-  ],
-  [
-    ["Coach", "B"],
-    ["Seat", "24"],
-  ],
+const parts = [
+  { title: "Leeds to Whitby", detail: "Tuesday, 9:15 to 11:40" },
+  { title: "Coach B, seat 24", detail: "By the window, in the quiet coach" },
+  { title: "One bag", detail: "Up to 20 kg, in the rack by the door" },
 ];
-
-interface RowProps {
-  row: string[];
-}
-
-function Row({ row: [name, value] }: RowProps) {
-  return (
-    <p className="flex justify-between gap-4">
-      <span className="ak-ink-70">{name}</span>
-      <span className="font-medium">{value}</span>
-    </p>
-  );
-}
 
 interface TicketProps {
   /** Whether there is a line between all the rows, in place of the groups. */
@@ -52,28 +31,29 @@ function Ticket({ lines }: TicketProps) {
       $border
       $rounded="xl"
       $p={4}
-      className="w-full max-w-60 text-sm shadow-sm"
-    >
-      {lines ? (
-        <div className="grid gap-2">
-          {groups.flat().map((row, index) => (
-            <Fragment key={row[0]}>
-              {index > 0 && <Separator $line="solid" $my={0} />}
-              <Row row={row} />
-            </Fragment>
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-5">
-          {groups.map((rows, index) => (
-            <div key={index} className="grid gap-1">
-              {rows.map((row) => (
-                <Row key={row[0]} row={row} />
-              ))}
-            </div>
-          ))}
-        </div>
+      // With lines, all the rows are as far from each other. Without them, the
+      // space between the groups is larger than the one inside them.
+      className={cx(
+        "grid w-full max-w-72 text-sm shadow-sm",
+        lines ? "gap-2" : "gap-4",
       )}
+    >
+      {parts.map(({ title, detail }, index) => {
+        const rows = (
+          <>
+            <p className="text-base font-medium">{title}</p>
+            {lines && <Separator $line="solid" $my={0} />}
+            <p className="ak-ink-70">{detail}</p>
+          </>
+        );
+        if (!lines) return <div key={title}>{rows}</div>;
+        return (
+          <Fragment key={title}>
+            {index > 0 && <Separator $line="solid" $my={0} />}
+            {rows}
+          </Fragment>
+        );
+      })}
     </Frame>
   );
 }
@@ -83,11 +63,11 @@ export default function SeparatorGroupsDetail() {
     <DoDontDrawing
       label="A ticket with space between its groups, and one with lines between all its rows"
       do={{
-        text: "Put space between the groups. It shows which rows belong together.",
+        text: "Put space between the groups. Each title stays with its details.",
         children: <Ticket />,
       }}
       dont={{
-        text: "Put a line between all the rows. Each row stands alone, and the groups are gone.",
+        text: "Put a line between all the rows. It cuts each title off from its details.",
         children: <Ticket lines />,
       }}
     />

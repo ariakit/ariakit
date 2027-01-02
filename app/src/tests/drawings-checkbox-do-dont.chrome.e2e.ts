@@ -30,9 +30,14 @@ test("only one of the two switches changes the light at once", async ({
   const goodSwitch = good.getByRole("switch", { name: "Porch light" });
   await expect(goodSwitch).toBeChecked();
   await expect(good).toContainText("The light is on");
-  await goodSwitch.click();
+  // The whole card is the switch, so its bulb and its padding work too.
+  const card = good.locator("label");
+  await good.locator("svg").click();
   await expect(goodSwitch).not.toBeChecked();
   await expect(good).toContainText("The light is off");
+  await card.click({ position: { x: 4, y: 4 } });
+  await expect(goodSwitch).toBeChecked();
+  await expect(good).toContainText("The light is on");
 
   const badSwitch = bad.getByRole("switch", { name: "Porch light" });
   const save = bad.getByRole("button", { name: "Save" });
@@ -40,7 +45,7 @@ test("only one of the two switches changes the light at once", async ({
   await expect(bad).toContainText("The light is off");
   await save.click();
   await expect(bad).toContainText("The light is on");
-  await badSwitch.click();
+  await bad.locator("label").click();
   await expect(badSwitch).not.toBeChecked();
   await expect(bad).toContainText("The light is on");
   await save.click();

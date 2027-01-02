@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   ComboboxEmpty,
   ComboboxInput,
@@ -15,8 +16,10 @@ import {
   ComboboxList,
   ComboboxProvider,
 } from "@ariakit/ui/components/combobox.ariakit.react";
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { comboboxPopover } from "@ariakit/ui/styles/combobox";
-import { useState } from "react";
+import { SearchXIcon } from "lucide-react";
+import { useRef, useState } from "react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
 
 const languages = [
@@ -36,6 +39,7 @@ interface LanguagesProps {
 }
 
 function Languages({ message }: LanguagesProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("Latin");
   const matches = languages.filter((language) =>
     language.toLowerCase().includes(text.trim().toLowerCase()),
@@ -46,9 +50,9 @@ function Languages({ message }: LanguagesProps) {
     <ComboboxProvider open inputValue={text} setInputValue={setText}>
       <div className="grid w-64 max-w-full grid-cols-1 gap-2 text-sm">
         <ComboboxLabel>Subtitles</ComboboxLabel>
-        <ComboboxInput />
+        <ComboboxInput ref={inputRef} />
         {/* Keeps room for the matches, so the page below stays in place. */}
-        <div className="h-32">
+        <div className="h-48">
           {/* The styles of a popup show it only while it is open, put it over
               the page, and keep the page from scrolling. */}
           <div
@@ -63,13 +67,43 @@ function Languages({ message }: LanguagesProps) {
               ))}
             </ComboboxList>
             {message && empty && (
-              <ComboboxEmpty aria-hidden>No languages found</ComboboxEmpty>
+              <ComboboxEmpty $p={4}>
+                <div className="grid justify-items-center gap-3 text-center">
+                  <Frame
+                    aria-hidden
+                    $layer
+                    $lightnessOffset
+                    $rounded="full"
+                    $p={2.5}
+                  >
+                    <SearchXIcon className="ak-ink-70 size-5" />
+                  </Frame>
+                  <div aria-hidden className="grid w-full gap-0.5">
+                    <p className="truncate font-medium">
+                      No results for “{text.trim()}”
+                    </p>
+                    <p className="ak-ink-70 text-pretty">
+                      Subtitles come in {languages.length} languages.
+                    </p>
+                  </div>
+                  <Button
+                    $lightnessPush
+                    onClick={() => {
+                      setText("");
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    Show all languages
+                  </Button>
+                </div>
+              </ComboboxEmpty>
             )}
           </div>
         </div>
         {message && (
           <div role="status" className="sr-only">
-            {empty && "No languages found"}
+            {empty &&
+              `No results for “${text.trim()}”. Subtitles come in ${languages.length} languages.`}
           </div>
         )}
       </div>
@@ -82,7 +116,7 @@ export default function ComboboxEmptyDetail() {
     <DoDontDrawing
       label="A combobox that says that nothing matches, and one with an empty popup"
       do={{
-        text: "Say that nothing matches. People know that they can try another text.",
+        text: "Say that nothing matches, and offer a way on. People know what to do next.",
         children: <Languages message />,
       }}
       dont={{

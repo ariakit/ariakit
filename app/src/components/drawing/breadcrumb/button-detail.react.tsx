@@ -36,14 +36,13 @@ function Recipe({ canShrink }: RecipeProps) {
       $p={1}
       className="me-2 w-48 text-sm shadow-sm"
     >
-      <div className="flex items-center justify-between gap-1">
+      <div className="flex items-start justify-between gap-1">
         <div className={canShrink ? "min-w-0" : undefined}>
           <Breadcrumb
             $scroll
             $gap={0.5}
             // The site has a trail of its own.
             render={<div />}
-            className="scrollbar-thin"
           >
             {folders.map((folder, index) => (
               <BreadcrumbText key={folder} separator={!!index}>
@@ -62,9 +61,12 @@ function Recipe({ canShrink }: RecipeProps) {
           failedLabel="Couldn't copy the path"
           $size="sm"
           $p={1}
+          // The trail has the same space above it. It can get a scrollbar, so
+          // the button doesn't follow its middle.
+          className="mt-1"
         />
       </div>
-      <TextFrame $p={2} render={<p />} $ink={80} className="pt-1">
+      <TextFrame $p={2} render={<p />} $ink={80}>
         Feed the starter at night, and bake in the morning.
       </TextFrame>
     </Frame>

@@ -5,7 +5,7 @@ export default function Example() {
     <ul aria-label="Trail guides" className="grid w-64 max-w-full gap-3">
       <li className="flex items-center justify-between gap-3">
         Cedar Falls
-        <Badge $layer="success">Published</Badge>
+        <Badge>Published</Badge>
       </li>
       <li className="flex items-center justify-between gap-3">
         West Ridge

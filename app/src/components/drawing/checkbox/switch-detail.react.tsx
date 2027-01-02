@@ -9,11 +9,13 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
-  CheckboxDescription,
-  CheckboxField,
-  CheckboxLabel,
+  CheckboxCard,
+  CheckboxCardCheck,
+  CheckboxCardContent,
+  CheckboxCardDescription,
+  CheckboxCardLabel,
+  CheckboxCardSlot,
 } from "@ariakit/ui/components/checkbox.ariakit.react";
-import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { LightbulbIcon, LightbulbOffIcon } from "lucide-react";
 import { useState } from "react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
@@ -30,42 +32,36 @@ function Light({ waits }: LightProps) {
   // Forced colors remove the surface of the bulb, so its icon also differs.
   const Bulb = on ? LightbulbIcon : LightbulbOffIcon;
   return (
-    <Frame
-      $lighten
-      $border
-      $rounded="xl"
-      $p={4}
-      $gap="auto"
-      className="grid w-72 max-w-full text-sm shadow-sm"
-    >
-      <div className="flex items-center gap-3">
-        <Frame
+    <div className="grid w-72 max-w-full gap-2 text-sm">
+      <CheckboxCard
+        $mark="switch"
+        checked={checked}
+        onChange={(event) => setChecked(event.target.checked)}
+      >
+        <CheckboxCardSlot
           aria-hidden
           $layer={on ? "warning" : true}
           $lightnessOffset={!on}
+          $size="xl"
+          $rowSpan={2}
           $rounded="full"
-          $p={2}
         >
-          <Bulb className="size-5" />
-        </Frame>
-        <CheckboxField
-          $mark="switch"
-          checked={checked}
-          onChange={(event) => setChecked(event.target.checked)}
-          className="grow flex-row-reverse items-center"
-        >
-          <CheckboxLabel>Porch light</CheckboxLabel>
-          <CheckboxDescription>
+          <Bulb />
+        </CheckboxCardSlot>
+        <CheckboxCardContent>
+          <CheckboxCardLabel>Porch light</CheckboxCardLabel>
+          <CheckboxCardDescription>
             {on ? "The light is on" : "The light is off"}
-          </CheckboxDescription>
-        </CheckboxField>
-      </div>
+          </CheckboxCardDescription>
+        </CheckboxCardContent>
+        <CheckboxCardCheck className="self-center" />
+      </CheckboxCard>
       {waits && (
-        <Button $border onClick={() => setSaved(checked)}>
+        <Button $lightnessPush onClick={() => setSaved(checked)}>
           Save
         </Button>
       )}
-    </Frame>
+    </div>
   );
 }
 
