@@ -18,9 +18,8 @@ import { expectTocBarStill } from "#app/test-utils/toc.ts";
 const recipePath = "/react/recipes/checkbox/";
 
 // The first example of each gallery row at 1600px, which becomes the current
-// link, and then a section after the gallery without a drawing near it, which
-// would load during the measure. The line of each row follows how much its
-// section is the one being read.
+// link, and then a section after the gallery. The line of each row follows how
+// much its section is the one being read.
 const steps = [
   { id: "filter-chips", link: "Filter Chips" },
   { id: "floating-check", link: "Floating Check" },
@@ -34,6 +33,20 @@ const steps = [
 
 function getNav(page: Page) {
   return page.getByRole("navigation", { name: "On this page" });
+}
+
+/**
+ * Loads the drawing of the last step, which would load during the measure.
+ */
+async function loadLastDrawing(page: Page) {
+  const drawing = page.getByRole("figure", { name: /^What a screen reader/ });
+  await drawing.evaluate((element) => {
+    element.scrollIntoView({ block: "start" });
+  });
+  // Its lines show once it loaded and read the checkboxes.
+  await expect(drawing.locator("[data-heard]:visible").first()).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 /**
@@ -81,6 +94,7 @@ test(
       {
         setup: async (page) => {
           await page.setViewportSize({ width: 1600, height: 1000 });
+          await loadLastDrawing(page);
           await loadDrawing(page);
           // The table of contents is an island, which marks a current link once
           // it hydrates.
