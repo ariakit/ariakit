@@ -812,7 +812,7 @@ test("page @visual", async ({ page, visual }) => {});
 test("cards @visual @visual-safari", async ({ page, visual }) => {});
 ```
 
-Add `@visual-firefox` or `@visual-safari` when that browser can draw the result in a different way, such as for a style with a rule or a workaround for the browser, or for a fix of a visual bug in it. The file name must also select the browser, such as `browser.e2e.ts`. In a browser without its tag, the test runs with the other Playwright tests and takes no screenshot.
+Add `@visual-firefox` or `@visual-safari` when that browser can draw the result in a different way, such as for a style with a rule or a workaround for the browser, or for a fix of a visual bug in it. The file name must also select the browser, such as `browser.e2e.ts`. In a browser without its tag, CI doesn't run the test, so its checks don't run there either. When a check also matters in Firefox or Safari, put it in a test without `@visual`.
 
 Chrome also captures every preview. To capture one in Safari, add it to `app/src/tests/previews.safari.e2e.ts`.
 

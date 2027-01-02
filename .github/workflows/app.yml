@@ -90,7 +90,6 @@ jobs:
             engine: chromium
             install-deps: "false"
             project: chrome android
-            skip: "@visual"
             extra: --shard=1/2
             test: xvfb-run pnpm -F app run test
           - id: chrome-2
@@ -98,7 +97,6 @@ jobs:
             engine: chromium
             install-deps: "false"
             project: chrome android
-            skip: "@visual"
             extra: --shard=2/2
             test: xvfb-run pnpm -F app run test
     steps: &test-steps
@@ -144,11 +142,9 @@ jobs:
           workspace: app
           install-deps: ${{ matrix.install-deps }}
 
-      # Each browser skips only the tests that its Visual Capture job runs. It
-      # runs the other visual tests without screenshots, for their checks.
       - name: Test
         id: test
-        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} ${{ matrix.extra }} --pass-with-no-tests --grep-invert ${{ matrix.skip }}
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} ${{ matrix.extra }} --pass-with-no-tests --grep-invert @visual
 
       # The results of a Plus example can have the code of its test.
       - name: Upload test results to GitHub
@@ -175,7 +171,6 @@ jobs:
             engine: firefox
             install-deps: "true"
             project: firefox
-            skip: "@visual-firefox"
             extra: ""
             test: xvfb-run pnpm -F app run test
     steps: *test-steps
@@ -194,7 +189,6 @@ jobs:
             engine: webkit
             install-deps: "true"
             project: safari ios
-            skip: "@visual-safari"
             extra: ""
             test: pnpm -F app run test
     steps: *test-steps

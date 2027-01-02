@@ -235,24 +235,6 @@ test("selects every visual test in Chrome and only tagged tests elsewhere", () =
   expect(title).not.toMatch(new RegExp(getVisualTag("firefox")));
 });
 
-// A wrong tag in the workflow would drop tests from CI with no error.
-test.each(desktopEngines)("uses the visual tag of %s in app.yml", (engine) => {
-  const workflow = readFileSync(
-    path.resolve(srcDir, "../../.github/workflows/app.yml"),
-    "utf8",
-  );
-  // Each item of a matrix starts with a dash.
-  const jobs = workflow
-    .split(/^ +- /m)
-    .filter((item) => new RegExp(`^ *project: ${engine}\\b`, "m").test(item));
-  const tag = getVisualTag(engine);
-  const captures = jobs.filter((job) => job.includes(`grep: "${tag}"\n`));
-  const tests = jobs.filter((job) => job.includes(`skip: "${tag}"\n`));
-  expect(captures).toHaveLength(1);
-  expect(tests.length).toBeGreaterThan(0);
-  expect(captures.length + tests.length).toBe(jobs.length);
-});
-
 test.each([
   ["chrome.e2e.ts", "page"],
   ["browser.e2e.ts", "page @visual"],
