@@ -16,6 +16,7 @@ import {
 } from "@ariakit/utils";
 import type { ElementType, FocusEvent, SyntheticEvent } from "react";
 import { useEffect, useRef } from "react";
+import { setInternalFocusCallback } from "../focusable/__focus-callbacks.ts";
 import { useHovercardTrigger } from "../hovercard/__hovercard-trigger.tsx";
 import type { HovercardAnchorOptions } from "../hovercard/hovercard-anchor.tsx";
 import { globalStore, hidingStores, setInstant } from "./__global-store.ts";
@@ -143,6 +144,8 @@ export const useTooltipAnchor = createHook<TagName, TooltipAnchorOptions>(
       returnedFocusRef.current = event.nativeEvent;
     });
 
+    setInternalFocusCallback(onFocus, onFocusProp);
+
     useEffect(() => {
       if (!store) return;
       const removeStore = createRemoveStoreCallback(store);
@@ -185,6 +188,8 @@ export const useTooltipAnchor = createHook<TagName, TooltipAnchorOptions>(
       store.setAnchorElement(event.currentTarget);
       showStore(store);
     });
+
+    setInternalFocusCallback(onFocusVisible, onFocusVisibleProp);
 
     const onBlurProp = props.onBlur;
 

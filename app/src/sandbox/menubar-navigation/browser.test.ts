@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { page, userEvent, server } from "vitest/browser";
-import { flushFrames } from "#app/test-utils/browser.ts";
 
 function pressTab(shift = false) {
   // Safari uses Option+Tab when full keyboard access is disabled.
@@ -150,14 +149,11 @@ test("click on menuitem links", async () => {
 
   await userEvent.keyboard("{Escape}");
   await expect.element(servicesItem).toHaveFocus();
-  // Services becomes focus-visible on the next frame, and its onFocusVisible
-  // shows the menu again.
+  // Services becomes focus-visible on the next frame. Its onFocusVisible would
+  // show the menu again, but not when focus returns after Escape.
   await expect
     .element(servicesItem)
     .toHaveAttribute("data-focus-visible", "true");
-  // The menu hides again two frames after Escape, and no state tracks that
-  // pending hide. An Enter before that frame lands on the reopened menu.
-  await flushFrames(1);
   await expect.element(menu).not.toBeInTheDocument();
   await userEvent.keyboard("{Enter}");
   await expect.element(menu).not.toBeInTheDocument();

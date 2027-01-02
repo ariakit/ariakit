@@ -22,6 +22,7 @@ import {
   getWindow,
   hasFocusWithin,
   isElement,
+  isFalsyBooleanCallback,
   chain,
   invariant,
 } from "@ariakit/utils";
@@ -37,9 +38,11 @@ import {
 } from "react";
 import { createDialogComponent } from "../dialog/dialog.tsx";
 import { useEscapeClose } from "../dialog/utils/__use-escape-close.ts";
+import { subscribeToFocusCallbacks } from "../focusable/__focus-callbacks.ts";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { PopoverOptions } from "../popover/popover.tsx";
 import { usePopover } from "../popover/popover.tsx";
+import { getOpenProp } from "./__open-prop.ts";
 import type { ScrollHoverListener } from "./__scroll-hover.ts";
 import {
   addScrollHoverListener,
@@ -197,6 +200,16 @@ function disableEventOnTransit({
   return "blocked";
 }
 
+// Calls the callback on each of the next two frames, and tells it if it's the
+// last one. Returns a function that cancels the remaining calls.
+function onNextTwoFrames(callback: (last: boolean) => void) {
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => callback(true));
+    callback(false);
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
 // When the hovercard element has focus, we should move focus back to the anchor
 // element when the hovercard gets hidden (or unmounted).
 function useAutoFocusOnHide({
@@ -206,14 +219,21 @@ function useAutoFocusOnHide({
   const [autoFocusOnHide, setAutoFocusOnHide] = useState(false);
   const mounted = useStoreState(store, "mounted");
 
-  // Resets autoFocusOnHide
   useEffect(() => {
+    // Synchronize focus history with the external hovercard store.
     if (!mounted) {
-      // Synchronize focus history with the external hovercard store.
       // oxlint-disable-next-line react/set-state-in-effect
       setAutoFocusOnHide(false);
+      return;
     }
-  }, [mounted]);
+    // Focus is already inside when the hovercard mounts again after the app
+    // refuses a close, so there's no focus event.
+    const { contentElement } = store.getState();
+    const activeElement = getTreeActiveElement(contentElement);
+    if (!contentElement || !activeElement) return;
+    if (!contains(contentElement, activeElement)) return;
+    setAutoFocusOnHide(true);
+  }, [store, mounted]);
 
   const onFocusProp = props.onFocus;
 
@@ -677,21 +697,88 @@ export const useHovercard = createHook<TagName, HovercardOptions>(
       (state) => modal || state.autoFocusOnShow,
     );
 
-    // Focus returns to the anchor after the hovercard closes on Escape. An
-    // anchor that shows the hovercard when it becomes focus-visible, such as a
-    // menubar item, opens it again on the next frame, so it hides again if it's
-    // open two frames later.
+    const unsubscribeRef = useRef<(() => void) | null>(null);
+    // Escape sets this, and the focus that returns when it closes the hovercard
+    // resets it, so each key press can only hide the hovercard again twice.
+    const escapingRef = useRef(false);
+
+    // An anchor can show the hovercard from an onFocus or onFocusVisible
+    // callback of the app, such as a menubar item. Focus that returns to the
+    // anchor, or Escape while the anchor has focus, must not open the hovercard
+    // again. This hides it only if one of these callbacks runs in the next two
+    // frames, so it stays open when the app opens it for another reason.
+    // https://github.com/ariakit/ariakit/issues/8991
+    const hideOnAnchorFocus = useEvent((finalElement?: HTMLElement | null) => {
+      unsubscribeRef.current?.();
+      let cancelHide: (() => void) | undefined;
+      const unsubscribe = subscribeToFocusCallbacks((element) => {
+        const { open, anchorElement, disclosureElement } = store.getState();
+        // The hovercard is already open, such as when the app refuses the
+        // close, so the callback isn't what opens it.
+        if (open) return;
+        const anchors = [finalElement, anchorElement, disclosureElement];
+        if (!anchors.some((anchor) => anchor && contains(anchor, element))) {
+          return;
+        }
+        cancelHide?.();
+        // A controlled open prop can change one frame after the callback.
+        cancelHide = onNextTwoFrames(() => {
+          const { open, contentElement } = store.getState();
+          if (!open) return;
+          cancelHide?.();
+          unsubscribe();
+          // The hovercard takes focus when the user opens it with the keyboard.
+          const activeElement = getTreeActiveElement(contentElement);
+          if (contentElement && activeElement) {
+            if (contains(contentElement, activeElement)) return;
+          }
+          store.hide();
+        });
+      });
+      unsubscribeRef.current = unsubscribe;
+      onNextTwoFrames((last) => {
+        if (!last) return;
+        unsubscribe();
+      });
+    });
+
     const escapeClose = useEscapeClose({
       hideOnEscape,
       onClose: props.onClose,
-      onEscapeClose() {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            if (!store?.getState().open) return;
-            store.hide();
-          });
-        });
+      onEscapeClose: () => {
+        escapingRef.current = true;
+        hideOnAnchorFocus();
       },
+    });
+
+    const { autoFocusOnHide = true } = props;
+
+    // Dialog calls this while React commits the closed state, one frame later
+    // if the element isn't focusable yet, or when the hovercard unmounts, even
+    // if it's open.
+    const returnFocus = useEvent((element: HTMLElement | null) => {
+      // Only Escape hides the hovercard again. Every other close returns focus
+      // right away.
+      if (!escapingRef.current) {
+        return !isFalsyBooleanCallback(autoFocusOnHide, element);
+      }
+      const { open } = store.getState();
+      const dialog = ref.current;
+      // The app refuses the close, or accepts it later. Then, this runs again
+      // on the real close.
+      const staysMounted = dialog && (open || getOpenProp(store));
+      if (staysMounted) {
+        // Focus stays inside, unless it's in a nested popup that closes at the
+        // same time, where it would be lost.
+        const activeElement = getTreeActiveElement(dialog);
+        if (activeElement?.closest("[data-dialog]") === dialog) return false;
+      }
+      // This comes first because autoFocusOnHide can move focus itself.
+      if (!staysMounted) {
+        escapingRef.current = false;
+        hideOnAnchorFocus(element);
+      }
+      return !isFalsyBooleanCallback(autoFocusOnHide, element);
     });
 
     props = usePopover({
@@ -702,6 +789,7 @@ export const useHovercard = createHook<TagName, HovercardOptions>(
       hideWhenAnchorHidden,
       ...props,
       portalRef,
+      autoFocusOnHide: autoFocusOnHide && returnFocus,
       hideOnEscape: escapeClose.hideOnEscape,
       onClose: escapeClose.onClose,
     });

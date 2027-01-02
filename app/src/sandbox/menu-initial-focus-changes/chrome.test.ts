@@ -46,7 +46,6 @@ test("keeps focus in place when the first item of an open menu is removed", asyn
   await userEvent.keyboard("{Escape}");
   await expect.element(button).toHaveFocus();
   await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
-  await flushFrames();
 
   await userEvent.keyboard("{Enter}");
   await expect.element(undoItem).toHaveFocus();
@@ -104,7 +103,6 @@ test("keeps focus in place when the first item of an open menu becomes disabled"
   await userEvent.keyboard("{Escape}");
   await expect.element(button).toHaveFocus();
   await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
-  await flushFrames();
 
   await userEvent.keyboard("{Enter}");
   await expect.element(undoItem).toHaveFocus();
@@ -276,7 +274,6 @@ test("gives the initial focus to the first item when a modal menu opens again af
   await userEvent.keyboard("{Escape}");
   await expect.element(button).toHaveFocus();
   await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
-  await flushFrames();
 
   await userEvent.keyboard("{Enter}");
   await expect
@@ -305,7 +302,6 @@ test("gives the initial focus to the first item when a modal menu opens again af
   await userEvent.keyboard("{Escape}");
   await expect.element(button).toHaveFocus();
   await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
-  await flushFrames();
 
   await userEvent.keyboard("{Enter}");
   await expect.element(undoItem).toHaveFocus();

@@ -1,6 +1,11 @@
+import { version } from "react";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { flushFrames } from "#app/test-utils/browser.ts";
+import type { Locator } from "vitest/browser";
+import {
+  expectActiveDescendant,
+  flushFrames,
+} from "#app/test-utils/browser.ts";
 import { hoverOver } from "#app/test-utils/browser/ariakit-ui.ts";
 
 async function pressEscapeOnce(label: string) {
@@ -24,6 +29,12 @@ async function expectNoOtherClose(label: string) {
   await expect
     .element(page.getByText(new RegExp(`^${label} close requests: `)))
     .toMatchTextContent(`${label} close requests: 1`);
+}
+
+// `toHaveFocus` reads the document, which reports only the shadow host as the
+// focused element.
+async function expectTreeFocus(locator: Locator) {
+  await expect.poll(() => locator.element().matches(":focus")).toBe(true);
 }
 
 // https://github.com/ariakit/ariakit/issues/7622
@@ -141,12 +152,20 @@ test("Escape requests one close in Menu when setOpen keeps it open", async () =>
   await expect.element(search).toHaveValue("");
   await expectNoOtherClose("Vegetables");
   await expect.element(menu).toHaveAttribute("data-open");
-  await expect.element(search).toHaveFocus();
+  // The store is briefly closed before setOpen refuses the close. After that,
+  // React 18 gives the menu its initial focus again.
+  // https://github.com/ariakit/ariakit/issues/5695
+  if (!version.startsWith("18.")) {
+    await expect.element(search).toHaveFocus();
+  }
   await userEvent.keyboard("{Escape}");
   await expect.element(menu).not.toBeInTheDocument();
   await expect
     .element(page.getByText("Vegetables close requests: 2"))
     .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Vegetables" }))
+    .toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/8991
@@ -166,6 +185,118 @@ test("Escape requests one close in Hovercard when setOpen keeps it open", async 
   await userEvent.keyboard("{Escape}");
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(page.getByText("Team close requests: 2")).toBeVisible();
+  await expect.element(page.getByRole("link", { name: "Team" })).toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape requests one close in Hovercard with its own open prop when onClose keeps it open", async () => {
+  const button = page.getByRole("button", { name: "Fruits" });
+  const dialog = page.getByRole("dialog", { name: "All fruits" });
+  const search = page.getByRole("textbox", { name: "Search fruits" });
+
+  await button.click();
+  await search.click();
+  await userEvent.keyboard("an");
+  await expect.element(search).toHaveValue("an");
+  await pressEscapeOnce("Fruits");
+  await expect.element(search).toHaveValue("");
+  await expectNoOtherClose("Fruits");
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await expect.element(search).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("a Menu in a Hovercard doesn't lose focus when its item closes both and setOpen keeps the Hovercard open", async () => {
+  const button = page.getByRole("button", { name: "Herbs" });
+  const dialog = page.getByRole("dialog", { name: "All herbs" });
+  const search = page.getByRole("textbox", { name: "Search herbs" });
+  const item = page.getByRole("menuitem", { name: "Close herbs" });
+
+  await button.click();
+  await search.click();
+  await userEvent.keyboard("an");
+  await page.getByRole("button", { name: "Herb actions" }).click();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(item).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(item).not.toBeInTheDocument();
+  await expect.element(search).toHaveValue("");
+  await expectNoOtherClose("Herbs");
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await expect.element(button).toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("unmountOnHide Hovercard returns focus when setOpen closes it in a transition", async () => {
+  const button = page.getByRole("button", { name: "Notes", exact: true });
+  const copyButton = page.getByRole("button", { name: "Copy notes" });
+
+  button.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(copyButton).toBeVisible();
+  copyButton.element().focus();
+  await userEvent.keyboard("{Escape}");
+  await expectStaysClosed(page.getByRole("dialog", { name: "Release notes" }));
+  await expect.element(button).toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape keeps the focus of an unmountOnHide Hovercard when setOpen keeps it open", async () => {
+  const button = page.getByRole("button", { name: "Terms" });
+  const dialog = page.getByRole("dialog", { name: "Accept the terms" });
+  const initials = page.getByRole("textbox", { name: "Initials" });
+
+  // After a click on the button, the hovercard doesn't always unmount when
+  // Escape closes the store for a moment, so the keyboard opens it.
+  button.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(initials).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByText("Add your initials first")).toBeVisible();
+  // No state shows that focus and another close request could still move or
+  // close the hovercard in the two frames after Escape.
+  await flushFrames(4);
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await expect.element(initials).toHaveFocus();
+  await userEvent.keyboard("AB");
+  await expect.element(initials).toHaveValue("AB");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Hovercard in a shadow root returns focus when it closes after setOpen kept it open", async () => {
+  const button = page.getByRole("button", { name: "Spices" });
+  const dialog = page.getByRole("dialog", { name: "All Spices" });
+  const search = page.getByRole("textbox", { name: "Search Spices" });
+
+  await button.click();
+  await search.click();
+  await userEvent.keyboard("an");
+  await pressEscapeOnce("Spices");
+  await expect.element(search).toHaveValue("");
+  await expectNoOtherClose("Spices");
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await expectTreeFocus(search);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expectTreeFocus(button);
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Hovercard in a shadow root returns focus that it got when it mounted", async () => {
+  const button = page.getByRole("button", { name: "Sauces" });
+  const dialog = page.getByRole("dialog", { name: "All Sauces" });
+
+  await button.click();
+  await expectTreeFocus(page.getByRole("textbox", { name: "Search Sauces" }));
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expectTreeFocus(button);
 });
 
 // https://github.com/ariakit/ariakit/issues/8991
@@ -189,6 +320,289 @@ test("Menu that opens again right after Escape stays open", async () => {
   // the hide took.
   await flushFrames(4);
   await expect.element(menu).toHaveAttribute("data-open");
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("controlled Menu with a tooltip on its button stays open when the app opens it again after Escape", async () => {
+  const menu = page.getByRole("menu", { name: "View" });
+
+  await page.getByRole("button", { name: "View" }).click();
+  await expect.element(menu).toBeVisible();
+  await pressEscapeOnce("View");
+  await expectNoOtherClose("View");
+  await expect.element(menu).toHaveAttribute("data-open");
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test.each(["Zoom", "Window"])(
+  "controlled Menu of the menubar item %s stays open when the app opens it again after Escape",
+  async (name) => {
+    const menu = page.getByRole("menu", { name });
+
+    await page.getByRole("menuitem", { name }).click();
+    await expect.element(menu).toBeVisible();
+    await pressEscapeOnce(name);
+    await expectNoOtherClose(name);
+    await expect.element(menu).toHaveAttribute("data-open");
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Dialog that opens when Escape closes the Menu stays open", async () => {
+  const button = page.getByRole("button", { name: "Reply" });
+  const dialog = page.getByRole("dialog", { name: "Discard the reply?" });
+  const dismiss = page.getByRole("button", { name: "Discard" });
+
+  await button.click();
+  await expect.element(page.getByRole("menu", { name: "Reply" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dismiss).toHaveFocus();
+  // The focus that returns to the menu button could close the dialog, and no
+  // state tracks a later hide.
+  await flushFrames(4);
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Dialog that a Menu item opens stays open when the app removes the Menu", async () => {
+  const input = page.getByRole("textbox", { name: "File name" });
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await expect.element(input).toBeVisible();
+  // Focus that returns to the menu button on a later frame would close the
+  // dialog, and no state tracks it.
+  await flushFrames(4);
+  await expect
+    .element(page.getByRole("dialog", { name: "Rename the file" }))
+    .toHaveAttribute("data-open");
+  await expect.element(input).toHaveFocus();
+});
+
+async function expectStaysClosed(popup: Locator) {
+  await expect.element(popup).not.toBeInTheDocument();
+  // The anchor becomes focus-visible on the frame after it gets focus, and no
+  // state tracks a popup that opens again on a later frame.
+  await flushFrames(4);
+  await expect.element(popup).not.toBeInTheDocument();
+}
+
+// https://github.com/ariakit/ariakit/issues/8991
+test.each(["Ana", "Bruno", "Dora", "Elisa", "Gina"])(
+  "Escape closes the Hovercard that its anchor %s shows on focus",
+  async (name) => {
+    const anchor = page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog", { name: `About ${name}` });
+    const followButton = page.getByRole("button", { name: `Follow ${name}` });
+
+    const anchorElement = anchor.element() as HTMLElement;
+    anchorElement.focus();
+    await expect.element(dialog).toBeVisible();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(followButton).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(anchor).toHaveFocus();
+    await expectStaysClosed(dialog);
+    await expect.element(anchor).toHaveAttribute("data-focus-visible");
+    // Only the focus that returns keeps the hovercard closed.
+    anchorElement.blur();
+    anchorElement.focus();
+    await expect.element(dialog).toBeVisible();
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8991
+test.each(["Project", "Invoice"])(
+  "Escape closes the Hovercard %s that its finalFocus element shows on focus-visible",
+  async (title) => {
+    const dialog = page.getByRole("dialog", { name: `About ${title}` });
+    const followButton = page.getByRole("button", { name: `Follow ${title}` });
+
+    await hoverOver(page.getByRole("link", { name: title }));
+    await followButton.click();
+    await expect.element(followButton).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(page.getByRole("button", { name: `Show ${title}` }))
+      .toHaveFocus();
+    await expectStaysClosed(dialog);
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape doesn't open and close a Hovercard that takes focus again and again", async () => {
+  const button = page.getByRole("button", { name: "Budget", exact: true });
+  const downloadButton = page.getByRole("button", { name: "Download budget" });
+  const requests = page.getByText("Budget close requests: 1", { exact: true });
+
+  button.element().focus();
+  await expect.element(downloadButton).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(requests).toBeVisible();
+  // Focus that returns to the button opens the hovercard again. No state tracks
+  // another close, which could come two frames later and repeat after that.
+  await flushFrames(12);
+  await expect.element(requests).toBeVisible();
+  await expect.element(downloadButton).toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape doesn't open and close a Hovercard that takes focus later again and again", async () => {
+  const anchor = page.getByRole("button", { name: "Trip", exact: true });
+  const input = page.getByRole("textbox", { name: "Destination" });
+
+  (anchor.element() as HTMLElement).focus();
+  await expect.element(input).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  // No state tells that no other request follows. Opening and closing again
+  // takes two changes of 50ms, so a loop would request more than three closes.
+  await flushFrames(48);
+  await expect
+    .element(page.getByText(/^Trip close requests: [1-3]$/))
+    .toBeVisible();
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Enter opens the Hovercard again right after its dismiss button closes it", async () => {
+  const anchor = page.getByRole("button", { name: "Guests", exact: true });
+  const dialog = page.getByRole("dialog", { name: "About the guests" });
+  const dismiss = page.getByRole("button", { name: "Close guests" });
+
+  (anchor.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).toHaveAttribute("data-open");
+  (dismiss.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("{Enter}");
+  // No state tracks a later hide.
+  await flushFrames(8);
+  await expect.element(dialog).toHaveAttribute("data-open");
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test.each([
+  { key: "Tab", from: "Edit row", to: "Delete row", title: "About the row" },
+  {
+    key: "ArrowRight",
+    from: "Align left",
+    to: "Align right",
+    title: "About the alignment",
+  },
+])(
+  "Hovercard stays open when $key moves focus inside the anchor that shows it on focus",
+  async ({ key, from, to, title }) => {
+    const button = page.getByRole("button", { name: from });
+    const dialog = page.getByRole("dialog", { name: title });
+
+    (button.element() as HTMLElement).focus();
+    await expect.element(dialog).toHaveAttribute("data-open");
+    await userEvent.keyboard(`{${key}}`);
+    await expect.element(page.getByRole("button", { name: to })).toHaveFocus();
+    // The hovercard has the same state before and after the focus moves, and no
+    // state tracks a later hide.
+    await flushFrames(4);
+    await expect.element(dialog).toHaveAttribute("data-open");
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape closes the Hovercard when it makes the focused anchor focus-visible", async () => {
+  const anchor = page.getByRole("button", { name: "Bruno", exact: true });
+  const dialog = page.getByRole("dialog", { name: "About Bruno" });
+
+  await hoverOver(anchor);
+  await expect.element(dialog).toBeVisible();
+  await anchor.click();
+  await expect.element(anchor).toHaveFocus();
+  await expect.element(anchor).not.toHaveAttribute("data-focus-visible");
+  await expect.element(dialog).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(anchor).toHaveAttribute("data-focus-visible");
+  await expectStaysClosed(dialog);
+});
+
+// Composite focuses the item with virtual focus for a moment and dispatches a
+// copy of the key press on it.
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape closes the Hovercard when it makes the anchor with virtual focus focus-visible", async () => {
+  const anchor = page.getByRole("button", { name: "Carla", exact: true });
+  const dialog = page.getByRole("dialog", { name: "About Carla" });
+
+  await hoverOver(anchor);
+  await expect.element(dialog).toBeVisible();
+  await anchor.click();
+  await expectActiveDescendant(anchor);
+  await expect.element(anchor).not.toHaveAttribute("data-focus-visible");
+  await expect.element(dialog).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(anchor).toHaveAttribute("data-focus-visible");
+  await expectStaysClosed(dialog);
+});
+
+// Focus returns to the toolbar, which then focuses the item for a moment.
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape in the Hovercard closes it when its anchor has virtual focus", async () => {
+  const anchor = page.getByRole("button", { name: "Carla", exact: true });
+  const dialog = page.getByRole("dialog", { name: "About Carla" });
+  const followButton = page.getByRole("button", { name: "Follow Carla" });
+
+  const toolbar = page.getByRole("toolbar", { name: "People" });
+  (toolbar.element() as HTMLElement).focus();
+  await expect.element(dialog).toBeVisible();
+  await userEvent.keyboard("{Tab}");
+  await expect.element(followButton).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expectActiveDescendant(anchor);
+  await expectStaysClosed(dialog);
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape on the anchor keeps the Hovercard open when setOpen keeps it open", async () => {
+  const anchor = page.getByRole("button", { name: "Fabio", exact: true });
+  const dialog = page.getByRole("dialog", { name: "About Fabio" });
+
+  await hoverOver(anchor);
+  await expect.element(dialog).toBeVisible();
+  await anchor.click();
+  await expect.element(anchor).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(anchor).toHaveAttribute("data-focus-visible");
+  // No state tracks a later hide.
+  await flushFrames(4);
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await userEvent.keyboard("{Escape}");
+  await expectStaysClosed(dialog);
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape closes the Menu that its button shows on focus-visible", async () => {
+  const button = page.getByRole("button", { name: "Insert" });
+  const menu = page.getByRole("menu", { name: "Insert" });
+
+  (button.element() as HTMLElement).focus();
+  await expect.element(menu).toBeVisible();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Table" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(button).toHaveFocus();
+  await expectStaysClosed(menu);
+});
+
+// https://github.com/ariakit/ariakit/issues/8991
+test("Escape keeps the focus that the app moves when the Menu closes", async () => {
+  const menu = page.getByRole("menu", { name: "Step" });
+  const nextButton = page.getByRole("button", { name: "Next step" });
+
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await expect.element(menu).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expectStaysClosed(menu);
+  await expect.element(nextButton).toHaveFocus();
 });
 
 // A point in the corner of a backdrop. The controls and the popups that stay

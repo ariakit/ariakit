@@ -1,6 +1,12 @@
 import * as Ariakit from "@ariakit/react";
-import { useCallback, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { ReactElement, ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const fruits = ["Apple", "Banana", "Orange"];
@@ -35,8 +41,6 @@ const raisedStyle = {
   position: "relative",
   zIndex: 1,
 } as const;
-
-type EscapeEvent = KeyboardEvent | ReactKeyboardEvent;
 
 // The popups that use this function close only on a click on their backdrop.
 function isBackdropEvent(event: Event) {
@@ -238,21 +242,11 @@ function useSearchablePopup() {
     }
     setOpenState(false);
   };
-  // A `hideOnEscape` callback that hides the popup and returns false replaces
-  // the close on Escape of the popup, which hides it again two frames later.
-  // TODO: Remove when https://github.com/ariakit/ariakit/issues/8991 is fixed.
-  const hideOnEscape = (event: EscapeEvent) => {
-    // Keeps the popups under this one open.
-    event.preventDefault();
-    setOpen(false);
-    return false;
-  };
-  return { open, setOpen, search, setSearch, count, hideOnEscape };
+  return { open, setOpen, search, setSearch, count };
 }
 
 function VegetablesMenu() {
-  const { open, setOpen, search, setSearch, count, hideOnEscape } =
-    useSearchablePopup();
+  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
   const items = vegetables.filter((value) =>
     value.toLowerCase().includes(search.toLowerCase()),
   );
@@ -261,7 +255,7 @@ function VegetablesMenu() {
       <CloseRequests label="Vegetables" count={count} />
       <Ariakit.MenuProvider open={open} setOpen={setOpen}>
         <Ariakit.MenuButton>Vegetables</Ariakit.MenuButton>
-        <Ariakit.Menu hideOnEscape={hideOnEscape} style={popupStyle}>
+        <Ariakit.Menu style={popupStyle}>
           <input
             aria-label="Search vegetables"
             value={search}
@@ -277,8 +271,7 @@ function VegetablesMenu() {
 }
 
 function TeamHovercard() {
-  const { open, setOpen, search, setSearch, count, hideOnEscape } =
-    useSearchablePopup();
+  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
   const items = teammates.filter((value) =>
     value.toLowerCase().includes(search.toLowerCase()),
   );
@@ -287,7 +280,7 @@ function TeamHovercard() {
       <CloseRequests label="Team" count={count} />
       <Ariakit.HovercardProvider open={open} setOpen={setOpen}>
         <Ariakit.HovercardAnchor href="#team">Team</Ariakit.HovercardAnchor>
-        <Ariakit.Hovercard hideOnEscape={hideOnEscape} style={popupStyle}>
+        <Ariakit.Hovercard style={popupStyle}>
           <Ariakit.HovercardHeading>Team members</Ariakit.HovercardHeading>
           <input
             aria-label="Search team"
@@ -305,23 +298,570 @@ function TeamHovercard() {
   );
 }
 
-function SortMenu() {
-  const menu = Ariakit.useMenuStore();
-  // See useSearchablePopup.
-  const hideOnEscape = (event: EscapeEvent) => {
-    event.preventDefault();
-    menu.hide();
-    return false;
-  };
+// The open state is on the popup itself.
+function FruitsHovercard() {
+  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
   return (
     <section>
-      <Ariakit.MenuProvider store={menu}>
+      <CloseRequests label="Fruits" count={count} />
+      <Ariakit.HovercardProvider>
+        <Ariakit.HovercardAnchor
+          render={<Ariakit.Button />}
+          onClick={() => setOpen(true)}
+        >
+          Fruits
+        </Ariakit.HovercardAnchor>
+        <Ariakit.Hovercard
+          open={open}
+          onClose={() => setOpen(false)}
+          style={popupStyle}
+        >
+          <Ariakit.HovercardHeading>All fruits</Ariakit.HovercardHeading>
+          <input
+            aria-label="Search fruits"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </Ariakit.Hovercard>
+      </Ariakit.HovercardProvider>
+    </section>
+  );
+}
+
+// The hovercard has a menu whose item closes both, and the anchor has an
+// onFocus callback that doesn't show the hovercard.
+function HerbsHovercard() {
+  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
+  const [visits, setVisits] = useState(0);
+  const hovercard = Ariakit.useHovercardStore({ open, setOpen });
+  return (
+    <section>
+      <CloseRequests label="Herbs" count={count} />
+      <p>{`Herbs visits: ${visits}`}</p>
+      <Ariakit.HovercardAnchor
+        store={hovercard}
+        render={<Ariakit.Button />}
+        onClick={() => hovercard.show()}
+        onFocus={() => setVisits((visits) => visits + 1)}
+      >
+        Herbs
+      </Ariakit.HovercardAnchor>
+      <Ariakit.Hovercard store={hovercard} style={popupStyle}>
+        <Ariakit.HovercardHeading>All herbs</Ariakit.HovercardHeading>
+        <input
+          aria-label="Search herbs"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <Ariakit.MenuProvider>
+          <Ariakit.MenuButton>Herb actions</Ariakit.MenuButton>
+          <Ariakit.Menu portal style={popupStyle}>
+            <Ariakit.MenuItem onClick={() => hovercard.hide()}>
+              Close herbs
+            </Ariakit.MenuItem>
+          </Ariakit.Menu>
+        </Ariakit.MenuProvider>
+      </Ariakit.Hovercard>
+    </section>
+  );
+}
+
+// The hovercard can't close without the initials. When `setOpen` refuses the
+// close, the store is closed for a moment, so the hovercard can unmount and
+// mount again.
+function TermsHovercard() {
+  const [open, setOpen] = useState(false);
+  const [initials, setInitials] = useState("");
+  const [hint, setHint] = useState("");
+  return (
+    <section>
+      <Ariakit.HovercardProvider
+        open={open}
+        setOpen={(nextOpen) => {
+          startTransition(() => {
+            if (!nextOpen && !initials) {
+              setHint("Add your initials first");
+              return;
+            }
+            setOpen(nextOpen);
+          });
+        }}
+      >
+        <Ariakit.HovercardAnchor
+          render={<Ariakit.Button />}
+          onClick={() => setOpen(true)}
+        >
+          Terms
+        </Ariakit.HovercardAnchor>
+        <Ariakit.Hovercard unmountOnHide style={popupStyle}>
+          <Ariakit.HovercardHeading>Accept the terms</Ariakit.HovercardHeading>
+          <input
+            autoFocus
+            aria-label="Initials"
+            value={initials}
+            onChange={(event) => setInitials(event.target.value)}
+          />
+          <p>{hint}</p>
+        </Ariakit.Hovercard>
+      </Ariakit.HovercardProvider>
+    </section>
+  );
+}
+
+function SortMenu() {
+  return (
+    <section>
+      <Ariakit.MenuProvider>
         <Ariakit.MenuButton>Sort</Ariakit.MenuButton>
-        <Ariakit.Menu hideOnEscape={hideOnEscape} style={popupStyle}>
+        <Ariakit.Menu style={popupStyle}>
           <Ariakit.MenuItem>Newest</Ariakit.MenuItem>
           <Ariakit.MenuItem>Oldest</Ariakit.MenuItem>
         </Ariakit.Menu>
       </Ariakit.MenuProvider>
+    </section>
+  );
+}
+
+interface FocusHovercardProps {
+  name: string;
+  /** The callback that shows the hovercard. */
+  showOn: "onFocus" | "onFocusVisible" | "onFocus of the rendered element";
+  /** The element that the anchor renders. */
+  anchor?: ReactElement;
+  /** Whether the app changes the open state some time after the request. */
+  delayed?: boolean;
+  /** Whether the app keeps the hovercard open on the first close request. */
+  pinned?: boolean;
+  /** Whether the app also counts how often the anchor gets focus. */
+  counted?: boolean;
+}
+
+// The anchor shows the hovercard when it gets focus, but not when focus returns
+// to it, so Escape must keep the hovercard closed.
+function FocusHovercard({
+  name,
+  showOn,
+  anchor = <Ariakit.Button />,
+  delayed = false,
+  pinned: initialPinned = false,
+  counted = false,
+}: FocusHovercardProps) {
+  const [visits, setVisits] = useState(0);
+  const [open, setOpenState] = useState(false);
+  const [pinned, setPinned] = useState(initialPinned);
+  const setOpen = (nextOpen: boolean) => {
+    if (!nextOpen && pinned) {
+      setPinned(false);
+      return;
+    }
+    if (delayed) {
+      startTransition(() => setOpenState(nextOpen));
+    } else {
+      setOpenState(nextOpen);
+    }
+  };
+  const show = () => setOpen(true);
+  const count = () => setVisits((visits) => visits + 1);
+  if (showOn === "onFocus of the rendered element") {
+    anchor = <button onFocus={show} />;
+  }
+  return (
+    <section>
+      {counted && <p>{`${name} visits: ${visits}`}</p>}
+      <Ariakit.HovercardProvider open={open} setOpen={setOpen}>
+        <Ariakit.HovercardAnchor
+          render={anchor}
+          onFocus={showOn === "onFocus" ? show : counted ? count : undefined}
+          onFocusVisible={showOn === "onFocusVisible" ? show : undefined}
+        >
+          {name}
+        </Ariakit.HovercardAnchor>
+        <Ariakit.Hovercard style={popupStyle}>
+          <Ariakit.HovercardHeading>{`About ${name}`}</Ariakit.HovercardHeading>
+          <Ariakit.Button>{`Follow ${name}`}</Ariakit.Button>
+        </Ariakit.Hovercard>
+      </Ariakit.HovercardProvider>
+    </section>
+  );
+}
+
+interface ProjectHovercardProps {
+  title: string;
+  /** Whether the app moves focus itself when the hovercard closes. */
+  preventScroll?: boolean;
+}
+
+// Focus returns to a button that isn't the anchor and also shows the hovercard.
+function FinalFocusHovercard({
+  title,
+  preventScroll = false,
+}: ProjectHovercardProps) {
+  const store = Ariakit.useHovercardStore();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  return (
+    <section>
+      <Ariakit.HovercardAnchor store={store} href="#project">
+        {title}
+      </Ariakit.HovercardAnchor>
+      <Ariakit.Button ref={buttonRef} onFocusVisible={() => store.show()}>
+        {`Show ${title}`}
+      </Ariakit.Button>
+      <Ariakit.Hovercard
+        store={store}
+        finalFocus={buttonRef}
+        autoFocusOnHide={(element) => {
+          if (!preventScroll) return true;
+          element?.focus({ preventScroll });
+          return false;
+        }}
+        style={popupStyle}
+      >
+        <Ariakit.HovercardHeading>{`About ${title}`}</Ariakit.HovercardHeading>
+        <Ariakit.Button>{`Follow ${title}`}</Ariakit.Button>
+      </Ariakit.Hovercard>
+    </section>
+  );
+}
+
+// The hovercard takes focus when it opens, so focus returns to the anchor each
+// time the hovercard closes, and the anchor shows it again as a new component.
+function BudgetHovercard() {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(0);
+  return (
+    <section>
+      <CloseRequests label="Budget" count={count} />
+      <Ariakit.HovercardProvider
+        open={open}
+        setOpen={(nextOpen) => {
+          setOpen(nextOpen);
+          if (nextOpen) return;
+          setCount((prevCount) => prevCount + 1);
+        }}
+      >
+        <Ariakit.HovercardAnchor
+          render={<Ariakit.Button />}
+          onFocusVisible={() => setOpen(true)}
+        >
+          Budget
+        </Ariakit.HovercardAnchor>
+        {open && (
+          <Ariakit.Hovercard autoFocusOnShow style={popupStyle}>
+            <Ariakit.HovercardHeading>
+              About the budget
+            </Ariakit.HovercardHeading>
+            <Ariakit.Button>Download budget</Ariakit.Button>
+          </Ariakit.Hovercard>
+        )}
+      </Ariakit.HovercardProvider>
+    </section>
+  );
+}
+
+// The state changes later, so the field gets focus while the hovercard still
+// has to close.
+function TripHovercard() {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const hovercard = Ariakit.useHovercardStore({
+    open,
+    setOpen: (nextOpen) => {
+      setTimeout(() => setOpen(nextOpen), 50);
+      if (nextOpen) return;
+      setCount((prevCount) => prevCount + 1);
+    },
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  return (
+    <section>
+      <CloseRequests label="Trip" count={count} />
+      <Ariakit.HovercardAnchor
+        store={hovercard}
+        render={<Ariakit.Button />}
+        onFocusVisible={() => hovercard.show()}
+      >
+        Trip
+      </Ariakit.HovercardAnchor>
+      <Ariakit.Hovercard store={hovercard} style={popupStyle}>
+        <Ariakit.HovercardHeading>About the trip</Ariakit.HovercardHeading>
+        <input ref={inputRef} aria-label="Destination" />
+      </Ariakit.Hovercard>
+    </section>
+  );
+}
+
+// The anchor only loads the content on focus. A click opens the hovercard.
+function GuestsHovercard() {
+  const [loaded, setLoaded] = useState(false);
+  const hovercard = Ariakit.useHovercardStore();
+  return (
+    <section>
+      <Ariakit.HovercardAnchor
+        store={hovercard}
+        render={<Ariakit.Button />}
+        onFocus={() => setLoaded(true)}
+        onClick={() => hovercard.show()}
+      >
+        Guests
+      </Ariakit.HovercardAnchor>
+      <Ariakit.Hovercard store={hovercard} style={popupStyle}>
+        <Ariakit.HovercardHeading>About the guests</Ariakit.HovercardHeading>
+        <p>{loaded ? "Ana and Bea" : "Loading"}</p>
+        <Ariakit.HovercardDismiss>Close guests</Ariakit.HovercardDismiss>
+      </Ariakit.Hovercard>
+    </section>
+  );
+}
+
+// The hovercard closes and opens again when focus moves between the buttons of
+// the row, because focus and blur events bubble.
+function RowHovercard() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Ariakit.HovercardProvider open={open} setOpen={setOpen}>
+      <table>
+        <tbody>
+          <Ariakit.HovercardAnchor
+            focusable={false}
+            render={<tr />}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+          >
+            <td>
+              <Ariakit.Button>Edit row</Ariakit.Button>
+            </td>
+            <td>
+              <Ariakit.Button>Delete row</Ariakit.Button>
+            </td>
+          </Ariakit.HovercardAnchor>
+        </tbody>
+      </table>
+      <Ariakit.Hovercard style={popupStyle}>
+        <Ariakit.HovercardHeading>About the row</Ariakit.HovercardHeading>
+      </Ariakit.Hovercard>
+    </Ariakit.HovercardProvider>
+  );
+}
+
+// Like the row, but the arrow keys move the focus. React then closes the
+// hovercard when the next item already has focus.
+function ToolbarHovercard() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Ariakit.HovercardProvider open={open} setOpen={setOpen}>
+      <Ariakit.HovercardAnchor
+        focusable={false}
+        render={<Ariakit.Toolbar aria-label="Alignment" />}
+        onBlur={() => setOpen(false)}
+      >
+        <Ariakit.ToolbarItem onFocus={() => setOpen(true)}>
+          Align left
+        </Ariakit.ToolbarItem>
+        <Ariakit.ToolbarItem onFocus={() => setOpen(true)}>
+          Align right
+        </Ariakit.ToolbarItem>
+      </Ariakit.HovercardAnchor>
+      <Ariakit.Hovercard style={popupStyle}>
+        <Ariakit.HovercardHeading>About the alignment</Ariakit.HovercardHeading>
+      </Ariakit.Hovercard>
+    </Ariakit.HovercardProvider>
+  );
+}
+
+// The app opens the popup again one time after it closes.
+function useReopeningPopup(schedule: (callback: () => void) => void) {
+  const [open, setOpenState] = useState(false);
+  const [count, setCount] = useState(0);
+  const setOpen = (nextOpen: boolean) => {
+    setOpenState(nextOpen);
+    if (nextOpen) return;
+    setCount((count) => count + 1);
+    if (count) return;
+    schedule(() => setOpenState(true));
+  };
+  return { open, setOpen, count };
+}
+
+// The button has a tooltip.
+function ViewMenu() {
+  const { open, setOpen, count } = useReopeningPopup(requestAnimationFrame);
+  return (
+    <section>
+      <CloseRequests label="View" count={count} />
+      <Ariakit.MenuProvider open={open} setOpen={setOpen}>
+        <Ariakit.TooltipProvider>
+          <Ariakit.TooltipAnchor render={<Ariakit.MenuButton />}>
+            View
+          </Ariakit.TooltipAnchor>
+          <Ariakit.Tooltip style={popupStyle}>Change the view</Ariakit.Tooltip>
+        </Ariakit.TooltipProvider>
+        <Ariakit.Menu aria-label="View" style={popupStyle}>
+          <Ariakit.MenuItem>List</Ariakit.MenuItem>
+          <Ariakit.MenuItem>Grid</Ariakit.MenuItem>
+        </Ariakit.Menu>
+      </Ariakit.MenuProvider>
+    </section>
+  );
+}
+
+// The button is a menubar item.
+function ZoomMenu({ virtualFocus }: { virtualFocus: boolean }) {
+  const name = virtualFocus ? "Zoom" : "Window";
+  const { open, setOpen, count } = useReopeningPopup(queueMicrotask);
+  const menu = Ariakit.useMenuStore({ open, setOpen });
+  return (
+    <section>
+      <CloseRequests label={name} count={count} />
+      <Ariakit.Menubar virtualFocus={virtualFocus} aria-label={`${name} bar`}>
+        <Ariakit.MenuItem render={<Ariakit.MenuButton store={menu} />}>
+          {name}
+        </Ariakit.MenuItem>
+      </Ariakit.Menubar>
+      <Ariakit.Menu store={menu} style={popupStyle}>
+        <Ariakit.MenuItem>Smaller</Ariakit.MenuItem>
+        <Ariakit.MenuItem>Larger</Ariakit.MenuItem>
+      </Ariakit.Menu>
+    </section>
+  );
+}
+
+// The button shows the menu when it becomes focus-visible, but not when focus
+// returns to it.
+function InsertMenu() {
+  const menu = Ariakit.useMenuStore();
+  return (
+    <section>
+      <Ariakit.MenuButton store={menu} onFocusVisible={() => menu.show()}>
+        Insert
+      </Ariakit.MenuButton>
+      <Ariakit.Menu store={menu} style={popupStyle}>
+        <Ariakit.MenuItem>Table</Ariakit.MenuItem>
+      </Ariakit.Menu>
+    </section>
+  );
+}
+
+// The app renders the menu only while it's open. Its item opens a dialog that
+// closes when focus moves out of it.
+function FileMenu() {
+  const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  return (
+    <section>
+      <Ariakit.MenuProvider>
+        <Ariakit.MenuButton onClick={() => setOpen(true)}>
+          File
+        </Ariakit.MenuButton>
+        {open && (
+          <Ariakit.Menu
+            open={open}
+            onClose={() => setOpen(false)}
+            style={popupStyle}
+          >
+            <Ariakit.MenuItem onClick={() => setRenaming(true)}>
+              Rename
+            </Ariakit.MenuItem>
+          </Ariakit.Menu>
+        )}
+      </Ariakit.MenuProvider>
+      {renaming && (
+        <Ariakit.Dialog
+          open
+          modal={false}
+          onClose={() => setRenaming(false)}
+          style={dialogStyle}
+        >
+          <Ariakit.DialogHeading>Rename the file</Ariakit.DialogHeading>
+          <input aria-label="File name" />
+        </Ariakit.Dialog>
+      )}
+    </section>
+  );
+}
+
+// The transition updates the app after the store closes for a moment, so the
+// hovercard can unmount and mount again before it closes.
+function NotesHovercard() {
+  const [open, setOpen] = useState(false);
+  return (
+    <section>
+      <Ariakit.HovercardProvider
+        open={open}
+        setOpen={(nextOpen) => startTransition(() => setOpen(nextOpen))}
+      >
+        <Ariakit.HovercardAnchor
+          render={<Ariakit.Button />}
+          onClick={() => setOpen(true)}
+        >
+          Notes
+        </Ariakit.HovercardAnchor>
+        <Ariakit.Hovercard unmountOnHide style={popupStyle}>
+          <Ariakit.HovercardHeading>Release notes</Ariakit.HovercardHeading>
+          <Ariakit.Button>Copy notes</Ariakit.Button>
+        </Ariakit.Hovercard>
+      </Ariakit.HovercardProvider>
+    </section>
+  );
+}
+
+// The app opens a dialog when the menu closes.
+function ReplyMenu() {
+  const [open, setOpen] = useState(false);
+  return (
+    <section>
+      <Ariakit.MenuProvider>
+        <Ariakit.MenuButton>Reply</Ariakit.MenuButton>
+        <Ariakit.Menu style={popupStyle} onClose={() => setOpen(true)}>
+          <Ariakit.MenuItem>Insert image</Ariakit.MenuItem>
+        </Ariakit.Menu>
+      </Ariakit.MenuProvider>
+      <Ariakit.Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        style={dialogStyle}
+      >
+        <Ariakit.DialogHeading>Discard the reply?</Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss>Discard</Ariakit.DialogDismiss>
+      </Ariakit.Dialog>
+    </section>
+  );
+}
+
+// The app moves focus to the next step when the menu closes.
+function StepMenu() {
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) return;
+    if (!opened) return;
+    nextRef.current?.focus();
+  }, [open, opened]);
+  return (
+    <section>
+      <Ariakit.MenuProvider
+        open={open}
+        setOpen={(nextOpen) => {
+          setOpen(nextOpen);
+          if (nextOpen) {
+            setOpened(true);
+          }
+        }}
+      >
+        <Ariakit.MenuButton>Step</Ariakit.MenuButton>
+        <Ariakit.Menu style={popupStyle}>
+          <Ariakit.MenuItem>First</Ariakit.MenuItem>
+          <Ariakit.MenuItem>Second</Ariakit.MenuItem>
+        </Ariakit.Menu>
+      </Ariakit.MenuProvider>
+      <Ariakit.Button ref={nextRef}>Next step</Ariakit.Button>
     </section>
   );
 }
@@ -1328,6 +1868,42 @@ function ShadowOrderDialog() {
   );
 }
 
+interface ShadowHovercardProps {
+  name: string;
+  /** Whether the search input gets focus when the hovercard mounts. */
+  autoFocus?: boolean;
+}
+
+// The document reports only the shadow host as the focused element, so the
+// hovercard must ask the shadow root if the search input has focus.
+function ShadowHovercard({ name, autoFocus = false }: ShadowHovercardProps) {
+  const { open, setOpen, search, setSearch, count } = useSearchablePopup();
+  return (
+    <section>
+      <CloseRequests label={name} count={count} />
+      <ShadowRoot name={name}>
+        <Ariakit.HovercardProvider open={open} setOpen={setOpen}>
+          <Ariakit.HovercardAnchor
+            render={<Ariakit.Button />}
+            onClick={() => setOpen(true)}
+          >
+            {name}
+          </Ariakit.HovercardAnchor>
+          <Ariakit.Hovercard unmountOnHide={autoFocus} style={popupStyle}>
+            <Ariakit.HovercardHeading>{`All ${name}`}</Ariakit.HovercardHeading>
+            <input
+              autoFocus={autoFocus}
+              aria-label={`Search ${name}`}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </Ariakit.Hovercard>
+        </Ariakit.HovercardProvider>
+      </ShadowRoot>
+    </section>
+  );
+}
+
 export default function Example() {
   return (
     <div style={{ display: "grid", gap: 24, justifyItems: "start" }}>
@@ -1341,7 +1917,38 @@ export default function Example() {
       <BlockMenuCombobox />
       <VegetablesMenu />
       <TeamHovercard />
+      <FruitsHovercard />
+      <HerbsHovercard />
+      <TermsHovercard />
+      <NotesHovercard />
       <SortMenu />
+      <FocusHovercard name="Ana" showOn="onFocus" />
+      <FocusHovercard name="Bruno" showOn="onFocusVisible" />
+      <Ariakit.Toolbar virtualFocus aria-label="People">
+        <FocusHovercard
+          name="Carla"
+          showOn="onFocusVisible"
+          anchor={<Ariakit.ToolbarItem />}
+        />
+      </Ariakit.Toolbar>
+      <FocusHovercard name="Dora" showOn="onFocusVisible" delayed />
+      <FocusHovercard name="Elisa" showOn="onFocus of the rendered element" />
+      <FocusHovercard name="Fabio" showOn="onFocusVisible" pinned />
+      <FocusHovercard name="Gina" showOn="onFocusVisible" counted />
+      <FinalFocusHovercard title="Project" />
+      <FinalFocusHovercard title="Invoice" preventScroll />
+      <BudgetHovercard />
+      <TripHovercard />
+      <GuestsHovercard />
+      <RowHovercard />
+      <ToolbarHovercard />
+      <ViewMenu />
+      <ZoomMenu virtualFocus />
+      <ZoomMenu virtualFocus={false} />
+      <InsertMenu />
+      <FileMenu />
+      <ReplyMenu />
+      <StepMenu />
       <OrderDialog />
       <NoticeDialog />
       <GarnishTooltipCombobox />
@@ -1398,6 +2005,8 @@ export default function Example() {
       <ShadowLabelDialog />
       <MemoDialog />
       <ShadowOrderDialog />
+      <ShadowHovercard name="Spices" />
+      <ShadowHovercard name="Sauces" autoFocus />
     </div>
   );
 }
