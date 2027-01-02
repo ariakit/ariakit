@@ -41,6 +41,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { notifyFocusCallback } from "./__focus-callbacks.ts";
 import {
   accessibleWhenDisabledSymbol,
   hasTreeFocus,
@@ -368,6 +369,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       // autofill and immediately moves focus to the next field. That's why we
       // need to check if the current element is still focused.
       if (!hasTreeFocus(element)) return;
+      notifyFocusCallback(element, onFocusVisible);
       onFocusVisible?.(event);
       if (event.defaultPrevented) return;
       if (!canBeFocusVisible()) return;
@@ -416,9 +418,13 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       setFocusVisible(false);
     };
 
-    const onFocusCaptureProp = props.onFocusCapture;
+    const { onFocus, render, onFocusCapture: onFocusCaptureProp } = props;
 
     const onFocusCapture = (event: FocusEvent<HTMLType>) => {
+      notifyFocusCallback(event.currentTarget, onFocus);
+      if (isValidElement<{ onFocus?: typeof onFocus }>(render)) {
+        notifyFocusCallback(event.currentTarget, render.props.onFocus);
+      }
       onFocusCaptureProp?.(event);
       if (event.defaultPrevented) return;
       if (!focusable) return;

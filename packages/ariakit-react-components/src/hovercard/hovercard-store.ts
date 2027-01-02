@@ -7,6 +7,7 @@ import type {
   PopoverStoreState,
 } from "../popover/popover-store.ts";
 import { usePopoverStoreProps } from "../popover/popover-store.ts";
+import { useOpenProp } from "./__open-prop.ts";
 
 export function useHovercardStoreProps<T extends Core.HovercardStore>(
   store: T,
@@ -16,6 +17,7 @@ export function useHovercardStoreProps<T extends Core.HovercardStore>(
   useStoreProps(store, props, "timeout");
   useStoreProps(store, props, "showTimeout");
   useStoreProps(store, props, "hideTimeout");
+  useOpenProp(store, props);
   return usePopoverStoreProps(store, update, props);
 }
 

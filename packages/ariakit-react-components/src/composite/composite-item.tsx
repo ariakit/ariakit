@@ -37,6 +37,7 @@ import type { CollectionItemOptions } from "../collection/collection-item.tsx";
 import { useCollectionItem } from "../collection/collection-item.tsx";
 import type { CommandOptions } from "../command/command.tsx";
 import { useCommand } from "../command/command.tsx";
+import { setInternalFocusCallback } from "../focusable/__focus-callbacks.ts";
 import {
   accessibleWhenDisabledFromProps,
   resolvedTrulyDisabledFromElement,
@@ -374,6 +375,8 @@ export const useCompositeItem = createHook<TagName, CompositeItemOptions>(
         redirectFocusToCompositeElement(relatedTarget, nextCompositeElement);
       });
     });
+
+    setInternalFocusCallback(onFocus, onFocusProp);
 
     const onBlurCaptureProp = props.onBlurCapture;
 

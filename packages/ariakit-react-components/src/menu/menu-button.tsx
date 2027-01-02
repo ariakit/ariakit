@@ -21,6 +21,7 @@ import { useRef } from "react";
 import { withDefaultButtonType } from "../button/utils.ts";
 import type { CompositeTypeaheadOptions } from "../composite/composite-typeahead.tsx";
 import { useCompositeTypeahead } from "../composite/composite-typeahead.tsx";
+import { setInternalFocusCallback } from "../focusable/__focus-callbacks.ts";
 import { useHovercardTrigger } from "../hovercard/__hovercard-trigger.tsx";
 import type { HovercardAnchorOptions } from "../hovercard/hovercard-anchor.tsx";
 import type { BasePlacement } from "../popover/__utils.ts";
@@ -140,6 +141,8 @@ export const useMenuButton = createHook<TagName, MenuButtonOptions>(
         showMenu();
       }
     });
+
+    setInternalFocusCallback(onFocus, onFocusProp);
 
     const dir = useStoreState(store, ["placement"], (state) =>
       getBasePlacement(state.placement),

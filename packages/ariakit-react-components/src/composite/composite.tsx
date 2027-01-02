@@ -35,6 +35,7 @@ import type {
   RefObject,
 } from "react";
 import { useEffect, useMemo, useRef } from "react";
+import { setInternalFocusCallback } from "../focusable/__focus-callbacks.ts";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { FocusableOptions } from "../focusable/focusable.tsx";
 import { useFocusable } from "../focusable/focusable.tsx";
@@ -520,6 +521,8 @@ export const useComposite = createHook<TagName, CompositeOptions>(
         store.setActiveId(null);
       }
     });
+
+    setInternalFocusCallback(onFocus, onFocusProp);
 
     const onBlurCaptureProp = props.onBlurCapture;
 
