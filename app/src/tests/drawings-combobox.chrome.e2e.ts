@@ -99,7 +99,10 @@ test("the combobox completion drawing completes like the example", async ({
   page,
 }) => {
   await gotoAndSettle(page, path);
-  const to = page.getByRole("combobox", { name: "To", exact: true }).first();
+  // Another example on the page also has a field with this name.
+  const to = page
+    .getByRole("region", { name: "Flight" })
+    .getByRole("combobox", { name: "To", exact: true });
   const getSelection = () =>
     to.evaluate((element) => {
       if (!(element instanceof HTMLInputElement)) return null;
