@@ -102,6 +102,9 @@ export default defineConfig({
     enabled: false,
   },
 
+  // The client router turns this on. The site has its own in page-preload.ts.
+  prefetch: false,
+
   adapter: withPreviewNextjsRedirect(
     cloudflare({
       imageService: "compile",

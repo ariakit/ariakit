@@ -10,40 +10,85 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import {
+  getTransferSizes,
+  skipWithoutCache,
+} from "./app-prefetch.e2e-helper.ts";
 
 // Safari isn't here because Playwright runs it without an HTTP cache. The
 // recipes here have no photos, because `routePhotos` turns the cache off too.
 
+const path = "/react/recipes/copy-button/";
+
+test.beforeEach(({ page }) => skipWithoutCache(page, path));
+
 test("click on a link reuses the page that hover fetched", async ({ page }) => {
   await gotoAndSettle(page, "/react/recipes/callout/");
-  const path = "/react/recipes/copy-button/";
-  // Only a built site has the headers of `public/_headers`. The development
-  // server sends no cache header at all.
-  const headers = (await page.request.head(path)).headers();
-  test.skip(!headers["cache-control"], "The development server has no cache");
-
-  // The bytes that each request for the page took from the network. A request
-  // that the cache answers takes none.
-  const getTransferSizes = () =>
-    page.evaluate((path) => {
-      return performance.getEntriesByType("resource").flatMap((entry) => {
-        if (!(entry instanceof PerformanceResourceTiming)) return [];
-        if (new URL(entry.name).pathname !== path) return [];
-        return [entry.transferSize];
-      });
-    }, path);
-
   const link = page
     .getByRole("navigation", { name: "Site" })
     .getByRole("link", { name: /^Copy Button/ });
   await link.hover();
   // The hover fetches a whole page, so it gets the time of the test.
   await expect
-    .poll(getTransferSizes, { timeout: 0 })
+    .poll(() => getTransferSizes(page, path), { timeout: 0 })
     .toEqual([expect.any(Number)]);
   await link.click();
   await expect(
     page.getByRole("heading", { name: "Copy Button", level: 1 }),
   ).toBeVisible({ timeout: 0 });
-  await expect.poll(getTransferSizes).toEqual([expect.any(Number), 0]);
+  await expect
+    .poll(() => getTransferSizes(page, path))
+    .toEqual([expect.any(Number), 0]);
+});
+
+test("a second hover fetches the page again once the copy is old", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await gotoAndSettle(page, "/react/recipes/callout/");
+  // The fake clock also hides the timing entries of the requests.
+  let count = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname !== path) return;
+    count += 1;
+  });
+  const navigation = page.getByRole("navigation", { name: "Site" });
+  const link = navigation.getByRole("link", { name: /^Copy Button/ });
+  const currentLink = navigation.getByRole("link", { name: /^Callout/ });
+  await link.hover();
+  await expect.poll(() => count).toBe(1);
+  await currentLink.hover();
+  await link.hover();
+  // Longer than the pointer has to stay on a link.
+  await page.waitForTimeout(300);
+  expect(count).toBe(1);
+  await currentLink.hover();
+  await page.clock.fastForward(61_000);
+  await link.hover();
+  await expect.poll(() => count).toBe(2);
+  // The same link gets the focus again, as after a while in another window.
+  await link.focus();
+  await link.blur();
+  // The first focus must not load the page once the clock goes forward.
+  await page.waitForTimeout(300);
+  expect(count).toBe(2);
+  await page.clock.fastForward(61_000);
+  await link.focus();
+  await expect.poll(() => count).toBe(3);
+});
+
+test("focus on a link fetches the page after a navigation too", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/callout/");
+  const navigation = page.getByRole("navigation", { name: "Site" });
+  await navigation.getByRole("link", { name: /^List/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "List", level: 1 }),
+  ).toBeVisible({ timeout: 0 });
+  // The pointer stays on the link that it clicked.
+  await navigation.getByRole("link", { name: /^Copy Button/ }).focus();
+  await expect
+    .poll(() => getTransferSizes(page, path), { timeout: 0 })
+    .toEqual([expect.any(Number)]);
 });
