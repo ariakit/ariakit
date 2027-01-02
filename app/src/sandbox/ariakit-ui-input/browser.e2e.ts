@@ -20,7 +20,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       node.setAttribute(name, name === "disabled" ? "" : "true");
     }, attribute);
 
-  test("page @visual", async ({ page, visual }) => {
+  test("page @visual @visual-safari", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({ page, visual, colorScheme, item: "ariakit-ui-input/page" }),
     );
