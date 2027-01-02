@@ -137,17 +137,23 @@ function setupVisibleLinks() {
  */
 export function setupPagePreload() {
   let timer = 0;
+  let pendingLink: HTMLAnchorElement | null = null;
 
   const onLink = ({ target }: Event) => {
     window.clearTimeout(timer);
     const link = getLink(target);
+    pendingLink = link;
     const href = link && getPageHref(link);
     if (!href) return;
     if (isSavingData()) return;
     timer = window.setTimeout(() => void preloadPage(href), HOVER_DELAY);
   };
 
-  const onLeave = () => window.clearTimeout(timer);
+  const onLeave = ({ target }: Event) => {
+    // The pointer can leave something else while a link has the focus.
+    if (getLink(target) !== pendingLink) return;
+    window.clearTimeout(timer);
+  };
 
   const onPointerDown = ({ target }: Event) => {
     const link = getLink(target);

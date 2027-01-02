@@ -98,6 +98,24 @@ test("a link that loses the focus or the pointer at once fetches nothing", async
   expect(count()).toBe(0);
 });
 
+test("a pointer that leaves something else keeps the load of the focused link", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/callout/");
+  const count = countRequests(page, path);
+  const link = page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: /^Copy Button/ });
+  await link.evaluate((element) => {
+    element.focus();
+    // The pointer leaves the window, and it wasn't on a link.
+    document.body.dispatchEvent(
+      new PointerEvent("pointerout", { bubbles: true }),
+    );
+  });
+  await expect.poll(count).toBe(1);
+});
+
 test("focus on a link fetches the page after a navigation too", async ({
   page,
 }) => {
