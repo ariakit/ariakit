@@ -11,6 +11,7 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  countRequests,
   getTransferSizes,
   skipWithoutCache,
 } from "./app-prefetch.e2e-helper.ts";
@@ -46,35 +47,73 @@ test("a second hover fetches the page again once the copy is old", async ({
 }) => {
   await page.clock.install();
   await gotoAndSettle(page, "/react/recipes/callout/");
-  // The fake clock also hides the timing entries of the requests.
-  let count = 0;
-  page.on("request", (request) => {
-    if (new URL(request.url()).pathname !== path) return;
-    count += 1;
-  });
+  const count = countRequests(page, path);
   const navigation = page.getByRole("navigation", { name: "Site" });
   const link = navigation.getByRole("link", { name: /^Copy Button/ });
   const currentLink = navigation.getByRole("link", { name: /^Callout/ });
   await link.hover();
-  await expect.poll(() => count).toBe(1);
+  await expect.poll(count).toBe(1);
   await currentLink.hover();
   await link.hover();
   // Longer than the pointer has to stay on a link.
   await page.waitForTimeout(300);
-  expect(count).toBe(1);
+  expect(count()).toBe(1);
   await currentLink.hover();
   await page.clock.fastForward(61_000);
   await link.hover();
-  await expect.poll(() => count).toBe(2);
+  await expect.poll(count).toBe(2);
   // The same link gets the focus again, as after a while in another window.
   await link.focus();
   await link.blur();
   // The first focus must not load the page once the clock goes forward.
   await page.waitForTimeout(300);
-  expect(count).toBe(2);
+  expect(count()).toBe(2);
   await page.clock.fastForward(61_000);
   await link.focus();
-  await expect.poll(() => count).toBe(3);
+  await expect.poll(count).toBe(3);
+});
+
+test("a link that loses the focus or the pointer at once fetches nothing", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/callout/");
+  const count = countRequests(page, path);
+  const link = page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: /^Copy Button/ });
+  await link.evaluate((element) => {
+    element.focus();
+    element.blur();
+  });
+  // Longer than the focus has to stay on a link. The pointer shares its timer,
+  // so it can't come before the delay ends.
+  await page.waitForTimeout(300);
+  expect(count()).toBe(0);
+  await link.evaluate((element) => {
+    // The pointer leaves the window, so it enters no other element.
+    element.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    element.dispatchEvent(new PointerEvent("pointerout", { bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+  expect(count()).toBe(0);
+});
+
+test("a pointer that leaves something else keeps the load of the focused link", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/callout/");
+  const count = countRequests(page, path);
+  const link = page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: /^Copy Button/ });
+  await link.evaluate((element) => {
+    element.focus();
+    // The pointer leaves the window, and it wasn't on a link.
+    document.body.dispatchEvent(
+      new PointerEvent("pointerout", { bubbles: true }),
+    );
+  });
+  await expect.poll(count).toBe(1);
 });
 
 test("focus on a link fetches the page after a navigation too", async ({
