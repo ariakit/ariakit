@@ -301,6 +301,9 @@ test("the combobox keys drawing keeps its height after a pick", async ({
   }
   await expect(input).toHaveValue("Banana");
   await expect(input).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .poll(async () => (await getHeard(figure)).flat())
+    .toEqual(expect.arrayContaining(["Banana", "collapsed"]));
   await expectSameHeightWithoutHeard(figure);
   await pressKey(page, "Down");
   await pressKey(page, "Down");
