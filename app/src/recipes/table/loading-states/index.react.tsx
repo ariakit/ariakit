@@ -21,7 +21,12 @@ import {
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { KeyRound, Plus, RotateCw, TriangleAlert } from "lucide-react";
+import {
+  IconAlertTriangle,
+  IconKey,
+  IconPlus,
+  IconRotateClockwise,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 import type { ComponentProps } from "react";
 
@@ -111,7 +116,7 @@ export default function Example() {
                     $ink={70}
                     className="mb-1 grid size-10 place-items-center"
                   >
-                    <KeyRound aria-hidden className="size-5" />
+                    <IconKey aria-hidden className="size-5" />
                   </Frame>
                   <Text $weight="semibold" render={<p />}>
                     No API keys yet
@@ -127,7 +132,7 @@ export default function Example() {
                   </Text>
                   <Button $layer="brand" className="mt-2">
                     <ButtonSlot>
-                      <Plus />
+                      <IconPlus aria-hidden />
                     </ButtonSlot>
                     <ButtonLabel>Create key</ButtonLabel>
                   </Button>
@@ -142,7 +147,7 @@ export default function Example() {
               <TableCell colSpan={COLUMN_COUNT}>
                 <StateMessage role="alert">
                   <Text $text="danger" render={<span />}>
-                    <TriangleAlert aria-hidden className="size-6" />
+                    <IconAlertTriangle aria-hidden className="size-6" />
                   </Text>
                   <Text $weight="semibold" render={<p />}>
                     Couldn&apos;t load the API keys
@@ -168,7 +173,7 @@ export default function Example() {
                     }}
                   >
                     <ButtonSlot>
-                      <RotateCw />
+                      <IconRotateClockwise aria-hidden />
                     </ButtonSlot>
                     <ButtonLabel>Try again</ButtonLabel>
                   </Button>

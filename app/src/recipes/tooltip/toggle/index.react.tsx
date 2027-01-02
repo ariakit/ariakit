@@ -4,7 +4,11 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { HandIcon, MicIcon, MicOffIcon } from "lucide-react";
+import {
+  IconHandStop,
+  IconMicrophone,
+  IconMicrophoneOff,
+} from "@tabler/icons-react";
 import { useState } from "react";
 
 export default function Example() {
@@ -22,8 +26,8 @@ export default function Example() {
           $layer={muted ? "danger" : undefined}
         >
           <ButtonSlot $stack>
-            <MicIcon data-show={!muted} />
-            <MicOffIcon data-show={muted} />
+            <IconMicrophone aria-hidden data-show={!muted} />
+            <IconMicrophoneOff aria-hidden data-show={muted} />
           </ButtonSlot>
         </Button>
       </Tooltip>
@@ -35,7 +39,7 @@ export default function Example() {
           $layer={handRaised ? "brand" : undefined}
         >
           <ButtonSlot>
-            <HandIcon />
+            <IconHandStop aria-hidden />
           </ButtonSlot>
         </Button>
       </Tooltip>

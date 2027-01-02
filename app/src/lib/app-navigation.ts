@@ -74,7 +74,7 @@ async function getEntryLinks(type: EntrySection, abstract = false) {
 const cliGuideLink: AppLink = {
   href: CLI_GUIDE_PATH,
   label: CLI_GUIDE_TITLE,
-  icon: "square-terminal",
+  icon: "terminal-2",
   current: false,
 };
 

@@ -8,7 +8,7 @@ import {
   Tabs,
   TabSlot,
 } from "@ariakit/ui/components/tabs.ariakit.react";
-import { ListTreeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { IconListTree, IconZoomIn, IconZoomOut } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 const pages = [
@@ -58,7 +58,7 @@ export default function Example() {
           onClick={() => setOutline(!outline)}
         >
           <TabSlot>
-            <ListTreeIcon />
+            <IconListTree aria-hidden />
           </TabSlot>
         </TabRowButton>
         <TabList aria-label="Document">
@@ -79,7 +79,7 @@ export default function Example() {
           onClick={() => setSize(size - 1)}
         >
           <TabSlot>
-            <ZoomOutIcon />
+            <IconZoomOut aria-hidden />
           </TabSlot>
         </TabRowButton>
         <TabRowButton
@@ -89,7 +89,7 @@ export default function Example() {
           onClick={() => setSize(size + 1)}
         >
           <TabSlot>
-            <ZoomInIcon />
+            <IconZoomIn aria-hidden />
           </TabSlot>
         </TabRowButton>
       </TabRow>

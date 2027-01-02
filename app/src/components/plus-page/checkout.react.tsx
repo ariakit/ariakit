@@ -13,8 +13,8 @@ import {
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { IconCheck, IconClock } from "@tabler/icons-react";
 import { cx } from "clava";
-import { Check, Clock } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import {
@@ -173,7 +173,7 @@ function OrderLine() {
   );
   const check = (
     <SlotFrameSlot aria-hidden>
-      <Check className="text-brand" />
+      <IconCheck className="text-brand" />
     </SlotFrameSlot>
   );
   const line = (text: ReactNode, detail: ReactNode, end?: ReactNode) => (
@@ -199,7 +199,7 @@ function OrderLine() {
   if (result === "processing") {
     const clock = (
       <SlotFrameSlot aria-hidden>
-        <Clock />
+        <IconClock />
       </SlotFrameSlot>
     );
     return line(<>{name}Waiting</>, "for your bank", clock);

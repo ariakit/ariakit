@@ -13,7 +13,14 @@ import {
   NavLinkLabel,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
-import { FolderIcon, ListTodoIcon, UsersIcon } from "lucide-react";
+import {
+  IconFolder,
+  IconFolderFilled,
+  IconListCheck,
+  IconListCheckFilled,
+  IconUserSquareRounded,
+  IconUserSquareRoundedFilled,
+} from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Choice } from "../controls.react.tsx";
 import {
@@ -33,9 +40,13 @@ const HEIGHT = "7.3125rem";
 
 // Short names, so the enlarged links also fit on a phone with a larger font.
 const links = [
-  { title: "Files", Icon: FolderIcon },
-  { title: "Team", Icon: UsersIcon },
-  { title: "Tasks", Icon: ListTodoIcon },
+  { title: "Files", Icon: IconFolder, CurrentIcon: IconFolderFilled },
+  {
+    title: "Team",
+    Icon: IconUserSquareRounded,
+    CurrentIcon: IconUserSquareRoundedFilled,
+  },
+  { title: "Tasks", Icon: IconListCheck, CurrentIcon: IconListCheckFilled },
 ];
 
 type Offset = "edge" | "halfway" | "inset";
@@ -93,7 +104,7 @@ export default function NavBarDetail() {
                   bar={{ $offset: offset }}
                   className="text-sm"
                 >
-                  {links.map(({ title, Icon }) => (
+                  {links.map(({ title, Icon, CurrentIcon }) => (
                     <NavLink
                       key={title}
                       render={<button type="button" />}
@@ -101,7 +112,11 @@ export default function NavBarDetail() {
                       onClick={() => setCurrent(title)}
                     >
                       <NavSlot>
-                        <Icon />
+                        {title === current ? (
+                          <CurrentIcon aria-hidden />
+                        ) : (
+                          <Icon aria-hidden />
+                        )}
                       </NavSlot>
                       <NavLinkLabel>{title}</NavLinkLabel>
                     </NavLink>

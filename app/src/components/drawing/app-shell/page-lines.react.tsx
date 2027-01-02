@@ -12,8 +12,8 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
+import { IconLayoutColumns } from "@tabler/icons-react";
 import { cx } from "clava";
-import { Columns4 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
 import { Guide, Lines, Span, Tag } from "../marks.react.tsx";
@@ -139,7 +139,7 @@ export default function PageLinesSpread() {
           onClick={() => setShown(!shown)}
         >
           <ButtonSlot>
-            <Columns4 />
+            <IconLayoutColumns aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Draw them over the page</ButtonLabel>
         </Button>

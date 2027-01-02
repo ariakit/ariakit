@@ -22,7 +22,7 @@ import {
   TooltipSlot,
   TooltipText,
 } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { Bold, Check } from "lucide-react";
+import { IconBold, IconCheck } from "@tabler/icons-react";
 import {
   Example,
   ExampleGrid,
@@ -238,7 +238,7 @@ export default function TooltipExamples() {
               }
             >
               <ButtonSlot>
-                <Bold />
+                <IconBold aria-hidden />
               </ButtonSlot>
             </TooltipAnchor>
             <TooltipPopover>
@@ -262,7 +262,7 @@ export default function TooltipExamples() {
               }
             >
               <ButtonSlot>
-                <Bold />
+                <IconBold aria-hidden />
               </ButtonSlot>
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>
@@ -319,7 +319,7 @@ export default function TooltipExamples() {
             <TooltipAnchor render={<Button $lightnessPush />}>Copy</TooltipAnchor>
             <TooltipPopover>
               <TooltipSlot>
-                <Check />
+                <IconCheck aria-hidden />
               </TooltipSlot>
               <TooltipText>Copied</TooltipText>
             </TooltipPopover>
@@ -333,7 +333,7 @@ export default function TooltipExamples() {
             </TooltipAnchor>
             <TooltipPopover {...openTooltipProps}>
               <TooltipSlot>
-                <Check />
+                <IconCheck aria-hidden />
               </TooltipSlot>
               <TooltipText>Copied</TooltipText>
             </TooltipPopover>
@@ -377,7 +377,7 @@ export default function TooltipExamples() {
         code={`
           <Tooltip
             text="Copied"
-            startSlot={{ children: <Check /> }}
+            startSlot={{ children: <IconCheck aria-hidden /> }}
             endSlot={
               <TooltipSlot $kind="text">
                 <Kbd>⌘C</Kbd>
@@ -395,7 +395,7 @@ export default function TooltipExamples() {
             {...openTooltipProps}
             open
             text="Copied"
-            startSlot={{ children: <Check /> }}
+            startSlot={{ children: <IconCheck aria-hidden /> }}
             endSlot={
               <TooltipSlot $kind="text">
                 <Kbd>⌘C</Kbd>

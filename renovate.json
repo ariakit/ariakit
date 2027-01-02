@@ -168,7 +168,7 @@
         "/^@radix-ui//",
         "/^@types//",
         "/^@vitest//",
-        "/^lucide/",
+        "/^@tabler//",
         "/^oxlint/",
         "/^oxfmt/",
         "/^prettier/",

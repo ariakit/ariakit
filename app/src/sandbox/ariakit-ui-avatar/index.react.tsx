@@ -21,7 +21,12 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { Building2, Check, MicOff, User } from "lucide-react";
+import {
+  IconBuilding,
+  IconCheck,
+  IconMicrophoneOff,
+  IconUser,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import {
   Example,
@@ -232,16 +237,16 @@ export default function AvatarExamples() {
         title="Shapes and icons"
         description="A radius step makes a rounded square, such as for a team or a workspace. A team avatar keeps the full color of its layer with $mix={false}. An icon takes half of the avatar."
         code={`
-          <Avatar><User /></Avatar>
-          <Avatar $rounded="lg" $layer="brand" $mix={false}><Building2 /></Avatar>
+          <Avatar><IconUser aria-hidden /></Avatar>
+          <Avatar $rounded="lg" $layer="brand" $mix={false}><IconBuilding aria-hidden /></Avatar>
           <Avatar $rounded="md">A</Avatar>
         `}
       >
         <Avatar>
-          <User />
+          <IconUser aria-hidden />
         </Avatar>
         <Avatar $rounded="lg" $layer="brand" $mix={false}>
-          <Building2 />
+          <IconBuilding aria-hidden />
         </Avatar>
         <Avatar $rounded="md">A</Avatar>
       </Example>
@@ -280,7 +285,7 @@ export default function AvatarExamples() {
           </Avatar>
           <Avatar aria-label="Acme" $rounded="lg" $layer="brand" $mix={false}>
             <AvatarImage src={brokenPhoto} />
-            <AvatarFallback><Building2 /></AvatarFallback>
+            <AvatarFallback><IconBuilding aria-hidden /></AvatarFallback>
           </Avatar>
         `}
       >
@@ -291,7 +296,7 @@ export default function AvatarExamples() {
         <Avatar aria-label="Acme" $rounded="lg" $layer="brand" $mix={false}>
           <AvatarImage src={brokenPhoto} />
           <AvatarFallback>
-            <Building2 />
+            <IconBuilding aria-hidden />
           </AvatarFallback>
         </Avatar>
       </Example>
@@ -649,7 +654,7 @@ export default function AvatarExamples() {
         code={`
           <Avatar $size={24}>
             <AvatarImage src={photo} />
-            <AvatarSlot $layer="success"><Check /></AvatarSlot>
+            <AvatarSlot $layer="success"><IconCheck aria-hidden /></AvatarSlot>
           </Avatar>
           …
           <Avatar $size={6}>
@@ -662,14 +667,14 @@ export default function AvatarExamples() {
           <Avatar key={size} aria-label={`Size ${size}`} $size={size}>
             <AvatarImage src={photo} />
             <AvatarSlot $layer="success">
-              <Check strokeWidth={4} />
+              <IconCheck aria-hidden stroke={4} />
             </AvatarSlot>
           </Avatar>
         ))}
         <Avatar aria-label="Large text" className="text-xl">
           <AvatarImage src={photo} />
           <AvatarSlot $layer="success">
-            <Check strokeWidth={4} />
+            <IconCheck aria-hidden stroke={4} />
           </AvatarSlot>
         </Avatar>
         <Avatar aria-label="Dot" $size={6}>
@@ -838,7 +843,7 @@ export default function AvatarExamples() {
           <Avatar $ring $layer="brand" $hue="green">
             <AvatarImage src={photo} />
             <AvatarSlot $floating="bottom" $layer="canvas" $contrast={40}>
-              <MicOff />
+              <IconMicrophoneOff aria-hidden />
             </AvatarSlot>
           </Avatar>
           <Avatar $ring $focus render={<a href="#story" />}>HK</Avatar>
@@ -861,7 +866,7 @@ export default function AvatarExamples() {
           >
             <AvatarImage src={photo} />
             <AvatarSlot $floating="bottom" $layer="canvas" $contrast={40}>
-              <MicOff strokeWidth={3} />
+              <IconMicrophoneOff aria-hidden stroke={3} />
             </AvatarSlot>
           </Avatar>
           <Avatar

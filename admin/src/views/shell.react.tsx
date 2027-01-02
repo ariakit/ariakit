@@ -27,14 +27,19 @@ import {
   ShellSidebarHeader,
   ShellStart,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import {
-  BadgePercentIcon,
-  ReceiptTextIcon,
-  ScrollTextIcon,
-  TagIcon,
-  UsersIcon,
-} from "lucide-react";
+  IconClipboardList,
+  IconClipboardListFilled,
+  IconReceipt,
+  IconReceiptFilled,
+  IconRosetteDiscount,
+  IconRosetteDiscountFilled,
+  IconTag,
+  IconTagFilled,
+  IconUserSquareRounded,
+  IconUserSquareRoundedFilled,
+} from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import type { EnvironmentId } from "../environments.ts";
 import {
@@ -70,26 +75,48 @@ export function getPageLocals({
 }
 
 const sections = [
-  { id: "accounts", label: "Accounts", path: "/", Icon: UsersIcon },
+  {
+    id: "accounts",
+    label: "Accounts",
+    path: "/",
+    Icon: IconUserSquareRounded,
+    CurrentIcon: IconUserSquareRoundedFilled,
+  },
   {
     id: "purchases",
     label: "Purchases",
     path: "/purchases",
-    Icon: ReceiptTextIcon,
+    Icon: IconReceipt,
+    CurrentIcon: IconReceiptFilled,
   },
-  { id: "prices", label: "Prices", path: "/prices", Icon: TagIcon },
+  {
+    id: "prices",
+    label: "Prices",
+    path: "/prices",
+    Icon: IconTag,
+    CurrentIcon: IconTagFilled,
+  },
   {
     id: "promotions",
     label: "Promotions",
     path: "/promotions",
-    Icon: BadgePercentIcon,
+    Icon: IconRosetteDiscount,
+    CurrentIcon: IconRosetteDiscountFilled,
   },
-  { id: "log", label: "Log", path: "/log", Icon: ScrollTextIcon },
+  {
+    id: "log",
+    label: "Log",
+    path: "/log",
+    Icon: IconClipboardList,
+    CurrentIcon: IconClipboardListFilled,
+  },
 ] satisfies Array<{
   id: Section;
   label: string;
   path: string;
-  Icon: LucideIcon;
+  Icon: TablerIcon;
+  /** Marks the current section. */
+  CurrentIcon: TablerIcon;
 }>;
 
 // Each environment has its own color in the switch and in the line at the top,
@@ -140,7 +167,11 @@ export function AdminShell({
                   aria-current={item.id === section ? "true" : undefined}
                 >
                   <NavSlot>
-                    <item.Icon strokeWidth={1.5} />
+                    {item.id === section ? (
+                      <item.CurrentIcon aria-hidden />
+                    ) : (
+                      <item.Icon aria-hidden stroke={1.5} />
+                    )}
                   </NavSlot>
                   {item.label}
                 </NavLink>

@@ -1,13 +1,13 @@
 import * as ak from "@ariakit/react";
+import {
+  IconAlertOctagon,
+  IconAlertTriangle,
+  IconBulb,
+  IconInfoCircle,
+  IconMessageReport,
+} from "@tabler/icons-react";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
-import {
-  InfoIcon,
-  LightbulbIcon,
-  MessageSquareWarningIcon,
-  OctagonAlertIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
 import * as React from "react";
 import {
   hasContent,
@@ -30,15 +30,15 @@ interface CalloutTypeInfo {
 // The types and their meanings follow GitHub alerts, so Markdown alerts map to
 // them one to one.
 const calloutTypes = {
-  note: { layer: "brand", word: "Note", Icon: InfoIcon },
-  tip: { layer: "success", word: "Tip", Icon: LightbulbIcon },
+  note: { layer: "brand", word: "Note", Icon: IconInfoCircle },
+  tip: { layer: "success", word: "Tip", Icon: IconBulb },
   important: {
     layer: "secondary",
     word: "Important",
-    Icon: MessageSquareWarningIcon,
+    Icon: IconMessageReport,
   },
-  warning: { layer: "warning", word: "Warning", Icon: TriangleAlertIcon },
-  caution: { layer: "danger", word: "Caution", Icon: OctagonAlertIcon },
+  warning: { layer: "warning", word: "Warning", Icon: IconAlertTriangle },
+  caution: { layer: "danger", word: "Caution", Icon: IconAlertOctagon },
 } satisfies Record<string, CalloutTypeInfo>;
 
 export type CalloutType = keyof typeof calloutTypes;
@@ -105,7 +105,8 @@ export function Callout({ type, icon, ...props }: CalloutProps) {
   // types as neutral.
   const info: CalloutTypeInfo | undefined =
     type && Object.hasOwn(calloutTypes, type) ? calloutTypes[type] : undefined;
-  const iconElement = icon === undefined && info ? <info.Icon /> : icon;
+  const iconElement =
+    icon === undefined && info ? <info.Icon aria-hidden /> : icon;
   const title = React.Children.toArray(children).find(isCalloutTitle);
   // A title without its own text shows the type word, so only a title with text
   // needs the hidden word.

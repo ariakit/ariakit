@@ -9,8 +9,13 @@
  */
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import {
+  IconArrowUp,
+  IconCheck,
+  IconLoader2,
+  IconPlus,
+} from "@tabler/icons-react";
 import { cx } from "clava";
-import { ArrowUp, Check, LoaderCircle, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { McpIcon } from "#app/icons/mcp.react.tsx";
 
@@ -134,12 +139,12 @@ export function Step({ step, running, open }: StepProps) {
     <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2.5">
       <span className="grid h-7 place-items-center">
         {running ? (
-          <LoaderCircle
+          <IconLoader2
             aria-hidden
             className="size-4 text-brand motion-safe:animate-spin"
           />
         ) : (
-          <Check aria-hidden className="size-4 ak-ink-60" />
+          <IconCheck aria-hidden className="size-4 ak-ink-60" />
         )}
       </span>
       <span className="flex h-7 min-w-0 items-center gap-2">
@@ -190,7 +195,7 @@ export function Composer({ text }: ComposerProps) {
         )}
       </span>
       <span className="flex items-center gap-2.5">
-        <Plus className="size-4.5 ak-ink-60" />
+        <IconPlus className="size-4.5 ak-ink-60" />
         <span className="flex items-center gap-1.5 rounded-full bg-current/7 px-2.5 py-1 text-xs">
           <McpIcon className="size-3.5" />
           Ariakit
@@ -201,7 +206,7 @@ export function Composer({ text }: ComposerProps) {
             text ? "bg-brand text-white" : "bg-current/10",
           )}
         >
-          <ArrowUp className="size-4.5" />
+          <IconArrowUp className="size-4.5" />
         </span>
       </span>
     </Frame>

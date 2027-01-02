@@ -17,7 +17,7 @@ import {
   TooltipPopover,
   TooltipText,
 } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { BellIcon } from "lucide-react";
+import { IconBell } from "@tabler/icons-react";
 import { useCallback, useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
 import {
@@ -97,7 +97,7 @@ export default function TooltipEdgeDetail() {
               >
                 <Button ref={buttonRef} aria-label="Alerts" $lightnessPush>
                   <ButtonSlot>
-                    <BellIcon />
+                    <IconBell aria-hidden />
                   </ButtonSlot>
                 </Button>
               </div>

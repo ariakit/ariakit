@@ -145,20 +145,20 @@ test("a broken package hides the one at the root of a monorepo", () => {
 test("a package that the project does not name is missing", () => {
   using folder = createFolder();
   installPackage(folder, "clava", "0.7.5");
-  installPackage(folder, "lucide-react", "1.90.0");
+  installPackage(folder, "@tabler/icons-react", "3.60.0");
   installPackage(folder, "@ariakit/react", "0.4.45");
   const project = setDependencies(folder, {
-    "lucide-react": "^1.90.0",
+    "@tabler/icons-react": "^3.60.0",
     "@ariakit/react": "^0.4.45",
   });
   const packages = {
     "@ariakit/react": "^0.4.45",
     clava: "^0.7.5",
-    "lucide-react": "^1.94.0",
+    "@tabler/icons-react": "^3.64.0",
   };
   expect(comparePackages(project, packages)).toEqual({
     missing: { clava: "^0.7.5" },
-    tooOld: { "lucide-react": "^1.94.0" },
+    tooOld: { "@tabler/icons-react": "^3.64.0" },
   });
 });
 

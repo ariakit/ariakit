@@ -7,25 +7,25 @@ import {
   RadioCardSlot,
   RadioGroup,
 } from "@ariakit/ui/components/radio.ariakit.react";
-import { BikeIcon, CarIcon, FootprintsIcon } from "lucide-react";
+import { IconBike, IconCar, IconFootsteps } from "@tabler/icons-react";
 import { useState } from "react";
 
 const modes = [
   {
     label: "Drive",
-    Icon: CarIcon,
+    Icon: IconCar,
     time: "14 min",
     detail: "5.8 km, light traffic on Harbor Street",
   },
   {
     label: "Bike",
-    Icon: BikeIcon,
+    Icon: IconBike,
     time: "19 min",
     detail: "4.9 km, flat and mostly on bike paths",
   },
   {
     label: "Walk",
-    Icon: FootprintsIcon,
+    Icon: IconFootsteps,
     time: "52 min",
     detail: "4.1 km, through the botanical garden",
   },

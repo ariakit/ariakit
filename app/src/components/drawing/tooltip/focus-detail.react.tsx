@@ -11,7 +11,7 @@ import * as ak from "@ariakit/react";
 import { ButtonSlot } from "@ariakit/ui/components/button.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
 import { tooltip } from "@ariakit/ui/styles/tooltip";
-import { BookmarkIcon } from "lucide-react";
+import { IconBookmark } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Switch } from "../controls.react.tsx";
 import {
@@ -106,7 +106,7 @@ export default function TooltipFocusDetail() {
                 render={<ak.Button {...button.jsx({ $lightnessPush: true })} />}
               >
                 <ButtonSlot>
-                  <BookmarkIcon />
+                  <IconBookmark aria-hidden />
                 </ButtonSlot>
               </ak.TooltipAnchor>
               {/* The arrow of the Escape key is below the button. */}

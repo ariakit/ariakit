@@ -22,10 +22,10 @@
     "@ariakit/ui": "workspace:*",
     "@astrojs/cloudflare": "15.0.1",
     "@astrojs/react": "7.1.11",
+    "@tabler/icons-react": "3.65.0",
     "astro": "7.5.4",
     "drizzle-orm": "0.45.4",
     "jose": "6.3.1",
-    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "stripe": "23.4.0"

@@ -8,7 +8,7 @@ import {
   TabSlot,
   Tabs,
 } from "@ariakit/ui/components/tabs.ariakit.react";
-import { CircleCheckIcon, CircleDotIcon } from "lucide-react";
+import { IconCircleCheck, IconCircleDot } from "@tabler/icons-react";
 import { useState } from "react";
 
 interface Issue {
@@ -45,7 +45,7 @@ export default function Example() {
       <TabList aria-label="Issues" $size="sm">
         <Tab id="issues-open">
           <TabSlot>
-            <CircleDotIcon />
+            <IconCircleDot aria-hidden />
           </TabSlot>
           <TabLabel>Open</TabLabel>
           <TabSlot $kind="box">
@@ -56,7 +56,7 @@ export default function Example() {
         </Tab>
         <Tab id="issues-closed">
           <TabSlot>
-            <CircleCheckIcon />
+            <IconCircleCheck aria-hidden />
           </TabSlot>
           <TabLabel>Closed</TabLabel>
           <TabSlot $kind="box">

@@ -1,7 +1,7 @@
 import * as ak from "@ariakit/react";
+import { IconAlertCircle, IconCheck } from "@tabler/icons-react";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
-import { CheckIcon, CircleAlertIcon } from "lucide-react";
 import * as React from "react";
 import {
   createOptionalRender,
@@ -238,7 +238,7 @@ export interface ComboboxErrorProps
  * </ComboboxField>
  */
 export function ComboboxError({
-  icon = <CircleAlertIcon />,
+  icon = <IconAlertCircle aria-hidden />,
   ...props
 }: ComboboxErrorProps) {
   const [variantProps, rest] = splitProps(props, comboboxError);
@@ -462,7 +462,9 @@ export function ComboboxItemCheck({
           {...comboboxItemCheck.jsx(variantProps)}
           {...rest}
         >
-          {(checked ?? selected) ? rest.children || <CheckIcon /> : null}
+          {(checked ?? selected)
+            ? rest.children || <IconCheck aria-hidden />
+            : null}
         </ak.Role.span>
       )}
     </ak.ComboboxItemSelected>

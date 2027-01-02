@@ -16,7 +16,7 @@ import {
   ComboboxSelectSizer,
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { comboboxPopover } from "@ariakit/ui/styles/combobox";
-import { ListFilterIcon } from "lucide-react";
+import { IconFilter2 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Choice, Switch } from "../controls.react.tsx";
@@ -128,7 +128,7 @@ export default function SizerFigure() {
               {/* Both end at the same edge, as in a toolbar. */}
               <div className="grid w-52 justify-items-end gap-2">
                 <ComboboxSelect
-                  icon={<ListFilterIcon />}
+                  icon={<IconFilter2 aria-hidden />}
                   displayValue={text}
                   $lightnessOffset
                   $layer
@@ -141,7 +141,7 @@ export default function SizerFigure() {
                   {...comboboxPopover.jsx({ className: "z-auto", style })}
                 >
                   {sizer && (
-                    <ComboboxSelectSizer icon={<ListFilterIcon />}>
+                    <ComboboxSelectSizer icon={<IconFilter2 aria-hidden />}>
                       {LONGEST}
                     </ComboboxSelectSizer>
                   )}
@@ -162,7 +162,7 @@ export default function SizerFigure() {
               {/* Only its width counts, for the line below the popup. */}
               <ComboboxSelectSizer
                 data-longest
-                icon={<ListFilterIcon />}
+                icon={<IconFilter2 aria-hidden />}
                 className="absolute w-max"
               >
                 {LONGEST}

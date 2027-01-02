@@ -13,7 +13,7 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
-import { XIcon } from "lucide-react";
+import { IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import { HeardRow, HeardRows } from "../heard-rows.react.tsx";
 
@@ -41,7 +41,7 @@ export default function ButtonHeardDetail() {
         element={
           <Button $border aria-label="Close">
             <ButtonSlot>
-              <XIcon />
+              <IconX aria-hidden />
             </ButtonSlot>
           </Button>
         }

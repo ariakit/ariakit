@@ -10,13 +10,13 @@ import {
 } from "@ariakit/ui/components/heading.ariakit.react";
 import { List, ListItem } from "@ariakit/ui/components/list.ariakit.react";
 import {
-  CheckIcon,
-  FileTextIcon,
-  ImageIcon,
-  TableIcon,
-  Trash2Icon,
-  TriangleAlertIcon,
-} from "lucide-react";
+  IconAlertTriangle,
+  IconCheck,
+  IconFileText,
+  IconPhoto,
+  IconTable,
+  IconTrash,
+} from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 
 const messages = {
@@ -82,9 +82,9 @@ export default function Example() {
           }}
         >
           <ButtonSlot $stack aria-hidden>
-            <Trash2Icon data-show={status === "idle"} />
-            <TriangleAlertIcon data-show={confirming} />
-            <CheckIcon data-show={deleted} />
+            <IconTrash data-show={status === "idle"} />
+            <IconAlertTriangle data-show={confirming} />
+            <IconCheck data-show={deleted} />
           </ButtonSlot>
           <ButtonLabel $stack>
             <span data-show={status === "idle"}>Empty trash</span>
@@ -96,9 +96,15 @@ export default function Example() {
       <div className="relative">
         {/* The hidden list keeps its room, so the card keeps its height. */}
         <List $marker="icon" className={deleted ? "invisible" : undefined}>
-          <ListItem icon={<FileTextIcon />}>Old contract.pdf</ListItem>
-          <ListItem icon={<ImageIcon />}>Logo with the wrong blue.png</ListItem>
-          <ListItem icon={<TableIcon />}>Budget, first try.csv</ListItem>
+          <ListItem icon={<IconFileText aria-hidden />}>
+            Old contract.pdf
+          </ListItem>
+          <ListItem icon={<IconPhoto aria-hidden />}>
+            Logo with the wrong blue.png
+          </ListItem>
+          <ListItem icon={<IconTable aria-hidden />}>
+            Budget, first try.csv
+          </ListItem>
         </List>
         {deleted && (
           <p className="ak-ink-70 absolute inset-0 grid place-items-center">

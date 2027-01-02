@@ -13,17 +13,24 @@ import {
   Heading,
   HeadingDescription,
 } from "@ariakit/ui/components/heading.ariakit.react";
-import { Bean, Carrot, Egg, Fish, LeafyGreen, Nut } from "lucide-react";
+import {
+  IconCarrot,
+  IconEgg,
+  IconFish,
+  IconGrain,
+  IconSalad,
+  IconSeedling,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
 const toppings = [
-  { value: "salmon", label: "Salmon", icon: Fish },
-  { value: "egg", label: "Egg", icon: Egg },
-  { value: "edamame", label: "Edamame", icon: Bean },
-  { value: "carrots", label: "Carrots", icon: Carrot },
-  { value: "spinach", label: "Spinach", icon: LeafyGreen },
-  { value: "cashews", label: "Cashews", icon: Nut },
+  { value: "salmon", label: "Salmon", icon: IconFish },
+  { value: "egg", label: "Egg", icon: IconEgg },
+  { value: "edamame", label: "Edamame", icon: IconSeedling },
+  { value: "carrots", label: "Carrots", icon: IconCarrot },
+  { value: "spinach", label: "Spinach", icon: IconSalad },
+  { value: "cashews", label: "Cashews", icon: IconGrain },
 ];
 
 const maxToppings = 3;

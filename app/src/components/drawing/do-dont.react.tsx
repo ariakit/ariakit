@@ -12,13 +12,21 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import { CheckIcon, XIcon } from "lucide-react";
+import { IconCheck, IconX } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Drawing, DrawingBox } from "./drawing.react.tsx";
 
 const verdicts = {
-  do: { name: "Do", layer: "success", icon: <CheckIcon strokeWidth={3} /> },
-  dont: { name: "Don’t", layer: "danger", icon: <XIcon strokeWidth={3} /> },
+  do: {
+    name: "Do",
+    layer: "success",
+    icon: <IconCheck aria-hidden stroke={3} />,
+  },
+  dont: {
+    name: "Don’t",
+    layer: "danger",
+    icon: <IconX aria-hidden stroke={3} />,
+  },
 } as const;
 
 interface DoDontCase {

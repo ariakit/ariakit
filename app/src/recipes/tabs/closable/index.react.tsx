@@ -8,7 +8,7 @@ import {
   Tabs,
   TabSlot,
 } from "@ariakit/ui/components/tabs.ariakit.react";
-import { PlusIcon } from "lucide-react";
+import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 
 interface Note {
@@ -89,7 +89,7 @@ export default function Example() {
         {/* A button after the tab list, not a tab, opens a tab. */}
         <TabRowButton aria-label="New note" separator onClick={addNote}>
           <TabSlot>
-            <PlusIcon />
+            <IconPlus aria-hidden />
           </TabSlot>
         </TabRowButton>
       </TabRow>

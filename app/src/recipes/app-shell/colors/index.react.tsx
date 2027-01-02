@@ -42,21 +42,21 @@ import {
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
 import {
-  CircleUser,
-  Compass,
-  Home,
-  Music,
-  Pause,
-  PanelLeft,
-  Play,
-  Plus,
-  Radio,
-  Shuffle,
-  SkipBack,
-  SkipForward,
-  Volume2,
-  Heart,
-} from "lucide-react";
+  IconArrowsShuffle,
+  IconBroadcast,
+  IconCompass,
+  IconHeart,
+  IconHomeFilled,
+  IconLayoutSidebar,
+  IconMusic,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconPlayerSkipBack,
+  IconPlayerSkipForward,
+  IconPlus,
+  IconUserCircle,
+  IconVolume,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
@@ -84,7 +84,7 @@ export default function Example() {
         <ShellSidebarHeader>
           <SlotFrame $p={2} className="items-center font-semibold">
             <SlotFrameSlot $size="lg" aria-hidden>
-              <Music />
+              <IconMusic />
             </SlotFrameSlot>
             <SlotFrameText className="text-lg">Wavelength</SlotFrameText>
           </SlotFrame>
@@ -96,19 +96,19 @@ export default function Example() {
               <NavList>
                 <NavLink href="#home" aria-current="page">
                   <NavSlot>
-                    <Home />
+                    <IconHomeFilled aria-hidden />
                   </NavSlot>
                   <NavLinkLabel>Home</NavLinkLabel>
                 </NavLink>
                 <NavLink href="#browse">
                   <NavSlot>
-                    <Compass />
+                    <IconCompass aria-hidden />
                   </NavSlot>
                   <NavLinkLabel>Browse</NavLinkLabel>
                 </NavLink>
                 <NavLink href="#radio">
                   <NavSlot>
-                    <Radio />
+                    <IconBroadcast aria-hidden />
                   </NavSlot>
                   <NavLinkLabel>Radio</NavLinkLabel>
                 </NavLink>
@@ -134,7 +134,7 @@ export default function Example() {
         <ShellSidebarFooter>
           <Button className="w-full">
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
             <ButtonLabel>New playlist</ButtonLabel>
           </Button>
@@ -151,7 +151,7 @@ export default function Example() {
               onClick={() => setSidebarOpen(!sidebarOpen)}
             >
               <ButtonSlot>
-                <PanelLeft />
+                <IconLayoutSidebar aria-hidden />
               </ButtonSlot>
             </Button>
           </ShellStart>
@@ -165,7 +165,7 @@ export default function Example() {
           <ShellEnd>
             <Button aria-label="Account">
               <ButtonSlot>
-                <CircleUser />
+                <IconUserCircle aria-hidden />
               </ButtonSlot>
             </Button>
           </ShellEnd>
@@ -200,18 +200,18 @@ export default function Example() {
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Button onClick={() => setIsPlaying(true)}>
                           <ButtonSlot>
-                            <Play />
+                            <IconPlayerPlay aria-hidden />
                           </ButtonSlot>
                           <ButtonLabel>Play album</ButtonLabel>
                         </Button>
                         <Button aria-label="Shuffle album">
                           <ButtonSlot>
-                            <Shuffle />
+                            <IconArrowsShuffle aria-hidden />
                           </ButtonSlot>
                         </Button>
                         <Button aria-label="Save album">
                           <ButtonSlot>
-                            <Heart />
+                            <IconHeart aria-hidden />
                           </ButtonSlot>
                         </Button>
                       </div>
@@ -294,7 +294,7 @@ export default function Example() {
                   onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
                 >
                   <ButtonSlot>
-                    <SkipBack />
+                    <IconPlayerSkipBack aria-hidden />
                   </ButtonSlot>
                 </Button>
                 <Button
@@ -302,8 +302,8 @@ export default function Example() {
                   onClick={() => setIsPlaying(!isPlaying)}
                 >
                   <ButtonSlot $stack>
-                    <Play data-show={!isPlaying} />
-                    <Pause data-show={isPlaying} />
+                    <IconPlayerPlay aria-hidden data-show={!isPlaying} />
+                    <IconPlayerPause aria-hidden data-show={isPlaying} />
                   </ButtonSlot>
                 </Button>
                 <Button
@@ -315,7 +315,7 @@ export default function Example() {
                   }
                 >
                   <ButtonSlot>
-                    <SkipForward />
+                    <IconPlayerSkipForward aria-hidden />
                   </ButtonSlot>
                 </Button>
               </ButtonGroup>
@@ -325,7 +325,7 @@ export default function Example() {
           <ShellEnd>
             <Button aria-label="Volume">
               <ButtonSlot>
-                <Volume2 />
+                <IconVolume aria-hidden />
               </ButtonSlot>
             </Button>
           </ShellEnd>

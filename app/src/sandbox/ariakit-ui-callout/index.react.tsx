@@ -18,7 +18,7 @@ import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { List, ListItem } from "@ariakit/ui/components/list.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
-import { SparklesIcon } from "lucide-react";
+import { IconSparkles } from "@tabler/icons-react";
 import {
   Example,
   ExampleGrid,
@@ -271,13 +271,13 @@ export default function CalloutExamples() {
         description="Without a type, the callout is neutral, with no icon and no default title. An icon and a title can still be added."
         stretch
         code={`
-          <Callout icon={<SparklesIcon />}>
+          <Callout icon={<IconSparkles aria-hidden />}>
             <CalloutTitle>What's new</CalloutTitle>
             <p>…</p>
           </Callout>
         `}
       >
-        <Callout icon={<SparklesIcon />}>
+        <Callout icon={<IconSparkles aria-hidden />}>
           <CalloutTitle>What's new</CalloutTitle>
           <p>Comments now support reactions.</p>
         </Callout>
@@ -291,11 +291,11 @@ export default function CalloutExamples() {
         description="The icon prop replaces the icon of the type, and false hides it."
         stretch
         code={`
-          <Callout type="note" icon={<SparklesIcon />}>…</Callout>
+          <Callout type="note" icon={<IconSparkles aria-hidden />}>…</Callout>
           <Callout type="note" icon={false}>…</Callout>
         `}
       >
-        <Callout type="note" icon={<SparklesIcon />}>
+        <Callout type="note" icon={<IconSparkles aria-hidden />}>
           <p>Comments now support reactions.</p>
         </Callout>
         <Callout type="note" icon={false}>

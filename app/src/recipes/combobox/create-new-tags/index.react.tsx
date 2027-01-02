@@ -25,7 +25,7 @@ import {
   TagList,
   TagProvider,
 } from "@ariakit/ui/components/tag.ariakit.react";
-import { PlusIcon } from "lucide-react";
+import { IconPlus } from "@tabler/icons-react";
 import { matchSorter, rankings } from "match-sorter";
 import { useId, useState } from "react";
 import { getPhoto } from "../../photos.ts";
@@ -177,7 +177,7 @@ export default function Example() {
               </ComboboxItem>
             ))}
             {canCreate && (
-              <ComboboxItem value={newKeyword} icon={<PlusIcon />}>
+              <ComboboxItem value={newKeyword} icon={<IconPlus aria-hidden />}>
                 <ComboboxItemLabel>Create “{newKeyword}”</ComboboxItemLabel>
               </ComboboxItem>
             )}

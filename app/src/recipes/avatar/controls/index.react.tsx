@@ -13,7 +13,7 @@ import {
   NavList,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
-import { ChevronsUpDown } from "lucide-react";
+import { IconSelector } from "@tabler/icons-react";
 
 interface Person {
   name: string;
@@ -48,7 +48,7 @@ export default function Example() {
           </ButtonSlot>
           <ButtonLabel $grow>Acme</ButtonLabel>
           <ButtonSlot>
-            <ChevronsUpDown />
+            <IconSelector aria-hidden />
           </ButtonSlot>
         </Button>
         {/* The avatar is decorative, so the label names the button. */}

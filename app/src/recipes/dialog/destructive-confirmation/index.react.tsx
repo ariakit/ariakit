@@ -9,7 +9,7 @@ import {
   DialogHeading,
   DialogProvider,
 } from "@ariakit/ui/components/dialog.ariakit.react";
-import { TrashIcon } from "lucide-react";
+import { IconTrash } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 
 export default function Example() {
@@ -41,7 +41,7 @@ export default function Example() {
               size of the badge. */}
           <Badge $layer="danger" $border={false} $p={3}>
             <BadgeSlot $size="xl">
-              <TrashIcon />
+              <IconTrash aria-hidden />
             </BadgeSlot>
           </Badge>
           {/* The header spaces the title and the description. Its content

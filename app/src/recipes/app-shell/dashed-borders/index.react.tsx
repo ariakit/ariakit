@@ -57,17 +57,18 @@ import {
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
 import {
-  BookOpen,
-  FileText,
-  MessageSquare,
-  PanelLeft,
-  PanelRight,
-  Plus,
-  Settings,
-  Star,
-  Trash,
-  Users,
-} from "lucide-react";
+  IconBook,
+  IconFileText,
+  IconFileTextFilled,
+  IconLayoutSidebar,
+  IconLayoutSidebarRight,
+  IconMessage,
+  IconPlus,
+  IconSettings,
+  IconStar,
+  IconTrash,
+  IconUsers,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 export default function Example() {
@@ -120,7 +121,7 @@ export default function Example() {
             onClick={() => setPagesOpen((open) => !open)}
           >
             <ButtonSlot>
-              <PanelLeft />
+              <IconLayoutSidebar aria-hidden />
             </ButtonSlot>
           </Button>
           <Breadcrumb aria-label="Breadcrumb">
@@ -154,7 +155,7 @@ export default function Example() {
           </div>
           <Button>
             <ButtonSlot>
-              <Users />
+              <IconUsers aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Share</ButtonLabel>
           </Button>
@@ -166,7 +167,7 @@ export default function Example() {
             onClick={() => setContextOpen((open) => !open)}
           >
             <ButtonSlot>
-              <PanelRight />
+              <IconLayoutSidebarRight aria-hidden />
             </ButtonSlot>
           </Button>
         </ShellEnd>
@@ -183,13 +184,13 @@ export default function Example() {
         <ShellSidebarHeader $borderType="dashed">
           <SlotFrame $p={2} className="min-w-0 flex-1 font-semibold">
             <SlotFrameSlot aria-hidden>
-              <BookOpen />
+              <IconBook />
             </SlotFrameSlot>
             <SlotFrameText $truncate>Field Notes</SlotFrameText>
           </SlotFrame>
           <Button aria-label="New page">
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
           </Button>
         </ShellSidebarHeader>
@@ -200,7 +201,7 @@ export default function Example() {
               <NavList>
                 <NavLink href="#weekly-planning" aria-current="page">
                   <NavSlot>
-                    <FileText strokeWidth={1.5} />
+                    <IconFileTextFilled aria-hidden />
                   </NavSlot>
                   Weekly planning
                 </NavLink>
@@ -234,13 +235,13 @@ export default function Example() {
           <Nav $cover>
             <NavLink href="#trash">
               <NavSlot>
-                <Trash strokeWidth={1.5} />
+                <IconTrash aria-hidden stroke={1.5} />
               </NavSlot>
               Trash
             </NavLink>
             <NavLink href="#settings">
               <NavSlot>
-                <Settings strokeWidth={1.5} />
+                <IconSettings aria-hidden stroke={1.5} />
               </NavSlot>
               Settings
             </NavLink>
@@ -257,12 +258,12 @@ export default function Example() {
               <ButtonGroup aria-label="Note actions">
                 <Button aria-label="Favorite">
                   <ButtonSlot>
-                    <Star />
+                    <IconStar aria-hidden />
                   </ButtonSlot>
                 </Button>
                 <Button aria-label="Comments, 3 open">
                   <ButtonSlot>
-                    <MessageSquare />
+                    <IconMessage aria-hidden />
                   </ButtonSlot>
                 </Button>
               </ButtonGroup>
@@ -334,7 +335,7 @@ export default function Example() {
                 {backlinks.map((backlink) => (
                   <NavLink key={backlink.href} href={backlink.href}>
                     <NavSlot>
-                      <FileText strokeWidth={1.5} />
+                      <IconFileText aria-hidden stroke={1.5} />
                     </NavSlot>
                     {backlink.title}
                   </NavLink>

@@ -13,7 +13,7 @@ import {
   ComboboxSelect,
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { comboboxPopover } from "@ariakit/ui/styles/combobox";
-import { MapPinIcon } from "lucide-react";
+import { IconMapPin } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Choice, Switch } from "../controls.react.tsx";
 import { Drawing, DrawingBox, DrawingControls } from "../drawing.react.tsx";
@@ -148,7 +148,7 @@ export default function TextEdgeDetail() {
               <ak.ComboboxProvider selectedValue="Lisbon">
                 <ComboboxSelect
                   $kind="field"
-                  icon={icon && <MapPinIcon />}
+                  icon={icon && <IconMapPin aria-hidden />}
                   className="mb-3 w-full"
                 />
                 <ak.ComboboxList

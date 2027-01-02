@@ -4,7 +4,7 @@ import {
   AvatarImage,
   AvatarSlot,
 } from "@ariakit/ui/components/avatar.ariakit.react";
-import { Triangle } from "lucide-react";
+import { IconTriangleFilled } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { getPhoto } from "../../photos.ts";
 
@@ -33,7 +33,7 @@ const people: Person[] = [
 const logos: Record<string, ReactNode> = {
   Acme: (
     <AvatarSlot $layer="brand" $rounded="sm">
-      <Triangle fill="currentColor" />
+      <IconTriangleFilled aria-hidden />
     </AvatarSlot>
   ),
   Northwind: (

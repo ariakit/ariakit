@@ -13,7 +13,7 @@ import {
   InputField,
   InputLabel,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { LoaderCircleIcon } from "lucide-react";
+import { IconLoader2 } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 // A timer stands in for a request to a server.
@@ -83,7 +83,7 @@ export default function Example() {
           <ButtonLabel $stack>
             <span data-show={!pending}>Subscribe</span>
             <span data-show={pending} className="items-center">
-              <LoaderCircleIcon
+              <IconLoader2
                 aria-hidden
                 className="size-[1.25em] motion-safe:animate-spin"
               />

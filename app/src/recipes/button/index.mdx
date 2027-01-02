@@ -1,7 +1,7 @@
 ---
 title: Button
 category: forms
-icon: mouse-pointer-click
+icon: click
 components: [button]
 ---
 
@@ -46,8 +46,12 @@ The same variant swaps the icons in the slot:
 ```tsx
 <Button disabled={saving} accessibleWhenDisabled onClick={save}>
   <ButtonSlot $stack aria-hidden>
-    <SaveIcon data-show={!saving} />
-    <LoaderCircleIcon data-show={saving} className="motion-safe:animate-spin" />
+    <IconDeviceFloppy aria-hidden data-show={!saving} />
+    <IconLoader2
+      aria-hidden
+      data-show={saving}
+      className="motion-safe:animate-spin"
+    />
   </ButtonSlot>
   <ButtonLabel $stack>
     <span data-show={!saving}>Save changes</span>

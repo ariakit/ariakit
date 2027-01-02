@@ -42,25 +42,25 @@ import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { button, buttonGroup } from "@ariakit/ui/styles/button";
 import { control } from "@ariakit/ui/styles/control";
 import {
-  Archive,
-  ArrowRight,
-  ArrowUpRight,
-  Bell,
-  Check,
-  ChevronDown,
-  Command,
-  FileText,
-  FolderOpen,
-  Inbox,
-  Plus,
-  Pencil,
-  Settings,
-  Share2,
-  ShoppingBag,
-  Sparkles,
-  Trash2,
-  TriangleAlert,
-} from "lucide-react";
+  IconAlertTriangle,
+  IconArchive,
+  IconArrowRight,
+  IconArrowUpRight,
+  IconBell,
+  IconCheck,
+  IconChevronDown,
+  IconCommand,
+  IconFileText,
+  IconFolderOpen,
+  IconInbox,
+  IconPencil,
+  IconPlus,
+  IconSettings,
+  IconShare,
+  IconShoppingBag,
+  IconSparkles,
+  IconTrash,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import {
   Example,
@@ -121,7 +121,7 @@ function StackedLabel(props: ButtonLabelProps) {
 function StackedLabels() {
   const icon = (
     <ButtonSlot>
-      <FileText />
+      <IconFileText aria-hidden />
     </ButtonSlot>
   );
   return (
@@ -144,7 +144,7 @@ function StackedLabels() {
       </Button>
       <Button $border>
         <ButtonSlot hidden>
-          <FileText />
+          <IconFileText aria-hidden />
         </ButtonSlot>
         <StackedLabel />
       </Button>
@@ -166,7 +166,7 @@ function StackedLabels() {
       </Button>
       <Badge>
         <BadgeSlot>
-          <FileText />
+          <IconFileText aria-hidden />
         </BadgeSlot>
         <BadgeLabel $stack>
           <span>Copy address</span>
@@ -329,7 +329,7 @@ export default function ButtonExamples() {
           <Frame $border $rounded="2xl" $p={5} className="grid justify-items-start gap-3 text-sm">
             <p>Pro plan, $12 per month.</p>
             <Button $lightnessPush>
-              <ButtonSlot><FileText /></ButtonSlot>
+              <ButtonSlot><IconFileText aria-hidden /></ButtonSlot>
               <ButtonLabel>View invoice history</ButtonLabel>
             </Button>
           </Frame>
@@ -344,7 +344,7 @@ export default function ButtonExamples() {
           <p>Pro plan, $12 per month.</p>
           <Button $lightnessPush>
             <ButtonSlot>
-              <FileText />
+              <IconFileText aria-hidden />
             </ButtonSlot>
             <ButtonLabel>View invoice history</ButtonLabel>
           </Button>
@@ -516,7 +516,7 @@ export default function ButtonExamples() {
         code={`
           <Button $lightnessPush $size="xs">
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Add filter</ButtonLabel>
           </Button>
@@ -524,7 +524,7 @@ export default function ButtonExamples() {
       >
         <Button $lightnessPush $size="xs">
           <ButtonSlot>
-            <Plus />
+            <IconPlus aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Add filter</ButtonLabel>
         </Button>
@@ -537,7 +537,7 @@ export default function ButtonExamples() {
           <Button $lightnessPush $size="xl">
             <ButtonLabel>Get started</ButtonLabel>
             <ButtonSlot>
-              <ArrowRight />
+              <IconArrowRight aria-hidden />
             </ButtonSlot>
           </Button>
         `}
@@ -545,7 +545,7 @@ export default function ButtonExamples() {
         <Button $lightnessPush $size="xl">
           <ButtonLabel>Get started</ButtonLabel>
           <ButtonSlot className="rtl:-scale-x-100">
-            <ArrowRight />
+            <IconArrowRight aria-hidden />
           </ButtonSlot>
         </Button>
       </Example>
@@ -623,29 +623,29 @@ export default function ButtonExamples() {
         description="A slot moves away from a round end by a share of its icon size, for an icon whose ink reaches into the corners of its box. A trailing slot with an auto margin keeps the room. An icon alone stays centered, also when a container size hides the label and a floating badge sits between them, but an icon that a count still follows keeps the room. A frame without balanced round ends adds no room."
         code={`
           <Button $lightnessPush $rounded="full">
-            <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+            <ButtonSlot $roundEndInset="md"><IconAlertTriangle aria-hidden /></ButtonSlot>
             <ButtonLabel>Report issue</ButtonLabel>
           </Button>
           <Button $lightnessPush $rounded="full">
             <ButtonLabel>Open file</ButtonLabel>
-            <ButtonSlot $roundEndInset="lg"><FileText /></ButtonSlot>
+            <ButtonSlot $roundEndInset="lg"><IconFileText aria-hidden /></ButtonSlot>
           </Button>
           <Button $lightnessPush $rounded="full">
             <ButtonLabel>Export file</ButtonLabel>
-            <ButtonSlot $mx="auto" $roundEndInset="lg"><FileText /></ButtonSlot>
+            <ButtonSlot $mx="auto" $roundEndInset="lg"><IconFileText aria-hidden /></ButtonSlot>
           </Button>
           <Button $lightnessPush $rounded="full" aria-label="Report issue">
-            <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+            <ButtonSlot $roundEndInset="md"><IconAlertTriangle aria-hidden /></ButtonSlot>
           </Button>
           <div className="@container w-64">
             <Button $lightnessPush $rounded="full">
-              <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+              <ButtonSlot $roundEndInset="md"><IconAlertTriangle aria-hidden /></ButtonSlot>
               <ButtonLabel $show="xs">Report issue</ButtonLabel>
             </Button>
           </div>
           <div className="@container w-64 pt-3">
             <Button $lightnessPush $rounded="full">
-              <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+              <ButtonSlot $roundEndInset="md"><IconAlertTriangle aria-hidden /></ButtonSlot>
               <ButtonSlot $kind="box" $floating>
                 <Badge $kind="solid" $layer="danger">2</Badge>
               </ButtonSlot>
@@ -654,13 +654,13 @@ export default function ButtonExamples() {
           </div>
           <div className="@container w-64">
             <Button $lightnessPush $rounded="full">
-              <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+              <ButtonSlot $roundEndInset="md"><IconAlertTriangle aria-hidden /></ButtonSlot>
               <ButtonLabel $show="xs">Issues</ButtonLabel>
               <ButtonSlot $kind="text">12</ButtonSlot>
             </Button>
           </div>
           <Button $lightnessPush $rounded="lg">
-            <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+            <ButtonSlot $roundEndInset="md"><IconAlertTriangle aria-hidden /></ButtonSlot>
             <ButtonLabel>Report issue</ButtonLabel>
           </Button>
         `}
@@ -668,25 +668,25 @@ export default function ButtonExamples() {
         <div className="grid justify-items-start gap-2">
           <Button $lightnessPush $rounded="full">
             <ButtonSlot $roundEndInset="md">
-              <TriangleAlert />
+              <IconAlertTriangle aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Report issue</ButtonLabel>
           </Button>
           <Button $lightnessPush $rounded="full">
             <ButtonLabel>Open file</ButtonLabel>
             <ButtonSlot $roundEndInset="lg">
-              <FileText />
+              <IconFileText aria-hidden />
             </ButtonSlot>
           </Button>
           <Button $lightnessPush $rounded="full">
             <ButtonLabel>Export file</ButtonLabel>
             <ButtonSlot $mx="auto" $roundEndInset="lg">
-              <FileText />
+              <IconFileText aria-hidden />
             </ButtonSlot>
           </Button>
           <Button $lightnessPush $rounded="full" aria-label="Report issue">
             <ButtonSlot $roundEndInset="md">
-              <TriangleAlert />
+              <IconAlertTriangle aria-hidden />
             </ButtonSlot>
           </Button>
           <div
@@ -696,7 +696,7 @@ export default function ButtonExamples() {
           >
             <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md">
-                <TriangleAlert />
+                <IconAlertTriangle aria-hidden />
               </ButtonSlot>
               <ButtonLabel $show="xs">Report issue</ButtonLabel>
             </Button>
@@ -708,7 +708,7 @@ export default function ButtonExamples() {
           >
             <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md">
-                <TriangleAlert />
+                <IconAlertTriangle aria-hidden />
               </ButtonSlot>
               <ButtonSlot $kind="box" $floating>
                 <Badge $kind="solid" $layer="danger">
@@ -725,7 +725,7 @@ export default function ButtonExamples() {
           >
             <Button $lightnessPush $rounded="full">
               <ButtonSlot $roundEndInset="md">
-                <TriangleAlert />
+                <IconAlertTriangle aria-hidden />
               </ButtonSlot>
               <ButtonLabel $show="xs">Issues</ButtonLabel>
               <ButtonSlot $kind="text">12</ButtonSlot>
@@ -733,7 +733,7 @@ export default function ButtonExamples() {
           </div>
           <Button $lightnessPush $rounded="lg">
             <ButtonSlot $roundEndInset="md">
-              <TriangleAlert />
+              <IconAlertTriangle aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Report issue</ButtonLabel>
           </Button>
@@ -782,14 +782,14 @@ export default function ButtonExamples() {
         code={`
           <Button $lightnessOffset>
             <ButtonSlot>
-              <Settings />
+              <IconSettings aria-hidden />
             </ButtonSlot>
           </Button>
         `}
       >
         <Button aria-label="Settings" $lightnessOffset>
           <ButtonSlot>
-            <Settings />
+            <IconSettings aria-hidden />
           </ButtonSlot>
         </Button>
       </Example>
@@ -801,7 +801,7 @@ export default function ButtonExamples() {
           <Button render={<a />}>
             <ButtonLabel>Documentation</ButtonLabel>
             <ButtonSlot>
-              <ArrowUpRight />
+              <IconArrowUpRight aria-hidden />
             </ButtonSlot>
           </Button>
         `}
@@ -809,7 +809,7 @@ export default function ButtonExamples() {
         <Button render={<a href="#docs" />}>
           <ButtonLabel>Documentation</ButtonLabel>
           <ButtonSlot>
-            <ArrowUpRight />
+            <IconArrowUpRight aria-hidden />
           </ButtonSlot>
         </Button>
       </Example>
@@ -821,7 +821,7 @@ export default function ButtonExamples() {
           <Button $lightnessOffset>
             <ButtonLabel>Sort by</ButtonLabel>
             <ButtonSlot $size="sm">
-              <ChevronDown />
+              <IconChevronDown aria-hidden />
             </ButtonSlot>
           </Button>
         `}
@@ -829,7 +829,7 @@ export default function ButtonExamples() {
         <Button $lightnessOffset>
           <ButtonLabel>Sort by</ButtonLabel>
           <ButtonSlot $size="sm">
-            <ChevronDown />
+            <IconChevronDown aria-hidden />
           </ButtonSlot>
         </Button>
       </Example>
@@ -840,7 +840,7 @@ export default function ButtonExamples() {
         code={`
           <Button $lightnessOffset>
             <ButtonSlot $size="2xl">
-              <FolderOpen />
+              <IconFolderOpen aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Open folder</ButtonLabel>
           </Button>
@@ -848,7 +848,7 @@ export default function ButtonExamples() {
       >
         <Button $lightnessOffset>
           <ButtonSlot $size="2xl">
-            <FolderOpen />
+            <IconFolderOpen aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Open folder</ButtonLabel>
         </Button>
@@ -861,7 +861,7 @@ export default function ButtonExamples() {
           <Button $lightnessOffset>
             <ButtonLabel>Filter</ButtonLabel>
             <ButtonSlot $mx="closeGap">
-              <ChevronDown />
+              <IconChevronDown aria-hidden />
             </ButtonSlot>
           </Button>
         `}
@@ -869,7 +869,7 @@ export default function ButtonExamples() {
         <Button $lightnessOffset>
           <ButtonLabel>Filter</ButtonLabel>
           <ButtonSlot $mx="closeGap">
-            <ChevronDown />
+            <IconChevronDown aria-hidden />
           </ButtonSlot>
         </Button>
       </Example>
@@ -880,7 +880,7 @@ export default function ButtonExamples() {
         code={`
           <Button $lightnessOffset>
             <ButtonSlot $size="xl" $layer="brand" $mix={20}>
-              <Share2 />
+              <IconShare aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Share</ButtonLabel>
           </Button>
@@ -888,7 +888,7 @@ export default function ButtonExamples() {
       >
         <Button $lightnessOffset>
           <ButtonSlot $size="xl" $layer="brand" $mix={20}>
-            <Share2 />
+            <IconShare aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Share</ButtonLabel>
         </Button>
@@ -1144,13 +1144,13 @@ export default function ButtonExamples() {
         code={`
           <div className="@container w-64">
             <Button $px="lg" $border>
-              <ButtonSlot><Inbox /></ButtonSlot>
+              <ButtonSlot><IconInbox aria-hidden /></ButtonSlot>
               <ButtonLabel $show="xs">Inbox</ButtonLabel>
               <ButtonSlot $kind="text">12</ButtonSlot>
             </Button>
           </div>
           <Button $px="lg" $border>
-            <ButtonSlot><Archive /></ButtonSlot>
+            <ButtonSlot><IconArchive aria-hidden /></ButtonSlot>
             <ButtonLabel $show={false}>Archive</ButtonLabel>
           </Button>
         `}
@@ -1163,7 +1163,7 @@ export default function ButtonExamples() {
           >
             <Button $px="lg" $border>
               <ButtonSlot>
-                <Inbox />
+                <IconInbox aria-hidden />
               </ButtonSlot>
               <ButtonLabel $show="xs">Inbox</ButtonLabel>
               <ButtonSlot $kind="text">12</ButtonSlot>
@@ -1176,7 +1176,7 @@ export default function ButtonExamples() {
           >
             <Button $px="lg" $border>
               <ButtonSlot>
-                <Inbox />
+                <IconInbox aria-hidden />
               </ButtonSlot>
               <ButtonLabel $show="xs">Inbox</ButtonLabel>
               <ButtonSlot $kind="text">12</ButtonSlot>
@@ -1184,7 +1184,7 @@ export default function ButtonExamples() {
           </div>
           <Button $px="lg" $border>
             <ButtonSlot>
-              <Archive />
+              <IconArchive aria-hidden />
             </ButtonSlot>
             <ButtonLabel $show={false}>Archive</ButtonLabel>
           </Button>
@@ -1281,7 +1281,7 @@ export default function ButtonExamples() {
             <ButtonLabel>Search</ButtonLabel>
             <ButtonSlot $kind="text">
               <Kbd>
-                <Command />K
+                <IconCommand aria-hidden />K
               </Kbd>
             </ButtonSlot>
           </Button>
@@ -1291,7 +1291,7 @@ export default function ButtonExamples() {
           <ButtonLabel>Search</ButtonLabel>
           <ButtonSlot $kind="text">
             <Kbd>
-              <Command />K
+              <IconCommand aria-hidden />K
             </Kbd>
           </ButtonSlot>
         </Button>
@@ -1423,9 +1423,9 @@ export default function ButtonExamples() {
             </ButtonSlot>
           </Button>
           <Button aria-label="Shared folder" $rounded="full" $lightnessPush>
-            <ButtonSlot><FolderOpen /></ButtonSlot>
+            <ButtonSlot><IconFolderOpen aria-hidden /></ButtonSlot>
             <ButtonSlot $floating="bottom-end" $layer="success" aria-hidden>
-              <Check />
+              <IconCheck />
             </ButtonSlot>
           </Button>
         `}
@@ -1434,10 +1434,10 @@ export default function ButtonExamples() {
         <div className="flex items-start gap-6 p-3">
           <Button aria-label="Shared folder" $rounded="full" $lightnessPush>
             <ButtonSlot>
-              <FolderOpen />
+              <IconFolderOpen aria-hidden />
             </ButtonSlot>
             <ButtonSlot $floating="bottom-end" $layer="success" aria-hidden>
-              <Check />
+              <IconCheck />
             </ButtonSlot>
           </Button>
           <Button
@@ -1447,10 +1447,10 @@ export default function ButtonExamples() {
             className="text-sm"
           >
             <ButtonSlot>
-              <Inbox />
+              <IconInbox aria-hidden />
             </ButtonSlot>
             <ButtonSlot $floating="bottom" $layer="success" aria-hidden>
-              <Check />
+              <IconCheck />
             </ButtonSlot>
           </Button>
         </div>
@@ -1490,7 +1490,7 @@ export default function ButtonExamples() {
         code={`
           <Button aria-label="Notifications, 3 unread">
             <ButtonSlot className="relative">
-              <Bell />
+              <IconBell aria-hidden />
               <ButtonSlot $kind="box" $floating aria-hidden>
                 <Badge $kind="solid" $layer="danger" $round>3</Badge>
               </ButtonSlot>
@@ -1498,7 +1498,7 @@ export default function ButtonExamples() {
           </Button>
           <Button aria-label="Inbox, 12 unread">
             <ButtonSlot className="relative">
-              <Inbox />
+              <IconInbox aria-hidden />
               <ButtonSlot $kind="box" $floating aria-hidden>
                 <Badge $kind="solid" $round>12</Badge>
               </ButtonSlot>
@@ -1510,7 +1510,7 @@ export default function ButtonExamples() {
         <div className="flex flex-wrap gap-3 pt-2">
           <Button aria-label="Notifications, 3 unread">
             <ButtonSlot className="relative">
-              <Bell />
+              <IconBell aria-hidden />
               <ButtonSlot $kind="box" $floating aria-hidden>
                 <Badge $kind="solid" $layer="danger" $round>
                   3
@@ -1520,7 +1520,7 @@ export default function ButtonExamples() {
           </Button>
           <Button aria-label="Inbox, 12 unread">
             <ButtonSlot className="relative">
-              <Inbox />
+              <IconInbox aria-hidden />
               <ButtonSlot $kind="box" $floating aria-hidden>
                 <Badge $kind="solid" $round>
                   12
@@ -1537,9 +1537,9 @@ export default function ButtonExamples() {
         description="An icon tile that is a button, with a pencil mark on its bottom-end corner. The mark paints its own surface, so its icon sits inside it, and aria-label names the button."
         code={`
           <Button aria-label="Change the icon" $layer="brand" $hue="orange" $rounded="xl" $p={3.5}>
-            <ButtonSlot className="text-4xl"><ShoppingBag /></ButtonSlot>
+            <ButtonSlot className="text-4xl"><IconShoppingBag aria-hidden /></ButtonSlot>
             <ButtonSlot $floating="bottom-end" $size="xl" aria-hidden className="text-sm">
-              <Pencil />
+              <IconPencil />
             </ButtonSlot>
           </Button>
         `}
@@ -1553,7 +1553,7 @@ export default function ButtonExamples() {
             $p={3.5}
           >
             <ButtonSlot className="text-4xl">
-              <ShoppingBag />
+              <IconShoppingBag aria-hidden />
             </ButtonSlot>
             <ButtonSlot
               $floating="bottom-end"
@@ -1561,7 +1561,7 @@ export default function ButtonExamples() {
               aria-hidden
               className="text-sm"
             >
-              <Pencil />
+              <IconPencil />
             </ButtonSlot>
           </Button>
         </div>
@@ -1610,7 +1610,7 @@ export default function ButtonExamples() {
         code={`
           <Button $lightnessOffset $rounded="xl" $p={3}>
             <ButtonSlot>
-              <FolderOpen />
+              <IconFolderOpen aria-hidden />
             </ButtonSlot>
             <ButtonContent>
               <ButtonLabel>Recent projects</ButtonLabel>
@@ -1626,7 +1626,7 @@ export default function ButtonExamples() {
           className="max-w-96 justify-start text-start"
         >
           <ButtonSlot>
-            <FolderOpen />
+            <IconFolderOpen aria-hidden />
           </ButtonSlot>
           <ButtonContent>
             <ButtonLabel>Recent projects</ButtonLabel>
@@ -1672,7 +1672,7 @@ export default function ButtonExamples() {
         code={`
           <Button disabled>
             <ButtonSlot>
-              <Trash />
+              <IconTrash aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Delete</ButtonLabel>
             <ButtonSlot $kind="box">
@@ -1683,7 +1683,7 @@ export default function ButtonExamples() {
       >
         <Button disabled>
           <ButtonSlot>
-            <Trash2 />
+            <IconTrash aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Delete</ButtonLabel>
           <ButtonSlot $kind="box">
@@ -3191,21 +3191,21 @@ export default function ButtonExamples() {
         description="$ink dims the label and the slots together, because the ink inherits into the slots. A badge only dims down to its own readable floor. The button returns to full strength under the pointer through its $hoverInk default, unless that default is cleared."
         code={`
           <Button $ink={60}>
-            <ButtonSlot><Share2 /></ButtonSlot>
+            <ButtonSlot><IconShare aria-hidden /></ButtonSlot>
             <ButtonLabel>Share</ButtonLabel>
             <ButtonSlot $kind="box">
               <Badge $kind="solid">9</Badge>
             </ButtonSlot>
           </Button>
           <Button $ink={60} $hoverInk={false}>
-            <ButtonSlot><Share2 /></ButtonSlot>
+            <ButtonSlot><IconShare aria-hidden /></ButtonSlot>
             <ButtonLabel>Stay dim</ButtonLabel>
           </Button>
         `}
       >
         <Button $ink={60}>
           <ButtonSlot>
-            <Share2 />
+            <IconShare aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Share</ButtonLabel>
           <ButtonSlot $kind="box">
@@ -3214,7 +3214,7 @@ export default function ButtonExamples() {
         </Button>
         <Button $ink={60} $hoverInk={false}>
           <ButtonSlot>
-            <Share2 />
+            <IconShare aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Stay dim</ButtonLabel>
         </Button>
@@ -3229,13 +3229,13 @@ export default function ButtonExamples() {
             <ButtonLabel>Plan</ButtonLabel>
             <Badge $layer="brand">
               <BadgeSlot $kind="box"><Avatar>A</Avatar></BadgeSlot>
-              <BadgeSlot><Sparkles /></BadgeSlot>
+              <BadgeSlot><IconSparkles aria-hidden /></BadgeSlot>
               <BadgeLabel>New</BadgeLabel>
             </Badge>
           </Button>
           <Button disabled $lightnessOffset>
             <ButtonSlot $size="xl" $layer="brand" $mix={20}>
-              <Share2 />
+              <IconShare aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Share</ButtonLabel>
           </Button>
@@ -3253,14 +3253,14 @@ export default function ButtonExamples() {
               <Avatar>A</Avatar>
             </BadgeSlot>
             <BadgeSlot>
-              <Sparkles />
+              <IconSparkles aria-hidden />
             </BadgeSlot>
             <BadgeLabel>New</BadgeLabel>
           </Badge>
         </Button>
         <Button disabled $lightnessOffset>
           <ButtonSlot $size="xl" $layer="brand" $mix={20}>
-            <Share2 />
+            <IconShare aria-hidden />
           </ButtonSlot>
           <ButtonLabel>Share</ButtonLabel>
         </Button>
@@ -3434,7 +3434,7 @@ export default function ButtonExamples() {
         description="Beyond the default padding, the gaps in the row grow by half as much as the padding, so the icon and the count stay with the label. In the last button, only the padding above and below is larger, and the lines keep their small gap."
         code={`
           <Button $border $p={4}>
-            <ButtonSlot><FileText /></ButtonSlot>
+            <ButtonSlot><IconFileText aria-hidden /></ButtonSlot>
             <ButtonLabel>Drafts</ButtonLabel>
             <ButtonSlot $kind="text">12</ButtonSlot>
           </Button>
@@ -3444,7 +3444,7 @@ export default function ButtonExamples() {
           {[2, 4, 6].map((padding) => (
             <Button key={padding} $border $p={padding}>
               <ButtonSlot>
-                <FileText />
+                <IconFileText aria-hidden />
               </ButtonSlot>
               <ButtonLabel>Drafts</ButtonLabel>
               <ButtonSlot $kind="text">12</ButtonSlot>
@@ -3465,7 +3465,7 @@ export default function ButtonExamples() {
         description="The longer text sets the width of each label. Around the shorter text, the spaces grow in proportion until the gap is as wide as the icon. From there, the text moves toward the middle."
         code={`
           <Button $border>
-            <ButtonSlot><FileText /></ButtonSlot>
+            <ButtonSlot><IconFileText aria-hidden /></ButtonSlot>
             <ButtonLabel $stack>
               <span data-show={!copied}>Copy address</span>
               <span data-show={copied}>Copied</span>

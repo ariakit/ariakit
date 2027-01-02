@@ -8,7 +8,7 @@ import {
   Heading,
   HeadingLevel,
 } from "@ariakit/ui/components/heading.ariakit.react";
-import { FingerprintIcon, MailIcon } from "lucide-react";
+import { IconFingerprint, IconMail } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 
 function GoogleIcon() {
@@ -69,8 +69,12 @@ export default function Example() {
       </HeadingLevel>
       <div className="flex flex-col gap-2">
         <SignInButton icon={<GoogleIcon />}>Continue with Google</SignInButton>
-        <SignInButton icon={<FingerprintIcon />}>Use a passkey</SignInButton>
-        <SignInButton icon={<MailIcon />}>Email me a link</SignInButton>
+        <SignInButton icon={<IconFingerprint aria-hidden />}>
+          Use a passkey
+        </SignInButton>
+        <SignInButton icon={<IconMail aria-hidden />}>
+          Email me a link
+        </SignInButton>
       </div>
     </Frame>
   );

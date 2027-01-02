@@ -14,7 +14,7 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import type { button } from "@ariakit/ui/styles/button";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { IconArrowDown, IconArrowRight } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Crosshair } from "#app/components/crosshair.react.tsx";
 import { getDocumentProps } from "#app/lib/paths.ts";
@@ -26,7 +26,7 @@ export interface ArrowLinkProps extends ButtonProps {
 
 /** A button that goes to another page, or down to a part of this one. */
 export function ArrowLink({ href, children, ...props }: ArrowLinkProps) {
-  const Arrow = href.startsWith("#") ? ArrowDown : ArrowRight;
+  const Arrow = href.startsWith("#") ? IconArrowDown : IconArrowRight;
   return (
     <Button<typeof button>
       $rounded="lg"
@@ -38,7 +38,7 @@ export function ArrowLink({ href, children, ...props }: ArrowLinkProps) {
     >
       <ButtonLabel>{children}</ButtonLabel>
       <ButtonSlot>
-        <Arrow />
+        <Arrow aria-hidden />
       </ButtonSlot>
     </Button>
   );

@@ -12,6 +12,7 @@ import { CopyButton } from "@ariakit/ui/components/copy-button.ariakit.react";
 import { Scroller } from "@ariakit/ui/components/scroller.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { isObject } from "@ariakit/utils";
+import { IconCode, IconTerminal2 } from "@tabler/icons-react";
 import {
   focusManager,
   QueryClient,
@@ -21,7 +22,6 @@ import {
 } from "@tanstack/react-query";
 import type { NamesAnswer } from "ariakit/protocol";
 import { cx } from "clava";
-import { CodeXmlIcon, SquareTerminalIcon } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import {
   useEffect,
@@ -467,7 +467,7 @@ interface CodeProps {
 function Code({ code, sectionId, headingLevel }: CodeProps) {
   const labelId = useId();
   const partProps = {
-    icon: <CodeXmlIcon />,
+    icon: <IconCode aria-hidden />,
     title: "Code",
     titleId: labelId,
     headingLevel,
@@ -899,7 +899,7 @@ function PanelContent({
           </div>
           {addable && (
             <Part
-              icon={<SquareTerminalIcon />}
+              icon={<IconTerminal2 aria-hidden />}
               title="Command line"
               headingLevel={headingLevel}
               description="Adds the example with its components, and installs their packages."

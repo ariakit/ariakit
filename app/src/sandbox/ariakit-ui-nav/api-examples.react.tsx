@@ -21,7 +21,7 @@ import {
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import { nav, navLink, navLinkBar } from "@ariakit/ui/styles/nav";
-import { Star } from "lucide-react";
+import { IconStar } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 
 function BrandBar() {
@@ -43,7 +43,7 @@ export function BarForms() {
       <Nav aria-label="Bar overrides" $p={3} bar={bars}>
         <NavLink href="#default" aria-current="true">
           <NavSlot>
-            <Star />
+            <IconStar aria-hidden />
           </NavSlot>
           Default bar
         </NavLink>

@@ -21,7 +21,7 @@ import {
   ComboboxPopover,
   ComboboxProvider,
 } from "@ariakit/ui/components/combobox.ariakit.react";
-import { PlaneIcon } from "lucide-react";
+import { IconPlane } from "@tabler/icons-react";
 import { useAnatomyPopup } from "../anatomy-popup.ts";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
@@ -131,7 +131,7 @@ export default function ComboboxFieldAnatomyFigure() {
                 data-part={index === 1 ? "ComboboxItem" : undefined}
               >
                 <ComboboxItemSlot data-part={getName("ComboboxItemSlot")}>
-                  <PlaneIcon />
+                  <IconPlane aria-hidden />
                 </ComboboxItemSlot>
                 <ComboboxItemContent>
                   <ComboboxItemLabel data-part={getName("ComboboxItemLabel")}>

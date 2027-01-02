@@ -221,8 +221,8 @@ export interface ListItemProps
  * </List>
  * @example
  * <List $marker="icon" $markerSize={8} $guide>
- *   <ListItem icon={<GitCommitIcon />}>Pushed a commit</ListItem>
- *   <ListItem icon={<TagIcon />}>Added a tag</ListItem>
+ *   <ListItem icon={<IconGitCommit aria-hidden />}>Pushed a commit</ListItem>
+ *   <ListItem icon={<IconTag aria-hidden />}>Added a tag</ListItem>
  * </List>
  * @example
  * <List $marker="box" $markerSpan={2} $guide>

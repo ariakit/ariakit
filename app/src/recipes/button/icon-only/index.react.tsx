@@ -17,13 +17,13 @@ import {
 import { Separator } from "@ariakit/ui/components/separator.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
 import {
-  ArchiveIcon,
-  BellIcon,
-  PencilIcon,
-  ReplyIcon,
-  SearchIcon,
-  Trash2Icon,
-} from "lucide-react";
+  IconArchive,
+  IconArrowBackUp,
+  IconBell,
+  IconPencil,
+  IconSearch,
+  IconTrash,
+} from "@tabler/icons-react";
 import { getPhoto } from "../../photos.ts";
 
 interface IconButtonProps extends Omit<ButtonProps, "recipe"> {
@@ -56,7 +56,7 @@ export default function Example() {
         <div className="flex gap-2">
           <IconButton label="Search" $lightnessPush $rounded="full">
             <ButtonSlot>
-              <SearchIcon />
+              <IconSearch aria-hidden />
             </ButtonSlot>
           </IconButton>
           <IconButton
@@ -65,7 +65,7 @@ export default function Example() {
             $rounded="full"
           >
             <ButtonSlot>
-              <BellIcon />
+              <IconBell aria-hidden />
             </ButtonSlot>
             <ButtonSlot $kind="box" $floating aria-hidden>
               <Badge $kind="solid" $layer="danger" $round>
@@ -75,7 +75,7 @@ export default function Example() {
           </IconButton>
           <IconButton label="New message" $layer="brand" $rounded="full">
             <ButtonSlot>
-              <PencilIcon />
+              <IconPencil aria-hidden />
             </ButtonSlot>
           </IconButton>
         </div>
@@ -99,17 +99,17 @@ export default function Example() {
           <div className="-me-2.5 flex">
             <IconButton label="Reply">
               <ButtonSlot>
-                <ReplyIcon />
+                <IconArrowBackUp aria-hidden />
               </ButtonSlot>
             </IconButton>
             <IconButton label="Archive">
               <ButtonSlot>
-                <ArchiveIcon />
+                <IconArchive aria-hidden />
               </ButtonSlot>
             </IconButton>
             <IconButton label="Delete">
               <ButtonSlot>
-                <Trash2Icon />
+                <IconTrash aria-hidden />
               </ButtonSlot>
             </IconButton>
           </div>

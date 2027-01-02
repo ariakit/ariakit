@@ -1,5 +1,5 @@
 import { getWindow } from "@ariakit/utils";
-import { CheckIcon, CopyIcon, XIcon } from "lucide-react";
+import { IconCheck, IconCopy, IconX } from "@tabler/icons-react";
 import * as React from "react";
 import { hasContent } from "../react-utils/create-render.react.ts";
 import type {
@@ -184,9 +184,9 @@ export function CopyButtonIcon(props: CopyButtonIconProps) {
   const { shown, failed } = React.useContext(CopyButtonContext);
   return (
     <ButtonSlot aria-hidden {...props} $stack>
-      <CopyIcon data-show={!shown} />
-      <CheckIcon data-show={shown && !failed} />
-      <XIcon data-show={shown && failed} />
+      <IconCopy data-show={!shown} />
+      <IconCheck data-show={shown && !failed} />
+      <IconX data-show={shown && failed} />
     </ButtonSlot>
   );
 }

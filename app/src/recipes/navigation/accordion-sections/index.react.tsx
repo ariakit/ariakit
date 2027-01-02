@@ -29,7 +29,7 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import { Hexagon } from "lucide-react";
+import { IconHexagon } from "@tabler/icons-react";
 import { useState } from "react";
 import { useLocation } from "react-router";
 import { ExampleRouter, RouterNavLink } from "../router.react.tsx";
@@ -98,7 +98,7 @@ function Site() {
         <ShellStart>
           <SlotFrame $p={2} className="font-semibold">
             <SlotFrameSlot $size="lg" aria-hidden>
-              <Hexagon strokeWidth={1.5} />
+              <IconHexagon stroke={1.5} />
             </SlotFrameSlot>
             <SlotFrameText>Acme UI</SlotFrameText>
           </SlotFrame>

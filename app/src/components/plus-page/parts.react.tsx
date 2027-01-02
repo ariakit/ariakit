@@ -18,8 +18,8 @@ import {
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import type { button } from "@ariakit/ui/styles/button";
+import { IconArrowRight } from "@tabler/icons-react";
 import { cx } from "clava";
-import { ArrowRight } from "lucide-react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { CrosshairBoxProps } from "#app/components/crosshair.react.tsx";
@@ -127,7 +127,7 @@ export function PageButton({
       <ButtonLabel>{children}</ButtonLabel>
       {arrow && (
         <ButtonSlot>
-          <ArrowRight />
+          <IconArrowRight aria-hidden />
         </ButtonSlot>
       )}
     </Button>

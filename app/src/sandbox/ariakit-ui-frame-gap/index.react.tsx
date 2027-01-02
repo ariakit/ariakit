@@ -16,7 +16,7 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import type { FrameProps } from "@ariakit/ui/components/frame.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { ChevronDown, Plus } from "lucide-react";
+import { IconChevronDown, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import {
   Example,
@@ -90,27 +90,27 @@ export default function FrameGapExamples() {
         description="A length is the gap next to slots and text alike. An icon at an end moves into the side padding, but its side that faces the label or another icon keeps the gap."
         code={`
           <Button $p="8px" $px="24px" $gap="16px">
-            <ButtonSlot><Plus /></ButtonSlot>
+            <ButtonSlot><IconPlus aria-hidden /></ButtonSlot>
             <ButtonLabel>Add item</ButtonLabel>
           </Button>
           <Button $p="8px" $px="24px" $gap={0}>…</Button>
           <Button $p="8px" $px="24px" $gap="4px">
-            <ButtonSlot><Plus /></ButtonSlot>
-            <ButtonSlot><ChevronDown /></ButtonSlot>
+            <ButtonSlot><IconPlus aria-hidden /></ButtonSlot>
+            <ButtonSlot><IconChevronDown aria-hidden /></ButtonSlot>
           </Button>
           <Button $p="8px" $px="24px" $gap="4px">
-            <ButtonSlot><Plus /></ButtonSlot>
+            <ButtonSlot><IconPlus aria-hidden /></ButtonSlot>
             <ButtonLabel $show={false}>Add</ButtonLabel>
-            <ButtonSlot><ChevronDown /></ButtonSlot>
+            <ButtonSlot><IconChevronDown aria-hidden /></ButtonSlot>
           </Button>
           <div className="@container w-64">
             <Button $p="8px" $px="24px" $gap="4px">
-              <ButtonSlot><Plus /></ButtonSlot>
+              <ButtonSlot><IconPlus aria-hidden /></ButtonSlot>
               <ButtonLabel $show="xs">Add</ButtonLabel>
-              <ButtonSlot><ChevronDown /></ButtonSlot>
+              <ButtonSlot><IconChevronDown aria-hidden /></ButtonSlot>
             </Button>
             <Button $p="8px" $px="24px" $gap="4px">
-              <ButtonSlot><Plus /></ButtonSlot>
+              <ButtonSlot><IconPlus aria-hidden /></ButtonSlot>
               <ButtonLabel $show={false}>New</ButtonLabel>
               <ButtonLabel $show="xs">Add</ButtonLabel>
             </Button>
@@ -119,7 +119,7 @@ export default function FrameGapExamples() {
             <Button $p="8px" $px="24px" $gap="16px">
               <ButtonLabel $show="xs">Add</ButtonLabel>
               <ButtonLabel $show="sm">item</ButtonLabel>
-              <ButtonSlot><ChevronDown /></ButtonSlot>
+              <ButtonSlot><IconChevronDown aria-hidden /></ButtonSlot>
             </Button>
           </div>
         `}
@@ -128,42 +128,42 @@ export default function FrameGapExamples() {
           {(["16px", 0] as const).map((gap) => (
             <Button key={gap} $p="8px" $px="24px" $gap={gap} $border>
               <ButtonSlot>
-                <Plus />
+                <IconPlus aria-hidden />
               </ButtonSlot>
               <ButtonLabel>Add item</ButtonLabel>
             </Button>
           ))}
           <Button aria-label="Add" $p="8px" $px="24px" $gap="4px" $border>
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
             <ButtonSlot>
-              <ChevronDown />
+              <IconChevronDown aria-hidden />
             </ButtonSlot>
           </Button>
           <Button $p="8px" $px="24px" $gap="4px" $border>
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
             <ButtonLabel $show={false}>Add</ButtonLabel>
             <ButtonSlot>
-              <ChevronDown />
+              <IconChevronDown aria-hidden />
             </ButtonSlot>
           </Button>
           {/* The container is narrower than xs, so the labels hide. */}
           <div className="@container flex w-64 flex-wrap gap-4">
             <Button $p="8px" $px="24px" $gap="4px" $border>
               <ButtonSlot>
-                <Plus />
+                <IconPlus aria-hidden />
               </ButtonSlot>
               <ButtonLabel $show="xs">Add</ButtonLabel>
               <ButtonSlot>
-                <ChevronDown />
+                <IconChevronDown aria-hidden />
               </ButtonSlot>
             </Button>
             <Button $p="8px" $px="24px" $gap="4px" $border>
               <ButtonSlot>
-                <Plus />
+                <IconPlus aria-hidden />
               </ButtonSlot>
               <ButtonLabel $show={false}>New</ButtonLabel>
               <ButtonLabel $show="xs">Add</ButtonLabel>
@@ -176,7 +176,7 @@ export default function FrameGapExamples() {
               <ButtonLabel $show="xs">Add</ButtonLabel>
               <ButtonLabel $show="sm">item</ButtonLabel>
               <ButtonSlot>
-                <ChevronDown />
+                <IconChevronDown aria-hidden />
               </ButtonSlot>
             </Button>
           </div>

@@ -15,25 +15,28 @@ import {
 } from "@ariakit/ui/components/combobox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
-  CircleCheckIcon,
-  CircleDashedIcon,
-  CircleDotIcon,
-  CircleIcon,
-  UserIcon,
-} from "lucide-react";
+  IconCircle,
+  IconCircleCheck,
+  IconCircleDashed,
+  IconCircleDot,
+  IconUser,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
 const statuses = [
-  { name: "Backlog", icon: <CircleDashedIcon className="ak-ink-60" /> },
-  { name: "To do", icon: <CircleIcon /> },
+  {
+    name: "Backlog",
+    icon: <IconCircleDashed aria-hidden className="ak-ink-60" />,
+  },
+  { name: "To do", icon: <IconCircle aria-hidden /> },
   {
     name: "In progress",
-    icon: <CircleDotIcon className="ak-text ak-text-warning" />,
+    icon: <IconCircleDot aria-hidden className="ak-text ak-text-warning" />,
   },
   {
     name: "Done",
-    icon: <CircleCheckIcon className="ak-text ak-text-success" />,
+    icon: <IconCircleCheck aria-hidden className="ak-text ak-text-success" />,
   },
 ];
 
@@ -83,7 +86,7 @@ function PersonAvatar({ name }: { name: string }) {
   return (
     <Avatar aria-hidden $layer={person?.hue && "brand"} $hue={person?.hue}>
       {person?.photo && <AvatarImage {...getPhoto(person.photo, 32)} alt="" />}
-      <AvatarFallback>{person?.initials ?? <UserIcon />}</AvatarFallback>
+      <AvatarFallback>{person?.initials ?? <IconUser />}</AvatarFallback>
     </Avatar>
   );
 }

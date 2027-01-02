@@ -27,8 +27,8 @@ This is the `$stack` variant of `ButtonLabel` and `ButtonSlot`. Use it in your o
 ```tsx
 <Button onClick={save}>
   <ButtonSlot $stack>
-    <SaveIcon data-show={!saved} />
-    <CheckIcon data-show={saved} />
+    <IconDeviceFloppy aria-hidden data-show={!saved} />
+    <IconCheck aria-hidden data-show={saved} />
   </ButtonSlot>
   <ButtonLabel $stack>
     <span data-show={!saved}>Save changes</span>

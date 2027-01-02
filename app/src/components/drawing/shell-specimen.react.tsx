@@ -21,8 +21,8 @@ import {
   ShellSidebarBody,
   ShellStart,
 } from "@ariakit/ui/components/shell.ariakit.react";
+import { IconHexagon, IconLayoutSidebar } from "@tabler/icons-react";
 import { cx } from "clava";
-import { Hexagon, PanelLeft } from "lucide-react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { useState } from "react";
 
@@ -143,11 +143,11 @@ export function ShellSpecimen({
             onClick={() => onNavigationChange(!navigation)}
           >
             <ButtonSlot>
-              <PanelLeft />
+              <IconLayoutSidebar aria-hidden />
             </ButtonSlot>
           </Button>
           <span className="flex items-center gap-2 font-semibold">
-            <Hexagon aria-hidden strokeWidth={1.5} className="size-5" />
+            <IconHexagon aria-hidden stroke={1.5} className="size-5" />
             Acme Docs
           </span>
         </ShellStart>

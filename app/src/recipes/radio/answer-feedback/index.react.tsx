@@ -12,7 +12,7 @@ import {
   RadioGroup,
   RadioList,
 } from "@ariakit/ui/components/radio.ariakit.react";
-import { CircleCheck } from "lucide-react";
+import { IconCircleCheck } from "@tabler/icons-react";
 import { useState } from "react";
 
 const options = [
@@ -95,7 +95,7 @@ export default function Example() {
             >
               {/* The icon matches the size and first-line position of the
                   error icon. */}
-              <CircleCheck
+              <IconCircleCheck
                 aria-hidden
                 className="mt-[calc((1lh-1.125em)/2)] size-[1.125em] shrink-0"
               />

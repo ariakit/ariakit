@@ -35,20 +35,20 @@ import {
 } from "@ariakit/ui/components/shell.ariakit.react";
 import { TextFrame } from "@ariakit/ui/components/text-frame.ariakit.react";
 import {
-  Check,
-  Frame as FrameIcon,
-  Hand,
-  Image as ImageIcon,
-  MousePointer2,
-  PanelLeft,
-  PanelRight,
-  Pen,
-  Play,
-  Share2,
-  Square,
-  Type,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+  IconBallpen,
+  IconCheck,
+  IconFrame,
+  IconHandStop,
+  IconLayoutSidebar,
+  IconLayoutSidebarRight,
+  IconPhoto,
+  IconPlayerPlay,
+  IconPointer,
+  IconShare,
+  IconSquare,
+  IconTypography,
+} from "@tabler/icons-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import { useId, useState } from "react";
 import { getPhoto } from "../../photos.ts";
 
@@ -58,7 +58,7 @@ type ToolId = "move" | "frame" | "rectangle" | "text" | "pen" | "hand";
 interface Layer {
   id: string;
   name: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
   x: number;
   y: number;
   width: number;
@@ -69,7 +69,7 @@ interface Layer {
 interface Tool {
   id: ToolId;
   label: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
 }
 
 const selectedClass =
@@ -102,7 +102,7 @@ export default function Example() {
               onClick={() => setLayersOpen(!layersOpen)}
             >
               <ButtonSlot>
-                <PanelLeft />
+                <IconLayoutSidebar aria-hidden />
               </ButtonSlot>
             </Button>
             <ak.Heading className="truncate font-medium">
@@ -138,13 +138,13 @@ export default function Example() {
         <ShellEnd>
           <Button>
             <ButtonSlot>
-              <Share2 />
+              <IconShare aria-hidden />
             </ButtonSlot>
             <ButtonLabel>Share</ButtonLabel>
           </Button>
           <Button aria-label="Play prototype">
             <ButtonSlot>
-              <Play />
+              <IconPlayerPlay aria-hidden />
             </ButtonSlot>
           </Button>
           <Button
@@ -155,7 +155,7 @@ export default function Example() {
             onClick={() => setPropertiesOpen(!propertiesOpen)}
           >
             <ButtonSlot>
-              <PanelRight />
+              <IconLayoutSidebarRight aria-hidden />
             </ButtonSlot>
           </Button>
         </ShellEnd>
@@ -363,7 +363,7 @@ export default function Example() {
                   render={<Button $selectedOffset={2} />}
                 >
                   <ButtonSlot>
-                    <item.icon />
+                    <item.icon aria-hidden />
                   </ButtonSlot>
                 </ak.Radio>
               ))}
@@ -384,7 +384,7 @@ export default function Example() {
         <ShellEnd>
           <Badge $layer="success">
             <BadgeSlot aria-hidden>
-              <Check />
+              <IconCheck />
             </BadgeSlot>
             <BadgeLabel>Saved</BadgeLabel>
           </Badge>
@@ -401,19 +401,19 @@ const modes: { id: Mode; label: string }[] = [
 ];
 
 const tools: Tool[] = [
-  { id: "move", label: "Move", icon: MousePointer2 },
-  { id: "frame", label: "Frame", icon: FrameIcon },
-  { id: "rectangle", label: "Rectangle", icon: Square },
-  { id: "text", label: "Text", icon: Type },
-  { id: "pen", label: "Pen", icon: Pen },
-  { id: "hand", label: "Hand", icon: Hand },
+  { id: "move", label: "Move", icon: IconPointer },
+  { id: "frame", label: "Frame", icon: IconFrame },
+  { id: "rectangle", label: "Rectangle", icon: IconSquare },
+  { id: "text", label: "Text", icon: IconTypography },
+  { id: "pen", label: "Pen", icon: IconBallpen },
+  { id: "hand", label: "Hand", icon: IconHandStop },
 ];
 
 const layers: Layer[] = [
   {
     id: "navbar",
     name: "Navbar",
-    icon: FrameIcon,
+    icon: IconFrame,
     x: 0,
     y: 0,
     width: 1440,
@@ -423,7 +423,7 @@ const layers: Layer[] = [
   {
     id: "headline",
     name: "Headline",
-    icon: Type,
+    icon: IconTypography,
     x: 96,
     y: 168,
     width: 640,
@@ -433,7 +433,7 @@ const layers: Layer[] = [
   {
     id: "subcopy",
     name: "Subcopy",
-    icon: Type,
+    icon: IconTypography,
     x: 96,
     y: 312,
     width: 480,
@@ -443,7 +443,7 @@ const layers: Layer[] = [
   {
     id: "button",
     name: "Shop button",
-    icon: Square,
+    icon: IconSquare,
     x: 96,
     y: 400,
     width: 168,
@@ -453,7 +453,7 @@ const layers: Layer[] = [
   {
     id: "image",
     name: "Hero image",
-    icon: ImageIcon,
+    icon: IconPhoto,
     x: 720,
     y: 120,
     width: 624,
@@ -463,7 +463,7 @@ const layers: Layer[] = [
   {
     id: "features",
     name: "Feature cards",
-    icon: FrameIcon,
+    icon: IconFrame,
     x: 96,
     y: 520,
     width: 1248,

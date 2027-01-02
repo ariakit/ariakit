@@ -14,7 +14,7 @@ import {
 } from "@ariakit/ui/components/hovercard.ariakit.react";
 import { hovercard } from "@ariakit/ui/styles/hovercard";
 import { link } from "@ariakit/ui/styles/link";
-import { ChevronDownIcon } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useAnatomyPopup } from "../anatomy-popup.ts";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy, getSpaceBelow } from "../anatomy.react.tsx";
@@ -114,7 +114,7 @@ export default function HovercardAnatomyFigure() {
             // The link is in the middle, as the hovercard is.
             className="-me-6"
           >
-            <ChevronDownIcon className="size-4" />
+            <IconChevronDown aria-hidden className="size-4" />
           </button>
         </div>
         <ak.Hovercard

@@ -112,7 +112,7 @@
   initial-value: 0;
 }
 
-/* The Lucide minus mask has a heavier stroke to stay clear at 11px. */
+/* The Tabler minus mask has a heavier stroke to stay clear at 11px. */
 :root {
   --choice-mark-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
 }

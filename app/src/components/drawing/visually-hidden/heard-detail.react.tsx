@@ -12,7 +12,7 @@ import { ButtonSlot } from "@ariakit/ui/components/button.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
-import { Trash2Icon } from "lucide-react";
+import { IconTrash } from "@tabler/icons-react";
 import { HeardRow, HeardRows } from "../heard-rows.react.tsx";
 
 export default function VisuallyHiddenHeardDetail() {
@@ -23,7 +23,7 @@ export default function VisuallyHiddenHeardDetail() {
         element={
           <Button {...button.jsx({ $lightnessPush: true })}>
             <ButtonSlot>
-              <Trash2Icon />
+              <IconTrash aria-hidden />
             </ButtonSlot>
             <VisuallyHidden>Delete</VisuallyHidden>
           </Button>

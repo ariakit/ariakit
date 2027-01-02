@@ -36,7 +36,7 @@ import {
   TabSlot,
 } from "@ariakit/ui/components/tabs.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { Columns3Icon, LayoutGridIcon, ListIcon } from "lucide-react";
+import { IconColumns3, IconLayoutGrid, IconList } from "@tabler/icons-react";
 import { Fragment, useState } from "react";
 import {
   Example,
@@ -44,9 +44,9 @@ import {
 } from "#app/components/ariakit-ui-example.react.tsx";
 
 const views = [
-  { label: "List", Icon: ListIcon },
-  { label: "Grid", Icon: LayoutGridIcon },
-  { label: "Board", Icon: Columns3Icon },
+  { label: "List", Icon: IconList },
+  { label: "Grid", Icon: IconLayoutGrid },
+  { label: "Board", Icon: IconColumns3 },
 ];
 
 interface SegmentsProps extends Omit<RadioGroupProps, "label"> {
@@ -312,7 +312,7 @@ export default function SegmentedControlExamples() {
       <Example
         title="Icons with labels"
         description="Slots keep their alignment in a segment."
-        code={`<RadioCardSlot><ListIcon aria-hidden /></RadioCardSlot>`}
+        code={`<RadioCardSlot><IconList aria-hidden /></RadioCardSlot>`}
       >
         <Segments name="Icons with labels" content="both" />
       </Example>

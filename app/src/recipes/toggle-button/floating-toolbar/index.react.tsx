@@ -6,8 +6,8 @@ import {
 } from "@ariakit/ui/components/button.ariakit.react";
 import { FloatingFrame } from "@ariakit/ui/components/floating-frame.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import type { LucideIcon } from "lucide-react";
-import { BikeIcon, CarIcon, MapPinIcon, TrainFrontIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
+import { IconBike, IconCar, IconMapPin, IconTrain } from "@tabler/icons-react";
 import { useState } from "react";
 import { CityMap } from "./city-map.react.tsx";
 import type { MapLayerId } from "./city-map.react.tsx";
@@ -15,14 +15,14 @@ import type { MapLayerId } from "./city-map.react.tsx";
 interface MapLayer {
   id: MapLayerId;
   label: string;
-  icon: LucideIcon;
+  icon: TablerIcon;
 }
 
 const mapLayers: MapLayer[] = [
-  { id: "transit", label: "Transit", icon: TrainFrontIcon },
-  { id: "cycling", label: "Cycling", icon: BikeIcon },
-  { id: "traffic", label: "Traffic", icon: CarIcon },
-  { id: "places", label: "Places", icon: MapPinIcon },
+  { id: "transit", label: "Transit", icon: IconTrain },
+  { id: "cycling", label: "Cycling", icon: IconBike },
+  { id: "traffic", label: "Traffic", icon: IconCar },
+  { id: "places", label: "Places", icon: IconMapPin },
 ];
 
 export default function Example() {
@@ -72,7 +72,7 @@ export default function Example() {
               onClick={() => toggleLayer(layer.id)}
             >
               <ButtonSlot>
-                <layer.icon />
+                <layer.icon aria-hidden />
               </ButtonSlot>
               <ButtonLabel className="@max-lg/map:sr-only">
                 {layer.label}

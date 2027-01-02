@@ -21,7 +21,7 @@ import {
   RadioList,
 } from "@ariakit/ui/components/radio.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { LayoutGridIcon, ListIcon } from "lucide-react";
+import { IconLayoutGrid, IconList } from "@tabler/icons-react";
 import { HeardRow, HeardRows } from "../heard-rows.react.tsx";
 
 const colors = [
@@ -31,8 +31,8 @@ const colors = [
 ];
 
 const views = [
-  { label: "List", Icon: ListIcon },
-  { label: "Grid", Icon: LayoutGridIcon },
+  { label: "List", Icon: IconList },
+  { label: "Grid", Icon: IconLayoutGrid },
 ];
 
 function Plans() {

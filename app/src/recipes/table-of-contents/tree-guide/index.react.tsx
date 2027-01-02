@@ -17,31 +17,31 @@ import {
   TocLink,
   TocList,
 } from "@ariakit/ui/components/toc.ariakit.react";
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import {
-  BookOpen,
-  Box,
-  Braces,
-  Hash,
-  LayoutGrid,
-  PersonStanding,
-} from "lucide-react";
+  IconAccessible,
+  IconBook,
+  IconBox,
+  IconBraces,
+  IconHash,
+  IconLayoutGrid,
+} from "@tabler/icons-react";
 import { Fragment } from "react";
 
 interface Section {
   slug: string;
   title: string;
   /** The icon of the row. Without one, the row shows its number. */
-  icon?: LucideIcon;
+  icon?: TablerIcon;
   children?: Section[];
 }
 
 const sections: Section[] = [
-  { slug: "overview", title: "Overview", icon: BookOpen },
+  { slug: "overview", title: "Overview", icon: IconBook },
   {
     slug: "examples",
     title: "Examples",
-    icon: LayoutGrid,
+    icon: IconLayoutGrid,
     children: [
       { slug: "basic-card", title: "Basic card" },
       { slug: "card-with-image", title: "Card with image" },
@@ -51,21 +51,21 @@ const sections: Section[] = [
   {
     slug: "api",
     title: "API",
-    icon: Braces,
+    icon: IconBraces,
     children: [
       {
         slug: "card",
         title: "Card",
-        icon: Box,
+        icon: IconBox,
         children: [
-          { slug: "card-padding", title: "padding", icon: Hash },
-          { slug: "card-elevation", title: "elevation", icon: Hash },
+          { slug: "card-padding", title: "padding", icon: IconHash },
+          { slug: "card-elevation", title: "elevation", icon: IconHash },
         ],
       },
-      { slug: "card-title", title: "CardTitle", icon: Box },
+      { slug: "card-title", title: "CardTitle", icon: IconBox },
     ],
   },
-  { slug: "accessibility", title: "Accessibility", icon: PersonStanding },
+  { slug: "accessibility", title: "Accessibility", icon: IconAccessible },
 ];
 
 const text =

@@ -12,7 +12,7 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { CirclePlusIcon } from "lucide-react";
+import { IconCirclePlus } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { Range } from "../controls.react.tsx";
 import {
@@ -79,7 +79,7 @@ export default function ButtonRoundEndDetail() {
                 $balanceRoundEnds
               >
                 <ButtonSlot aria-hidden>
-                  <CirclePlusIcon />
+                  <IconCirclePlus />
                 </ButtonSlot>
                 <ButtonLabel>New project</ButtonLabel>
               </Button>

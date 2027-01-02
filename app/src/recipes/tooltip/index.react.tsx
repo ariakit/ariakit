@@ -3,7 +3,7 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { BellIcon } from "lucide-react";
+import { IconBell } from "@tabler/icons-react";
 
 export default function Example() {
   return (
@@ -12,7 +12,7 @@ export default function Example() {
     <Tooltip text="Notifications">
       <Button aria-label="Notifications">
         <ButtonSlot>
-          <BellIcon />
+          <IconBell aria-hidden />
         </ButtonSlot>
       </Button>
     </Tooltip>

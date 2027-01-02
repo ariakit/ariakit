@@ -31,27 +31,58 @@ import {
   ShellMainIntro,
 } from "@ariakit/ui/components/shell.ariakit.react";
 import {
-  Archive,
-  CircleUser,
-  FileText,
-  Inbox,
-  Mail,
-  MessageSquare,
-  PanelLeft,
-  Plus,
-  SendHorizontal,
-  Star,
-  Trash,
-} from "lucide-react";
+  IconArchive,
+  IconArchiveFilled,
+  IconFileText,
+  IconFileTextFilled,
+  IconInbox,
+  IconInboxFilled,
+  IconLayoutSidebar,
+  IconMail,
+  IconMessage,
+  IconPlus,
+  IconSend2,
+  IconSend2Filled,
+  IconStar,
+  IconStarFilled,
+  IconTrash,
+  IconTrashFilled,
+  IconUserCircle,
+} from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 const folders = [
-  { id: "inbox", label: "Inbox", icon: Inbox },
-  { id: "starred", label: "Starred", icon: Star },
-  { id: "sent", label: "Sent", icon: SendHorizontal },
-  { id: "drafts", label: "Drafts", icon: FileText },
-  { id: "archive", label: "Archive", icon: Archive },
-  { id: "trash", label: "Trash", icon: Trash },
+  {
+    id: "inbox",
+    label: "Inbox",
+    icon: IconInbox,
+    currentIcon: IconInboxFilled,
+  },
+  {
+    id: "starred",
+    label: "Starred",
+    icon: IconStar,
+    currentIcon: IconStarFilled,
+  },
+  { id: "sent", label: "Sent", icon: IconSend2, currentIcon: IconSend2Filled },
+  {
+    id: "drafts",
+    label: "Drafts",
+    icon: IconFileText,
+    currentIcon: IconFileTextFilled,
+  },
+  {
+    id: "archive",
+    label: "Archive",
+    icon: IconArchive,
+    currentIcon: IconArchiveFilled,
+  },
+  {
+    id: "trash",
+    label: "Trash",
+    icon: IconTrash,
+    currentIcon: IconTrashFilled,
+  },
 ] as const;
 
 type FolderId = (typeof folders)[number]["id"];
@@ -202,11 +233,11 @@ export default function Example() {
             onClick={() => setFoldersOpen((open) => !open)}
           >
             <ButtonSlot>
-              <PanelLeft />
+              <IconLayoutSidebar aria-hidden />
             </ButtonSlot>
           </Button>
           <a href="#" className="flex items-center gap-2 font-semibold">
-            <Mail strokeWidth={1.5} className="size-5" /> Mail
+            <IconMail aria-hidden stroke={1.5} className="size-5" /> Mail
           </a>
         </ShellStart>
         <ShellCenter $grow className="hidden @[40rem]/shell-header:flex">
@@ -219,7 +250,7 @@ export default function Example() {
         <ShellEnd>
           <Button aria-label="Account" $rounded="full">
             <ButtonSlot>
-              <CircleUser />
+              <IconUserCircle aria-hidden />
             </ButtonSlot>
           </Button>
         </ShellEnd>
@@ -235,7 +266,7 @@ export default function Example() {
         <ShellSidebarHeader $px={2}>
           <Button $layer="brand" className="w-full">
             <ButtonSlot>
-              <Plus />
+              <IconPlus aria-hidden />
             </ButtonSlot>
             Compose
           </Button>
@@ -253,7 +284,11 @@ export default function Example() {
                 }}
               >
                 <NavSlot>
-                  <item.icon strokeWidth={1.5} />
+                  {item.id === folder ? (
+                    <item.currentIcon aria-hidden />
+                  ) : (
+                    <item.icon aria-hidden stroke={1.5} />
+                  )}
                 </NavSlot>
                 <NavLinkLabel>{item.label}</NavLinkLabel>
                 <NavSlot $kind="box">
@@ -299,7 +334,10 @@ export default function Example() {
                         {message.sender}
                       </NavLinkLabel>
                       {message.starred && (
-                        <Star className="size-3.5 shrink-0 fill-current" />
+                        <IconStarFilled
+                          aria-hidden
+                          className="size-3.5 shrink-0"
+                        />
                       )}
                     </span>
                     <time className="ak-ink-70 shrink-0 text-xs">
@@ -324,18 +362,18 @@ export default function Example() {
             <ButtonGroup aria-label="Message actions" $p={0}>
               <Button>
                 <ButtonSlot>
-                  <MessageSquare />
+                  <IconMessage aria-hidden />
                 </ButtonSlot>
                 Reply
               </Button>
               <Button aria-label="Archive">
                 <ButtonSlot>
-                  <Archive />
+                  <IconArchive aria-hidden />
                 </ButtonSlot>
               </Button>
               <Button aria-label="Delete">
                 <ButtonSlot>
-                  <Trash />
+                  <IconTrash aria-hidden />
                 </ButtonSlot>
               </Button>
             </ButtonGroup>
@@ -372,7 +410,7 @@ export default function Example() {
                 // The box shows at rest, so it lines up with the message text.
                 <Button $lightnessPush>
                   <ButtonSlot>
-                    <FileText strokeWidth={1.5} />
+                    <IconFileText aria-hidden stroke={1.5} />
                   </ButtonSlot>
                   {selectedMessage.attachment}
                 </Button>

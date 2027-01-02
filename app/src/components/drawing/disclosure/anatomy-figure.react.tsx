@@ -16,7 +16,7 @@ import {
   disclosureContent,
   disclosureContentBody,
 } from "@ariakit/ui/styles/disclosure";
-import { ChevronDownIcon } from "lucide-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import type { AnatomyPart } from "../anatomy.react.tsx";
 import { Anatomy } from "../anatomy.react.tsx";
 
@@ -80,7 +80,7 @@ export default function DisclosureAnatomyFigure() {
                 $position: "end",
               })}
             >
-              <ChevronDownIcon />
+              <IconChevronDown aria-hidden />
             </span>
           </ak.Disclosure>
           <ak.DisclosureContent

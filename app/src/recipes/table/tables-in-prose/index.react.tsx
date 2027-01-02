@@ -22,7 +22,7 @@ import {
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { Check, Minus, X } from "lucide-react";
+import { IconCheck, IconMinus, IconX } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 
 /**
@@ -216,9 +216,9 @@ const narrowOnly = "hidden @max-[36rem]/props:grid";
 type SupportResult = "yes" | "partial" | "no";
 
 const supportIcons = {
-  yes: { icon: Check, label: "Supported", text: "success" },
-  partial: { icon: Minus, label: "Partial support", text: "warning" },
-  no: { icon: X, label: "Not supported", text: "danger" },
+  yes: { icon: IconCheck, label: "Supported", text: "success" },
+  partial: { icon: IconMinus, label: "Partial support", text: "warning" },
+  no: { icon: IconX, label: "Not supported", text: "danger" },
 } as const;
 
 /** Shows a result as an icon with a hidden label for screen readers. */
