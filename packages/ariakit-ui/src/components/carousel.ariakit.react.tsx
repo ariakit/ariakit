@@ -955,6 +955,8 @@ export type CarouselScrollerProps<
  * Renders the part of a `Carousel` that scrolls, with the previous and next
  * buttons before and after it. It takes the kind of its `Carousel`. Give a row
  * of plain content a name and a role, such as `toolbar` for a row of buttons.
+ * When nothing in it takes focus, such as slides with only photos, browsers can
+ * make the scroller itself a Tab stop, so give it a name and the `group` role.
  * @example
  * <Carousel $kind="row">
  *   <CarouselScroller aria-label="Filters" render={<div role="toolbar" />}>

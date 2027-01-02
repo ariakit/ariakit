@@ -124,12 +124,15 @@ export default function Example() {
                   $p={1}
                 >
                   {/* The slot paints the color as a layer. Its border keeps a
-                      light or dark color visible on the card. */}
+                      light or dark color visible on the card, and the class
+                      keeps the color in forced colors mode, such as a Windows
+                      contrast theme. */}
                   <RadioCardSlot
                     $layer={item.color}
                     $border
                     $rounded="full"
                     $size="xl"
+                    className="forced-color-adjust-none"
                   />
                 </RadioCard>
               ))}

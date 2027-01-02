@@ -64,6 +64,11 @@ export default function Example() {
       >
         <CheckboxLabel>Keep loading comments</CheckboxLabel>
       </CheckboxField>
+      {/* Outside the busy region, because screen readers can skip what changes
+          in it. */}
+      <p role="status" className="sr-only">
+        {data ? "Post loaded" : "Loading post"}
+      </p>
       <Frame
         $lighten
         $rounded="xl"
@@ -72,9 +77,6 @@ export default function Example() {
         render={<article aria-label="Post" aria-busy={!data} />}
         className="grid gap-4"
       >
-        <p role="status" className="sr-only">
-          {data ? "Post loaded" : "Loading post"}
-        </p>
         <Skeleton loading={!data} className="grid gap-3">
           <SkeletonLine className="w-32">
             <h2 className="font-semibold">{data?.title}</h2>
@@ -108,27 +110,30 @@ function Comments({ keepLoading }: CommentsProps) {
   const data = useRequest(comments, COMMENTS_LATENCY, keepLoading);
   const loading = !data;
   return (
-    <section aria-label="Comments" aria-busy={loading} className="grid gap-3">
+    <>
+      {/* Outside the busy region, like the status of the post. */}
       <p role="status" className="sr-only">
         {loading ? "Loading comments" : "Comments loaded"}
       </p>
-      <Skeleton loading={loading} className="grid gap-3">
-        {(data ?? comments).map((comment) => (
-          <div key={comment.id} className="flex items-center gap-3 text-sm">
-            <SkeletonCircle className="size-8 shrink-0">
-              <Avatar $layer="secondary" $size={8} />
-            </SkeletonCircle>
-            <div className="grid min-w-0 flex-1">
-              <SkeletonLine className="w-24">
-                <span className="font-medium">{data && comment.author}</span>
-              </SkeletonLine>
-              <SkeletonLine $weight="light" className="w-full">
-                <span>{data && comment.text}</span>
-              </SkeletonLine>
+      <section aria-label="Comments" aria-busy={loading}>
+        <Skeleton loading={loading} className="grid gap-3">
+          {(data ?? comments).map((comment) => (
+            <div key={comment.id} className="flex items-center gap-3 text-sm">
+              <SkeletonCircle className="size-8 shrink-0">
+                <Avatar $layer="secondary" $size={8} />
+              </SkeletonCircle>
+              <div className="grid min-w-0 flex-1">
+                <SkeletonLine className="w-24">
+                  <span className="font-medium">{data && comment.author}</span>
+                </SkeletonLine>
+                <SkeletonLine $weight="light" className="w-full">
+                  <span>{data && comment.text}</span>
+                </SkeletonLine>
+              </div>
             </div>
-          </div>
-        ))}
-      </Skeleton>
-    </section>
+          ))}
+        </Skeleton>
+      </section>
+    </>
   );
 }
