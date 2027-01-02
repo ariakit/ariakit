@@ -18,7 +18,7 @@ import {
   InputLabel,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
-import { InfoIcon } from "lucide-react";
+import { IconInfoCircle } from "@tabler/icons-react";
 import { useId } from "react";
 import { DoDontDrawing } from "../do-dont.react.tsx";
 
@@ -40,7 +40,7 @@ function Password({ tooltip = false }: PasswordProps) {
           <Tooltip text={rule}>
             <Button aria-label="Password rule" $size="sm" $p={1} $m={-1.5}>
               <ButtonSlot>
-                <InfoIcon />
+                <IconInfoCircle aria-hidden />
               </ButtonSlot>
             </Button>
           </Tooltip>
