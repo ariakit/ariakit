@@ -1,5 +1,9 @@
 # @ariakit/store
 
+## 0.1.15
+
+- Updated dependencies: `@ariakit/utils@0.2.6`
+
 ## 0.1.14
 
 - Added a private function that Ariakit components use to share one store subscription between the items of a list, so each update only notifies the items that change.

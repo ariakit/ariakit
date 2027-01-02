@@ -1,5 +1,9 @@
 # @ariakit/react-store
 
+## 0.1.17
+
+- Updated dependencies: `@ariakit/utils@0.2.6`, `@ariakit/react-utils@0.2.12`, `@ariakit/store@0.1.15`
+
 ## 0.1.16
 
 - Added a private hook that Ariakit components use to read the state of one item of a list, and to only check it again when that item changes.
